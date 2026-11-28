@@ -2,19 +2,22 @@ import { describe, expect, it } from "vitest";
 import { ENGINE_KEYS, PARTS, fitTag, partProblems } from "./parts";
 
 describe("the browser suite's parts", () => {
-  it("are each engine's fit sweep in five, by page, the narrow-window sweep of the examples in each engine, the axe sweep of the looks, the layouts and the rest", () => {
+  it("are each engine's fit sweep in six, by page, the narrow-window sweep of the examples in each engine, the axe sweep of the looks, the layouts and the rest", () => {
     expect(Object.keys(PARTS)).toEqual([
-      "chromium-1",
+      "chromium-home",
+      "chromium-identity",
       "chromium-2",
       "chromium-index",
       "chromium-component",
       "chromium-gallery",
-      "no-calc-size-1",
+      "no-calc-size-home",
+      "no-calc-size-identity",
       "no-calc-size-2",
       "no-calc-size-index",
       "no-calc-size-component",
       "no-calc-size-gallery",
-      "no-style-queries-1",
+      "no-style-queries-home",
+      "no-style-queries-identity",
       "no-style-queries-2",
       "no-style-queries-index",
       "no-style-queries-component",
@@ -26,6 +29,7 @@ describe("the browser suite's parts", () => {
       "layouts",
       "rest",
     ]);
+    expect(PARTS["no-calc-size-identity"]).toEqual(["--grep", "@fit-no-calc-size-identity"]);
     expect(PARTS["no-calc-size-2"]).toEqual(["--grep", "@fit-no-calc-size-2"]);
     expect(PARTS.axe).toEqual(["--grep", "@axe"]);
     expect(PARTS["examples-no-calc-size"]).toEqual(["--grep", "@examples-no-calc-size"]);
@@ -37,10 +41,10 @@ describe("the browser suite's parts", () => {
     ]);
   });
 
-  it("put the home page and the identity page first in each engine, the components' index and a component's page each alone, the gallery alone, and every other page second", () => {
+  it("put the home page and the identity page each alone in each engine, the components' index and a component's page each alone, the gallery alone, and every other page second", () => {
     for (const engine of ENGINE_KEYS) {
-      expect(fitTag(engine, "/")).toBe(`@fit-${engine}-1`);
-      expect(fitTag(engine, "/identity/")).toBe(`@fit-${engine}-1`);
+      expect(fitTag(engine, "/")).toBe(`@fit-${engine}-home`);
+      expect(fitTag(engine, "/identity/")).toBe(`@fit-${engine}-identity`);
       expect(fitTag(engine, "/components/")).toBe(`@fit-${engine}-index`);
       expect(fitTag(engine, "/components/idg-input/")).toBe(`@fit-${engine}-component`);
       expect(fitTag(engine, "/variations/")).toBe(`@fit-${engine}-gallery`);
