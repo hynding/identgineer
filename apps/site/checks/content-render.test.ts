@@ -262,9 +262,12 @@ describe.skipIf(!built)("a reading page, as the prerenderer draws it", () => {
     const region = one(".table-scroll");
     expect(region.getAttribute("role")).toBe("region");
     expect(region.getAttribute("tabindex")).toBe("0");
-    const caption = region.querySelector("caption");
+    // The caption is above the scrolling box, in the block that holds both, and names both.
+    const caption = region.parentElement?.querySelector(".table-caption");
     expect(caption?.textContent).toBe("Cells");
     expect(region.getAttribute("aria-labelledby")).toBe(caption?.id);
+    expect(region.querySelector("table")?.getAttribute("aria-labelledby")).toBe(caption?.id);
+    expect(region.querySelector("caption")).toBeNull();
     expect([...region.querySelectorAll("th")].map((th) => th.getAttribute("scope"))).toEqual([
       "col",
       "col",
@@ -340,7 +343,7 @@ describe.skipIf(!built)("a reading page, as the prerenderer draws it", () => {
         JSON.stringify({ ...PAGE, body: [{ type: "heading", level: 2, text }, table] }),
       );
       expect(named.querySelector(".prose-section > h2")?.id).toBe("table-2");
-      expect(named.querySelector("caption")?.id).toBe("table_2");
+      expect(named.querySelector(".table-caption")?.id).toBe("table_2");
       expect(duplicateIds(named)).toEqual([]);
     },
   );
@@ -453,11 +456,9 @@ describe.skipIf(!built)("a component's page, as the prerenderer draws it", () =>
 
   it("draws what the package documents as tables, in code, and markup only as text", () => {
     const tables = all(".table-scroll");
-    expect(tables.map((table) => table.querySelector("caption")?.textContent)).toEqual([
-      "Properties of idg-button",
-      "Slots of idg-button",
-      "CSS parts of idg-button",
-    ]);
+    expect(
+      tables.map((table) => table.parentElement?.querySelector(".table-caption")?.textContent),
+    ).toEqual(["Properties of idg-button", "Slots of idg-button", "CSS parts of idg-button"]);
     const properties = tables[0];
     expect(
       [...(properties?.querySelectorAll("tbody tr td:first-child code") ?? [])].map(
