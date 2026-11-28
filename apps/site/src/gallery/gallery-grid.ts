@@ -10,15 +10,14 @@ export const GRID_STEPS = [
 ] as const;
 
 /**
- * How many columns to set `count` tiles in where `fit` would fit: all of them, where that fills
- * every row; one fewer where that does, on a grid of four or more (six tiles are three and three,
- * not four and two); and otherwise as many as leave no last row of a single tile. Eight tiles are
- * four to a row, or three and three and two; nine are three, never four and one.
+ * How many columns to set `count` tiles in where `fit` would fit: the most that fills every row,
+ * of two or more (eight tiles are four to a row, or two; nine are three), and where no number does
+ * (seven, five), as many as leave no last row of a single tile.
  */
 export function columnsFor(count: number, fit: number): number {
-  if (count % fit === 0) return fit;
-  const fewer = fit - 1;
-  if (fit >= 4 && count % fewer === 0) return fewer;
+  for (let columns = fit; columns >= 2; columns -= 1) {
+    if (count % columns === 0) return columns;
+  }
   const roomy = Array.from({ length: fit }, (_, index) => fit - index);
   return roomy.find((columns) => count % columns !== 1) ?? 1;
 }
