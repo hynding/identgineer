@@ -144,6 +144,10 @@
       "content content"
       "action action";
     align-items: start;
+    /* The padding and the gaps are what the text has to give up to, so they stay a token's width
+       however large the mode makes them. */
+    gap: var(--idg-space-2xs);
+    padding: var(--idg-space-xs);
   }
 
   .icon {
