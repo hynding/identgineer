@@ -43,12 +43,29 @@ async function place(page: Page, width: number): Promise<void> {
       element.append(...children);
       return element;
     };
+    const banner = () => {
+      const element = make("idg-consent-banner", { id: "narrow-banner", placement: "inline" });
+      (element as HTMLElement & { consent: unknown }).consent = {
+        get: () => ({ state: "unknown", decidedAt: null }),
+        grant: () => true,
+        deny: () => true,
+        reset: () => true,
+        onChange: () => () => undefined,
+      };
+      return element;
+    };
     const toast = (id: string, heading: string, description: string, more = {}) =>
       make("idg-toast", { id, heading, description, ...more });
     holder.append(
       make("idg-switch", { id: "narrow-switch" }, "Notifications"),
       make("idg-checkbox", { id: "narrow-checkbox" }, "Subscribe to the newsletter"),
       make("idg-button", { id: "narrow-button" }, "Surprise me"),
+      make("idg-variation-switcher", {
+        id: "narrow-switcher",
+        orientation: "inline",
+        axes: "theme,layout",
+      }),
+      banner(),
       toast("narrow-toast", "Saved", "Your changes are live.", { "action-label": "Undo" }),
       toast("narrow-plain", "Welcome back", "You are signed in."),
       make(
@@ -138,6 +155,13 @@ function spilled(page: Page): Promise<string[]> {
     const inner = holder.querySelector("#narrow-region idg-toast")?.getBoundingClientRect();
     if (region && inner && (inner.bottom > region.bottom + 1 || inner.right > region.right + 1)) {
       found.push("the embedded region's toast is past its host");
+    }
+    const banner = holder.querySelector("#narrow-banner")?.shadowRoot?.querySelector(".banner");
+    for (const part of banner?.querySelectorAll(":scope, .control, button") ?? []) {
+      const rect = part.getBoundingClientRect();
+      if (rect.right > box.right + 1 || rect.left < box.left - 1) {
+        found.push(`the banner's ${part.className || part.localName} is past its box`);
+      }
     }
     const tabs = holder.querySelector("#narrow-tabs")?.getBoundingClientRect();
     if (tabs && tabs.right > box.right + 1) found.push("the tabs are past their box");
