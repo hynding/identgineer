@@ -28,6 +28,9 @@
 
 :host([orientation="vertical"]) .tabs {
   flex-direction: row;
+  /* In a box too narrow for the list and a readable panel the panel goes below the list instead
+     of being squeezed to a few letters a line. */
+  flex-wrap: wrap;
   align-items: flex-start;
 }
 
@@ -75,6 +78,14 @@
   flex: 1 1 auto;
   min-inline-size: 0;
   overflow-wrap: break-word;
+}
+
+/* Beside the list, the panel needs the room of its longest word, which is where it goes below the
+   list instead of being squeezed to a few letters a line; it takes what room is left from there. */
+:host([orientation="vertical"]) .panels {
+  flex: 1 1 0;
+  min-inline-size: min-content;
+  max-inline-size: 100%;
 }
 
 /* A vertical list beside its panel needs room for both, and where the window is short of it (a
