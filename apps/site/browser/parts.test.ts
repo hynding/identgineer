@@ -2,19 +2,22 @@ import { describe, expect, it } from "vitest";
 import { ENGINE_KEYS, PARTS, fitTag, partProblems } from "./parts";
 
 describe("the browser suite's parts", () => {
-  it("are each engine's fit sweep in four, by page, the narrow-window sweep of the examples in each engine, the axe sweep of the looks, the layouts and the rest", () => {
+  it("are each engine's fit sweep in five, by page, the narrow-window sweep of the examples in each engine, the axe sweep of the looks, the layouts and the rest", () => {
     expect(Object.keys(PARTS)).toEqual([
       "chromium-1",
       "chromium-2",
-      "chromium-reference",
+      "chromium-index",
+      "chromium-component",
       "chromium-gallery",
       "no-calc-size-1",
       "no-calc-size-2",
-      "no-calc-size-reference",
+      "no-calc-size-index",
+      "no-calc-size-component",
       "no-calc-size-gallery",
       "no-style-queries-1",
       "no-style-queries-2",
-      "no-style-queries-reference",
+      "no-style-queries-index",
+      "no-style-queries-component",
       "no-style-queries-gallery",
       "examples-chromium",
       "examples-no-calc-size",
@@ -34,12 +37,12 @@ describe("the browser suite's parts", () => {
     ]);
   });
 
-  it("put the home page and the identity page first in each engine, the components' pages together, the gallery alone, and every other page second", () => {
+  it("put the home page and the identity page first in each engine, the components' index and a component's page each alone, the gallery alone, and every other page second", () => {
     for (const engine of ENGINE_KEYS) {
       expect(fitTag(engine, "/")).toBe(`@fit-${engine}-1`);
       expect(fitTag(engine, "/identity/")).toBe(`@fit-${engine}-1`);
-      expect(fitTag(engine, "/components/")).toBe(`@fit-${engine}-reference`);
-      expect(fitTag(engine, "/components/idg-input/")).toBe(`@fit-${engine}-reference`);
+      expect(fitTag(engine, "/components/")).toBe(`@fit-${engine}-index`);
+      expect(fitTag(engine, "/components/idg-input/")).toBe(`@fit-${engine}-component`);
       expect(fitTag(engine, "/variations/")).toBe(`@fit-${engine}-gallery`);
       expect(fitTag(engine, "/docs/theming/")).toBe(`@fit-${engine}-2`);
       expect(fitTag(engine, "404")).toBe(`@fit-${engine}-2`);
