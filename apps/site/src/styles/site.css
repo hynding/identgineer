@@ -1987,6 +1987,14 @@ figcaption {
   background: var(--idg-color-bg-subtle);
 }
 
+/* On a phone the stage gives up less to its own padding, as an example in the larger UX modes has
+   little room as it is. */
+@media (width < 30rem) {
+  .example-stage {
+    padding: var(--idg-space-xs);
+  }
+}
+
 .example-stage > * {
   min-inline-size: 0;
   max-inline-size: 100%;
