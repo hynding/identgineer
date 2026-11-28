@@ -399,7 +399,6 @@ export class SiteVariations {
             </article>
           </div>
         </div>
-        <ContentsNav entries={entries} inline={false} />
       </SiteShell>
     );
   }

@@ -1360,6 +1360,32 @@ figcaption {
   }
 }
 
+/* The gallery's contents are a row above its sections in every layout, not a column beside them or
+   in the shell's aside, so that the tiles have the whole width of the page's content. */
+.reading-body:has(> .prose.gallery) {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: none;
+}
+
+.reading-body:has(> .prose.gallery) > :is(.reading-guide, .prose) {
+  grid-area: auto;
+}
+
+.reading-body:has(> .prose.gallery) > .reading-guide {
+  display: grid;
+  position: static;
+}
+
+.reading-body:has(> .prose.gallery) .contents-inline {
+  display: grid;
+}
+
+.reading-body:has(> .prose.gallery) .contents > ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--idg-space-2xs) var(--idg-space-m);
+}
+
 /* The copy of the table of contents beside the article, for the layouts that draw no aside. */
 .contents-inline {
   display: none;
@@ -1924,6 +1950,12 @@ figcaption {
     justify-self: center;
     inline-size: 100%;
     max-inline-size: var(--idg-density-measure);
+  }
+
+  /* The gallery's tiles take the band's whole width, as they do in the other layouts, not the
+     reading column's. */
+  .gallery .prose-section > .gallery-room {
+    max-inline-size: none;
   }
 
   .prose-intro,
