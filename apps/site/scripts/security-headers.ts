@@ -41,6 +41,18 @@ export function withoutStyleAttributes(html: string): string {
   return html.replace(START_TAG, (tag) => tag.replace(/\sstyle="[^"]*"/gi, ""));
 }
 
+/**
+ * What the prerender writes for a page: without its style attributes, once they are all the known
+ * one. Any other is refused with the page and the attribute named, rather than lost silently.
+ */
+export function checkedWithoutStyleAttributes(file: string, rendered: string): string {
+  const unexpected = unexpectedStyleAttributes(rendered);
+  if (unexpected.length > 0) {
+    throw new Error(`${file} has style attributes the build would drop: ${unexpected.join(" | ")}`);
+  }
+  return withoutStyleAttributes(rendered);
+}
+
 /** The CSP source that allows exactly this inline style. */
 export function styleSource(css: string): string {
   return `'sha256-${createHash("sha256").update(css, "utf8").digest("base64")}'`;

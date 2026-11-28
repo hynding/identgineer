@@ -17,8 +17,7 @@ import {
   contentSecurityPolicy,
   inlineStyles,
   securityHeaders,
-  unexpectedStyleAttributes,
-  withoutStyleAttributes,
+  checkedWithoutStyleAttributes,
 } from "./security-headers.ts";
 import { prepareServerDocument } from "./server-document.ts";
 import { siteUrlFrom } from "./site-url.ts";
@@ -128,13 +127,7 @@ async function prerender(): Promise<void> {
     }
     if (content?.seo.noIndex === true && page.path !== undefined) noIndex.add(page.path);
     const rendered = await render(hydrate, page, content, labels, siteUrl);
-    const unexpected = unexpectedStyleAttributes(rendered);
-    if (unexpected.length > 0) {
-      throw new Error(
-        `${page.file} has style attributes the build would drop: ${unexpected.join(" | ")}`,
-      );
-    }
-    const html = withoutStyleAttributes(rendered);
+    const html = checkedWithoutStyleAttributes(page.file, rendered);
     styles.push(...inlineStyles(html));
     write(page.file, html);
   }
