@@ -29,13 +29,13 @@
   min-block-size: var(--idg-density-target-size);
   min-inline-size: var(--idg-density-target-size);
   padding-block: var(--idg-density-control-padding-block);
-  /* The padding gives way, to a hair's width, where the window is narrow against the text (the
-     window's width less twelve times the page's text size, not the tab's own, which a UX mode
+  /* The padding gives way, to a hair's width, where the tabs' box is narrow against the text (the
+     box's width less twelve times the page's text size, not the tab's own, which a UX mode
      enlarges, is less than the padding): a label then has the room its word needs. At 100% text it
-     is the token from a window of 240px up. */
+     is the token from a box of 240px up. */
   padding-inline: clamp(
     var(--idg-space-3xs),
-    calc(100vw - 12rem),
+    calc(100cqi - 12rem),
     calc(var(--idg-space-m) * var(--idg-density-gap-scale))
   );
   border-width: var(--idg-surface-border-width);
@@ -82,7 +82,7 @@
 
 /* Beside its panel, a vertical list is as wide as its longest tab, or near it, and a tab is as wide
    as its label, as it always was, where a share of the list would break a word for want of a few
-   pixels. Drawn above the panel, where the window is short of room (the same query as idg-tabs'),
+   pixels. Drawn above the panel, where the tabs' box is short of room (the same query as idg-tabs'),
    the list is a row, and a tab no wider than it, as in a horizontal list. */
 :host([orientation="vertical"]) {
   max-inline-size: none;
@@ -93,7 +93,7 @@
   max-inline-size: none;
 }
 
-@media (width < 20rem) {
+@container idg-tabs (inline-size < 22rem) {
   :host([orientation="vertical"]) {
     max-inline-size: calc(100% + var(--_list-pad, 0px) + 1px);
   }
