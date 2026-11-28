@@ -1,12 +1,3 @@
-/** At most `limit` characters, the last an ellipsis when something was cut, never half a pair. */
-export function clip(text: string, limit: number): string {
-  if (text.length <= limit) return text;
-  let end = limit - 1;
-  const last = text.charCodeAt(end - 1);
-  if (last >= 0xd800 && last <= 0xdbff) end -= 1;
-  return `${text.slice(0, end)}…`;
-}
-
 export interface Clipped {
   /** At most the limit, with an ellipsis where it stops short of the end of a sentence. */
   readonly head: string;

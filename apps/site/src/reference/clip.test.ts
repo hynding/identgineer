@@ -1,17 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clip, clipAtWord } from "./clip.ts";
-
-describe("clipping text to a number of characters", () => {
-  it("leaves text that fits, and cuts the rest to the limit with an ellipsis", () => {
-    expect(clip("short", 10)).toBe("short");
-    expect(clip("abcdefghij", 6)).toBe("abcde…");
-    expect(clip("abcdefghij", 6)).toHaveLength(6);
-  });
-
-  it("never leaves half of a surrogate pair", () => {
-    expect(clip("ab😀cd", 4)).toBe("ab…");
-  });
-});
+import { clipAtWord } from "./clip.ts";
 
 describe("clipping text at a word", () => {
   it("leaves text that fits whole, with nothing after it", () => {
@@ -61,5 +49,11 @@ describe("clipping text at a word", () => {
     expect((head.match(/`/g) ?? []).length % 2).toBe(0);
     expect((rest.match(/`/g) ?? []).length % 2).toBe(0);
     expect(`${head.replace(/…$/, "")} ${rest}`).toBe("Use `a b c` and more words here, please");
+  });
+});
+
+describe("clipping text with no place to stop", () => {
+  it("never leaves half of a surrogate pair", () => {
+    expect(clipAtWord("ab😀cd", 4).head).toBe("ab…");
   });
 });

@@ -1,5 +1,5 @@
 import { withoutForbiddenText } from "../content/validate-content-page.ts";
-import { clip } from "./clip.ts";
+import { clipAtWord } from "./clip.ts";
 
 /** The bounds the reference holds the components package's text to, as the content format needs. */
 export const REFERENCE_LIMITS = {
@@ -70,7 +70,7 @@ function isSource(value: unknown): value is Source {
 }
 
 function plain(value: unknown, limit: number): string {
-  return typeof value === "string" ? clip(withoutForbiddenText(value), limit) : "";
+  return typeof value === "string" ? clipAtWord(withoutForbiddenText(value), limit).head : "";
 }
 
 function list(value: unknown, where: string): Source[] {
