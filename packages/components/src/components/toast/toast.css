@@ -1,5 +1,8 @@
 :host {
   display: block;
+  /* The toast answers to the box it is given, not the window: in a card on a phone it is narrower
+     than any breakpoint would say. */
+  container-type: inline-size;
   color: var(--idg-color-text);
   font-family: var(--idg-font-family-body);
 }
@@ -69,7 +72,7 @@
   flex-direction: column;
   gap: var(--idg-space-3xs);
   min-inline-size: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .heading,
@@ -127,6 +130,39 @@
 .action:hover,
 .close:hover {
   background: color-mix(in srgb, currentcolor 14%, transparent);
+}
+
+/* Too narrow for an icon, the text and the controls side by side without squeezing the text to a
+   few letters per line: the close button joins the icon on a row of its own, and the text and the
+   action each take the full width below. */
+@container (inline-size < 20rem) {
+  .toast {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      "icon close"
+      "content content"
+      "action action";
+    align-items: start;
+  }
+
+  .icon {
+    grid-area: icon;
+  }
+
+  .content {
+    grid-area: content;
+  }
+
+  .action {
+    grid-area: action;
+    justify-self: start;
+    margin-block: 0;
+  }
+
+  .close {
+    grid-area: close;
+  }
 }
 
 @media (forced-colors: active) {
