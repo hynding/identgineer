@@ -55,6 +55,7 @@
   /* The rail grows with the type scale, so the brand keeps its room when the text is larger. */
   --_rail: calc(var(--idg-layout-rail-width) * var(--idg-ux-type-scale));
   --_aside: var(--idg-layout-aside-width);
+  --_aside-track: calc(var(--_aside) + var(--_gap));
   --_section: var(--idg-layout-section-gap);
   --_rule: var(--idg-border-width) var(--idg-border-style) var(--idg-border-color);
   --_surface: linear-gradient(var(--idg-surface-background) 0 0), var(--idg-color-bg);
@@ -77,6 +78,12 @@
 /* A shell inside a page does not claim the height of the window. */
 :host([embedded]) .shell {
   min-block-size: 0;
+}
+
+/* With nothing in the aside it has no column, so the content has it. */
+.shell.no-aside {
+  --_aside: 0px;
+  --_aside-track: 0px;
 }
 
 /* Regions */
@@ -519,7 +526,7 @@
     .shell {
       --_nav: inline;
 
-      grid-template-columns: var(--_edge) minmax(0, 1fr) calc(var(--_aside) + var(--_gap)) var(
+      grid-template-columns: var(--_edge) minmax(0, 1fr) var(--_aside-track) var(
           --_edge
         );
       grid-template-rows: var(--_bar) auto minmax(0, 1fr) auto auto;
@@ -928,7 +935,7 @@
 
   @container idg-shell (min-inline-size: 72rem) {
     .shell {
-      grid-template-columns: var(--_edge) minmax(0, 1fr) calc(var(--_aside) + var(--_gap)) var(
+      grid-template-columns: var(--_edge) minmax(0, 1fr) var(--_aside-track) var(
           --_edge
         );
     }
@@ -1326,6 +1333,12 @@
       grid-row: 2 / 4;
     }
 
+    /* The aside's column is the content's where there is no aside. */
+    .no-aside .hero,
+    .no-aside .main {
+      grid-column: 1 / -1;
+    }
+
     .footer {
       grid-column: 1 / -1;
       grid-row: 4;
@@ -1435,7 +1448,7 @@
   /* Wide enough, the related items leave their band for a tile beside the content. */
   @container idg-shell (min-inline-size: 72rem) {
     .shell {
-      grid-template-columns: var(--_edge) minmax(0, 1fr) calc(var(--_aside) + var(--_gap)) var(
+      grid-template-columns: var(--_edge) minmax(0, 1fr) var(--_aside-track) var(
           --_edge
         );
       grid-template-rows: auto auto auto;

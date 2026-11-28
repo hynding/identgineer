@@ -492,7 +492,7 @@ export class IdgLayout {
     const hasHeader = presence.brand || presence.navigation || presence.actions;
     return (
       <div
-        class={{ shell: true, "no-hero": !presence.hero }}
+        class={{ shell: true, "no-hero": !presence.hero, "no-aside": !presence.aside }}
         part="shell"
         ref={(element) => (this.shell = element)}
       >
