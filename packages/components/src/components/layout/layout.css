@@ -526,9 +526,7 @@
     .shell {
       --_nav: inline;
 
-      grid-template-columns: var(--_edge) minmax(0, 1fr) var(--_aside-track) var(
-          --_edge
-        );
+      grid-template-columns: var(--_edge) minmax(0, 1fr) var(--_aside-track) var(--_edge);
       grid-template-rows: var(--_bar) auto minmax(0, 1fr) auto auto;
     }
 
@@ -935,9 +933,7 @@
 
   @container idg-shell (min-inline-size: 72rem) {
     .shell {
-      grid-template-columns: var(--_edge) minmax(0, 1fr) var(--_aside-track) var(
-          --_edge
-        );
+      grid-template-columns: var(--_edge) minmax(0, 1fr) var(--_aside-track) var(--_edge);
     }
 
     .hero {
@@ -1448,9 +1444,7 @@
   /* Wide enough, the related items leave their band for a tile beside the content. */
   @container idg-shell (min-inline-size: 72rem) {
     .shell {
-      grid-template-columns: var(--_edge) minmax(0, 1fr) var(--_aside-track) var(
-          --_edge
-        );
+      grid-template-columns: var(--_edge) minmax(0, 1fr) var(--_aside-track) var(--_edge);
       grid-template-rows: auto auto auto;
     }
 
