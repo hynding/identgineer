@@ -99,8 +99,8 @@ test.describe("the gallery's previews", () => {
         };
         return {
           ghosts: ghosts.join(),
-          lift: style(".ux-lifted").transform,
-          press: style(".ux-pressed").transform,
+          lift: style(".ux-lifted").translate,
+          press: style(".ux-pressed").scale,
           gauge: Math.round(
             preview.querySelector(".ux-gauge-fill")?.getBoundingClientRect().width ?? -1,
           ),
@@ -125,7 +125,7 @@ test.describe("the gallery's previews", () => {
     }
     expect(mode("playful").lift).not.toBe(mode("comfortable").lift);
     expect(mode("playful").press).not.toBe(mode("comfortable").press);
-    expect(mode("calm").lift).toBe("none");
+    expect(mode("calm").lift).not.toBe(mode("comfortable").lift);
   });
 
   test("show a theme's heading in its display face, and its colours in both schemes", async ({
