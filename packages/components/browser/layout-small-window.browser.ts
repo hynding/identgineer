@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { DESIGNS, LAYOUTS, UX_MODES } from "./axes";
+import { DESIGNS, LAYOUTS, UX_MODES, applyAxes } from "./axes";
 import { expect, test } from "./fixtures";
 import { frames } from "./layout-shell-page";
 import { setTextSize } from "./text-size";
@@ -134,3 +134,30 @@ for (const address of PAGES) {
     }
   }
 }
+
+test.describe("the bento main tile on a phone", () => {
+  // A tile's padding is what the page's content gives up to, and on a phone every pixel counts: a
+  // column of at least three quarters of the window's width is left to it, in every UX mode.
+  for (const ux of UX_MODES) {
+    test(`leaves its content at least 240px of a 320px window, in ${ux}`, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 800 });
+      await page.goto("/fixtures/layout-shell.html");
+      await expect(page.locator("idg-layout:not(.hydrated)")).toHaveCount(0);
+      await applyAxes(page, { layout: "bento", ux });
+      await frames(page);
+      const content = await page.evaluate(() => {
+        const main = document
+          .querySelector("idg-layout")
+          ?.shadowRoot?.querySelector<HTMLElement>(".main");
+        if (!main) throw new Error("no main region");
+        const style = getComputedStyle(main);
+        return (
+          main.getBoundingClientRect().width -
+          Number.parseFloat(style.paddingLeft) -
+          Number.parseFloat(style.paddingRight)
+        );
+      });
+      expect(content).toBeGreaterThanOrEqual(240);
+    });
+  }
+});
