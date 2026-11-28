@@ -20,21 +20,112 @@ function rgb(hex: string): string {
 }
 
 test.describe("the gallery's previews", () => {
-  test("make every tile of every axis look different from the others in a still frame", async ({
+  // What a viewer sees of a tile in a still frame is what its elements compute to: colours, shapes,
+  // sizes, places and the cues a mode sets. Two tiles of an axis must differ in several of them,
+  // not in a pixel, so a tile that is scoped to the wrong value, or drawn the same as another,
+  // fails here.
+  test("make every tile of every axis differ from the others in several things a viewer sees in a still frame", async ({
     page,
   }) => {
     await open(page);
     for (const axis of AXES) {
       const previews = page.locator(`li[data-axis="${axis}"] .tile-preview`);
-      const count = await previews.count();
-      expect(count).toBe(REGISTRY[axis].variations.length);
-      const frames = new Set<string>();
-      for (let index = 0; index < count; index += 1) {
-        const picture = await previews.nth(index).screenshot({ animations: "disabled" });
-        frames.add(picture.toString("base64"));
+      expect(await previews.count()).toBe(REGISTRY[axis].variations.length);
+      const seen = await previews.evaluateAll((all) =>
+        all.map((preview) => {
+          const origin = preview.getBoundingClientRect();
+          const cues: string[] = [];
+          for (const element of [preview, ...preview.querySelectorAll("*")]) {
+            const style = getComputedStyle(element);
+            const box = element.getBoundingClientRect();
+            cues.push(
+              [
+                style.backgroundColor,
+                style.color,
+                style.borderTopLeftRadius,
+                style.borderTopWidth,
+                style.boxShadow,
+                style.fontFamily,
+                style.fontSize,
+                style.fontWeight,
+                style.textTransform,
+                style.outlineWidth,
+                style.opacity,
+                style.transform,
+                style.transitionTimingFunction,
+                style.transitionDuration,
+                style.animationTimingFunction,
+                style.animationDuration,
+                Math.round(box.left - origin.left),
+                Math.round(box.top - origin.top),
+                Math.round(box.width),
+                Math.round(box.height),
+              ].join("|"),
+            );
+          }
+          return cues;
+        }),
+      );
+      for (let first = 0; first < seen.length; first += 1) {
+        for (let second = first + 1; second < seen.length; second += 1) {
+          const one = seen[first] ?? [];
+          const other = seen[second] ?? [];
+          let differing = Math.abs(one.length - other.length);
+          for (let at = 0; at < Math.min(one.length, other.length); at += 1) {
+            if (one[at] !== other[at]) differing += 1;
+          }
+          expect(
+            differing,
+            `${axis} tiles ${String(first)} and ${String(second)}`,
+          ).toBeGreaterThanOrEqual(3);
+        }
       }
-      expect(frames.size, axis).toBe(count);
     }
+  });
+
+  test("show each UX mode's feel in a still frame: how its easing curves, how long it takes, how far a hover lifts and a press squashes", async ({
+    page,
+  }) => {
+    await open(page);
+    const modes = await page.locator('li[data-axis="ux"] .tile-preview').evaluateAll((all) =>
+      all.map((preview) => {
+        const ghosts = [...preview.querySelectorAll(".ux-ghost")].map((ghost) =>
+          Math.round(ghost.getBoundingClientRect().left),
+        );
+        const style = (selector: string) => {
+          const element = preview.querySelector(selector);
+          if (element === null) throw new Error(`no ${selector}`);
+          return getComputedStyle(element);
+        };
+        return {
+          ghosts: ghosts.join(),
+          lift: style(".ux-lifted").transform,
+          press: style(".ux-pressed").transform,
+          gauge: Math.round(
+            preview.querySelector(".ux-gauge-fill")?.getBoundingClientRect().width ?? -1,
+          ),
+        };
+      }),
+    );
+    const mode = (id: string) => {
+      const at = REGISTRY.ux.variations.findIndex((each) => each.id === id);
+      const found = modes[at];
+      if (found === undefined) throw new Error(`no ${id} tile`);
+      return found;
+    };
+    for (const [first, second] of [
+      ["comfortable", "playful"],
+      ["comfortable", "calm"],
+      ["playful", "calm"],
+    ] as const) {
+      const one = mode(first);
+      const other = mode(second);
+      expect(one.ghosts, `${first} and ${second} curve`).not.toBe(other.ghosts);
+      expect(one.gauge, `${first} and ${second} duration`).not.toBe(other.gauge);
+    }
+    expect(mode("playful").lift).not.toBe(mode("comfortable").lift);
+    expect(mode("playful").press).not.toBe(mode("comfortable").press);
+    expect(mode("calm").lift).toBe("none");
   });
 
   test("show a theme's heading in its display face, and its colours in both schemes", async ({
