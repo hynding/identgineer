@@ -85,7 +85,7 @@ test.describe("a table with many columns", () => {
               .filter((box) => box.scrollWidth > box.clientWidth)
               .map(
                 (box) =>
-                  `${box.getAttribute("aria-labelledby")} by ${box.scrollWidth - box.clientWidth}px`,
+                  `${String(box.getAttribute("aria-labelledby"))} by ${String(box.scrollWidth - box.clientWidth)}px`,
               ),
           );
           for (const table of found) cut.push(`${path} at ${String(width)}px: ${table}`);

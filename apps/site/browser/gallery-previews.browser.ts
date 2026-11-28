@@ -90,7 +90,7 @@ test.describe("the gallery's previews", () => {
           }
           expect(
             differing,
-            `${axis} tiles ${REGISTRY[axis].variations[first]?.id ?? first} and ${REGISTRY[axis].variations[second]?.id ?? second}`,
+            `${axis} tiles ${String(REGISTRY[axis].variations[first]?.id ?? first)} and ${String(REGISTRY[axis].variations[second]?.id ?? second)}`,
           ).toBeGreaterThanOrEqual(3);
         }
       }
