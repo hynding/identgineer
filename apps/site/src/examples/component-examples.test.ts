@@ -158,4 +158,12 @@ describe.skipIf(!described)("the registry against the components package's docs"
     }
     expect(wrong).toEqual([]);
   });
+
+  it("says of the toast region's example what it shows: one toast in its corner, none waiting", () => {
+    const example = COMPONENT_EXAMPLES["idg-toast-region"];
+    const toasts = example?.nodes.flatMap((node) => node.children ?? []) ?? [];
+    expect(toasts).toHaveLength(1);
+    expect(example?.caption).not.toMatch(/waiting|queued/i);
+    expect(example?.caption).toMatch(/one toast/i);
+  });
 });
