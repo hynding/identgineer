@@ -1,0 +1,59 @@
+import { UX_MODES, applyAxes } from "./axes";
+import { expect, test } from "./fixtures";
+import { hydrated, settleFrames } from "./reflow";
+
+// On a 320px window a page gives its content about 197px (a tile's padding and the page's gutters).
+// The banner's own padding is part of that, and in the larger modes it must give way, so that its
+// buttons stay inside it and the words of their labels have the room they need.
+
+for (const design of ["flat", "pixel", "brutalist"] as const) {
+  test(`keeps its buttons inside it in a 197px box on a 320px window, in every UX mode, in ${design}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto("/fixtures/button.html");
+    await hydrated(page);
+    await page.evaluate(() => {
+      const holder = document.createElement("div");
+      holder.id = "phone-box";
+      holder.style.inlineSize = "197px";
+      const banner = document.createElement("idg-consent-banner") as HTMLElement & {
+        consent: unknown;
+      };
+      banner.setAttribute("placement", "inline");
+      banner.consent = {
+        get: () => ({ state: "unknown", decidedAt: null }),
+        grant: () => true,
+        deny: () => true,
+        reset: () => true,
+        onChange: () => () => undefined,
+      };
+      holder.append(banner);
+      document.body.prepend(holder);
+    });
+    await hydrated(page);
+    const problems: string[] = [];
+    for (const ux of UX_MODES) {
+      await applyAxes(page, { design, ux, theme: "terminal", scheme: "light" });
+      await settleFrames(page);
+      const found = await page.evaluate(() => {
+        const box = document.getElementById("phone-box")?.getBoundingClientRect();
+        const banner = document
+          .querySelector("#phone-box idg-consent-banner")
+          ?.shadowRoot?.querySelector(".banner");
+        if (!box || !banner) throw new Error("no banner");
+        const past: string[] = [];
+        for (const part of [banner, ...banner.querySelectorAll("idg-button")]) {
+          const edge = part.getBoundingClientRect();
+          if (edge.right > box.right + 1)
+            past.push(`${part.localName} by ${String(Math.round(edge.right - box.right))}px`);
+          const control = part.shadowRoot?.querySelector(".control")?.getBoundingClientRect();
+          if (control && control.right > box.right + 1) past.push("a control past the box");
+        }
+        return past;
+      });
+      for (const each of found) problems.push(`${ux}: ${each}`);
+    }
+    expect(problems).toEqual([]);
+  });
+}
