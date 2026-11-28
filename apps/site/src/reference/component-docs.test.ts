@@ -190,6 +190,29 @@ describe("text in docs.json, which is only ever text", () => {
     expect(record?.cssProperties[0]?.name).toBe(clipped(name));
   });
 
+  it("cuts a long text of words at a word, never inside one", () => {
+    const words = "lorem ipsum ".repeat(600);
+    const [record] = readComponentDocs(
+      docs(
+        component({
+          docs: words,
+          props: [{ name: words, attr: words, type: words, docs: words }],
+        }),
+      ),
+    );
+    const property = record?.properties[0];
+    const cut = [
+      record?.summary[0],
+      property?.name,
+      property?.attribute,
+      property?.type,
+      property?.description,
+    ];
+    for (const text of cut) {
+      expect(text, "cut by the limit").toMatch(/\b(?:lorem|ipsum)…$/);
+    }
+  });
+
   it("does not cut a character in two when it clips", () => {
     const emoji = "😀".repeat(REFERENCE_LIMITS.name);
     const [record] = readComponentDocs(
