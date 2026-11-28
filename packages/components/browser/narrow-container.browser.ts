@@ -11,7 +11,7 @@ import { withoutStyleQueries } from "./without-style-queries";
 // the type size and the controls' sizes: no word is broken across lines, and nothing is painted
 // outside the component's own box.
 
-const BOX_WIDTHS = [200, 230, 270] as const;
+const BOX_WIDTHS = [200, 230, 270, 330, 390] as const;
 const DESIGNS = ["flat", "pixel", "brutalist", "editorial"] as const;
 
 const ENGINES = [
