@@ -388,10 +388,14 @@ test.describe("the gallery's grid", () => {
         list.setAttribute("data-count", String(list.children.length));
       });
       const grid = await gridOf(page, 'ul.gallery-tiles:has(li[data-axis="theme"])');
-      expect(grid.columns).toBeGreaterThanOrEqual(1);
-      if (grid.columns > 1) {
-        expect(9 % grid.columns, `${String(width)}px: ${String(grid.columns)} columns`).toBe(0);
-      }
+      // Nine tiles are one to a row on a phone and three to a row from 820px, in three full rows:
+      // the rows are read from where the tiles stand, so a count without rules (one column) fails.
+      const columns = width < 820 ? 1 : 3;
+      expect(grid, `${String(width)}px`).toMatchObject({
+        columns,
+        rows: 9 / columns,
+        last: columns,
+      });
     }
   });
 });
