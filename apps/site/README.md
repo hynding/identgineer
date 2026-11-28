@@ -416,15 +416,19 @@ every value has a tile, a tile's link applies the choice both with and without s
 current value is marked with `aria-current` and visibly, the combinations and Surprise me work,
 and the page reads without scripting.
 
-CI runs the browser suite in fifteen parts (`browser/parts.ts`): each engine's fit sweep in four (the
-home and identity pages together, every other page, the components index with the page of
-`idg-input`, and the variations gallery alone), the axe sweep of every page in every look, the layouts
-suite, chosen by a tag on each test or by its file, and every other test in the last.
+CI runs the browser suite in twenty-four parts (`browser/parts.ts`): each engine's fit sweep in six (the
+home page and the identity page each alone, every other page, the components index, the page of
+`idg-input` and the variations gallery, each alone), each engine's narrow-window sweep of every component's example
+(at 320 and 390px, in every layout and in the UX modes, with no word broken, nothing outside its stage and
+no sideways scroll), the axe sweep of every page in every look, the layouts suite, chosen by a tag on
+each test or by its file, and every other test in the last.
 `pnpm --filter @identgineer/site test:browser:part <part>` runs one, and
 `test:browser:parts` checks that the parts hold every test exactly once, which CI does on every run.
-On two workers a fit part takes four to five minutes (the components' pages, which are two sweeps in
-one, seven), the axe sweep about four, the layouts suite three and a half and the last part about
-four, so none is near the nine minutes at which another part would be added.
+On two workers, with Inter, measured on a four-core machine, a fit part takes four to six and a half
+minutes (the other pages' part about five and a half, the gallery six, the components index five, a
+component's page four, and the home page and the identity page about three each), an examples part
+about four, the axe sweep six, the layouts suite four and a half and the last part five, so the longest
+is no more than about six minutes, the size at which another part would be added.
 
 `IDG_CPU_THROTTLE=6` runs the hydration tests with the page's CPU six times slower, as a slow CI
 runner is; add `--repeat-each=3` to repeat them.

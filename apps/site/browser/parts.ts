@@ -14,18 +14,18 @@ export const ENGINE_KEYS = ["chromium", "no-calc-size", "no-style-queries"] as c
 
 /**
  * The pages whose fit sweep is a part of its own in each engine, by the part's name: the two longest
- * of the original sweeps together, the components' index and a component's page each alone, and the
+ * of the original sweeps each alone, the components' index and a component's page each alone, and the
  * gallery, which is swept at seven widths, alone.
  */
 const OWN_PART: Readonly<Record<string, string>> = {
-  "/": "1",
-  "/identity/": "1",
+  "/": "home",
+  "/identity/": "identity",
   "/components/": "index",
   "/components/idg-input/": "component",
   "/variations/": "gallery",
 };
 const OTHER_PART = "2";
-const PART_NAMES = ["1", OTHER_PART, "index", "component", "gallery"] as const;
+const PART_NAMES = ["home", "identity", OTHER_PART, "index", "component", "gallery"] as const;
 
 export type EngineKey = (typeof ENGINE_KEYS)[number];
 

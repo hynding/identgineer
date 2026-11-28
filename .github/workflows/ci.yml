@@ -62,13 +62,13 @@ jobs:
       - run: pnpm --filter @identgineer/components test:browser --shard=${{ matrix.shard }}/2
 
   site-browser:
-    # Short, so the parts' names fit in the checks list: "site (chromium-1)".
+    # Short, so the parts' names fit in the checks list: "site (chromium-home)".
     name: site (${{ matrix.part }})
     runs-on: ubuntu-latest
     # A job of its own, so the components suite's two halves are not slowed. The fit sweep runs in
     # three engines (Chromium, without calc-size() as Safari, and without calc-size() or container
-    # style queries as Firefox), and in each engine in five parts by page: the home and identity
-    # pages, every design with every layout, then the theming guide the same way and every other
+    # style queries as Firefox), and in each engine in six parts by page: the home page and the identity
+    # page each alone, every design with every layout, then the theming guide the same way and every other
     # page in eight pairs, then the components index, one component's page, and the variations
     # gallery, each alone, the last being swept at seven widths. The narrow-window sweep of every
     # component's example is a part in each engine. The axe sweep of every page in every look is a
@@ -81,17 +81,20 @@ jobs:
       fail-fast: false
       matrix:
         part:
-          - chromium-1
+          - chromium-home
+          - chromium-identity
           - chromium-2
           - chromium-index
           - chromium-component
           - chromium-gallery
-          - no-calc-size-1
+          - no-calc-size-home
+          - no-calc-size-identity
           - no-calc-size-2
           - no-calc-size-index
           - no-calc-size-component
           - no-calc-size-gallery
-          - no-style-queries-1
+          - no-style-queries-home
+          - no-style-queries-identity
           - no-style-queries-2
           - no-style-queries-index
           - no-style-queries-component
