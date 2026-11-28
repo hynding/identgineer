@@ -1641,7 +1641,7 @@ figcaption {
 
 /* A table of many columns, where it does not fit, is a card for each row: the column's name before
    each cell, and the header row kept for a reader who has no use for the card's look. Four columns
-   need 44rem; five or more, which need more, are cards from a box of 60rem and narrower. */
+   need 44rem; five or more, which need more, are cards from a box of 52rem and narrower. */
 @container table (max-inline-size: 44rem) {
   .table-cards,
   .table-cards :is(thead, tbody, tr, th, td) {
@@ -1687,7 +1687,7 @@ figcaption {
   }
 }
 
-@container table (max-inline-size: 60rem) {
+@container table (max-inline-size: 52rem) {
   .table-cards-wide,
   .table-cards-wide :is(thead, tbody, tr, th, td) {
     display: block;
