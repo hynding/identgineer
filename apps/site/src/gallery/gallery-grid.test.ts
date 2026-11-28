@@ -9,7 +9,9 @@ function lastRow(count: number, columns: number): number {
 describe("the columns of a gallery's tiles", () => {
   it.each([
     [8, 4, 4],
-    [8, 3, 3],
+    [8, 3, 2],
+    [8, 2, 2],
+    [10, 4, 2],
     [9, 3, 3],
     [9, 2, 1],
     [9, 4, 3],
@@ -19,6 +21,18 @@ describe("the columns of a gallery's tiles", () => {
     [8, 1, 1],
   ])("for %i tiles where %i fit are %i", (count, fit, expected) => {
     expect(columnsFor(count, fit)).toBe(expected);
+  });
+
+  it("leave no short last row where the count divides into full rows of two or more", () => {
+    for (let count = 4; count <= 40; count += 1) {
+      for (let fit = 2; fit <= 4; fit += 1) {
+        const divides = Array.from({ length: fit - 1 }, (_, at) => at + 2).some(
+          (columns) => count % columns === 0,
+        );
+        if (!divides) continue;
+        expect(count % columnsFor(count, fit), `${String(count)} in ${String(fit)}`).toBe(0);
+      }
+    }
   });
 
   it("never leave a last row of one tile where another count of columns avoids it", () => {
