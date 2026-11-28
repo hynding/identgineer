@@ -327,6 +327,55 @@ test.describe("the gallery's grid", () => {
     expect(total).toBeLessThan(14000);
   });
 
+  // The contents list stands above the sections, in a row, in every layout, so that the tiles have
+  // the whole width of the page's content and no column beside them is left empty.
+  for (const width of [820, 1440, 1920]) {
+    test(`gives the tiles the page's whole content width in every layout at ${String(width)}px`, async ({
+      page,
+    }) => {
+      for (const layout of LAYOUTS) {
+        await open(page, `?idg-layout=${layout}`, width);
+        const found = await page.evaluate(() => {
+          const contents = document.querySelector("nav.contents")?.getBoundingClientRect();
+          const section = document.querySelector("section.prose-section")?.getBoundingClientRect();
+          const article = document.querySelector("article.gallery")?.getBoundingClientRect();
+          const room = document.querySelector(".gallery-room")?.getBoundingClientRect();
+          const lists = [...document.querySelectorAll<HTMLElement>("ul.gallery-tiles")].map(
+            (list) => {
+              const tops = [...list.children].map((tile) =>
+                Math.round(tile.getBoundingClientRect().top),
+              );
+              const columns = tops.filter((top) => top === tops[0]).length;
+              return { count: list.children.length, columns };
+            },
+          );
+          return {
+            asides: document.querySelectorAll('nav[slot="aside"]').length,
+            above:
+              contents !== undefined && section !== undefined && contents.bottom <= section.top,
+            share: article && room ? room.width / article.width : 0,
+            lists,
+          };
+        });
+        expect(found.asides, `${layout}: no copy of the contents in an aside`).toBe(0);
+        expect(found.above, `${layout}: contents above the sections`).toBe(true);
+        expect(found.share, `${layout}: the tiles' room is the article's`).toBeGreaterThan(0.95);
+        for (const { count, columns } of found.lists) {
+          if (columns > 1) {
+            expect(
+              count % columns,
+              `${layout} at ${String(width)}px: ${String(count)} in ${String(columns)}`,
+            ).toBe(0);
+          }
+        }
+        const eight = found.lists.find((list) => list.count === 8);
+        if (width >= 1440 && !["centered", "split-hero", "side-rail"].includes(layout)) {
+          expect(eight?.columns, `${layout} at ${String(width)}px: eight tiles`).toBe(4);
+        }
+      }
+    });
+  }
+
   test("lays out a ninth value in full rows or with no row of one, at every width", async ({
     page,
   }) => {
