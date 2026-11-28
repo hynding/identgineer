@@ -41,7 +41,13 @@
   flex-wrap: wrap;
   align-items: center;
   gap: calc(var(--idg-space-s) * var(--idg-density-gap-scale));
-  padding: calc(var(--idg-space-s) * var(--idg-density-gap-scale));
+  /* The padding gives way, to the xs step at the least, where the window is narrow against the
+     text (its width less twenty times the page's text size), as a button's does, so that the words
+     of the choices have the room they need. At 100% text it is the token from a window of 320px. */
+  padding: min(
+    calc(var(--idg-space-s) * var(--idg-density-gap-scale)),
+    max(var(--idg-space-xs), calc(100vw - 20rem))
+  );
   border-width: var(--idg-surface-border-width);
   border-style: var(--idg-surface-border-style);
   border-color: var(--idg-surface-border-color);
@@ -105,6 +111,14 @@
 .choices > idg-button {
   flex: 1 1 min(100%, var(--idg-size-xs));
   min-inline-size: 0;
+}
+
+/* The buttons give their padding way in the same narrow window, for the words of their labels. */
+.choices > idg-button::part(control) {
+  padding-inline: min(
+    var(--idg-density-control-padding-inline),
+    max(var(--idg-space-2xs), calc(100vw - 20rem))
+  );
 }
 
 .preferences {
