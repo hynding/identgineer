@@ -35,15 +35,29 @@ test.describe("the gallery's previews", () => {
         all.map((preview) => {
           const origin = preview.getBoundingClientRect();
           const cues: string[] = [];
-          for (const element of [preview, ...preview.querySelectorAll("*")]) {
+          const elements: Element[] = [];
+          const collect = (element: Element) => {
+            elements.push(element);
+            for (const child of element.shadowRoot?.children ?? []) collect(child);
+            for (const child of element.children) collect(child);
+          };
+          collect(preview);
+          for (const element of elements) {
             const style = getComputedStyle(element);
             const box = element.getBoundingClientRect();
+            // A box with no size is not seen (a hidden label sits far from its tile and moves
+            // with the page's scroll), so it is not a cue.
+            if (box.width === 0 || box.height === 0) continue;
             cues.push(
               [
                 style.backgroundColor,
                 style.color,
                 style.borderTopLeftRadius,
                 style.borderTopWidth,
+                style.borderTopStyle,
+                style.borderTopColor,
+                style.backdropFilter,
+                style.backgroundImage,
                 style.boxShadow,
                 style.fontFamily,
                 style.fontSize,
@@ -76,7 +90,7 @@ test.describe("the gallery's previews", () => {
           }
           expect(
             differing,
-            `${axis} tiles ${String(first)} and ${String(second)}`,
+            `${axis} tiles ${REGISTRY[axis].variations[first]?.id ?? first} and ${REGISTRY[axis].variations[second]?.id ?? second}`,
           ).toBeGreaterThanOrEqual(3);
         }
       }
