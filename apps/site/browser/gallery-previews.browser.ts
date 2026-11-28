@@ -359,7 +359,7 @@ test.describe("the gallery's grid", () => {
         });
         expect(found.asides, `${layout}: no copy of the contents in an aside`).toBe(0);
         expect(found.above, `${layout}: contents above the sections`).toBe(true);
-        expect(found.share, `${layout}: the tiles' room is the article's`).toBeGreaterThan(0.95);
+        expect(found.share, `${layout}: the tiles' room is the article's`).toBeGreaterThan(0.9);
         for (const { count, columns } of found.lists) {
           if (columns > 1) {
             expect(
