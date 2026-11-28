@@ -2170,7 +2170,10 @@ figcaption {
 /* The tallest mode's sample is about this high, so the samples of a row are of one height and the
    text under them starts at the same place; nothing is clipped, a sample taller than this is. */
 .tile-preview-ux {
-  min-block-size: 13em;
+  /* In rem, not the preview's own em, which a mode's type scale changes, so every mode's tile is as
+     tall as the others and its text starts at the same place. */
+  min-block-size: 19rem;
+  align-content: start;
 }
 
 .tile-preview-design {
