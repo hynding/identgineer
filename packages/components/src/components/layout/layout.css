@@ -1201,8 +1201,16 @@
     background: var(--idg-surface-background);
   }
 
+  /* The main tile has twice the others' padding where there is room; in one column on a phone
+     it has the same, which leaves the page's content most of the window. */
   .main {
-    padding: calc(var(--_pad) * 2);
+    padding: var(--_pad);
+  }
+
+  @container idg-shell (min-inline-size: 40rem) {
+    .main {
+      padding: calc(var(--_pad) * 2);
+    }
   }
 
   .footer {
