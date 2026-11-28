@@ -74,13 +74,37 @@
   }
 }
 
-/* Embedded, the region is laid out inside its host rather than in the top layer. */
+/* Embedded, the region is laid out in the flow of its host rather than in the top layer, so the
+   host's box is what holds it: the page gives the host a size, and the region gathers at the
+   position's corner of it, never past it. */
 :host([embedded]) {
-  position: relative;
+  display: flex;
+  flex-direction: column;
 }
 
 :host([embedded]) .region {
-  position: absolute;
+  /* The frame is the page's own box, which may be narrow, so the gutter is the smaller one. */
+  --_gutter: var(--idg-space-xs);
+
+  position: relative;
+  inset: auto;
   inline-size: min(26rem, 100%);
   max-block-size: 100%;
+  margin: 0;
+}
+
+:host([embedded]) .position-bottom-start,
+:host([embedded]) .position-bottom-center,
+:host([embedded]) .position-bottom-end {
+  margin-block-start: auto;
+}
+
+:host([embedded]) .position-top-center,
+:host([embedded]) .position-bottom-center {
+  margin-inline: auto;
+}
+
+:host([embedded]) .position-top-end,
+:host([embedded]) .position-bottom-end {
+  margin-inline-start: auto;
 }
