@@ -85,6 +85,15 @@
   max-inline-size: 100%;
 }
 
+/* The buttons give their padding way where the window is narrow against the text, as the banner's
+   do, for the words of their labels. */
+.actions > idg-button::part(control) {
+  padding-inline: min(
+    var(--idg-density-control-padding-inline),
+    max(var(--idg-space-2xs), calc(100vw - 20rem))
+  );
+}
+
 .confirm {
   display: flex;
   flex-direction: column;
