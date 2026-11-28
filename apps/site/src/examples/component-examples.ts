@@ -597,7 +597,7 @@ export const COMPONENT_EXAMPLES = {
   },
   "idg-toast-region": {
     stage: "block",
-    caption: "The corner toasts appear in, with one toast waiting.",
+    caption: "The corner toasts appear in, showing one toast.",
     inert: true,
     nodes: [
       el(
