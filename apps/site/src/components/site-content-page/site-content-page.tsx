@@ -200,37 +200,48 @@ export class SiteContentPage {
 
   /**
    * A table of four columns or more is drawn as one card for each row on a window too narrow for
-   * its columns. Its cells then stop being table cells to the browser, so each says what it is
-   * with a role, and carries its column's name for the card to show.
+   * its columns, and one of five or more, which needs more room, from a wider box. Its cells then
+   * stop being table cells to the browser, so each says what it is with a role, and carries its
+   * column's name for the card to show. The caption stands above the scrolling box, not in it, so
+   * it wraps within what is visible whatever the table's own width; the table is named by it.
    */
   private renderTable(block: TableBlock, id: string) {
     const cards = block.columns.length > 3;
+    const wide = block.columns.length > 4;
     const role = (name: string) => (cards ? { role: name } : {});
     return (
-      <div class="table-scroll" role="region" aria-labelledby={id} tabindex="0">
-        <table class={cards ? "table-cards" : undefined} {...role("table")}>
-          <caption id={id}>{block.caption}</caption>
-          <thead {...role("rowgroup")}>
-            <tr {...role("row")}>
-              {block.columns.map((column) => (
-                <th scope="col" {...role("columnheader")}>
-                  {column}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody {...role("rowgroup")}>
-            {block.rows.map((row) => (
+      <div class="table-block">
+        <p class="table-caption" id={id}>
+          {block.caption}
+        </p>
+        <div class="table-scroll" role="region" aria-labelledby={id} tabindex="0">
+          <table
+            class={cards ? { "table-cards": true, "table-cards-wide": wide } : undefined}
+            aria-labelledby={id}
+            {...role("table")}
+          >
+            <thead {...role("rowgroup")}>
               <tr {...role("row")}>
-                {row.map((cell, column) => (
-                  <td data-label={cards ? block.columns[column] : undefined} {...role("cell")}>
-                    {renderInlines(cell)}
-                  </td>
+                {block.columns.map((column) => (
+                  <th scope="col" {...role("columnheader")}>
+                    {column}
+                  </th>
                 ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody {...role("rowgroup")}>
+              {block.rows.map((row) => (
+                <tr {...role("row")}>
+                  {row.map((cell, column) => (
+                    <td data-label={cards ? block.columns[column] : undefined} {...role("cell")}>
+                      {renderInlines(cell)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
     );
   }
