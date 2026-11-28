@@ -1,8 +1,5 @@
 :host {
   display: block;
-  /* What is measured to place the list beside or above the panel is the room the tabs have, not
-     the window's. */
-  container: idg-tabs / inline-size;
   min-inline-size: 0;
   color: var(--idg-color-text);
   font-family: var(--idg-font-family-body);
@@ -80,14 +77,19 @@
   overflow-wrap: break-word;
 }
 
-/* A vertical list beside its panel needs room for both, and where the tabs' box is short of it (a
-   phone's card, a large text size, a narrow column) it has not: the labels would break and the panel
-   have a few letters to a line. Then the list is drawn above the panel, in a row that wraps. It is
-   still a vertical tablist to a reader and to the keyboard (Up and Down move along it, as announced,
-   and so do Left and Right). The box is what is measured, in rem, which counts the browser's text
-   size (and which zoom enlarges): 22rem is 352px at 100% text. The tabs' own sizes do not change:
-   sizing by content counts them as before. idg-tab draws its label to the row by the same query. */
-@container idg-tabs (inline-size < 22rem) {
+/* A vertical list beside its panel needs room for both, and where the window is short of it (a
+   large text size in a window narrower than a tablet, or a window narrower than any phone) it has
+   not: the labels would break and the panel have a few letters to a line. Then the list is drawn
+   above the panel, in a row that wraps. It is still a vertical tablist to a reader and to the
+   keyboard (Up and Down move along it, as announced, and so do Left and Right). The window is what
+   is measured, in rem, which a media query counts in the browser's text size (and which zoom
+   enlarges): 20rem is 320px at 100% text, so from the narrowest phone up the list is beside its
+   panel as it always was, and with the browser's text at 200% it is above it in a window narrower
+   than 640px. A page that sets its own root font size does not move this width. In a narrow
+   container on a wide window the list stays beside its panel, as it always did. The tabs' own sizes
+   do not change: sizing by content counts them as before. idg-tab draws its label to the row by the
+   same query. */
+@media (width < 20rem) {
   :host([orientation="vertical"]) .tabs {
     flex-direction: column;
     align-items: stretch;
