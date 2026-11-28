@@ -161,3 +161,29 @@ test.describe("the bento main tile on a phone", () => {
     });
   }
 });
+
+test.describe("a layout with nothing in its aside", () => {
+  // The aside's column is for the aside: with none in the page the content has it too, so the
+  // content stands as far from the window's right edge as from its left.
+  for (const layout of ["top-bar", "magazine", "bento"] as const) {
+    test(`leaves no empty column beside the content in ${layout} at 1440px`, async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto("/fixtures/layout-shell.html");
+      await expect(page.locator("idg-layout:not(.hydrated)")).toHaveCount(0);
+      await page.evaluate(() => {
+        for (const element of document.querySelectorAll('[slot="aside"]')) element.remove();
+      });
+      await applyAxes(page, { layout });
+      await frames(page);
+      const margins = await page.evaluate(() => {
+        const main = document
+          .querySelector("idg-layout")
+          ?.shadowRoot?.querySelector<HTMLElement>(".main")
+          ?.getBoundingClientRect();
+        if (!main) throw new Error("no main region");
+        return { left: main.left, right: document.documentElement.clientWidth - main.right };
+      });
+      expect(Math.abs(margins.left - margins.right)).toBeLessThanOrEqual(1);
+    });
+  }
+});
