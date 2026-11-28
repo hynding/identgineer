@@ -135,7 +135,7 @@
 /* Too narrow for an icon, the text and the controls side by side without squeezing the text to a
    few letters per line: the close button joins the icon on a row of its own, and the text and the
    action each take the full width below. */
-@container (inline-size < 20rem) {
+@container (inline-size < 24rem) {
   .toast {
     display: grid;
     grid-template-columns: 1fr auto;
