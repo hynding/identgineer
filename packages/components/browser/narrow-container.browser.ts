@@ -151,9 +151,12 @@ for (const engine of ENGINES) {
       await page.goto("/fixtures/button.html");
       await hydrated(page);
       const problems: string[] = [];
-      for (const width of BOX_WIDTHS) {
+      for (const [index, width] of BOX_WIDTHS.entries()) {
         await place(page, width);
-        if (engine.strip) expect(await engine.strip(page), "taken out").toBeGreaterThan(0);
+        // The styles are shared by every element, so once is enough, and a second take-out finds nothing.
+        if (engine.strip && index === 0) {
+          expect(await engine.strip(page), "taken out").toBeGreaterThan(0);
+        }
         for (const design of DESIGNS) {
           for (const ux of UX_MODES) {
             await applyAxes(page, { design, ux });
