@@ -135,6 +135,11 @@
   .panel {
     --_pad: calc(var(--idg-space-2xs) * var(--idg-density-gap-scale));
   }
+
+  /* The buttons give their own padding back too, as the word of a label has the room it needs. */
+  .actions idg-button::part(control) {
+    padding-inline: var(--idg-space-2xs);
+  }
 }
 
 /* The container's own width decides, never the viewport's. 40rem is --idg-size-xl. A stacked
