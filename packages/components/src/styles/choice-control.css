@@ -37,6 +37,9 @@
   /* A label in a narrow box with doubled text is held to the box, and its words break rather than
      push the page sideways. */
   max-inline-size: 100%;
+  /* A label whose longest word does not fit beside the control goes below it, whole, rather than
+     break the word. */
+  flex-wrap: wrap;
   gap: calc(var(--idg-space-xs) * var(--idg-density-gap-scale));
   min-block-size: var(--idg-density-target-size);
   cursor: pointer;
@@ -116,7 +119,11 @@
 }
 
 .text {
-  min-inline-size: 0;
+  /* As wide as its longest word, which is what decides whether it fits beside the control; the
+     box still holds it, and breaks that word only if the box is narrower than it. */
+  flex: 1 1 0;
+  min-inline-size: min-content;
+  max-inline-size: 100%;
   overflow-wrap: break-word;
 }
 
