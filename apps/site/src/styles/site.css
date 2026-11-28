@@ -2367,6 +2367,110 @@ figcaption {
   transition: inset-inline-start var(--idg-motion-duration-slow) var(--idg-motion-easing-emphasized);
 }
 
+/* How a hover lifts a control and a press squashes it, held in the state they show: the frame is
+   the control's resting size, so a press that squashes it is seen against it. */
+.ux-feel {
+  display: flex;
+  align-items: flex-end;
+  gap: calc(var(--idg-space-s) * var(--idg-density-gap-scale));
+  padding-block-start: var(--idg-space-2xs);
+}
+
+.ux-lifted,
+.ux-pressed {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-block-size: 1.5rem;
+  padding-inline: var(--idg-space-xs);
+  border-radius: var(--idg-shape-radius-sm);
+  background: var(--idg-color-accent-subtle);
+  color: var(--idg-color-text);
+  font-size: var(--idg-font-size-step-neg1);
+}
+
+.ux-lifted {
+  translate: 0 calc(var(--idg-feedback-hover-lift) * -1);
+  box-shadow: 0 var(--idg-feedback-hover-lift) 0 var(--idg-color-border-strong);
+}
+
+.ux-pressed-frame {
+  display: inline-flex;
+  border: 1px dashed var(--idg-color-border-strong);
+  border-radius: var(--idg-shape-radius-sm);
+}
+
+.ux-pressed {
+  scale: var(--idg-feedback-press-scale);
+}
+
+/* The mode's easing, drawn as where a dot has got to at a fifth, two fifths, three fifths and four
+   fifths of a second: each is an animation held at its time, so a still frame shows the curve. A
+   curve that overshoots puts its dots past the end of the track. */
+@keyframes ux-travel {
+  from {
+    inset-inline-start: 0;
+  }
+
+  to {
+    inset-inline-start: calc(100% - 0.5rem);
+  }
+}
+
+.ux-ghost {
+  position: absolute;
+  inset-block-start: 0.125rem;
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border-radius: var(--idg-shape-radius-pill);
+  background: var(--idg-color-accent);
+  opacity: 0.55;
+  animation: ux-travel 1000ms var(--idg-motion-easing-standard) paused both;
+}
+
+.ux-ghost:nth-child(1) {
+  animation-delay: -200ms;
+}
+
+.ux-ghost:nth-child(2) {
+  animation-delay: -400ms;
+}
+
+.ux-ghost:nth-child(3) {
+  animation-delay: -600ms;
+}
+
+.ux-ghost:nth-child(4) {
+  animation-delay: -800ms;
+}
+
+/* How long the mode takes, drawn as how far a steady movement has got in a tenth of a second: the
+   shorter its base duration, the fuller the bar. */
+@keyframes ux-fill {
+  from {
+    inline-size: 0;
+  }
+
+  to {
+    inline-size: 100%;
+  }
+}
+
+.ux-gauge {
+  block-size: 0.25rem;
+  border-radius: var(--idg-shape-radius-pill);
+  background: var(--idg-color-border);
+}
+
+.ux-gauge-fill {
+  display: block;
+  block-size: 100%;
+  border-radius: inherit;
+  background: var(--idg-color-accent);
+  animation: ux-fill var(--idg-motion-duration-base) linear -100ms paused both;
+}
+
 .ux-hint {
   margin: 0;
   font-size: calc(var(--idg-font-size-step-neg1) * var(--idg-ux-type-scale));

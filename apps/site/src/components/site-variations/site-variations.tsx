@@ -106,8 +106,21 @@ function UxSample() {
       <div class="ux-type">
         Aa <span class="ux-measure" />
       </div>
+      <div class="ux-feel">
+        <span class="ux-lifted">Hover</span>
+        <span class="ux-pressed-frame">
+          <span class="ux-pressed">Press</span>
+        </span>
+      </div>
       <div class="ux-track">
+        <span class="ux-ghost" />
+        <span class="ux-ghost" />
+        <span class="ux-ghost" />
+        <span class="ux-ghost" />
         <span class="ux-dot" />
+      </div>
+      <div class="ux-gauge">
+        <span class="ux-gauge-fill" />
       </div>
       <p class="ux-hint">Tip: press ? for help</p>
     </div>
