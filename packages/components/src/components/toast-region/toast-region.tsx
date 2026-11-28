@@ -121,6 +121,18 @@ export class IdgToastRegion {
     this.sync();
   }
 
+  // Embedding puts the popover away while it still is one; letting the region out gives it one
+  // again only once it is rendered, so it is shown after that render.
+  @Watch("embedded")
+  embeddedChanged(): void {
+    if (this.embedded && this.shown) this.region?.hidePopover();
+    this.shown = false;
+  }
+
+  componentDidRender(): void {
+    this.showRegion(this.visible.length > 0);
+  }
+
   // Focus can reach a toast by Tab or a click as well as by the hotkey. Escape then sends it back
   // where it came from, or, when it came from nowhere, to the last element that had it.
   @Listen("focusin")
@@ -163,8 +175,11 @@ export class IdgToastRegion {
   @Listen("keydown", { target: "document" })
   handleHotkey(event: KeyboardEvent): void {
     if (event.key !== this.hotkey || this.visible.length === 0 || !this.region) return;
-    event.preventDefault();
     const active = deepActiveElement();
+    // A region standing in a page's box is not the page's notification corner, so the page keeps
+    // the key, unless focus is already inside the region.
+    if (this.embedded && !(active && isWithin(active, this.host))) return;
+    event.preventDefault();
     if (active && !isWithin(active, this.host)) this.returnFocus = active;
     this.region.focus();
   }
