@@ -5,7 +5,7 @@ import { hydrated, settleFrames } from "./reflow";
 import { withoutCalcSize } from "./without-calc-size";
 import { withoutStyleQueries } from "./without-style-queries";
 
-// A toast, the region a page shows toasts in and vertical tabs are placed in boxes a page gives
+// A toast, the region a page shows toasts in, vertical tabs, a switch, a checkbox and a button are placed in boxes a page gives
 // them, which on a phone are narrow: a card in a column with the page's own padding is about 230px.
 // What a component holds is the component's to keep readable there, in every UX mode, whatever
 // the type size and the controls' sizes: no word is broken across lines, and nothing is painted
@@ -31,6 +31,7 @@ async function place(page: Page, width: number): Promise<void> {
     holder.id = "narrow";
     holder.style.inlineSize = `${String(box)}px`;
     holder.style.display = "grid";
+    holder.style.gridTemplateColumns = "minmax(0, 1fr)";
     holder.style.gap = "16px";
     const make = (
       tag: string,
@@ -45,6 +46,9 @@ async function place(page: Page, width: number): Promise<void> {
     const toast = (id: string, heading: string, description: string, more = {}) =>
       make("idg-toast", { id, heading, description, ...more });
     holder.append(
+      make("idg-switch", { id: "narrow-switch" }, "Notifications"),
+      make("idg-checkbox", { id: "narrow-checkbox" }, "Subscribe to the newsletter"),
+      make("idg-button", { id: "narrow-button" }, "Surprise me"),
       toast("narrow-toast", "Saved", "Your changes are live.", { "action-label": "Undo" }),
       toast("narrow-plain", "Welcome back", "You are signed in."),
       make(
