@@ -41,8 +41,16 @@ export function fitTag(engine: EngineKey, path: string): string {
  */
 const LAYOUTS_FILE = "layouts.browser";
 
+/** The tag of the narrow-window sweep of every component's example in one engine, a part of its own. */
+export function examplesTag(engine: EngineKey): string {
+  return `@examples-${engine}`;
+}
+
 /** The tag of the axe sweep of every page in every look, a part of its own. */
 export const AXE_TAG = "@axe";
+
+/** What the parts of tagged tests leave out of the last ones. */
+const TAGGED = `@fit-|@examples-|${AXE_TAG}`;
 
 const FIT_TAGS = ENGINE_KEYS.flatMap((engine) =>
   PART_NAMES.map((part) => `@fit-${engine}-${part}`),
@@ -51,9 +59,12 @@ const FIT_TAGS = ENGINE_KEYS.flatMap((engine) =>
 /** Each part by its short name, as Playwright's filter arguments. */
 export const PARTS: Readonly<Record<string, readonly string[]>> = {
   ...Object.fromEntries(FIT_TAGS.map((tag) => [tag.slice("@fit-".length), ["--grep", tag]])),
+  ...Object.fromEntries(
+    ENGINE_KEYS.map((engine) => [`examples-${engine}`, ["--grep", examplesTag(engine)]]),
+  ),
   axe: ["--grep", AXE_TAG],
-  layouts: ["--grep-invert", `@fit-|${AXE_TAG}`, LAYOUTS_FILE],
-  rest: ["--grep-invert", `@fit-|${AXE_TAG}`, `^(?!.*${LAYOUTS_FILE.replace(".", "\\.")})`],
+  layouts: ["--grep-invert", TAGGED, LAYOUTS_FILE],
+  rest: ["--grep-invert", TAGGED, `^(?!.*${LAYOUTS_FILE.replace(".", "\\.")})`],
 };
 
 const SITE = fileURLToPath(new URL("..", import.meta.url));

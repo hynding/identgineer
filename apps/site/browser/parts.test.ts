@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ENGINE_KEYS, PARTS, fitTag, partProblems } from "./parts";
 
 describe("the browser suite's parts", () => {
-  it("are each engine's fit sweep in four, by page, the axe sweep of the looks, the layouts and the rest", () => {
+  it("are each engine's fit sweep in four, by page, the narrow-window sweep of the examples in each engine, the axe sweep of the looks, the layouts and the rest", () => {
     expect(Object.keys(PARTS)).toEqual([
       "chromium-1",
       "chromium-2",
@@ -16,14 +16,22 @@ describe("the browser suite's parts", () => {
       "no-style-queries-2",
       "no-style-queries-reference",
       "no-style-queries-gallery",
+      "examples-chromium",
+      "examples-no-calc-size",
+      "examples-no-style-queries",
       "axe",
       "layouts",
       "rest",
     ]);
     expect(PARTS["no-calc-size-2"]).toEqual(["--grep", "@fit-no-calc-size-2"]);
     expect(PARTS.axe).toEqual(["--grep", "@axe"]);
-    expect(PARTS.layouts).toEqual(["--grep-invert", `@fit-|@axe`, "layouts.browser"]);
-    expect(PARTS.rest).toEqual(["--grep-invert", "@fit-|@axe", "^(?!.*layouts\\.browser)"]);
+    expect(PARTS["examples-no-calc-size"]).toEqual(["--grep", "@examples-no-calc-size"]);
+    expect(PARTS.layouts).toEqual(["--grep-invert", "@fit-|@examples-|@axe", "layouts.browser"]);
+    expect(PARTS.rest).toEqual([
+      "--grep-invert",
+      "@fit-|@examples-|@axe",
+      "^(?!.*layouts\\.browser)",
+    ]);
   });
 
   it("put the home page and the identity page first in each engine, the components' pages together, the gallery alone, and every other page second", () => {

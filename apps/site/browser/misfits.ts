@@ -18,10 +18,11 @@ export interface Misfit {
  * letters sit on more than one line is broken inside itself. A line or a control that reaches past
  * the window, or past the nearest box that clips what overflows it, is cut; one that reaches past
  * the nearest box drawn with a border or a background has spilled out of it. Two links, buttons or
- * fields that cover each other, neither inside the other, overlap.
+ * fields that cover each other, neither inside the other, overlap. A scope, a selector, limits the
+ * walk to what is inside the first element that matches it.
  */
-export function misfitsOf(page: Page): Promise<Misfit> {
-  return page.evaluate(() => {
+export function misfitsOf(page: Page, scope?: string): Promise<Misfit> {
+  return page.evaluate((within) => {
     const brokenWords: string[] = [];
     const cut: string[] = [];
     const spilled: string[] = [];
@@ -147,7 +148,7 @@ export function misfitsOf(page: Page): Promise<Misfit> {
       element.closest(".visually-hidden") !== null ||
       getComputedStyle(element).clipPath.includes("inset(50%");
 
-    const visit = (root: Document | ShadowRoot) => {
+    const visit = (root: Document | ShadowRoot | Element) => {
       const walker = document.createTreeWalker(
         root,
         NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
@@ -181,7 +182,9 @@ export function misfitsOf(page: Page): Promise<Misfit> {
         checkWords(node as Text, element);
       }
     };
-    visit(document);
+    const scoped = within === undefined ? null : document.querySelector(within);
+    if (within !== undefined && scoped === null) throw new Error(`nothing matches ${within}`);
+    visit(scoped ?? document);
 
     const contains = (outer: Element, inner: Element) => {
       for (let current: Element | null = inner; current; current = parentOf(current)) {
@@ -211,7 +214,7 @@ export function misfitsOf(page: Page): Promise<Misfit> {
       }
     });
     return { brokenWords, cut, spilled, overlapping };
-  });
+  }, scope);
 }
 
 /** Lets the page lay itself out again at the window's new size. */
