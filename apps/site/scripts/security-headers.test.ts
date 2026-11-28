@@ -7,6 +7,7 @@ import {
   styleSource,
   styleAttributes,
   unexpectedStyleAttributes,
+  checkedWithoutStyleAttributes,
   withoutStyleAttributes,
 } from "./security-headers";
 
@@ -59,6 +60,20 @@ describe("the style attributes of a page", () => {
       expect(unexpectedStyleAttributes(`<i style="${text}"></i>`)).toEqual([text]);
     },
   );
+});
+
+describe("a page the prerender writes", () => {
+  it("loses the one offset attribute a component writes again, and nothing else", () => {
+    expect(
+      checkedWithoutStyleAttributes("index.html", '<i style="--_offset: 4px;" class="a"></i>'),
+    ).toBe('<i class="a"></i>');
+  });
+
+  it("is refused, naming the page and the attribute, when it holds any other style attribute", () => {
+    expect(() =>
+      checkedWithoutStyleAttributes("components/idg-card/index.html", '<p style="color: red"></p>'),
+    ).toThrow(/components\/idg-card\/index\.html.*color: red/);
+  });
 });
 
 describe("a style source", () => {
