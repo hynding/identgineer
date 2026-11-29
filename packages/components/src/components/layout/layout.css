@@ -12,7 +12,11 @@
 
    The layout is read with a style query on --idg-layout-shell, which every layout names. Each
    arrangement says in --_nav how it draws the navigation (inline, disclosure or drawer), which the
-   script reads back instead of measuring anything itself. */
+   script reads back instead of measuring anything itself.
+
+   A layout with a column for the aside beside the content gives it to the content when nothing is
+   slotted into the aside (`.no-aside`). Bento's main tile is padded as its other tiles are below
+   40rem and twice that from there. */
 
 :host {
   display: block;

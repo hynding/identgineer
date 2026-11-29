@@ -1064,6 +1064,13 @@ a skip link, a `header` (brand, menu button, navigation, actions), the hero, `ma
 the markup, and the shell adds no heading of its own. A region with nothing slotted into it is not
 drawn and is not announced.
 
+A layout that gives the aside a column of its own beside the content (`top-bar`, `magazine`,
+`bento`, `dashboard`, `immersive`) gives that column to the content when nothing is slotted into
+`aside`, so the content is as wide as the aside's column and the gap left for it make it wider, and
+the page is not drawn with an empty column at its end. In `bento` the main tile has the padding of
+the other tiles in one column, below `40rem`, and twice that from `40rem`, so that on a phone the
+page's content keeps most of the width.
+
 | Slot         | Region                                                   |
 | ------------ | -------------------------------------------------------- |
 | `brand`      | The name or logo, usually a link                         |

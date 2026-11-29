@@ -71,6 +71,10 @@ function isVisible(element: Element): boolean {
  * own width, never the viewport's. Where a layout collapses the navigation behind a toggle, the
  * stylesheet decides that too, and the script only reads what it decided (`--_nav`).
  *
+ * A layout that gives the aside a column beside the content gives that column to the content when
+ * nothing is slotted into the aside. `bento` pads its main tile as it pads the others below 40rem
+ * of its own width, and twice that from there.
+ *
  * @slot brand - The name or logo, which is also the way home.
  * @slot navigation - The navigation items, as direct children laid out in a row or a column.
  * @slot actions - Buttons and links for the whole page, such as signing in.

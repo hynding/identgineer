@@ -1138,6 +1138,9 @@ export namespace Components {
      * It is a size container, and every layout decides its small, medium and large arrangement from its
      * own width, never the viewport's. Where a layout collapses the navigation behind a toggle, the
      * stylesheet decides that too, and the script only reads what it decided (`--_nav`).
+     * A layout that gives the aside a column beside the content gives that column to the content when
+     * nothing is slotted into the aside. `bento` pads its main tile as it pads the others below 40rem
+     * of its own width, and twice that from there.
      */
     interface IdgLayout {
         /**
@@ -2951,6 +2954,9 @@ declare global {
      * It is a size container, and every layout decides its small, medium and large arrangement from its
      * own width, never the viewport's. Where a layout collapses the navigation behind a toggle, the
      * stylesheet decides that too, and the script only reads what it decided (`--_nav`).
+     * A layout that gives the aside a column beside the content gives that column to the content when
+     * nothing is slotted into the aside. `bento` pads its main tile as it pads the others below 40rem
+     * of its own width, and twice that from there.
      */
     interface HTMLIdgLayoutElement extends Components.IdgLayout, HTMLStencilElement {
         addEventListener<K extends keyof HTMLIdgLayoutElementEventMap>(type: K, listener: (this: HTMLIdgLayoutElement, ev: IdgLayoutCustomEvent<HTMLIdgLayoutElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
@@ -4705,6 +4711,9 @@ declare namespace LocalJSX {
      * It is a size container, and every layout decides its small, medium and large arrangement from its
      * own width, never the viewport's. Where a layout collapses the navigation behind a toggle, the
      * stylesheet decides that too, and the script only reads what it decided (`--_nav`).
+     * A layout that gives the aside a column beside the content gives that column to the content when
+     * nothing is slotted into the aside. `bento` pads its main tile as it pads the others below 40rem
+     * of its own width, and twice that from there.
      */
     interface IdgLayout {
         /**
@@ -6703,6 +6712,9 @@ declare module "@stencil/core" {
              * It is a size container, and every layout decides its small, medium and large arrangement from its
              * own width, never the viewport's. Where a layout collapses the navigation behind a toggle, the
              * stylesheet decides that too, and the script only reads what it decided (`--_nav`).
+             * A layout that gives the aside a column beside the content gives that column to the content when
+             * nothing is slotted into the aside. `bento` pads its main tile as it pads the others below 40rem
+             * of its own width, and twice that from there.
              */
             "idg-layout": LocalJSX.IntrinsicElements["idg-layout"] & JSXBase.HTMLAttributes<HTMLIdgLayoutElement>;
             /**
