@@ -12,18 +12,11 @@
 /* An engine without calc-size() (Firefox, Safari) drops the two smallest sizes, and the button's
    smallest is its longest word (its label breaks a word only where the button is narrower). The
    host's largest is then the room it is in and the same reach past it, so a row narrower than the
-   word leaves it whole wherever the window has room, as calc-size() does. The control inside keeps
-   its largest at 100% of the host (below), which has that room. */
+   word leaves it whole wherever the window has room, as calc-size() does. The control inside is
+   given the same largest size, after its own rule (below). */
 @supports not (min-inline-size: calc-size(min-content, size)) {
   :host {
     max-inline-size: calc(100% + var(--_word-reach));
-  }
-
-  /* The control's smallest size is its content's, whatever the font, so a box narrower than the
-     longest word and its padding does not squeeze the word apart; the label wraps between words and
-     the control reaches past the box, as calc-size() lets it. */
-  .control {
-    min-inline-size: min-content;
   }
 }
 
@@ -55,6 +48,22 @@
   padding-block: var(--idg-density-control-padding-block);
   font-size: calc(var(--idg-font-size-step-0) * var(--idg-ux-type-scale));
   box-shadow: var(--idg-elevation-sm);
+}
+
+/* An engine without calc-size() has no smallest size that is the content's, so the control is as wide
+   as its content where there is room, and no narrower than its longest word (a fit-content size
+   never is): a box narrower than the word and its padding does not squeeze the word apart, the
+   label wraps between words and the control reaches past the box, as calc-size() lets it. What it
+   may reach past the box is the same reach as the host's, and none where the window is narrow
+   against the text, where the word breaks inside the button. The host is a flex container, whose
+   items shrink to it, so the control does not shrink: its size is the one above. */
+@supports not (min-inline-size: calc-size(min-content, size)) {
+  .control {
+    flex-shrink: 0;
+    inline-size: fit-content;
+    min-inline-size: 0;
+    max-inline-size: calc(100% + var(--_word-reach));
+  }
 }
 
 :host([full-width]) {
