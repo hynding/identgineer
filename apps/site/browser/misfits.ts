@@ -59,8 +59,6 @@ export function misfitsOf(page: Page, scope?: string): Promise<Misfit> {
 
     const scrollsSideways = (style: CSSStyleDeclaration) =>
       style.overflowX === "auto" || style.overflowX === "scroll";
-    const focusable = (element: Element) =>
-      CONTROLS.includes(element.localName) && (element as HTMLElement).tabIndex >= 0;
 
     /** The part of a box in view: a box that scrolls sideways shows only what is inside it. */
     const inView = (box: DOMRect, element: Element): DOMRect | undefined => {
@@ -80,16 +78,15 @@ export function misfitsOf(page: Page, scope?: string): Promise<Misfit> {
     const check = (boxes: Iterable<DOMRect>, what: string, node: Node) => {
       let drawn: Element | undefined;
       const clippers: Element[] = [];
-      let control = node instanceof Element && focusable(node);
       for (let current = parentOf(node); current; current = parentOf(current)) {
         if (current === document.documentElement || current === document.body) break;
         const style = getComputedStyle(current);
         // A box that scrolls sideways and takes focus to be scrolled (a code sample, a wide table)
-        // holds lines past its edge on purpose: they are reached by scrolling it, not cut. So does
-        // one that scrolls to each control in it as the control takes focus (a long navigation).
-        if (scrollsSideways(style) && ((current as HTMLElement).tabIndex >= 0 || control)) return;
-        control ||= focusable(current);
-        if (clips(style)) clippers.push(current);
+        // holds lines past its edge on purpose: they are reached by scrolling it, not cut. A box
+        // that only scrolls (a navigation that does not fit its bar) does not: what it holds past
+        // its edge is out of sight, with nothing to say so.
+        if (scrollsSideways(style) && (current as HTMLElement).tabIndex >= 0) return;
+        if (clips(style) || scrollsSideways(style)) clippers.push(current);
         if (drawn === undefined && isDrawnBox(style)) drawn = current;
       }
       for (const box of boxes) {
