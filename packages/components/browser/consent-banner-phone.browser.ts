@@ -3,15 +3,20 @@ import { expect, test } from "./fixtures";
 import { hydrated, settleFrames } from "./reflow";
 import { withoutCalcSize } from "./without-calc-size";
 
-// On a 320px window a page gives its content about 197px (a tile's padding and the page's gutters).
-// The banner's own padding is part of that, and in the larger modes it must give way, so that its
-// buttons stay inside it and the words of their labels have the room they need.
+// On a 320px window a page gives its content about 197px (a tile's padding and the page's gutters),
+// and a page in a wide window may give a card the same. The banner's own padding is part of that,
+// and in the larger modes it must give way, so that its buttons stay inside it and the words of
+// their labels have the room they need: it is the box that decides, never the window.
 
-for (const design of ["flat", "pixel", "brutalist"] as const) {
-  test(`keeps its buttons inside it in a 197px box on a 320px window, in every UX mode, in ${design}`, async ({
+const WINDOWS = [320, 1280] as const;
+
+for (const [design, window] of ["flat", "pixel", "brutalist"].flatMap((each) =>
+  WINDOWS.map((width) => [each, width] as const),
+)) {
+  test(`keeps its buttons inside it in a 197px box on a ${String(window)}px window, in every UX mode, in ${design}`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 320, height: 800 });
+    await page.setViewportSize({ width: window, height: 800 });
     await page.goto("/fixtures/button.html");
     await hydrated(page);
     await page.evaluate(() => {
@@ -59,64 +64,68 @@ for (const design of ["flat", "pixel", "brutalist"] as const) {
   });
 }
 
-test("keeps the words of the preferences' save button whole in a 197px box on a 320px window, without calc-size(), in every UX mode", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 320, height: 800 });
-  await page.goto("/fixtures/button.html");
-  await hydrated(page);
-  await page.evaluate(() => {
-    const holder = document.createElement("div");
-    holder.id = "phone-box";
-    holder.style.inlineSize = "197px";
-    const preferences = document.createElement("idg-consent-preferences") as HTMLElement & {
-      consent: unknown;
-    };
-    preferences.consent = {
-      get: () => ({ state: "unknown", decidedAt: null }),
-      grant: () => true,
-      deny: () => true,
-      reset: () => true,
-      onChange: () => () => undefined,
-    };
-    holder.append(preferences);
-    document.body.prepend(holder);
-  });
-  await hydrated(page);
-  expect(await withoutCalcSize(page), "taken out").toBeGreaterThan(0);
-  const problems: string[] = [];
-  for (const ux of UX_MODES) {
-    await applyAxes(page, { design: "pixel", ux, theme: "terminal", scheme: "light" });
-    await settleFrames(page);
-    const broken = await page.evaluate(() => {
-      const found: string[] = [];
-      const visit = (root: Node) => {
-        const walker = document.createTreeWalker(
-          root,
-          NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
-        );
-        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-          if (node instanceof Element) {
-            if (node.shadowRoot) visit(node.shadowRoot);
-            continue;
-          }
-          if (!node.parentElement?.checkVisibility()) continue;
-          for (const word of (node.textContent ?? "").matchAll(/\S+/g)) {
-            const range = document.createRange();
-            range.setStart(node, word.index);
-            range.setEnd(node, word.index + word[0].length);
-            const tops = new Set(
-              [...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top)),
-            );
-            if (tops.size > 1) found.push(word[0]);
-          }
-        }
+for (const window of WINDOWS) {
+  test(`keeps the words of the preferences' save button whole in a 197px box on a ${String(window)}px window, without calc-size(), in every UX mode`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: window, height: 800 });
+    await page.goto("/fixtures/button.html");
+    await hydrated(page);
+    await page.evaluate(() => {
+      const holder = document.createElement("div");
+      holder.id = "phone-box";
+      holder.style.inlineSize = "197px";
+      const preferences = document.createElement("idg-consent-preferences") as HTMLElement & {
+        consent: unknown;
       };
-      const holder = document.getElementById("phone-box");
-      if (holder) visit(holder);
-      return found;
+      preferences.consent = {
+        get: () => ({ state: "unknown", decidedAt: null }),
+        grant: () => true,
+        deny: () => true,
+        reset: () => true,
+        onChange: () => () => undefined,
+      };
+      holder.append(preferences);
+      document.body.prepend(holder);
     });
-    for (const word of broken) problems.push(`${ux}: "${word}" broken`);
-  }
-  expect(problems).toEqual([]);
-});
+    await hydrated(page);
+    expect(await withoutCalcSize(page), "taken out").toBeGreaterThan(0);
+    const problems: string[] = [];
+    for (const ux of UX_MODES) {
+      await applyAxes(page, { design: "pixel", ux, theme: "terminal", scheme: "light" });
+      await settleFrames(page);
+      const broken = await page.evaluate(() => {
+        const found: string[] = [];
+        const visit = (root: Node) => {
+          const walker = document.createTreeWalker(
+            root,
+            NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
+          );
+          for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            if (node instanceof Element) {
+              if (node.shadowRoot) visit(node.shadowRoot);
+              continue;
+            }
+            if (!node.parentElement?.checkVisibility()) continue;
+            for (const word of (node.textContent ?? "").matchAll(/\S+/g)) {
+              const range = document.createRange();
+              range.setStart(node, word.index);
+              range.setEnd(node, word.index + word[0].length);
+              const tops = new Set(
+                [...range.getClientRects()]
+                  .filter((r) => r.width > 0)
+                  .map((r) => Math.round(r.top)),
+              );
+              if (tops.size > 1) found.push(word[0]);
+            }
+          }
+        };
+        const holder = document.getElementById("phone-box");
+        if (holder) visit(holder);
+        return found;
+      });
+      for (const word of broken) problems.push(`${ux}: "${word}" broken`);
+    }
+    expect(problems).toEqual([]);
+  });
+}
