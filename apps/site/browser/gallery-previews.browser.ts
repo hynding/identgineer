@@ -201,6 +201,41 @@ test.describe("the gallery's previews", () => {
     expect(modes.filter((mode) => mode.shortcut > 0)).toHaveLength(1);
   });
 
+  test("fill the tile of a UX mode, whatever its width, with no more than a fifth of it empty", async ({
+    page,
+  }) => {
+    for (const width of [820, 1440, 1920]) {
+      await open(page, "", width);
+      const empty = await page.locator('li[data-axis="ux"] .tile-preview').evaluateAll((all) =>
+        all.map((preview) => {
+          const frame = preview.getBoundingClientRect();
+          const room = frame.height - Number.parseFloat(getComputedStyle(preview).paddingBlock);
+          const sample = preview.querySelector(".ux-sample")?.getBoundingClientRect();
+          if (!sample) throw new Error("no sample");
+          return {
+            mode: preview.getAttribute("data-ux"),
+            share: Math.round(((frame.bottom - sample.bottom) / room) * 100) / 100,
+          };
+        }),
+      );
+      for (const { mode, share } of empty) {
+        expect(share, `${String(mode)} at ${String(width)}px`).toBeLessThanOrEqual(0.2);
+      }
+    }
+  });
+
+  test("name what each UX mode is by a word on its tile, a different one for each of the eight", async ({
+    page,
+  }) => {
+    await open(page);
+    const traits = await page
+      .locator('li[data-axis="ux"] .tile-preview .ux-trait')
+      .evaluateAll((all) => all.map((element) => element.textContent.trim()));
+    expect(traits).toHaveLength(REGISTRY.ux.variations.length);
+    expect(new Set(traits).size).toBe(traits.length);
+    for (const trait of traits) expect(trait.length).toBeGreaterThan(0);
+  });
+
   test("move a UX mode's motion sample when its tile is hovered, and keep it still for a visitor who asks for less motion", async ({
     page,
   }) => {
