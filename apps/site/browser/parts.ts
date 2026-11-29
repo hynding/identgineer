@@ -41,9 +41,12 @@ export function fitTag(engine: EngineKey, path: string): string {
  */
 const LAYOUTS_FILE = "layouts.browser";
 
-/** The tag of the narrow-window sweep of every component's example in one engine, a part of its own. */
-export function examplesTag(engine: EngineKey): string {
-  return `@examples-${engine}`;
+/** The halves of the component pages the narrow-window sweep of the examples is taken in, one part each. */
+export const EXAMPLE_HALVES = ["a", "b"] as const;
+
+/** The tag of the narrow-window sweep of half of the components' examples in one engine, a part of its own. */
+export function examplesTag(engine: EngineKey, half: (typeof EXAMPLE_HALVES)[number]): string {
+  return `@examples-${engine}-${half}`;
 }
 
 /** The halves of the component pages each table sweep is taken in, one part each. */
@@ -57,11 +60,16 @@ export function tablesTag(engine: EngineKey, half: (typeof TABLE_HALVES)[number]
   return `@tables-${engine}-${half}`;
 }
 
-/** The tag of the axe sweep of every page in every look, a part of its own. */
-export const AXE_TAG = "@axe";
+/** The halves of the pages the axe sweep of every look is taken in, one part each. */
+export const AXE_HALVES = ["a", "b"] as const;
+
+/** The tag of the axe sweep of half of the pages in every look, a part of its own. */
+export function axeTag(half: (typeof AXE_HALVES)[number]): string {
+  return `@axe-${half}`;
+}
 
 /** What the parts of tagged tests leave out of the last ones. */
-const TAGGED = `@fit-|@examples-|@tables-|${AXE_TAG}`;
+const TAGGED = "@fit-|@examples-|@tables-|@axe-";
 
 const FIT_TAGS = ENGINE_KEYS.flatMap((engine) =>
   PART_NAMES.map((part) => `@fit-${engine}-${part}`),
@@ -71,14 +79,19 @@ const FIT_TAGS = ENGINE_KEYS.flatMap((engine) =>
 export const PARTS: Readonly<Record<string, readonly string[]>> = {
   ...Object.fromEntries(FIT_TAGS.map((tag) => [tag.slice("@fit-".length), ["--grep", tag]])),
   ...Object.fromEntries(
-    ENGINE_KEYS.map((engine) => [`examples-${engine}`, ["--grep", examplesTag(engine)]]),
+    ENGINE_KEYS.flatMap((engine) =>
+      EXAMPLE_HALVES.map((half) => [
+        `examples-${engine}-${half}`,
+        ["--grep", examplesTag(engine, half)],
+      ]),
+    ),
   ),
   ...Object.fromEntries(
     TABLE_ENGINES.flatMap((engine) =>
       TABLE_HALVES.map((half) => [`tables-${engine}-${half}`, ["--grep", tablesTag(engine, half)]]),
     ),
   ),
-  axe: ["--grep", AXE_TAG],
+  ...Object.fromEntries(AXE_HALVES.map((half) => [`axe-${half}`, ["--grep", axeTag(half)]])),
   layouts: ["--grep-invert", TAGGED, LAYOUTS_FILE],
   rest: ["--grep-invert", TAGGED, `^(?!.*${LAYOUTS_FILE.replace(".", "\\.")})`],
 };
