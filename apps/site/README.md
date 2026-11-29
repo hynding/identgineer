@@ -201,10 +201,15 @@ stage instead of pinning it to the viewport as a popover; its own use is unchang
 A sentence cut for a lede, a description or a line of the index is cut at a word, by `clip.ts`, and
 ends with an ellipsis.
 
-A table of four columns or more (a component's properties) is a row of
-cells where the table fits, and a card for each row where it does not (a container query on the
-table's own box): the column's name is drawn before each cell, and the cells keep their table roles
-so a screen reader still reads a table. A table of fewer columns (the events, methods, slots and parts, whose signatures and types need a wide cell) scrolls along itself instead.
+A table of two columns or more is a row of cells where its columns fit the table's box, and a card
+for each row where they do not (a container query on the table's own box): the column's name is
+drawn before each cell, and the cells keep their table roles so a screen reader still reads a table.
+The switch is by fit, in the table's own type size, so a larger type makes it come at a wider box,
+and by how many columns the table has: the renderer writes that count as a class
+(`table-cols-2` to `table-cols-5`, five for any more) and the stylesheet gives each the width, in
+ems, that the widest table of the reference with that many columns needs. A table therefore scrolls
+along itself only for a word that cannot be broken. A long type wraps after its brackets, commas,
+bars and arrows, as a name does between its parts, and never inside an identifier.
 
 `docs.json` reaches the site through the build order, which is also CI's: the site depends on the
 components package, so `pnpm build` (or `pnpm --filter "@identgineer/site..." build`) builds that
@@ -227,7 +232,9 @@ next build, and a fixture in `src/gallery/gallery-records.test.ts` proves it wit
   page's other axes mirrored so the tokens resolve as they will on the page.
 - A **UX mode** tile shows what the mode sets, as things a still frame tells apart: the controls'
   height and the space between them, the type size, a line as wide as the mode's reading width, the
-  weight of the focus ring, a hint and a shortcut where the mode shows them. A dot travels a track
+  weight of the focus ring, a hint and a shortcut where the mode shows them, and a word that names
+  the mode (Balanced, Dense, Airy, One thing at a time, Hints on, Barely moves, Bounces, Shortcuts
+  on), spread over the tile so it is filled. A dot travels a track
   with the mode's own duration and easing, and the controls take its hover lift and press scale,
   when the tile is hovered or focused; for a visitor who asks for reduced motion nothing moves.
 - A **layout** tile is a wireframe in the page's colours, not the real `idg-layout`, which draws the
@@ -410,7 +417,7 @@ need not be served itself.
 The browser suite also visits every component's page (`browser/reference.browser.ts`): its
 example and snippet are there, it does not scroll sideways at 320 and 1440px and passes axe;
 the example follows the page's design, theme and UX mode; the copy button copies the snippet; a
-dialog's opener opens it; a table scrolls inside its own box; a short name does not wrap; and the
+dialog's opener opens it; a table is whole in its box or cards, and never scrolls the page; a short name does not wrap; and the
 index and the pages read without JavaScript. `browser/gallery.browser.ts` checks the gallery:
 every value has a tile, a tile's link applies the choice both with and without scripting, the
 current value is marked with `aria-current` and visibly, the combinations and Surprise me work,

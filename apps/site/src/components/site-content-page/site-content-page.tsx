@@ -126,7 +126,8 @@ function renderInline(inline: Inline) {
       </a>
     );
   }
-  let node: unknown = inline.text;
+  // A long word of plain text, such as a package's path, may wrap between its parts as a name does.
+  let node: unknown = breakable(inline.text);
   if (inline.code) {
     // A short name is read whole, so it never wraps, not even at a hyphen; a long one wraps
     // between its parts.

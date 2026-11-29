@@ -246,6 +246,30 @@ describe.skipIf(!built)("a reading page, as the prerenderer draws it", () => {
     ]);
   });
 
+  it("gives a long word of plain text places to wrap, as a name has, in a table's cell", async () => {
+    const drawn = await render(
+      JSON.stringify({
+        ...PAGE,
+        body: [
+          {
+            type: "table",
+            caption: "Paths",
+            columns: ["Name", "Summary"],
+            rows: [
+              [
+                [{ type: "text", text: "a" }],
+                [{ type: "text", text: "Emits @identgineer/brand and stops." }],
+              ],
+            ],
+          },
+        ],
+      }),
+    );
+    const cell = drawn.querySelectorAll(".table-scroll td")[1];
+    expect(cell?.textContent).toBe("Emits @identgineer/brand and stops.");
+    expect(cell?.querySelectorAll("wbr").length).toBeGreaterThan(0);
+  });
+
   it("links inside the site plainly, and outside it with noopener noreferrer", () => {
     const links = [...one(".prose-intro p").querySelectorAll("a")];
     expect(links.map((link) => [link.getAttribute("href"), link.getAttribute("rel")])).toEqual([

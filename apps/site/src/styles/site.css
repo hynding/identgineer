@@ -1675,6 +1675,15 @@ figcaption {
     overflow-wrap: break-word;
   }
 
+  /* A card is as wide as its box, so a name wraps at the places it offers rather than push it. */
+  .table-cols-2 td:first-child > a {
+    white-space: normal;
+  }
+
+  .table-cols-2 td:first-child > a wbr {
+    display: inline;
+  }
+
   .table-cols-2 td:last-child {
     border-block-end: 0;
   }
@@ -1718,6 +1727,15 @@ figcaption {
     gap: var(--idg-space-3xs);
     padding-inline: 0;
     overflow-wrap: break-word;
+  }
+
+  /* A card is as wide as its box, so a name wraps at the places it offers rather than push it. */
+  .table-cols-3 td:first-child > a {
+    white-space: normal;
+  }
+
+  .table-cols-3 td:first-child > a wbr {
+    display: inline;
   }
 
   .table-cols-3 td:last-child {
@@ -1765,6 +1783,15 @@ figcaption {
     overflow-wrap: break-word;
   }
 
+  /* A card is as wide as its box, so a name wraps at the places it offers rather than push it. */
+  .table-cols-4 td:first-child > a {
+    white-space: normal;
+  }
+
+  .table-cols-4 td:first-child > a wbr {
+    display: inline;
+  }
+
   .table-cols-4 td:last-child {
     border-block-end: 0;
   }
@@ -1808,6 +1835,15 @@ figcaption {
     gap: var(--idg-space-3xs);
     padding-inline: 0;
     overflow-wrap: break-word;
+  }
+
+  /* A card is as wide as its box, so a name wraps at the places it offers rather than push it. */
+  .table-cols-5 td:first-child > a {
+    white-space: normal;
+  }
+
+  .table-cols-5 td:first-child > a wbr {
+    display: inline;
   }
 
   .table-cols-5 td:last-child {
@@ -1854,12 +1890,12 @@ figcaption {
 
 /* A name that leads a row, such as a component's on the index, is read whole: on a window too
    narrow for the table the table scrolls along itself, as its other cells do. */
-.table-scroll td:first-child > a {
+.table-scroll :where(td:first-child) > a {
   white-space: nowrap;
 }
 
 /* A place to wrap offers a break even where the text may not wrap. */
-.table-scroll td:first-child > a wbr {
+.table-scroll :where(td:first-child) > a wbr {
   display: none;
 }
 
