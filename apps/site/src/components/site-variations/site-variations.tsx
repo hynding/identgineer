@@ -89,15 +89,28 @@ function Sample() {
   );
 }
 
+/** What each UX mode is, in a word a visitor can say at a glance, the first line of its sample. */
+const UX_TRAITS: Readonly<Record<string, string>> = {
+  comfortable: "Balanced",
+  compact: "Dense",
+  spacious: "Airy",
+  focus: "One thing at a time",
+  guided: "Hints on",
+  calm: "Barely moves",
+  playful: "Bounces",
+  power: "Shortcuts on",
+};
+
 /**
  * What a UX mode sets, as things a still frame shows: the size of its controls and the space
  * between them, its type, the width of a line of text, how heavy its focus ring is, whether it
  * shows a hint and a shortcut, and a dot that travels the way its motion does when the tile is
  * hovered or focused.
  */
-function UxSample() {
+function UxSample({ id }: { readonly id: string }) {
   return (
     <div class="ux-sample">
+      <span class="ux-trait">{UX_TRAITS[id] ?? id}</span>
       <div class="ux-controls">
         <span class="ux-control">Save</span>
         <span class="ux-control ux-focused">Edit</span>
@@ -246,7 +259,7 @@ export class SiteVariations {
       theme: <ThemeSample theme={tile.id} label={tile.label} />,
       design: <Sample />,
       layout: <LayoutThumbnail id={tile.id} />,
-      ux: <UxSample />,
+      ux: <UxSample id={tile.id} />,
     }[section.axis];
     return (
       <div
