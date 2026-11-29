@@ -3,6 +3,10 @@
   /* The toast answers to the box it is given, not the window: in a card on a phone it is narrower
      than any breakpoint would say. */
   container-type: inline-size;
+  /* A size container has no width from its content, so in a box sized by its content (an inline
+     block, a float) it would be none. It is as wide there as a toast is drawn at most, and a box
+     with a width of its own is unaffected. */
+  contain-intrinsic-inline-size: min(26rem, 100vw);
   color: var(--idg-color-text);
   font-family: var(--idg-font-family-body);
 }
