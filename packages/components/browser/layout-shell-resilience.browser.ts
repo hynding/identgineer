@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { LAYOUTS, UX_MODES, applyAxes } from "./axes";
 import { expect, test } from "./fixtures";
 import {
+  DEFAULT_WIDTH,
   focusInfo,
   frames,
   openShell,
@@ -458,7 +459,7 @@ test.describe("details of the arrangements", () => {
 
 test.describe("a long navigation scrolling along the top bar", () => {
   test("every item Tab reaches lies inside the bar's navigation", async ({ page }) => {
-    await openShell(page, { width: 1280, layout: "top-bar" });
+    await openShell(page, { width: DEFAULT_WIDTH, layout: "top-bar" });
     await change(page, "many-items");
     const stops = await tabStops(page, 40);
     const items = stops.filter((stop) => stop.region === "navigation");
@@ -607,7 +608,7 @@ test.describe("scrolling a navigation does not scroll the page", () => {
     test(`${direction}: Tab, click and script focus leave the page where it is`, async ({
       page,
     }) => {
-      await openShell(page, { width: 1280, height: 800, layout: "top-bar", direction });
+      await openShell(page, { width: DEFAULT_WIDTH, height: 800, layout: "top-bar", direction });
       await change(page, "many-items");
       await page.evaluate(() => {
         document.addEventListener("click", (event) => {
@@ -899,7 +900,7 @@ test.describe("scroll padding and the bar's own controls", () => {
     test(`${layout}: Tab through the brand, navigation and actions leaves a scrolled page where it is`, async ({
       page,
     }) => {
-      await openShell(page, { width: 1280, height: 700, layout });
+      await openShell(page, { width: DEFAULT_WIDTH, height: 700, layout });
       await page.evaluate(() => {
         window.scrollTo(0, 900);
       });
@@ -922,7 +923,7 @@ test.describe("scroll padding and the bar's own controls", () => {
     test(`${layout}: a script that scrolls a target to the top lands it under the bar, not behind it`, async ({
       page,
     }) => {
-      await openShell(page, { width: 1280, height: 700, layout });
+      await openShell(page, { width: DEFAULT_WIDTH, height: 700, layout });
       await page.evaluate(() => {
         document.addEventListener("click", (event) => {
           const link = event
@@ -947,7 +948,7 @@ test.describe("scroll padding and the bar's own controls", () => {
     });
 
     test(`${layout}: focusing the content still keeps it clear of the bar`, async ({ page }) => {
-      await openShell(page, { width: 1280, height: 700, layout });
+      await openShell(page, { width: DEFAULT_WIDTH, height: 700, layout });
       await page.evaluate(() => {
         const link = document.getElementById("main-link");
         if (link) window.scrollTo(0, window.scrollY + link.getBoundingClientRect().top - 10);
@@ -973,7 +974,7 @@ test.describe("a text field in the pinned bar", () => {
       test(`${layout}, ${kind}: focus, Tab, click and typing leave a scrolled page where it is`, async ({
         page,
       }) => {
-        await openShell(page, { width: 1280, height: 700, layout });
+        await openShell(page, { width: DEFAULT_WIDTH, height: 700, layout });
         await page.evaluate((name) => {
           const field = document.createElement(name);
           field.id = "bar-field";

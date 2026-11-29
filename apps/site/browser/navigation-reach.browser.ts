@@ -19,24 +19,27 @@ async function hiddenLinks(page: Page): Promise<string[]> {
   return page.evaluate(async () => {
     const layout = document.querySelector("idg-layout");
     const toggle = layout?.shadowRoot?.querySelector<HTMLElement>('[part="toggle"]');
-    const frames = async () => {
+    const frames = async (slide: boolean) => {
       for (let frame = 0; frame < 3; frame += 1) {
         await new Promise((resolve) => requestAnimationFrame(resolve));
       }
-      // A panel slides in: the links are in view once they stop moving.
+      if (!slide) return;
+      // A panel slides in: the links are in view once they have stopped moving.
       const first = document.querySelector('a[slot="navigation"]');
-      let before = first?.getBoundingClientRect().left;
-      for (let tries = 0; tries < 40; tries += 1) {
+      let before: number | undefined;
+      let still = 0;
+      for (let tries = 0; tries < 90 && still < 3; tries += 1) {
         await new Promise((resolve) => requestAnimationFrame(resolve));
-        const now = first?.getBoundingClientRect().left;
-        if (now === before) return;
+        const box = first?.getBoundingClientRect();
+        const now = box && box.width > 0 ? box.left : undefined;
+        still = now !== undefined && now === before ? still + 1 : 0;
         before = now;
       }
     };
     const menu = toggle?.checkVisibility() === true ? toggle : undefined;
     if (menu) {
       menu.click();
-      await frames();
+      await frames(true);
     }
     const parentOf = (node: Element): Element | null => {
       if (node.assignedSlot) return node.assignedSlot;
@@ -68,7 +71,7 @@ async function hiddenLinks(page: Page): Promise<string[]> {
     }
     if (menu) {
       menu.click();
-      await frames();
+      await frames(false);
     }
     return hidden;
   });
