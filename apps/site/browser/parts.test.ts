@@ -25,6 +25,10 @@ describe("the browser suite's parts", () => {
       "examples-chromium",
       "examples-no-calc-size",
       "examples-no-style-queries",
+      "tables-chromium-a",
+      "tables-chromium-b",
+      "tables-no-style-queries-a",
+      "tables-no-style-queries-b",
       "axe",
       "layouts",
       "rest",
@@ -33,10 +37,14 @@ describe("the browser suite's parts", () => {
     expect(PARTS["no-calc-size-2"]).toEqual(["--grep", "@fit-no-calc-size-2"]);
     expect(PARTS.axe).toEqual(["--grep", "@axe"]);
     expect(PARTS["examples-no-calc-size"]).toEqual(["--grep", "@examples-no-calc-size"]);
-    expect(PARTS.layouts).toEqual(["--grep-invert", "@fit-|@examples-|@axe", "layouts.browser"]);
+    expect(PARTS.layouts).toEqual([
+      "--grep-invert",
+      "@fit-|@examples-|@tables-|@axe",
+      "layouts.browser",
+    ]);
     expect(PARTS.rest).toEqual([
       "--grep-invert",
-      "@fit-|@examples-|@axe",
+      "@fit-|@examples-|@tables-|@axe",
       "^(?!.*layouts\\.browser)",
     ]);
   });

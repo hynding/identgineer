@@ -46,11 +46,22 @@ export function examplesTag(engine: EngineKey): string {
   return `@examples-${engine}`;
 }
 
+/** The halves of the component pages each table sweep is taken in, one part each. */
+export const TABLE_HALVES = ["a", "b"] as const;
+
+/** The engines the tables are swept in: a table's fit does not depend on calc-size(). */
+export const TABLE_ENGINES = ["chromium", "no-style-queries"] as const;
+
+/** The tag of the sweep of every table of half of the component pages in one engine, a part of its own. */
+export function tablesTag(engine: EngineKey, half: (typeof TABLE_HALVES)[number]): string {
+  return `@tables-${engine}-${half}`;
+}
+
 /** The tag of the axe sweep of every page in every look, a part of its own. */
 export const AXE_TAG = "@axe";
 
 /** What the parts of tagged tests leave out of the last ones. */
-const TAGGED = `@fit-|@examples-|${AXE_TAG}`;
+const TAGGED = `@fit-|@examples-|@tables-|${AXE_TAG}`;
 
 const FIT_TAGS = ENGINE_KEYS.flatMap((engine) =>
   PART_NAMES.map((part) => `@fit-${engine}-${part}`),
@@ -61,6 +72,11 @@ export const PARTS: Readonly<Record<string, readonly string[]>> = {
   ...Object.fromEntries(FIT_TAGS.map((tag) => [tag.slice("@fit-".length), ["--grep", tag]])),
   ...Object.fromEntries(
     ENGINE_KEYS.map((engine) => [`examples-${engine}`, ["--grep", examplesTag(engine)]]),
+  ),
+  ...Object.fromEntries(
+    TABLE_ENGINES.flatMap((engine) =>
+      TABLE_HALVES.map((half) => [`tables-${engine}-${half}`, ["--grep", tablesTag(engine, half)]]),
+    ),
   ),
   axe: ["--grep", AXE_TAG],
   layouts: ["--grep-invert", TAGGED, LAYOUTS_FILE],
