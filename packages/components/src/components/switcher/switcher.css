@@ -23,8 +23,17 @@
   flex: 1 1 calc((var(--_size) - 100%) * 999);
   /* An item is never narrower than its longest word, so where the row is too narrow for that the
      items wrap onto another row instead of being squeezed until a word breaks. */
-  min-inline-size: min-content;
+  min-inline-size: calc-size(min-content, min(size, 100%));
   max-inline-size: 100%;
+}
+
+/* Without calc-size() min-content cannot be capped at the row, and a floor of it would overflow a
+   row narrower than an item's longest word. An item is instead never narrower than eight times the
+   page's text size, which keeps an ordinary word whole, or than the row where that is narrower. */
+@supports not (min-inline-size: calc-size(min-content, size)) {
+  .switcher ::slotted(*) {
+    min-inline-size: min(8rem, 100%);
+  }
 }
 
 /* More items than the limit: every item takes a row to itself, at any width. */
