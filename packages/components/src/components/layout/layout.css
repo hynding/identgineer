@@ -549,7 +549,10 @@
     }
   }
 
-  @container idg-shell (min-inline-size: 72rem) {
+  /* The navigation is in the bar from 72rem, and from as many ems where the type is larger, as the
+     links grow with it: in the roomier UX modes the seven links of the site need more than 72rem,
+     and below that the menu button, which is drawn from 56rem, holds them. */
+  @container idg-shell (min-inline-size: 72rem) and (min-inline-size: 72em) {
     .shell {
       --_nav: inline;
 
@@ -568,6 +571,15 @@
       column-gap: var(--_section);
       block-size: var(--_bar);
       padding-block: 0;
+      /* The bar is as wide as the navigation needs, which grows with the type, not as wide as the
+         content: the room beside the content is the bar's to use. */
+      padding-inline: min(
+        var(--_edge),
+        max(
+          var(--_gutter),
+          calc((100% - var(--idg-size-3xl) * 4 / 3 * var(--idg-ux-type-scale)) / 2)
+        )
+      );
     }
 
     /* The bar is one row of a fixed height. A long navigation stays on it and scrolls along it,
