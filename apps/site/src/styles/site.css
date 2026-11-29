@@ -2245,9 +2245,6 @@ figcaption {
 .ux-sample {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  /* The sample fills its tile: what the mode draws is spread down it, so a tile as tall as the
-     tallest mode's is not left empty below the shorter ones. */
-  align-content: space-between;
   gap: calc(var(--idg-space-xs) * var(--idg-density-gap-scale));
 }
 
