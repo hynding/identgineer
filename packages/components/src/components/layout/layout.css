@@ -388,6 +388,9 @@
   (not style(--idg-layout-shell: side-rail)) and (not style(--idg-layout-shell: dashboard)) {
   .navigation {
     display: block;
+    /* The margins of the items add half a gap at each end of a line; this takes it back, so a
+       row fits as wide as a flex row with the same gap does. */
+    margin: calc(var(--idg-space-3xs) / -2);
     text-align: center;
     text-wrap: balance;
   }
