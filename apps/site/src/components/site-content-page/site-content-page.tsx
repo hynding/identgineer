@@ -412,6 +412,9 @@ export class SiteContentPage {
       route.parent !== undefined && section.length === 0 ? routeOfPath(route.parent) : undefined;
     return (
       <SiteShell current={route.path} navigation={this.navigation}>
+        {page.body.some((block) => block.type === "table") ? (
+          <style>{tableCardsCss()}</style>
+        ) : null}
         <div slot="hero" class="page-hero">
           <p class="eyebrow">
             {parent === undefined ? (
@@ -430,9 +433,6 @@ export class SiteContentPage {
               <ContentsNav entries={tableOfContents(page.body)} inline />
             </div>
             <article class="prose" aria-labelledby="page-title">
-              {page.body.some((block) => block.type === "table") ? (
-                <style>{tableCardsCss()}</style>
-              ) : null}
               {sectionsOf(page.body).map((part) => this.renderSection(part, page.body))}
             </article>
             {this.renderPager(route)}
