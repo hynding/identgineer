@@ -388,16 +388,18 @@
   (not style(--idg-layout-shell: side-rail)) and (not style(--idg-layout-shell: dashboard)) {
   .navigation {
     display: block;
-    /* The margins of the items add half a gap at each end of a line; this takes it back, so a
-       row fits as wide as a flex row with the same gap does. */
-    margin: calc(var(--idg-space-3xs) / -2);
+    /* Each item keeps a gap before it, so a line is as wide as a flex row with the same gap; the
+       first line has the first item's gap taken back, as a flex row has no gap before it. */
+    text-indent: calc(var(--idg-space-3xs) * -1);
     text-align: center;
     text-wrap: balance;
   }
 
   ::slotted([slot="navigation"]) {
     display: inline-block;
-    margin: calc(var(--idg-space-3xs) / 2);
+    margin-block: calc(var(--idg-space-3xs) / 2);
+    margin-inline: var(--idg-space-3xs) 0;
+    text-indent: 0;
   }
 }
 
