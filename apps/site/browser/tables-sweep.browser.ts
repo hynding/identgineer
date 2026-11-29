@@ -1,15 +1,38 @@
+import { REGISTRY } from "@identgineer/variations";
 import { expect, test } from "./fixtures";
 import { ENGINES, settled } from "./misfits";
 import { COMPONENT_ROUTES, LAYOUTS, hydrated } from "./pages";
 import { TABLE_ENGINES, TABLE_HALVES, tablesTag } from "./parts";
 
-// A table of the reference is fully visible in its box, or drawn as cards: it scrolls only as a
-// last resort, for a word that cannot be broken, and no word of a cell is broken. Every table of
-// every component page is taken through every layout and the four sizes of type that matter,
-// from the narrowest window to the widest, in the engines that differ in how a table may switch.
+// A table is fully visible in its box, or drawn as cards: it scrolls only as a last resort, for a
+// word that cannot be broken, and no word of a cell is broken. Every page that has a table is taken
+// through every UX mode, in the site's own look and in the one with the widest type (the terminal
+// theme's monospace face and the pixel design's), from the narrowest window to the widest, in the
+// engines that differ in how a table may switch. A page of the guides and the index of the
+// components meet every layout with every UX mode and look; each of the component pages, whose
+// tables are of one make, meets one layout with each, a different one for each page and pair, so
+// that across the pages every layout meets every pair.
 
 const WIDTHS = [320, 390, 820, 1152, 1440, 1920] as const;
-const UX_MODES = ["comfortable", "compact", "spacious", "focus"] as const;
+const UX_MODES = REGISTRY.ux.variations.map((variation) => variation.id);
+const LOOKS = [
+  { name: "own", attributes: undefined },
+  { name: "terminal/pixel", attributes: { theme: "terminal", design: "pixel" } },
+] as const;
+
+/** The pages with tables that are not a component's, which meet every layout. */
+const TABLE_PAGES = [
+  { path: "/identity/", component: "site-content-page" },
+  { path: "/tracking/", component: "site-content-page" },
+  { path: "/components/", component: "site-content-page" },
+  { path: "/docs/getting-started/", component: "site-content-page" },
+  { path: "/docs/theming/", component: "site-content-page" },
+] as const;
+
+const SWEPT = [
+  ...TABLE_PAGES.map(({ path }) => ({ path, every: true })),
+  ...COMPONENT_ROUTES.map((route) => ({ path: route.path, every: false })),
+];
 
 interface Found {
   readonly broken: string[];
@@ -65,37 +88,47 @@ function inspectTables(page: import("@playwright/test").Page): Promise<Found> {
 for (const engineKey of TABLE_ENGINES) {
   const engine = ENGINES.find((each) => each.key === engineKey);
   if (!engine) throw new Error(engineKey);
-  for (const [index, route] of COMPONENT_ROUTES.entries()) {
-    const half = TABLE_HALVES[index % TABLE_HALVES.length] ?? "a";
+  for (const [pageIndex, { path, every }] of SWEPT.entries()) {
+    const half = TABLE_HALVES[pageIndex % TABLE_HALVES.length] ?? "a";
     test(
-      `${route.path}${engine.name} draws every table whole or as cards, and breaks no word in one, in every layout, UX mode and width`,
+      `${path}${engine.name} draws every table whole or as cards, and breaks no word in one, in every UX mode and look${every ? ", every layout" : ""} and width`,
       { tag: tablesTag(engineKey, half) },
       async ({ page }) => {
         test.setTimeout(240_000);
         await page.setViewportSize({ width: 1440, height: 900 });
-        await page.goto(route.path);
+        await page.goto(path);
         await hydrated(page, "site-content-page");
         if (engine.strip) {
           expect(await engine.strip(page), `${engine.name} taken out`).toBeGreaterThan(0);
         }
+        const own = await page.evaluate(() => ({
+          theme: document.documentElement.getAttribute("data-theme"),
+          design: document.documentElement.getAttribute("data-design"),
+        }));
         const problems = new Set<string>();
-        for (const layout of LAYOUTS) {
-          for (const ux of UX_MODES) {
-            await page.evaluate(
-              (look) => {
-                for (const [name, value] of Object.entries(look)) {
-                  document.documentElement.setAttribute(`data-${name}`, value);
-                }
-              },
-              { layout, ux },
-            );
-            for (const width of WIDTHS) {
-              await page.setViewportSize({ width, height: 900 });
-              await settled(page);
-              const found = await inspectTables(page);
-              const where = `${layout}/${ux} at ${String(width)}px`;
-              for (const what of found.broken) problems.add(`${where}: ${what} broken`);
-              for (const what of found.scrolling) problems.add(`${where}: ${what} scrolls`);
+        for (const [uxIndex, ux] of UX_MODES.entries()) {
+          for (const [lookIndex, look] of LOOKS.entries()) {
+            const layouts = every
+              ? LAYOUTS
+              : [LAYOUTS[(pageIndex + uxIndex + lookIndex) % LAYOUTS.length] ?? "top-bar"];
+            for (const layout of layouts) {
+              await page.evaluate(
+                (attributes: Record<string, string | null>) => {
+                  for (const [name, value] of Object.entries(attributes)) {
+                    if (value === null) document.documentElement.removeAttribute(`data-${name}`);
+                    else document.documentElement.setAttribute(`data-${name}`, value);
+                  }
+                },
+                { ...own, ...look.attributes, layout, ux },
+              );
+              for (const width of WIDTHS) {
+                await page.setViewportSize({ width, height: 900 });
+                await settled(page);
+                const found = await inspectTables(page);
+                const where = `${look.name} ${layout}/${ux} at ${String(width)}px`;
+                for (const what of found.broken) problems.add(`${where}: ${what} broken`);
+                for (const what of found.scrolling) problems.add(`${where}: ${what} scrolls`);
+              }
             }
           }
         }
