@@ -18,7 +18,9 @@ for (const layout of ["top-bar", "bento", "magazine", "centered"]) {
       const gap = Number.parseFloat(getComputedStyle(navigation).columnGap) || 0;
       const style = getComputedStyle(navigation);
       const padding = Number.parseFloat(style.paddingLeft) + Number.parseFloat(style.paddingRight);
-      const room = navigation.clientWidth - padding - gap * (items.length - 1);
+      const margins = Number.parseFloat(style.marginLeft) + Number.parseFloat(style.marginRight);
+      // The row's own width with whatever margin it takes back, so a margin that widens it is no cheat.
+      const room = navigation.clientWidth + margins - padding - gap * (items.length - 1);
       for (const item of items) {
         item.style.boxSizing = "border-box";
         item.style.flex = "none";
