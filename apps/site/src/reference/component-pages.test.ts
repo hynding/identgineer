@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { BUNDLES } from "@identgineer/components/bundles";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import type { ContentPage } from "../content/content-page.ts";
 import {
   describeContentProblem,
@@ -465,12 +465,17 @@ describe("checking the whole reference before it is written", () => {
 });
 
 // Reads docs.json, a build output of the components package: CI builds it first, and a machine
-// that has not built it skips the checks.
+// that has not built it skips the checks. The body of a skipped suite still runs to collect its
+// tests, so the file is read in a hook, which a skipped suite does not run.
 describe.skipIf(!existsSync(DOCS_JSON) && process.env.CI === undefined)(
   "the reference of the real components",
   () => {
-    const reference = referencePages(readDocsFile(DOCS_JSON), BUNDLES);
-    const paths = reference.components.map(({ route }) => route.path);
+    let reference: ReturnType<typeof referencePages>;
+    let paths: string[];
+    beforeAll(() => {
+      reference = referencePages(readDocsFile(DOCS_JSON), BUNDLES);
+      paths = reference.components.map(({ route }) => route.path);
+    });
 
     it("has a valid page for every component and a valid index", () => {
       const problems = [reference.index, ...reference.components.map(({ page }) => page)].flatMap(
