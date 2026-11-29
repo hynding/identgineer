@@ -1639,16 +1639,20 @@ figcaption {
   container: table / inline-size;
 }
 
-/* A table of many columns, where it does not fit, is a card for each row: the column's name before
-   each cell, and the header row kept for a reader who has no use for the card's look. Four columns
-   need 44rem; five or more, which need more, are cards from a box of 52rem and narrower. */
-@container table (max-inline-size: 44rem) {
-  .table-cards,
-  .table-cards :is(thead, tbody, tr, th, td) {
+/* A table is whole in its box or a card for each row, the column's name before each cell and the
+   header row kept for a reader who has no use for the card's look. It is cards where its box is
+   narrower than the table's columns need, measured in the table's own type size, so a larger type
+   makes the switch come at a wider box. What the columns need, in ems, is that of the widest of
+   the reference's tables with that many columns (a column holds a name, a type or a value that is
+   not broken, and the rest wraps); the renderer writes the count, as a class, from the data. The
+   rules of each count are the same but for the width they begin at. */
+@container table (max-inline-size: 19.5em) {
+  .table-cols-2,
+  .table-cols-2 :is(thead, tbody, tr, th, td) {
     display: block;
   }
 
-  .table-cards thead {
+  .table-cols-2 thead {
     position: absolute;
     inline-size: 1px;
     block-size: 1px;
@@ -1656,14 +1660,14 @@ figcaption {
     clip-path: inset(50%);
   }
 
-  .table-cards tbody tr {
+  .table-cols-2 tbody tr {
     margin-block-end: var(--idg-space-s);
     padding: var(--idg-space-2xs) var(--idg-space-s);
     border: var(--idg-border-width) var(--idg-border-style) var(--idg-color-border);
     border-radius: var(--idg-radius-m);
   }
 
-  .table-cards td {
+  .table-cols-2 td {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--idg-space-3xs);
@@ -1671,11 +1675,11 @@ figcaption {
     overflow-wrap: break-word;
   }
 
-  .table-cards td:last-child {
+  .table-cols-2 td:last-child {
     border-block-end: 0;
   }
 
-  .table-cards td::before {
+  .table-cols-2 td::before {
     content: attr(data-label);
     /* The label is drawn for the eye; the cell's name is its own text, so a reader is not told the
        column's name before every cell. An engine that does not know the alternative text keeps
@@ -1687,13 +1691,13 @@ figcaption {
   }
 }
 
-@container table (max-inline-size: 52rem) {
-  .table-cards-wide,
-  .table-cards-wide :is(thead, tbody, tr, th, td) {
+@container table (max-inline-size: 27em) {
+  .table-cols-3,
+  .table-cols-3 :is(thead, tbody, tr, th, td) {
     display: block;
   }
 
-  .table-cards-wide thead {
+  .table-cols-3 thead {
     position: absolute;
     inline-size: 1px;
     block-size: 1px;
@@ -1701,14 +1705,14 @@ figcaption {
     clip-path: inset(50%);
   }
 
-  .table-cards-wide tbody tr {
+  .table-cols-3 tbody tr {
     margin-block-end: var(--idg-space-s);
     padding: var(--idg-space-2xs) var(--idg-space-s);
     border: var(--idg-border-width) var(--idg-border-style) var(--idg-color-border);
     border-radius: var(--idg-radius-m);
   }
 
-  .table-cards-wide td {
+  .table-cols-3 td {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--idg-space-3xs);
@@ -1716,11 +1720,101 @@ figcaption {
     overflow-wrap: break-word;
   }
 
-  .table-cards-wide td:last-child {
+  .table-cols-3 td:last-child {
     border-block-end: 0;
   }
 
-  .table-cards-wide td::before {
+  .table-cols-3 td::before {
+    content: attr(data-label);
+    /* The label is drawn for the eye; the cell's name is its own text, so a reader is not told the
+       column's name before every cell. An engine that does not know the alternative text keeps
+       the line above. */
+    content: attr(data-label) / "";
+    color: var(--idg-color-text-muted);
+    font-size: var(--idg-font-size-s);
+    font-weight: var(--idg-font-weight-semibold);
+  }
+}
+
+@container table (max-inline-size: 35.5em) {
+  .table-cols-4,
+  .table-cols-4 :is(thead, tbody, tr, th, td) {
+    display: block;
+  }
+
+  .table-cols-4 thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .table-cols-4 tbody tr {
+    margin-block-end: var(--idg-space-s);
+    padding: var(--idg-space-2xs) var(--idg-space-s);
+    border: var(--idg-border-width) var(--idg-border-style) var(--idg-color-border);
+    border-radius: var(--idg-radius-m);
+  }
+
+  .table-cols-4 td {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--idg-space-3xs);
+    padding-inline: 0;
+    overflow-wrap: break-word;
+  }
+
+  .table-cols-4 td:last-child {
+    border-block-end: 0;
+  }
+
+  .table-cols-4 td::before {
+    content: attr(data-label);
+    /* The label is drawn for the eye; the cell's name is its own text, so a reader is not told the
+       column's name before every cell. An engine that does not know the alternative text keeps
+       the line above. */
+    content: attr(data-label) / "";
+    color: var(--idg-color-text-muted);
+    font-size: var(--idg-font-size-s);
+    font-weight: var(--idg-font-weight-semibold);
+  }
+}
+
+@container table (max-inline-size: 46em) {
+  .table-cols-5,
+  .table-cols-5 :is(thead, tbody, tr, th, td) {
+    display: block;
+  }
+
+  .table-cols-5 thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .table-cols-5 tbody tr {
+    margin-block-end: var(--idg-space-s);
+    padding: var(--idg-space-2xs) var(--idg-space-s);
+    border: var(--idg-border-width) var(--idg-border-style) var(--idg-color-border);
+    border-radius: var(--idg-radius-m);
+  }
+
+  .table-cols-5 td {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--idg-space-3xs);
+    padding-inline: 0;
+    overflow-wrap: break-word;
+  }
+
+  .table-cols-5 td:last-child {
+    border-block-end: 0;
+  }
+
+  .table-cols-5 td::before {
     content: attr(data-label);
     /* The label is drawn for the eye; the cell's name is its own text, so a reader is not told the
        column's name before every cell. An engine that does not know the alternative text keeps

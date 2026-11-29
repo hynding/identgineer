@@ -295,6 +295,26 @@ describe.skipIf(!built)("a reading page, as the prerenderer draws it", () => {
     expect(region.querySelector("td code")?.textContent).toBe("b");
   });
 
+  it.each([
+    [2, "table-cols-2"],
+    [3, "table-cols-3"],
+    [5, "table-cols-5"],
+    [6, "table-cols-5"],
+  ])("tells the stylesheet a table of %i columns by its class, %s", async (count, expected) => {
+    const columns = Array.from({ length: count }, (_, index) => `Column ${String(index)}`);
+    const row = columns.map(() => [{ type: "text", text: "cell" }]);
+    const drawn = await render(
+      JSON.stringify({
+        ...PAGE,
+        body: [{ type: "table", caption: "Wide", columns, rows: [row] }],
+      }),
+    );
+    const table = drawn.querySelector(".table-scroll table");
+    expect(table?.className).toBe(expected);
+    expect(table?.getAttribute("role")).toBe("table");
+    expect(table?.querySelector("td")?.getAttribute("data-label")).toBe("Column 0");
+  });
+
   it("draws a live example from the registry, in a figure with its caption", () => {
     const figure = one("figure.example-theme-tiles");
     expect(figure.querySelector("figcaption")?.textContent).toBe("Tiles");

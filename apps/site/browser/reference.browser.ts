@@ -137,7 +137,7 @@ test.describe("a component's page", () => {
     await expect(page.getByRole("dialog", { name: "Discard the draft?" })).toBeHidden();
   });
 
-  test("scrolls a long table inside its own box on a narrow window, never the page", async ({
+  test("fits every table in its box on a narrow window, as a table or as cards, and never scrolls the page", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 320, height: 900 });
@@ -149,8 +149,11 @@ test.describe("a component's page", () => {
         client: element.clientWidth,
       })),
     );
-    expect(boxes.some((box) => box.scrolls)).toBe(true);
-    for (const box of boxes) expect(box.client).toBeLessThanOrEqual(320);
+    expect(boxes.length).toBeGreaterThan(0);
+    for (const box of boxes) {
+      expect(box.scrolls).toBe(false);
+      expect(box.client).toBeLessThanOrEqual(320);
+    }
     expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0);
   });
 
@@ -193,9 +196,7 @@ test.describe("a component's page", () => {
     expect(row.labels.every((label) => label === "none" || label === "normal")).toBe(true);
   });
 
-  test("keeps a table of three columns or fewer a table on a phone, as a method's signature needs a wide cell", async ({
-    page,
-  }) => {
+  test("draws a table of three columns as cards on a phone", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 900 });
     await page.goto("/components/idg-input/");
     await hydrated(page, "site-content-page");
@@ -207,10 +208,9 @@ test.describe("a component's page", () => {
         ),
       })),
     );
-    expect(rows.some((row) => row.columns <= 3)).toBe(true);
-    for (const row of rows.filter((table) => table.columns <= 3)) {
-      expect(new Set(row.tops).size, `${String(row.columns)} columns`).toBe(1);
-    }
+    const three = rows.filter((table) => table.columns === 3);
+    expect(three.length).toBeGreaterThan(0);
+    for (const row of three) expect(new Set(row.tops).size).toBe(3);
   });
 
   test("never wraps a short code name, and wraps a long one only between its parts", async ({

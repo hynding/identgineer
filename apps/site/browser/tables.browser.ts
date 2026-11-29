@@ -13,7 +13,7 @@ test.describe("a table drawn as cards", () => {
     await page.setViewportSize({ width: 390, height: 900 });
     await page.goto("/components/idg-input/");
     await hydrated(page, "site-content-page");
-    const markup = await page.locator("table.table-cards").evaluateAll((tables) =>
+    const markup = await page.locator("table[class^='table-cols']").evaluateAll((tables) =>
       tables.map((table) => ({
         headers: [...table.querySelectorAll("th")].map((th) => th.getAttribute("role")),
         groups: [...table.querySelectorAll("thead, tbody")].map((group) =>
@@ -27,7 +27,7 @@ test.describe("a table drawn as cards", () => {
       expect(new Set(groups)).toEqual(new Set(["rowgroup"]));
     }
     // The column's name is drawn before each cell for the eye; the cell's name is its own text.
-    const cells = page.locator("table.table-cards tbody tr:first-child td");
+    const cells = page.locator("table[class^='table-cols'] tbody tr:first-child td");
     for (const index of [0, 1, 2]) {
       const cell = cells.nth(index);
       const label = await cell.getAttribute("data-label");
@@ -81,7 +81,7 @@ test.describe("a table with many columns", () => {
           await hydrated(page, "site-content-page");
           const found = await page.locator(".table-scroll").evaluateAll((boxes) =>
             boxes
-              .filter((box) => box.querySelector("table.table-cards"))
+              .filter((box) => box.querySelector("table[class^='table-cols']"))
               .filter((box) => box.scrollWidth > box.clientWidth)
               .map(
                 (box) =>
