@@ -1144,7 +1144,8 @@ roomier UX modes, whose type is larger, have the menu button below the width the
 site's seven links need up to 66 times the text size, in the widest face); below that the menu button
 holds them. The bar's padding gives it the room beside the content, as much as a third more than the
 content measure and more with larger type. A navigation longer than the bar still scrolls along itself
-(a focused item is scrolled into view, and the scrollbar fits in the bar); in `side-rail` and `dashboard` the rail is a column of the brand, which takes the height it needs,
+(a focused item is scrolled into view, the scrollbar fits in the bar, and each edge with more beyond it
+is shaded, in a browser with scroll-driven animations); in `side-rail` and `dashboard` the rail is a column of the brand, which takes the height it needs,
 and the navigation under it, which scrolls. The menu button does not move when the panel opens: the first row of the header is held at the height it had while the panel is open.
 
 **Missing regions.** A layout that has no hero arranges itself without one: the `immersive` header

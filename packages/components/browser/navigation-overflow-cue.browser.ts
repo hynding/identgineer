@@ -8,12 +8,11 @@ function shades(page: import("@playwright/test").Page) {
   return page.locator("#shell").evaluate((host) => {
     const navigation = host.shadowRoot?.querySelector<HTMLElement>('[part="navigation"]');
     if (!navigation) throw new Error("missing");
-    const style = getComputedStyle(navigation);
-    return {
-      scrolls: navigation.scrollWidth - navigation.clientWidth,
-      start: Number.parseFloat(style.getPropertyValue("--_shade-start")) || 0,
-      end: Number.parseFloat(style.getPropertyValue("--_shade-end")) || 0,
-    };
+    // The two shades are two backgrounds, the start's first, and what is animated is their widths.
+    const [start = 0, end = 0] = getComputedStyle(navigation)
+      .backgroundSize.split(",")
+      .map((size) => Number.parseFloat(size) || 0);
+    return { scrolls: navigation.scrollWidth - navigation.clientWidth, start, end };
   });
 }
 

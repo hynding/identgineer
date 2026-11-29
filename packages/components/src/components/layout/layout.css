@@ -509,6 +509,38 @@
   }
 }
 
+/* The shade of a navigation that scrolls along itself: how far each edge is shaded follows how far it
+   is scrolled, so the start has none at the start and the end none at the end. A navigation that
+   does not scroll has no scroll timeline, so the animation does nothing and no shade is drawn; a
+   browser without scroll-driven animations draws none either. The shades are two backgrounds, the
+   first at the start, whose widths are what is animated: a registered property cannot be, in a
+   shadow tree. */
+@keyframes nav-shade {
+  from {
+    background-size:
+      0 100%,
+      var(--idg-space-s) 100%;
+  }
+
+  1% {
+    background-size:
+      var(--idg-space-s) 100%,
+      var(--idg-space-s) 100%;
+  }
+
+  99% {
+    background-size:
+      var(--idg-space-s) 100%,
+      var(--idg-space-s) 100%;
+  }
+
+  to {
+    background-size:
+      var(--idg-space-s) 100%,
+      0 100%;
+  }
+}
+
 /* top-bar: a bar across the top, which stays in view where it is one row; the aside at the end. */
 @container idg-shell style(--idg-layout-shell: top-bar) {
   .shell {
@@ -581,7 +613,8 @@
     }
 
     /* The bar is one row of a fixed height. A long navigation stays on it and scrolls along it,
-       and what it scrolls to is kept clear of the brand and of the actions. */
+       and what it scrolls to is kept clear of the brand and of the actions. Each edge it has more
+       beyond is shaded (see the keyframes above), so a link out of sight is not out of mind. */
     .navigation {
       box-sizing: border-box;
       max-block-size: 100%;
@@ -592,6 +625,20 @@
       scroll-padding-inline: var(--_pad);
       /* The scrollbar takes room from the bar, not from beyond it. */
       scrollbar-width: thin;
+    }
+
+    @supports (animation-timeline: scroll()) {
+      .navigation {
+        --_shade: color-mix(in srgb, var(--idg-color-text) 22%, transparent);
+
+        background:
+          radial-gradient(farthest-side at 0 50%, var(--_shade), transparent) left / 0 100%
+            no-repeat,
+          radial-gradient(farthest-side at 100% 50%, var(--_shade), transparent) right / 0 100%
+            no-repeat;
+        animation: nav-shade linear both;
+        animation-timeline: scroll(self inline);
+      }
     }
 
     ::slotted([slot="navigation"]) {
