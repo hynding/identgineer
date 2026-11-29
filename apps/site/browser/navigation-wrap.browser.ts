@@ -45,7 +45,7 @@ test("wraps the navigation without a link alone on a row or split, in every layo
             counts.set(top, (counts.get(top) ?? 0) + 1);
           }
           return {
-            split: split.map((link) => link.textContent ?? ""),
+            split: split.map((link) => link.textContent),
             perRow: [...counts.entries()].sort((a, b) => a[0] - b[0]).map(([, count]) => count),
           };
         });
