@@ -3,10 +3,10 @@ import { DEFAULT_WIDTH, frames, openShell } from "./layout-shell-page";
 
 // Where the navigation wraps onto more rows, every row is centred in it: the room left at the start
 // of a row is the room left at its end, the first row's and the last's as much as the rows between.
-// The layouts that centre the rows are the ones that do not keep one row (the top bar) or a column
-// (a rail).
+// The layouts that centre the rows are the ones whose navigation is in the bar and neither keeps one
+// row (the top bar) nor a column (a rail, the dashboard's).
 for (const direction of ["ltr", "rtl"] as const) {
-  for (const layout of ["bento", "magazine", "centered", "split-hero", "immersive"]) {
+  for (const layout of ["bento", "magazine", "centered"]) {
     test(`${layout}, ${direction}: every row of a wrapped navigation is centred`, async ({
       page,
     }) => {

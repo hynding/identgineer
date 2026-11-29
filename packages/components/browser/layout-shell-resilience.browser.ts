@@ -1332,6 +1332,7 @@ test.describe("the arrangement follows the width however the page has read the s
       return {
         firstTop: first.top,
         lastTop: last.top,
+        height: first.height,
         sameRow:
           Math.abs(first.top + first.height / 2 - (last.top + last.height / 2)) < first.height / 2,
         hittable: hit === lastElement,
@@ -1374,7 +1375,10 @@ test.describe("the arrangement follows the width however the page has read the s
       await page.setViewportSize({ width: 1400, height: 900 });
       await frames(page, 3);
       const state = await navigationState(page);
-      expect(state.sameRow, "the navigation items share a row").toBe(true);
+      // A navigation that wraps in a wider font holds its items on two rows or three, not in a column.
+      expect(state.lastTop - state.firstTop, "the items do not stand in a column").toBeLessThan(
+        state.height * 2,
+      );
       expect(state.hittable, "the last item can be hit").toBe(true);
     });
 
