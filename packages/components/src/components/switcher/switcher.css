@@ -21,6 +21,10 @@
    container's own width is what the percentage measures. */
 .switcher ::slotted(*) {
   flex: 1 1 calc((var(--_size) - 100%) * 999);
+  /* An item is never narrower than its longest word, so where the row is too narrow for that the
+     items wrap onto another row instead of being squeezed until a word breaks. */
+  min-inline-size: min-content;
+  max-inline-size: 100%;
 }
 
 /* More items than the limit: every item takes a row to itself, at any width. */
