@@ -18,6 +18,13 @@
   :host {
     max-inline-size: calc(100% + var(--_word-reach));
   }
+
+  /* The control's smallest size is its content's, whatever the font, so a box narrower than the
+     longest word and its padding does not squeeze the word apart; the label wraps between words and
+     the control reaches past the box, as calc-size() lets it. */
+  .control {
+    min-inline-size: min-content;
+  }
 }
 
 .control {
