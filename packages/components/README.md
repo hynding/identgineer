@@ -143,9 +143,11 @@ wider than they were. The other part styles (a gap, a column, a baseline) lay th
 The vertical list's narrowest width, a button's and a stat's figure's are set with `calc-size()`.
 In an engine without it (Firefox, Safari) a vertical tab may cross its list's border as before. A
 button falls back, under `@supports not`, to a largest size of the room it is in plus the same reach
-past it, so its longest word stays whole wherever the window has room, as with `calc-size()`; a
-`full-width` button's control fills its row as a flex item there, with the same largest size, rather
-than at a set 100%. Where the window is narrow against the text the word breaks inside the button. A stat's figure falls back
+past it, for the host and for the control inside it (which is as wide as its content, does not
+shrink in its host and is no narrower than its longest word), so its longest word stays whole
+wherever the window has room, as with `calc-size()`; a `full-width` button's control fills its row
+as a flex item there, with the same largest size, rather than at a set 100%. Where the window is
+narrow against the text the reach is none and the word breaks inside the button. A stat's figure falls back
 to `overflow-wrap: break-word`: it is whole wherever what holds the stat sizes it by its content,
 and breaks only where the stat is narrower than it, but at 200% text in a phone's window a parent
 sized by its content is as wide as the figure, where `calc-size()` would let it break to fit.
@@ -1137,8 +1139,12 @@ document from `--idg-layout-sticky-inset`, so a focused or targeted element is n
 
 While a panel is open in `top-bar`, `bento` and `split-hero`, the actions move below it, so Tab goes
 from the menu button through the navigation to the actions without jumping back up the page. In
-`top-bar` at 72rem and wider the navigation is one row that scrolls along itself when it is longer
-than the bar (a focused item is scrolled into view, and the scrollbar fits in the bar); in `side-rail` and `dashboard` the rail is a column of the brand, which takes the height it needs,
+`top-bar` the navigation is one row in the bar from 72rem and from 72 times the text size, so the
+roomier UX modes, whose type is larger, have the menu button below the width their links need (the
+site's seven links need up to 66 times the text size, in the widest face); below that the menu button
+holds them. The bar's padding gives it the room beside the content, as much as a third more than the
+content measure and more with larger type. A navigation longer than the bar still scrolls along itself
+(a focused item is scrolled into view, and the scrollbar fits in the bar); in `side-rail` and `dashboard` the rail is a column of the brand, which takes the height it needs,
 and the navigation under it, which scrolls. The menu button does not move when the panel opens: the first row of the header is held at the height it had while the panel is open.
 
 **Missing regions.** A layout that has no hero arranges itself without one: the `immersive` header

@@ -206,8 +206,10 @@ for each row where they do not (a container query on the table's own box): the c
 drawn before each cell, and the cells keep their table roles so a screen reader still reads a table.
 The switch is by fit, in the table's own type size, so a larger type makes it come at a wider box,
 and by how many columns the table has: the renderer writes that count as a class
-(`table-cols-2` to `table-cols-5`, five for any more) and the stylesheet gives each the width, in
-ems, that the widest table of the reference with that many columns needs. A table therefore scrolls
+(`table-cols-2` to `table-cols-5`, five for any more) and the page writes the rules, once for all
+counts, from the width each has in `src/content/table-cards.ts`: in ems, what the widest table of the
+reference with that many columns needs in the widest face of any look and the roomiest UX mode, two
+ems over. A table therefore scrolls
 along itself only for a word that cannot be broken. A long type wraps after its brackets, commas,
 bars and arrows, as a name does between its parts, and never inside an identifier.
 
@@ -400,7 +402,7 @@ need not be served itself.
   components index, the page of the component with the longest tables (`idg-input`) and the
   variations gallery are swept as the home page is, but at 320, 390, 820, 1100, 1152, 1440 and
   1920px; fitting is no sideways scroll, nothing cut or spilling out of its box
-  (a code sample or table that scrolls sideways and takes focus, or a bar of links that scrolls to each as it takes focus, may hold what it scrolls), no word,
+  (a code sample or table that scrolls sideways and takes focus may hold what it scrolls; a bar of links that scrolls may not: what it holds past its edge is out of sight), no word,
   figure or name broken inside itself and no two controls over each other; in the default look, in
   bento, dashboard and magazine at 768 to 1440px no section beside another is more than a fifth
   empty below its content, in every layout at 390 to 2560px every row of the pages to come, the
@@ -413,6 +415,12 @@ need not be served itself.
   content one gap under the hero; a docs page in top-bar, magazine, dashboard and bento puts its pages in a row over the article where the aside stands beside it, from 72rem (1152, 1440 and 1920px), and in a column beside the article just below (1151px); a table or code sample that scrolls shades the edge it has more
   beyond, in every layout; and a short name in code never wraps. Any console error, policy violation or request to
   another origin fails a test.
+
+Every link of the navigation is reachable (`browser/navigation-reach.browser.ts`): in each of the
+eight layouts and each engine, in every UX mode, at sixteen widths from 320 to 2560px, each link is
+drawn, in the window and inside every box that clips or scrolls it, with the menu opened where the
+layout draws one; and the top bar is read at every 20px from 1000 to 2560px. The links are in the
+bar where it has room for them (from 72 times the text size) and behind the menu button below.
 
 The browser suite also visits every component's page (`browser/reference.browser.ts`): its
 example and snippet are there, it does not scroll sideways at 320 and 1440px and passes axe;
@@ -428,9 +436,11 @@ home page and the identity page each alone, every other page, the components ind
 `idg-input` and the variations gallery, each alone), each engine's narrow-window sweep of every component's
 example in two halves by page (at 320 and 390px, in every layout with every UX mode, with the page's
 own look and with a turning one, no word broken, nothing outside its stage and no sideways scroll),
-the sweep of every table of every component page in two halves in Chromium and in two without
-container style queries (in every layout, four UX modes and six widths from 320 to 1920px: whole or cards,
-no word broken inside a cell), the axe sweep of every page in every look in two halves, the layouts suite,
+the sweep of every table of every page that has one (the components' pages, their index and the
+guides) in two halves in Chromium and in two without container style queries (in all eight UX modes,
+in the site's own look and in the terminal theme's monospace face with the pixel design, at six
+widths from 320 to 1920px, the index and the guides in every layout and each component page in one:
+whole or cards, no word broken inside a cell), the axe sweep of every page in every look in two halves, the layouts suite,
 chosen by a tag on each test or by its file, and every other test in two last parts.
 `pnpm --filter @identgineer/site test:browser:part <part>` runs one, and
 `test:browser:parts` checks that the parts hold every test exactly once, which CI does on every run.
