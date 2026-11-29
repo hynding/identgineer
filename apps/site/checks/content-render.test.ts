@@ -182,6 +182,26 @@ describe.skipIf(!built)("a reading page, as the prerenderer draws it", () => {
       ["IDG_", "CMS_", "URL=", "https://", "cms.", "example.", "com/"],
     ],
     [
+      "a generic type, after each opening bracket and comma and before the closing ones",
+      "Record<string,number>|null",
+      ["Record<", "string,", "number", ">|", "null"],
+    ],
+    [
+      "a nested generic type, before its closing brackets together",
+      "Readonly<Record<string,unknown>>",
+      ["Readonly<", "Record<", "string,", "unknown", ">>"],
+    ],
+    [
+      "a union, after each bar",
+      "'ready'|'busy'|'done'|null",
+      ["'ready'|", "'busy'|", "'done'|", "null"],
+    ],
+    [
+      "a function type, after its arrow and not inside it",
+      "(value:string)=>void",
+      ["(value:string)=>", "void"],
+    ],
+    [
       "a long name, inside its camelCase",
       "createIdentityClientFromEnvironment",
       ["create", "Identity", "Client", "From", "Environment"],

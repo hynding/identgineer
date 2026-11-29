@@ -89,9 +89,18 @@ const LONG_NAME = 17;
 /**
  * Where a long name may wrap: after a `_`, `/`, `.`, `=` or `-` that follows a letter or a digit,
  * or after `://`, and comes before another part (so not after a leading `?`, `/` or `--`), and
- * inside camelCase.
+ * inside camelCase. A type may wrap too, after a `<`, a `,`, a `|` or a `=>`, and before the first
+ * of the `>` that close a generic, never inside an identifier or between the two marks of an arrow.
  */
-const NAME_PARTS = /(?<=[\p{L}\p{N}][_/.=-]|:\/\/)(?=[\p{L}\p{N}@])|(?<=\p{Ll})(?=\p{Lu})/u;
+const NAME_PARTS = new RegExp(
+  [
+    String.raw`(?<=[\p{L}\p{N}][_/.=-]|:\/\/)(?=[\p{L}\p{N}@])`,
+    String.raw`(?<=\p{Ll})(?=\p{Lu})`,
+    String.raw`(?<=[<,|]|=>)(?=[^\s>=])`,
+    String.raw`(?<=[^\s>=-])(?=>)`,
+  ].join("|"),
+  "u",
+);
 
 /**
  * Text with a chance to wrap between the parts of each long name in it, such as an environment
