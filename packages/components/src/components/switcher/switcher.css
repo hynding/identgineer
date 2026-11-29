@@ -28,11 +28,11 @@
 }
 
 /* Without calc-size() min-content cannot be capped at the row, and a floor of it would overflow a
-   row narrower than an item's longest word. An item is instead never narrower than eight times the
-   page's text size, which keeps an ordinary word whole, or than the row where that is narrower. */
+   row narrower than an item's longest word. An item is instead never narrower than the xs size, which
+   keeps an ordinary word whole, or than the row where that is narrower. */
 @supports not (min-inline-size: calc-size(min-content, size)) {
   .switcher ::slotted(*) {
-    min-inline-size: min(8rem, 100%);
+    min-inline-size: min(var(--idg-size-xs), 100%);
   }
 }
 
