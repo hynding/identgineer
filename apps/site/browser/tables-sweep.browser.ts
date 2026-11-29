@@ -34,15 +34,27 @@ function inspectTables(page: import("@playwright/test").Page): Promise<Found> {
       const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
         if (!node.parentElement?.checkVisibility()) continue;
-        // A hyphen is a place to break: a word is what lies between spaces and hyphens.
-        for (const word of (node.textContent ?? "").matchAll(/[^\s-]+/g)) {
-          const range = document.createRange();
-          range.setStart(node, word.index);
-          range.setEnd(node, word.index + word[0].length);
-          const tops = new Set(
-            [...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top)),
-          );
-          if (tops.size > 1) broken.push(`"${word[0]}" in "${String(name)}"`);
+        for (const word of (node.textContent ?? "").matchAll(/\S+/g)) {
+          const lineOf = (from: number, to: number) => {
+            const range = document.createRange();
+            range.setStart(node, from);
+            range.setEnd(node, to);
+            return new Set(
+              [...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top)),
+            );
+          };
+          const start = word.index;
+          if (lineOf(start, start + word[0].length).size < 2) continue;
+          // A break after a hyphen, a slash or any mark is a place to break; a break between two
+          // letters or digits is inside a word.
+          for (let at = 0; at < word[0].length - 1; at += 1) {
+            const pair = word[0].slice(at, at + 2);
+            if (!/^[\p{L}\p{N}]{2}$/u.test(pair)) continue;
+            if (lineOf(start + at, start + at + 2).size > 1) {
+              broken.push(`"${word[0]}" in "${String(name)}"`);
+              break;
+            }
+          }
         }
       }
     }
