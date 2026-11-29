@@ -380,6 +380,24 @@
   }
 }
 
+/* Where the navigation runs in a row and may wrap (not in the top bar, which keeps one row and
+   scrolls along it, nor in a rail, which stands it in a column), its items are inline boxes in
+   lines of text that are balanced, so no item is left alone on a last line: a flex row fills each
+   line and leaves the last the remainder. */
+@container idg-nav style(--_nav: inline) and (not style(--idg-layout-shell: top-bar)) and
+  (not style(--idg-layout-shell: side-rail)) and (not style(--idg-layout-shell: dashboard)) {
+  .navigation {
+    display: block;
+    text-align: center;
+    text-wrap: balance;
+  }
+
+  ::slotted([slot="navigation"]) {
+    display: inline-block;
+    margin: calc(var(--idg-space-3xs) / 2);
+  }
+}
+
 @container idg-nav style(--_nav: disclosure) {
   .drawer[open] {
     display: block;
