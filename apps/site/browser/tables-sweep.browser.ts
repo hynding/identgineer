@@ -34,7 +34,8 @@ function inspectTables(page: import("@playwright/test").Page): Promise<Found> {
       const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
         if (!node.parentElement?.checkVisibility()) continue;
-        for (const word of (node.textContent ?? "").matchAll(/\S+/g)) {
+        // A hyphen is a place to break: a word is what lies between spaces and hyphens.
+        for (const word of (node.textContent ?? "").matchAll(/[^\s-]+/g)) {
           const range = document.createRange();
           range.setStart(node, word.index);
           range.setEnd(node, word.index + word[0].length);
