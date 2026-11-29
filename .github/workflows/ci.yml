@@ -71,8 +71,9 @@ jobs:
     # page each alone, every design with every layout, then the theming guide the same way and every other
     # page in eight pairs, then the components index, one component's page, and the variations
     # gallery, each alone, the last being swept at seven widths. The narrow-window sweep of every
-    # component's example is a part in each engine. The axe sweep of every page in every look is a
-    # part of its own, the layouts suite another, and the last part is every other suite.
+    # component's example is two parts in each engine, by page, and the sweep of every table of every
+    # component page, in Chromium and without container style queries, two parts each. The axe sweep
+    # of every page in every look is two parts, the layouts suite another, and every other suite two.
     # Playwright's shards split by the number of tests, not their length, so the parts are chosen
     # by tag and file (apps/site/browser/parts.ts), each under about six minutes on two workers
     # after the build. The limit leaves room for a slow runner.
@@ -99,12 +100,21 @@ jobs:
           - no-style-queries-index
           - no-style-queries-component
           - no-style-queries-gallery
-          - examples-chromium
-          - examples-no-calc-size
-          - examples-no-style-queries
-          - axe
+          - examples-chromium-a
+          - examples-chromium-b
+          - examples-no-calc-size-a
+          - examples-no-calc-size-b
+          - examples-no-style-queries-a
+          - examples-no-style-queries-b
+          - tables-chromium-a
+          - tables-chromium-b
+          - tables-no-style-queries-a
+          - tables-no-style-queries-b
+          - axe-a
+          - axe-b
           - layouts
-          - rest
+          - rest-1
+          - rest-2
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

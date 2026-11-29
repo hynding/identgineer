@@ -68,6 +68,14 @@ export function axeTag(half: (typeof AXE_HALVES)[number]): string {
   return `@axe-${half}`;
 }
 
+/**
+ * The files of the first of the two parts that hold every other suite, by the start of their names:
+ * the hydration, the grids, the reading page, the gallery, the tables, the rules, the balance and the
+ * navigation, which with the rest's other files (the no-script pages, the reference, the examples,
+ * the variations, the security headers) are of about one length.
+ */
+const REST_FIRST = "hydration|grids|reading|gallery|tables|rules|balance|navigation";
+
 /** What the parts of tagged tests leave out of the last ones. */
 const TAGGED = "@fit-|@examples-|@tables-|@axe-";
 
@@ -93,7 +101,12 @@ export const PARTS: Readonly<Record<string, readonly string[]>> = {
   ),
   ...Object.fromEntries(AXE_HALVES.map((half) => [`axe-${half}`, ["--grep", axeTag(half)]])),
   layouts: ["--grep-invert", TAGGED, LAYOUTS_FILE],
-  rest: ["--grep-invert", TAGGED, `^(?!.*${LAYOUTS_FILE.replace(".", "\\.")})`],
+  "rest-1": ["--grep-invert", TAGGED, `/browser/(${REST_FIRST})`],
+  "rest-2": [
+    "--grep-invert",
+    TAGGED,
+    `^(?!.*${LAYOUTS_FILE.replace(".", "\\.")})(?!.*/browser/(${REST_FIRST}))`,
+  ],
 };
 
 const SITE = fileURLToPath(new URL("..", import.meta.url));

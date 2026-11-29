@@ -35,7 +35,8 @@ describe("the browser suite's parts", () => {
       "axe-a",
       "axe-b",
       "layouts",
-      "rest",
+      "rest-1",
+      "rest-2",
     ]);
     expect(PARTS["no-calc-size-identity"]).toEqual(["--grep", "@fit-no-calc-size-identity"]);
     expect(PARTS["no-calc-size-2"]).toEqual(["--grep", "@fit-no-calc-size-2"]);
@@ -46,10 +47,10 @@ describe("the browser suite's parts", () => {
       "@fit-|@examples-|@tables-|@axe-",
       "layouts.browser",
     ]);
-    expect(PARTS.rest).toEqual([
+    expect(PARTS["rest-1"]).toEqual([
       "--grep-invert",
       "@fit-|@examples-|@tables-|@axe-",
-      "^(?!.*layouts\\.browser)",
+      "/browser/(hydration|grids|reading|gallery|tables|rules|balance|navigation)",
     ]);
   });
 
