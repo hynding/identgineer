@@ -187,3 +187,35 @@ test.describe("a layout with nothing in its aside", () => {
     });
   }
 });
+
+test.describe("the content of a layout with an aside column", () => {
+  // The column is the aside's only while there is an aside: without one, the content is wider by
+  // the column and the gap that was left for it, in every layout that draws an aside beside it.
+  for (const layout of ["top-bar", "magazine", "bento", "dashboard", "immersive"] as const) {
+    test(`takes the aside's column when there is no aside, in ${layout} at 1440px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto("/fixtures/layout-shell.html");
+      await expect(page.locator("idg-layout:not(.hydrated)")).toHaveCount(0);
+      await applyAxes(page, { layout });
+      await frames(page);
+      const mainWidth = () =>
+        page.evaluate(() => {
+          const main = document
+            .querySelector("idg-layout")
+            ?.shadowRoot?.querySelector<HTMLElement>(".main")
+            ?.getBoundingClientRect();
+          if (!main) throw new Error("no main region");
+          return main.width;
+        });
+      const withAside = await mainWidth();
+      await page.evaluate(() => {
+        for (const element of document.querySelectorAll('[slot="aside"]')) element.remove();
+      });
+      await frames(page);
+      const without = await mainWidth();
+      expect(without).toBeGreaterThan(withAside + 100);
+    });
+  }
+});
