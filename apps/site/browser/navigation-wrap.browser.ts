@@ -45,12 +45,12 @@ test("wraps the navigation without a link alone on a row or split, in every layo
             counts.set(top, (counts.get(top) ?? 0) + 1);
           }
           return {
-            split: split.map((link) => link.textContent),
+            split: split.map((link) => link.textContent ?? ""),
             perRow: [...counts.entries()].sort((a, b) => a[0] - b[0]).map(([, count]) => count),
           };
         });
         const where = `${layout}/${ux} at ${String(width)}px`;
-        for (const link of rows.split) problems.push(`${where}: "${link ?? ""}" split`);
+        for (const link of rows.split) problems.push(`${where}: "${link}" split`);
         const last = rows.perRow.at(-1);
         // A rail draws its links in a column, one to a row; that is not a wrap.
         const wraps = rows.perRow.some((count) => count > 1);
