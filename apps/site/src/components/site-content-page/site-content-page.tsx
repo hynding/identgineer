@@ -10,6 +10,7 @@ import type {
   TableBlock,
 } from "../../content/content-page";
 import { headingId, sectionsOf, tableOfContents, type BodySection } from "../../content/headings";
+import { tableCardsCss, tableClassOf } from "../../content/table-cards";
 import type { ComponentExample, ExampleNode } from "../../examples/component-example";
 import { usageSnippet } from "../../examples/component-example";
 import { COMPONENT_EXAMPLES, type ComponentExampleName } from "../../examples/component-examples";
@@ -219,7 +220,7 @@ export class SiteContentPage {
   private renderTable(block: TableBlock, id: string) {
     const cards = block.columns.length > 1;
     const role = (name: string) => (cards ? { role: name } : {});
-    const kind = `table-cols-${String(Math.min(block.columns.length, 5))}`;
+    const kind = tableClassOf(block.columns.length);
     return (
       <div class="table-block">
         <p class="table-caption" id={id}>
@@ -429,6 +430,9 @@ export class SiteContentPage {
               <ContentsNav entries={tableOfContents(page.body)} inline />
             </div>
             <article class="prose" aria-labelledby="page-title">
+              {page.body.some((block) => block.type === "table") ? (
+                <style>{tableCardsCss()}</style>
+              ) : null}
               {sectionsOf(page.body).map((part) => this.renderSection(part, page.body))}
             </article>
             {this.renderPager(route)}
