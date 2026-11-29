@@ -423,19 +423,24 @@ every value has a tile, a tile's link applies the choice both with and without s
 current value is marked with `aria-current` and visibly, the combinations and Surprise me work,
 and the page reads without scripting.
 
-CI runs the browser suite in twenty-four parts (`browser/parts.ts`): each engine's fit sweep in six (the
+CI runs the browser suite in thirty-three parts (`browser/parts.ts`): each engine's fit sweep in six (the
 home page and the identity page each alone, every other page, the components index, the page of
-`idg-input` and the variations gallery, each alone), each engine's narrow-window sweep of every component's example
-(at 320 and 390px, in every layout and in the UX modes, with no word broken, nothing outside its stage and
-no sideways scroll), the axe sweep of every page in every look, the layouts suite, chosen by a tag on
-each test or by its file, and every other test in the last.
+`idg-input` and the variations gallery, each alone), each engine's narrow-window sweep of every component's
+example in two halves by page (at 320 and 390px, in every layout with every UX mode, with the page's
+own look and with a turning one, no word broken, nothing outside its stage and no sideways scroll),
+the sweep of every table of every component page in two halves in Chromium and in two without
+container style queries (in every layout, four UX modes and six widths from 320 to 1920px: whole or cards,
+no word broken inside a cell), the axe sweep of every page in every look in two halves, the layouts suite,
+chosen by a tag on each test or by its file, and every other test in two last parts.
 `pnpm --filter @identgineer/site test:browser:part <part>` runs one, and
 `test:browser:parts` checks that the parts hold every test exactly once, which CI does on every run.
-On two workers, with Inter, measured on a four-core machine, a fit part takes four to six and a half
-minutes (the other pages' part about five and a half, the gallery six, the components index five, a
-component's page four, and the home page and the identity page about three each), an examples part
-about four, the axe sweep six, the layouts suite four and a half and the last part five, so the longest
-is no more than about six minutes, the size at which another part would be added.
+On two workers, with Inter, measured on a four-core machine with nothing else running, a part takes
+between two and a half and six and a half minutes: the home page and the identity page's fit parts three
+each, the other pages' five and a half, the components index five, a component's page four, the gallery's
+six and a half (the longest, the size at which another part would be added); an examples part four and
+a half; a tables part three and a half; the axe parts three and two and a half; the layouts suite four
+and a half; the last two parts two and a half each. A runner loaded by other work takes longer: a
+measurement with another suite running beside it put the axe sweep at ten minutes before it was split.
 
 `IDG_CPU_THROTTLE=6` runs the hydration tests with the page's CPU six times slower, as a slow CI
 runner is; add `--repeat-each=3` to repeat them.
