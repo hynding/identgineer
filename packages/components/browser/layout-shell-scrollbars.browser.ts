@@ -1,10 +1,10 @@
 import { expect, test } from "./fixtures";
 import { DEFAULT_WIDTH, frames, openShell } from "./layout-shell-page";
 
-// Headless Chromium hides scrollbars by default, which hides what a long navigation costs a bar.
+// Headless Chromium hides scrollbars by default, which would hide one a long navigation drew in a bar.
 test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } });
 
-test("a navigation that scrolls along the top bar, scrollbar included, fits in the bar", async ({
+test("a navigation that scrolls along the top bar draws no scrollbar and fits in the bar", async ({
   page,
 }) => {
   await openShell(page, { width: DEFAULT_WIDTH, layout: "top-bar" });
@@ -30,6 +30,6 @@ test("a navigation that scrolls along the top bar, scrollbar included, fits in t
     };
   });
   expect(fit.scrolls, "the navigation scrolls").toBeGreaterThan(0);
-  expect(fit.scrollbar, "the scrollbar is drawn").toBeGreaterThan(0);
+  expect(fit.scrollbar, "no scrollbar is drawn").toBe(0);
   expect(fit.over, "the navigation is taller than the bar").toBeLessThanOrEqual(0);
 });
