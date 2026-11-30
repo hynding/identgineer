@@ -82,10 +82,16 @@ export function misfitsOf(page: Page, scope?: string): Promise<Misfit> {
         if (current === document.documentElement || current === document.body) break;
         const style = getComputedStyle(current);
         // A box that scrolls sideways and takes focus to be scrolled (a code sample, a wide table)
-        // holds lines past its edge on purpose: they are reached by scrolling it, not cut. A box
-        // that only scrolls (a navigation that does not fit its bar) does not: what it holds past
-        // its edge is out of sight, with nothing to say so.
-        if (scrollsSideways(style) && (current as HTMLElement).tabIndex >= 0) return;
+        // holds lines past its edge on purpose: they are reached by scrolling it, not cut. So does
+        // one that shades the edge it has more beyond (a navigation too long for its bar). A box
+        // that only scrolls does not: what it holds past its edge is out of sight, with nothing to
+        // say so.
+        if (
+          scrollsSideways(style) &&
+          ((current as HTMLElement).tabIndex >= 0 || style.animationName !== "none")
+        ) {
+          return;
+        }
         if (clips(style) || scrollsSideways(style)) clippers.push(current);
         if (drawn === undefined && isDrawnBox(style)) drawn = current;
       }
