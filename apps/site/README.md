@@ -420,7 +420,8 @@ Every link of the navigation is reachable (`browser/navigation-reach.browser.ts`
 eight layouts and each engine, in every UX mode, at sixteen widths from 320 to 2560px, each link is
 drawn, in the window and inside every box that clips or scrolls it, with the menu opened where the
 layout draws one; and the top bar is read at every 20px from 1000 to 2560px. The links are in the
-bar where it has room for them (from 72 times the text size) and behind the menu button below.
+bar from 72rem, as a row where they fit and scrolling along it, with the edge that has more beyond
+shaded, where they do not, and behind the menu button below.
 
 The browser suite also visits every component's page (`browser/reference.browser.ts`): its
 example and snippet are there, it does not scroll sideways at 320 and 1440px and passes axe;

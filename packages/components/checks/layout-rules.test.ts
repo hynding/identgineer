@@ -417,12 +417,7 @@ describe("the page shell's stylesheet", () => {
   const scale = sizeScale();
 
   it("takes every length from tokens, and compares its container only against a size of the scale", () => {
-    // A step of the scale may also be taken in ems, as many as it has rems, so that it grows with
-    // the type of the container, which the UX modes scale.
-    const inEms = [...scale.values()].map((size) => size.replace(/rem$/, "em"));
-    expect(findLayoutCssViolations(css, { containerSizes: [...scale.values(), ...inEms] })).toEqual(
-      [],
-    );
+    expect(findLayoutCssViolations(css, { containerSizes: [...scale.values()] })).toEqual([]);
   });
 
   it("changes arrangement at the xl and 3xl steps, which are 40rem and 72rem", () => {

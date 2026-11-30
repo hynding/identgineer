@@ -1139,13 +1139,13 @@ document from `--idg-layout-sticky-inset`, so a focused or targeted element is n
 
 While a panel is open in `top-bar`, `bento` and `split-hero`, the actions move below it, so Tab goes
 from the menu button through the navigation to the actions without jumping back up the page. In
-`top-bar` the navigation is one row in the bar from 72rem and from 72 times the text size, so the
-roomier UX modes, whose type is larger, have the menu button below the width their links need (the
-site's seven links need up to 66 times the text size, in the widest face); below that the menu button
-holds them. The bar's padding gives it the room beside the content, as much as a third more than the
-content measure and more with larger type. A navigation longer than the bar still scrolls along itself
-(a focused item is scrolled into view, the scrollbar fits in the bar, and each edge with more beyond it
-is shaded, in a browser with scroll-driven animations); in `side-rail` and `dashboard` the rail is a column of the brand, which takes the height it needs,
+`top-bar` the bar is pinned, the navigation is in it and the aside stands beside the content from 72rem
+in every UX mode. The bar's padding gives it the room beside the content, as much as a third more than
+the content measure and more with larger type. A navigation that fits the bar is a row in it; one that
+is longer scrolls along itself (a focused item is scrolled into view, the scrollbar fits in the bar),
+and each edge with more beyond it is shaded to 3:1 against the bar, on the side where the links are in
+a page read either way. The shade is two backgrounds of the box and a cover of the bar's colour that
+scrolls with the links, so it is drawn by every engine, with no script and no animation; in `side-rail` and `dashboard` the rail is a column of the brand, which takes the height it needs,
 and the navigation under it, which scrolls. The menu button does not move when the panel opens: the first row of the header is held at the height it had while the panel is open.
 
 **Missing regions.** A layout that has no hero arranges itself without one: the `immersive` header
