@@ -50,9 +50,11 @@ async function hiddenLinks(page: Page): Promise<string[]> {
     };
     // The navigation of a bar scrolls along itself and shades each edge it has more beyond: a link it
     // has scrolled out of sight is reached by scrolling to it, which a focus does by itself, and the
-    // shade says there is more. The scroll is put back.
-    const reachedByScrolling = (link: HTMLElement, box: Element) => {
+    // shade says there is more. A box that only clips is not scrolled by a visitor, though a focus
+    // scrolls it too, so it has to be one a visitor can scroll. The scroll is put back.
+    const reachedByScrolling = (link: HTMLElement, box: Element, style: CSSStyleDeclaration) => {
       if (box.getAttribute("part") !== "navigation") return false;
+      if (style.overflowX !== "auto" && style.overflowX !== "scroll") return false;
       const strips = [...box.querySelectorAll(".shade")];
       const shaded =
         strips.length === 2 &&
@@ -89,7 +91,8 @@ async function hiddenLinks(page: Page): Promise<string[]> {
         if (style.overflowX === "visible" && style.overflowY === "visible") continue;
         const edge = up.getBoundingClientRect();
         if (box.left < edge.left - 1 || box.right > edge.right + 1) {
-          if (!reachedByScrolling(link, up)) hidden.push(`${name} is cut by ${up.localName}`);
+          if (!reachedByScrolling(link, up, style))
+            hidden.push(`${name} is cut by ${up.localName}`);
           // What a box cuts off is judged by that box, not by the window it may lie past.
           cut = true;
           break;
