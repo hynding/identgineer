@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { REGISTRY } from "@identgineer/variations";
 import { expect, test } from "./fixtures";
 import { settled } from "./misfits";
@@ -9,18 +10,41 @@ import { hydrated } from "./pages";
 const UX_MODES = REGISTRY.ux.variations.map((variation) => variation.id);
 
 /**
- * The looks and widths at which the site's navigation was a few pixels too wide for the bar, whichever
- * of the fonts a machine has to draw it in (a wider one makes it so for the compact look at 1152px and
- * the spacious one at 1366px, a narrower one for the calm look at 1152px). That it fits the bar as soon
- * as the links have the room beside them to is what the next test holds at every width.
+ * The looks and widths at which the site's navigation was a few pixels too wide for the bar, by the
+ * font a machine draws it in: a wide one (DejaVu Sans is where the browser has none the site names)
+ * and a narrower one (Inter). That it fits as soon as the links have the room beside them to is what
+ * the next test holds at every width and in every look.
  */
-const NEAR_MISSES = [
-  { ux: "calm", width: 1152 },
-  { ux: "compact", width: 1152 },
-  { ux: "spacious", width: 1366 },
-] as const;
+const NEAR_MISSES = {
+  wide: [
+    { ux: "compact", width: 1152 },
+    { ux: "spacious", width: 1366 },
+  ],
+  narrow: [
+    { ux: "comfortable", width: 1152 },
+    { ux: "calm", width: 1152 },
+  ],
+} as const;
 
-async function topBar(page: import("@playwright/test").Page): Promise<void> {
+/** Whether the page draws its text in DejaVu Sans, which no font the site names is. */
+function inDejaVu(page: Page): Promise<boolean> {
+  return page.evaluate(() => {
+    const widthIn = (family: string) => {
+      const probe = document.createElement("span");
+      probe.textContent = "Components of the identity";
+      probe.style.position = "absolute";
+      probe.style.whiteSpace = "nowrap";
+      if (family) probe.style.fontFamily = family;
+      document.body.append(probe);
+      const width = probe.getBoundingClientRect().width;
+      probe.remove();
+      return width;
+    };
+    return Math.abs(widthIn("") - widthIn("DejaVu Sans")) < 1;
+  });
+}
+
+async function topBar(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/identity/");
   await hydrated(page, "site-content-page");
@@ -38,7 +62,7 @@ interface Bar {
   readonly least: number;
 }
 
-function barOf(page: import("@playwright/test").Page): Promise<Bar> {
+function barOf(page: Page): Promise<Bar> {
   return page.evaluate(() => {
     const root = document.querySelector("idg-layout")?.shadowRoot;
     const part = (name: string) => root?.querySelector<HTMLElement>(`[part="${name}"]`);
@@ -69,7 +93,7 @@ test("top-bar: the navigation fits the bar where it was too wide for it by a few
 }) => {
   await topBar(page);
   const problems: string[] = [];
-  for (const { ux, width } of NEAR_MISSES) {
+  for (const { ux, width } of NEAR_MISSES[(await inDejaVu(page)) ? "wide" : "narrow"]) {
     await page.evaluate((value) => {
       document.documentElement.setAttribute("data-ux", value);
     }, ux);
