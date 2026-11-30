@@ -154,6 +154,15 @@ sized by its content is as wide as the figure, where `calc-size()` would let it 
 `browser/whole-words.browser.ts` holds the button, a `full-width` button in a column narrower than
 a word, and the figure whole in both engines.
 
+The sweep of every page at 200% text in a phone's window without `calc-size()`
+(`browser/reflow-200.browser.ts`) leaves five pages out, which clip before any button fallback is
+read, on a stat's figure or on the page's own layout, and which are read with `calc-size()` in the
+same file: the home page, `csp-demo.html` and `fixtures/surfaces.html`, each of which holds
+`idg-stat` cards whose figure ("$48.2k", "99.98%") is clipped in its card where `calc-size()` would
+let it break to fit (the paragraph above); the brand page (`fixtures/brand.html`); and the
+choice-width page (`fixtures/choice-width.html`), which clip as they did before the fallbacks were
+read at all. They fail the same way on main.
+
 ## `idg-button`
 
 | Prop        | Attribute    | Values                                    | Default   |

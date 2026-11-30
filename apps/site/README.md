@@ -138,6 +138,11 @@ all three. With text enlarged past the browser's own size, the page at 320px can
 a few pixels at 125% and by more at 150% and 200% in some combinations; with text at 200% in a
 phone's window a word wider than its column breaks rather than leave it, and in an engine without
 `calc-size()` a figure keeps its width there and may reach past a narrow card.
+The components suite's sweep at 200% text without `calc-size()` leaves out the pages where that is
+so: the home page and the two fixtures that hold a stat (`csp-demo.html`, `fixtures/surfaces.html`),
+whose figure is clipped in its card, and the brand page and the choice-width page, which clip there
+as they did before the fallbacks were read; they are read with `calc-size()`, and fail the same way
+on main without it.
 
 A browser without container style queries (Firefox) applies none of the eight arrangements, idg-layout's or
 the site's: whatever the layout, it gets the shell's own arrangement (the bar, then the hero, the
