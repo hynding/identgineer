@@ -25,6 +25,21 @@ const SWEPT = [
   ...COMPONENT_ROUTES.map((route) => ({ path: route.path, every: false })),
 ];
 
+// The pages with a table are read from the build, by the class of the box a table is drawn in, so
+// a rename of that class would leave the sweep with nothing to sweep and every test of it green.
+test("the sweep has the pages of the site that are known to have a table", () => {
+  const paths = TABLE_PAGES.map(({ path }) => path);
+  expect(paths.length).toBeGreaterThan(0);
+  expect(paths).toEqual(
+    expect.arrayContaining([
+      "/identity/",
+      "/tracking/",
+      "/docs/getting-started/",
+      "/docs/theming/",
+    ]),
+  );
+});
+
 interface Found {
   readonly broken: string[];
   readonly scrolling: string[];
