@@ -50,9 +50,8 @@ async function hiddenLinks(page: Page): Promise<string[]> {
     };
     // The navigation of a bar scrolls along itself and shades each edge it has more beyond: a link it
     // has scrolled out of sight is reached by scrolling to it, which a focus does by itself, and the
-    // shade says there is more. A box that only clips is not scrolled by a visitor, though a focus
-    // scrolls it too, so it has to be one a visitor can scroll. The scroll is put back.
-    const reachedByScrolling = (link: HTMLElement, box: Element, style: CSSStyleDeclaration) => {
+    // shade says there is more. The scroll is put back.
+    const reachedByScrolling = (link: HTMLElement, box: Element) => {
       if (box.getAttribute("part") !== "navigation") return false;
       const strips = [...box.querySelectorAll(".shade")];
       const shaded =
@@ -90,8 +89,7 @@ async function hiddenLinks(page: Page): Promise<string[]> {
         if (style.overflowX === "visible" && style.overflowY === "visible") continue;
         const edge = up.getBoundingClientRect();
         if (box.left < edge.left - 1 || box.right > edge.right + 1) {
-          if (!reachedByScrolling(link, up, style))
-            hidden.push(`${name} is cut by ${up.localName}`);
+          if (!reachedByScrolling(link, up)) hidden.push(`${name} is cut by ${up.localName}`);
           // What a box cuts off is judged by that box, not by the window it may lie past.
           cut = true;
           break;
@@ -165,4 +163,24 @@ test("top-bar: no width from 1000 to 2560px hides a link of the navigation, in a
     }
   }
   expect(problems).toEqual([]);
+});
+
+test("top-bar: a navigation that clips its links without scrolling hides them, however a focus moves it", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1152, height: 900 });
+  await page.goto("/components/");
+  await hydrated(page, "site-content-page");
+  await look(page, "top-bar", "focus");
+  await settled(page);
+  expect(await hiddenLinks(page), "the navigation scrolls, and says so").toEqual([]);
+  // A box that is hidden is scrolled by a focus too, though no visitor can scroll it.
+  await page.evaluate(() => {
+    const navigation = document
+      .querySelector("idg-layout")
+      ?.shadowRoot?.querySelector<HTMLElement>('[part="navigation"]');
+    if (navigation) navigation.style.overflow = "hidden";
+  });
+  await settled(page);
+  expect((await hiddenLinks(page)).length, "the links it clips are hidden").toBeGreaterThan(0);
 });
