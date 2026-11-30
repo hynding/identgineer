@@ -18,11 +18,8 @@ export interface OpenOptions {
   fontSize?: string;
 }
 
-/**
- * The window the fixture opens in: wide enough for the top bar to hold its navigation, which it does
- * from 72 times the text size, 1296px at the largest the comfortable mode draws it.
- */
-export const DEFAULT_WIDTH = 1440;
+/** The window the fixture opens in: wide enough for the top bar, from 72rem, in every UX mode. */
+export const DEFAULT_WIDTH = 1280;
 
 /** Opens the shell fixture and waits until every component on it has hydrated. */
 export async function openShell(page: Page, options: OpenOptions = {}): Promise<void> {

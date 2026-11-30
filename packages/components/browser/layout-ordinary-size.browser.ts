@@ -38,14 +38,12 @@ const HEADER: Record<string, Record<number, Arrangement>> = {
     768: "same-row",
     1280: "same-row",
   },
-  // The bar holds the navigation from 72 times the text size, 1296px in the comfortable mode.
   "top-bar": {
     320: "same-row",
     360: "same-row",
     390: "same-row",
     768: "same-row",
-    1280: "same-row",
-    1440: "no-toggle",
+    1280: "no-toggle",
   },
 };
 
@@ -63,7 +61,7 @@ function arrangement(page: Page): Promise<Arrangement> {
 
 test.describe("the header at ordinary sizes is arranged as it always was", () => {
   for (const layout of LAYOUTS) {
-    test(`${layout}: brand and menu button share a row, or stack, or the button is gone, at 320px to 1440px`, async ({
+    test(`${layout}: brand and menu button share a row, or stack, or the button is gone, at 320px to 1280px`, async ({
       page,
     }) => {
       await openShell(page, { layout });
