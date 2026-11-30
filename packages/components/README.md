@@ -157,7 +157,7 @@ a word, and the figure whole in both engines.
 The sweep of every page at 200% text in a phone's window without `calc-size()`
 (`browser/reflow-200.browser.ts`) leaves five pages out, which clip before any button fallback is
 read, on a stat's figure or on the page's own layout, and which are read with `calc-size()` in the
-same file: the home page, `csp-demo.html` and `fixtures/surfaces.html`, each of which holds
+same file: the package's `index.html`, `csp-demo.html` and `fixtures/surfaces.html`, each of which holds
 `idg-stat` cards whose figure ("$48.2k", "99.98%") is clipped in its card where `calc-size()` would
 let it break to fit (the paragraph above); the brand page (`fixtures/brand.html`); and the
 choice-width page (`fixtures/choice-width.html`), which clip as they did before the fallbacks were
@@ -1151,10 +1151,14 @@ from the menu button through the navigation to the actions without jumping back 
 `top-bar` the bar is pinned, the navigation is in it and the aside stands beside the content from 72rem
 in every UX mode. The bar's padding gives it the room beside the content, as much as a third more than
 the content measure and more with larger type. A navigation that fits the bar is a row in it; one that
-is longer scrolls along itself (a focused item is scrolled into view, the scrollbar fits in the bar),
-and each edge with more beyond it is shaded to 3:1 against the bar, on the side where the links are in
-a page read either way. The shade is two backgrounds of the box and a cover of the bar's colour that
-scrolls with the links, so it is drawn by every engine, with no script and no animation; in `side-rail` and `dashboard` the rail is a column of the brand, which takes the height it needs,
+is longer scrolls along itself (a focused item is scrolled into view; no scrollbar is drawn, the keys,
+the wheel and a touch scroll it), and each edge with more beyond it is shaded to 3:1 against the bar, on
+the side where the links are in a page read either way. Before it scrolls, the navigation takes the room
+beside it: the gaps on each side of it give way down to the layout gap. The shade is a strip stuck to
+each end of the links, above them, so a current-page pill under it is shaded too, and a cover of the
+bar's colour at each end of the links that hides the strip where nothing is beyond; the covers are also
+the room the first and last link keep at the ends. It is drawn by every engine, with no script and no
+animation, and a focus ring in the bar is drawn inside its link so nothing clips it; in `side-rail` and `dashboard` the rail is a column of the brand, which takes the height it needs,
 and the navigation under it, which scrolls. The menu button does not move when the panel opens: the first row of the header is held at the height it had while the panel is open.
 
 **Missing regions.** A layout that has no hero arranges itself without one: the `immersive` header

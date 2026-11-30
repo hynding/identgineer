@@ -139,7 +139,7 @@ a few pixels at 125% and by more at 150% and 200% in some combinations; with tex
 phone's window a word wider than its column breaks rather than leave it, and in an engine without
 `calc-size()` a figure keeps its width there and may reach past a narrow card.
 The components suite's sweep at 200% text without `calc-size()` leaves out the pages where that is
-so: the home page and the two fixtures that hold a stat (`csp-demo.html`, `fixtures/surfaces.html`),
+so: the components package's `index.html` and the two fixtures that hold a stat (`csp-demo.html`, `fixtures/surfaces.html`),
 whose figure is clipped in its card, and the brand page and the choice-width page, which clip there
 as they did before the fallbacks were read; they are read with `calc-size()`, and fail the same way
 on main without it.
@@ -428,6 +428,12 @@ drawn, in the window and inside every box that clips or scrolls it, with the men
 layout draws one; and the top bar is read at every 20px from 1000 to 2560px. The links are in the
 bar from 72rem, as a row where they fit and scrolling along it, with the edge that has more beyond
 shaded, where they do not, and behind the menu button below.
+The bar gives the links the room beside them before it scrolls them (`browser/navigation-fit.browser.ts`):
+the looks and widths at which they were a few pixels too wide fit, in the wider font and the narrower
+one, and wherever they scroll at every 16px from 1152 to 1600 the gaps beside them are already as small
+as the bar allows. A navigation cannot be kept from overflowing by a few pixels at some width, since
+any layout that follows its content has a band of widths just short of fitting; what the test holds is
+that it is never cut while room is left beside it.
 
 The browser suite also visits every component's page (`browser/reference.browser.ts`): its
 example and snippet are there, it does not scroll sideways at 320 and 1440px and passes axe;

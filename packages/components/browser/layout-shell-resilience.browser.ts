@@ -1378,8 +1378,8 @@ test.describe("the arrangement follows the width however the page has read the s
       if (layout === "top-bar") {
         expect(state.sameRow, "the navigation items share the bar's one row").toBe(true);
       } else {
-        // A navigation that may wrap does, in a wider font, onto two rows or three: balanced lines,
-        // never a column.
+        // A navigation that may wrap does, in a wider font, onto two rows: balanced lines, never a
+        // column (three rows would stand more than two heights apart).
         expect(state.lastTop - state.firstTop, "the items do not stand in a column").toBeLessThan(
           state.height * 2,
         );
