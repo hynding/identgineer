@@ -284,6 +284,17 @@
   min-inline-size: 0;
 }
 
+/* The links are laid out by the navigation itself; only the top bar, which scrolls them, gives them
+   a track of their own, with the edges that shade it. */
+.track {
+  display: contents;
+}
+
+.shade,
+.cover {
+  display: none;
+}
+
 ::slotted([slot="navigation"]) {
   box-sizing: border-box;
   display: block;
@@ -585,33 +596,87 @@
 
     /* The bar is one row of a fixed height. A long navigation stays on it and scrolls along it,
        and what it scrolls to is kept clear of the brand and of the actions. Each edge it has more
-       beyond is shaded, so a link out of sight is not out of mind: the shade is fixed to the box and
-       a cover of the bar's own colour, fixed to the content, hides it where the content ends. That
-       is drawn in every engine, with no script and no animation, and it is on the side where the
-       links are, whichever way the page reads, as the cover and the shade are both physical. */
+       beyond is shaded, so a link out of sight is not out of mind. The shade is drawn above the
+       links, so a pill under it is shaded too: a strip stuck to each end of the track, and a cover of
+       the bar's own colour at each end of the links, above the strip, that hides it while the links
+       end there. That is drawn in every engine, with no script and no animation, and the strips and
+       covers are placed by the direction the page reads, so it is on the side where the links are.
+       The covers are room the navigation keeps at its ends, and it reaches that far into the gaps
+       beside it, so the links keep their place. */
     .navigation {
       --_shade: color-mix(in srgb, var(--idg-color-text) 55%, transparent);
+      --_shade-size: var(--idg-space-s);
+      --_link-gap: var(--idg-space-3xs);
+      --_room: calc(var(--_shade-size) * 1.25);
 
+      display: block;
       box-sizing: border-box;
       max-block-size: 100%;
-      flex-wrap: nowrap;
-      justify-content: safe center;
       overflow: auto;
-      padding-block: 0;
+      margin-inline: calc(-1 * var(--_room));
       scroll-padding-inline: var(--_pad);
       /* A scrollbar would take room from the bar and draw arrows in it: the keys, the wheel and a
          touch scroll it, and the shade says there is more. */
       scrollbar-width: none;
-      background-image:
-        linear-gradient(var(--idg-surface-background) 0 0),
-        linear-gradient(var(--idg-surface-background) 0 0),
-        linear-gradient(var(--idg-color-bg) 0 0), linear-gradient(var(--idg-color-bg) 0 0),
-        linear-gradient(to right, var(--_shade), transparent),
-        linear-gradient(to left, var(--_shade), transparent);
-      background-position: left, right, left, right, left, right;
-      background-size: var(--idg-space-s) 100%;
-      background-repeat: no-repeat;
-      background-attachment: local, local, local, local, scroll, scroll;
+    }
+
+    .track {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--_link-gap);
+      inline-size: max-content;
+      min-inline-size: 100%;
+    }
+
+    .shade,
+    .cover {
+      display: block;
+      flex: none;
+      align-self: stretch;
+      pointer-events: none;
+    }
+
+    .shade {
+      position: sticky;
+      z-index: 1;
+      inline-size: var(--_shade-size);
+    }
+
+    .cover {
+      position: relative;
+      z-index: 2;
+      inline-size: var(--_room);
+      background: var(--_surface);
+    }
+
+    /* A strip takes no room of its own, and neither does the gap beside it. */
+    .shade-start {
+      inset-inline-start: 0;
+      margin-inline-end: calc(-1 * (var(--_shade-size) + var(--_link-gap)));
+      background-image: linear-gradient(to right, var(--_shade), transparent);
+    }
+
+    .shade-end {
+      inset-inline-end: 0;
+      margin-inline-start: calc(-1 * (var(--_shade-size) + var(--_link-gap)));
+      background-image: linear-gradient(to left, var(--_shade), transparent);
+    }
+
+    .shade-start:dir(rtl) {
+      background-image: linear-gradient(to left, var(--_shade), transparent);
+    }
+
+    .shade-end:dir(rtl) {
+      background-image: linear-gradient(to right, var(--_shade), transparent);
+    }
+
+    .cover-start {
+      margin-inline-end: calc(-1 * var(--_link-gap));
+    }
+
+    .cover-end {
+      margin-inline-start: calc(-1 * var(--_link-gap));
     }
 
     ::slotted([slot="navigation"]) {

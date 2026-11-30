@@ -50,15 +50,20 @@ async function hiddenLinks(page: Page): Promise<string[]> {
     };
     // The navigation of a bar scrolls along itself and shades each edge it has more beyond: a link it
     // has scrolled out of sight is reached by scrolling to it, which a focus does by itself, and the
-    // shade says there is more. The scroll is put back.
+    // shade says there is more. A box that only clips is not scrolled by a visitor, though a focus
+    // scrolls it too, so it has to be one a visitor can scroll. The scroll is put back.
     const reachedByScrolling = (link: HTMLElement, box: Element, style: CSSStyleDeclaration) => {
       if (box.getAttribute("part") !== "navigation") return false;
-      if (
-        !style.backgroundAttachment.includes("local") ||
-        !style.backgroundImage.includes("gradient")
-      ) {
-        return false;
-      }
+      const strips = [...box.querySelectorAll(".shade")];
+      const shaded =
+        strips.length === 2 &&
+        strips.every((strip) => {
+          const stripStyle = getComputedStyle(strip);
+          return (
+            stripStyle.position === "sticky" && stripStyle.backgroundImage.includes("gradient")
+          );
+        });
+      if (!shaded) return false;
       const before = box.scrollLeft;
       link.focus();
       const edge = box.getBoundingClientRect();

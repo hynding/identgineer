@@ -552,7 +552,13 @@ export class IdgLayout {
                 aria-label={this.navigationLabel}
                 ref={(element) => (this.navigationElement = element)}
               >
-                <slot name="navigation" onSlotchange={this.readPresence} />
+                <div class="track">
+                  <span class="shade shade-start" aria-hidden="true" />
+                  <span class="cover cover-start" aria-hidden="true" />
+                  <slot name="navigation" onSlotchange={this.readPresence} />
+                  <span class="cover cover-end" aria-hidden="true" />
+                  <span class="shade shade-end" aria-hidden="true" />
+                </div>
               </nav>
             </dialog>
           </div>

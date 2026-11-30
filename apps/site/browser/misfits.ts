@@ -74,9 +74,20 @@ export function misfitsOf(page: Page, scope?: string): Promise<Misfit> {
       return right - left > 0 ? new DOMRect(left, box.top, right - left, box.height) : undefined;
     };
 
-    /** The navigation of a bar draws its shade as backgrounds fixed to the box and to its content. */
-    const shadesItsEdges = (element: Element, style: CSSStyleDeclaration) =>
-      element.getAttribute("part") === "navigation" && style.backgroundAttachment.includes("local");
+    /** The navigation of a bar draws its shade as a strip stuck to each end of its links. */
+    const shadesItsEdges = (element: Element) => {
+      if (element.getAttribute("part") !== "navigation") return false;
+      const strips = [...element.querySelectorAll(".shade")];
+      return (
+        strips.length === 2 &&
+        strips.every((strip) => {
+          const stripStyle = getComputedStyle(strip);
+          return (
+            stripStyle.position === "sticky" && stripStyle.backgroundImage.includes("gradient")
+          );
+        })
+      );
+    };
 
     /** Whether a line or control box reaches past the window, its clipping box or its drawn box. */
     const check = (boxes: Iterable<DOMRect>, what: string, node: Node) => {
@@ -93,7 +104,7 @@ export function misfitsOf(page: Page, scope?: string): Promise<Misfit> {
         // to say so.
         if (
           scrollsSideways(style) &&
-          ((current as HTMLElement).tabIndex >= 0 || shadesItsEdges(current, style))
+          ((current as HTMLElement).tabIndex >= 0 || shadesItsEdges(current))
         ) {
           return;
         }
