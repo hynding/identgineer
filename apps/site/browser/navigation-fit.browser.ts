@@ -7,6 +7,9 @@ import { hydrated } from "./pages";
 // The top bar gives its navigation the room beside it before it scrolls it: a navigation that is
 // a few pixels too wide for the bar is not cut while the bar keeps a wide gap on each side of it.
 
+/** The browser reports a scroll width and a client width as whole pixels, so a navigation that exactly fits may read one over. */
+const ROUNDING = 1;
+
 const UX_MODES = REGISTRY.ux.variations.map((variation) => variation.id);
 
 /**
@@ -100,7 +103,8 @@ test("top-bar: the navigation fits the bar where it was too wide for it by a few
     await page.setViewportSize({ width, height: 900 });
     await settled(page);
     const { overflow } = await barOf(page);
-    if (overflow > 0) problems.push(`${ux} at ${String(width)}px scrolls by ${String(overflow)}px`);
+    if (overflow > ROUNDING)
+      problems.push(`${ux} at ${String(width)}px scrolls by ${String(overflow)}px`);
   }
   expect(problems).toEqual([]);
 });
@@ -119,7 +123,7 @@ test("top-bar: a navigation scrolls only once the gaps beside it are as small as
       await page.setViewportSize({ width, height: 900 });
       await settled(page);
       const { overflow, before, after, least } = await barOf(page);
-      if (overflow > 0 && (before > least + 1 || after > least + 1)) {
+      if (overflow > ROUNDING && (before > least + 1 || after > least + 1)) {
         problems.push(
           `${ux} at ${String(width)}px scrolls by ${String(overflow)}px with gaps of ${String(Math.round(before))}px and ${String(Math.round(after))}px, the least being ${String(Math.round(least))}px`,
         );
