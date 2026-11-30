@@ -1,7 +1,7 @@
 import { REGISTRY } from "@identgineer/variations";
 import { expect, test } from "./fixtures";
 import { ENGINES, settled } from "./misfits";
-import { COMPONENT_ROUTES, LAYOUTS, hydrated } from "./pages";
+import { COMPONENT_ROUTES, LAYOUTS, TABLE_PAGES, hydrated } from "./pages";
 import { TABLE_ENGINES, TABLE_HALVES, tablesTag } from "./parts";
 
 // A table is fully visible in its box, or drawn as cards: it scrolls only as a last resort, for a
@@ -18,15 +18,6 @@ const UX_MODES = REGISTRY.ux.variations.map((variation) => variation.id);
 const LOOKS = [
   { name: "own", attributes: undefined },
   { name: "terminal/pixel", attributes: { theme: "terminal", design: "pixel" } },
-] as const;
-
-/** The pages with tables that are not a component's, which meet every layout. */
-const TABLE_PAGES = [
-  { path: "/identity/", component: "site-content-page" },
-  { path: "/tracking/", component: "site-content-page" },
-  { path: "/components/", component: "site-content-page" },
-  { path: "/docs/getting-started/", component: "site-content-page" },
-  { path: "/docs/theming/", component: "site-content-page" },
 ] as const;
 
 const SWEPT = [

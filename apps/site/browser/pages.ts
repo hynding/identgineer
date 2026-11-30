@@ -1,6 +1,8 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import type { Page } from "@playwright/test";
 import { generatedRoutes } from "../src/reference/generated-routes";
-import { prerenderedPages } from "../src/routes";
+import { pageFile, prerenderedPages } from "../src/routes";
 import { expect } from "./fixtures";
 
 /** An address the site does not have, which the server answers with the 404 page. */
@@ -81,3 +83,18 @@ export function sidewaysScroll(page: Page): Promise<number> {
     return Math.max(root.scrollWidth, document.body.scrollWidth) - root.clientWidth;
   });
 }
+
+/**
+ * The pages that are not a component's and have a table, read from the build, so a page added with
+ * a table is swept without an edit: it meets every layout.
+ */
+export const TABLE_PAGES = prerenderedPages(COMPONENT_ROUTES).flatMap((page) =>
+  page.path !== undefined &&
+  !COMPONENT_ROUTES.some((route) => route.path === page.path) &&
+  readFileSync(
+    fileURLToPath(new URL(`../www/${pageFile(page.path)}`, import.meta.url)),
+    "utf8",
+  ).includes('class="table-scroll"')
+    ? [{ path: page.path }]
+    : [],
+);
