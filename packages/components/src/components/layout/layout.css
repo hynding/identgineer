@@ -684,6 +684,12 @@
       white-space: nowrap;
     }
 
+    /* The bar clips what is beyond it, and is no taller than its links need, so a ring drawn
+       outside a link would be cut at the bar's edges and the ends of the track. It is drawn inside. */
+    ::slotted([slot="navigation"]:focus-visible) {
+      outline-offset: calc(-1 * var(--_ring-width));
+    }
+
     .hero {
       grid-column: 2 / 4;
       grid-row: 2;
@@ -764,6 +770,8 @@
       box-sizing: border-box;
       padding: var(--_pad);
       overflow: auto;
+      /* A focused item is scrolled to the edge of what is kept clear, with its ring outside it. */
+      scroll-padding-block: calc(var(--_ring-width) + var(--idg-focus-ring-offset));
     }
 
     .actions {
@@ -1162,6 +1170,8 @@
       box-sizing: border-box;
       padding: var(--_pad);
       overflow: auto;
+      /* A focused item is scrolled to the edge of what is kept clear, with its ring outside it. */
+      scroll-padding-block: calc(var(--_ring-width) + var(--idg-focus-ring-offset));
       /* The items opt out of the page's scroll padding with a negative scroll margin of the same
          size, which this scroller would otherwise take as room above its first item. */
       scroll-padding-block-start: var(--idg-layout-sticky-inset);
