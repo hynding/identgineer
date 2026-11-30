@@ -1639,9 +1639,9 @@ figcaption {
   container: table / inline-size;
 }
 
-/* A table is whole in its box or a card for each row (the rules are written by the page, from the
-   widths in src/content/table-cards.ts, a width for each count of columns, which the renderer writes
-   as a class), measured in the table's own type size, so a larger type makes the switch come at a
+/* A table is whole in its box or a card for each row (the rules are the stylesheet table-cards.css,
+   which the prerenderer writes from the widths in src/content/table-cards.ts, a width for each count
+   of columns, which the renderer writes as a class), measured in the table's own type size, so a larger type makes the switch come at a
    wider box. */
 
 .table-block {

@@ -206,8 +206,9 @@ for each row where they do not (a container query on the table's own box): the c
 drawn before each cell, and the cells keep their table roles so a screen reader still reads a table.
 The switch is by fit, in the table's own type size, so a larger type makes it come at a wider box,
 and by how many columns the table has: the renderer writes that count as a class
-(`table-cols-2` to `table-cols-5`, five for any more) and the page writes the rules, once for all
-counts, from the width each has in `src/content/table-cards.ts`: in ems, what the widest table of the
+(`table-cols-2` to `table-cols-5`, five for any more) and the prerenderer writes the rules, once for
+all counts, as the stylesheet `assets/table-cards.css` that every page links in its head, from the
+width each has in `src/content/table-cards.ts`: in ems, what the widest table of the
 reference with that many columns needs in the widest face of any look and the roomiest UX mode, two
 ems over. A table therefore scrolls
 along itself only for a word that cannot be broken. A long type wraps after its brackets, commas,

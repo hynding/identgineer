@@ -10,7 +10,7 @@ import type {
   TableBlock,
 } from "../../content/content-page";
 import { headingId, sectionsOf, tableOfContents, type BodySection } from "../../content/headings";
-import { tableCardsCss, tableClassOf } from "../../content/table-cards";
+import { tableClassOf } from "../../content/table-cards";
 import type { ComponentExample, ExampleNode } from "../../examples/component-example";
 import { usageSnippet } from "../../examples/component-example";
 import { COMPONENT_EXAMPLES, type ComponentExampleName } from "../../examples/component-examples";
@@ -412,9 +412,6 @@ export class SiteContentPage {
       route.parent !== undefined && section.length === 0 ? routeOfPath(route.parent) : undefined;
     return (
       <SiteShell current={route.path} navigation={this.navigation}>
-        {page.body.some((block) => block.type === "table") ? (
-          <style>{tableCardsCss()}</style>
-        ) : null}
         <div slot="hero" class="page-hero">
           <p class="eyebrow">
             {parent === undefined ? (

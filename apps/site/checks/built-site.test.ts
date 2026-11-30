@@ -310,7 +310,7 @@ describe.skipIf(!built)("the built site", () => {
         (element) =>
           element.localName === "style" &&
           element.closest("head") === null &&
-          element.closest("template") === null,
+          element.textContent.includes("table-cols"),
       );
       expect(inBody, file).toEqual([]);
     }

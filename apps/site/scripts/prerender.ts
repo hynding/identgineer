@@ -5,6 +5,7 @@ import type { HydrateResults, SerializeDocumentOptions } from "@stencil/core/int
 import { bootstrapScriptAttributes } from "@identgineer/variations/bootstrap-tag";
 import type { ContentPage } from "../src/content/content-page.ts";
 import { STATIC_PAGES } from "../src/content/pages/index.ts";
+import { tableCardsCss } from "../src/content/table-cards.ts";
 import { NO_LABELS, type NavigationLabels } from "../src/content/navigation.ts";
 import { checkReference } from "../src/reference/component-pages.ts";
 import { builtReference } from "../src/reference/generated-routes.ts";
@@ -33,7 +34,7 @@ const HYDRATE = join(SITE, "hydrate", "index.mjs");
 
 const ASSETS: DocumentAssets = {
   bootstrap: bootstrapScriptAttributes("/assets/bootstrap.js"),
-  stylesheets: ["/assets/tokens.css", "/assets/site.css"],
+  stylesheets: ["/assets/tokens.css", "/assets/site.css", "/assets/table-cards.css"],
   moduleScript: "/build/site.esm.js",
   icon: "/assets/favicon.svg",
 };
@@ -131,6 +132,9 @@ async function prerender(): Promise<void> {
     styles.push(...inlineStyles(html));
     write(page.file, html);
   }
+  // The rules that draw a table as cards are written from the widths the content code names, so a
+  // page carries them in its head, as a stylesheet, whichever of its blocks is a table.
+  write("assets/table-cards.css", tableCardsCss());
   write("sitemap.xml", sitemapXml(siteUrl, noIndex, generated));
   write("robots.txt", robotsTxt(siteUrl));
   for (const file of UNUSED_OUTPUT) rmSync(join(WWW, file), { force: true });
