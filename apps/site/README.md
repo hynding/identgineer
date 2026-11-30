@@ -450,7 +450,7 @@ each, the other pages' five and a half, the components index five, a component's
 six and a half (the longest, the size at which another part would be added); an examples part four and
 a half; a tables part three and a half; the axe parts three and two and a half; the layouts suite four
 and a half; the last two parts two and a half each. A runner loaded by other work takes longer: a
-measurement with another suite running beside it put the axe sweep at ten minutes before it was split.
+measurement with the components suite running beside it put the longest part, the gallery without `calc-size()`, at eight and a quarter minutes, and the rest under eight; the axe sweep was at ten minutes before it was split.
 
 `IDG_CPU_THROTTLE=6` runs the hydration tests with the page's CPU six times slower, as a slow CI
 runner is; add `--repeat-each=3` to repeat them.
