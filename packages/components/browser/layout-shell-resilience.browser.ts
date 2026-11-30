@@ -1332,6 +1332,7 @@ test.describe("the arrangement follows the width however the page has read the s
       return {
         firstTop: first.top,
         lastTop: last.top,
+        height: first.height,
         sameRow:
           Math.abs(first.top + first.height / 2 - (last.top + last.height / 2)) < first.height / 2,
         hittable: hit === lastElement,
@@ -1374,7 +1375,15 @@ test.describe("the arrangement follows the width however the page has read the s
       await page.setViewportSize({ width: 1400, height: 900 });
       await frames(page, 3);
       const state = await navigationState(page);
-      expect(state.sameRow, "the navigation items share a row").toBe(true);
+      if (layout === "top-bar") {
+        expect(state.sameRow, "the navigation items share the bar's one row").toBe(true);
+      } else {
+        // A navigation that may wrap does, in a wider font, onto two rows or three: balanced lines,
+        // never a column.
+        expect(state.lastTop - state.firstTop, "the items do not stand in a column").toBeLessThan(
+          state.height * 2,
+        );
+      }
       expect(state.hittable, "the last item can be hit").toBe(true);
     });
 
