@@ -563,9 +563,13 @@
       z-index: 2;
       grid-row: 1 / -1;
       align-self: start;
-      grid-template-columns: auto minmax(0, 1fr) auto;
-      grid-template-areas: "brand nav actions";
-      column-gap: var(--_section);
+      /* The navigation takes the room it needs, and what is left over is the gaps' on each side of
+         it, which give it up down to the least before it scrolls. */
+      grid-template-columns:
+        auto minmax(var(--_gap), 1fr) minmax(0, max-content) minmax(var(--_gap), 1fr)
+        auto;
+      grid-template-areas: "brand . nav . actions";
+      column-gap: 0;
       block-size: var(--_bar);
       padding-block: 0;
       /* The bar is as wide as the navigation needs, which grows with the type, not as wide as the
@@ -595,8 +599,9 @@
       overflow: auto;
       padding-block: 0;
       scroll-padding-inline: var(--_pad);
-      /* The scrollbar takes room from the bar, not from beyond it. */
-      scrollbar-width: thin;
+      /* A scrollbar would take room from the bar and draw arrows in it: the keys, the wheel and a
+         touch scroll it, and the shade says there is more. */
+      scrollbar-width: none;
       background-image:
         linear-gradient(var(--idg-surface-background) 0 0),
         linear-gradient(var(--idg-surface-background) 0 0),
