@@ -7,17 +7,27 @@ import { expect } from "./fixtures";
  */
 export const REFLOW_WIDTHS = [320, 400, 480, 600, 768] as const;
 
-/** Waits until every `idg-` element on the page has hydrated and the fonts are loaded. */
+/**
+ * Waits until every `idg-` element on the page has hydrated, those drawn inside other components'
+ * shadow roots too, and the fonts are loaded. A component does not wait for the ones it draws, so the
+ * one around may have hydrated while the button inside it has not yet adopted its rules.
+ */
 export async function hydrated(page: Page): Promise<void> {
   await expect
     .poll(() =>
-      page.evaluate(
-        () =>
-          [...document.querySelectorAll("*")].filter(
-            (element) =>
-              element.localName.startsWith("idg-") && !element.classList.contains("hydrated"),
-          ).length,
-      ),
+      page.evaluate(() => {
+        const waiting = (root: Document | ShadowRoot): number => {
+          let count = 0;
+          for (const element of root.querySelectorAll("*")) {
+            if (element.localName.startsWith("idg-") && !element.classList.contains("hydrated")) {
+              count += 1;
+            }
+            if (element.shadowRoot) count += waiting(element.shadowRoot);
+          }
+          return count;
+        };
+        return waiting(document);
+      }),
     )
     .toBe(0);
   await page.evaluate(() => document.fonts.ready);
