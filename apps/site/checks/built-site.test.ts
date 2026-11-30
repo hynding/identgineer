@@ -6,6 +6,7 @@ import { parseHtmlToDocument } from "@stencil/core/mock-doc";
 import { beforeAll, describe, expect, it } from "vitest";
 import { HEADERS_FILE, styleSource } from "../scripts/security-headers";
 import { styleAttributesWrittenIn } from "./markup-style-attributes";
+import { tableCardsCss } from "../src/content/table-cards";
 import { generatedRoutes } from "../src/reference/generated-routes";
 import { livePaths, pageFile, prerenderedPages } from "../src/routes";
 
@@ -291,6 +292,27 @@ describe.skipIf(!built)("the built site", () => {
     for (const sheet of sheets) {
       const css = readFileSync(join(WWW, sheet), "utf8");
       expect(css, sheet).not.toMatch(/url\(|@import/);
+    }
+  });
+
+  // The rules that draw a table as cards are the same for every page, so they are a stylesheet in
+  // the head, not a style in the body of the pages that have a table.
+  it("holds the table cards' rules in a stylesheet that every page links, and in no style of a body", () => {
+    expect(readFileSync(join(WWW, "assets", "table-cards.css"), "utf8")).toBe(tableCardsCss());
+    for (const [file, page] of pages) {
+      const links = page.elements
+        .filter(
+          (element) => element.localName === "link" && element.getAttribute("rel") === "stylesheet",
+        )
+        .map((element) => element.getAttribute("href"));
+      expect(links, file).toContain("/assets/table-cards.css");
+      const inBody = page.elements.filter(
+        (element) =>
+          element.localName === "style" &&
+          element.closest("head") === null &&
+          element.closest("template") === null,
+      );
+      expect(inBody, file).toEqual([]);
     }
   });
 });
