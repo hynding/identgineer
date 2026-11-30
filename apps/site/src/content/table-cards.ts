@@ -5,12 +5,17 @@
  * in the widest face of any look (the terminal theme's monospace) and the roomiest UX mode, with
  * two ems over. A container query cannot read a token, so the widths are written out, in em, which
  * follow the type scale.
+ *
+ * The five-column step has less over: the widest of those tables needs 46.8em in the roomiest mode's
+ * widest face, and 46.4em is a little under the 46.5em the reading column has at 1440px, where the
+ * table is a table in the site's own look. In no look at which the column has more than that does
+ * the table need more (the sweep of every table in every look reads it).
  */
 export const TABLE_CARD_STEPS = [
   { columns: 2, em: 25.5 },
   { columns: 3, em: 30.5 },
   { columns: 4, em: 39 },
-  { columns: 5, em: 49 },
+  { columns: 5, em: 46.4 },
 ] as const;
 
 const LARGEST = TABLE_CARD_STEPS[TABLE_CARD_STEPS.length - 1]?.columns ?? 5;
