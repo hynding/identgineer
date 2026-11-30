@@ -63,7 +63,9 @@ async function hiddenLinks(page: Page): Promise<string[]> {
       link.focus();
       const edge = box.getBoundingClientRect();
       const now = link.getBoundingClientRect();
-      const inside = now.left >= edge.left - 1 && now.right <= edge.right + 1;
+      const inside =
+        now.left >= Math.max(edge.left, 0) - 1 &&
+        now.right <= Math.min(edge.right, window.innerWidth) + 1;
       box.scrollLeft = before;
       link.blur();
       return inside;
@@ -76,10 +78,7 @@ async function hiddenLinks(page: Page): Promise<string[]> {
         hidden.push(`${name} is not drawn`);
         continue;
       }
-      if (box.left < -0.5 || box.right > window.innerWidth + 0.5) {
-        hidden.push(`${name} is past the window`);
-        continue;
-      }
+      let cut = false;
       for (let up = parentOf(link); up; up = parentOf(up)) {
         if (up === document.documentElement || up === document.body) break;
         const style = getComputedStyle(up);
@@ -88,8 +87,13 @@ async function hiddenLinks(page: Page): Promise<string[]> {
         if (box.left < edge.left - 1 || box.right > edge.right + 1) {
           if (!reachedByScrolling(link, up, style))
             hidden.push(`${name} is cut by ${up.localName}`);
+          // What a box cuts off is judged by that box, not by the window it may lie past.
+          cut = true;
           break;
         }
+      }
+      if (!cut && (box.left < -0.5 || box.right > window.innerWidth + 0.5)) {
+        hidden.push(`${name} is past the window`);
       }
     }
     if (menu) {
