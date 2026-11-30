@@ -23,7 +23,9 @@ for (const ux of UX_MODES) {
         expect(before.aside.y, "the aside starts beside the content").toBeLessThan(
           before.main.bottom,
         );
-        await page.evaluate(() => window.scrollTo(0, 400));
+        await page.evaluate(() => {
+          window.scrollTo(0, 400);
+        });
         await frames(page, 3);
         expect(await partTop(page, "header"), "the header stays at the top").toBeLessThanOrEqual(1);
       });
