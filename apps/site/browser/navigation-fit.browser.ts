@@ -8,9 +8,14 @@ import { hydrated } from "./pages";
 
 const UX_MODES = REGISTRY.ux.variations.map((variation) => variation.id);
 
-/** The widths at which the navigation of the site just failed to fit, by look: with the bar's gaps, or in a wider font. */
+/**
+ * The looks and widths at which the site's navigation was a few pixels too wide for the bar, whichever
+ * of the fonts a machine has to draw it in (a wider one makes it so for the compact look at 1152px and
+ * the spacious one at 1366px, a narrower one for the calm look at 1152px). That it fits the bar as soon
+ * as the links have the room beside them to is what the next test holds at every width.
+ */
 const NEAR_MISSES = [
-  { ux: "comfortable", width: 1152 },
+  { ux: "calm", width: 1152 },
   { ux: "compact", width: 1152 },
   { ux: "spacious", width: 1366 },
 ] as const;
