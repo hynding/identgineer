@@ -70,6 +70,12 @@ for (const engine of ENGINES) {
                   );
                 }
               }
+              // A navigation of one row leaves the bar the height the layout gives it (and its border).
+              if (rows.length === 1 && bar.height > bar.barSize + 3) {
+                problems.push(
+                  `${where}: a bar of one row is ${String(Math.round(bar.height))}px tall, not ${String(Math.round(bar.barSize))}px`,
+                );
+              }
               if (rows.length > 1 && rows.some((row) => row.length === 1)) {
                 problems.push(
                   `${where}: a link alone on a row (${rows.map((row) => String(row.length)).join("+")})`,

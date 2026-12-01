@@ -36,6 +36,9 @@ export interface Bar {
   readonly scrollsAlong: number;
   /** The gap the bar keeps between the navigation and the brand and actions, at least. */
   readonly least: number;
+  /** The height of the bar, and the height the layout gives a bar of one row. */
+  readonly height: number;
+  readonly barSize: number;
   /** The sides of each link's box that a box clipping or scrolling it cuts off. */
   readonly cut: readonly string[];
 }
@@ -58,8 +61,10 @@ export function inspectBar(page: Page): Promise<Bar> {
     probe.style.position = "absolute";
     probe.style.display = "block";
     probe.style.inlineSize = "var(--_gap)";
+    probe.style.blockSize = "var(--_bar)";
     shell.append(probe);
     const least = probe.getBoundingClientRect().width;
+    const barSize = probe.getBoundingClientRect().height;
     probe.remove();
     const parentOf = (node: Element): Element | null => {
       if (node.assignedSlot) return node.assignedSlot;
@@ -96,6 +101,9 @@ export function inspectBar(page: Page): Promise<Bar> {
       scrollsAcross: navigation.scrollWidth - navigation.clientWidth,
       scrollsAlong: navigation.scrollHeight - navigation.clientHeight,
       least,
+      height:
+        root?.querySelector<HTMLElement>('[part="header"]')?.getBoundingClientRect().height ?? 0,
+      barSize,
       cut: [...cut],
     };
   });
