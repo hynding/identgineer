@@ -404,7 +404,6 @@
     display: inline-block;
     margin: calc(var(--idg-space-3xs) / 2);
     /* A label wider than the row breaks inside itself, never past the bar. */
-    max-inline-size: calc(100% - var(--idg-space-3xs));
     overflow-wrap: anywhere;
   }
 }
@@ -572,7 +571,7 @@
       flex: 1 1 auto;
       display: grid;
       grid-template-columns: var(--_edge) minmax(0, 1fr) var(--_aside-track) var(--_edge);
-      grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+      grid-template-rows: auto minmax(0, 1fr) auto;
     }
 
     .header {
@@ -607,22 +606,26 @@
 
     .hero {
       grid-column: 2 / 4;
-      grid-row: 2;
+      grid-row: 1;
       margin-block-start: var(--_section);
       padding: var(--_section);
     }
 
     .main {
       grid-column: 2;
-      grid-row: 3;
+      grid-row: 2;
     }
 
     .aside {
       grid-column: 3;
-      grid-row: 3;
+      grid-row: 2;
       align-self: start;
       margin-block: var(--_section);
       margin-inline-start: var(--_gap);
+    }
+
+    .footer {
+      grid-row: 3;
     }
   }
 }
