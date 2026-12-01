@@ -97,6 +97,13 @@ for (const engine of ENGINES) {
           }
           if (engine.queries) {
             await setLinkCount(page, 20);
+            // The fixture's content is shorter than the window plus the scroll below.
+            await page.evaluate(() => {
+              const spacer = document.createElement("div");
+              spacer.style.blockSize = "3000px";
+              document.getElementById("shell")?.append(spacer);
+            });
+            await frames(page, 2);
             const found = await regions(page);
             const beside =
               direction === "ltr"
@@ -118,4 +125,28 @@ for (const engine of ENGINES) {
       });
     }
   }
+}
+
+// A navigation of any length wraps into balanced rows: whatever the number of links and the width of
+// the bar, no row holds a single link while there are two or more.
+for (const ux of UX_MODES) {
+  test(`top-bar in ${ux}: no link is left alone on a row, whatever the number of links and the width`, async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    const problems: string[] = [];
+    for (const width of WIDTHS) {
+      await openShell(page, { width, height: 700, layout: "top-bar", ux });
+      for (let count = 8; count <= 24; count += 1) {
+        await setLinkCount(page, count);
+        const rows = rowsOf(await inspectBar(page));
+        if (rows.length > 1 && rows.some((row) => row.length === 1)) {
+          problems.push(
+            `${String(count)} links at ${String(width)}px: ${rows.map((row) => String(row.length)).join("+")}`,
+          );
+        }
+      }
+    }
+    expect(problems).toEqual([]);
+  });
 }

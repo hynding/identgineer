@@ -31,6 +31,14 @@ for (const ux of UX_MODES) {
         await frames(page, 2);
         const bar = await inspectBar(page);
         const rows = rowsOf(bar).length;
+        // Whatever the width, the links keep at least the least gap from the brand and the actions.
+        for (const [side, gap] of Object.entries(gapsOf(bar))) {
+          if (gap < bar.least - 1) {
+            problems.push(
+              `${String(count)} links at ${String(width)}px: ${String(Math.round(gap))}px on the ${side}, the least being ${String(Math.round(bar.least))}px`,
+            );
+          }
+        }
         if (before !== undefined && before > 1 && rows === 1) {
           transitions += 1;
           const gaps = gapsOf(bar);
