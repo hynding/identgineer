@@ -78,9 +78,33 @@ export function pinInset(document: Document, owner: object, size: number | undef
     return;
   }
   const tallest = Number(Math.max(...pinned.values()).toFixed(2));
+  const first = pinnedSheet === undefined;
+  const opened = first ? targetWhereTheAddressPutIt(document) : undefined;
   if (pinnedSheet === undefined) {
     pinnedSheet = new CSSStyleSheet();
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, pinnedSheet];
   }
   pinnedSheet.replaceSync(`:root { ${PINNED_INSET}: ${String(tallest)}px; }`);
+  opened?.scrollIntoView({ block: "start", behavior: "instant" });
+}
+
+const SAME_PLACE = 1.5;
+
+/**
+ * The element the address names, when the page is still where opening the address left it. The
+ * browser put it at the top of the window before any bar was measured, by its own margin alone or
+ * under the padding the token gave, and a bar that wraps on its own is taller than either, so once
+ * the bar is measured the element is under it and nothing moves it. Whoever has scrolled since has
+ * the element somewhere else, and is left where they are.
+ */
+function targetWhereTheAddressPutIt(document: Document): Element | undefined {
+  if (document.location.hash === "") return undefined;
+  const target = document.querySelector(":target");
+  if (!target) return undefined;
+  const margin = Number.parseFloat(getComputedStyle(target).scrollMarginTop) || 0;
+  const padding =
+    Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+  const top = target.getBoundingClientRect().top;
+  const there = [margin, padding + margin].some((place) => Math.abs(top - place) < SAME_PLACE);
+  return there ? target : undefined;
 }

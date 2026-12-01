@@ -163,3 +163,52 @@ test("a section the address opens lands as far under a bar of one row before a s
     4,
   );
 });
+
+test("a section the address opens, under a bar that wraps on its own, lands a space under it once the page has run", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const query = "?idg-layout=top-bar&idg-ux=focus";
+  await page.goto(`${PATH}${query}`);
+  await hydrated(page, "site-content-page");
+  const id = await sectionId(page);
+  const room = await spaceM(page);
+  // A new document, as a visitor who follows a link with the section in its address opens.
+  await page.goto("about:blank");
+  await page.goto(`${PATH}${query}#${id}`);
+  await hydrated(page, "site-content-page");
+  await page.evaluate(() => document.fonts.ready);
+  expect(await barBottom(page), "the bar wraps by itself").toBeGreaterThan(100);
+  const gap = await landing(page, id);
+  expect(gap, "from the bar to the section").toBeGreaterThanOrEqual(room - 3);
+  expect(gap, "from the bar to the section").toBeLessThanOrEqual(room + 3);
+});
+
+test("Tab and Shift+Tab never leave a link of the page under a wrapped bar", async ({ page }) => {
+  await openBar(page, true);
+  const bottom = await barBottom(page);
+  expect(bottom, "the bar wraps").toBeGreaterThan(100);
+  await page.evaluate(() => {
+    window.scrollTo(0, 700);
+    (document.activeElement as HTMLElement | null)?.blur();
+  });
+  const hidden: string[] = [];
+  for (const key of ["Tab", "Shift+Tab"]) {
+    for (let step = 0; step < 14; step += 1) {
+      await page.keyboard.press(key);
+      await frame(page, 1);
+      const found = await page.evaluate(() => {
+        const element = document.activeElement;
+        if (!element?.closest("idg-layout > :not([slot])")) return undefined;
+        const box = element.getBoundingClientRect();
+        return { top: box.top, bottom: box.bottom, label: element.textContent.trim().slice(0, 30) };
+      });
+      if (found && found.bottom > 0 && found.top < bottom - 0.5) {
+        hidden.push(
+          `${key} ${String(step)}: "${found.label}" is at ${String(Math.round(found.top))} to ${String(Math.round(found.bottom))}, the bar ends at ${String(Math.round(bottom))}`,
+        );
+      }
+    }
+  }
+  expect(hidden).toEqual([]);
+});

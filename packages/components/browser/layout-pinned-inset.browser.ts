@@ -256,3 +256,67 @@ for (const layout of ["bento", "side-rail", "magazine", "top-bar"]) {
     expect(top, "where it sticks").toBeCloseTo(Number.parseFloat(resolved), 0);
   });
 }
+
+// A page opened at an address that names a section is placed before any bar is measured: under the
+// padding the token gives. A bar that wraps on its own is taller, and once it is measured the
+// section is under it, so it is brought back into view, unless the visitor has scrolled since.
+async function openAtTargetBeforeMeasured(page: Page): Promise<number> {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openShell(page, { width: 1280, height: 700, layout: "top-bar" });
+  await setLinkCount(page, 20);
+  await page.locator("#shell").evaluate((host) => {
+    for (let index = 0; index < 8; index += 1) {
+      const block = document.createElement("div");
+      block.style.setProperty("block-size", "400px");
+      const heading = document.createElement("h2");
+      heading.id = `section-${String(index)}`;
+      heading.textContent = `Section ${String(index)}`;
+      block.append(heading);
+      host.append(block);
+    }
+    // No bar is measured while the shell is the content of the page, as before a script has run.
+    host.setAttribute("embedded", "");
+  });
+  await frames(page, 3);
+  expect(await published(page), "nothing measured").toBe("");
+  await page.evaluate(() => {
+    window.location.hash = "#section-3";
+  });
+  await frames(page, 3);
+  return (await inspectBar(page)).header.bottom;
+}
+
+const sectionTop = (page: Page): Promise<number> =>
+  page.evaluate(
+    () => document.getElementById("section-3")?.getBoundingClientRect().top ?? Number.NaN,
+  );
+
+test("a section the address named is brought from under the bar once the bar is measured", async ({
+  page,
+}) => {
+  const barBottom = await openAtTargetBeforeMeasured(page);
+  expect(await sectionTop(page), "under the bar before it is measured").toBeLessThan(barBottom - 5);
+  await page.locator("#shell").evaluate((host) => {
+    host.removeAttribute("embedded");
+  });
+  await frames(page, 4);
+  expect(await sectionTop(page), "from the bar once measured").toBeGreaterThanOrEqual(
+    barBottom - 1,
+  );
+});
+
+test("a visitor who has scrolled since the address was opened is left where they are", async ({
+  page,
+}) => {
+  await openAtTargetBeforeMeasured(page);
+  await page.evaluate(() => {
+    window.scrollBy(0, 120);
+  });
+  await frames(page, 2);
+  const scrolled = await page.evaluate(() => window.scrollY);
+  await page.locator("#shell").evaluate((host) => {
+    host.removeAttribute("embedded");
+  });
+  await frames(page, 4);
+  expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
+});
