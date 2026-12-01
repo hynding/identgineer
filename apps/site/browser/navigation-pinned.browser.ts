@@ -30,7 +30,11 @@ async function wrappedBar(page: Page): Promise<void> {
   await page.evaluate(
     () =>
       new Promise<void>((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => {
+            resolve();
+          }),
+        ),
       ),
   );
 }
@@ -53,9 +57,16 @@ test("the card of the page's sections stays below a wrapped bar while the page s
   expect(bottom, "the bar wraps").toBeGreaterThan(100);
   const tops: number[] = [];
   for (const y of [300, 900, 1600, 2400]) {
-    await page.evaluate((to) => window.scrollTo(0, to), y);
+    await page.evaluate((to) => {
+      window.scrollTo(0, to);
+    }, y);
     await page.evaluate(
-      () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())),
+      () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => {
+            resolve();
+          }),
+        ),
     );
     tops.push(
       await page.evaluate(
@@ -98,12 +109,12 @@ test("Tab and Shift+Tab never leave a link of the page wholly under a wrapped ba
         return {
           top: box.top,
           bottom: box.bottom,
-          label: element.textContent?.trim().slice(0, 30),
+          label: element.textContent.trim().slice(0, 30),
         };
       });
       if (found && found.bottom > 0 && found.top < bottom - 0.5) {
         hidden.push(
-          `${key} ${String(step)}: "${found.label ?? ""}" is at ${String(Math.round(found.top))} to ${String(Math.round(found.bottom))}, the bar ends at ${String(Math.round(bottom))}`,
+          `${key} ${String(step)}: "${found.label}" is at ${String(Math.round(found.top))} to ${String(Math.round(found.bottom))}, the bar ends at ${String(Math.round(bottom))}`,
         );
       }
     }
