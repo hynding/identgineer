@@ -74,21 +74,6 @@ export function misfitsOf(page: Page, scope?: string): Promise<Misfit> {
       return right - left > 0 ? new DOMRect(left, box.top, right - left, box.height) : undefined;
     };
 
-    /** The navigation of a bar draws its shade as a strip stuck to each end of its links. */
-    const shadesItsEdges = (element: Element) => {
-      if (element.getAttribute("part") !== "navigation") return false;
-      const strips = [...element.querySelectorAll(".shade")];
-      return (
-        strips.length === 2 &&
-        strips.every((strip) => {
-          const stripStyle = getComputedStyle(strip);
-          return (
-            stripStyle.position === "sticky" && stripStyle.backgroundImage.includes("gradient")
-          );
-        })
-      );
-    };
-
     /** Whether a line or control box reaches past the window, its clipping box or its drawn box. */
     const check = (boxes: Iterable<DOMRect>, what: string, node: Node) => {
       let drawn: Element | undefined;
@@ -97,17 +82,10 @@ export function misfitsOf(page: Page, scope?: string): Promise<Misfit> {
         if (current === document.documentElement || current === document.body) break;
         const style = getComputedStyle(current);
         // A box that scrolls sideways and takes focus to be scrolled (a code sample, a wide table)
-        // holds lines past its edge on purpose: they are reached by scrolling it, not cut. So does
-        // one that shades the edge it has more beyond, which only the navigation of a bar does
-        // (its links are what the page reaches by scrolling it, and each is a link of its own). A
-        // box that only scrolls does not: what it holds past its edge is out of sight, with nothing
-        // to say so.
-        if (
-          scrollsSideways(style) &&
-          ((current as HTMLElement).tabIndex >= 0 || shadesItsEdges(current))
-        ) {
-          return;
-        }
+        // holds lines past its edge on purpose: they are reached by scrolling it, not cut. A box
+        // that only scrolls does not: what it holds past its edge is out of sight, with nothing to
+        // say so.
+        if (scrollsSideways(style) && (current as HTMLElement).tabIndex >= 0) return;
         if (clips(style) || scrollsSideways(style)) clippers.push(current);
         if (drawn === undefined && isDrawnBox(style)) drawn = current;
       }

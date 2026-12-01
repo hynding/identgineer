@@ -149,7 +149,6 @@ export class IdgLayout {
   private toggle?: HTMLButtonElement;
   private drawer?: HTMLDialogElement;
   private main?: HTMLElement;
-  private navigationElement?: HTMLElement;
   private headerElement?: HTMLElement;
   private heldBar?: CSSStyleSheet;
   private mode: NavigationMode = "inline";
@@ -236,27 +235,6 @@ export class IdgLayout {
     if (target?.closest('[slot="navigation"]')?.closest("[href]") != null) {
       this.navigationOpen = false;
     }
-  }
-
-  // Focus alone does not bring a half-hidden item of a navigation that scrolls into view. Only the
-  // navigation is scrolled: scrollIntoView would scroll every ancestor too, and the page with it.
-  @Listen("focusin")
-  handleFocusIn(event: FocusEvent): void {
-    const navigation = this.navigationElement;
-    const target = event.target as Element | null;
-    if (!navigation || !target || navigation.scrollWidth <= navigation.clientWidth) return;
-    if (!itemsInSlot(this.host, "navigation").some((item) => isWithin(target, item))) return;
-    if (typeof navigation.scrollBy !== "function") return;
-    const style = getComputedStyle(navigation);
-    const padding = (side: string) =>
-      Number.parseFloat(style.getPropertyValue(`scroll-padding-${side}`)) || 0;
-    const item = target.getBoundingClientRect();
-    const bar = navigation.getBoundingClientRect();
-    const before = item.left - (bar.left + padding("left"));
-    const after = item.right - (bar.right - padding("right"));
-    // Boxes are physical, so the same arithmetic holds in a right-to-left page.
-    if (before < 0) navigation.scrollBy({ left: before });
-    else if (after > 0) navigation.scrollBy({ left: after });
   }
 
   private isInPanel(event: Event): boolean {
@@ -546,19 +524,8 @@ export class IdgLayout {
               >
                 <idg-icon name="close" />
               </button>
-              <nav
-                class="navigation"
-                part="navigation"
-                aria-label={this.navigationLabel}
-                ref={(element) => (this.navigationElement = element)}
-              >
-                <div class="track">
-                  <span class="shade shade-start" aria-hidden="true" />
-                  <span class="cover cover-start" aria-hidden="true" />
-                  <slot name="navigation" onSlotchange={this.readPresence} />
-                  <span class="cover cover-end" aria-hidden="true" />
-                  <span class="shade shade-end" aria-hidden="true" />
-                </div>
+              <nav class="navigation" part="navigation" aria-label={this.navigationLabel}>
+                <slot name="navigation" onSlotchange={this.readPresence} />
               </nav>
             </dialog>
           </div>
@@ -566,24 +533,26 @@ export class IdgLayout {
             <slot name="actions" onSlotchange={this.readPresence} />
           </div>
         </header>
-        <div class="hero" part="hero" hidden={!presence.hero}>
-          <slot name="hero" onSlotchange={this.readPresence} />
+        <div class="page">
+          <div class="hero" part="hero" hidden={!presence.hero}>
+            <slot name="hero" onSlotchange={this.readPresence} />
+          </div>
+          <main
+            class="main"
+            part="main"
+            id="main"
+            tabindex="-1"
+            ref={(element) => (this.main = element)}
+          >
+            <slot />
+          </main>
+          <aside class="aside" part="aside" aria-label={this.asideLabel} hidden={!presence.aside}>
+            <slot name="aside" onSlotchange={this.readPresence} />
+          </aside>
+          <footer class="footer" part="footer" hidden={!presence.footer}>
+            <slot name="footer" onSlotchange={this.readPresence} />
+          </footer>
         </div>
-        <main
-          class="main"
-          part="main"
-          id="main"
-          tabindex="-1"
-          ref={(element) => (this.main = element)}
-        >
-          <slot />
-        </main>
-        <aside class="aside" part="aside" aria-label={this.asideLabel} hidden={!presence.aside}>
-          <slot name="aside" onSlotchange={this.readPresence} />
-        </aside>
-        <footer class="footer" part="footer" hidden={!presence.footer}>
-          <slot name="footer" onSlotchange={this.readPresence} />
-        </footer>
       </div>
     );
   }

@@ -6,10 +6,8 @@ import { LAYOUTS, hydrated } from "./pages";
 
 // Every link of the site's navigation can be reached, and is in view when it is: in the bar, the
 // rail or the panel the layout draws it in, at every width from a phone to a very large window,
-// in every UX mode. A bar of links that scrolls with some of them out of sight and no sign of
-// it is not reaching them; the layout either has room for all of them, or gives them a menu, or
-// the bar scrolls and shades the edge it has more beyond, and the link is wholly in the bar once
-// scrolled to.
+// in every UX mode. A link that any box cuts, scrolled or not, is not reached: the layout has room
+// for all of them, or wraps them, or gives them a menu.
 
 const UX_MODES = REGISTRY.ux.variations.map((variation) => variation.id);
 const WIDTHS = [
@@ -48,34 +46,6 @@ async function hiddenLinks(page: Page): Promise<string[]> {
       const parent = node.parentNode;
       return parent instanceof ShadowRoot ? parent.host : (parent as Element | null);
     };
-    // The navigation of a bar scrolls along itself and shades each edge it has more beyond: a link it
-    // has scrolled out of sight is reached by scrolling to it, which a focus does by itself, and the
-    // shade says there is more. A box that only clips is not scrolled by a visitor, though a focus
-    // scrolls it too, so it has to be one a visitor can scroll. The scroll is put back.
-    const reachedByScrolling = (link: HTMLElement, box: Element, style: CSSStyleDeclaration) => {
-      if (box.getAttribute("part") !== "navigation") return false;
-      if (style.overflowX !== "auto" && style.overflowX !== "scroll") return false;
-      const strips = [...box.querySelectorAll(".shade")];
-      const shaded =
-        strips.length === 2 &&
-        strips.every((strip) => {
-          const stripStyle = getComputedStyle(strip);
-          return (
-            stripStyle.position === "sticky" && stripStyle.backgroundImage.includes("gradient")
-          );
-        });
-      if (!shaded) return false;
-      const before = box.scrollLeft;
-      link.focus();
-      const edge = box.getBoundingClientRect();
-      const now = link.getBoundingClientRect();
-      const inside =
-        now.left >= Math.max(edge.left, 0) - 1 &&
-        now.right <= Math.min(edge.right, window.innerWidth) + 1;
-      box.scrollLeft = before;
-      link.blur();
-      return inside;
-    };
     const hidden: string[] = [];
     for (const link of document.querySelectorAll<HTMLElement>('a[slot="navigation"]')) {
       const name = link.textContent.trim();
@@ -91,8 +61,7 @@ async function hiddenLinks(page: Page): Promise<string[]> {
         if (style.overflowX === "visible" && style.overflowY === "visible") continue;
         const edge = up.getBoundingClientRect();
         if (box.left < edge.left - 1 || box.right > edge.right + 1) {
-          if (!reachedByScrolling(link, up, style))
-            hidden.push(`${name} is cut by ${up.localName}`);
+          hidden.push(`${name} is cut by ${up.localName}`);
           // What a box cuts off is judged by that box, not by the window it may lie past.
           cut = true;
           break;
@@ -166,24 +135,4 @@ test("top-bar: no width from 1000 to 2560px hides a link of the navigation, in a
     }
   }
   expect(problems).toEqual([]);
-});
-
-test("top-bar: a navigation that clips its links without scrolling hides them, however a focus moves it", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1152, height: 900 });
-  await page.goto("/components/");
-  await hydrated(page, "site-content-page");
-  await look(page, "top-bar", "focus");
-  await settled(page);
-  expect(await hiddenLinks(page), "the navigation scrolls, and says so").toEqual([]);
-  // A box that is hidden is scrolled by a focus too, though no visitor can scroll it.
-  await page.evaluate(() => {
-    const navigation = document
-      .querySelector("idg-layout")
-      ?.shadowRoot?.querySelector<HTMLElement>('[part="navigation"]');
-    if (navigation) navigation.style.overflow = "hidden";
-  });
-  await settled(page);
-  expect((await hiddenLinks(page)).length, "the links it clips are hidden").toBeGreaterThan(0);
 });

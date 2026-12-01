@@ -92,6 +92,11 @@
 
 /* Regions */
 
+/* The regions of the page under the header: a wrapper that only the top bar draws. */
+.page {
+  display: contents;
+}
+
 /* The brand, the menu button and the navigation: a wrapper that only a rail draws. */
 .start {
   display: contents;
@@ -284,17 +289,6 @@
   min-inline-size: 0;
 }
 
-/* The links are laid out by the navigation itself; only the top bar, which scrolls them, gives them
-   a track of their own, with the edges that shade it. */
-.track {
-  display: contents;
-}
-
-.shade,
-.cover {
-  display: none;
-}
-
 ::slotted([slot="navigation"]) {
   box-sizing: border-box;
   display: block;
@@ -391,12 +385,12 @@
   }
 }
 
-/* Where the navigation runs in a row and may wrap (not in the top bar, which keeps one row and
-   scrolls along it, nor in a rail, which stands it in a column), its items are inline boxes in
-   lines of text that are balanced, so no item is left alone on a last line: a flex row fills each
-   line and leaves the last the remainder. */
-@container idg-nav style(--_nav: inline) and (not style(--idg-layout-shell: top-bar)) and
-  (not style(--idg-layout-shell: side-rail)) and (not style(--idg-layout-shell: dashboard)) {
+/* Where the navigation runs in a row and may wrap (the top bar too, which grows with its rows; not
+   a rail, which stands it in a column), its items are inline boxes in lines of text that are
+   balanced, so no item is left alone on a last line: a flex row fills each line and leaves the last
+   the remainder. */
+@container idg-nav style(--_nav: inline) and (not style(--idg-layout-shell: side-rail)) and
+  (not style(--idg-layout-shell: dashboard)) {
   .navigation {
     display: block;
     text-align: center;
@@ -559,30 +553,39 @@
   }
 
   /* From 72rem the bar is pinned, the navigation is in it and the aside stands beside the content,
-     in every UX mode: where the navigation does not fit the bar, it scrolls along it. */
+     in every UX mode. The navigation takes the room it needs before the gaps beside it do, and where
+     its links do not fit one row they wrap, balanced and centred, and the bar grows with the rows.
+     The bar is a block of the shell's column and the regions of the page a grid under it, so the
+     bar can grow and be pinned: a pinned box stays within the area it is placed in. */
   @container idg-shell (min-inline-size: 72rem) {
     .shell {
       --_nav: inline;
 
+      display: flex;
+      flex-direction: column;
+    }
+
+    .page {
+      flex: 1 1 auto;
+      display: grid;
       grid-template-columns: var(--_edge) minmax(0, 1fr) var(--_aside-track) var(--_edge);
-      grid-template-rows: var(--_bar) auto minmax(0, 1fr) auto auto;
+      grid-template-rows: auto auto minmax(0, 1fr) auto auto;
     }
 
     .header {
       position: sticky;
       inset-block-start: 0;
       z-index: 2;
-      grid-row: 1 / -1;
-      align-self: start;
+      flex: none;
       /* The navigation takes the room it needs, and what is left over is the gaps' on each side of
-         it, which give it up down to the least before it scrolls. */
+         it, which give it up down to the least before it wraps. */
       grid-template-columns:
         auto minmax(var(--_gap), 1fr) minmax(0, max-content) minmax(var(--_gap), 1fr)
         auto;
       grid-template-areas: "brand . nav . actions";
       column-gap: 0;
-      block-size: var(--_bar);
-      padding-block: 0;
+      min-block-size: var(--_bar);
+      padding-block: var(--idg-space-2xs);
       /* The bar is as wide as the navigation needs, which grows with the type, not as wide as the
          content: the room beside the content is the bar's to use. */
       padding-inline: min(
@@ -594,100 +597,8 @@
       );
     }
 
-    /* The bar is one row of a fixed height. A long navigation stays on it and scrolls along it,
-       and what it scrolls to is kept clear of the brand and of the actions. Each edge it has more
-       beyond is shaded, so a link out of sight is not out of mind. The shade is drawn above the
-       links, so a pill under it is shaded too: a strip stuck to each end of the track, and a cover of
-       the bar's own colour at each end of the links, above the strip, that hides it while the links
-       end there. That is drawn in every engine, with no script and no animation, and the strips and
-       covers are placed by the direction the page reads, so it is on the side where the links are.
-       The covers are room the navigation keeps at its ends, and it reaches that far into the gaps
-       beside it, so the links keep their place. */
-    .navigation {
-      --_shade: color-mix(in srgb, var(--idg-color-text) 55%, transparent);
-      --_shade-size: var(--idg-space-s);
-      --_link-gap: var(--idg-space-3xs);
-      --_room: calc(var(--_shade-size) * 1.25);
-
-      display: block;
-      box-sizing: border-box;
-      max-block-size: 100%;
-      overflow: auto;
-      margin-inline: calc(-1 * var(--_room));
-      scroll-padding-inline: var(--_pad);
-      /* A scrollbar would take room from the bar and draw arrows in it: the keys, the wheel and a
-         touch scroll it, and the shade says there is more. */
-      scrollbar-width: none;
-    }
-
-    .track {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: var(--_link-gap);
-      inline-size: max-content;
-      min-inline-size: 100%;
-    }
-
-    .shade,
-    .cover {
-      display: block;
-      flex: none;
-      align-self: stretch;
-      pointer-events: none;
-    }
-
-    .shade {
-      position: sticky;
-      z-index: 1;
-      inline-size: var(--_shade-size);
-    }
-
-    .cover {
-      position: relative;
-      z-index: 2;
-      inline-size: var(--_room);
-      background: var(--_surface);
-    }
-
-    /* A strip takes no room of its own, and neither does the gap beside it. */
-    .shade-start {
-      inset-inline-start: 0;
-      margin-inline-end: calc(-1 * (var(--_shade-size) + var(--_link-gap)));
-      background-image: linear-gradient(to right, var(--_shade), transparent);
-    }
-
-    .shade-end {
-      inset-inline-end: 0;
-      margin-inline-start: calc(-1 * (var(--_shade-size) + var(--_link-gap)));
-      background-image: linear-gradient(to left, var(--_shade), transparent);
-    }
-
-    .shade-start:dir(rtl) {
-      background-image: linear-gradient(to left, var(--_shade), transparent);
-    }
-
-    .shade-end:dir(rtl) {
-      background-image: linear-gradient(to right, var(--_shade), transparent);
-    }
-
-    .cover-start {
-      margin-inline-end: calc(-1 * var(--_link-gap));
-    }
-
-    .cover-end {
-      margin-inline-start: calc(-1 * var(--_link-gap));
-    }
-
     ::slotted([slot="navigation"]) {
-      flex: none;
       white-space: nowrap;
-    }
-
-    /* The bar clips what is beyond it, and is no taller than its links need, so a ring drawn
-       outside a link would be cut at the bar's edges and the ends of the track. It is drawn inside. */
-    ::slotted([slot="navigation"]:focus-visible) {
-      outline-offset: calc(-1 * var(--_ring-width));
     }
 
     .hero {
@@ -770,8 +681,6 @@
       box-sizing: border-box;
       padding: var(--_pad);
       overflow: auto;
-      /* A focused item is scrolled to the edge of what is kept clear, with its ring outside it. */
-      scroll-padding-block: calc(var(--_ring-width) + var(--idg-focus-ring-offset));
     }
 
     .actions {
