@@ -32,6 +32,10 @@ async function embed(page: Page, layout: string): Promise<void> {
     brand.href = "#";
     brand.textContent = "Embedded";
     shell.append(brand);
+    const action = document.createElement("button");
+    action.slot = "actions";
+    action.textContent = "Embedded action";
+    shell.append(action);
     for (let index = 0; index < 14; index += 1) {
       const link = document.createElement("a");
       link.slot = "navigation";
@@ -116,6 +120,29 @@ test("a layout that pins nothing publishes nothing, whatever the bar it had", as
   });
   await frames(page, 4);
   expect(await published(page)).toBe("");
+});
+
+test("a shell that is embedded and then is not publishes the bar it pins again, and none while it is", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openShell(page, { width: 1280, height: 700, layout: "top-bar" });
+  await setLinkCount(page, 20);
+  const wrapped = await inspectBar(page);
+  expect(Number.parseFloat(await published(page)), "as the page").toBeCloseTo(wrapped.height, 0);
+  await page.locator("#shell").evaluate((host) => {
+    host.setAttribute("embedded", "");
+  });
+  await frames(page, 4);
+  expect(await published(page), "embedded").toBe("");
+  await page.locator("#shell").evaluate((host) => {
+    host.removeAttribute("embedded");
+  });
+  await frames(page, 4);
+  expect(Number.parseFloat(await published(page)), "as the page again").toBeCloseTo(
+    wrapped.height,
+    0,
+  );
 });
 
 /** Puts a shell inside the page, below enough content that it can be scrolled under the page's bar. */
