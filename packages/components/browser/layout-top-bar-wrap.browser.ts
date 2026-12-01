@@ -156,3 +156,34 @@ for (const ux of UX_MODES) {
     expect(problems).toEqual([]);
   });
 }
+
+// A label of one unbroken word, longer than the bar is wide, breaks inside itself: the link stays in
+// the navigation's box and nothing is drawn over the actions or the brand.
+for (const ux of UX_MODES) {
+  test(`top-bar in ${ux}: a link of one unbroken word wider than the bar stays in the navigation`, async ({
+    page,
+  }) => {
+    const problems: string[] = [];
+    for (const width of WIDTHS) {
+      await openShell(page, { width, height: 700, layout: "top-bar", ux });
+      await page.evaluate(() => {
+        const links = document.querySelectorAll('#shell > [slot="navigation"]');
+        const last = links[links.length - 1];
+        if (last) last.textContent = "W".repeat(120);
+      });
+      await frames(page, 3);
+      const bar = await inspectBar(page);
+      for (const link of bar.links) {
+        if (link.left < bar.navigation.left - 1 || link.right > bar.navigation.right + 1) {
+          problems.push(
+            `${String(width)}px: a link reaches ${String(Math.round(link.right - bar.navigation.right))}px past the navigation`,
+          );
+        }
+        if (link.right > bar.actions.left && link.left < bar.actions.right) {
+          problems.push(`${String(width)}px: a link is over the actions`);
+        }
+      }
+    }
+    expect(problems).toEqual([]);
+  });
+}

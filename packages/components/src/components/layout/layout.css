@@ -403,6 +403,9 @@
   ::slotted([slot="navigation"]) {
     display: inline-block;
     margin: calc(var(--idg-space-3xs) / 2);
+    /* A label wider than the row breaks inside itself, never past the bar. */
+    max-inline-size: calc(100% - var(--idg-space-3xs));
+    overflow-wrap: anywhere;
   }
 }
 
@@ -600,10 +603,6 @@
     /* Rows of links stand clear of the bar's edges, and a single row stays within the bar's height. */
     .navigation {
       margin-block: calc(var(--idg-space-3xs) / 2);
-    }
-
-    ::slotted([slot="navigation"]) {
-      white-space: nowrap;
     }
 
     .hero {
