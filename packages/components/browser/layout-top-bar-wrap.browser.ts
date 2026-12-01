@@ -173,6 +173,20 @@ for (const ux of UX_MODES) {
       });
       await frames(page, 3);
       const bar = await inspectBar(page);
+      // Where the text is drawn, which a box that holds it does not say when the word overflows it.
+      const text = await page.evaluate(() => {
+        const last = [...document.querySelectorAll('#shell > [slot="navigation"]')].pop();
+        const range = document.createRange();
+        if (last) range.selectNodeContents(last);
+        const boxes = [...range.getClientRects()];
+        return {
+          left: Math.min(...boxes.map((box) => box.left)),
+          right: Math.max(...boxes.map((box) => box.right)),
+        };
+      });
+      if (text.left < bar.navigation.left - 1 || text.right > bar.navigation.right + 1) {
+        problems.push(`${String(width)}px: the text of a link is drawn past the navigation`);
+      }
       for (const link of bar.links) {
         if (link.left < bar.navigation.left - 1 || link.right > bar.navigation.right + 1) {
           problems.push(
