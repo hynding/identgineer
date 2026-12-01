@@ -63,7 +63,12 @@ test("a section a link in the page scrolls to lands below a wrapped bar", async 
       window.location.hash = `#${target}`;
     }, id);
     await page.evaluate(
-      () => new Promise<void>((resolve) => requestAnimationFrame(() => { resolve(); })),
+      () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => {
+            resolve();
+          }),
+        ),
     );
     tops.push(
       await page.evaluate(
