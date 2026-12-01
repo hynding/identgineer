@@ -20,6 +20,9 @@ const rootPadding = (page: Page): Promise<number> =>
     Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop),
   );
 
+const rootPaddingText = (page: Page): Promise<string> =>
+  page.evaluate(() => getComputedStyle(document.documentElement).scrollPaddingTop);
+
 /** A shell inside the page, as a widget or a preview is, with a brand and a navigation long enough to wrap. */
 async function embed(page: Page, layout: string): Promise<void> {
   await page.evaluate((shellLayout) => {
@@ -319,4 +322,29 @@ test("a visitor who has scrolled since the address was opened is left where they
   });
   await frames(page, 4);
   expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
+});
+
+// A page that is none of the shells' own, with shells inside it, has no bar for the page to keep clear
+// of, whatever layout its root names.
+test("shells inside a page that has no shell of its own leave its scroll padding alone", async ({
+  page,
+}) => {
+  await openShell(page, { width: 1280, height: 700, layout: "top-bar" });
+  const bare = await page.evaluate(() => {
+    document.getElementById("shell")?.remove();
+    return getComputedStyle(document.documentElement).scrollPaddingTop;
+  });
+  await embed(page, "top-bar");
+  expect(await rootPaddingText(page), "with a shell inside").toBe(bare);
+  // The shell becomes the page: it is kept clear of, as the page's bar.
+  await page.locator("#embedded-shell").evaluate((shell) => {
+    shell.removeAttribute("embedded");
+  });
+  await frames(page, 3);
+  expect(await rootPadding(page), "as the page").toBeGreaterThan(0);
+  await page.locator("#embedded-shell").evaluate((shell) => {
+    shell.setAttribute("embedded", "");
+  });
+  await frames(page, 3);
+  expect(await rootPaddingText(page), "inside it again").toBe(bare);
 });

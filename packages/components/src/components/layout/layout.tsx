@@ -156,6 +156,7 @@ export class IdgLayout {
   private scrollLocked = false;
   private skipFocusRestore = false;
   private loaded = false;
+  private holdingScrollPadding = false;
   private stopWatchingItems?: () => void;
   private stopWatchingLayout?: () => void;
   private resizeObserver?: ResizeObserver;
@@ -163,7 +164,7 @@ export class IdgLayout {
   private waiting?: Viewport;
 
   connectedCallback(): void {
-    reserveScrollPadding(document);
+    this.holdScrollPadding();
     this.stopWatchingItems = watchItems(this.host, this.readPresence);
     this.stopWatchingLayout = watchLayoutAttribute(this.host, this.handleLayoutChange);
     if (this.loaded) {
@@ -176,7 +177,7 @@ export class IdgLayout {
 
   disconnectedCallback(): void {
     pinInset(document, this, undefined);
-    releaseScrollPadding(document);
+    this.dropScrollPadding();
     this.stopWatchingItems?.();
     this.stopWatchingLayout?.();
     this.resizeObserver?.disconnect();
@@ -210,7 +211,23 @@ export class IdgLayout {
 
   @Watch("embedded")
   embeddedChanged(): void {
+    if (this.embedded) this.dropScrollPadding();
+    else this.holdScrollPadding();
     this.readPinned();
+  }
+
+  // The page is kept clear of the chrome of a shell that is the page. One inside it has none to keep
+  // clear of, and padding the page for it would pad a page whose own bar is not there.
+  private holdScrollPadding(): void {
+    if (this.embedded || this.holdingScrollPadding) return;
+    reserveScrollPadding(document);
+    this.holdingScrollPadding = true;
+  }
+
+  private dropScrollPadding(): void {
+    if (!this.holdingScrollPadding) return;
+    releaseScrollPadding(document);
+    this.holdingScrollPadding = false;
   }
 
   @Watch("navigationOpen")
@@ -444,6 +461,9 @@ export class IdgLayout {
   private settleLayout(taken: Viewport | undefined): void {
     // Read before readMode(), which can move focus itself when it reopens the navigation.
     const active = deepActiveElement();
+    // Only the mode is read here, not what the layout pins: a layout that pins something other than
+    // the last one draws the bar and the strip of actions differently, which the observer of both
+    // sees (`layout-pinned-inset` switches the layout and reads what is published).
     this.readMode();
     if (!taken) return;
     const previous = taken.focused;
