@@ -2,9 +2,9 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { hydrated } from "./pages";
 
-// A top bar that wraps its navigation is taller than the one row the layout's token names, and what
-// the site pins under it (the card of "On this page") and what Tab scrolls into view stay clear of it
-// as tall as it is drawn.
+// A top bar that wraps its navigation is taller than the one row the layout's token names, and
+// what Tab and a link to a section scroll into view stay clear of it as tall as it is drawn. What the
+// site pins under the bar keeps to the token's size, which the page has before a script runs as after.
 
 const WINDOW = { width: 1280, height: 800 } as const;
 const EXTRA_LINKS = 6;
@@ -49,42 +49,32 @@ function barBottom(page: Page): Promise<number> {
   );
 }
 
-test("the card of the page's sections stays below a wrapped bar while the page scrolls", async ({
-  page,
-}) => {
+test("a section a link in the page scrolls to lands below a wrapped bar", async ({ page }) => {
   await wrappedBar(page);
   const bottom = await barBottom(page);
   expect(bottom, "the bar wraps").toBeGreaterThan(100);
+  const ids = await page.evaluate(() =>
+    [...document.querySelectorAll(".prose h2[id]")].slice(1, 4).map((heading) => heading.id),
+  );
+  expect(ids.length, "the page has sections").toBeGreaterThan(1);
   const tops: number[] = [];
-  for (const y of [300, 900, 1600, 2400]) {
-    await page.evaluate((to) => {
-      window.scrollTo(0, to);
-    }, y);
+  for (const id of ids) {
+    await page.evaluate((target) => {
+      window.location.hash = `#${target}`;
+    }, id);
     await page.evaluate(
-      () =>
-        new Promise<void>((resolve) =>
-          requestAnimationFrame(() => {
-            resolve();
-          }),
-        ),
+      () => new Promise<void>((resolve) => requestAnimationFrame(() => { resolve(); })),
     );
     tops.push(
       await page.evaluate(
-        () =>
-          document
-            .querySelector("idg-layout")
-            ?.shadowRoot?.querySelector('[part="aside"]')
-            ?.getBoundingClientRect().top ?? Number.NaN,
+        (target) => document.getElementById(target)?.getBoundingClientRect().top ?? Number.NaN,
+        id,
       ),
     );
   }
   expect(
-    tops.every((top) => top >= bottom - 0.5),
+    tops.every((top) => top >= bottom - 1),
     `${tops.join(", ")} below ${String(bottom)}`,
-  ).toBe(true);
-  expect(
-    tops.some((top) => Math.abs(top - bottom) < 40),
-    `the card was pinned: ${tops.join(", ")}`,
   ).toBe(true);
 });
 

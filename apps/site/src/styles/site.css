@@ -320,6 +320,16 @@ figcaption {
   initial-value: 0px;
 }
 
+/* The same height as the bar is drawn, which a navigation that wraps makes more than one row. What
+   is pinned under the bar keeps to the size above, which the page has before a script runs as it has
+   after, so nothing moves when it hydrates; the margin of a target a link scrolls to paints nothing
+   and follows the bar. */
+@property --_scroll-inset {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
 .feature {
   counter-increment: feature;
   display: grid;
@@ -332,9 +342,9 @@ figcaption {
   align-content: start;
   gap: calc(var(--idg-space-m) * var(--idg-density-gap-scale));
   min-inline-size: 0;
-  --_sticky-inset: var(--idg-layout-pinned-inset, var(--idg-layout-sticky-inset));
+  --_scroll-inset: var(--idg-layout-pinned-inset, var(--idg-layout-sticky-inset));
 
-  scroll-margin-block-start: calc(var(--_sticky-inset) + var(--idg-space-m));
+  scroll-margin-block-start: calc(var(--_scroll-inset) + var(--idg-space-m));
 }
 
 .feature-head {
@@ -1141,7 +1151,7 @@ figcaption {
 @media (min-width: 73rem) {
   @container style(--idg-layout-shell: top-bar) {
     .site-layout::part(aside) {
-      --_sticky-inset: var(--idg-layout-pinned-inset, var(--idg-layout-sticky-inset));
+      --_sticky-inset: var(--idg-layout-sticky-inset);
 
       position: sticky;
       inset-block-start: calc(var(--_sticky-inset) + var(--idg-space-m));
@@ -1275,7 +1285,8 @@ figcaption {
   gap: var(--idg-layout-section-gap);
   align-items: start;
   padding-block-end: var(--idg-layout-section-gap);
-  --_sticky-inset: var(--idg-layout-pinned-inset, var(--idg-layout-sticky-inset));
+  --_sticky-inset: var(--idg-layout-sticky-inset);
+  --_scroll-inset: var(--idg-layout-pinned-inset, var(--idg-layout-sticky-inset));
 }
 
 .reading-guide {
@@ -1488,7 +1499,7 @@ figcaption {
 }
 
 .prose :is(h2, h3, h4) {
-  scroll-margin-block-start: calc(var(--_sticky-inset) + var(--idg-space-m));
+  scroll-margin-block-start: calc(var(--_scroll-inset) + var(--idg-space-m));
 }
 
 /* A section's heading is never larger than its column holds its longest word at (a tenth of the

@@ -1192,8 +1192,12 @@ and publishes its height as `--idg-layout-pinned-inset` on the root element, whi
 `top-bar` whose navigation wraps onto more rows (`dashboard`'s strip of actions, if it grows) is
 cleared as tall as it is drawn, and the inset returns to one row when the window widens. The value is
 the text of an adopted stylesheet, never an attribute of the markup, so the prerendered page and the
-content security policy are as they were. A page that sizes something to sit under the pinned bar
-reads `var(--idg-layout-pinned-inset, var(--idg-layout-sticky-inset))`. The browser
+content security policy are as they were. A page reads `var(--idg-layout-pinned-inset,
+var(--idg-layout-sticky-inset))` for what paints nothing, such as the `scroll-margin` of a target.
+What a page pins itself under the bar with `position: sticky` has no way to follow a wrapped bar
+before a script has run, and a page that is prerendered must look the same before and after
+hydration, so it keeps to the token, which is the bar of one row; a stylesheet cannot read the height
+a bar is drawn at. The browser
 would otherwise treat the pinned bar's own controls as too near the top and scroll the page up
 whenever one was focused, so the brand, navigation and actions the page slots in cancel the padding
 for themselves: each sets `--_idg-chrome-scroll-margin` to the negative inset, and their `idg-`
