@@ -12,6 +12,8 @@ import { withoutStyleQueries } from "./without-style-queries";
 // brand and the actions keep their room: nothing is drawn over them, and no link is under anything.
 
 const WIDTHS = [1152, 1280, 1440, 1920] as const;
+// The browser balances lines of text up to six rows, so the links are short, as the labels of a
+// navigation are: twenty of them wrap onto a few rows, none of them alone.
 const LINK_COUNTS = [3, 7, 20] as const;
 const ENGINES = [
   { name: "chromium", strip: undefined, queries: true },
@@ -74,7 +76,12 @@ for (const engine of ENGINES) {
                 );
               }
             }
-            if (bar.brand.right > bar.actions.left && bar.brand.left < bar.actions.right) {
+            const brandOverActions =
+              bar.brand.right > bar.actions.left &&
+              bar.brand.left < bar.actions.right &&
+              bar.brand.bottom > bar.actions.top &&
+              bar.brand.top < bar.actions.bottom;
+            if (brandOverActions) {
               problems.push(`${where}: the brand and the actions overlap`);
             }
             for (const link of bar.links) {

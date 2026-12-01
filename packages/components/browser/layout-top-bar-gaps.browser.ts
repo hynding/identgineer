@@ -11,6 +11,8 @@ import { gapsOf, inspectBar, rowsOf, setLinkCount } from "./top-bar-navigation";
 const STEP = 16;
 const FROM = 1152;
 const TO = 1920;
+/** Each link keeps half a gap at its ends, so the links of a row stand that much in from its box. */
+const END_MARGIN = 4;
 const LINK_COUNTS = [8, 10, 12, 14, 16] as const;
 
 for (const ux of UX_MODES) {
@@ -35,7 +37,7 @@ for (const ux of UX_MODES) {
           // The width that left a second row was less than a step short of what the links need with
           // their least gaps, and what the step added is shared by the two sides.
           for (const [side, gap] of Object.entries(gaps)) {
-            if (gap > bar.least + STEP / 2 + 1) {
+            if (gap > bar.least + STEP / 2 + END_MARGIN) {
               problems.push(
                 `${String(count)} links at ${String(width)}px: ${String(Math.round(gap))}px on the ${side} of one row of links, the least being ${String(Math.round(bar.least))}px`,
               );

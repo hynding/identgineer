@@ -1333,8 +1333,6 @@ test.describe("the arrangement follows the width however the page has read the s
         firstTop: first.top,
         lastTop: last.top,
         height: first.height,
-        sameRow:
-          Math.abs(first.top + first.height / 2 - (last.top + last.height / 2)) < first.height / 2,
         hittable: hit === lastElement,
       };
     });
@@ -1375,15 +1373,12 @@ test.describe("the arrangement follows the width however the page has read the s
       await page.setViewportSize({ width: 1400, height: 900 });
       await frames(page, 3);
       const state = await navigationState(page);
-      if (layout === "top-bar") {
-        expect(state.sameRow, "the navigation items share the bar's one row").toBe(true);
-      } else {
-        // A navigation that may wrap does, in a wider font, onto two rows: balanced lines, never a
-        // column (three rows would stand more than two heights apart).
-        expect(state.lastTop - state.firstTop, "the items do not stand in a column").toBeLessThan(
-          state.height * 2,
-        );
-      }
+      // The top bar wraps its navigation as the other three do (it grows with the rows and stays
+      // pinned), so it is held to the same bound: in a wider font the links may stand on two rows,
+      // balanced, but never in a column (three rows would stand more than two heights apart).
+      expect(state.lastTop - state.firstTop, "the items do not stand in a column").toBeLessThan(
+        state.height * 2,
+      );
       expect(state.hittable, "the last item can be hit").toBe(true);
     });
 

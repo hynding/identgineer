@@ -12,7 +12,7 @@ export async function setLinkCount(page: Page, count: number): Promise<void> {
       const link = document.createElement("a");
       link.slot = "navigation";
       link.href = `#more-${String(index)}`;
-      link.textContent = `Another section ${String(index)}`;
+      link.textContent = `Page ${String(index)}`;
       host.append(link);
     }
   }, count);
