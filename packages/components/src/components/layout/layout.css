@@ -585,7 +585,7 @@
       grid-template-areas: "brand . nav . actions";
       column-gap: 0;
       min-block-size: var(--_bar);
-      padding-block: var(--idg-space-2xs);
+      padding-block: 0;
       /* The bar is as wide as the navigation needs, which grows with the type, not as wide as the
          content: the room beside the content is the bar's to use. */
       padding-inline: min(
@@ -595,6 +595,11 @@
           calc((100% - var(--idg-size-3xl) * 4 / 3 * var(--idg-ux-type-scale)) / 2)
         )
       );
+    }
+
+    /* Rows of links stand clear of the bar's edges, and a single row stays within the bar's height. */
+    .navigation {
+      margin-block: calc(var(--idg-space-3xs) / 2);
     }
 
     ::slotted([slot="navigation"]) {
