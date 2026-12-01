@@ -408,7 +408,7 @@ need not be served itself.
   components index, the page of the component with the longest tables (`idg-input`) and the
   variations gallery are swept as the home page is, but at 320, 390, 820, 1100, 1152, 1440 and
   1920px; fitting is no sideways scroll, nothing cut or spilling out of its box
-  (a code sample or table that scrolls sideways and takes focus may hold what it scrolls; a bar of links that scrolls may not: what it holds past its edge is out of sight), no word,
+  (a code sample or table that scrolls sideways and takes focus may hold what it scrolls; the navigation never scrolls), no word,
   figure or name broken inside itself and no two controls over each other; in the default look, in
   bento, dashboard and magazine at 768 to 1440px no section beside another is more than a fifth
   empty below its content, in every layout at 390 to 2560px every row of the pages to come, the
@@ -426,14 +426,15 @@ Every link of the navigation is reachable (`browser/navigation-reach.browser.ts`
 eight layouts and each engine, in every UX mode, at sixteen widths from 320 to 2560px, each link is
 drawn, in the window and inside every box that clips or scrolls it, with the menu opened where the
 layout draws one; and the top bar is read at every 20px from 1000 to 2560px. The links are in the
-bar from 72rem, as a row where they fit and scrolling along it, with the edge that has more beyond
-shaded, where they do not, and behind the menu button below.
-The bar gives the links the room beside them before it scrolls them (`browser/navigation-fit.browser.ts`):
-the looks and widths at which they were a few pixels too wide fit, in the wider font and the narrower
-one, and wherever they scroll at every 16px from 1152 to 1600 the gaps beside them are already as small
-as the bar allows. A navigation cannot be kept from overflowing by a few pixels at some width, since
-any layout that follows its content has a band of widths just short of fitting; what the test holds is
-that it is never cut while room is left beside it.
+bar from 72rem, as a row where they fit and wrapped onto more rows, balanced and centred, where they
+do not, and behind the menu button below; a link any box cuts fails.
+The bar gives the links the room beside them before it wraps them (`browser/navigation-fit.browser.ts`):
+the looks and widths at which the seven links were a few pixels too wide for the bar are one row, in
+the wider font and the narrower one, and at every 16px from 1152 to 1920 in every UX mode the
+navigation neither scrolls nor leaves a link alone on a row. The components suite holds the rest
+(`layout-top-bar-wrap`, `layout-top-bar-gaps`, `layout-top-bar-clicks`): with 3, 7 and 20 links in
+every UX mode, direction and engine, no link is cut or under anything, the rows are centred, the bar
+stays pinned and every link takes a click, and the gaps are at their least before a second row begins.
 
 The browser suite also visits every component's page (`browser/reference.browser.ts`): its
 example and snippet are there, it does not scroll sideways at 320 and 1440px and passes axe;

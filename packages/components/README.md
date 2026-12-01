@@ -1150,15 +1150,13 @@ While a panel is open in `top-bar`, `bento` and `split-hero`, the actions move b
 from the menu button through the navigation to the actions without jumping back up the page. In
 `top-bar` the bar is pinned, the navigation is in it and the aside stands beside the content from 72rem
 in every UX mode. The bar's padding gives it the room beside the content, as much as a third more than
-the content measure and more with larger type. A navigation that fits the bar is a row in it; one that
-is longer scrolls along itself (a focused item is scrolled into view; no scrollbar is drawn, the keys,
-the wheel and a touch scroll it), and each edge with more beyond it is shaded to 3:1 against the bar, on
-the side where the links are in a page read either way. Before it scrolls, the navigation takes the room
-beside it: the gaps on each side of it give way down to the layout gap. The shade is a strip stuck to
-each end of the links, above them, so a current-page pill under it is shaded too, and a cover of the
-bar's colour at each end of the links that hides the strip where nothing is beyond; the covers are also
-the room the first and last link keep at the ends. It is drawn by every engine, with no script and no
-animation, and a focus ring in the bar is drawn inside its link so nothing clips it; in `side-rail` and `dashboard` the rail is a column of the brand, which takes the height it needs,
+the content measure and more with larger type. The navigation never scrolls and never hides a link:
+it takes the room beside it first (the gaps on each side of it give way down to the layout gap), and
+where its links still do not fit one row they wrap onto more, balanced and centred, as in `bento`,
+`magazine` and `centered`, by the same rule; the bar grows with the rows and stays pinned. (The bar is
+a block of the shell's column and the page's regions a grid under it, because a pinned box stays
+within the area it is placed in.) Lines of text are balanced up to six rows, so a navigation longer
+than that wraps without being balanced. In `side-rail` and `dashboard` the rail is a column of the brand, which takes the height it needs,
 and the navigation under it, which scrolls. The menu button does not move when the panel opens: the first row of the header is held at the height it had while the panel is open.
 
 **Missing regions.** A layout that has no hero arranges itself without one: the `immersive` header
@@ -1203,8 +1201,7 @@ ignores `scroll-margin` and uses the root padding, so while a text-entry element
 that moment can land its target under the bar. A
 text-entry component from outside this library is not recognised unless it is a native element or
 reports focus on its host. The drawer that holds a long navigation is padded by the same inset, so a
-focused item stays inside its top edge. A navigation that scrolls along the top bar scrolls only itself to bring a
-focused item into view, never the page.
+focused item stays inside its top edge.
 
 **Open from the start.** `navigation-open` in the markup opens the navigation once the shell has
 loaded, if the layout collapses it at that width.
