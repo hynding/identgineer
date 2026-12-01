@@ -1,0 +1,114 @@
+import type { Page } from "@playwright/test";
+import { UX_MODES } from "./axes";
+import { expect, test } from "./fixtures";
+import { frames, openShell, partTop, regions } from "./layout-shell-page";
+import { gapsOf, inspectBar, marginsOf, rowsOf, setLinkCount } from "./top-bar-navigation";
+import { withoutCalcSize } from "./without-calc-size";
+import { withoutStyleQueries } from "./without-style-queries";
+
+// From 72rem the top bar's navigation never scrolls and never hides a link. It takes the room beside
+// it first, and where its links still do not fit one row they wrap onto more rows, balanced and
+// centred, and the bar grows with them and stays pinned. Whatever the length of the navigation, the
+// brand and the actions keep their room: nothing is drawn over them, and no link is under anything.
+
+const WIDTHS = [1152, 1280, 1440, 1920] as const;
+const LINK_COUNTS = [3, 7, 20] as const;
+const ENGINES = [
+  { name: "chromium", strip: undefined, queries: true },
+  { name: "without calc-size()", strip: withoutCalcSize, queries: true },
+  { name: "without container style queries", strip: withoutStyleQueries, queries: false },
+] as const;
+
+/** Opens the menu where the layout keeps the navigation behind one. */
+async function opened(page: Page): Promise<void> {
+  const toggle = page.locator("#shell").locator('[part="toggle"]');
+  if (await toggle.isVisible()) {
+    await toggle.click();
+    await frames(page, 6);
+  }
+}
+
+for (const engine of ENGINES) {
+  for (const direction of ["ltr", "rtl"] as const) {
+    for (const ux of UX_MODES) {
+      test(`top-bar in ${ux}, ${engine.name}, reading ${direction}: no link is cut or crowded, whatever the length of the navigation`, async ({
+        page,
+      }) => {
+        test.setTimeout(90_000);
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        const problems: string[] = [];
+        for (const width of WIDTHS) {
+          await openShell(page, { width, height: 700, layout: "top-bar", ux, direction });
+          if (engine.strip) await engine.strip(page);
+          for (const count of LINK_COUNTS) {
+            await setLinkCount(page, count);
+            // An engine without style queries keeps the navigation behind the menu button.
+            if (!engine.queries) await opened(page);
+            const where = `${String(count)} links at ${String(width)}px`;
+            const bar = await inspectBar(page);
+            for (const cut of bar.cut) problems.push(`${where}: ${cut}`);
+            if (engine.queries) {
+              if (bar.scrollsAcross > 1 || bar.scrollsAlong > 1) {
+                problems.push(`${where}: the navigation scrolls`);
+              }
+              const gaps = gapsOf(bar);
+              for (const [side, gap] of Object.entries(gaps)) {
+                if (gap < bar.least - 1) {
+                  problems.push(
+                    `${where}: ${String(Math.round(gap))}px on the ${side} of the links, the least being ${String(Math.round(bar.least))}px`,
+                  );
+                }
+              }
+              const rows = rowsOf(bar);
+              for (const row of rows) {
+                const { left, right } = marginsOf(bar, row);
+                if (Math.abs(left - right) > 2) {
+                  problems.push(
+                    `${where}: a row of ${String(row.length)} is not centred (${String(Math.round(left))}px and ${String(Math.round(right))}px)`,
+                  );
+                }
+              }
+              if (rows.length > 1 && rows.some((row) => row.length === 1)) {
+                problems.push(
+                  `${where}: a link alone on a row (${rows.map((row) => String(row.length)).join("+")})`,
+                );
+              }
+            }
+            if (bar.brand.right > bar.actions.left && bar.brand.left < bar.actions.right) {
+              problems.push(`${where}: the brand and the actions overlap`);
+            }
+            for (const link of bar.links) {
+              for (const [name, other] of [
+                ["brand", bar.brand],
+                ["actions", bar.actions],
+              ] as const) {
+                const across = link.right > other.left && link.left < other.right;
+                const down = link.bottom > other.top && link.top < other.bottom;
+                if (across && down) problems.push(`${where}: a link is under the ${name}`);
+              }
+            }
+          }
+          if (engine.queries) {
+            await setLinkCount(page, 20);
+            const found = await regions(page);
+            const beside =
+              direction === "ltr"
+                ? found.aside.x >= found.main.right - 1
+                : found.aside.right <= found.main.x + 1;
+            if (!beside) {
+              problems.push(`${String(width)}px: the aside is not beside the content`);
+            }
+            await page.evaluate(() => {
+              window.scrollTo(0, 400);
+            });
+            await frames(page, 3);
+            if ((await partTop(page, "header")) > 1) {
+              problems.push(`${String(width)}px: the header does not stay at the top`);
+            }
+          }
+        }
+        expect(problems).toEqual([]);
+      });
+    }
+  }
+}

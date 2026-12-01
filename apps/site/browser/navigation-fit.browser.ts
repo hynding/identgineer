@@ -4,8 +4,9 @@ import { expect, test } from "./fixtures";
 import { settled } from "./misfits";
 import { hydrated } from "./pages";
 
-// The top bar gives its navigation the room beside it before it scrolls it: a navigation that is
-// a few pixels too wide for the bar is not cut while the bar keeps a wide gap on each side of it.
+// The top bar gives its navigation the room beside it before it wraps it: a navigation that is a few
+// pixels too wide for the bar is not wrapped while the bar keeps a wide gap on each side of it, and
+// one that does not fit one row wraps, never scrolls, and never leaves a link alone on a row.
 
 /** The browser reports a scroll width and a client width as whole pixels, so a navigation that exactly fits may read one over. */
 const ROUNDING = 1;
@@ -57,41 +58,34 @@ async function topBar(page: Page): Promise<void> {
 }
 
 interface Bar {
-  /** How far the navigation scrolls: what it is too wide for the bar by. */
-  readonly overflow: number;
-  /** The gap on each side of the navigation, and the least one the bar keeps. */
-  readonly before: number;
-  readonly after: number;
-  readonly least: number;
+  /** How far the navigation's content reaches past its box, along it and across it. */
+  readonly scrollsAcross: number;
+  readonly scrollsAlong: number;
+  /** The number of links in each row, top to bottom. */
+  readonly rows: readonly number[];
 }
 
 function barOf(page: Page): Promise<Bar> {
   return page.evaluate(() => {
-    const root = document.querySelector("idg-layout")?.shadowRoot;
-    const part = (name: string) => root?.querySelector<HTMLElement>(`[part="${name}"]`);
-    const navigation = part("navigation");
-    const brand = part("brand");
-    const actions = part("actions");
-    const shell = root?.querySelector<HTMLElement>(".shell");
-    if (!navigation || !brand || !actions || !shell) throw new Error("the layout has no bar");
-    const probe = document.createElement("span");
-    probe.style.position = "absolute";
-    probe.style.display = "block";
-    probe.style.inlineSize = "var(--_gap)";
-    shell.append(probe);
-    const least = probe.getBoundingClientRect().width;
-    probe.remove();
-    const box = navigation.getBoundingClientRect();
+    const navigation = document
+      .querySelector("idg-layout")
+      ?.shadowRoot?.querySelector<HTMLElement>('[part="navigation"]');
+    if (!navigation) throw new Error("the layout has no bar");
+    const rows = new Map<number, number>();
+    for (const link of document.querySelectorAll<HTMLElement>('a[slot="navigation"]')) {
+      if (!link.checkVisibility()) continue;
+      const top = Math.round(link.getBoundingClientRect().top);
+      rows.set(top, (rows.get(top) ?? 0) + 1);
+    }
     return {
-      overflow: navigation.scrollWidth - navigation.clientWidth,
-      before: box.left - brand.getBoundingClientRect().right,
-      after: actions.getBoundingClientRect().left - box.right,
-      least,
+      scrollsAcross: navigation.scrollWidth - navigation.clientWidth,
+      scrollsAlong: navigation.scrollHeight - navigation.clientHeight,
+      rows: [...rows.entries()].sort((a, b) => a[0] - b[0]).map(([, count]) => count),
     };
   });
 }
 
-test("top-bar: the navigation fits the bar where it was too wide for it by a few pixels", async ({
+test("top-bar: the links of the navigation are one row where they were a few pixels too wide for the bar", async ({
   page,
 }) => {
   await topBar(page);
@@ -102,14 +96,17 @@ test("top-bar: the navigation fits the bar where it was too wide for it by a few
     }, ux);
     await page.setViewportSize({ width, height: 900 });
     await settled(page);
-    const { overflow } = await barOf(page);
-    if (overflow > ROUNDING)
-      problems.push(`${ux} at ${String(width)}px scrolls by ${String(overflow)}px`);
+    const { scrollsAcross, rows } = await barOf(page);
+    if (rows.length > 1 || scrollsAcross > ROUNDING) {
+      problems.push(
+        `${ux} at ${String(width)}px is ${rows.join("+")} links, scrolling by ${String(scrollsAcross)}px`,
+      );
+    }
   }
   expect(problems).toEqual([]);
 });
 
-test("top-bar: a navigation scrolls only once the gaps beside it are as small as the bar allows", async ({
+test("top-bar: a navigation too long for one row wraps, and never scrolls or leaves a link alone, in every look", async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -119,14 +116,14 @@ test("top-bar: a navigation scrolls only once the gaps beside it are as small as
     await page.evaluate((value) => {
       document.documentElement.setAttribute("data-ux", value);
     }, ux);
-    for (let width = 1152; width <= 1600; width += 16) {
+    for (let width = 1152; width <= 1920; width += 16) {
       await page.setViewportSize({ width, height: 900 });
       await settled(page);
-      const { overflow, before, after, least } = await barOf(page);
-      if (overflow > ROUNDING && (before > least + 1 || after > least + 1)) {
-        problems.push(
-          `${ux} at ${String(width)}px scrolls by ${String(overflow)}px with gaps of ${String(Math.round(before))}px and ${String(Math.round(after))}px, the least being ${String(Math.round(least))}px`,
-        );
+      const { scrollsAcross, scrollsAlong, rows } = await barOf(page);
+      const where = `${ux} at ${String(width)}px`;
+      if (scrollsAcross > ROUNDING || scrollsAlong > ROUNDING) problems.push(`${where} scrolls`);
+      if (rows.length > 1 && rows.includes(1)) {
+        problems.push(`${where} has a link alone on a row (${rows.join("+")})`);
       }
     }
   }

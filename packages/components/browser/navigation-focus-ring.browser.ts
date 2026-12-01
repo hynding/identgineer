@@ -59,9 +59,8 @@ async function cutSides(page: Page, which: "first" | "last"): Promise<string[]> 
     if (!link?.hasAttribute("data-ring-target")) return ["the link was not reached"];
     link.removeAttribute("data-ring-target");
     const style = getComputedStyle(link);
-    if (!(parseFloat(style.outlineWidth) > 0)) return ["the link has no ring"];
-    // A ring drawn inside the link (a negative offset) reaches no further than the link's own box.
-    const room = Math.max(0, parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset));
+    const room = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+    if (!(room > 0)) return ["the link has no ring drawn outside it"];
     const box = link.getBoundingClientRect();
     const ring = {
       left: box.left - room,
