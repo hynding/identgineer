@@ -41,6 +41,13 @@ export interface Bar {
   readonly barSize: number;
   /** The sides of each link's box that a box clipping or scrolling it cuts off. */
   readonly cut: readonly string[];
+  /** The bar's own box, and the top of the page's regions under it. */
+  readonly header: Box;
+  readonly pageTop: number;
+  /** How far a focus ring is drawn outside the box of a link. */
+  readonly ring: number;
+  /** The navigation, or the bar, clips or scrolls what it holds, on either axis. */
+  readonly clips: readonly string[];
 }
 
 /** What the bar draws now: the box of every link, the brand and the actions, and what clips or scrolls. */
@@ -65,7 +72,20 @@ export function inspectBar(page: Page): Promise<Bar> {
     shell.append(probe);
     const least = probe.getBoundingClientRect().width;
     const barSize = probe.getBoundingClientRect().height;
+    probe.style.inlineSize = "calc(var(--_ring-width) + var(--idg-focus-ring-offset))";
+    const ring = probe.getBoundingClientRect().width;
     probe.remove();
+    const header = root?.querySelector<HTMLElement>('[part="header"]');
+    const page = root?.querySelector<HTMLElement>(".page");
+    if (!header || !page) throw new Error("the layout has no bar");
+    const clips = [navigation, header].flatMap((element) => {
+      const { overflowX, overflowY } = getComputedStyle(element);
+      return overflowX === "visible" && overflowY === "visible"
+        ? []
+        : [
+            `${element.getAttribute("part") ?? element.localName} has overflow ${overflowX} ${overflowY}`,
+          ];
+    });
     const parentOf = (node: Element): Element | null => {
       if (node.assignedSlot) return node.assignedSlot;
       const parent = node.parentNode;
@@ -101,10 +121,13 @@ export function inspectBar(page: Page): Promise<Bar> {
       scrollsAcross: navigation.scrollWidth - navigation.clientWidth,
       scrollsAlong: navigation.scrollHeight - navigation.clientHeight,
       least,
-      height:
-        root?.querySelector<HTMLElement>('[part="header"]')?.getBoundingClientRect().height ?? 0,
+      height: header.getBoundingClientRect().height,
       barSize,
       cut: [...cut],
+      header: boxOf(header),
+      pageTop: page.getBoundingClientRect().top,
+      ring,
+      clips,
     };
   });
 }

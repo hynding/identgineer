@@ -5,7 +5,7 @@ import { frames, openShell } from "./layout-shell-page";
 
 // The ring of a focused link is drawn whole: no box that clips or scrolls the navigation cuts it, on
 // the first link and the last as on the ones between, whichever way the page reads. A ring cut to
-// one bracket at the end of a scrolled bar is not a ring.
+// one bracket at the end of a scrolled bar is not a ring. Nor is one the window's edge cuts.
 
 const LOOKS = ["comfortable", "focus"] as const;
 const EXTRA_LINKS = 20;
@@ -95,6 +95,11 @@ async function cutSides(page: Page, which: "first" | "last"): Promise<string[]> 
         if (ring.bottom > inside.bottom + 0.5) cut.add(`bottom by ${where}`);
       }
     }
+    // The window is a box that cuts too: a ring drawn past its edge is not seen whole.
+    if (ring.left < -0.5) cut.add("left by the window");
+    if (ring.right > document.documentElement.clientWidth + 0.5) cut.add("right by the window");
+    if (ring.top < -0.5) cut.add("top by the window");
+    if (ring.bottom > window.innerHeight + 0.5) cut.add("bottom by the window");
     return [...cut];
   });
 }

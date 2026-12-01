@@ -49,7 +49,22 @@ for (const engine of ENGINES) {
             const where = `${String(count)} links at ${String(width)}px`;
             const bar = await inspectBar(page);
             for (const cut of bar.cut) problems.push(`${where}: ${cut}`);
+            for (const clip of bar.clips) problems.push(`${where}: ${clip}`);
             if (engine.queries) {
+              // The bar grows with its rows: every link, with its ring, is inside the bar's box, and the
+              // page starts below it, not under the rows the bar did not make room for.
+              for (const link of bar.links) {
+                const top = link.top - bar.ring;
+                const bottom = link.bottom + bar.ring;
+                if (top < bar.header.top - 0.5 || bottom > bar.header.bottom + 0.5) {
+                  problems.push(
+                    `${where}: a link and its ring (${String(Math.round(top))} to ${String(Math.round(bottom))}) are not inside the bar (${String(Math.round(bar.header.top))} to ${String(Math.round(bar.header.bottom))})`,
+                  );
+                }
+              }
+              if (bar.pageTop < bar.header.bottom - 0.5) {
+                problems.push(`${where}: the page starts under the bar`);
+              }
               if (bar.scrollsAcross > 1 || bar.scrollsAlong > 1) {
                 problems.push(`${where}: the navigation scrolls`);
               }

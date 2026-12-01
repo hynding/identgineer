@@ -599,9 +599,12 @@
       );
     }
 
-    /* Rows of links stand clear of the bar's edges, and a single row stays within the bar's height. */
+    /* The ring of a link in the first row and the last is drawn inside the bar: with the half gap a
+       link has of its own, the navigation leaves the rest of the ring's room above and below. */
     .navigation {
-      margin-block: calc(var(--idg-space-3xs) / 2);
+      margin-block: calc(
+        var(--_ring-width) + var(--idg-focus-ring-offset) - var(--idg-space-3xs) / 2
+      );
     }
 
     .hero {
