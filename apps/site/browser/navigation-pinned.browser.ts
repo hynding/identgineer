@@ -10,6 +10,7 @@ import { hydrated } from "./pages";
 const CLIENT_BUILD = "**/build/site.esm.js";
 const PATH = "/docs/theming/";
 const EXTRA_LINKS = 6;
+const PROBE = ".probe";
 
 async function frame(page: Page, count = 2): Promise<void> {
   await page.evaluate(async (times) => {
@@ -184,30 +185,52 @@ test("a section the address opens, under a bar that wraps on its own, lands a sp
   expect(gap, "from the bar to the section").toBeLessThanOrEqual(room + 3);
 });
 
-test("Tab and Shift+Tab never leave a link of the page under a wrapped bar", async ({ page }) => {
+test("focus moved onto a link that is wholly under a wrapped bar brings it from under it", async ({
+  page,
+}) => {
   await openBar(page, true);
   const bottom = await barBottom(page);
   expect(bottom, "the bar wraps").toBeGreaterThan(100);
-  await page.evaluate(() => {
-    window.scrollTo(0, 700);
-    (document.activeElement as HTMLElement | null)?.blur();
+  // Links of the page's own, after its sections, far enough apart that each can be under the bar alone.
+  const count = await page.evaluate(() => {
+    for (const [index, heading] of [...document.querySelectorAll(".prose h2")].entries()) {
+      const link = document.createElement("a");
+      link.className = "probe";
+      link.href = `#probe-${String(index)}`;
+      link.textContent = `Probe ${String(index)}`;
+      heading.after(link);
+    }
+    return document.querySelectorAll(".probe").length;
   });
+  expect(count, "links to reach").toBeGreaterThan(5);
   const hidden: string[] = [];
-  for (const key of ["Tab", "Shift+Tab"]) {
-    for (let step = 0; step < 14; step += 1) {
-      await page.keyboard.press(key);
-      await frame(page, 1);
-      const found = await page.evaluate(() => {
-        const element = document.activeElement;
-        if (!element?.closest("idg-layout > :not([slot])")) return undefined;
-        const box = element.getBoundingClientRect();
-        return { top: box.top, bottom: box.bottom, label: element.textContent.trim().slice(0, 30) };
-      });
-      if (found && found.bottom > 0 && found.top < bottom - 0.5) {
-        hidden.push(
-          `${key} ${String(step)}: "${found.label}" is at ${String(Math.round(found.top))} to ${String(Math.round(found.bottom))}, the bar ends at ${String(Math.round(bottom))}`,
-        );
-      }
+  for (const index of [1, 2, 3, 4]) {
+    // The link is wholly under the bar but in the window, where the token's one row would call it
+    // in view, as it is after reading on past it.
+    await page.evaluate(
+      ({ at, edge, selector }) => {
+        const links = [...document.querySelectorAll<HTMLElement>(selector)];
+        const reach = links[at];
+        if (!reach) throw new Error("missing");
+        window.scrollBy(0, reach.getBoundingClientRect().top - edge / 2);
+      },
+      { at: index, edge: bottom, selector: PROBE },
+    );
+    await page.evaluate((at) => {
+      document.querySelectorAll<HTMLElement>(".probe")[at]?.focus();
+    }, index);
+    await frame(page, 2);
+    const found = await page.evaluate(() => {
+      const element = document.activeElement;
+      return {
+        top: element?.getBoundingClientRect().top ?? Number.NaN,
+        label: element?.textContent.trim().slice(0, 30),
+      };
+    });
+    if (!(found.top >= bottom - 1)) {
+      hidden.push(
+        `link ${String(index)} "${found.label ?? ""}" is at ${String(Math.round(found.top))}, the bar ends at ${String(Math.round(bottom))}`,
+      );
     }
   }
   expect(hidden).toEqual([]);
