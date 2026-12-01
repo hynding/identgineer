@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { LAYOUTS } from "./axes";
 import { expect, test } from "./fixtures";
 import { frames, openShell } from "./layout-shell-page";
 import { inspectBar, setLinkCount } from "./top-bar-navigation";
@@ -152,3 +153,31 @@ for (const engine of ENGINES)
       });
     });
   }
+
+// Every layout clears what it pins and nothing else: the bar of the top bar, the strip of actions of
+// the dashboard, and in the layouts that pin no bar, nothing.
+for (const layout of LAYOUTS) {
+  test(`${layout}: the page keeps clear of the bar this layout pins, as it is drawn`, async ({
+    page,
+  }) => {
+    await openShell(page, { width: 1280, height: 700, layout });
+    const { padding, pinned } = await page.locator("#shell").evaluate((host) => {
+      const pinnedHeights = ["header", "actions"].flatMap((name) => {
+        const element = host.shadowRoot?.querySelector<HTMLElement>(`[part="${name}"]`);
+        if (!element) return [];
+        const { position, display } = getComputedStyle(element);
+        return position === "sticky" && display !== "contents"
+          ? [element.getBoundingClientRect().height]
+          : [];
+      });
+      return {
+        padding: Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop),
+        pinned: Math.max(0, ...pinnedHeights),
+      };
+    });
+    if (layout === "top-bar" || layout === "dashboard") {
+      expect(pinned, "the layout pins a bar").toBeGreaterThan(0);
+    }
+    expect(padding).toBeCloseTo(pinned, 0);
+  });
+}
