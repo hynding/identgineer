@@ -7,6 +7,10 @@ import { frames, openShell } from "./layout-shell-page";
  * row whatever font the page has. A font that is a little wider than the one the fixture was drawn
  * with must not tip a navigation that fits into a second line, and room the navigation has must not
  * be spent on more space than it names.
+ *
+ * A label wider than its share would break inside itself (it does, in every wrapping layout), and a
+ * box of two lines sits on a different baseline from one of one; the items keep to one line here,
+ * so that what is compared is the row they are on.
  */
 for (const layout of ["top-bar", "bento", "magazine", "centered"]) {
   test(`${layout}: navigation items that fill the row exactly share it`, async ({ page }) => {
@@ -28,6 +32,7 @@ for (const layout of ["top-bar", "bento", "magazine", "centered"]) {
       for (const item of items) {
         item.style.boxSizing = "border-box";
         item.style.flex = "none";
+        item.style.whiteSpace = "nowrap";
         item.style.inlineSize = `${String(Math.floor((room / items.length) * 100) / 100 - 0.05)}px`;
         item.style.paddingInline = "0";
       }
