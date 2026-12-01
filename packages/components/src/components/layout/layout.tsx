@@ -208,6 +208,11 @@ export class IdgLayout {
     if (this.toggle && this.drawer) reflectControls(this.toggle, [this.drawer]);
   }
 
+  @Watch("embedded")
+  embeddedChanged(): void {
+    this.readPinned();
+  }
+
   @Watch("navigationOpen")
   navigationOpenChanged(open: boolean): void {
     if (open) this.openDrawer();
@@ -280,6 +285,11 @@ export class IdgLayout {
   // makes the bar taller than the one row the token names. The bar and the strip of actions are the
   // two things a layout pins there; a box that is not pinned, or is not drawn as a box, is not one.
   private readPinned(): void {
+    // A shell inside the page is not the page's chrome: what scrolls under it is its own.
+    if (this.embedded) {
+      pinInset(document, this, undefined);
+      return;
+    }
     const pinnedHeights = [this.headerElement, this.actionsElement].flatMap((element) => {
       if (!element) return [];
       const { position, display } = getComputedStyle(element);
