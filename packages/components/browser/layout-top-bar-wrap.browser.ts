@@ -133,10 +133,14 @@ for (const engine of ENGINES) {
   }
 }
 
-// A navigation of any length wraps into balanced rows: whatever the number of links and the width of
-// the bar, no row holds a single link while there are two or more.
+// A navigation of any length wraps into rows, balanced as far as the browser balances text: it does so
+// for six lines at most (`text-wrap: balance` gives up beyond that), so up to six rows no row holds a
+// single link while there are two or more. Beyond six rows the rows are still centred and nothing is cut
+// or hidden, but the last may be short.
+const MAX_BALANCED_ROWS = 6;
+
 for (const ux of UX_MODES) {
-  test(`top-bar in ${ux}: no link is left alone on a row, whatever the number of links and the width`, async ({
+  test(`top-bar in ${ux}: up to ${String(MAX_BALANCED_ROWS)} rows none is a link alone, and more rows are centred and whole, whatever the number of links and the width`, async ({
     page,
   }) => {
     test.setTimeout(90_000);
@@ -145,11 +149,22 @@ for (const ux of UX_MODES) {
       await openShell(page, { width, height: 700, layout: "top-bar", ux });
       for (let count = 8; count <= 24; count += 1) {
         await setLinkCount(page, count);
-        const rows = rowsOf(await inspectBar(page));
-        if (rows.length > 1 && rows.some((row) => row.length === 1)) {
-          problems.push(
-            `${String(count)} links at ${String(width)}px: ${rows.map((row) => String(row.length)).join("+")}`,
-          );
+        const bar = await inspectBar(page);
+        const rows = rowsOf(bar);
+        const where = `${String(count)} links at ${String(width)}px`;
+        const shape = rows.map((row) => String(row.length)).join("+");
+        if (
+          rows.length <= MAX_BALANCED_ROWS &&
+          rows.length > 1 &&
+          rows.some((row) => row.length === 1)
+        ) {
+          problems.push(`${where}: ${shape}`);
+        }
+        for (const cut of bar.cut) problems.push(`${where}: ${cut}`);
+        for (const row of rows) {
+          const { left, right } = marginsOf(bar, row);
+          if (Math.abs(left - right) > 2)
+            problems.push(`${where}: a row is not centred (${shape})`);
         }
       }
     }

@@ -1155,8 +1155,9 @@ it takes the room beside it first (the gaps on each side of it give way down to 
 where its links still do not fit one row they wrap onto more, balanced and centred, as in `bento`,
 `magazine` and `centered`, by the same rule; the bar grows with the rows and stays pinned. (The bar is
 a block of the shell's column and the page's regions a grid under it, because a pinned box stays
-within the area it is placed in.) Lines of text are balanced up to six rows, so a navigation longer
-than that wraps without being balanced. In `side-rail` and `dashboard` the rail is a column of the brand, which takes the height it needs,
+within the area it is placed in.) Lines of text are balanced up to six rows (the browser's limit
+for `text-wrap: balance`), so a navigation of more rows is still centred and has nothing hidden, but its
+last row may be short. In `side-rail` and `dashboard` the rail is a column of the brand, which takes the height it needs,
 and the navigation under it, which scrolls. The menu button does not move when the panel opens: the first row of the header is held at the height it had while the panel is open.
 
 **Missing regions.** A layout that has no hero arranges itself without one: the `immersive` header
