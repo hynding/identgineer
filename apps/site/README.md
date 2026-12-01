@@ -435,6 +435,11 @@ navigation neither scrolls nor leaves a link alone on a row. The components suit
 (`layout-top-bar-wrap`, `layout-top-bar-gaps`, `layout-top-bar-clicks`): with 3, 7 and 20 links in
 every UX mode, direction and engine, no link is cut or under anything, the rows are centred, the bar
 stays pinned and every link takes a click, and the gaps are at their least before a second row begins.
+The page under a wrapped bar is held by `browser/navigation-pinned.browser.ts`: the card of "On this
+page" stays below the bar as drawn while the page scrolls, a section a link opens lands a space under
+the bar, and one the address opens lands as far under a bar of one row before a script has run as
+after. A one-row bar measures within a few pixels of the token, so the card keeps to the token until
+the bar wraps and the page looks the same before and after hydration (`browser/hydration.browser.ts`).
 
 The browser suite also visits every component's page (`browser/reference.browser.ts`): its
 example and snippet are there, it does not scroll sideways at 320 and 1440px and passes axe;

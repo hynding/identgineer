@@ -444,7 +444,7 @@ export class IdgLayout {
   private settleLayout(taken: Viewport | undefined): void {
     // Read before readMode(), which can move focus itself when it reopens the navigation.
     const active = deepActiveElement();
-    this.readSizes();
+    this.readMode();
     if (!taken) return;
     const previous = taken.focused;
     // The frame comes after the change, and a key pressed in between may have moved focus on. That
