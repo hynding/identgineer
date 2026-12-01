@@ -27,7 +27,10 @@ for (const ux of UX_MODES) {
           window.scrollTo(0, 400);
         });
         await frames(page, 3);
-        expect(await partTop(page, "header"), "the header stays at the top").toBeLessThanOrEqual(1);
+        expect(
+          Math.abs(await partTop(page, "header")),
+          "the header stays at the top",
+        ).toBeLessThanOrEqual(1);
       });
 
       test(`at ${String(width)}px a navigation of three links is a row in the bar, with no menu button`, async ({

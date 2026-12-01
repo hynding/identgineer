@@ -116,7 +116,7 @@ for (const engine of ENGINES) {
               window.scrollTo(0, 400);
             });
             await frames(page, 3);
-            if ((await partTop(page, "header")) > 1) {
+            if (Math.abs(await partTop(page, "header")) > 1) {
               problems.push(`${String(width)}px: the header does not stay at the top`);
             }
           }
