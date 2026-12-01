@@ -457,7 +457,7 @@ test.describe("details of the arrangements", () => {
   });
 });
 
-test.describe("a long navigation scrolling along the top bar", () => {
+test.describe("a long navigation in the top bar", () => {
   test("every item Tab reaches lies inside the bar's navigation", async ({ page }) => {
     await openShell(page, { width: DEFAULT_WIDTH, layout: "top-bar" });
     await change(page, "many-items");
@@ -603,7 +603,7 @@ test.describe("an embedded shell keeps the shape of its aside", () => {
   }
 });
 
-test.describe("scrolling a navigation does not scroll the page", () => {
+test.describe("focusing and clicking a navigation item does not scroll the page", () => {
   for (const direction of ["ltr", "rtl"] as const) {
     test(`${direction}: Tab, click and script focus leave the page where it is`, async ({
       page,
@@ -1196,16 +1196,6 @@ test.describe("nothing in the chrome covers or crowds anything else in it", () =
       const navLinks = [...host.querySelectorAll('[slot="navigation"]')];
       const actions = [...host.querySelectorAll('[slot="actions"]')];
       const room = navigation?.getBoundingClientRect();
-      // A navigation that deliberately scrolls along the bar hides some of its items from the pointer.
-      const scrolls = navigation
-        ? navigation.scrollWidth > navigation.clientWidth &&
-          getComputedStyle(navigation).overflowInline !== "visible"
-        : false;
-      const reachable = (link: Element): boolean => {
-        if (!scrolls || !room) return true;
-        const box = link.getBoundingClientRect();
-        return box.left >= room.left - 1 && box.right <= room.right + 1;
-      };
       const targets: [string, Element | null | undefined][] = [
         ["menu button", toggle],
         ["brand", brandLink],
@@ -1213,13 +1203,12 @@ test.describe("nothing in the chrome covers or crowds anything else in it", () =
         ...actions.map((action): [string, Element] => [`action ${action.id}`, action]),
       ];
       for (const [name, element] of targets) {
-        if (element && !reachable(element)) continue;
         if (!element || !shown(element)) continue;
         const box = element.getBoundingClientRect();
         const hit = deepAt(box.left + box.width / 2, box.top + box.height / 2);
         if (!within(hit, element)) found.push(`${name} is covered by ${hit?.tagName ?? "nothing"}`);
       }
-      if (navigation && room && !scrolls) {
+      if (navigation && room) {
         for (const link of navLinks) {
           if (!shown(link)) continue;
           const box = link.getBoundingClientRect();
