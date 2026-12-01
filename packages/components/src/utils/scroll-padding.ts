@@ -40,7 +40,7 @@ let pinnedSheet: CSSStyleSheet | undefined;
 /**
  * Keeps a focused element clear of chrome pinned to the top of the viewport. The browser scrolls a
  * focused element into view without knowing a sticky bar covers the first rows of the page, so the
- * page's own scroller is padded by the layout's `--idg-layout-sticky-inset`, which is `0` for a
+ * page's own scroller is padded by the layout's `--idg-layout-sticky-inset`, which is `0px` for a
  * layout that pins nothing, and the height of the bar while one that wraps is pinned. The rule is adopted as a constructable stylesheet, which `style-src`
  * does not govern, and calls are counted so the sheet stays while any shell is on the page.
  */

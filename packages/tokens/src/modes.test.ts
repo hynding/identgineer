@@ -266,11 +266,18 @@ describe("distinctness", () => {
   it("pins the top of the page only where the layout's bar stays in view", () => {
     const pinned = layouts
       .filter(
-        (layout) => valueOf(resolveMode(shared, layout.tokens), "layout.sticky-inset") !== "0",
+        (layout) => valueOf(resolveMode(shared, layout.tokens), "layout.sticky-inset") !== "0px",
       )
       .map((layout) => layout.id)
       .sort();
     expect(pinned).toEqual(["dashboard", "top-bar"]);
+  });
+
+  it("every layout gives the inset of its pinned chrome as a length, so a calc() on it stays valid when it pins nothing", () => {
+    for (const layout of layouts) {
+      const inset = valueOf(resolveMode(shared, layout.tokens), "layout.sticky-inset");
+      expect(inset, layout.id).toMatch(/^\d+(\.\d+)?(px|rem|em)$/);
+    }
   });
 
   it("no layout sets a column count below one or above twelve", () => {

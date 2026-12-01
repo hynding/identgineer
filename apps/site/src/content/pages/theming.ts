@@ -121,9 +121,9 @@ export const THEMING = page({
       "Some tokens can be a bare zero",
       "A design without borders sets ",
       code("--idg-border-width"),
-      " to 0, and a layout without a pinned bar does the same to ",
+      " to 0. Arithmetic on a bare 0 in a length makes the whole declaration invalid, so use that token as it is, or read it through a property registered as a length. The size of the bar a layout pins, ",
       code("--idg-layout-sticky-inset"),
-      ". Arithmetic on a bare 0 in a length makes the whole declaration invalid, so use those tokens as they are, or read them through a property registered as a length.",
+      ", is a length in every layout, 0px where nothing is pinned, so arithmetic on it is always valid.",
     ),
     h2("A visitor's choice, before the first paint"),
     p(

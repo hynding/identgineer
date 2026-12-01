@@ -1187,7 +1187,7 @@ the page, is stretched.
 **Scroll padding.** `scroll-padding-block-start` is set on the root element from the inset of the
 pinned bar, so it applies at every width and to every scroller that is the page, not only while a
 layout pins its chrome. The inset is the token `--idg-layout-sticky-inset`, the block size of a bar of
-one row, which is `0` in the layouts that pin nothing; while the bar is pinned the layout measures it
+one row, which is `0px` in the layouts that pin nothing, so arithmetic on it holds in every layout; while the bar is pinned the layout measures it
 and publishes its height as `--idg-layout-pinned-inset` on the root element, which is read first, so a
 `top-bar` whose navigation wraps onto more rows (`dashboard`'s strip of actions, if it grows) is
 cleared as tall as it is drawn, and the inset returns to one row when the window widens. The value is

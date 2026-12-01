@@ -221,3 +221,38 @@ for (const [from, to, key] of [
     ).toBeGreaterThanOrEqual(bar.header.bottom - 1);
   });
 }
+
+// The recipe in the README for what sticks under the bar: the token, or the measured bar less a step
+// when it is taller, plus a margin. It has to hold where the token is the size of nothing.
+const RECIPE =
+  "calc(max(var(--idg-layout-sticky-inset), var(--idg-layout-pinned-inset, 0px) - var(--idg-space-xs)) + var(--idg-space-m))";
+
+for (const layout of ["bento", "side-rail", "magazine", "top-bar"]) {
+  test(`${layout}: what follows the recipe for sticking under the bar sticks`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await openShell(page, { width: 1280, height: 700, layout });
+    if (layout === "top-bar") await setLinkCount(page, 20);
+    await page.locator("#shell").evaluate((host, top) => {
+      const column = document.createElement("div");
+      column.style.setProperty("block-size", "3000px");
+      const card = document.createElement("div");
+      card.id = "recipe-card";
+      card.textContent = "Sticky";
+      card.style.setProperty("position", "sticky");
+      card.style.setProperty("inset-block-start", top);
+      column.append(card);
+      host.append(column);
+    }, RECIPE);
+    await frames(page, 2);
+    const resolved = await page.locator("#recipe-card").evaluate((card) => {
+      window.scrollTo(0, card.getBoundingClientRect().top + window.scrollY + 1200);
+      return getComputedStyle(card).top;
+    });
+    await frames(page, 2);
+    expect(resolved, "what the recipe computes to").not.toBe("auto");
+    const top = await page
+      .locator("#recipe-card")
+      .evaluate((card) => card.getBoundingClientRect().top);
+    expect(top, "where it sticks").toBeCloseTo(Number.parseFloat(resolved), 0);
+  });
+}

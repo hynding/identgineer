@@ -37,7 +37,7 @@
         "$value": "15rem"
       },
       "sticky-inset": {
-        "$value": "0"
+        "$value": "0px"
       },
       "shell": {
         "$type": "string",
