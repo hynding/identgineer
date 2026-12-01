@@ -1,3 +1,8 @@
+// The size of the bar a layout pins is the token's, which is a bar of one row. A bar that wraps is
+// taller, and the layout publishes what it measures in the custom property that is read first.
+const PINNED_INSET = "--idg-layout-pinned-inset";
+const INSET = `var(${PINNED_INSET}, var(--idg-layout-sticky-inset))`;
+
 const CHROME = 'idg-layout > :is([slot="brand"], [slot="navigation"], [slot="actions"])';
 
 const TEXT_ENTRY =
@@ -18,20 +23,22 @@ const TEXT_FOCUSED = [
 // element ignores scroll-margin and takes the root padding, so that padding is dropped, and only,
 // while text entry in the bar has focus.
 export const SCROLL_PADDING_RULES = [
-  ":root { scroll-padding-block-start: var(--idg-layout-sticky-inset); }",
-  `${CHROME} { --_idg-chrome-scroll-margin: calc(-1 * var(--idg-layout-sticky-inset)); }`,
+  `:root { scroll-padding-block-start: ${INSET}; }`,
+  `${CHROME} { --_idg-chrome-scroll-margin: calc(-1 * ${INSET}); }`,
   `${CHROME}, ${CHROME} * { scroll-margin-block-start: var(--_idg-chrome-scroll-margin, 0px); }`,
   `:root:has(${TEXT_FOCUSED}) { scroll-padding-block-start: 0; }`,
 ].join("\n");
 
 let holders = 0;
 let sheet: CSSStyleSheet | undefined;
+const pinned = new Map<object, number>();
+let pinnedSheet: CSSStyleSheet | undefined;
 
 /**
  * Keeps a focused element clear of chrome pinned to the top of the viewport. The browser scrolls a
  * focused element into view without knowing a sticky bar covers the first rows of the page, so the
  * page's own scroller is padded by the layout's `--idg-layout-sticky-inset`, which is `0` for a
- * layout that pins nothing. The rule is adopted as a constructable stylesheet, which `style-src`
+ * layout that pins nothing, and the height of the bar while one that wraps is pinned. The rule is adopted as a constructable stylesheet, which `style-src`
  * does not govern, and calls are counted so the sheet stays while any shell is on the page.
  */
 export function reserveScrollPadding(document: Document): void {
@@ -48,4 +55,29 @@ export function releaseScrollPadding(document: Document): void {
   const added = sheet;
   document.adoptedStyleSheets = document.adoptedStyleSheets.filter((other) => other !== added);
   sheet = undefined;
+}
+
+/**
+ * Publishes how tall the bar a shell pins is, or `undefined` once it pins none, so that what the
+ * page keeps clear of the bar is the bar as it is drawn now. With several shells it is the tallest.
+ * It is set as the text of an adopted stylesheet, as the rules above are, so a strict `style-src`
+ * and the prerendered markup are as they were, and the token's size holds until a bar is measured.
+ */
+export function pinInset(document: Document, owner: object, size: number | undefined): void {
+  if (typeof CSSStyleSheet === "undefined") return;
+  if (size === undefined) pinned.delete(owner);
+  else pinned.set(owner, size);
+  if (pinned.size === 0) {
+    if (pinnedSheet === undefined) return;
+    const dropped = pinnedSheet;
+    document.adoptedStyleSheets = document.adoptedStyleSheets.filter((other) => other !== dropped);
+    pinnedSheet = undefined;
+    return;
+  }
+  const tallest = Number(Math.max(...pinned.values()).toFixed(2));
+  if (pinnedSheet === undefined) {
+    pinnedSheet = new CSSStyleSheet();
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, pinnedSheet];
+  }
+  pinnedSheet.replaceSync(`:root { ${PINNED_INSET}: ${String(tallest)}px; }`);
 }

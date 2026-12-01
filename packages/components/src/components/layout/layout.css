@@ -427,7 +427,7 @@
   .drawer {
     /* The slotted items carry a negative scroll margin for the page's sake, so the drawer that
        scrolls them is padded to match and keeps a focused item inside its own top edge. */
-    scroll-padding-block-start: var(--idg-layout-sticky-inset);
+    scroll-padding-block-start: var(--idg-layout-pinned-inset, var(--idg-layout-sticky-inset));
     --_slide: calc(-100% * var(--idg-motion-enabled));
 
     position: fixed;
@@ -1093,7 +1093,7 @@
       scroll-padding-block: calc(var(--_ring-width) + var(--idg-focus-ring-offset));
       /* The items opt out of the page's scroll padding with a negative scroll margin of the same
          size, which this scroller would otherwise take as room above its first item. */
-      scroll-padding-block-start: var(--idg-layout-sticky-inset);
+      scroll-padding-block-start: var(--idg-layout-pinned-inset, var(--idg-layout-sticky-inset));
       font-size: calc(var(--idg-font-size-step-neg1) * var(--idg-ux-type-scale));
     }
 

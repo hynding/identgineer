@@ -12,7 +12,7 @@ import {
 import { reflectControls } from "../../utils/aria-reflection";
 import { deepActiveElement, firstFocusable, isWithin } from "../../utils/focus";
 import { lockScroll, unlockScroll } from "../../utils/scroll-lock";
-import { releaseScrollPadding, reserveScrollPadding } from "../../utils/scroll-padding";
+import { pinInset, releaseScrollPadding, reserveScrollPadding } from "../../utils/scroll-padding";
 import { itemsInSlot, watchItems } from "../../utils/slot-items";
 import {
   navigationModeOf,
@@ -150,6 +150,7 @@ export class IdgLayout {
   private drawer?: HTMLDialogElement;
   private main?: HTMLElement;
   private headerElement?: HTMLElement;
+  private actionsElement?: HTMLElement;
   private heldBar?: CSSStyleSheet;
   private mode: NavigationMode = "inline";
   private scrollLocked = false;
@@ -169,11 +170,12 @@ export class IdgLayout {
       // Nothing was watching while it was detached.
       this.readPresence();
       this.observeSizes();
-      this.readMode();
+      this.readSizes();
     }
   }
 
   disconnectedCallback(): void {
+    pinInset(document, this, undefined);
     releaseScrollPadding(document);
     this.stopWatchingItems?.();
     this.stopWatchingLayout?.();
@@ -197,7 +199,7 @@ export class IdgLayout {
     this.loaded = true;
     this.readPresence();
     this.observeSizes();
-    this.readMode();
+    this.readSizes();
     // The attribute was in the markup, so nothing changed for the watcher to see.
     if (this.navigationOpen) this.openDrawer();
   }
@@ -261,10 +263,31 @@ export class IdgLayout {
   private observeSizes(): void {
     if (typeof ResizeObserver === "undefined") return;
     this.resizeObserver?.disconnect();
-    this.resizeObserver = new ResizeObserver(this.readMode);
+    this.resizeObserver = new ResizeObserver(this.readSizes);
     this.resizeObserver.observe(this.host);
+    if (this.headerElement) this.resizeObserver.observe(this.headerElement);
+    if (this.actionsElement) this.resizeObserver.observe(this.actionsElement);
     if (this.toggle) this.resizeObserver.observe(this.toggle);
     if (this.drawer) this.resizeObserver.observe(this.drawer);
+  }
+
+  private readonly readSizes = (): void => {
+    this.readMode();
+    this.readPinned();
+  };
+
+  // What the layout pins to the top of the window is as tall as it is drawn: a navigation that wraps
+  // makes the bar taller than the one row the token names. The bar and the strip of actions are the
+  // two things a layout pins there; a box that is not pinned, or is not drawn as a box, is not one.
+  private readPinned(): void {
+    const pinnedHeights = [this.headerElement, this.actionsElement].flatMap((element) => {
+      if (!element) return [];
+      const { position, display } = getComputedStyle(element);
+      if (position !== "sticky" || display === "contents") return [];
+      return [element.getBoundingClientRect().height];
+    });
+    const tallest = Math.max(0, ...pinnedHeights);
+    pinInset(document, this, tallest > 0 ? tallest : undefined);
   }
 
   private readonly readMode = (): void => {
@@ -411,7 +434,7 @@ export class IdgLayout {
   private settleLayout(taken: Viewport | undefined): void {
     // Read before readMode(), which can move focus itself when it reopens the navigation.
     const active = deepActiveElement();
-    this.readMode();
+    this.readSizes();
     if (!taken) return;
     const previous = taken.focused;
     // The frame comes after the change, and a key pressed in between may have moved focus on. That
@@ -529,7 +552,12 @@ export class IdgLayout {
               </nav>
             </dialog>
           </div>
-          <div class="actions" part="actions" hidden={!presence.actions}>
+          <div
+            class="actions"
+            part="actions"
+            hidden={!presence.actions}
+            ref={(element) => (this.actionsElement = element)}
+          >
             <slot name="actions" onSlotchange={this.readPresence} />
           </div>
         </header>

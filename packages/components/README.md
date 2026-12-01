@@ -1144,7 +1144,8 @@ shell's own arrangement with the menu button, has the brand as the measure of it
 Changing `data-layout` while the page is open keeps the scroll position and keeps focus on the same
 element; focus that was in a navigation the new layout collapses goes to the menu button. Where a
 layout pins its chrome (`top-bar` at large, `dashboard`), `scroll-padding-block-start` is set on the
-document from `--idg-layout-sticky-inset`, so a focused or targeted element is never left under it.
+document from the height of the pinned bar as it is drawn, so a focused or targeted element is never
+left under it, however many rows the navigation wraps onto (see Scroll padding).
 
 While a panel is open in `top-bar`, `bento` and `split-hero`, the actions move below it, so Tab goes
 from the menu button through the navigation to the actions without jumping back up the page. In
@@ -1183,9 +1184,16 @@ content needs: a rail, a sticky hero, an inspector or a hero that is as tall as 
 being. An aside that is a card stays a card; only the dashboard's inspector, a column the height of
 the page, is stretched.
 
-**Scroll padding.** `scroll-padding-block-start` is set on the root element from
-`--idg-layout-sticky-inset`, so it applies at every width and to every scroller that is the page, not
-only while a layout pins its chrome. The inset is `0` in the layouts that pin nothing. The browser
+**Scroll padding.** `scroll-padding-block-start` is set on the root element from the inset of the
+pinned bar, so it applies at every width and to every scroller that is the page, not only while a
+layout pins its chrome. The inset is the token `--idg-layout-sticky-inset`, the block size of a bar of
+one row, which is `0` in the layouts that pin nothing; while the bar is pinned the layout measures it
+and publishes its height as `--idg-layout-pinned-inset` on the root element, which is read first, so a
+`top-bar` whose navigation wraps onto more rows (`dashboard`'s strip of actions, if it grows) is
+cleared as tall as it is drawn, and the inset returns to one row when the window widens. The value is
+the text of an adopted stylesheet, never an attribute of the markup, so the prerendered page and the
+content security policy are as they were. A page that sizes something to sit under the pinned bar
+reads `var(--idg-layout-pinned-inset, var(--idg-layout-sticky-inset))`. The browser
 would otherwise treat the pinned bar's own controls as too near the top and scroll the page up
 whenever one was focused, so the brand, navigation and actions the page slots in cancel the padding
 for themselves: each sets `--_idg-chrome-scroll-margin` to the negative inset, and their `idg-`

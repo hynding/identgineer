@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SCROLL_PADDING_RULES, reserveScrollPadding, releaseScrollPadding } from "./scroll-padding";
+import {
+  SCROLL_PADDING_RULES,
+  pinInset,
+  releaseScrollPadding,
+  reserveScrollPadding,
+} from "./scroll-padding";
 
 class FakeSheet {
   text = "";
@@ -29,12 +34,12 @@ describe("reserveScrollPadding", () => {
     expect(document.adoptedStyleSheets).toHaveLength(1);
     expect(document.adoptedStyleSheets[0]?.text).toBe(SCROLL_PADDING_RULES);
     expect(SCROLL_PADDING_RULES).toContain(
-      ":root { scroll-padding-block-start: var(--idg-layout-sticky-inset); }",
+      ":root { scroll-padding-block-start: var(--idg-layout-pinned-inset, var(--idg-layout-sticky-inset)); }",
     );
     expect(SCROLL_PADDING_RULES.split("\n")[0]).not.toContain(":has(");
     // The bar's own controls opt out through a property that components carry into their shadow roots.
     expect(SCROLL_PADDING_RULES).toContain(
-      "--_idg-chrome-scroll-margin: calc(-1 * var(--idg-layout-sticky-inset))",
+      "--_idg-chrome-scroll-margin: calc(-1 * var(--idg-layout-pinned-inset, var(--idg-layout-sticky-inset)))",
     );
     expect(SCROLL_PADDING_RULES).toContain(
       "scroll-margin-block-start: var(--_idg-chrome-scroll-margin, 0px)",
@@ -91,5 +96,44 @@ describe("reserveScrollPadding", () => {
     reserveScrollPadding(asDocument(document));
     expect(document.adoptedStyleSheets).toHaveLength(0);
     releaseScrollPadding(asDocument(document));
+  });
+});
+
+describe("pinInset", () => {
+  const publishedBy = (document: ReturnType<typeof fakeDocument>) =>
+    document.adoptedStyleSheets
+      .map((sheet) => sheet.text)
+      .filter((text) => text.includes("pinned"));
+
+  it("publishes the measured size of the pinned bar, and takes it back when nothing is pinned", () => {
+    const document = fakeDocument();
+    const shell = {};
+    pinInset(asDocument(document), shell, 242.125);
+    expect(publishedBy(document)).toEqual([":root { --idg-layout-pinned-inset: 242.13px; }"]);
+    pinInset(asDocument(document), shell, 65);
+    expect(publishedBy(document)).toEqual([":root { --idg-layout-pinned-inset: 65px; }"]);
+    pinInset(asDocument(document), shell, undefined);
+    expect(document.adoptedStyleSheets).toHaveLength(0);
+  });
+
+  it("keeps the tallest of the bars of the shells on the page", () => {
+    const document = fakeDocument();
+    const first = {};
+    const second = {};
+    pinInset(asDocument(document), first, 65);
+    pinInset(asDocument(document), second, 120);
+    expect(publishedBy(document)).toEqual([":root { --idg-layout-pinned-inset: 120px; }"]);
+    pinInset(asDocument(document), second, undefined);
+    expect(publishedBy(document)).toEqual([":root { --idg-layout-pinned-inset: 65px; }"]);
+    pinInset(asDocument(document), first, undefined);
+    expect(document.adoptedStyleSheets).toHaveLength(0);
+  });
+
+  it("does nothing where constructable stylesheets do not exist", () => {
+    vi.unstubAllGlobals();
+    vi.stubGlobal("CSSStyleSheet", undefined);
+    const document = fakeDocument();
+    pinInset(asDocument(document), {}, 65);
+    expect(document.adoptedStyleSheets).toHaveLength(0);
   });
 });
