@@ -3,7 +3,10 @@
 const PINNED_INSET = "--idg-layout-pinned-inset";
 const INSET = `var(${PINNED_INSET}, var(--idg-layout-sticky-inset))`;
 
-const CHROME = 'idg-layout > :is([slot="brand"], [slot="navigation"], [slot="actions"])';
+// An embedded shell's chrome sits inside the page and under the page's bar like any content, so it
+// takes no margin that would cancel the padding.
+const CHROME =
+  'idg-layout:not([embedded]) > :is([slot="brand"], [slot="navigation"], [slot="actions"])';
 
 const TEXT_ENTRY =
   "input:not([type=checkbox], [type=radio], [type=button], [type=submit], [type=reset]), textarea, [contenteditable]:not([contenteditable=false])";

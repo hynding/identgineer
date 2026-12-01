@@ -53,7 +53,7 @@ describe("reserveScrollPadding", () => {
     const rule = SCROLL_PADDING_RULES.split("\n").find((line) => line.includes(":focus"));
     expect(rule).toBeDefined();
     expect(rule).toMatch(/^:root:has\(/);
-    expect(rule).toContain("idg-layout > :is([slot=");
+    expect(rule).toContain("idg-layout:not([embedded]) > :is([slot=");
     expect(rule).toContain("input:not([type=checkbox]");
     expect(rule).toContain("textarea");
     expect(rule).toContain("[contenteditable]:not([contenteditable=false])");

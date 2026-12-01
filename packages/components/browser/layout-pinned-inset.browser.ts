@@ -117,3 +117,80 @@ test("a layout that pins nothing publishes nothing, whatever the bar it had", as
   await frames(page, 4);
   expect(await published(page)).toBe("");
 });
+
+/** Puts a shell inside the page, below enough content that it can be scrolled under the page's bar. */
+async function embedInContent(page: Page): Promise<void> {
+  await page.locator("#shell").evaluate((host) => {
+    for (let index = 0; index < 6; index += 1) {
+      const block = document.createElement("div");
+      block.style.blockSize = "300px";
+      host.append(block);
+    }
+    const shell = document.createElement("idg-layout");
+    shell.setAttribute("embedded", "");
+    shell.setAttribute("data-layout", "centered");
+    const start = document.createElement("a");
+    start.slot = "brand";
+    start.id = "embedded-brand";
+    start.href = "#";
+    start.textContent = "Brand";
+    const link = document.createElement("a");
+    link.slot = "navigation";
+    link.id = "embedded-link";
+    link.href = "#";
+    link.textContent = "Link";
+    const action = document.createElement("button");
+    action.slot = "actions";
+    action.id = "embedded-action";
+    action.textContent = "Action";
+    shell.append(start, link, action);
+    host.append(shell);
+    for (let index = 0; index < 6; index += 1) {
+      const block = document.createElement("div");
+      block.style.blockSize = "300px";
+      host.append(block);
+    }
+  });
+  await expect(page.locator("idg-layout[embedded].hydrated")).toHaveCount(1);
+  await frames(page, 3);
+}
+
+for (const [from, to, key] of [
+  ["embedded-brand", "embedded-link", "Tab"],
+  ["embedded-action", "embedded-link", "Shift+Tab"],
+  ["embedded-link", "embedded-action", "Tab"],
+] as const) {
+  test(`${key} onto ${to} in a shell inside the page does not leave it under the page's wrapped bar`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await openShell(page, { width: 1280, height: 700, layout: "top-bar" });
+    await setLinkCount(page, 20);
+    await embedInContent(page);
+    const bar = await inspectBar(page);
+    // Scrolled so that the element to reach is wholly under the bar, as it is after reading on.
+    await page.evaluate(
+      ([focused, target, bottom]) => {
+        const reach = document.getElementById(target as string);
+        if (!reach) throw new Error("missing");
+        window.scrollBy(0, reach.getBoundingClientRect().bottom - ((bottom as number) - 2));
+        document.getElementById(focused as string)?.focus({ preventScroll: true });
+      },
+      [from, to, bar.header.bottom],
+    );
+    await page.keyboard.press(key);
+    await frames(page, 3);
+    const top = await page.evaluate(
+      (target) => ({
+        top: document.getElementById(target)?.getBoundingClientRect().top ?? Number.NaN,
+        focused: document.activeElement?.id,
+      }),
+      to,
+    );
+    expect(top.focused).toBe(to);
+    expect(
+      top.top,
+      "its top, the bar ending at " + String(bar.header.bottom),
+    ).toBeGreaterThanOrEqual(bar.header.bottom - 1);
+  });
+}
