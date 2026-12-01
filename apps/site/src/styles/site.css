@@ -324,12 +324,12 @@ figcaption {
    publishes the bar as drawn and the page's scroll padding clears it, so a margin of the bar's size
    as well would count it twice; until then there is no padding, and the margin is what keeps a target
    that a link in the address opened out from under the bar. Any published height is taken as the end
-   of the wait, by being too big for the token to survive the sum. */
+   of the wait, by being too big for the token to survive the sum. The token is read through the
+   property registered as a length, as above, since a layout that pins nothing sets it to a unitless
+   0 and arithmetic on that would make the whole margin invalid. */
 :root {
-  --_early-inset: max(
-    0px,
-    calc(var(--idg-layout-sticky-inset) - 1000 * var(--idg-layout-pinned-inset, 0px))
-  );
+  --_sticky-inset: var(--idg-layout-sticky-inset);
+  --_early-inset: max(0px, calc(var(--_sticky-inset) - 1000 * var(--idg-layout-pinned-inset, 0px)));
 }
 
 .feature {
