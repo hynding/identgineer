@@ -937,15 +937,25 @@ test.describe("right to left", () => {
 });
 
 test.describe("pinned chrome and scrolling a focused element into view", () => {
-  const INSET: Record<string, number> = { "top-bar": 4 * REM, dashboard: 3.5 * REM };
+  // The top bar is cleared as tall as it is drawn, which is a bar of one row or taller; the dashboard's
+  // strip of actions is the token's.
+  const INSET: Record<string, number> = { dashboard: 3.5 * REM };
 
   for (const layout of LAYOUTS) {
     test(`${layout} pads the page's scroll by what stays pinned`, async ({ page }) => {
       await openShell(page, { layout });
-      const padding = await page.evaluate(
-        () => getComputedStyle(document.documentElement).scrollPaddingBlockStart,
+      const { padding, bar } = await page.evaluate(() => ({
+        padding: getComputedStyle(document.documentElement).scrollPaddingBlockStart,
+        bar:
+          document
+            .getElementById("shell")
+            ?.shadowRoot?.querySelector('[part="header"]')
+            ?.getBoundingClientRect().height ?? 0,
+      }));
+      expect(Number.parseFloat(padding)).toBeCloseTo(
+        layout === "top-bar" ? bar : (INSET[layout] ?? 0),
+        1,
       );
-      expect(padding).toBe(`${String(INSET[layout] ?? 0)}px`);
     });
   }
 });
