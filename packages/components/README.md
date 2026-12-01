@@ -1194,13 +1194,20 @@ cleared as tall as it is drawn, and the inset returns to one row when the window
 the text of an adopted stylesheet, never an attribute of the markup, so the prerendered page and the
 content security policy are as they were. The root padding already clears the bar, so the
 `scroll-margin` of a target only keeps room of its own. What a page pins under the bar with
-`position: sticky` must look the same before a script has run, when only the token is known, and
-after it, so it takes the larger of the token and the published height less a step of the space
-between things, `max(var(--idg-layout-sticky-inset), var(--idg-layout-pinned-inset, 0px) -
+`position: sticky` can follow the bar only once a script has run: until then only the token is
+known, and a bar that wraps on its own is taller than it, so what is pinned sits partly under the
+bar (the site's card of "On this page", with its navigation in the focus look at 1280px) until the
+layout has measured it. It takes the larger of the token and the published height less a step of
+the space between things, `max(var(--idg-layout-sticky-inset), var(--idg-layout-pinned-inset, 0px) -
 var(--idg-space-xs))`: a bar of one row is measured within a few pixels of the token, so the step
-leaves the offset at the token and nothing moves when the page hydrates, and a bar that wraps is a
-row taller by far more, so the offset follows it. A shell that is embedded in the page publishes
-nothing, as it pins nothing for the page. The browser
+leaves the offset at the token, so a bar of one row looks the same before a script has run and
+after it, and a bar that wraps is a row taller by far more, so the offset follows it. The
+`position: sticky` declaration is valid in every layout, as the token is a length (`0px` where
+nothing is pinned). A page opened at an address that names a section is placed by the browser before
+any bar is measured, under the room the token gives; once the first bar is measured the layout
+scrolls the section back into view (no smooth scroll, the scroll padding respected) if the page is
+still where the address left it, and leaves a visitor who has scrolled since where they are. A shell that is embedded in the page publishes
+nothing, as it pins nothing for the page, takes no part of the root's scroll padding, and its own links and actions are kept clear of the page's bar like any content. The browser
 would otherwise treat the pinned bar's own controls as too near the top and scroll the page up
 whenever one was focused, so the brand, navigation and actions the page slots in cancel the padding
 for themselves: each sets `--_idg-chrome-scroll-margin` to the negative inset, and their `idg-`

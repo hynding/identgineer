@@ -438,8 +438,12 @@ stays pinned and every link takes a click, and the gaps are at their least befor
 The page under a wrapped bar is held by `browser/navigation-pinned.browser.ts`: the card of "On this
 page" stays below the bar as drawn while the page scrolls, a section a link opens lands a space under
 the bar, and one the address opens lands as far under a bar of one row before a script has run as
-after. A one-row bar measures within a few pixels of the token, so the card keeps to the token until
-the bar wraps and the page looks the same before and after hydration (`browser/hydration.browser.ts`).
+after, and the section an address opens under a bar that wraps on its own (the focus look at 1280px)
+is brought from under it once the layout has measured the bar. Until a script has run nothing can
+follow a bar that wraps: the card sits partly under it, and the section the address named under the
+room the token gives. A one-row bar measures within a few pixels of the token, so for it the card
+keeps to the token and the page looks the same before and after hydration
+(`browser/hydration.browser.ts`).
 
 The browser suite also visits every component's page (`browser/reference.browser.ts`): its
 example and snippet are there, it does not scroll sideways at 320 and 1440px and passes axe;
