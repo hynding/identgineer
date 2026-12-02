@@ -135,6 +135,26 @@ idg-toast-region:not(.hydrated) {
       "html",
       `<idg-variation-switcher heading="Appearance" persist></idg-variation-switcher>`,
     ),
+    h2("Build this site against a CMS"),
+    p(
+      "This site's account pages and its dashboard talk to the CMS in the browser, and its reading pages can come from it. ",
+      link(repository("cms/README.md"), "The CMS's README"),
+      " says how to generate and run it. Then build the site with the CMS's address:",
+    ),
+    sample(
+      "sh",
+      `IDG_CMS_URL=http://localhost:1337 pnpm --filter @identgineer/site build`,
+      "In a terminal",
+    ),
+    p(
+      "The CMS must allow the site's origin in ",
+      code("CAMIS_CORS_ORIGIN"),
+      ". For the site to count its own page views, once a visitor agrees, create a property for it in the CMS with the site's origin among its allowed origins, and build with its ingest key in ",
+      code("IDG_TRACKING_KEY"),
+      ". Without ",
+      code("IDG_CMS_URL"),
+      ", the account's pages say the build has no backend.",
+    ),
     h2("Where to next"),
     bullets(
       [
