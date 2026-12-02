@@ -137,4 +137,17 @@ describe("what an account page shows", () => {
       accessOf(input("/account/", { status: "signed-in", reason: "user", signOut: "superseded" })),
     ).toEqual({ kind: "show" });
   });
+
+  it("keeps a visitor who has just registered on the registration page, as that session ends with the page", () => {
+    expect(
+      accessOf(input("/account/register/", { status: "signed-in", registeredHere: true })),
+    ).toEqual({ kind: "registered" });
+    expect(
+      accessOf(input("/account/sign-in/", { status: "signed-in", registeredHere: true })),
+    ).toEqual({ kind: "redirect", to: "/account/" });
+    expect(accessOf(input("/account/register/", { status: "signed-in" }))).toEqual({
+      kind: "redirect",
+      to: "/account/",
+    });
+  });
 });
