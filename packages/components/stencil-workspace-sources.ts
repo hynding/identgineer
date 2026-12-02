@@ -4,6 +4,8 @@ const TRANSPILED_SOURCES = [
   "/packages/variations/src/",
   "/packages/brand/src/",
   "/packages/tokens/src/",
+  "/packages/identity/src/",
+  "/packages/tracking/src/",
 ];
 
 /**
