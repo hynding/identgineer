@@ -69,17 +69,21 @@ test.describe("the account's link in the build with a backend @account-shell", (
   }
 });
 
-/** The shell's two actions, drawn as their icons, each with the name its tooltip shows. */
+/** The shell's two actions, drawn as their icons, each with the tooltip that shows its name. */
 function shellActions(page: Page, signedIn: boolean) {
+  const tooltip = (host: string) => page.locator(host).locator('[part="tooltip"]');
   return [
-    { name: "Appearance", control: page.getByRole("button", { name: "Appearance", exact: true }) },
-    { name: signedIn ? "Account" : "Sign in", control: accountLink(page) },
+    {
+      name: "Appearance",
+      control: page.getByRole("button", { name: "Appearance", exact: true }),
+      tooltip: tooltip('idg-tooltip[slot="actions"]'),
+    },
+    {
+      name: signedIn ? "Account" : "Sign in",
+      control: accountLink(page),
+      tooltip: tooltip("site-account-link idg-tooltip"),
+    },
   ];
-}
-
-/** The tooltip drawn for a control of the shell's actions. */
-function tooltipOf(page: Page, control: Locator): Locator {
-  return page.locator("idg-tooltip").filter({ has: control }).locator('[part="tooltip"]');
 }
 
 /** Moves focus with Tab, as a keyboard does, until it is on `control`. */
@@ -156,8 +160,7 @@ test.describe("the names of the shell's actions @account-shell", () => {
         signedIn ? "Account" : "Sign in",
         signedIn ? "/account/" : "/account/sign-in/",
       );
-      for (const { name, control } of shellActions(page, signedIn)) {
-        const tooltip = tooltipOf(page, control);
+      for (const { name, control, tooltip } of shellActions(page, signedIn)) {
         await expect(control).toHaveAccessibleName(name);
         await expect(control).toHaveAccessibleDescription("");
         await expect(tooltip).toBeHidden();
@@ -183,19 +186,28 @@ test.describe("the names of the shell's actions @account-shell", () => {
     });
   }
 
-  test("follows the account link's name when the visitor signs out", async ({ page, context }) => {
+  test("follows the account link's name from the served page's to the signed-in visitor's", async ({
+    page,
+    context,
+  }) => {
     const backend = await fakeBackend(context);
     backend.addUser();
     await backend.signIn();
     await page.setViewportSize({ width: 1280, height: 900 });
-    await openAccount(page, "/account/");
-    const control = accountLink(page);
-    await expect(control).toHaveAccessibleName("Account", { timeout: 10_000 });
-    await page.getByRole("button", { name: "Sign out", exact: true }).click();
-    await expect(control).toHaveAccessibleName("Sign in", { timeout: 10_000 });
-    await control.hover();
-    await expect(tooltipOf(page, control)).toHaveText("Sign in");
-    await expect(tooltipOf(page, control)).toBeVisible();
+    const [, account] = shellActions(page, true);
+    if (!account) throw new Error("no account link");
+    await page.route(CLIENT_BUILD, (route) =>
+      route.fulfill({ contentType: "text/javascript", body: "" }),
+    );
+    await page.goto("/docs/");
+    await expect(account.tooltip).toHaveText("Sign in");
+    await page.unroute(CLIENT_BUILD);
+    await page.goto("/docs/");
+    await hydrated(page, "site-content-page");
+    await expectAccountLink(page, "Account", "/account/");
+    await expect(account.tooltip).toHaveText("Account");
+    await account.control.hover();
+    await expect(account.tooltip).toBeVisible();
   });
 
   for (const engine of ENGINES) {
@@ -222,7 +234,9 @@ test.describe("the names of the shell's actions @account-shell", () => {
         const problems: string[] = [];
         for (const layout of ["top-bar", "dashboard"]) {
           for (const width of [320, 1280, 1920]) {
-            for (const panel of [false, true]) {
+            // In top-bar the actions stay beside an open panel; dashboard's panel is a modal drawer,
+            // which holds focus and leaves the actions behind it.
+            for (const panel of layout === "top-bar" ? [false, true] : [false]) {
               await page.setViewportSize({ width, height: 900 });
               await page.goto(`/docs/?idg-layout=${layout}`);
               await hydrated(page, "site-content-page");
@@ -230,8 +244,7 @@ test.describe("the names of the shell's actions @account-shell", () => {
               if (engine.strip) await engine.strip(page);
               await settled(page);
               if (panel && !(await openMenu(page))) continue;
-              for (const { name, control } of shellActions(page, false)) {
-                const tooltip = tooltipOf(page, control);
+              for (const { name, control, tooltip } of shellActions(page, false)) {
                 await tabTo(page, control);
                 await expect(tooltip).toBeVisible();
                 await settled(page);
@@ -259,9 +272,13 @@ test.describe("the names of the shell's actions @account-shell", () => {
       await page.goto("/docs/");
       await hydrated(page, "site-content-page");
       await expectAccountLink(page, "Sign in", "/account/sign-in/");
-      for (const { control } of shellActions(page, false)) {
+      for (const { control, tooltip } of shellActions(page, false)) {
         await tabTo(page, control);
-        await expect(tooltipOf(page, control)).toBeVisible();
+        await expect(tooltip).toBeVisible();
+        // Read once it has faded in: halfway, its colours are not yet the ones it is drawn in.
+        await tooltip.evaluate((surface) =>
+          Promise.all(surface.getAnimations().map((animation) => animation.finished)),
+        );
         await expectNoAxeViolations(page);
         await page.keyboard.press("Escape");
       }
