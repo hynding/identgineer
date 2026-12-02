@@ -98,6 +98,41 @@ describe("the document a page is rendered from", () => {
   });
 });
 
+describe("the backend a page is given", () => {
+  it("is in no tag of a build without one", () => {
+    expect(head).not.toContain("idg-backend");
+    expect(head).not.toContain("idg-tracking-key");
+  });
+
+  it("is written as meta tags after the description and before any script reads it", () => {
+    const rendered = renderDocument({
+      metadata: METADATA,
+      component: "site-account-page",
+      assets: ASSETS,
+      meta: [
+        { name: "idg-backend", content: "https://cms.example.com/" },
+        { name: "idg-tracking-key", content: "pk_0123456789abcdef" },
+      ],
+    });
+    expect(rendered).toContain(
+      '<meta name="description" content="How to adopt it."><meta name="idg-backend" content="https://cms.example.com/"><meta name="idg-tracking-key" content="pk_0123456789abcdef">',
+    );
+    expect(rendered.indexOf("idg-tracking-key")).toBeLessThan(rendered.indexOf("site.esm.js"));
+  });
+
+  it("is escaped, so a value can never close the tag", () => {
+    const rendered = renderDocument({
+      metadata: METADATA,
+      component: "site-home",
+      assets: ASSETS,
+      meta: [{ name: "idg-backend", content: '"><script>alert(1)</script>' }],
+    });
+    expect(rendered).toContain(
+      '<meta name="idg-backend" content="&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;">',
+    );
+  });
+});
+
 describe("the page's component", () => {
   it("is the body's one element, without attributes when it needs none", () => {
     expect(html).toContain("<body><site-home></site-home></body>");
