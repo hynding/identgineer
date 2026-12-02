@@ -5,253 +5,415 @@
  * It contains typing information for all components that exist in this project.
  */
 import { HTMLStencilElement, JSXBase } from "@stencil/core/internal";
+import { DashboardSource } from "@identgineer/components";
+import { SiteBackend } from "./account/backend";
+export { DashboardSource } from "@identgineer/components";
+export { SiteBackend } from "./account/backend";
 export namespace Components {
-  /**
-   * A reading page: one content page drawn as semantic HTML, the title and summary in the hero, the
-   * body as an article cut into sections at its level 2 headings, a table of contents built from its
-   * headings and, in the docs, the section's navigation and links to the page before and after.
-   * The page arrives as JSON in an attribute the prerenderer wrote, and is validated again here
-   * before anything is drawn: every piece of it becomes an element or text, never markup.
-   */
-  interface SiteContentPage {
     /**
-     * The labels the CMS gives the navigation's pages, as JSON, from the prerenderer.
-     * @default ""
+     * The account's link in the shell's actions: "Sign in" while nobody is known to be signed in, and
+     * "Account" once someone is. The word it does not say is drawn under it, hidden and of no height,
+     * so the link is as wide as the longer whichever it says: the prerendered page, which cannot know, and the
+     * page once the session is known are laid out alike, and nothing moves when it changes.
      */
-    navigation: string;
+    interface SiteAccountLink {
+    }
     /**
-     * The content page, as JSON.
-     * @default ""
+     * Every page of the account: the shell, a title, and what the visitor may see. The page is one
+     * visitor's, so nothing of it is prerendered but the shell, the title and what the page needs: the
+     * prerendered page waits for the browser to know who is signed in, and says without JavaScript that
+     * it needs it, or in a build without a backend that this build has none. What is shown follows
+     * `accessOf`; the forms and figures are the library's own elements, given the page's one identity
+     * client.
      */
-    page: string;
-  }
-  /**
-   * The home page: what Identgineer is, shown with its own components. Every colour, space, type size
-   * and corner comes from the tokens, so each theme, design, layout and UX mode re-skins it.
-   */
-  interface SiteHome {
+    interface SiteAccountPage {
+        /**
+          * The labels the CMS gives the navigation's pages, as JSON, from the prerenderer.
+          * @default ""
+         */
+        "navigation": string;
+        /**
+          * Which of the account's pages this is, from the prerenderer.
+          * @default ""
+         */
+        "view": string;
+    }
     /**
-     * The labels the CMS gives the navigation's pages, as JSON, from the prerenderer.
-     * @default ""
+     * A reading page: one content page drawn as semantic HTML, the title and summary in the hero, the
+     * body as an article cut into sections at its level 2 headings, a table of contents built from its
+     * headings and, in the docs, the section's navigation and links to the page before and after.
+     * The page arrives as JSON in an attribute the prerenderer wrote, and is validated again here
+     * before anything is drawn: every piece of it becomes an element or text, never markup.
      */
-    navigation: string;
-  }
-  /**
-   * The page a server sends for an address the site does not have. It is served at that address, so
-   * every link on it is root-relative and nothing in the navigation is marked as current.
-   */
-  interface SiteNotFound {
+    interface SiteContentPage {
+        /**
+          * The labels the CMS gives the navigation's pages, as JSON, from the prerenderer.
+          * @default ""
+         */
+        "navigation": string;
+        /**
+          * The content page, as JSON.
+          * @default ""
+         */
+        "page": string;
+    }
     /**
-     * The labels the CMS gives the navigation's pages, as JSON, from the prerenderer.
-     * @default ""
+     * The dashboard of one of the signed-in visitor's properties: a picker of their properties, a range,
+     * the summary's three figures with their trend, and the events a page at a time. The library's
+     * dashboard elements draw it; this asks the source, as the visitor, and hands the answers over.
+     * Each kind of request answers only while it is the latest of its kind, so a slow answer for a
+     * property or range the visitor has moved on from is dropped. The choice is kept in the address.
      */
-    navigation: string;
-  }
-  /**
-   * The variations gallery: every value of the four axes on a tile, drawn from the registries of
-   * `@identgineer/variations`, each tile a link that applies it. The page reads as links without a
-   * script. With one, a tile applies its value in place, as the appearance panel does, and the
-   * current value of each axis is marked.
-   */
-  interface SiteVariations {
+    interface SiteDashboardView {
+        "source"?: DashboardSource;
+    }
     /**
-     * The labels the CMS gives the navigation's pages, as JSON, from the prerenderer.
-     * @default ""
+     * The home page: what Identgineer is, shown with its own components. Every colour, space, type size
+     * and corner comes from the tokens, so each theme, design, layout and UX mode re-skins it.
      */
-    navigation: string;
-  }
+    interface SiteHome {
+        /**
+          * The labels the CMS gives the navigation's pages, as JSON, from the prerenderer.
+          * @default ""
+         */
+        "navigation": string;
+    }
+    /**
+     * The page a server sends for an address the site does not have. It is served at that address, so
+     * every link on it is root-relative and nothing in the navigation is marked as current.
+     */
+    interface SiteNotFound {
+        /**
+          * The labels the CMS gives the navigation's pages, as JSON, from the prerenderer.
+          * @default ""
+         */
+        "navigation": string;
+    }
+    /**
+     * The signed-in visitor's properties, as the dashboard's source lists them (a name and a domain,
+     * never the ingest key), each with a link to its dashboard, and the snippet that adds the tracker to
+     * a site. Every name and domain is text from the backend and is drawn as text, isolated in `<bdi>`.
+     * Creating, renaming and removing a property is the CMS's: the site has no client for it.
+     */
+    interface SitePropertiesView {
+        "backend"?: SiteBackend;
+        "source"?: DashboardSource;
+    }
+    /**
+     * The variations gallery: every value of the four axes on a tile, drawn from the registries of
+     * `@identgineer/variations`, each tile a link that applies it. The page reads as links without a
+     * script. With one, a tile applies its value in place, as the appearance panel does, and the
+     * current value of each axis is marked.
+     */
+    interface SiteVariations {
+        /**
+          * The labels the CMS gives the navigation's pages, as JSON, from the prerenderer.
+          * @default ""
+         */
+        "navigation": string;
+    }
 }
 declare global {
-  /**
-   * A reading page: one content page drawn as semantic HTML, the title and summary in the hero, the
-   * body as an article cut into sections at its level 2 headings, a table of contents built from its
-   * headings and, in the docs, the section's navigation and links to the page before and after.
-   * The page arrives as JSON in an attribute the prerenderer wrote, and is validated again here
-   * before anything is drawn: every piece of it becomes an element or text, never markup.
-   */
-  interface HTMLSiteContentPageElement extends Components.SiteContentPage, HTMLStencilElement {}
-  var HTMLSiteContentPageElement: {
-    prototype: HTMLSiteContentPageElement;
-    new (): HTMLSiteContentPageElement;
-  };
-  /**
-   * The home page: what Identgineer is, shown with its own components. Every colour, space, type size
-   * and corner comes from the tokens, so each theme, design, layout and UX mode re-skins it.
-   */
-  interface HTMLSiteHomeElement extends Components.SiteHome, HTMLStencilElement {}
-  var HTMLSiteHomeElement: {
-    prototype: HTMLSiteHomeElement;
-    new (): HTMLSiteHomeElement;
-  };
-  /**
-   * The page a server sends for an address the site does not have. It is served at that address, so
-   * every link on it is root-relative and nothing in the navigation is marked as current.
-   */
-  interface HTMLSiteNotFoundElement extends Components.SiteNotFound, HTMLStencilElement {}
-  var HTMLSiteNotFoundElement: {
-    prototype: HTMLSiteNotFoundElement;
-    new (): HTMLSiteNotFoundElement;
-  };
-  /**
-   * The variations gallery: every value of the four axes on a tile, drawn from the registries of
-   * `@identgineer/variations`, each tile a link that applies it. The page reads as links without a
-   * script. With one, a tile applies its value in place, as the appearance panel does, and the
-   * current value of each axis is marked.
-   */
-  interface HTMLSiteVariationsElement extends Components.SiteVariations, HTMLStencilElement {}
-  var HTMLSiteVariationsElement: {
-    prototype: HTMLSiteVariationsElement;
-    new (): HTMLSiteVariationsElement;
-  };
-  interface HTMLElementTagNameMap {
-    "site-content-page": HTMLSiteContentPageElement;
-    "site-home": HTMLSiteHomeElement;
-    "site-not-found": HTMLSiteNotFoundElement;
-    "site-variations": HTMLSiteVariationsElement;
-  }
+    /**
+     * The account's link in the shell's actions: "Sign in" while nobody is known to be signed in, and
+     * "Account" once someone is. The word it does not say is drawn under it, hidden and of no height,
+     * so the link is as wide as the longer whichever it says: the prerendered page, which cannot know, and the
+     * page once the session is known are laid out alike, and nothing moves when it changes.
+     */
+    interface HTMLSiteAccountLinkElement extends Components.SiteAccountLink, HTMLStencilElement {
+    }
+    var HTMLSiteAccountLinkElement: {
+        prototype: HTMLSiteAccountLinkElement;
+        new (): HTMLSiteAccountLinkElement;
+    };
+    /**
+     * Every page of the account: the shell, a title, and what the visitor may see. The page is one
+     * visitor's, so nothing of it is prerendered but the shell, the title and what the page needs: the
+     * prerendered page waits for the browser to know who is signed in, and says without JavaScript that
+     * it needs it, or in a build without a backend that this build has none. What is shown follows
+     * `accessOf`; the forms and figures are the library's own elements, given the page's one identity
+     * client.
+     */
+    interface HTMLSiteAccountPageElement extends Components.SiteAccountPage, HTMLStencilElement {
+    }
+    var HTMLSiteAccountPageElement: {
+        prototype: HTMLSiteAccountPageElement;
+        new (): HTMLSiteAccountPageElement;
+    };
+    /**
+     * A reading page: one content page drawn as semantic HTML, the title and summary in the hero, the
+     * body as an article cut into sections at its level 2 headings, a table of contents built from its
+     * headings and, in the docs, the section's navigation and links to the page before and after.
+     * The page arrives as JSON in an attribute the prerenderer wrote, and is validated again here
+     * before anything is drawn: every piece of it becomes an element or text, never markup.
+     */
+    interface HTMLSiteContentPageElement extends Components.SiteContentPage, HTMLStencilElement {
+    }
+    var HTMLSiteContentPageElement: {
+        prototype: HTMLSiteContentPageElement;
+        new (): HTMLSiteContentPageElement;
+    };
+    /**
+     * The dashboard of one of the signed-in visitor's properties: a picker of their properties, a range,
+     * the summary's three figures with their trend, and the events a page at a time. The library's
+     * dashboard elements draw it; this asks the source, as the visitor, and hands the answers over.
+     * Each kind of request answers only while it is the latest of its kind, so a slow answer for a
+     * property or range the visitor has moved on from is dropped. The choice is kept in the address.
+     */
+    interface HTMLSiteDashboardViewElement extends Components.SiteDashboardView, HTMLStencilElement {
+    }
+    var HTMLSiteDashboardViewElement: {
+        prototype: HTMLSiteDashboardViewElement;
+        new (): HTMLSiteDashboardViewElement;
+    };
+    /**
+     * The home page: what Identgineer is, shown with its own components. Every colour, space, type size
+     * and corner comes from the tokens, so each theme, design, layout and UX mode re-skins it.
+     */
+    interface HTMLSiteHomeElement extends Components.SiteHome, HTMLStencilElement {
+    }
+    var HTMLSiteHomeElement: {
+        prototype: HTMLSiteHomeElement;
+        new (): HTMLSiteHomeElement;
+    };
+    /**
+     * The page a server sends for an address the site does not have. It is served at that address, so
+     * every link on it is root-relative and nothing in the navigation is marked as current.
+     */
+    interface HTMLSiteNotFoundElement extends Components.SiteNotFound, HTMLStencilElement {
+    }
+    var HTMLSiteNotFoundElement: {
+        prototype: HTMLSiteNotFoundElement;
+        new (): HTMLSiteNotFoundElement;
+    };
+    /**
+     * The signed-in visitor's properties, as the dashboard's source lists them (a name and a domain,
+     * never the ingest key), each with a link to its dashboard, and the snippet that adds the tracker to
+     * a site. Every name and domain is text from the backend and is drawn as text, isolated in `<bdi>`.
+     * Creating, renaming and removing a property is the CMS's: the site has no client for it.
+     */
+    interface HTMLSitePropertiesViewElement extends Components.SitePropertiesView, HTMLStencilElement {
+    }
+    var HTMLSitePropertiesViewElement: {
+        prototype: HTMLSitePropertiesViewElement;
+        new (): HTMLSitePropertiesViewElement;
+    };
+    /**
+     * The variations gallery: every value of the four axes on a tile, drawn from the registries of
+     * `@identgineer/variations`, each tile a link that applies it. The page reads as links without a
+     * script. With one, a tile applies its value in place, as the appearance panel does, and the
+     * current value of each axis is marked.
+     */
+    interface HTMLSiteVariationsElement extends Components.SiteVariations, HTMLStencilElement {
+    }
+    var HTMLSiteVariationsElement: {
+        prototype: HTMLSiteVariationsElement;
+        new (): HTMLSiteVariationsElement;
+    };
+    interface HTMLElementTagNameMap {
+        "site-account-link": HTMLSiteAccountLinkElement;
+        "site-account-page": HTMLSiteAccountPageElement;
+        "site-content-page": HTMLSiteContentPageElement;
+        "site-dashboard-view": HTMLSiteDashboardViewElement;
+        "site-home": HTMLSiteHomeElement;
+        "site-not-found": HTMLSiteNotFoundElement;
+        "site-properties-view": HTMLSitePropertiesViewElement;
+        "site-variations": HTMLSiteVariationsElement;
+    }
 }
 declare namespace LocalJSX {
-  /**
-   * A reading page: one content page drawn as semantic HTML, the title and summary in the hero, the
-   * body as an article cut into sections at its level 2 headings, a table of contents built from its
-   * headings and, in the docs, the section's navigation and links to the page before and after.
-   * The page arrives as JSON in an attribute the prerenderer wrote, and is validated again here
-   * before anything is drawn: every piece of it becomes an element or text, never markup.
-   */
-  interface SiteContentPage {
     /**
-     * The labels the CMS gives the navigation's pages, as JSON, from the prerenderer.
-     * @default ""
+     * The account's link in the shell's actions: "Sign in" while nobody is known to be signed in, and
+     * "Account" once someone is. The word it does not say is drawn under it, hidden and of no height,
+     * so the link is as wide as the longer whichever it says: the prerendered page, which cannot know, and the
+     * page once the session is known are laid out alike, and nothing moves when it changes.
      */
-    navigation?: string;
+    interface SiteAccountLink {
+    }
     /**
-     * The content page, as JSON.
-     * @default ""
+     * Every page of the account: the shell, a title, and what the visitor may see. The page is one
+     * visitor's, so nothing of it is prerendered but the shell, the title and what the page needs: the
+     * prerendered page waits for the browser to know who is signed in, and says without JavaScript that
+     * it needs it, or in a build without a backend that this build has none. What is shown follows
+     * `accessOf`; the forms and figures are the library's own elements, given the page's one identity
+     * client.
      */
-    page?: string;
-  }
-  /**
-   * The home page: what Identgineer is, shown with its own components. Every colour, space, type size
-   * and corner comes from the tokens, so each theme, design, layout and UX mode re-skins it.
-   */
-  interface SiteHome {
+    interface SiteAccountPage {
+        /**
+          * The labels the CMS gives the navigation's pages, as JSON, from the prerenderer.
+          * @default ""
+         */
+        "navigation"?: string;
+        /**
+          * Which of the account's pages this is, from the prerenderer.
+          * @default ""
+         */
+        "view"?: string;
+    }
     /**
-     * The labels the CMS gives the navigation's pages, as JSON, from the prerenderer.
-     * @default ""
+     * A reading page: one content page drawn as semantic HTML, the title and summary in the hero, the
+     * body as an article cut into sections at its level 2 headings, a table of contents built from its
+     * headings and, in the docs, the section's navigation and links to the page before and after.
+     * The page arrives as JSON in an attribute the prerenderer wrote, and is validated again here
+     * before anything is drawn: every piece of it becomes an element or text, never markup.
      */
-    navigation?: string;
-  }
-  /**
-   * The page a server sends for an address the site does not have. It is served at that address, so
-   * every link on it is root-relative and nothing in the navigation is marked as current.
-   */
-  interface SiteNotFound {
+    interface SiteContentPage {
+        /**
+          * The labels the CMS gives the navigation's pages, as JSON, from the prerenderer.
+          * @default ""
+         */
+        "navigation"?: string;
+        /**
+          * The content page, as JSON.
+          * @default ""
+         */
+        "page"?: string;
+    }
     /**
-     * The labels the CMS gives the navigation's pages, as JSON, from the prerenderer.
-     * @default ""
+     * The dashboard of one of the signed-in visitor's properties: a picker of their properties, a range,
+     * the summary's three figures with their trend, and the events a page at a time. The library's
+     * dashboard elements draw it; this asks the source, as the visitor, and hands the answers over.
+     * Each kind of request answers only while it is the latest of its kind, so a slow answer for a
+     * property or range the visitor has moved on from is dropped. The choice is kept in the address.
      */
-    navigation?: string;
-  }
-  /**
-   * The variations gallery: every value of the four axes on a tile, drawn from the registries of
-   * `@identgineer/variations`, each tile a link that applies it. The page reads as links without a
-   * script. With one, a tile applies its value in place, as the appearance panel does, and the
-   * current value of each axis is marked.
-   */
-  interface SiteVariations {
+    interface SiteDashboardView {
+        "source"?: DashboardSource;
+    }
     /**
-     * The labels the CMS gives the navigation's pages, as JSON, from the prerenderer.
-     * @default ""
+     * The home page: what Identgineer is, shown with its own components. Every colour, space, type size
+     * and corner comes from the tokens, so each theme, design, layout and UX mode re-skins it.
      */
-    navigation?: string;
-  }
+    interface SiteHome {
+        /**
+          * The labels the CMS gives the navigation's pages, as JSON, from the prerenderer.
+          * @default ""
+         */
+        "navigation"?: string;
+    }
+    /**
+     * The page a server sends for an address the site does not have. It is served at that address, so
+     * every link on it is root-relative and nothing in the navigation is marked as current.
+     */
+    interface SiteNotFound {
+        /**
+          * The labels the CMS gives the navigation's pages, as JSON, from the prerenderer.
+          * @default ""
+         */
+        "navigation"?: string;
+    }
+    /**
+     * The signed-in visitor's properties, as the dashboard's source lists them (a name and a domain,
+     * never the ingest key), each with a link to its dashboard, and the snippet that adds the tracker to
+     * a site. Every name and domain is text from the backend and is drawn as text, isolated in `<bdi>`.
+     * Creating, renaming and removing a property is the CMS's: the site has no client for it.
+     */
+    interface SitePropertiesView {
+        "backend"?: SiteBackend;
+        "source"?: DashboardSource;
+    }
+    /**
+     * The variations gallery: every value of the four axes on a tile, drawn from the registries of
+     * `@identgineer/variations`, each tile a link that applies it. The page reads as links without a
+     * script. With one, a tile applies its value in place, as the appearance panel does, and the
+     * current value of each axis is marked.
+     */
+    interface SiteVariations {
+        /**
+          * The labels the CMS gives the navigation's pages, as JSON, from the prerenderer.
+          * @default ""
+         */
+        "navigation"?: string;
+    }
 
-  interface SiteContentPageAttributes {
-    navigation: string;
-    page: string;
-  }
-  interface SiteHomeAttributes {
-    navigation: string;
-  }
-  interface SiteNotFoundAttributes {
-    navigation: string;
-  }
-  interface SiteVariationsAttributes {
-    navigation: string;
-  }
+    interface SiteAccountPageAttributes {
+        "navigation": string;
+        "view": string;
+    }
+    interface SiteContentPageAttributes {
+        "navigation": string;
+        "page": string;
+    }
+    interface SiteHomeAttributes {
+        "navigation": string;
+    }
+    interface SiteNotFoundAttributes {
+        "navigation": string;
+    }
+    interface SiteVariationsAttributes {
+        "navigation": string;
+    }
 
-  interface IntrinsicElements {
-    "site-content-page": Omit<SiteContentPage, keyof SiteContentPageAttributes> & {
-      [K in keyof SiteContentPage & keyof SiteContentPageAttributes]?: SiteContentPage[K];
-    } & {
-      [
-        K in keyof SiteContentPage & keyof SiteContentPageAttributes as `attr:${K}`
-      ]?: SiteContentPageAttributes[K];
-    } & {
-      [
-        K in keyof SiteContentPage & keyof SiteContentPageAttributes as `prop:${K}`
-      ]?: SiteContentPage[K];
-    };
-    "site-home": Omit<SiteHome, keyof SiteHomeAttributes> & {
-      [K in keyof SiteHome & keyof SiteHomeAttributes]?: SiteHome[K];
-    } & {
-      [K in keyof SiteHome & keyof SiteHomeAttributes as `attr:${K}`]?: SiteHomeAttributes[K];
-    } & { [K in keyof SiteHome & keyof SiteHomeAttributes as `prop:${K}`]?: SiteHome[K] };
-    "site-not-found": Omit<SiteNotFound, keyof SiteNotFoundAttributes> & {
-      [K in keyof SiteNotFound & keyof SiteNotFoundAttributes]?: SiteNotFound[K];
-    } & {
-      [
-        K in keyof SiteNotFound & keyof SiteNotFoundAttributes as `attr:${K}`
-      ]?: SiteNotFoundAttributes[K];
-    } & {
-      [K in keyof SiteNotFound & keyof SiteNotFoundAttributes as `prop:${K}`]?: SiteNotFound[K];
-    };
-    "site-variations": Omit<SiteVariations, keyof SiteVariationsAttributes> & {
-      [K in keyof SiteVariations & keyof SiteVariationsAttributes]?: SiteVariations[K];
-    } & {
-      [
-        K in keyof SiteVariations & keyof SiteVariationsAttributes as `attr:${K}`
-      ]?: SiteVariationsAttributes[K];
-    } & {
-      [
-        K in keyof SiteVariations & keyof SiteVariationsAttributes as `prop:${K}`
-      ]?: SiteVariations[K];
-    };
-  }
+    interface IntrinsicElements {
+        "site-account-link": SiteAccountLink;
+        "site-account-page": Omit<SiteAccountPage, keyof SiteAccountPageAttributes> & { [K in keyof SiteAccountPage & keyof SiteAccountPageAttributes]?: SiteAccountPage[K] } & { [K in keyof SiteAccountPage & keyof SiteAccountPageAttributes as `attr:${K}`]?: SiteAccountPageAttributes[K] } & { [K in keyof SiteAccountPage & keyof SiteAccountPageAttributes as `prop:${K}`]?: SiteAccountPage[K] };
+        "site-content-page": Omit<SiteContentPage, keyof SiteContentPageAttributes> & { [K in keyof SiteContentPage & keyof SiteContentPageAttributes]?: SiteContentPage[K] } & { [K in keyof SiteContentPage & keyof SiteContentPageAttributes as `attr:${K}`]?: SiteContentPageAttributes[K] } & { [K in keyof SiteContentPage & keyof SiteContentPageAttributes as `prop:${K}`]?: SiteContentPage[K] };
+        "site-dashboard-view": SiteDashboardView;
+        "site-home": Omit<SiteHome, keyof SiteHomeAttributes> & { [K in keyof SiteHome & keyof SiteHomeAttributes]?: SiteHome[K] } & { [K in keyof SiteHome & keyof SiteHomeAttributes as `attr:${K}`]?: SiteHomeAttributes[K] } & { [K in keyof SiteHome & keyof SiteHomeAttributes as `prop:${K}`]?: SiteHome[K] };
+        "site-not-found": Omit<SiteNotFound, keyof SiteNotFoundAttributes> & { [K in keyof SiteNotFound & keyof SiteNotFoundAttributes]?: SiteNotFound[K] } & { [K in keyof SiteNotFound & keyof SiteNotFoundAttributes as `attr:${K}`]?: SiteNotFoundAttributes[K] } & { [K in keyof SiteNotFound & keyof SiteNotFoundAttributes as `prop:${K}`]?: SiteNotFound[K] };
+        "site-properties-view": SitePropertiesView;
+        "site-variations": Omit<SiteVariations, keyof SiteVariationsAttributes> & { [K in keyof SiteVariations & keyof SiteVariationsAttributes]?: SiteVariations[K] } & { [K in keyof SiteVariations & keyof SiteVariationsAttributes as `attr:${K}`]?: SiteVariationsAttributes[K] } & { [K in keyof SiteVariations & keyof SiteVariationsAttributes as `prop:${K}`]?: SiteVariations[K] };
+    }
 }
 export { LocalJSX as JSX };
 declare module "@stencil/core" {
-  export namespace JSX {
-    interface IntrinsicElements {
-      /**
-       * A reading page: one content page drawn as semantic HTML, the title and summary in the hero, the
-       * body as an article cut into sections at its level 2 headings, a table of contents built from its
-       * headings and, in the docs, the section's navigation and links to the page before and after.
-       * The page arrives as JSON in an attribute the prerenderer wrote, and is validated again here
-       * before anything is drawn: every piece of it becomes an element or text, never markup.
-       */
-      "site-content-page": LocalJSX.IntrinsicElements["site-content-page"] &
-        JSXBase.HTMLAttributes<HTMLSiteContentPageElement>;
-      /**
-       * The home page: what Identgineer is, shown with its own components. Every colour, space, type size
-       * and corner comes from the tokens, so each theme, design, layout and UX mode re-skins it.
-       */
-      "site-home": LocalJSX.IntrinsicElements["site-home"] &
-        JSXBase.HTMLAttributes<HTMLSiteHomeElement>;
-      /**
-       * The page a server sends for an address the site does not have. It is served at that address, so
-       * every link on it is root-relative and nothing in the navigation is marked as current.
-       */
-      "site-not-found": LocalJSX.IntrinsicElements["site-not-found"] &
-        JSXBase.HTMLAttributes<HTMLSiteNotFoundElement>;
-      /**
-       * The variations gallery: every value of the four axes on a tile, drawn from the registries of
-       * `@identgineer/variations`, each tile a link that applies it. The page reads as links without a
-       * script. With one, a tile applies its value in place, as the appearance panel does, and the
-       * current value of each axis is marked.
-       */
-      "site-variations": LocalJSX.IntrinsicElements["site-variations"] &
-        JSXBase.HTMLAttributes<HTMLSiteVariationsElement>;
+    export namespace JSX {
+        interface IntrinsicElements {
+            /**
+             * The account's link in the shell's actions: "Sign in" while nobody is known to be signed in, and
+             * "Account" once someone is. The word it does not say is drawn under it, hidden and of no height,
+             * so the link is as wide as the longer whichever it says: the prerendered page, which cannot know, and the
+             * page once the session is known are laid out alike, and nothing moves when it changes.
+             */
+            "site-account-link": LocalJSX.IntrinsicElements["site-account-link"] & JSXBase.HTMLAttributes<HTMLSiteAccountLinkElement>;
+            /**
+             * Every page of the account: the shell, a title, and what the visitor may see. The page is one
+             * visitor's, so nothing of it is prerendered but the shell, the title and what the page needs: the
+             * prerendered page waits for the browser to know who is signed in, and says without JavaScript that
+             * it needs it, or in a build without a backend that this build has none. What is shown follows
+             * `accessOf`; the forms and figures are the library's own elements, given the page's one identity
+             * client.
+             */
+            "site-account-page": LocalJSX.IntrinsicElements["site-account-page"] & JSXBase.HTMLAttributes<HTMLSiteAccountPageElement>;
+            /**
+             * A reading page: one content page drawn as semantic HTML, the title and summary in the hero, the
+             * body as an article cut into sections at its level 2 headings, a table of contents built from its
+             * headings and, in the docs, the section's navigation and links to the page before and after.
+             * The page arrives as JSON in an attribute the prerenderer wrote, and is validated again here
+             * before anything is drawn: every piece of it becomes an element or text, never markup.
+             */
+            "site-content-page": LocalJSX.IntrinsicElements["site-content-page"] & JSXBase.HTMLAttributes<HTMLSiteContentPageElement>;
+            /**
+             * The dashboard of one of the signed-in visitor's properties: a picker of their properties, a range,
+             * the summary's three figures with their trend, and the events a page at a time. The library's
+             * dashboard elements draw it; this asks the source, as the visitor, and hands the answers over.
+             * Each kind of request answers only while it is the latest of its kind, so a slow answer for a
+             * property or range the visitor has moved on from is dropped. The choice is kept in the address.
+             */
+            "site-dashboard-view": LocalJSX.IntrinsicElements["site-dashboard-view"] & JSXBase.HTMLAttributes<HTMLSiteDashboardViewElement>;
+            /**
+             * The home page: what Identgineer is, shown with its own components. Every colour, space, type size
+             * and corner comes from the tokens, so each theme, design, layout and UX mode re-skins it.
+             */
+            "site-home": LocalJSX.IntrinsicElements["site-home"] & JSXBase.HTMLAttributes<HTMLSiteHomeElement>;
+            /**
+             * The page a server sends for an address the site does not have. It is served at that address, so
+             * every link on it is root-relative and nothing in the navigation is marked as current.
+             */
+            "site-not-found": LocalJSX.IntrinsicElements["site-not-found"] & JSXBase.HTMLAttributes<HTMLSiteNotFoundElement>;
+            /**
+             * The signed-in visitor's properties, as the dashboard's source lists them (a name and a domain,
+             * never the ingest key), each with a link to its dashboard, and the snippet that adds the tracker to
+             * a site. Every name and domain is text from the backend and is drawn as text, isolated in `<bdi>`.
+             * Creating, renaming and removing a property is the CMS's: the site has no client for it.
+             */
+            "site-properties-view": LocalJSX.IntrinsicElements["site-properties-view"] & JSXBase.HTMLAttributes<HTMLSitePropertiesViewElement>;
+            /**
+             * The variations gallery: every value of the four axes on a tile, drawn from the registries of
+             * `@identgineer/variations`, each tile a link that applies it. The page reads as links without a
+             * script. With one, a tile applies its value in place, as the appearance panel does, and the
+             * current value of each axis is marked.
+             */
+            "site-variations": LocalJSX.IntrinsicElements["site-variations"] & JSXBase.HTMLAttributes<HTMLSiteVariationsElement>;
+        }
     }
-  }
 }

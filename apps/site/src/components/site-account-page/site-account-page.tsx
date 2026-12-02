@@ -1,0 +1,393 @@
+import { Build, Component, Listen, Prop, State, h } from "@stencil/core";
+import type { IdentityClient, IdentityState } from "@identgineer/identity";
+import { validatedSource, type DashboardSource } from "@identgineer/components";
+import { createCmsDashboardSource } from "@identgineer/tracking/dashboard";
+import { accessOf, type Access, type AccessInput } from "../../account/access";
+import type { SiteBackend } from "../../account/backend";
+import { pageBackend } from "../../account/page-backend";
+import { takeResetCode, type ResetCode } from "../../account/reset-code";
+import { pageIdentity, restoreSession } from "../../account/session";
+import { accountRoutes, type AccountRoute, type AccountView } from "../../routes";
+import { SiteShell } from "../../shell/site-shell";
+
+type SignOutOutcome = NonNullable<AccessInput["signOut"]>;
+
+/** What each page is for, under its title. */
+const LEDES: Readonly<Record<AccountView, string>> = {
+  "sign-in": "Sign in to see your profile, the sites you track and their dashboard.",
+  register: "An account tracks your own sites with consent-first analytics.",
+  reset: "Forgotten it? Ask for a link to set a new one.",
+  profile: "Your profile, your password and the devices you are signed in on.",
+  properties: "The sites and apps your account tracks.",
+  dashboard: "How one of your sites is visited, over a day, a week or a month.",
+};
+
+/** The signed-in pages, linked from each other. */
+const SIGNED_IN_PAGES = accountRoutes().filter((route) => route.access === "signed-in");
+
+function routeOf(view: string): AccountRoute | undefined {
+  return accountRoutes().find((route) => route.view === view);
+}
+
+/**
+ * Every page of the account: the shell, a title, and what the visitor may see. The page is one
+ * visitor's, so nothing of it is prerendered but the shell, the title and what the page needs: the
+ * prerendered page waits for the browser to know who is signed in, and says without JavaScript that
+ * it needs it, or in a build without a backend that this build has none. What is shown follows
+ * `accessOf`; the forms and figures are the library's own elements, given the page's one identity
+ * client.
+ */
+@Component({ tag: "site-account-page" })
+export class SiteAccountPage {
+  /** The labels the CMS gives the navigation's pages, as JSON, from the prerenderer. */
+  @Prop() readonly navigation: string = "";
+
+  /** Which of the account's pages this is, from the prerenderer. */
+  @Prop() readonly view: string = "";
+
+  @State() private identity: IdentityState = { status: "unknown" };
+  @State() private unreachable = false;
+  @State() private retrying = false;
+  @State() private signOut: SignOutOutcome | undefined;
+  @State() private signingOut = false;
+  @State() private passwordReset = false;
+  @State() private registeredHere = false;
+
+  private backend: SiteBackend | undefined;
+  private client: IdentityClient | undefined;
+  private source: DashboardSource | undefined;
+  private resetCode: ResetCode = { kind: "none" };
+  private redirected = false;
+  private unsubscribe: (() => void) | undefined;
+
+  connectedCallback(): void {
+    this.backend = pageBackend();
+    if (!Build.isBrowser) return;
+    // Before anything else, so the code is in the address for no longer than the page takes to run.
+    if (this.view === "reset") this.resetCode = takeResetCode(location, history);
+    if (this.backend === undefined) return;
+    const client = pageIdentity(this.backend);
+    this.client = client;
+    this.source = validatedSource(
+      createCmsDashboardSource({ baseUrl: this.backend.baseUrl, fetch: client.authorizedFetch }),
+    );
+    this.identity = client.getState();
+    this.unsubscribe = client.subscribe((state) => {
+      // Signed in after the page knew the visitor as signed out: on the registration page, that is
+      // the registration's own session.
+      if (this.view === "register" && this.identity.status === "signed-out") {
+        this.registeredHere = state.status === "signed-in";
+      }
+      this.identity = state;
+    });
+    window.addEventListener("online", this.retry);
+    void this.restore(false);
+  }
+
+  disconnectedCallback(): void {
+    this.unsubscribe?.();
+    this.unsubscribe = undefined;
+    window.removeEventListener("online", this.retry);
+  }
+
+  componentDidRender(): void {
+    const access = this.access();
+    if (access?.kind === "redirect" && !this.redirected) {
+      this.redirected = true;
+      location.replace(access.to);
+    }
+  }
+
+  /** A sign-out made by an element of the page (the profile's "Sign out everywhere"). */
+  @Listen("idgSignedOut")
+  protected signedOutHere(event: CustomEvent<{ readonly outcome: SignOutOutcome }>): void {
+    this.signOut = event.detail.outcome;
+  }
+
+  @Listen("idgPasswordReset")
+  protected resetDone(): void {
+    this.passwordReset = true;
+  }
+
+  private async restore(retry: boolean): Promise<void> {
+    const client = this.client;
+    if (client === undefined) return;
+    this.retrying = retry;
+    const outcome = await restoreSession(client, { retry });
+    this.retrying = false;
+    this.unreachable = outcome === "unreachable";
+  }
+
+  private readonly retry = (): void => {
+    if (this.unreachable && !this.retrying) void this.restore(true);
+  };
+
+  private readonly signOutHere = async (): Promise<void> => {
+    const client = this.client;
+    if (client === undefined || this.signingOut) return;
+    this.signingOut = true;
+    try {
+      this.signOut = (await client.signOut()).outcome;
+    } catch {
+      this.signOut = "server-unreachable";
+    } finally {
+      this.signingOut = false;
+    }
+  };
+
+  private access(): Access | undefined {
+    const route = routeOf(this.view);
+    if (route === undefined) return undefined;
+    const { identity } = this;
+    return accessOf({
+      route,
+      backend: this.backend !== undefined,
+      status: identity.status,
+      unreachable: this.unreachable,
+      search: Build.isBrowser ? location.search : "",
+      ...(identity.status === "signed-out" ? { reason: identity.reason } : {}),
+      ...(this.signOut === undefined ? {} : { signOut: this.signOut }),
+      registeredHere: this.registeredHere,
+    });
+  }
+
+  private renderSignedInNavigation(route: AccountRoute) {
+    if (route.access !== "signed-in" || this.backend === undefined) return null;
+    return (
+      <nav class="account-pages" aria-label="Your account">
+        <ul>
+          {SIGNED_IN_PAGES.map((page) => (
+            <li>
+              <a href={page.path} aria-current={page.path === route.path ? "page" : undefined}>
+                {page.label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    );
+  }
+
+  private renderNoBackend() {
+    return (
+      <idg-alert class="account-notice" variant="info">
+        <span slot="title">This build has no backend</span>
+        The account's pages talk to the CMS a build of this site is given, and this one was built
+        without one, so nothing here can sign in.{" "}
+        <a href="/docs/getting-started/">Getting started</a> says how to run the CMS and build the
+        site against it.
+      </idg-alert>
+    );
+  }
+
+  /** What stands in the page while the browser finds out who is signed in, and without a script. */
+  private renderWaiting(text: string) {
+    return [
+      <p class="account-waiting needs-script" role="status">
+        {text}
+      </p>,
+      <p class="account-script-note script-note">
+        This page needs JavaScript: signing in and reading your account happen in your browser, with
+        the CMS this site is built with. Every other page reads and works without it.
+      </p>,
+    ];
+  }
+
+  private renderUnreachable() {
+    return (
+      <div class="account-notice">
+        <idg-alert variant="warning">
+          <span slot="title">The server could not be reached</span>
+          Whether you are signed in cannot be told until it answers. Check your connection and try
+          again.
+        </idg-alert>
+        <idg-button variant="secondary" loading={this.retrying} onClick={this.retry}>
+          Try again
+        </idg-button>
+      </div>
+    );
+  }
+
+  private renderSignedOutUnreachable() {
+    return (
+      <div class="account-notice">
+        <idg-alert variant="warning">
+          <span slot="title">Signed out here, not on the server</span>
+          You are signed out of this browser, but the server could not be reached, so the session
+          may stay active on it until it expires.
+        </idg-alert>
+        <idg-button href="/account/sign-in/">Sign in again</idg-button>
+      </div>
+    );
+  }
+
+  private renderSignIn(client: IdentityClient) {
+    return (
+      <div class="account-form">
+        <idg-sign-in client={client}>
+          <a slot="reset" href="/account/reset/">
+            Forgot your password?
+          </a>
+          <a slot="register" href="/account/register/">
+            Create an account
+          </a>
+        </idg-sign-in>
+      </div>
+    );
+  }
+
+  private renderRegister(client: IdentityClient) {
+    return (
+      <div class="account-form">
+        <idg-register client={client}>
+          <a slot="sign-in" href="/account/sign-in/">
+            Already have an account? Sign in
+          </a>
+        </idg-register>
+      </div>
+    );
+  }
+
+  /**
+   * A session that came back in the answer's body (a registration's, a password reset's) lives in
+   * this page only, so the visitor is asked to sign in to keep it on every page.
+   */
+  private renderThisPageOnly(title: string) {
+    return (
+      <div class="account-notice">
+        <idg-alert variant="info">
+          <span slot="title">{title}</span>
+          You are signed in on this page only. Sign in to use your account on every page of the
+          site.
+        </idg-alert>
+        <idg-button href="/account/sign-in/">Sign in</idg-button>
+      </div>
+    );
+  }
+
+  private renderReset(client: IdentityClient) {
+    const code = this.resetCode;
+    return (
+      <div class="account-form">
+        {code.kind === "invalid" ? (
+          <idg-alert variant="warning">
+            <span slot="title">This link is not a reset link</span>
+            Ask for a new one below, and open the link in the email it sends.
+          </idg-alert>
+        ) : null}
+        {code.kind === "code" ? (
+          <idg-password-reset client={client} mode="complete" code={code.code}>
+            <a slot="request" href="/account/reset/">
+              Ask for a new link
+            </a>
+          </idg-password-reset>
+        ) : (
+          <idg-password-reset client={client} mode="request">
+            <a slot="sign-in" href="/account/sign-in/">
+              Back to sign in
+            </a>
+          </idg-password-reset>
+        )}
+        {this.passwordReset ? this.renderThisPageOnly("Your password is changed") : null}
+      </div>
+    );
+  }
+
+  private renderProfile(client: IdentityClient) {
+    const { identity } = this;
+    if (identity.status !== "signed-in") return null;
+    return (
+      <div class="account-profile">
+        <section class="account-card" aria-labelledby="signed-in-title">
+          <h2 id="signed-in-title">Signed in</h2>
+          <dl class="account-facts">
+            <div>
+              <dt>Username</dt>
+              <dd>
+                <bdi>{identity.user.username}</bdi>
+              </dd>
+            </div>
+            <div>
+              <dt>Email</dt>
+              <dd>
+                <bdi>{identity.user.email}</bdi>
+              </dd>
+            </div>
+          </dl>
+          <idg-button
+            variant="secondary"
+            loading={this.signingOut}
+            onClick={() => void this.signOutHere()}
+          >
+            <idg-icon slot="start" name="lock" />
+            Sign out
+          </idg-button>
+        </section>
+        <idg-profile client={client} heading-level={2} />
+      </div>
+    );
+  }
+
+  private renderView(route: AccountRoute) {
+    const { client, source, backend } = this;
+    if (client === undefined || source === undefined || backend === undefined) return null;
+    switch (route.view) {
+      case "sign-in":
+        return this.renderSignIn(client);
+      case "register":
+        return this.renderRegister(client);
+      case "reset":
+        return this.renderReset(client);
+      case "profile":
+        return this.renderProfile(client);
+      case "properties":
+        return <site-properties-view source={source} backend={backend} />;
+      case "dashboard":
+        return <site-dashboard-view source={source} />;
+    }
+  }
+
+  private renderBody(route: AccountRoute, access: Access) {
+    switch (access.kind) {
+      case "no-backend":
+        return this.renderNoBackend();
+      case "checking":
+      case "redirect":
+        return this.renderWaiting("Checking whether you are signed in…");
+      case "signing-out":
+        return this.renderWaiting("Signing out…");
+      case "unreachable":
+        return this.renderUnreachable();
+      case "signed-out-unreachable":
+        return this.renderSignedOutUnreachable();
+      case "registered":
+        return this.client === undefined
+          ? null
+          : [this.renderRegister(this.client), this.renderThisPageOnly("Your account is ready")];
+      case "show":
+        // In the prerendered page the show of the password reset still waits for the browser.
+        return this.client === undefined
+          ? this.renderWaiting("Loading the form…")
+          : this.renderView(route);
+    }
+  }
+
+  render() {
+    const route = routeOf(this.view);
+    const access = this.access();
+    if (route === undefined || access === undefined) return null;
+    return (
+      <SiteShell current={route.path} navigation={this.navigation}>
+        <div slot="hero" class="page-hero">
+          <p class="eyebrow">{route.view === "dashboard" ? "Dashboard" : "Account"}</p>
+          <h1 id="page-title">{route.title}</h1>
+          <p class="lede">{LEDES[route.view]}</p>
+        </div>
+        <div class="account">
+          {this.renderSignedInNavigation(route)}
+          {this.renderBody(route, access)}
+        </div>
+      </SiteShell>
+    );
+  }
+}
