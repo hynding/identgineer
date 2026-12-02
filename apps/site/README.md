@@ -431,7 +431,8 @@ tests serve the site with exactly these headers (`scripts/static-server.ts`, als
 `_headers.json` is a build product for the deployment, which turns it into its own header rules; it
 need not be served itself. It is `{ "headers": {…}, "files": {…} }`: `headers` go with every
 response, and `files` names, by its path in `www`, each account page with the headers it adds
-(`Cache-Control: no-store`, `X-Robots-Tag: noindex`).
+(`Cache-Control: no-store`, `X-Robots-Tag: noindex`, and for the password reset, whose address carries
+its code until the page takes it out, `Referrer-Policy: no-referrer`).
 
 ## Tests
 
