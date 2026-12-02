@@ -7,6 +7,7 @@ import { pageTracker } from "../account/site-tracker";
 import { readNavigationLabels } from "../content/navigation";
 import { navigationRoutes, routeOfPath, type RoutePath } from "../routes";
 import { BrandMark } from "./brand-mark";
+import { colophonText } from "./colophon";
 
 const APPEARANCE_DIALOG = "appearance";
 const ANALYTICS_CHOICES = "analytics-choices";
@@ -88,7 +89,8 @@ export const SiteShell: FunctionalComponent<SiteShellProps> = (
   children,
 ) => {
   const labels = readNavigationLabels(navigation);
-  const tracks = pageBackend()?.trackingKey !== undefined;
+  const backend = pageBackend();
+  const tracks = backend?.trackingKey !== undefined;
   return [
     <idg-layout class="site-layout">
       <a slot="brand" class="brand" href="/">
@@ -137,9 +139,7 @@ export const SiteShell: FunctionalComponent<SiteShellProps> = (
           The appearance panel needs JavaScript. So do the account's pages; every other page reads
           and works without it.
         </p>
-        <p class="colophon">
-          Built from its own components and tokens, with no request to any other site. MIT licence.
-        </p>
+        <p class="colophon">{colophonText(backend)}</p>
       </div>
     </idg-layout>,
     Build.isBrowser ? (
