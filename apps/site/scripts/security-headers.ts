@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { cmsBaseUrl } from "../src/account/backend.ts";
 
 /** The file in `www` a deployment reads, to send exactly the headers the pages were built for. */
 export const HEADERS_FILE = "_headers.json";
@@ -58,21 +59,35 @@ export function styleSource(css: string): string {
   return `'sha256-${createHash("sha256").update(css, "utf8").digest("base64")}'`;
 }
 
+/** The policy's source for the backend: its origin exactly, which a CSP source then names alone. */
+function backendSource(origin: string): string {
+  const base = cmsBaseUrl(origin);
+  // The value is not printed: an address refused here may hold a token.
+  if (!base.ok || base.url.origin !== origin) {
+    throw new Error("The backend's address is not the origin of a backend");
+  }
+  return origin;
+}
+
 /**
  * The policy every page is served with. Scripts and stylesheets come from the site's own origin;
  * the only inline content is the components' styles in their declarative shadow roots, each
  * allowed by its hash. Nothing else may load, and Trusted Types are required, with no policy of the
  * page's own allowed, since neither the components nor the bootstrap script write HTML as a string.
+ * A form may be sent to the site itself only. With a backend, the page may connect to its origin,
+ * where the identity client, the dashboard and the tracker send their requests, and nowhere else:
+ * the site's own origin has nothing to answer a script.
  */
-export function contentSecurityPolicy(styles: readonly string[]): string {
+export function contentSecurityPolicy(styles: readonly string[], backendOrigin?: string): string {
   const hashes = [...new Set(styles.map(styleSource))].sort();
   return [
     "default-src 'none'",
     "script-src 'self'",
     ["style-src 'self'", ...hashes].join(" "),
     "img-src 'self'",
+    ...(backendOrigin === undefined ? [] : [`connect-src ${backendSource(backendOrigin)}`]),
     "base-uri 'none'",
-    "form-action 'none'",
+    "form-action 'self'",
     "frame-ancestors 'none'",
     "require-trusted-types-for 'script'",
     "trusted-types 'none'",
@@ -92,5 +107,29 @@ export function securityHeaders(policy: string): Readonly<Record<string, string>
     "Referrer-Policy": "same-origin",
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
+  };
+}
+
+/** What a page drawn for one visitor is served with, beside every response's headers. */
+const PRIVATE_PAGE_HEADERS: Readonly<Record<string, string>> = {
+  "Cache-Control": "no-store",
+  "X-Robots-Tag": "noindex",
+};
+
+/** `_headers.json`: the headers of every response, and those added for each file named. */
+export interface HeadersFile {
+  readonly headers: Readonly<Record<string, string>>;
+  readonly files: Readonly<Record<string, Readonly<Record<string, string>>>>;
+}
+
+/**
+ * The headers file a deployment reads: every response carries `headers`, and the response that
+ * serves one of `files` (by its path in `www`, whatever address asked for it) carries its headers
+ * too. The account's pages are one visitor's, so no cache keeps them and no search engine lists them.
+ */
+export function headersFile(policy: string, privateFiles: readonly string[]): HeadersFile {
+  return {
+    headers: securityHeaders(policy),
+    files: Object.fromEntries(privateFiles.map((file) => [file, PRIVATE_PAGE_HEADERS])),
   };
 }

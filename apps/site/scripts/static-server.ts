@@ -1,7 +1,7 @@
 import { createServer, type Server, type ServerResponse } from "node:http";
 import { readFileSync, statSync } from "node:fs";
-import { extname, join, normalize, posix, sep } from "node:path";
-import { HEADERS_FILE } from "./security-headers.ts";
+import { extname, join, normalize, posix, relative, sep } from "node:path";
+import { HEADERS_FILE, type HeadersFile } from "./security-headers.ts";
 
 const CONTENT_TYPES: Readonly<Record<string, string>> = {
   ".html": "text/html; charset=utf-8",
@@ -41,19 +41,22 @@ function resolveInside(root: string, pathname: string): string | undefined {
 
 /**
  * Serves a built site the way its deployment does: every response, errors included, carries the
- * headers the build wrote to `_headers.json`; a folder is served by its `index.html`, a folder
- * asked for without its slash is redirected to it, and anything else is the 404 page.
+ * headers the build wrote to `_headers.json`, and the response that serves a file it names the
+ * headers it gives that file; a folder is served by its `index.html`, a folder asked for without
+ * its slash is redirected to it, and anything else is the 404 page. Nothing is cached, so a test
+ * always reads the build it was given.
  */
 export function startStaticServer(root: string, port: number, host = "127.0.0.1"): Promise<Server> {
-  const headers = JSON.parse(readFileSync(join(root, HEADERS_FILE), "utf8")) as Record<
-    string,
-    string
-  >;
+  const { headers, files } = JSON.parse(
+    readFileSync(join(root, HEADERS_FILE), "utf8"),
+  ) as HeadersFile;
   const send = (response: ServerResponse, status: number, path: string): void => {
+    const file = relative(root, path).split(sep).join("/");
     response
       .writeHead(status, {
         ...headers,
         "Cache-Control": "no-store",
+        ...files[file],
         "Content-Type": CONTENT_TYPES[extname(path)] ?? "application/octet-stream",
       })
       .end(readFileSync(path));
