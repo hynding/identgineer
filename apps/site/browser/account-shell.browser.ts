@@ -114,6 +114,45 @@ test.describe("the site's own tracker @account-shell", () => {
     expect(backend.ingested).toEqual([]);
   });
 
+  test("puts Analytics choices in the footer where its other content starts, in every layout", async ({
+    page,
+    context,
+  }) => {
+    test.setTimeout(90_000);
+    await fakeBackend(context);
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        "idg.tracking.consent.v1",
+        JSON.stringify({ state: "denied", version: 1, decidedAt: 1 }),
+      );
+    });
+    const problems: string[] = [];
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const layout of LAYOUTS) {
+        await page.goto(`/docs/?idg-layout=${layout}`);
+        await hydrated(page, "site-content-page");
+        const starts = await page.evaluate(() => {
+          const left = (selector: string) => {
+            const element = document.querySelector(selector);
+            return element === null ? undefined : Math.round(element.getBoundingClientRect().left);
+          };
+          return {
+            choices: left('.site-footer idg-icon[name="shield"]'),
+            links: left(".site-footer-pages li:first-child a"),
+            colophon: left(".site-footer .colophon"),
+          };
+        });
+        if (starts.choices === undefined || starts.choices !== starts.links) {
+          problems.push(`${layout} at ${String(width)}px: ${JSON.stringify(starts)}`);
+        } else if (starts.links !== starts.colophon) {
+          problems.push(`${layout} at ${String(width)}px: ${JSON.stringify(starts)}`);
+        }
+      }
+    }
+    expect(problems).toEqual([]);
+  });
+
   test("allows the backend in the policy and nothing else", async ({ request }) => {
     const response = await request.get(`${BACKEND_SITE}/account/`);
     const policy = response.headers()["content-security-policy"] ?? "";
