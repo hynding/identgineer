@@ -279,19 +279,29 @@ describe.skipIf(!built)("the built site", () => {
     expect(filesIn(WWW).filter((file) => !needed.has(file))).toEqual([]);
   });
 
-  it("keeps each account page, and only those, out of search, out of the sitemap and out of every cache", () => {
-    const accountFiles = prerenderedPages(GENERATED)
-      .filter((page) => page.view !== undefined)
-      .map((page) => page.file);
+  it("keeps each account page, and only those, out of search, out of the sitemap and out of every cache, and the reset page's address out of referrers", () => {
+    const accountPages = prerenderedPages(GENERATED).filter((page) => page.view !== undefined);
+    const accountFiles = accountPages.map((page) => page.file);
     expect(accountFiles).toHaveLength(6);
     expect(headersFile.files).toEqual(
       Object.fromEntries(
-        accountFiles.map((file) => [
-          file,
-          { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" },
+        accountPages.map((page) => [
+          page.file,
+          page.view === "reset"
+            ? {
+                "Cache-Control": "no-store",
+                "X-Robots-Tag": "noindex",
+                "Referrer-Policy": "no-referrer",
+              }
+            : { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" },
         ]),
       ),
     );
+    expect(headersFile.files["account/reset/index.html"]).toEqual({
+      "Cache-Control": "no-store",
+      "X-Robots-Tag": "noindex",
+      "Referrer-Policy": "no-referrer",
+    });
     for (const file of accountFiles) {
       const robots = pages
         .get(file)
