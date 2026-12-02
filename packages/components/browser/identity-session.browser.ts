@@ -199,6 +199,62 @@ test.describe("idg-profile", () => {
   });
 });
 
+test.describe("idg-profile with what a backend may send", () => {
+  for (const width of [320, 1280]) {
+    test(`draws each session's device name as text within the profile at ${String(width)}px, however long, whatever it holds`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await openIdentity(page);
+      await withFixture(page, (fixture) => {
+        const at = "2026-01-01T00:00:00.000Z";
+        fixture.api.respondNext("GET", "/api/auth/sessions", {
+          status: 200,
+          body: {
+            data: [
+              { id: "s1", deviceName: "D".repeat(3000), current: true, lastActiveAt: at },
+              {
+                id: "s2",
+                deviceName: "<b>bold</b> \u202Eevil\u202C <img src=x>",
+                current: false,
+                lastActiveAt: at,
+              },
+              { id: "s3", deviceName: "W".repeat(80), current: false, lastActiveAt: at },
+            ],
+          },
+        });
+      });
+      await signInThroughForm(page);
+      const sessions = page.locator("#profile").locator('[part="session"]');
+      await expect(sessions).toHaveCount(3);
+      await expect(sessions.nth(1)).toContainText("<b>bold</b>");
+      await expect(page.locator("#profile").locator("b, img")).toHaveCount(0);
+      const misfits = await page.evaluate(() => {
+        const profile = document.querySelector("#profile");
+        const box = profile?.getBoundingClientRect();
+        const found: string[] = [];
+        if (!profile?.shadowRoot || !box) return ["no profile"];
+        for (const session of profile.shadowRoot.querySelectorAll<HTMLElement>(".session")) {
+          const own = session.getBoundingClientRect();
+          if (own.right > box.right + 1 || session.scrollWidth > session.clientWidth + 1) {
+            found.push(`a session of ${String(Math.round(session.scrollWidth))}px`);
+          }
+          for (const part of session.querySelectorAll<HTMLElement>("*")) {
+            const rect = part.getBoundingClientRect();
+            if (rect.width > 0 && rect.right > box.right + 1)
+              found.push(`${part.className} spills`);
+          }
+        }
+        const sideways =
+          document.documentElement.scrollWidth - document.documentElement.clientWidth;
+        if (sideways > 0) found.push(`the page scrolls ${String(sideways)}px sideways`);
+        return found;
+      });
+      expect(misfits).toEqual([]);
+    });
+  }
+});
+
 test.describe("a sign-out the server could not confirm", () => {
   test("Sign out everywhere says so above the fallback, though the profile is gone", async ({
     page,
