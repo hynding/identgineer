@@ -127,7 +127,7 @@ export class SessionsSection {
     return (
       <li class="session" part="session">
         <span class="session-device">
-          {device}
+          <bdi class="session-device-name">{device}</bdi>
           {session.current ? (
             <idg-badge class="session-current">{labels.thisDevice}</idg-badge>
           ) : null}
