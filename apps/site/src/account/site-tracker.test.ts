@@ -31,10 +31,10 @@ describe("the site's own tracker", () => {
   });
 
   it("records nothing and sends nothing until the visitor agrees, and then the page's path alone", async () => {
-    const collector = createFakeCollector();
-    const localStorage = createMemoryStorage();
     const options = siteTrackerOptions({ ...BACKEND, trackingKey: KEY });
     if (options === undefined) throw new Error("no options");
+    const collector = createFakeCollector({ endpoint: options.endpoint, writeKey: KEY });
+    const localStorage = createMemoryStorage();
     const tracker = createTracker({
       ...options,
       fetch: collector.fetch,
@@ -48,8 +48,8 @@ describe("the site's own tracker", () => {
     await tracker.flush();
     expect(collector.requests).toEqual([]);
     expect(tracker.consent.get().state).toBe("unknown");
+    // The page view of the page the visitor agreed on, recorded by the tracker itself.
     expect(tracker.consent.grant()).toBe(true);
-    tracker.page();
     await tracker.flush();
     expect(collector.violations).toEqual([]);
     const sent = collector.requests.map((request) => ({
