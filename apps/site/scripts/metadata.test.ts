@@ -56,6 +56,14 @@ describe("page metadata", () => {
     }
   });
 
+  it("keeps the reset page's address, which holds a reset code, out of referrers, and no other's", () => {
+    expect(pageMetadata(page("account/reset/index.html"), SITE).referrer).toBe("no-referrer");
+    for (const file of ["index.html", "404.html", "account/index.html", "dashboard/index.html"]) {
+      expect(pageMetadata(page(file), SITE).referrer, file).toBeUndefined();
+    }
+    expect(pageMetadata(docs, SITE).referrer).toBeUndefined();
+  });
+
   it("gives the Open Graph basics, with the URL only where there is a canonical one", () => {
     expect(pageMetadata(docs, SITE).openGraph).toEqual([
       ["og:type", "website"],

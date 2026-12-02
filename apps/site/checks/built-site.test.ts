@@ -302,6 +302,14 @@ describe.skipIf(!built)("the built site", () => {
       "X-Robots-Tag": "noindex",
       "Referrer-Policy": "no-referrer",
     });
+    for (const [file, page] of pages) {
+      const referrer = page.elements
+        .filter(
+          (element) => element.localName === "meta" && element.getAttribute("name") === "referrer",
+        )
+        .map((element) => element.getAttribute("content"));
+      expect(referrer, file).toEqual(file === "account/reset/index.html" ? ["no-referrer"] : []);
+    }
     for (const file of accountFiles) {
       const robots = pages
         .get(file)

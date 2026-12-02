@@ -14,6 +14,7 @@ const METADATA: PageMetadata = {
   description: "How to adopt it.",
   canonicalUrl: "https://identgineer.dev/docs/",
   robots: undefined,
+  referrer: undefined,
   openGraph: [
     ["og:type", "website"],
     ["og:url", "https://identgineer.dev/docs/"],
@@ -84,6 +85,19 @@ describe("the document a page is rendered from", () => {
     });
     expect(notFound).not.toContain('rel="canonical"');
     expect(notFound).toContain('<meta name="robots" content="noindex">');
+  });
+
+  it("sends no referrer from a page whose metadata says so, before it loads anything", () => {
+    expect(html).not.toContain('name="referrer"');
+    const reset = renderDocument({
+      metadata: { ...METADATA, referrer: "no-referrer" },
+      component: "site-account-page",
+      assets: ASSETS,
+    });
+    const meta = '<meta name="referrer" content="no-referrer">';
+    expect(reset).toContain(meta);
+    expect(reset.indexOf(meta)).toBeLessThan(reset.indexOf("<script"));
+    expect(reset.indexOf(meta)).toBeLessThan(reset.indexOf("<link"));
   });
 
   it("escapes text and attribute values", () => {
