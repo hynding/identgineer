@@ -62,7 +62,7 @@ describe("the browser suite's parts", () => {
     expect(PARTS["rest-1"]).toEqual([
       "--grep-invert",
       "@fit-|@examples-|@tables-|@axe-|@account-",
-      "/browser/(hydration|grids|reading|gallery|tables|rules|balance|navigation)",
+      "/browser/(navigation|gallery|tables|rules|balance)",
     ]);
   });
 
