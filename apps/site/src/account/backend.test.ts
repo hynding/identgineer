@@ -17,6 +17,12 @@ describe("the CMS address", () => {
     ["http://localhost:1337", "http://localhost:1337/"],
     ["http://127.0.0.1:8000/", "http://127.0.0.1:8000/"],
     ["http://[::1]:8000", "http://[::1]:8000/"],
+    ["HTTPS://CMS.Example.COM/Api", "https://cms.example.com/Api/"],
+    ["https://bücher.example/", "https://xn--bcher-kva.example/"],
+    ["https://xn--bcher-kva.example:8443/", "https://xn--bcher-kva.example:8443/"],
+    ["https://10.0.0.5/", "https://10.0.0.5/"],
+    ["https://[2001:db8::1]:8443/", "https://[2001:db8::1]:8443/"],
+    ["https://cms/", "https://cms/"],
   ])("%s is read as %s", (given, base) => {
     expect(cmsBaseUrl(given)).toEqual({ ok: true, url: new URL(base) });
   });
@@ -30,6 +36,7 @@ describe("the CMS address", () => {
     ["https://cms.example.com/#x", /query or a fragment/],
     ["https://cms.example.com/?", /query or a fragment/],
     ["not a url", /is not an address/],
+    ["https://cms example.com/", /is not an address/],
   ])("%s is refused", (given, reason) => {
     const result = cmsBaseUrl(given);
     expect(result.ok).toBe(false);
@@ -38,6 +45,50 @@ describe("the CMS address", () => {
 });
 
 const KEY = "pk_0123456789abcdefghijklmnopqrstuvwxyzABCD";
+
+describe("the CMS address's host", () => {
+  // Its origin is a source of the page's policy, which takes a host with a wildcard, a quote, a
+  // semicolon or a comma for something else: only a name of letters, digits and hyphens, an IPv4
+  // address or a bracketed IPv6 address is a host a policy names as it is.
+  it.each([
+    "https://*.example.com/",
+    "https://*/",
+    "https://a;sandbox/",
+    "https://cms.example.com;report-uri/",
+    "https://a%2a.com/",
+    "https://a%3bb.com/",
+    "https://a,b.example.com/",
+    "https://'self'/",
+    'https://"cms".example.com/',
+    "https://cms.example.com./",
+    "http://localhost./",
+    "https://cms..example.com/",
+    "https://-cms.example.com/",
+    "https://cms-.example.com/",
+    "https://cms_api.example.com/",
+    "https://cms!.example.com/",
+    "https://cms$.example.com/",
+    "https://cms&.example.com/",
+    "https://cms(1).example.com/",
+    "https://cms+1.example.com/",
+    "https://cms=1.example.com/",
+    "https://cms~1.example.com/",
+    `https://${"a".repeat(64)}.example.com/`,
+    `https://${Array.from({ length: 64 }, () => "abc").join(".")}/`,
+  ])("%s is refused", (given) => {
+    const result = cmsBaseUrl(given);
+    expect(result.ok).toBe(false);
+    expect(result.ok ? "" : result.reason).toMatch(
+      /^the host is not a name of letters, digits and hyphens, an IPv4 address or a bracketed IPv6 address$/,
+    );
+  });
+
+  it("is refused in a page's head as at build time", () => {
+    for (const address of ["https://*.example.com/", "https://a;sandbox/", "https://a%2a.com/"]) {
+      expect(readSiteBackend(headWith({ [BACKEND_META]: address }))).toBeUndefined();
+    }
+  });
+});
 
 describe("the backend a build is given", () => {
   it("is none, with nothing to say, when IDG_CMS_URL is unset or empty", () => {

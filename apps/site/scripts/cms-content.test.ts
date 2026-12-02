@@ -929,6 +929,9 @@ describe("the site's content", () => {
       "https://user:SECRET@cms.example.com/",
       "https://cms.example.com/?token=SECRET",
       "http://cms.example.com/SECRET",
+      "https://*.example.com/SECRET",
+      "https://a;sandbox/SECRET",
+      "https://a%2a.com/SECRET",
     ])("for an IDG_CMS_URL it does not use, %s", async (url) => {
       const { warnings } = await resolve({}, url);
       expect(warnings).toHaveLength(1);

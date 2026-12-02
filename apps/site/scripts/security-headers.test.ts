@@ -160,6 +160,11 @@ describe("the content security policy of a build with a backend", () => {
     "http://cms.example.com",
     "*",
     "'self'",
+    "https://*.example.com",
+    "https://a;sandbox",
+    "https://a*.com",
+    "https://a,b.example.com",
+    "https://cms.example.com.",
   ])("refuses %s, which is not an origin a backend may have", (origin) => {
     expect(() => contentSecurityPolicy(styles, origin)).toThrow(/not the origin of a backend/);
   });
