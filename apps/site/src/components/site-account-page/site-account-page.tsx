@@ -59,7 +59,6 @@ export class SiteAccountPage {
   @State() private unreachable = false;
   @State() private retrying = false;
   @State() private signOut: SignOutOutcome | undefined;
-  @State() private signingOut = false;
   @State() private passwordReset = false;
   @State() private registeredHere = false;
 
@@ -68,6 +67,12 @@ export class SiteAccountPage {
   private source: DashboardSource | undefined;
   private resetCode: ResetCode = { kind: "none" };
   private redirected = false;
+  /**
+   * Set while a sign-out from this page is under way. The card with the button is gone at once (the
+   * visitor is signed out here before the server answers), so it is drawn nowhere; it keeps clicks
+   * that came before that render from starting a second sign-out.
+   */
+  private signingOut = false;
   private unsubscribe: (() => void) | undefined;
 
   connectedCallback(): void {
@@ -324,11 +329,7 @@ export class SiteAccountPage {
               </dd>
             </div>
           </dl>
-          <idg-button
-            variant="secondary"
-            loading={this.signingOut}
-            onClick={() => void this.signOutHere()}
-          >
+          <idg-button variant="secondary" onClick={() => void this.signOutHere()}>
             <idg-icon slot="start" name="lock" />
             Sign out
           </idg-button>
