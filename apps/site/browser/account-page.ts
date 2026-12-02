@@ -21,6 +21,31 @@ export async function landsOn(page: Page, path: string): Promise<void> {
   await hydrated(page, "site-account-page");
 }
 
+/**
+ * Waits for a state to be drawn whole: nothing still loading behind a skeleton, every element of
+ * the library hydrated, in the page and in their shadow trees, and three frames after, in which
+ * a field names its control and the elements draw what that changed.
+ */
+export async function drawn(page: Page): Promise<void> {
+  await expect(page.locator("idg-skeleton")).toHaveCount(0, { timeout: 10_000 });
+  await page.waitForFunction(() => {
+    const roots: (Document | ShadowRoot)[] = [document];
+    for (const root of roots) {
+      for (const element of root.querySelectorAll("*")) {
+        const library = element.localName.startsWith("idg-");
+        if (library && !element.classList.contains("hydrated")) return false;
+        if (element.shadowRoot) roots.push(element.shadowRoot);
+      }
+    }
+    return true;
+  });
+  await page.evaluate(async () => {
+    for (let frame = 0; frame < 3; frame += 1) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+  });
+}
+
 /** Signs in through the sign-in form, as a visitor would. */
 export async function signInThroughForm(
   page: Page,

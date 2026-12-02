@@ -1,5 +1,6 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import { REGISTRY } from "@identgineer/variations";
+import { drawn } from "./account-page";
 import { BACKEND_SITE, fakeBackend } from "./backend";
 import { expect, test } from "./fixtures";
 import { ENGINES, misfitsOf, settled } from "./misfits";
@@ -144,6 +145,7 @@ for (const engine of ENGINES) {
             );
             await hydrated(page, "site-account-page");
             await expect(page.locator(state.ready).first()).toBeVisible({ timeout: 10_000 });
+            await drawn(page);
             await expect(
               page.locator("idg-consent-banner").getByRole("button", { name: "Decline" }),
             ).toHaveCount(0);

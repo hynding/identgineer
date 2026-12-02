@@ -1,7 +1,7 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import { expectNoAxeViolations } from "./accessibility";
 import { ADA, BACKEND_SITE, fakeBackend } from "./backend";
-import { field, openAccount, signInThroughForm } from "./account-page";
+import { drawn, field, openAccount, signInThroughForm } from "./account-page";
 import { expect, test } from "./fixtures";
 import { LAYOUTS } from "./pages";
 
@@ -159,6 +159,7 @@ STATES.forEach((state, stateIndex) => {
       await openAccount(page, `${state.path}${join}idg-layout=${layout}&idg-scheme=${scheme}`);
       await state.act?.(page);
       await expect(page.locator(state.ready).first()).toBeVisible({ timeout: 10_000 });
+      await drawn(page);
       if (state.banner === true) {
         await expect(
           page.locator("idg-consent-banner").getByRole("button", { name: "Decline" }),
