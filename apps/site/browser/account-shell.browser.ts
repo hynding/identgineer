@@ -3,7 +3,7 @@ import { BACKEND_SITE, fakeBackend } from "./backend";
 import { expectAccountLink, openAccount } from "./account-page";
 import { expect, test } from "./fixtures";
 import { LAYOUTS, hydrated } from "./pages";
-import { TRACKING_KEY } from "./port";
+import { BACKEND_ORIGIN, TRACKING_KEY } from "./port";
 
 // What every page of the build with a backend gains: the account's link in the shell's actions,
 // which moves nothing when the page learns who is signed in, and the consent banner of the site's
@@ -162,12 +162,32 @@ test.describe("the site's own tracker @account-shell", () => {
     );
   });
 
-  test("allows the backend in the policy and nothing else", async ({ request }) => {
-    const response = await request.get(`${BACKEND_SITE}/account/`);
-    const policy = response.headers()["content-security-policy"] ?? "";
-    expect(policy).toContain(`connect-src ${new URL(BACKEND_SITE).protocol}//127.0.0.1:`);
-    expect(policy).toContain("form-action 'self'");
-    expect(response.headers()["cache-control"]).toBe("no-store");
+  test("allows the backend in the policy and nothing else, and keeps the account's pages out of caches, indexes and referrers", async ({
+    request,
+  }) => {
+    const directives = (policy: string) =>
+      new Map(
+        policy.split(";").map((directive) => {
+          const [name = "", ...values] = directive.trim().split(/\s+/);
+          return [name, values.join(" ")];
+        }),
+      );
+    const account = await request.get(`${BACKEND_SITE}/account/`);
+    const policy = directives(account.headers()["content-security-policy"] ?? "");
+    expect(policy.get("connect-src")).toBe(BACKEND_ORIGIN);
+    expect(policy.get("form-action")).toBe("'self'");
+    expect(account.headers()["cache-control"]).toBe("no-store");
+    expect(account.headers()["x-robots-tag"]).toBe("noindex");
+    expect(account.headers()["referrer-policy"]).toBe("same-origin");
+    const reset = await request.get(`${BACKEND_SITE}/account/reset/`);
+    expect(reset.headers()["x-robots-tag"]).toBe("noindex");
+    expect(reset.headers()["referrer-policy"]).toBe("no-referrer");
+    const docs = await request.get(`${BACKEND_SITE}/docs/`);
+    expect(docs.headers()["x-robots-tag"]).toBeUndefined();
+    expect(docs.headers()["referrer-policy"]).toBe("same-origin");
+    expect(directives(docs.headers()["content-security-policy"] ?? "").get("connect-src")).toBe(
+      BACKEND_ORIGIN,
+    );
   });
 });
 

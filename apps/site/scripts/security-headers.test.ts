@@ -183,6 +183,23 @@ describe("the headers file", () => {
     });
   });
 
+  it("sends no referrer from a page whose address carries a secret, as the reset's code", () => {
+    expect(
+      headersFile(
+        "x",
+        ["account/index.html", "account/reset/index.html"],
+        ["account/reset/index.html"],
+      ).files,
+    ).toEqual({
+      "account/index.html": { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" },
+      "account/reset/index.html": {
+        "Cache-Control": "no-store",
+        "X-Robots-Tag": "noindex",
+        "Referrer-Policy": "no-referrer",
+      },
+    });
+  });
+
   it("holds no file's headers when no page is one visitor's", () => {
     expect(headersFile("x", [])).toEqual({ headers: securityHeaders("x"), files: {} });
   });
