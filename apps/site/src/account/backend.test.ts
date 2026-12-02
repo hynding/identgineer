@@ -61,7 +61,7 @@ describe("the CMS address's host", () => {
     "https://'self'/",
     'https://"cms".example.com/',
     "https://cms.example.com./",
-    "http://localhost./",
+    "https://localhost./",
     "https://cms..example.com/",
     "https://-cms.example.com/",
     "https://cms-.example.com/",

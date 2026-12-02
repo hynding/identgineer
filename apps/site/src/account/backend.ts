@@ -22,7 +22,26 @@ const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
 /** The tracker's write key, as `@identgineer/tracking` takes it (the CMS issues `pk_` and 40). */
 const TRACKING_KEY = /^[A-Za-z0-9_-]{16,128}$/;
 
-/** The CMS's address as a base for its API's paths, or why it is not used. */
+/** A label of a host name: letters, digits and hyphens, not at either end, at most 63. */
+const LABEL = /^(?!-)[a-z0-9-]{1,63}(?<!-)$/;
+const IPV4 = /^\d{1,3}(?:\.\d{1,3}){3}$/;
+const IPV6 = /^\[[0-9a-f:.]+\]$/;
+
+/**
+ * Whether a parsed host is one a policy can name as it is: a name of letters, digits and hyphens
+ * (an international name is in its punycode form once parsed), an IPv4 address or a bracketed IPv6
+ * address. The parser takes much else, a `*`, a `;`, a `,` or a quote among it, any of which would
+ * turn the policy's source for the backend into a wildcard, another directive or another source.
+ */
+function plainHost(hostname: string): boolean {
+  if (IPV4.test(hostname) || IPV6.test(hostname)) return true;
+  return hostname.length <= 253 && hostname.split(".").every((label) => LABEL.test(label));
+}
+
+/**
+ * The CMS's address as a base for its API's paths, or why it is not used. The build's settings,
+ * the CMS's content, the policy and the page's own reading of its head all check it here.
+ */
 export function cmsBaseUrl(
   value: string,
 ): { readonly ok: true; readonly url: URL } | { readonly ok: false; readonly reason: string } {
@@ -36,6 +55,13 @@ export function cmsBaseUrl(
   const local = url.protocol === "http:" && LOOPBACK.has(url.hostname);
   if (url.protocol !== "https:" && !local) {
     return { ok: false, reason: "https: is required, or http: on localhost" };
+  }
+  if (!plainHost(url.hostname)) {
+    return {
+      ok: false,
+      reason:
+        "the host is not a name of letters, digits and hyphens, an IPv4 address or a bracketed IPv6 address",
+    };
   }
   if (url.username !== "" || url.password !== "") {
     return { ok: false, reason: "an address with credentials is refused" };
