@@ -96,15 +96,18 @@ export const SiteShell: FunctionalComponent<SiteShellProps> = (
         <span class="brand-name">Identgineer</span>
       </a>
       {PageLinks(current, labels.header, "navigation")}
+      {/* The actions are drawn as their icons, their names out of sight: as words, the two of them
+          take a row of links from a navigation that shares the bar with them, in some layouts at
+          every width. */}
       <idg-button
         slot="actions"
-        class="needs-script"
+        class="needs-script shell-action"
         variant="secondary"
         size="sm"
         onClick={openAppearance}
       >
         <idg-icon slot="start" name="settings" />
-        Appearance
+        <span class="visually-hidden">Appearance</span>
       </idg-button>
       <site-account-link slot="actions" />
       {children}

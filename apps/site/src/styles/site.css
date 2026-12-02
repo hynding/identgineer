@@ -2785,9 +2785,9 @@ figcaption {
    row under the one it says, hidden, of no height and with no text for assistive technology, so the
    link keeps the width of the longer whichever it says and nothing moves once the page knows who is
    signed in. */
-/* The account's link is its icon alone: the label's box, which holds only the name out of sight,
-   takes no room and no gap beside the icon. */
-site-account-link idg-button::part(label) {
+/* The shell's actions are their icons alone: the label's box, which holds only the name out of
+   sight, takes no room and no gap beside the icon. */
+.shell-action::part(label) {
   display: contents;
 }
 
