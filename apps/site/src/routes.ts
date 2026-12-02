@@ -13,7 +13,7 @@ export function componentPath(tag: string): RoutePath {
 
 /** The Stencil component that draws a whole page, shell included. */
 export type PageComponent =
-  "site-home" | "site-variations" | "site-content-page" | "site-not-found";
+  "site-home" | "site-variations" | "site-content-page" | "site-account-page" | "site-not-found";
 
 interface RouteFields {
   readonly path: RoutePath;
@@ -48,7 +48,28 @@ export interface ContentRoute extends RouteFields {
   readonly generated?: true;
 }
 
-export type LiveRoute = LivePage | ContentRoute;
+/** What an account page shows, drawn in the browser by one component. */
+export type AccountView = "sign-in" | "register" | "reset" | "profile" | "properties" | "dashboard";
+
+/**
+ * Whom an account page is for: a signed-out visitor (sign-in and registration, which send a
+ * signed-in one on), a signed-in one (the rest, which send a signed-out one to sign in), or anyone
+ * (the password reset, which a link in an email opens whoever is signed in).
+ */
+export type AccountAccess = "signed-out" | "signed-in" | "anyone";
+
+/**
+ * A page of the account. Its content is one visitor's, so it is drawn in the browser from the
+ * backend: the prerendered page is the shell and says what the page needs.
+ */
+export interface AccountRoute extends RouteFields {
+  readonly status: "live";
+  readonly component: "site-account-page";
+  readonly view: AccountView;
+  readonly access: AccountAccess;
+}
+
+export type LiveRoute = LivePage | ContentRoute | AccountRoute;
 
 /**
  * A page a later task adds. It is listed so the home page can say it is coming, and it is left out
@@ -167,6 +188,72 @@ export const ROUTES: readonly Route[] = [
     content: "security",
   },
   {
+    path: "/account/sign-in/",
+    label: "Sign in",
+    title: "Sign in",
+    description:
+      "Sign in to your Identgineer account to manage your profile, your tracked properties and their dashboard.",
+    status: "live",
+    component: "site-account-page",
+    view: "sign-in",
+    access: "signed-out",
+  },
+  {
+    path: "/account/register/",
+    label: "Create an account",
+    title: "Create an account",
+    description:
+      "Create an Identgineer account to track your own sites with consent-first analytics and read them on the dashboard.",
+    status: "live",
+    component: "site-account-page",
+    view: "register",
+    access: "signed-out",
+  },
+  {
+    path: "/account/reset/",
+    label: "Reset your password",
+    title: "Reset your password",
+    description:
+      "Ask for a link to reset the password of your Identgineer account, or set a new one from the link you were sent.",
+    status: "live",
+    component: "site-account-page",
+    view: "reset",
+    access: "anyone",
+  },
+  {
+    path: "/account/",
+    label: "Account",
+    title: "Your account",
+    description:
+      "Your Identgineer profile, your password, the devices you are signed in on, and signing out.",
+    status: "live",
+    component: "site-account-page",
+    view: "profile",
+    access: "signed-in",
+  },
+  {
+    path: "/account/properties/",
+    label: "Properties",
+    title: "Your properties",
+    description:
+      "The sites and apps your Identgineer account tracks, and the snippet that adds the tracker to a page.",
+    status: "live",
+    component: "site-account-page",
+    view: "properties",
+    access: "signed-in",
+  },
+  {
+    path: "/dashboard/",
+    label: "Dashboard",
+    title: "Dashboard",
+    description:
+      "Visitors, page views and events of one of your tracked properties, over a day, a week or a month.",
+    status: "live",
+    component: "site-account-page",
+    view: "dashboard",
+    access: "signed-in",
+  },
+  {
     path: "/sandbox/",
     label: "Sandbox",
     title: "Sandbox",
@@ -199,6 +286,8 @@ export interface PrerenderedPage {
   readonly component: PageComponent;
   /** The slug of the content page a reading page is drawn from. */
   readonly content?: string;
+  /** What an account page shows. */
+  readonly view?: AccountView;
   readonly title: string;
   readonly description: string;
 }
@@ -212,9 +301,28 @@ function isLive(route: Route): route is LiveRoute {
   return route.status === "live";
 }
 
-/** The live pages of the site's navigation and footer: every top-level one, in table order. */
+function isAccountRoute(route: Route): route is AccountRoute {
+  return route.status === "live" && route.component === "site-account-page";
+}
+
+/** The account's pages, in table order. */
+export function accountRoutes(): readonly AccountRoute[] {
+  return ROUTES.filter(isAccountRoute);
+}
+
+/** Whether a path is one of the account's pages, which are drawn for one visitor. */
+export function isAccountPath(path: string | undefined): boolean {
+  return accountRoutes().some((route) => route.path === path);
+}
+
+/**
+ * The live pages of the site's navigation and footer: every top-level one, in table order, but the
+ * account's, which the shell's actions lead to.
+ */
 export function navigationRoutes(): readonly LiveRoute[] {
-  return ROUTES.filter(isLive).filter((route) => route.parent === undefined);
+  return ROUTES.filter(isLive).filter(
+    (route) => route.parent === undefined && !isAccountRoute(route),
+  );
 }
 
 /**
@@ -302,16 +410,22 @@ export function isOverview(route: Route): boolean {
   return route.path === "/features/";
 }
 
-/** The routes the home page points to: every top-level one but itself, live or coming. */
+/**
+ * The routes the home page points to: every top-level one but itself and the account's, live or
+ * coming.
+ */
 export function linkableRoutes(): readonly Route[] {
-  return ROUTES.filter((route) => route.path !== "/" && route.parent === undefined);
+  return ROUTES.filter(
+    (route) => route.path !== "/" && route.parent === undefined && !isAccountRoute(route),
+  );
 }
 
 export function prerenderedPages(generated: readonly LiveRoute[] = []): readonly PrerenderedPage[] {
   const routes = [...ROUTES.filter(isLive), ...generated].map((route): PrerenderedPage => {
     const { path, component, title, description } = route;
     const page = { file: pageFile(path), path, component, title, description };
-    return route.component === "site-content-page" ? { ...page, content: route.content } : page;
+    if (route.component === "site-content-page") return { ...page, content: route.content };
+    return route.component === "site-account-page" ? { ...page, view: route.view } : page;
   });
   const { file, component, title, description } = NOT_FOUND_PAGE;
   return [...routes, { file, path: undefined, component, title, description }];

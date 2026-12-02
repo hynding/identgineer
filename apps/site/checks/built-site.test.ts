@@ -8,7 +8,7 @@ import { HEADERS_FILE, styleSource } from "../scripts/security-headers";
 import { styleAttributesWrittenIn } from "./markup-style-attributes";
 import { tableCardsCss } from "../src/content/table-cards";
 import { generatedRoutes } from "../src/reference/generated-routes";
-import { livePaths, pageFile, prerenderedPages } from "../src/routes";
+import { isAccountPath, livePaths, pageFile, prerenderedPages } from "../src/routes";
 
 const WWW = fileURLToPath(new URL("../www", import.meta.url));
 
@@ -123,10 +123,14 @@ describe.skipIf(!built)("the built site", () => {
     expect(htmlFiles).toContain("404.html");
   });
 
-  it("lists every live route in its sitemap by its canonical address, and the sitemap in robots.txt", () => {
+  it("lists every live route but the account's in its sitemap by its canonical address, and the sitemap in robots.txt", () => {
     const sitemap = readFileSync(join(WWW, "sitemap.xml"), "utf8");
     const listed = [...sitemap.matchAll(/<loc>([^<]*)<\/loc>/g)].map((match) => match[1]);
-    expect(listed).toEqual([...livePaths(GENERATED)].map((path) => new URL(path, siteOrigin).href));
+    expect(listed).toEqual(
+      [...livePaths(GENERATED)]
+        .filter((path) => !isAccountPath(path))
+        .map((path) => new URL(path, siteOrigin).href),
+    );
     expect(sitemap).not.toContain("404");
     const robots = readFileSync(join(WWW, "robots.txt"), "utf8");
     expect(robots).toContain(`Sitemap: ${siteOrigin}/sitemap.xml\n`);

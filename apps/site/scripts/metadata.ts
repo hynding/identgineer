@@ -44,7 +44,11 @@ export function pageMetadata(page: PrerenderedPage, siteUrl: URL, seo: Seo = {})
     title,
     description,
     canonicalUrl,
-    robots: page.path === undefined || seo.noIndex === true ? "noindex" : undefined,
+    // An account page is one visitor's, and the page not found is no page at all.
+    robots:
+      page.path === undefined || page.view !== undefined || seo.noIndex === true
+        ? "noindex"
+        : undefined,
     openGraph,
     themeColors: defaultThemeColors(),
   };
