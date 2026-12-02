@@ -126,11 +126,11 @@ export const SiteShell: FunctionalComponent<SiteShellProps> = (
           </ul>
         </nav>
         {tracks ? (
-          <p class="needs-script">
-            <idg-button variant="ghost" size="sm" onClick={openAnalyticsChoices}>
-              <idg-icon slot="start" name="shield" />
+          <p class="needs-script footer-choices">
+            <button type="button" class="analytics-choices" onClick={openAnalyticsChoices}>
+              <idg-icon name="shield" />
               Analytics choices
-            </idg-button>
+            </button>
           </p>
         ) : null}
         <p class="script-note">

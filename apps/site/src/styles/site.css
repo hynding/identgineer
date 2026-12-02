@@ -1219,6 +1219,38 @@ figcaption {
   gap: var(--idg-space-xs) var(--idg-space-m);
 }
 
+/* Analytics choices opens a panel, so it is a button, drawn as the footer's links are and starting
+   where they do: a padded button's icon would sit in from the footer's edge. */
+.footer-choices {
+  display: flex;
+  justify-content: flex-start;
+  margin: 0;
+}
+
+.analytics-choices {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--idg-space-2xs);
+  min-block-size: 1.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--idg-color-link);
+  font: inherit;
+  text-align: start;
+  text-decoration: underline;
+  text-decoration-thickness: var(--idg-border-width);
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.analytics-choices:focus-visible {
+  outline: calc(var(--idg-focus-ring-width) * var(--idg-focus-emphasis)) var(--idg-focus-ring-style)
+    var(--idg-color-focus-ring);
+  outline-offset: var(--idg-focus-ring-offset);
+}
+
 .colophon,
 .script-note {
   color: var(--idg-color-text-muted);
