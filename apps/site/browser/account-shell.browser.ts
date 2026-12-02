@@ -153,6 +153,15 @@ test.describe("the site's own tracker @account-shell", () => {
     expect(problems).toEqual([]);
   });
 
+  test("says in the footer that its only other site is its CMS", async ({ page, context }) => {
+    await fakeBackend(context);
+    await page.goto("/docs/");
+    await hydrated(page, "site-content-page");
+    await expect(page.locator(".site-footer .colophon")).toHaveText(
+      "Built from its own components and tokens. The only other site it sends requests to is its CMS, for your account and, once you agree, to count page views. MIT licence.",
+    );
+  });
+
   test("allows the backend in the policy and nothing else", async ({ request }) => {
     const response = await request.get(`${BACKEND_SITE}/account/`);
     const policy = response.headers()["content-security-policy"] ?? "";
@@ -163,6 +172,14 @@ test.describe("the site's own tracker @account-shell", () => {
 });
 
 test.describe("the build without a backend @account-shell", () => {
+  test("says in the footer that it sends no request to any other site", async ({ page }) => {
+    await page.goto("/docs/");
+    await hydrated(page, "site-content-page");
+    await expect(page.locator(".site-footer .colophon")).toHaveText(
+      "Built from its own components and tokens, with no request to any other site. MIT licence.",
+    );
+  });
+
   test("says on every account page that this build has none, links to how to run one, and asks nothing", async ({
     page,
   }) => {
