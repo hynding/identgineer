@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { profileInput, timeZoneOptions } from "./profile-values";
+import { formatTime, profileInput, timeZoneOptions } from "./profile-values";
 
 const VALUES = {
   displayName: "Ada",
@@ -34,5 +34,32 @@ describe("timeZoneOptions", () => {
     expect(zones).toContain("Mars/Olympus_Mons");
     expect([...zones].sort()).toEqual(zones);
     expect(timeZoneOptions(null)).not.toContain("Mars/Olympus_Mons");
+  });
+});
+
+describe("timeZoneOptions, for a saved zone the browser lacks", () => {
+  it.each([`Zone/${"Z".repeat(3000)}`, "<b>x</b>", "Europe/London;x", "a zone with spaces", ""])(
+    "leaves out %s, which is not the name of a zone",
+    (saved) => {
+      expect(timeZoneOptions(saved)).not.toContain(saved);
+    },
+  );
+});
+
+describe("formatTime", () => {
+  it("draws a date and time from the backend in the page's language", () => {
+    expect(formatTime("2026-01-02T03:04:05.000Z", "en-GB")).toMatch(/2026/);
+  });
+
+  it.each([
+    "9".repeat(3000),
+    "1",
+    "2026",
+    "not a date at all",
+    "2026-13-45T00:00:00.000Z",
+    "<b>2026-01-02T03:04:05.000Z</b>",
+    "",
+  ])("draws nothing for %s, which is not a date and time", (value) => {
+    expect(formatTime(value, "en-GB")).toBeUndefined();
   });
 });

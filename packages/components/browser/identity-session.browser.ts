@@ -255,6 +255,110 @@ test.describe("idg-profile with what a backend may send", () => {
   }
 });
 
+test.describe("idg-profile with values a backend sends for its formatted fields", () => {
+  for (const width of [320, 1280]) {
+    test(`draws no time that is not a date, and no time zone that is not one, within the profile at ${String(width)}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await openIdentity(page);
+      await withFixture(page, (fixture) => {
+        fixture.api.respondNext("GET", "/api/auth/sessions", {
+          status: 200,
+          body: {
+            data: [
+              { id: "s1", deviceName: "Here", current: true, lastActiveAt: "9".repeat(3000) },
+              { id: "s2", deviceName: "Words", current: false, lastActiveAt: "not a date at all" },
+              { id: "s3", deviceName: "Number", current: false, lastActiveAt: "1" },
+              {
+                id: "s4",
+                deviceName: "Dated",
+                current: false,
+                lastActiveAt: "2026-01-02T03:04:05.000Z",
+              },
+            ],
+          },
+        });
+        fixture.api.respondNext("GET", "/api/profiles", {
+          status: 200,
+          body: {
+            data: [
+              {
+                id: 1,
+                documentId: "p1",
+                displayName: "Ada",
+                bio: null,
+                locale: "x".repeat(3000),
+                timezone: `Zone/${"Z".repeat(3000)}`,
+                marketingOptIn: false,
+              },
+            ],
+            meta: { pagination: { page: 1, pageSize: 25, pageCount: 1, total: 1 } },
+          },
+        });
+      });
+      await signInThroughForm(page);
+      const profile = page.locator("#profile");
+      const sessions = profile.locator('[part="session"]');
+      await expect(sessions).toHaveCount(4);
+      await expect(sessions.nth(0)).not.toContainText("999");
+      await expect(sessions.nth(1)).not.toContainText("not a date");
+      await expect(sessions.nth(2)).not.toContainText("Last active");
+      await expect(sessions.nth(3)).toContainText("Last active");
+      await expect(sessions.nth(3)).toContainText("2026");
+      await expect(
+        profile.locator('select[name="timezone"] option', { hasText: "ZZZ" }),
+      ).toHaveCount(0);
+      const misfits = await page.evaluate(() => {
+        const host = document.querySelector("#profile");
+        const box = host?.getBoundingClientRect();
+        if (!host?.shadowRoot || !box) return ["no profile"];
+        const found: string[] = [];
+        for (const element of host.shadowRoot.querySelectorAll<HTMLElement>("*")) {
+          const rect = element.getBoundingClientRect();
+          if (rect.width > 0 && rect.right > box.right + 1)
+            found.push(`${element.localName}.${element.className} spills`);
+        }
+        const sideways =
+          document.documentElement.scrollWidth - document.documentElement.clientWidth;
+        if (sideways > 0) found.push(`the page scrolls ${String(sideways)}px sideways`);
+        return found;
+      });
+      expect(misfits).toEqual([]);
+    });
+  }
+
+  for (const [what, lastActiveAt] of [
+    ["null", null],
+    ["a number", 1767225600000],
+    ["an object", { at: "2026-01-01" }],
+  ] as const) {
+    test(`says the sessions are unavailable when a time is ${what}`, async ({ page }) => {
+      await openIdentity(page);
+      await page.evaluate(`window.__lastActiveAt = ${JSON.stringify(lastActiveAt)}`);
+      await withFixture(page, (fixture) => {
+        fixture.api.respondNext("GET", "/api/auth/sessions", {
+          status: 200,
+          body: {
+            data: [
+              {
+                id: "s1",
+                deviceName: "Here",
+                current: true,
+                lastActiveAt: (window as unknown as { __lastActiveAt: unknown }).__lastActiveAt,
+              },
+            ],
+          },
+        });
+      });
+      await signInThroughForm(page);
+      await expect(page.locator("#profile")).toContainText(
+        "The list of sessions is not available.",
+      );
+    });
+  }
+});
+
 test.describe("a sign-out the server could not confirm", () => {
   test("Sign out everywhere says so above the fallback, though the profile is gone", async ({
     page,
