@@ -5,6 +5,9 @@ import { fileURLToPath } from "node:url";
 import { parseHtmlToDocument } from "@stencil/core/mock-doc";
 import { beforeAll, describe, expect, it } from "vitest";
 import { HEADERS_FILE, styleSource } from "../scripts/security-headers";
+import { styleAttributesWrittenIn } from "./markup-style-attributes";
+import { tableCardsCss } from "../src/content/table-cards";
+import { generatedRoutes } from "../src/reference/generated-routes";
 import { livePaths, pageFile, prerenderedPages } from "../src/routes";
 
 const WWW = fileURLToPath(new URL("../www", import.meta.url));
@@ -72,6 +75,9 @@ function servedFile(path: string): string | undefined {
 }
 
 const built = existsSync(join(WWW, HEADERS_FILE));
+
+// The pages made from the components package's documentation, as the build wrote them.
+const GENERATED = built ? generatedRoutes() : [];
 const required = process.env.CI !== undefined && process.env.CI !== "";
 
 describe("the site's build output", () => {
@@ -113,14 +119,14 @@ describe.skipIf(!built)("the built site", () => {
   });
 
   it("has a file for every live route and a 404 page", () => {
-    for (const path of livePaths()) expect(htmlFiles).toContain(pageFile(path));
+    for (const path of livePaths(GENERATED)) expect(htmlFiles).toContain(pageFile(path));
     expect(htmlFiles).toContain("404.html");
   });
 
   it("lists every live route in its sitemap by its canonical address, and the sitemap in robots.txt", () => {
     const sitemap = readFileSync(join(WWW, "sitemap.xml"), "utf8");
     const listed = [...sitemap.matchAll(/<loc>([^<]*)<\/loc>/g)].map((match) => match[1]);
-    expect(listed).toEqual([...livePaths()].map((path) => new URL(path, siteOrigin).href));
+    expect(listed).toEqual([...livePaths(GENERATED)].map((path) => new URL(path, siteOrigin).href));
     expect(sitemap).not.toContain("404");
     const robots = readFileSync(join(WWW, "robots.txt"), "utf8");
     expect(robots).toContain(`Sitemap: ${siteOrigin}/sitemap.xml\n`);
@@ -128,7 +134,7 @@ describe.skipIf(!built)("the built site", () => {
 
   it("has no page that is not in the route table", () => {
     expect(htmlFiles.sort()).toEqual(
-      prerenderedPages()
+      prerenderedPages(GENERATED)
         .map((page) => page.file)
         .sort(),
     );
@@ -177,6 +183,13 @@ describe.skipIf(!built)("the built site", () => {
         .map(({ name }) => `${element.localName}[${name}]`),
     );
     expect(found).toEqual([]);
+  });
+
+  // The elements above are those the parser attaches; the markup is read as written, so that an
+  // attribute inside a declarative shadow root is found too, which the policy would block.
+  it.each(htmlFiles)("%s is written without a style attribute anywhere in its markup", (file) => {
+    const html = readFileSync(join(WWW, file), "utf8");
+    expect(styleAttributesWrittenIn(html)).toEqual([]);
   });
 
   it.each(htmlFiles)("%s holds only inline styles the policy names by hash", (file) => {
@@ -279,6 +292,27 @@ describe.skipIf(!built)("the built site", () => {
     for (const sheet of sheets) {
       const css = readFileSync(join(WWW, sheet), "utf8");
       expect(css, sheet).not.toMatch(/url\(|@import/);
+    }
+  });
+
+  // The rules that draw a table as cards are the same for every page, so they are a stylesheet in
+  // the head, not a style in the body of the pages that have a table.
+  it("holds the table cards' rules in a stylesheet that every page links, and in no style of a body", () => {
+    expect(readFileSync(join(WWW, "assets", "table-cards.css"), "utf8")).toBe(tableCardsCss());
+    for (const [file, page] of pages) {
+      const links = page.elements
+        .filter(
+          (element) => element.localName === "link" && element.getAttribute("rel") === "stylesheet",
+        )
+        .map((element) => element.getAttribute("href"));
+      expect(links, file).toContain("/assets/table-cards.css");
+      const inBody = page.elements.filter(
+        (element) =>
+          element.localName === "style" &&
+          element.closest("head") === null &&
+          element.textContent.includes("table-cols"),
+      );
+      expect(inBody, file).toEqual([]);
     }
   });
 });

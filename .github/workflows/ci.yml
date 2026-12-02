@@ -62,28 +62,59 @@ jobs:
       - run: pnpm --filter @identgineer/components test:browser --shard=${{ matrix.shard }}/2
 
   site-browser:
-    # Short, so the parts' names fit in the checks list: "site (chromium-1)".
+    # Short, so the parts' names fit in the checks list: "site (chromium-home)".
     name: site (${{ matrix.part }})
     runs-on: ubuntu-latest
     # A job of its own, so the components suite's two halves are not slowed. The fit sweep runs in
     # three engines (Chromium, without calc-size() as Safari, and without calc-size() or container
-    # style queries as Firefox), and in each engine in two parts by page: the home and identity
-    # pages, every design with every layout, then the theming guide the same way and every other
-    # page in eight pairs. The last part is every other suite. Playwright's shards split by the
-    # number of tests, not their length, so the parts are chosen by tag (apps/site/browser/parts.ts),
-    # each under ten minutes on two workers after the build. The limit leaves room for a slow runner.
+    # style queries as Firefox), and in each engine in six parts by page: the home page and the identity
+    # page each alone, every design with every layout, then the theming guide the same way and every other
+    # page in eight pairs, then the components index, one component's page, and the variations
+    # gallery, each alone, the last being swept at seven widths. The narrow-window sweep of every
+    # component's example is two parts in each engine, by page, and the sweep of every table of every
+    # component page, in Chromium and without container style queries, two parts each. The axe sweep
+    # of every page in every look is two parts, the layouts suite another, and every other suite two.
+    # Playwright's shards split by the number of tests, not their length, so the parts are chosen
+    # by tag and file (apps/site/browser/parts.ts), each under about six minutes on two workers
+    # after the build. The limit leaves room for a slow runner.
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         part:
-          - chromium-1
+          - chromium-home
+          - chromium-identity
           - chromium-2
-          - no-calc-size-1
+          - chromium-index
+          - chromium-component
+          - chromium-gallery
+          - no-calc-size-home
+          - no-calc-size-identity
           - no-calc-size-2
-          - no-style-queries-1
+          - no-calc-size-index
+          - no-calc-size-component
+          - no-calc-size-gallery
+          - no-style-queries-home
+          - no-style-queries-identity
           - no-style-queries-2
-          - rest
+          - no-style-queries-index
+          - no-style-queries-component
+          - no-style-queries-gallery
+          - examples-chromium-a
+          - examples-chromium-b
+          - examples-no-calc-size-a
+          - examples-no-calc-size-b
+          - examples-no-style-queries-a
+          - examples-no-style-queries-b
+          - tables-chromium-a
+          - tables-chromium-b
+          - tables-no-style-queries-a
+          - tables-no-style-queries-b
+          - axe-a
+          - axe-b
+          - layouts
+          - rest-1
+          - rest-2
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

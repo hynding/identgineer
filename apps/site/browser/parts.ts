@@ -2,32 +2,111 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 /**
- * The parts CI runs the site's browser suite in, each a job of its own of about ten minutes on two
+ * The parts CI runs the site's browser suite in, each a job of its own of a few minutes on two
  * workers. Playwright's shards split by the number of tests, not their length, so the fit sweep's
- * tests carry a tag that names their part (by engine, then by page), and the last part is every
- * test without one.
+ * tests carry a tag that names their part (by engine, then by page), the axe sweep of the looks one
+ * of its own, the layouts suite another, and the last part is every test without a tag.
  *
  * Run one with `node browser/parts.ts <part>`, and check with `node browser/parts.ts --check` that
  * the parts hold every test of the suite exactly once.
  */
 export const ENGINE_KEYS = ["chromium", "no-calc-size", "no-style-queries"] as const;
 
-/** The pages whose fit sweep is a part of its own in each engine: the two longest full sweeps. */
-const FIRST_HALF: ReadonlySet<string> = new Set(["/", "/identity/"]);
+/**
+ * The pages whose fit sweep is a part of its own in each engine, by the part's name: the two longest
+ * of the original sweeps each alone, the components' index and a component's page each alone, and the
+ * gallery, which is swept at seven widths, alone.
+ */
+const OWN_PART: Readonly<Record<string, string>> = {
+  "/": "home",
+  "/identity/": "identity",
+  "/components/": "index",
+  "/components/idg-input/": "component",
+  "/variations/": "gallery",
+};
+const OTHER_PART = "2";
+const PART_NAMES = ["home", "identity", OTHER_PART, "index", "component", "gallery"] as const;
 
 export type EngineKey = (typeof ENGINE_KEYS)[number];
 
 /** The tag of a fit test, which names the part it runs in. */
 export function fitTag(engine: EngineKey, path: string): string {
-  return `@fit-${engine}-${FIRST_HALF.has(path) ? "1" : "2"}`;
+  return `@fit-${engine}-${OWN_PART[path] ?? OTHER_PART}`;
 }
 
-const FIT_TAGS = ENGINE_KEYS.flatMap((engine) => [`@fit-${engine}-1`, `@fit-${engine}-2`]);
+/**
+ * The suite of every layout with every look, which is as long as the rest of the untagged suites
+ * together, so it is a part of its own and the last part is every untagged suite but this one. A
+ * file filter is a regular expression on the path, so the last part names it as a negative.
+ */
+const LAYOUTS_FILE = "layouts.browser";
+
+/** The halves of the component pages the narrow-window sweep of the examples is taken in, one part each. */
+export const EXAMPLE_HALVES = ["a", "b"] as const;
+
+/** The tag of the narrow-window sweep of half of the components' examples in one engine, a part of its own. */
+export function examplesTag(engine: EngineKey, half: (typeof EXAMPLE_HALVES)[number]): string {
+  return `@examples-${engine}-${half}`;
+}
+
+/** The halves of the component pages each table sweep is taken in, one part each. */
+export const TABLE_HALVES = ["a", "b"] as const;
+
+/** The engines the tables are swept in: a table's fit does not depend on calc-size(). */
+export const TABLE_ENGINES = ["chromium", "no-style-queries"] as const;
+
+/** The tag of the sweep of every table of half of the component pages in one engine, a part of its own. */
+export function tablesTag(engine: EngineKey, half: (typeof TABLE_HALVES)[number]): string {
+  return `@tables-${engine}-${half}`;
+}
+
+/** The halves of the pages the axe sweep of every look is taken in, one part each. */
+export const AXE_HALVES = ["a", "b"] as const;
+
+/** The tag of the axe sweep of half of the pages in every look, a part of its own. */
+export function axeTag(half: (typeof AXE_HALVES)[number]): string {
+  return `@axe-${half}`;
+}
+
+/**
+ * The files of the first of the two parts that hold every other suite, by the start of their names:
+ * the hydration, the grids, the reading page, the gallery, the tables, the rules, the balance and the
+ * navigation, which with the rest's other files (the no-script pages, the reference, the examples,
+ * the variations, the security headers) are of about one length.
+ */
+const REST_FIRST = "hydration|grids|reading|gallery|tables|rules|balance|navigation";
+
+/** What the parts of tagged tests leave out of the last ones. */
+const TAGGED = "@fit-|@examples-|@tables-|@axe-";
+
+const FIT_TAGS = ENGINE_KEYS.flatMap((engine) =>
+  PART_NAMES.map((part) => `@fit-${engine}-${part}`),
+);
 
 /** Each part by its short name, as Playwright's filter arguments. */
 export const PARTS: Readonly<Record<string, readonly string[]>> = {
   ...Object.fromEntries(FIT_TAGS.map((tag) => [tag.slice("@fit-".length), ["--grep", tag]])),
-  rest: ["--grep-invert", "@fit-"],
+  ...Object.fromEntries(
+    ENGINE_KEYS.flatMap((engine) =>
+      EXAMPLE_HALVES.map((half) => [
+        `examples-${engine}-${half}`,
+        ["--grep", examplesTag(engine, half)],
+      ]),
+    ),
+  ),
+  ...Object.fromEntries(
+    TABLE_ENGINES.flatMap((engine) =>
+      TABLE_HALVES.map((half) => [`tables-${engine}-${half}`, ["--grep", tablesTag(engine, half)]]),
+    ),
+  ),
+  ...Object.fromEntries(AXE_HALVES.map((half) => [`axe-${half}`, ["--grep", axeTag(half)]])),
+  layouts: ["--grep-invert", TAGGED, LAYOUTS_FILE],
+  "rest-1": ["--grep-invert", TAGGED, `/browser/(${REST_FIRST})`],
+  "rest-2": [
+    "--grep-invert",
+    TAGGED,
+    `^(?!.*${LAYOUTS_FILE.replace(".", "\\.")})(?!.*/browser/(${REST_FIRST}))`,
+  ],
 };
 
 const SITE = fileURLToPath(new URL("..", import.meta.url));

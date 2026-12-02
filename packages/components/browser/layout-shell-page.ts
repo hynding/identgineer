@@ -18,9 +18,15 @@ export interface OpenOptions {
   fontSize?: string;
 }
 
+/** The window the fixture opens in: wide enough for the top bar, from 72rem, in every UX mode. */
+export const DEFAULT_WIDTH = 1280;
+
 /** Opens the shell fixture and waits until every component on it has hydrated. */
 export async function openShell(page: Page, options: OpenOptions = {}): Promise<void> {
-  await page.setViewportSize({ width: options.width ?? 1280, height: options.height ?? 800 });
+  await page.setViewportSize({
+    width: options.width ?? DEFAULT_WIDTH,
+    height: options.height ?? 800,
+  });
   await page.goto(SHELL_PAGE);
   await expect(page.locator(TAGS.map((tag) => `${tag}:not(.hydrated)`).join(", "))).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready);

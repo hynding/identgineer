@@ -115,7 +115,16 @@ describe("idg-layout landmarks", () => {
     const { root } = await render(page);
     const shell = part(root, "shell");
     const regions = Array.from(shell.children).map((child) => child.getAttribute("part"));
-    expect(regions).toEqual(["skip", "header", "hero", "main", "aside", "footer"]);
+    // The regions under the header are in a wrapper that only the top bar draws, so that the header
+    // can grow and be pinned.
+    expect(regions).toEqual(["skip", "header", null]);
+    const below = Array.from(shell.children)[2];
+    expect(Array.from(below?.children ?? []).map((child) => child.getAttribute("part"))).toEqual([
+      "hero",
+      "main",
+      "aside",
+      "footer",
+    ]);
     // The start of the header is a wrapper no layout draws; a rail is made of it.
     const header = Array.from(part(root, "header").children);
     expect(header.map((child) => child.getAttribute("part"))).toEqual([null, "actions"]);

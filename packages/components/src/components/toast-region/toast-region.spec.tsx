@@ -84,6 +84,44 @@ describe("idg-toast-region rendering", () => {
     expect(part(root, "region").classList.contains("position-top-center")).toBe(true);
   });
 
+  it("stays in its own box, outside the top layer, when it is embedded", async () => {
+    const { root, waitForChanges } = await render(<idg-toast-region embedded />);
+    const region = part(root, "region");
+    expect(root.hasAttribute("embedded")).toBe(true);
+    expect(region.hasAttribute("popover")).toBe(false);
+    addToast(root, "Saved");
+    await waitForChanges();
+    expect(region.hasAttribute("data-popover-open")).toBe(false);
+    expect(toasts(root).map((toast) => toast.queued)).toEqual([false]);
+  });
+
+  it("goes into the top layer when it stops being embedded while it holds a toast", async () => {
+    const { root, waitForChanges } = await render(<idg-toast-region embedded />);
+    const region = part(root, "region");
+    addToast(root, "Saved");
+    await waitForChanges();
+    (root as HTMLElement & { embedded: boolean }).embedded = false;
+    await waitForChanges();
+    expect(region.getAttribute("popover")).toBe("manual");
+    expect(region.hasAttribute("data-popover-open")).toBe(true);
+  });
+
+  it("leaves the top layer when it becomes embedded while it holds a toast", async () => {
+    const { root, waitForChanges } = await render(empty);
+    const region = part(root, "region");
+    addToast(root, "Saved");
+    await waitForChanges();
+    expect(region.hasAttribute("data-popover-open")).toBe(true);
+    (root as HTMLElement & { embedded: boolean }).embedded = true;
+    await waitForChanges();
+    expect(region.hasAttribute("popover")).toBe(false);
+    // Not in the top layer any more, so the popover is put away, and shown again if it is let out.
+    expect(region.hasAttribute("data-popover-open")).toBe(false);
+    (root as HTMLElement & { embedded: boolean }).embedded = false;
+    await waitForChanges();
+    expect(region.hasAttribute("data-popover-open")).toBe(true);
+  });
+
   // Not atomic, so a screen reader reads only the line added, not every line still held.
   it("has one polite and one assertive live region, not atomic, outside the popover", async () => {
     const { root } = await render(empty);
@@ -244,6 +282,17 @@ describe("idg-toast-region hotkey", () => {
     addToast(root, "Saved");
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "F8", bubbles: true }));
     expect(focus).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves F8 to the page when it is embedded, unless focus is inside it", async () => {
+    const { root, waitForChanges } = await render(<idg-toast-region embedded />);
+    addToast(root, "Saved");
+    await waitForChanges();
+    const focus = vi.spyOn(part(root, "region"), "focus");
+    const outside = new KeyboardEvent("keydown", { key: "F8", bubbles: true, cancelable: true });
+    document.dispatchEvent(outside);
+    expect(focus).not.toHaveBeenCalled();
+    expect(outside.defaultPrevented).toBe(false);
   });
 
   it("takes another hotkey", async () => {

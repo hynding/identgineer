@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { LAYOUTS, UX_MODES, applyAxes } from "./axes";
 import { expect, test } from "./fixtures";
 import {
+  DEFAULT_WIDTH,
   focusInfo,
   frames,
   openShell,
@@ -456,9 +457,9 @@ test.describe("details of the arrangements", () => {
   });
 });
 
-test.describe("a long navigation scrolling along the top bar", () => {
+test.describe("a long navigation in the top bar", () => {
   test("every item Tab reaches lies inside the bar's navigation", async ({ page }) => {
-    await openShell(page, { width: 1280, layout: "top-bar" });
+    await openShell(page, { width: DEFAULT_WIDTH, layout: "top-bar" });
     await change(page, "many-items");
     const stops = await tabStops(page, 40);
     const items = stops.filter((stop) => stop.region === "navigation");
@@ -602,12 +603,12 @@ test.describe("an embedded shell keeps the shape of its aside", () => {
   }
 });
 
-test.describe("scrolling a navigation does not scroll the page", () => {
+test.describe("focusing and clicking a navigation item does not scroll the page", () => {
   for (const direction of ["ltr", "rtl"] as const) {
     test(`${direction}: Tab, click and script focus leave the page where it is`, async ({
       page,
     }) => {
-      await openShell(page, { width: 1280, height: 800, layout: "top-bar", direction });
+      await openShell(page, { width: DEFAULT_WIDTH, height: 800, layout: "top-bar", direction });
       await change(page, "many-items");
       await page.evaluate(() => {
         document.addEventListener("click", (event) => {
@@ -899,7 +900,7 @@ test.describe("scroll padding and the bar's own controls", () => {
     test(`${layout}: Tab through the brand, navigation and actions leaves a scrolled page where it is`, async ({
       page,
     }) => {
-      await openShell(page, { width: 1280, height: 700, layout });
+      await openShell(page, { width: DEFAULT_WIDTH, height: 700, layout });
       await page.evaluate(() => {
         window.scrollTo(0, 900);
       });
@@ -922,7 +923,7 @@ test.describe("scroll padding and the bar's own controls", () => {
     test(`${layout}: a script that scrolls a target to the top lands it under the bar, not behind it`, async ({
       page,
     }) => {
-      await openShell(page, { width: 1280, height: 700, layout });
+      await openShell(page, { width: DEFAULT_WIDTH, height: 700, layout });
       await page.evaluate(() => {
         document.addEventListener("click", (event) => {
           const link = event
@@ -947,7 +948,7 @@ test.describe("scroll padding and the bar's own controls", () => {
     });
 
     test(`${layout}: focusing the content still keeps it clear of the bar`, async ({ page }) => {
-      await openShell(page, { width: 1280, height: 700, layout });
+      await openShell(page, { width: DEFAULT_WIDTH, height: 700, layout });
       await page.evaluate(() => {
         const link = document.getElementById("main-link");
         if (link) window.scrollTo(0, window.scrollY + link.getBoundingClientRect().top - 10);
@@ -973,7 +974,7 @@ test.describe("a text field in the pinned bar", () => {
       test(`${layout}, ${kind}: focus, Tab, click and typing leave a scrolled page where it is`, async ({
         page,
       }) => {
-        await openShell(page, { width: 1280, height: 700, layout });
+        await openShell(page, { width: DEFAULT_WIDTH, height: 700, layout });
         await page.evaluate((name) => {
           const field = document.createElement(name);
           field.id = "bar-field";
@@ -1195,16 +1196,6 @@ test.describe("nothing in the chrome covers or crowds anything else in it", () =
       const navLinks = [...host.querySelectorAll('[slot="navigation"]')];
       const actions = [...host.querySelectorAll('[slot="actions"]')];
       const room = navigation?.getBoundingClientRect();
-      // A navigation that deliberately scrolls along the bar hides some of its items from the pointer.
-      const scrolls = navigation
-        ? navigation.scrollWidth > navigation.clientWidth &&
-          getComputedStyle(navigation).overflowInline !== "visible"
-        : false;
-      const reachable = (link: Element): boolean => {
-        if (!scrolls || !room) return true;
-        const box = link.getBoundingClientRect();
-        return box.left >= room.left - 1 && box.right <= room.right + 1;
-      };
       const targets: [string, Element | null | undefined][] = [
         ["menu button", toggle],
         ["brand", brandLink],
@@ -1212,13 +1203,12 @@ test.describe("nothing in the chrome covers or crowds anything else in it", () =
         ...actions.map((action): [string, Element] => [`action ${action.id}`, action]),
       ];
       for (const [name, element] of targets) {
-        if (element && !reachable(element)) continue;
         if (!element || !shown(element)) continue;
         const box = element.getBoundingClientRect();
         const hit = deepAt(box.left + box.width / 2, box.top + box.height / 2);
         if (!within(hit, element)) found.push(`${name} is covered by ${hit?.tagName ?? "nothing"}`);
       }
-      if (navigation && room && !scrolls) {
+      if (navigation && room) {
         for (const link of navLinks) {
           if (!shown(link)) continue;
           const box = link.getBoundingClientRect();
@@ -1331,8 +1321,7 @@ test.describe("the arrangement follows the width however the page has read the s
       return {
         firstTop: first.top,
         lastTop: last.top,
-        sameRow:
-          Math.abs(first.top + first.height / 2 - (last.top + last.height / 2)) < first.height / 2,
+        height: first.height,
         hittable: hit === lastElement,
       };
     });
@@ -1373,7 +1362,12 @@ test.describe("the arrangement follows the width however the page has read the s
       await page.setViewportSize({ width: 1400, height: 900 });
       await frames(page, 3);
       const state = await navigationState(page);
-      expect(state.sameRow, "the navigation items share a row").toBe(true);
+      // The top bar wraps its navigation as the other three do (it grows with the rows and stays
+      // pinned), so it is held to the same bound: in a wider font the links may stand on two rows,
+      // balanced, but never in a column (three rows would stand more than two heights apart).
+      expect(state.lastTop - state.firstTop, "the items do not stand in a column").toBeLessThan(
+        state.height * 2,
+      );
       expect(state.hittable, "the last item can be hit").toBe(true);
     });
 

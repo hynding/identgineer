@@ -21,6 +21,20 @@
    container's own width is what the percentage measures. */
 .switcher ::slotted(*) {
   flex: 1 1 calc((var(--_size) - 100%) * 999);
+  /* An item is never narrower than its longest word, so where the row is too narrow for that the
+     items wrap onto another row instead of being squeezed until a word breaks. */
+  min-inline-size: calc-size(min-content, min(size, 100%));
+  max-inline-size: 100%;
+}
+
+/* Without calc-size() min-content cannot be capped at the row. An item is no narrower than its
+   content, whatever the font, so that a row too narrow for a word wraps instead of squeezing it
+   and a row wide enough keeps every item in it. A table scrolls inside its own frame and a
+   picture or frame scales to the row, so their content is no floor. */
+@supports not (min-inline-size: calc-size(min-content, size)) {
+  .switcher ::slotted(:not(idg-table, img, picture, svg, video, canvas, iframe)) {
+    min-inline-size: min-content;
+  }
 }
 
 /* More items than the limit: every item takes a row to itself, at any width. */

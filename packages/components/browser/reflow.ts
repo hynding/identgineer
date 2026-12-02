@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import type { Page } from "@playwright/test";
 import { expect } from "./fixtures";
 
@@ -7,17 +9,65 @@ import { expect } from "./fixtures";
  */
 export const REFLOW_WIDTHS = [320, 400, 480, 600, 768] as const;
 
-/** Waits until every `idg-` element on the page has hydrated and the fonts are loaded. */
+const WWW = fileURLToPath(new URL("../www/", import.meta.url));
+
+/**
+ * What the page's own modules say they will set on the root when they have wired their components
+ * (`data-consent-ready`, `data-identity-ready`): the names, read from the modules' sources.
+ */
+async function readinessSignals(page: Page): Promise<string[]> {
+  const sources = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLScriptElement>("script[type=module][src]")].map(
+      (script) => new URL(script.src).pathname,
+    ),
+  );
+  const names = new Set<string>();
+  for (const source of sources) {
+    let text: string;
+    try {
+      text = readFileSync(`${WWW}${source.slice(1)}`, "utf8");
+    } catch {
+      continue;
+    }
+    for (const match of text.matchAll(/dataset\.(\w+Ready)\s*=/g)) names.add(match[1] ?? "");
+  }
+  return [...names];
+}
+
+/**
+ * Waits until the page has wired its components, where it says when it has, and every `idg-`
+ * element on the page has hydrated, those drawn inside other components' shadow roots too, and the
+ * fonts are loaded. A component does not wait for the ones it draws, so the one around may have
+ * hydrated while the button inside it has not yet adopted its rules; and one that is given its data
+ * by the page draws nothing until it has been, so its buttons are not on the page to wait for.
+ */
 export async function hydrated(page: Page): Promise<void> {
+  const signals = await readinessSignals(page);
   await expect
     .poll(() =>
       page.evaluate(
-        () =>
-          [...document.querySelectorAll("*")].filter(
-            (element) =>
-              element.localName.startsWith("idg-") && !element.classList.contains("hydrated"),
-          ).length,
+        (names) => names.filter((name) => document.documentElement.dataset[name] === undefined),
+        signals,
       ),
+    )
+    .toEqual([]);
+  // What the page hands the components is drawn on the next frame.
+  if (signals.length > 0) await settleFrames(page, 2);
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const waiting = (root: Document | ShadowRoot): number => {
+          let count = 0;
+          for (const element of root.querySelectorAll("*")) {
+            if (element.localName.startsWith("idg-") && !element.classList.contains("hydrated")) {
+              count += 1;
+            }
+            if (element.shadowRoot) count += waiting(element.shadowRoot);
+          }
+          return count;
+        };
+        return waiting(document);
+      }),
     )
     .toBe(0);
   await page.evaluate(() => document.fonts.ready);

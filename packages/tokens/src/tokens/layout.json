@@ -40,8 +40,8 @@
       "$description": "Width of a navigation rail, and of the drawer that replaces the navigation when it collapses."
     },
     "sticky-inset": {
-      "$value": "0",
-      "$description": "Block size of chrome that stays pinned to the top of the viewport, so scrolling a focused element into view leaves it clear of that chrome; 0 when nothing is pinned."
+      "$value": "0px",
+      "$description": "Block size of chrome that stays pinned to the top of the viewport, so scrolling a focused element into view leaves it clear of that chrome; 0px when nothing is pinned."
     },
     "shell": {
       "$type": "string",

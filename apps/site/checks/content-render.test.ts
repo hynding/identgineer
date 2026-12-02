@@ -5,6 +5,11 @@ import { parseHtmlToDocument } from "@stencil/core/mock-doc";
 import { beforeAll, describe, expect, it } from "vitest";
 import { prepareServerDocument } from "../scripts/server-document";
 import type { ContentPage } from "../src/content/content-page";
+import { COMPONENT_EXAMPLES } from "../src/examples/component-examples";
+import { usageSnippet } from "../src/examples/component-example";
+import type { ComponentDoc } from "../src/reference/component-docs";
+import { componentIndexPage, componentPage } from "../src/reference/component-pages";
+import { groupComponents } from "../src/reference/component-groups";
 
 interface HydrateModule {
   renderToString(html: string, options: SerializeDocumentOptions): Promise<HydrateResults>;
@@ -177,6 +182,26 @@ describe.skipIf(!built)("a reading page, as the prerenderer draws it", () => {
       ["IDG_", "CMS_", "URL=", "https://", "cms.", "example.", "com/"],
     ],
     [
+      "a generic type, after each opening bracket and comma and before the closing ones",
+      "Record<string,number>|null",
+      ["Record<", "string,", "number", ">|", "null"],
+    ],
+    [
+      "a nested generic type, before its closing brackets together",
+      "Readonly<Record<string,unknown>>",
+      ["Readonly<", "Record<", "string,", "unknown", ">>"],
+    ],
+    [
+      "a union, after each bar",
+      "'ready'|'busy'|'done'|null",
+      ["'ready'|", "'busy'|", "'done'|", "null"],
+    ],
+    [
+      "a function type, after its arrow and not inside it",
+      "(value:string)=>void",
+      ["(value:string)=>", "void"],
+    ],
+    [
       "a long name, inside its camelCase",
       "createIdentityClientFromEnvironment",
       ["create", "Identity", "Client", "From", "Environment"],
@@ -197,6 +222,52 @@ describe.skipIf(!built)("a reading page, as the prerenderer draws it", () => {
       else if (node.nodeType === 3) pieces.push(`${pieces.pop() ?? ""}${node.textContent ?? ""}`);
     }
     expect(pieces.length === 1 ? [] : pieces).toEqual(parts);
+  });
+
+  it("gives a long name in the summary places to wrap between its parts, and leaves short words whole", async () => {
+    const drawn = await render(
+      JSON.stringify({
+        ...PAGE,
+        summary: "Read SubmitEvent.submitter, not a short.name, in the summary.",
+      }),
+    );
+    const lede = drawn.querySelector(".page-hero .lede");
+    expect(lede?.textContent).toBe("Read SubmitEvent.submitter, not a short.name, in the summary.");
+    expect(lede?.querySelectorAll("wbr").length).toBe(2);
+    const pieces = [""];
+    for (const node of lede?.childNodes ?? []) {
+      if (node.nodeName === "WBR") pieces.push("");
+      else if (node.nodeType === 3) pieces.push(`${pieces.pop() ?? ""}${node.textContent ?? ""}`);
+    }
+    expect(pieces).toEqual([
+      "Read Submit",
+      "Event.",
+      "submitter, not a short.name, in the summary.",
+    ]);
+  });
+
+  it("gives a long word of plain text places to wrap, as a name has, in a table's cell", async () => {
+    const drawn = await render(
+      JSON.stringify({
+        ...PAGE,
+        body: [
+          {
+            type: "table",
+            caption: "Paths",
+            columns: ["Name", "Summary"],
+            rows: [
+              [
+                [{ type: "text", text: "a" }],
+                [{ type: "text", text: "Emits @identgineer/brand and stops." }],
+              ],
+            ],
+          },
+        ],
+      }),
+    );
+    const cell = drawn.querySelectorAll(".table-scroll td")[1];
+    expect(cell?.textContent).toBe("Emits @identgineer/brand and stops.");
+    expect(cell?.querySelectorAll("wbr").length).toBeGreaterThan(0);
   });
 
   it("links inside the site plainly, and outside it with noopener noreferrer", () => {
@@ -235,14 +306,37 @@ describe.skipIf(!built)("a reading page, as the prerenderer draws it", () => {
     const region = one(".table-scroll");
     expect(region.getAttribute("role")).toBe("region");
     expect(region.getAttribute("tabindex")).toBe("0");
-    const caption = region.querySelector("caption");
+    // The caption is above the scrolling box, in the block that holds both, and names both.
+    const caption = region.parentElement?.querySelector(".table-caption");
     expect(caption?.textContent).toBe("Cells");
     expect(region.getAttribute("aria-labelledby")).toBe(caption?.id);
+    expect(region.querySelector("table")?.getAttribute("aria-labelledby")).toBe(caption?.id);
+    expect(region.querySelector("caption")).toBeNull();
     expect([...region.querySelectorAll("th")].map((th) => th.getAttribute("scope"))).toEqual([
       "col",
       "col",
     ]);
     expect(region.querySelector("td code")?.textContent).toBe("b");
+  });
+
+  it.each([
+    [2, "table-cols-2"],
+    [3, "table-cols-3"],
+    [5, "table-cols-5"],
+    [6, "table-cols-5"],
+  ])("tells the stylesheet a table of %i columns by its class, %s", async (count, expected) => {
+    const columns = Array.from({ length: count }, (_, index) => `Column ${String(index)}`);
+    const row = columns.map(() => [{ type: "text", text: "cell" }]);
+    const drawn = await render(
+      JSON.stringify({
+        ...PAGE,
+        body: [{ type: "table", caption: "Wide", columns, rows: [row] }],
+      }),
+    );
+    const table = drawn.querySelector(".table-scroll table");
+    expect(table?.className).toBe(expected);
+    expect(table?.getAttribute("role")).toBe("table");
+    expect(table?.querySelector("td")?.getAttribute("data-label")).toBe("Column 0");
   });
 
   it("draws a live example from the registry, in a figure with its caption", () => {
@@ -313,7 +407,7 @@ describe.skipIf(!built)("a reading page, as the prerenderer draws it", () => {
         JSON.stringify({ ...PAGE, body: [{ type: "heading", level: 2, text }, table] }),
       );
       expect(named.querySelector(".prose-section > h2")?.id).toBe("table-2");
-      expect(named.querySelector("caption")?.id).toBe("table_2");
+      expect(named.querySelector(".table-caption")?.id).toBe("table_2");
       expect(duplicateIds(named)).toEqual([]);
     },
   );
@@ -339,4 +433,131 @@ describe.skipIf(!built)("every page, as the prerenderer draws it", () => {
       expect(label).toBe("Analytics");
     },
   );
+});
+
+const MARKUP = '<img src="https://evil.example/x.png" onerror="alert(1)"><script>x()</script>';
+
+/** A button's documentation, with markup where a doc comment may put any text. */
+const BUTTON: ComponentDoc = {
+  tag: "idg-button",
+  summary: [`A button, ${MARKUP}.`, "Its second paragraph, with `code`."],
+  properties: [
+    {
+      name: "variant",
+      attribute: "variant",
+      type: '"primary" | "secondary"',
+      default: '"primary"',
+      description: MARKUP,
+    },
+    { name: "createIdentityClientFromEnvironmentVariables", type: "string", description: "Long." },
+  ],
+  events: [],
+  methods: [],
+  slots: [{ name: "", description: "The label." }],
+  parts: [{ name: "control", description: "The native button." }],
+  cssProperties: [],
+};
+
+describe.skipIf(!built)("a component's page, as the prerenderer draws it", () => {
+  let document: Document;
+  const all = (selector: string) => [...document.querySelectorAll(selector)];
+  const one = (selector: string) => {
+    const found = document.querySelector(selector);
+    if (!found) throw new Error(`no ${selector}`);
+    return found;
+  };
+
+  beforeAll(async () => {
+    document = await render(JSON.stringify(componentPage(BUTTON)));
+  });
+
+  it("has one h1, the tag, and a link back to the index of the components", () => {
+    expect(all("h1")).toHaveLength(1);
+    expect(one("h1").textContent).toBe("idg-button");
+    expect(one(".page-hero .eyebrow a").getAttribute("href")).toBe("/components/");
+    expect(one(".page-hero .eyebrow a").textContent).toBe("Components");
+  });
+
+  it("marks the components in the site's navigation as the current section", () => {
+    const index = all('a[slot="navigation"][href="/components/"]');
+    expect(index.map((link) => link.getAttribute("aria-current"))).toEqual(["true"]);
+    expect(all("nav.docs-pages")).toHaveLength(0);
+    expect(all("nav.pager")).toHaveLength(0);
+  });
+
+  it("draws the live example, and the usage snippet that its description writes beside it", () => {
+    const figure = one("figure.example-component");
+    const caption = [...figure.children].find((child) => child.localName === "figcaption");
+    expect(caption?.textContent).toBe(COMPONENT_EXAMPLES["idg-button"].caption);
+    const live = [...figure.querySelectorAll(".example-stage > idg-button")];
+    expect(live.map((button) => button.textContent.trim())).toEqual([
+      "Save",
+      "Cancel",
+      "Skip",
+      "Delete",
+      "Saving",
+    ]);
+    const snippet = figure.querySelector("figure.code-sample");
+    expect(snippet?.querySelector(".code-language")?.textContent).toBe("HTML");
+    expect(snippet?.querySelector(".code-caption")?.textContent).toBe("Usage");
+    expect(snippet?.querySelector("pre code")?.textContent).toBe(
+      usageSnippet(COMPONENT_EXAMPLES["idg-button"].nodes),
+    );
+    expect(snippet?.querySelector("idg-button.code-copy.needs-script")).not.toBeNull();
+  });
+
+  it("draws an example that is only to be looked at inert", async () => {
+    const drawn = await render(
+      JSON.stringify({
+        ...componentPage({ ...BUTTON, tag: "idg-sign-in" }),
+      }),
+    );
+    expect(
+      drawn.querySelector(".example-stage > .preview-frame[inert] > idg-sign-in"),
+    ).not.toBeNull();
+    expect(document.querySelector(".preview-frame")).toBeNull();
+  });
+
+  it("draws what the package documents as tables, in code, and markup only as text", () => {
+    const tables = all(".table-scroll");
+    expect(
+      tables.map((table) => table.parentElement?.querySelector(".table-caption")?.textContent),
+    ).toEqual(["Properties of idg-button", "Slots of idg-button", "CSS parts of idg-button"]);
+    const properties = tables[0];
+    expect(
+      [...(properties?.querySelectorAll("tbody tr td:first-child code") ?? [])].map(
+        (code) => code.textContent,
+      ),
+    ).toEqual(["variant", "createIdentityClientFromEnvironmentVariables"]);
+    const article = one("article.prose");
+    expect(article.textContent).toContain(MARKUP);
+    expect(article.querySelectorAll("img, script, style, [onerror]")).toHaveLength(0);
+    expect(one(".page-hero").querySelectorAll("img, script, style, [onerror]")).toHaveLength(0);
+  });
+
+  it("lists its sections in one table of contents, and gives no two elements one id", () => {
+    const links = (selector: string) =>
+      [...one(selector).querySelectorAll("a")].map((link) => link.getAttribute("href"));
+    const sections = ["#example", "#properties", "#slots", "#css-parts"];
+    expect(links('nav.contents[slot="aside"]')).toEqual(sections);
+    expect(links("nav.contents-inline")).toEqual(sections);
+    expect(duplicateIds(document)).toEqual([]);
+  });
+
+  it("draws the index with a table of links for each group", async () => {
+    const groups = groupComponents([BUTTON], [{ name: "controls", components: ["idg-button"] }]);
+    const drawn = await render(JSON.stringify(componentIndexPage(groups)));
+    expect(drawn.querySelector("h1")?.textContent).toBe("Components");
+    expect([...drawn.querySelectorAll("article h2")].map((heading) => heading.textContent)).toEqual(
+      ["Controls and feedback"],
+    );
+    const link = drawn.querySelector("article td a");
+    expect(link?.getAttribute("href")).toBe("/components/idg-button/");
+    expect(link?.textContent).toBe("idg-button");
+    expect(
+      drawn
+        .querySelector('a[slot="navigation"][href="/components/"]')
+        ?.getAttribute("aria-current"),
+    ).toBe("page");
+  });
 });

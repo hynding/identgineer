@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { DESIGNS, LAYOUTS, UX_MODES } from "./axes";
+import { DESIGNS, LAYOUTS, UX_MODES, applyAxes } from "./axes";
 import { expect, test } from "./fixtures";
 import { frames } from "./layout-shell-page";
 import { setTextSize } from "./text-size";
@@ -134,3 +134,88 @@ for (const address of PAGES) {
     }
   }
 }
+
+test.describe("the bento main tile on a phone", () => {
+  // A tile's padding is what the page's content gives up to, and on a phone every pixel counts: a
+  // column of at least three quarters of the window's width is left to it, in every UX mode.
+  for (const ux of UX_MODES) {
+    test(`leaves its content at least 240px of a 320px window, in ${ux}`, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 800 });
+      await page.goto("/fixtures/layout-shell.html");
+      await expect(page.locator("idg-layout:not(.hydrated)")).toHaveCount(0);
+      await applyAxes(page, { layout: "bento", ux });
+      await frames(page);
+      const content = await page.evaluate(() => {
+        const main = document
+          .querySelector("idg-layout")
+          ?.shadowRoot?.querySelector<HTMLElement>(".main");
+        if (!main) throw new Error("no main region");
+        const style = getComputedStyle(main);
+        return (
+          main.getBoundingClientRect().width -
+          Number.parseFloat(style.paddingLeft) -
+          Number.parseFloat(style.paddingRight)
+        );
+      });
+      expect(content).toBeGreaterThanOrEqual(240);
+    });
+  }
+});
+
+test.describe("a layout with nothing in its aside", () => {
+  // The aside's column is for the aside: with none in the page the content has it too, so the
+  // content stands as far from the window's right edge as from its left.
+  for (const layout of ["top-bar", "magazine", "bento"] as const) {
+    test(`leaves no empty column beside the content in ${layout} at 1440px`, async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto("/fixtures/layout-shell.html");
+      await expect(page.locator("idg-layout:not(.hydrated)")).toHaveCount(0);
+      await page.evaluate(() => {
+        for (const element of document.querySelectorAll('[slot="aside"]')) element.remove();
+      });
+      await applyAxes(page, { layout });
+      await frames(page);
+      const margins = await page.evaluate(() => {
+        const main = document
+          .querySelector("idg-layout")
+          ?.shadowRoot?.querySelector<HTMLElement>(".main")
+          ?.getBoundingClientRect();
+        if (!main) throw new Error("no main region");
+        return { left: main.left, right: document.documentElement.clientWidth - main.right };
+      });
+      expect(Math.abs(margins.left - margins.right)).toBeLessThanOrEqual(1);
+    });
+  }
+});
+
+test.describe("the content of a layout with an aside column", () => {
+  // The column is the aside's only while there is an aside: without one, the content is wider by
+  // the column and the gap that was left for it, in every layout that draws an aside beside it.
+  for (const layout of ["top-bar", "magazine", "bento", "dashboard", "immersive"] as const) {
+    test(`takes the aside's column when there is no aside, in ${layout} at 1440px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto("/fixtures/layout-shell.html");
+      await expect(page.locator("idg-layout:not(.hydrated)")).toHaveCount(0);
+      await applyAxes(page, { layout });
+      await frames(page);
+      const mainWidth = () =>
+        page.evaluate(() => {
+          const main = document
+            .querySelector("idg-layout")
+            ?.shadowRoot?.querySelector<HTMLElement>(".main")
+            ?.getBoundingClientRect();
+          if (!main) throw new Error("no main region");
+          return main.width;
+        });
+      const withAside = await mainWidth();
+      await page.evaluate(() => {
+        for (const element of document.querySelectorAll('[slot="aside"]')) element.remove();
+      });
+      await frames(page);
+      const without = await mainWidth();
+      expect(without).toBeGreaterThan(withAside + 100);
+    });
+  }
+});

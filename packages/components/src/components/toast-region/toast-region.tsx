@@ -37,6 +37,8 @@ function isToast(element: Element): element is RegionToast {
  * prefers reduced motion, every toast stands still, so nothing disappears while it is being read
  * and nothing slides under the pointer.
  *
+ * Embedded, it stands in its host instead, which the page lays out and positions.
+ *
  * @slot - The idg-toast elements.
  * @part region - The landmark holding the toasts.
  */
@@ -50,6 +52,12 @@ export class IdgToastRegion {
 
   /** The corner or edge the toasts gather at. */
   @Prop({ reflect: true }) position: ToastPosition = "bottom-end";
+
+  /**
+   * Whether the region sits inside a page's own box instead of the corner of the window: it is
+   * positioned within its host, not in the top layer, so a page can show it standing in a frame.
+   */
+  @Prop({ reflect: true }) embedded = false;
 
   /** How many toasts show at once. The rest wait their turn. */
   @Prop() max = 3;
@@ -113,6 +121,18 @@ export class IdgToastRegion {
     this.sync();
   }
 
+  // Embedding puts the popover away while it still is one; letting the region out gives it one
+  // again only once it is rendered, so it is shown after that render.
+  @Watch("embedded")
+  embeddedChanged(): void {
+    if (this.embedded && this.shown) this.region?.hidePopover();
+    this.shown = false;
+  }
+
+  componentDidRender(): void {
+    this.showRegion(this.visible.length > 0);
+  }
+
   // Focus can reach a toast by Tab or a click as well as by the hotkey. Escape then sends it back
   // where it came from, or, when it came from nowhere, to the last element that had it.
   @Listen("focusin")
@@ -155,8 +175,11 @@ export class IdgToastRegion {
   @Listen("keydown", { target: "document" })
   handleHotkey(event: KeyboardEvent): void {
     if (event.key !== this.hotkey || this.visible.length === 0 || !this.region) return;
-    event.preventDefault();
     const active = deepActiveElement();
+    // A region standing in a page's box is not the page's notification corner, so the page keeps
+    // the key, unless focus is already inside the region.
+    if (this.embedded && !(active && isWithin(active, this.host))) return;
+    event.preventDefault();
     if (active && !isWithin(active, this.host)) this.returnFocus = active;
     this.region.focus();
   }
@@ -205,7 +228,7 @@ export class IdgToastRegion {
   private showRegion(show: boolean): void {
     const region = this.region;
     // Without the Popover API the region stays in the page as a fixed box, always laid out.
-    if (!region || show === this.shown || !("showPopover" in region)) return;
+    if (this.embedded || !region || show === this.shown || !("showPopover" in region)) return;
     this.shown = show;
     if (show) region.showPopover();
     else region.hidePopover();
@@ -315,7 +338,7 @@ export class IdgToastRegion {
         aria-label={this.label}
         aria-keyshortcuts={this.hotkey}
         tabindex="-1"
-        popover="manual"
+        popover={this.embedded ? undefined : "manual"}
         onToggle={this.handleToggle}
       >
         <slot onSlotchange={this.sync} />

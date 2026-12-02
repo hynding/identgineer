@@ -8,7 +8,7 @@ const DESIGNS = REGISTRY.design.variations.map((variation) => variation.id);
 const THINNEST = 2;
 const HEAVIEST = 8;
 
-// A token may be a unitless 0 (a design without borders, a layout with no sticky bar), and
+// A token may be a unitless 0 (a design without borders), and
 // arithmetic on it in a length (`calc(0 * 3)`, `calc(0 + 1rem)`) makes the whole declaration
 // invalid, so what a layout promises silently goes. In every design, the rules side-rail and
 // magazine draw are there and of a modest weight, and in every layout a section reached by a link

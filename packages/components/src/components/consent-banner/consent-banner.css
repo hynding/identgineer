@@ -6,6 +6,11 @@
 :host {
   display: block;
   min-inline-size: 0;
+  /* The banner answers to the box it is given, not the window: in a card on a wide page it is as
+     narrow as on a phone. A size container has no width from its content, so in a box sized by its
+     content it is as wide as a banner is drawn at most. */
+  container-type: inline-size;
+  contain-intrinsic-inline-size: min(var(--idg-size-l), 100vw);
   color: var(--idg-color-text);
   font-family: var(--idg-font-family-body);
   font-size: calc(var(--idg-font-size-step-0) * var(--idg-ux-type-scale));
@@ -41,7 +46,13 @@
   flex-wrap: wrap;
   align-items: center;
   gap: calc(var(--idg-space-s) * var(--idg-density-gap-scale));
-  padding: calc(var(--idg-space-s) * var(--idg-density-gap-scale));
+  /* The padding gives way, to the xs step at the least, where the box is narrow against the text
+     (its width less twenty times the page's text size), so that the words of the choices have the
+     room they need. At 100% text it is the token from a box of 20rem and a little more. */
+  padding: min(
+    calc(var(--idg-space-s) * var(--idg-density-gap-scale)),
+    max(var(--idg-space-xs), calc(100cqi - 20rem))
+  );
   border-width: var(--idg-surface-border-width);
   border-style: var(--idg-surface-border-style);
   border-color: var(--idg-surface-border-color);
@@ -105,6 +116,14 @@
 .choices > idg-button {
   flex: 1 1 min(100%, var(--idg-size-xs));
   min-inline-size: 0;
+}
+
+/* The buttons give their padding way in the same narrow box, for the words of their labels. */
+.choices > idg-button::part(control) {
+  padding-inline: min(
+    var(--idg-density-control-padding-inline),
+    max(var(--idg-space-2xs), calc(100cqi - 20rem))
+  );
 }
 
 .preferences {

@@ -76,7 +76,10 @@ Two builds are produced by `pnpm --filter @identgineer/components build`:
 - **Custom elements** (`@identgineer/components/custom-elements`). Tree-shakeable, needs a bundler
   to resolve `@stencil/core`.
 
-`dist/docs.json` describes every component (props, slots, parts) for the sandbox. Framework
+`dist/docs.json` describes every component (props, events, methods, slots, parts and custom
+properties) for the sandbox, and the site's components reference is generated from it at build
+time, so a component's doc comments are what a visitor reads; the site's build needs it, which
+is why the site's build follows this package's. Framework
 wrappers are a later feature.
 
 To avoid a flash of unstyled content without an injected `<style>`, hide the elements yourself:
@@ -140,14 +143,25 @@ wider than they were. The other part styles (a gap, a column, a baseline) lay th
 The vertical list's narrowest width, a button's and a stat's figure's are set with `calc-size()`.
 In an engine without it (Firefox, Safari) a vertical tab may cross its list's border as before. A
 button falls back, under `@supports not`, to a largest size of the room it is in plus the same reach
-past it, so its longest word stays whole wherever the window has room, as with `calc-size()`; a
-`full-width` button's control fills its row as a flex item there, with the same largest size, rather
-than at a set 100%. Where the window is narrow against the text the word breaks inside the button. A stat's figure falls back
+past it, for the host and for the control inside it (which is as wide as its content, does not
+shrink in its host and is no narrower than its longest word), so its longest word stays whole
+wherever the window has room, as with `calc-size()`; a `full-width` button's control fills its row
+as a flex item there, with the same largest size, rather than at a set 100%. Where the window is
+narrow against the text the reach is none and the word breaks inside the button. A stat's figure falls back
 to `overflow-wrap: break-word`: it is whole wherever what holds the stat sizes it by its content,
 and breaks only where the stat is narrower than it, but at 200% text in a phone's window a parent
 sized by its content is as wide as the figure, where `calc-size()` would let it break to fit.
 `browser/whole-words.browser.ts` holds the button, a `full-width` button in a column narrower than
 a word, and the figure whole in both engines.
+
+The sweep of every page at 200% text in a phone's window without `calc-size()`
+(`browser/reflow-200.browser.ts`) leaves five pages out, which clip before any button fallback is
+read, on a stat's figure or on the page's own layout, and which are read with `calc-size()` in the
+same file: the package's `index.html`, `csp-demo.html` and `fixtures/surfaces.html`, each of which holds
+`idg-stat` cards whose figure ("$48.2k", "99.98%") is clipped in its card where `calc-size()` would
+let it break to fit (the paragraph above); the brand page (`fixtures/brand.html`); and the
+choice-width page (`fixtures/choice-width.html`), which clip as they did before the fallbacks were
+read at all. They fail the same way on main.
 
 ## `idg-button`
 
@@ -776,7 +790,9 @@ which the toast removes itself. Parts `toast`, `icon`, `heading`, `description`,
 `idg-toast-region`: `position` (`top-start`, `top-center`, `top-end`, `bottom-start`,
 `bottom-center`, `bottom-end`, logical, so `start` is the right in right-to-left text; default
 `bottom-end`), `max` (shown at once, default 3), `label`
-(default `Notifications`) and `hotkey` (default `F8`). Part `region`.
+(default `Notifications`), `hotkey` (default `F8`) and `embedded` (default off: the region is laid out
+inside its host, which the page positions, instead of in the top layer at the window's corner, so
+that a page can show it standing in a frame). Part `region`.
 
 - **Announcements.** The region has one polite live region, and an assertive one used only for
   `danger`. Each toast is announced as it comes into view (a queued one when its turn comes), as
@@ -1059,6 +1075,13 @@ a skip link, a `header` (brand, menu button, navigation, actions), the hero, `ma
 the markup, and the shell adds no heading of its own. A region with nothing slotted into it is not
 drawn and is not announced.
 
+A layout that gives the aside a column of its own beside the content (`top-bar`, `magazine`,
+`bento`, `dashboard`, `immersive`) gives that column to the content when nothing is slotted into
+`aside`, so the content is as wide as the aside's column and the gap left for it make it wider, and
+the page is not drawn with an empty column at its end. In `bento` the main tile has the padding of
+the other tiles in one column, below `40rem`, and twice that from `40rem`, so that on a phone the
+page's content keeps most of the width.
+
 | Slot         | Region                                                   |
 | ------------ | -------------------------------------------------------- |
 | `brand`      | The name or logo, usually a link                         |
@@ -1121,12 +1144,21 @@ shell's own arrangement with the menu button, has the brand as the measure of it
 Changing `data-layout` while the page is open keeps the scroll position and keeps focus on the same
 element; focus that was in a navigation the new layout collapses goes to the menu button. Where a
 layout pins its chrome (`top-bar` at large, `dashboard`), `scroll-padding-block-start` is set on the
-document from `--idg-layout-sticky-inset`, so a focused or targeted element is never left under it.
+document from the height of the pinned bar as it is drawn, so a focused or targeted element is never
+left under it, however many rows the navigation wraps onto (see Scroll padding).
 
 While a panel is open in `top-bar`, `bento` and `split-hero`, the actions move below it, so Tab goes
 from the menu button through the navigation to the actions without jumping back up the page. In
-`top-bar` at 72rem and wider the navigation is one row that scrolls along itself when it is longer
-than the bar (a focused item is scrolled into view, and the scrollbar fits in the bar); in `side-rail` and `dashboard` the rail is a column of the brand, which takes the height it needs,
+`top-bar` the bar is pinned, the navigation is in it and the aside stands beside the content from 72rem
+in every UX mode. The bar's padding gives it the room beside the content, as much as a third more than
+the content measure and more with larger type. The navigation never scrolls and never hides a link:
+it takes the room beside it first (the gaps on each side of it give way down to the layout gap), and
+where its links still do not fit one row they wrap onto more, balanced and centred, as in `bento`,
+`magazine` and `centered`, by the same rule; the bar grows with the rows and stays pinned. (The bar is
+a block of the shell's column and the page's regions a grid under it, because a pinned box stays
+within the area it is placed in.) Lines of text are balanced up to six rows (the browser's limit
+for `text-wrap: balance`), so a navigation of more rows is still centred and has nothing hidden, but its
+last row may be short. In `side-rail` and `dashboard` the rail is a column of the brand, which takes the height it needs,
 and the navigation under it, which scrolls. The menu button does not move when the panel opens: the first row of the header is held at the height it had while the panel is open.
 
 **Missing regions.** A layout that has no hero arranges itself without one: the `immersive` header
@@ -1152,9 +1184,30 @@ content needs: a rail, a sticky hero, an inspector or a hero that is as tall as 
 being. An aside that is a card stays a card; only the dashboard's inspector, a column the height of
 the page, is stretched.
 
-**Scroll padding.** `scroll-padding-block-start` is set on the root element from
-`--idg-layout-sticky-inset`, so it applies at every width and to every scroller that is the page, not
-only while a layout pins its chrome. The inset is `0` in the layouts that pin nothing. The browser
+**Scroll padding.** `scroll-padding-block-start` is set on the root element from the inset of the
+pinned bar, so it applies at every width and to every scroller that is the page, not only while a
+layout pins its chrome. The inset is the token `--idg-layout-sticky-inset`, the block size of a bar of
+one row, which is `0px` in the layouts that pin nothing, so arithmetic on it holds in every layout; while the bar is pinned the layout measures it
+and publishes its height as `--idg-layout-pinned-inset` on the root element, which is read first, so a
+`top-bar` whose navigation wraps onto more rows (`dashboard`'s strip of actions, if it grows) is
+cleared as tall as it is drawn, and the inset returns to one row when the window widens. The value is
+the text of an adopted stylesheet, never an attribute of the markup, so the prerendered page and the
+content security policy are as they were. The root padding already clears the bar, so the
+`scroll-margin` of a target only keeps room of its own. What a page pins under the bar with
+`position: sticky` can follow the bar only once a script has run: until then only the token is
+known, and a bar that wraps on its own is taller than it, so what is pinned sits partly under the
+bar (the site's card of "On this page", with its navigation in the focus look at 1280px) until the
+layout has measured it. It takes the larger of the token and the published height less a step of
+the space between things, `max(var(--idg-layout-sticky-inset), var(--idg-layout-pinned-inset, 0px) -
+var(--idg-space-xs))`: a bar of one row is measured within a few pixels of the token, so the step
+leaves the offset at the token, so a bar of one row looks the same before a script has run and
+after it, and a bar that wraps is a row taller by far more, so the offset follows it. The
+`position: sticky` declaration is valid in every layout, as the token is a length (`0px` where
+nothing is pinned). A page opened at an address that names a section is placed by the browser before
+any bar is measured, under the room the token gives; once the first bar is measured the layout
+scrolls the section back into view (no smooth scroll, the scroll padding respected) if the page is
+still where the address left it, and leaves a visitor who has scrolled since where they are. A shell that is embedded in the page publishes
+nothing, as it pins nothing for the page, takes no part of the root's scroll padding, and its own links and actions are kept clear of the page's bar like any content. The browser
 would otherwise treat the pinned bar's own controls as too near the top and scroll the page up
 whenever one was focused, so the brand, navigation and actions the page slots in cancel the padding
 for themselves: each sets `--_idg-chrome-scroll-margin` to the negative inset, and their `idg-`
@@ -1171,8 +1224,7 @@ ignores `scroll-margin` and uses the root padding, so while a text-entry element
 that moment can land its target under the bar. A
 text-entry component from outside this library is not recognised unless it is a native element or
 reports focus on its host. The drawer that holds a long navigation is padded by the same inset, so a
-focused item stays inside its top edge. A navigation that scrolls along the top bar scrolls only itself to bring a
-focused item into view, never the page.
+focused item stays inside its top edge.
 
 **Open from the start.** `navigation-open` in the markup opens the navigation once the shell has
 loaded, if the layout collapses it at that width.

@@ -18,10 +18,11 @@ export interface Misfit {
  * letters sit on more than one line is broken inside itself. A line or a control that reaches past
  * the window, or past the nearest box that clips what overflows it, is cut; one that reaches past
  * the nearest box drawn with a border or a background has spilled out of it. Two links, buttons or
- * fields that cover each other, neither inside the other, overlap.
+ * fields that cover each other, neither inside the other, overlap. A scope, a selector, limits the
+ * walk to what is inside the first element that matches it.
  */
-export function misfitsOf(page: Page): Promise<Misfit> {
-  return page.evaluate(() => {
+export function misfitsOf(page: Page, scope?: string): Promise<Misfit> {
+  return page.evaluate((within) => {
     const brokenWords: string[] = [];
     const cut: string[] = [];
     const spilled: string[] = [];
@@ -58,8 +59,6 @@ export function misfitsOf(page: Page): Promise<Misfit> {
 
     const scrollsSideways = (style: CSSStyleDeclaration) =>
       style.overflowX === "auto" || style.overflowX === "scroll";
-    const focusable = (element: Element) =>
-      CONTROLS.includes(element.localName) && (element as HTMLElement).tabIndex >= 0;
 
     /** The part of a box in view: a box that scrolls sideways shows only what is inside it. */
     const inView = (box: DOMRect, element: Element): DOMRect | undefined => {
@@ -79,16 +78,15 @@ export function misfitsOf(page: Page): Promise<Misfit> {
     const check = (boxes: Iterable<DOMRect>, what: string, node: Node) => {
       let drawn: Element | undefined;
       const clippers: Element[] = [];
-      let control = node instanceof Element && focusable(node);
       for (let current = parentOf(node); current; current = parentOf(current)) {
         if (current === document.documentElement || current === document.body) break;
         const style = getComputedStyle(current);
         // A box that scrolls sideways and takes focus to be scrolled (a code sample, a wide table)
-        // holds lines past its edge on purpose: they are reached by scrolling it, not cut. So does
-        // one that scrolls to each control in it as the control takes focus (a long navigation).
-        if (scrollsSideways(style) && ((current as HTMLElement).tabIndex >= 0 || control)) return;
-        control ||= focusable(current);
-        if (clips(style)) clippers.push(current);
+        // holds lines past its edge on purpose: they are reached by scrolling it, not cut. A box
+        // that only scrolls does not: what it holds past its edge is out of sight, with nothing to
+        // say so.
+        if (scrollsSideways(style) && (current as HTMLElement).tabIndex >= 0) return;
+        if (clips(style) || scrollsSideways(style)) clippers.push(current);
         if (drawn === undefined && isDrawnBox(style)) drawn = current;
       }
       for (const box of boxes) {
@@ -147,7 +145,7 @@ export function misfitsOf(page: Page): Promise<Misfit> {
       element.closest(".visually-hidden") !== null ||
       getComputedStyle(element).clipPath.includes("inset(50%");
 
-    const visit = (root: Document | ShadowRoot) => {
+    const visit = (root: Document | ShadowRoot | Element) => {
       const walker = document.createTreeWalker(
         root,
         NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
@@ -181,7 +179,9 @@ export function misfitsOf(page: Page): Promise<Misfit> {
         checkWords(node as Text, element);
       }
     };
-    visit(document);
+    const scoped = within === undefined ? null : document.querySelector(within);
+    if (within !== undefined && scoped === null) throw new Error(`nothing matches ${within}`);
+    visit(scoped ?? document);
 
     const contains = (outer: Element, inner: Element) => {
       for (let current: Element | null = inner; current; current = parentOf(current)) {
@@ -211,7 +211,7 @@ export function misfitsOf(page: Page): Promise<Misfit> {
       }
     });
     return { brokenWords, cut, spilled, overlapping };
-  });
+  }, scope);
 }
 
 /** Lets the page lay itself out again at the window's new size. */

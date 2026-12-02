@@ -12,7 +12,7 @@ import {
 import { reflectControls } from "../../utils/aria-reflection";
 import { deepActiveElement, firstFocusable, isWithin } from "../../utils/focus";
 import { lockScroll, unlockScroll } from "../../utils/scroll-lock";
-import { releaseScrollPadding, reserveScrollPadding } from "../../utils/scroll-padding";
+import { pinInset, releaseScrollPadding, reserveScrollPadding } from "../../utils/scroll-padding";
 import { itemsInSlot, watchItems } from "../../utils/slot-items";
 import {
   navigationModeOf,
@@ -70,6 +70,10 @@ function isVisible(element: Element): boolean {
  * It is a size container, and every layout decides its small, medium and large arrangement from its
  * own width, never the viewport's. Where a layout collapses the navigation behind a toggle, the
  * stylesheet decides that too, and the script only reads what it decided (`--_nav`).
+ *
+ * A layout that gives the aside a column beside the content gives that column to the content when
+ * nothing is slotted into the aside. `bento` pads its main tile as it pads the others below 40rem
+ * of its own width, and twice that from there.
  *
  * @slot brand - The name or logo, which is also the way home.
  * @slot navigation - The navigation items, as direct children laid out in a row or a column.
@@ -145,13 +149,14 @@ export class IdgLayout {
   private toggle?: HTMLButtonElement;
   private drawer?: HTMLDialogElement;
   private main?: HTMLElement;
-  private navigationElement?: HTMLElement;
   private headerElement?: HTMLElement;
+  private actionsElement?: HTMLElement;
   private heldBar?: CSSStyleSheet;
   private mode: NavigationMode = "inline";
   private scrollLocked = false;
   private skipFocusRestore = false;
   private loaded = false;
+  private holdingScrollPadding = false;
   private stopWatchingItems?: () => void;
   private stopWatchingLayout?: () => void;
   private resizeObserver?: ResizeObserver;
@@ -159,19 +164,20 @@ export class IdgLayout {
   private waiting?: Viewport;
 
   connectedCallback(): void {
-    reserveScrollPadding(document);
+    this.holdScrollPadding();
     this.stopWatchingItems = watchItems(this.host, this.readPresence);
     this.stopWatchingLayout = watchLayoutAttribute(this.host, this.handleLayoutChange);
     if (this.loaded) {
       // Nothing was watching while it was detached.
       this.readPresence();
       this.observeSizes();
-      this.readMode();
+      this.readSizes();
     }
   }
 
   disconnectedCallback(): void {
-    releaseScrollPadding(document);
+    pinInset(document, this, undefined);
+    this.dropScrollPadding();
     this.stopWatchingItems?.();
     this.stopWatchingLayout?.();
     this.resizeObserver?.disconnect();
@@ -194,13 +200,34 @@ export class IdgLayout {
     this.loaded = true;
     this.readPresence();
     this.observeSizes();
-    this.readMode();
+    this.readSizes();
     // The attribute was in the markup, so nothing changed for the watcher to see.
     if (this.navigationOpen) this.openDrawer();
   }
 
   componentDidRender(): void {
     if (this.toggle && this.drawer) reflectControls(this.toggle, [this.drawer]);
+  }
+
+  @Watch("embedded")
+  embeddedChanged(): void {
+    if (this.embedded) this.dropScrollPadding();
+    else this.holdScrollPadding();
+    this.readPinned();
+  }
+
+  // The page is kept clear of the chrome of a shell that is the page. One inside it has none to keep
+  // clear of, and padding the page for it would pad a page whose own bar is not there.
+  private holdScrollPadding(): void {
+    if (this.embedded || this.holdingScrollPadding) return;
+    reserveScrollPadding(document);
+    this.holdingScrollPadding = true;
+  }
+
+  private dropScrollPadding(): void {
+    if (!this.holdingScrollPadding) return;
+    releaseScrollPadding(document);
+    this.holdingScrollPadding = false;
   }
 
   @Watch("navigationOpen")
@@ -234,27 +261,6 @@ export class IdgLayout {
     }
   }
 
-  // Focus alone does not bring a half-hidden item of a navigation that scrolls into view. Only the
-  // navigation is scrolled: scrollIntoView would scroll every ancestor too, and the page with it.
-  @Listen("focusin")
-  handleFocusIn(event: FocusEvent): void {
-    const navigation = this.navigationElement;
-    const target = event.target as Element | null;
-    if (!navigation || !target || navigation.scrollWidth <= navigation.clientWidth) return;
-    if (!itemsInSlot(this.host, "navigation").some((item) => isWithin(target, item))) return;
-    if (typeof navigation.scrollBy !== "function") return;
-    const style = getComputedStyle(navigation);
-    const padding = (side: string) =>
-      Number.parseFloat(style.getPropertyValue(`scroll-padding-${side}`)) || 0;
-    const item = target.getBoundingClientRect();
-    const bar = navigation.getBoundingClientRect();
-    const before = item.left - (bar.left + padding("left"));
-    const after = item.right - (bar.right - padding("right"));
-    // Boxes are physical, so the same arithmetic holds in a right-to-left page.
-    if (before < 0) navigation.scrollBy({ left: before });
-    else if (after > 0) navigation.scrollBy({ left: after });
-  }
-
   private isInPanel(event: Event): boolean {
     const path = typeof event.composedPath === "function" ? event.composedPath() : [];
     if (path.some((node) => node === this.toggle || node === this.drawer)) return true;
@@ -279,10 +285,36 @@ export class IdgLayout {
   private observeSizes(): void {
     if (typeof ResizeObserver === "undefined") return;
     this.resizeObserver?.disconnect();
-    this.resizeObserver = new ResizeObserver(this.readMode);
+    this.resizeObserver = new ResizeObserver(this.readSizes);
     this.resizeObserver.observe(this.host);
+    if (this.headerElement) this.resizeObserver.observe(this.headerElement);
+    if (this.actionsElement) this.resizeObserver.observe(this.actionsElement);
     if (this.toggle) this.resizeObserver.observe(this.toggle);
     if (this.drawer) this.resizeObserver.observe(this.drawer);
+  }
+
+  private readonly readSizes = (): void => {
+    this.readMode();
+    this.readPinned();
+  };
+
+  // What the layout pins to the top of the window is as tall as it is drawn: a navigation that wraps
+  // makes the bar taller than the one row the token names. The bar and the strip of actions are the
+  // two things a layout pins there; a box that is not pinned, or is not drawn as a box, is not one.
+  private readPinned(): void {
+    // A shell inside the page is not the page's chrome: what scrolls under it is its own.
+    if (this.embedded) {
+      pinInset(document, this, undefined);
+      return;
+    }
+    const pinnedHeights = [this.headerElement, this.actionsElement].flatMap((element) => {
+      if (!element) return [];
+      const { position, display } = getComputedStyle(element);
+      if (position !== "sticky" || display === "contents") return [];
+      return [element.getBoundingClientRect().height];
+    });
+    const tallest = Math.max(0, ...pinnedHeights);
+    pinInset(document, this, tallest > 0 ? tallest : undefined);
   }
 
   private readonly readMode = (): void => {
@@ -429,6 +461,9 @@ export class IdgLayout {
   private settleLayout(taken: Viewport | undefined): void {
     // Read before readMode(), which can move focus itself when it reopens the navigation.
     const active = deepActiveElement();
+    // Only the mode is read here, not what the layout pins: a layout that pins something other than
+    // the last one draws the bar and the strip of actions differently, which the observer of both
+    // sees (`layout-pinned-inset` switches the layout and reads what is published).
     this.readMode();
     if (!taken) return;
     const previous = taken.focused;
@@ -492,7 +527,7 @@ export class IdgLayout {
     const hasHeader = presence.brand || presence.navigation || presence.actions;
     return (
       <div
-        class={{ shell: true, "no-hero": !presence.hero }}
+        class={{ shell: true, "no-hero": !presence.hero, "no-aside": !presence.aside }}
         part="shell"
         ref={(element) => (this.shell = element)}
       >
@@ -542,38 +577,40 @@ export class IdgLayout {
               >
                 <idg-icon name="close" />
               </button>
-              <nav
-                class="navigation"
-                part="navigation"
-                aria-label={this.navigationLabel}
-                ref={(element) => (this.navigationElement = element)}
-              >
+              <nav class="navigation" part="navigation" aria-label={this.navigationLabel}>
                 <slot name="navigation" onSlotchange={this.readPresence} />
               </nav>
             </dialog>
           </div>
-          <div class="actions" part="actions" hidden={!presence.actions}>
+          <div
+            class="actions"
+            part="actions"
+            hidden={!presence.actions}
+            ref={(element) => (this.actionsElement = element)}
+          >
             <slot name="actions" onSlotchange={this.readPresence} />
           </div>
         </header>
-        <div class="hero" part="hero" hidden={!presence.hero}>
-          <slot name="hero" onSlotchange={this.readPresence} />
+        <div class="page">
+          <div class="hero" part="hero" hidden={!presence.hero}>
+            <slot name="hero" onSlotchange={this.readPresence} />
+          </div>
+          <main
+            class="main"
+            part="main"
+            id="main"
+            tabindex="-1"
+            ref={(element) => (this.main = element)}
+          >
+            <slot />
+          </main>
+          <aside class="aside" part="aside" aria-label={this.asideLabel} hidden={!presence.aside}>
+            <slot name="aside" onSlotchange={this.readPresence} />
+          </aside>
+          <footer class="footer" part="footer" hidden={!presence.footer}>
+            <slot name="footer" onSlotchange={this.readPresence} />
+          </footer>
         </div>
-        <main
-          class="main"
-          part="main"
-          id="main"
-          tabindex="-1"
-          ref={(element) => (this.main = element)}
-        >
-          <slot />
-        </main>
-        <aside class="aside" part="aside" aria-label={this.asideLabel} hidden={!presence.aside}>
-          <slot name="aside" onSlotchange={this.readPresence} />
-        </aside>
-        <footer class="footer" part="footer" hidden={!presence.footer}>
-          <slot name="footer" onSlotchange={this.readPresence} />
-        </footer>
       </div>
     );
   }

@@ -174,7 +174,7 @@ track size), `layout.aside-width` (default side region of `idg-sidebar`), `layou
 thickness of the bar or strip across the top that carries the navigation or the page actions),
 `layout.rail-width` (the width of a navigation rail, and of the drawer that replaces the navigation
 when it collapses), `layout.sticky-inset` (the block size of chrome pinned to the top of the viewport,
-`0` when nothing is, so scrolling a focused element into view leaves it clear of that chrome) and
+`0px` when nothing is, so scrolling a focused element into view leaves it clear of that chrome) and
 `layout.shell` (the layout's own id, which `idg-layout` reads with a style query to choose its
 arrangement; it is the one token that is not a length or a number). Gaps and gutters alias the
 space scale, so they stay fluid; multiply `layout.gap` by `--idg-density-gap-scale` to follow the UX

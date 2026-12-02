@@ -12,7 +12,11 @@
 
    The layout is read with a style query on --idg-layout-shell, which every layout names. Each
    arrangement says in --_nav how it draws the navigation (inline, disclosure or drawer), which the
-   script reads back instead of measuring anything itself. */
+   script reads back instead of measuring anything itself.
+
+   A layout with a column for the aside beside the content gives it to the content when nothing is
+   slotted into the aside (`.no-aside`). Bento's main tile is padded as its other tiles are below
+   40rem and twice that from there. */
 
 :host {
   display: block;
@@ -55,6 +59,7 @@
   /* The rail grows with the type scale, so the brand keeps its room when the text is larger. */
   --_rail: calc(var(--idg-layout-rail-width) * var(--idg-ux-type-scale));
   --_aside: var(--idg-layout-aside-width);
+  --_aside-track: calc(var(--_aside) + var(--_gap));
   --_section: var(--idg-layout-section-gap);
   --_rule: var(--idg-border-width) var(--idg-border-style) var(--idg-border-color);
   --_surface: linear-gradient(var(--idg-surface-background) 0 0), var(--idg-color-bg);
@@ -79,7 +84,18 @@
   min-block-size: 0;
 }
 
+/* With nothing in the aside it has no column, so the content has it. */
+.shell.no-aside {
+  --_aside: 0px;
+  --_aside-track: 0px;
+}
+
 /* Regions */
+
+/* The regions of the page under the header: a wrapper that only the top bar draws. */
+.page {
+  display: contents;
+}
 
 /* The brand, the menu button and the navigation: a wrapper that only a rail draws. */
 .start {
@@ -369,6 +385,29 @@
   }
 }
 
+/* Where the navigation runs in a row and may wrap (the top bar too, which grows with its rows; not
+   a rail, which stands it in a column), its items are inline boxes in lines of text that are
+   balanced, so no item is left alone on a last line: a flex row fills each line and leaves the last
+   the remainder. */
+@container idg-nav style(--_nav: inline) and (not style(--idg-layout-shell: side-rail)) and
+  (not style(--idg-layout-shell: dashboard)) {
+  .navigation {
+    display: block;
+    text-align: center;
+    text-wrap: balance;
+  }
+
+  /* Half a gap at both ends of each item: the gap between two items is a gap, and every line has
+     the same room at both its ends, so every line is centred. A line may hold one gap less than a
+     flex row would. */
+  ::slotted([slot="navigation"]) {
+    display: inline-block;
+    margin: calc(var(--idg-space-3xs) / 2);
+    /* A label wider than the row breaks inside itself, never past the bar. */
+    overflow-wrap: anywhere;
+  }
+}
+
 @container idg-nav style(--_nav: disclosure) {
   .drawer[open] {
     display: block;
@@ -388,7 +427,7 @@
   .drawer {
     /* The slotted items carry a negative scroll margin for the page's sake, so the drawer that
        scrolls them is padded to match and keeps a focused item inside its own top edge. */
-    scroll-padding-block-start: var(--idg-layout-sticky-inset);
+    scroll-padding-block-start: var(--idg-layout-pinned-inset, var(--idg-layout-sticky-inset));
     --_slide: calc(-100% * var(--idg-motion-enabled));
 
     position: fixed;
@@ -515,66 +554,81 @@
     }
   }
 
+  /* From 72rem the bar is pinned, the navigation is in it and the aside stands beside the content,
+     in every UX mode. The navigation takes the room it needs before the gaps beside it do, and where
+     its links do not fit one row they wrap, balanced and centred, and the bar grows with the rows.
+     The bar is a block of the shell's column and the regions of the page a grid under it, so the
+     bar can grow and be pinned: a pinned box stays within the area it is placed in. */
   @container idg-shell (min-inline-size: 72rem) {
     .shell {
       --_nav: inline;
 
-      grid-template-columns: var(--_edge) minmax(0, 1fr) calc(var(--_aside) + var(--_gap)) var(
-          --_edge
-        );
-      grid-template-rows: var(--_bar) auto minmax(0, 1fr) auto auto;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .page {
+      flex: 1 1 auto;
+      display: grid;
+      grid-template-columns: var(--_edge) minmax(0, 1fr) var(--_aside-track) var(--_edge);
+      grid-template-rows: auto minmax(0, 1fr) auto;
     }
 
     .header {
       position: sticky;
       inset-block-start: 0;
       z-index: 2;
-      grid-row: 1 / -1;
-      align-self: start;
-      grid-template-columns: auto minmax(0, 1fr) auto;
-      grid-template-areas: "brand nav actions";
-      column-gap: var(--_section);
-      block-size: var(--_bar);
-      padding-block: 0;
-    }
-
-    /* The bar is one row of a fixed height. A long navigation stays on it and scrolls along it,
-       and what it scrolls to is kept clear of the brand and of the actions. */
-    .navigation {
-      box-sizing: border-box;
-      max-block-size: 100%;
-      flex-wrap: nowrap;
-      justify-content: safe center;
-      overflow: auto;
-      padding-block: 0;
-      scroll-padding-inline: var(--_pad);
-      /* The scrollbar takes room from the bar, not from beyond it. */
-      scrollbar-width: thin;
-    }
-
-    ::slotted([slot="navigation"]) {
       flex: none;
-      white-space: nowrap;
+      /* The navigation takes the room it needs, and what is left over is the gaps' on each side of
+         it, which give it up down to the least before it wraps. */
+      grid-template-columns:
+        auto minmax(var(--_gap), 1fr) minmax(0, max-content) minmax(var(--_gap), 1fr)
+        auto;
+      grid-template-areas: "brand . nav . actions";
+      column-gap: 0;
+      min-block-size: var(--_bar);
+      padding-block: 0;
+      /* The bar is as wide as the navigation needs, which grows with the type, not as wide as the
+         content: the room beside the content is the bar's to use. */
+      padding-inline: min(
+        var(--_edge),
+        max(
+          var(--_gutter),
+          calc((100% - var(--idg-size-3xl) * 4 / 3 * var(--idg-ux-type-scale)) / 2)
+        )
+      );
+    }
+
+    /* The ring of a link in the first row and the last is drawn inside the bar: with the half gap a
+       link has of its own, the navigation leaves the rest of the ring's room above and below. */
+    .navigation {
+      margin-block: calc(
+        var(--_ring-width) + var(--idg-focus-ring-offset) - var(--idg-space-3xs) / 2
+      );
     }
 
     .hero {
       grid-column: 2 / 4;
-      grid-row: 2;
+      grid-row: 1;
       margin-block-start: var(--_section);
       padding: var(--_section);
     }
 
     .main {
       grid-column: 2;
-      grid-row: 3;
+      grid-row: 2;
     }
 
     .aside {
       grid-column: 3;
-      grid-row: 3;
+      grid-row: 2;
       align-self: start;
       margin-block: var(--_section);
       margin-inline-start: var(--_gap);
+    }
+
+    .footer {
+      grid-row: 3;
     }
   }
 }
@@ -928,9 +982,7 @@
 
   @container idg-shell (min-inline-size: 72rem) {
     .shell {
-      grid-template-columns: var(--_edge) minmax(0, 1fr) calc(var(--_aside) + var(--_gap)) var(
-          --_edge
-        );
+      grid-template-columns: var(--_edge) minmax(0, 1fr) var(--_aside-track) var(--_edge);
     }
 
     .hero {
@@ -1037,9 +1089,11 @@
       box-sizing: border-box;
       padding: var(--_pad);
       overflow: auto;
+      /* A focused item is scrolled to the edge of what is kept clear, with its ring outside it. */
+      scroll-padding-block: calc(var(--_ring-width) + var(--idg-focus-ring-offset));
       /* The items opt out of the page's scroll padding with a negative scroll margin of the same
          size, which this scroller would otherwise take as room above its first item. */
-      scroll-padding-block-start: var(--idg-layout-sticky-inset);
+      scroll-padding-block-start: var(--idg-layout-pinned-inset, var(--idg-layout-sticky-inset));
       font-size: calc(var(--idg-font-size-step-neg1) * var(--idg-ux-type-scale));
     }
 
@@ -1201,8 +1255,16 @@
     background: var(--idg-surface-background);
   }
 
+  /* The main tile has twice the others' padding where there is room; in one column on a phone
+     it has the same, which leaves the page's content most of the window. */
   .main {
-    padding: calc(var(--_pad) * 2);
+    padding: var(--_pad);
+  }
+
+  @container idg-shell (min-inline-size: 40rem) {
+    .main {
+      padding: calc(var(--_pad) * 2);
+    }
   }
 
   .footer {
@@ -1318,6 +1380,12 @@
       grid-row: 2 / 4;
     }
 
+    /* The aside's column is the content's where there is no aside. */
+    .no-aside .hero,
+    .no-aside .main {
+      grid-column: 1 / -1;
+    }
+
     .footer {
       grid-column: 1 / -1;
       grid-row: 4;
@@ -1427,9 +1495,7 @@
   /* Wide enough, the related items leave their band for a tile beside the content. */
   @container idg-shell (min-inline-size: 72rem) {
     .shell {
-      grid-template-columns: var(--_edge) minmax(0, 1fr) calc(var(--_aside) + var(--_gap)) var(
-          --_edge
-        );
+      grid-template-columns: var(--_edge) minmax(0, 1fr) var(--_aside-track) var(--_edge);
       grid-template-rows: auto auto auto;
     }
 
