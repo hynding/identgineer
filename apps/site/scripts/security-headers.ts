@@ -126,10 +126,24 @@ export interface HeadersFile {
  * The headers file a deployment reads: every response carries `headers`, and the response that
  * serves one of `files` (by its path in `www`, whatever address asked for it) carries its headers
  * too. The account's pages are one visitor's, so no cache keeps them and no search engine lists them.
+ * A page whose address carries a secret (the reset's code, until the page takes it out) sends no
+ * referrer, so the requests for its own scripts and styles do not carry the address either.
  */
-export function headersFile(policy: string, privateFiles: readonly string[]): HeadersFile {
+export function headersFile(
+  policy: string,
+  privateFiles: readonly string[],
+  secretAddressFiles: readonly string[] = [],
+): HeadersFile {
+  const secret = new Set(secretAddressFiles);
   return {
     headers: securityHeaders(policy),
-    files: Object.fromEntries(privateFiles.map((file) => [file, PRIVATE_PAGE_HEADERS])),
+    files: Object.fromEntries(
+      privateFiles.map((file) => [
+        file,
+        secret.has(file)
+          ? { ...PRIVATE_PAGE_HEADERS, "Referrer-Policy": "no-referrer" }
+          : PRIVATE_PAGE_HEADERS,
+      ]),
+    ),
   };
 }

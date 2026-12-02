@@ -162,7 +162,11 @@ async function prerender(): Promise<void> {
   for (const file of UNUSED_OUTPUT) rmSync(join(WWW, file), { force: true });
   const policy = contentSecurityPolicy(styles, backend?.origin);
   const privateFiles = pages.flatMap((page) => (page.view === undefined ? [] : [page.file]));
-  write(HEADERS_FILE, `${JSON.stringify(headersFile(policy, privateFiles), null, 2)}\n`);
+  const secretAddressFiles = pages.flatMap((page) => (page.view === "reset" ? [page.file] : []));
+  write(
+    HEADERS_FILE,
+    `${JSON.stringify(headersFile(policy, privateFiles, secretAddressFiles), null, 2)}\n`,
+  );
   console.log(`Prerendered ${String(pages.length)} pages for ${siteUrl.href}`);
 }
 
