@@ -433,7 +433,9 @@ tests serve the site with exactly these headers (`scripts/static-server.ts`, als
 need not be served itself. It is `{ "headers": {…}, "files": {…} }`: `headers` go with every
 response, and `files` names, by its path in `www`, each account page with the headers it adds
 (`Cache-Control: no-store`, `X-Robots-Tag: noindex`, and for the password reset, whose address carries
-its code until the page takes it out, `Referrer-Policy: no-referrer`).
+its code until the page takes it out, `Referrer-Policy: no-referrer`). The reset page also says
+`<meta name="referrer" content="no-referrer">` first in its head, so a deployment that drops the
+header still sends no referrer.
 
 ## Tests
 
