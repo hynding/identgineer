@@ -15,6 +15,11 @@ export interface AccessInput {
   readonly reason?: SignOutReason;
   /** How a sign-out made on this page went, once it has answered. */
   readonly signOut?: "signed-out" | "superseded" | "server-unreachable";
+  /**
+   * Whether the visitor signed in on the registration page by registering. That session's refresh
+   * token came back in the answer's body, so it lives in this page's memory only and ends with it.
+   */
+  readonly registeredHere?: boolean;
 }
 
 export type Access =
@@ -24,6 +29,7 @@ export type Access =
   | { readonly kind: "show" }
   | { readonly kind: "signing-out" }
   | { readonly kind: "signed-out-unreachable" }
+  | { readonly kind: "registered" }
   | { readonly kind: "redirect"; readonly to: string };
 
 const SIGN_IN = "/account/sign-in/";
@@ -34,7 +40,8 @@ const SIGN_IN = "/account/sign-in/";
  * password reset is shown to anyone, at once, since it needs no session. Nothing is shown as one
  * visitor's before the session is known. A sign-out made on a signed-in page keeps the visitor
  * there until it has answered, so that a server it could not reach, which may keep the session
- * alive, is said where it happened. This is a convenience, not access control: the backend refuses
+ * alive, is said where it happened. A visitor who has just registered stays on the registration page:
+ * that session ends with the page, so sending them on would sign them out. This is a convenience, not access control: the backend refuses
  * every request without a valid token.
  */
 export function accessOf(input: AccessInput): Access {
@@ -50,5 +57,7 @@ export function accessOf(input: AccessInput): Access {
       ? { kind: "signed-out-unreachable" }
       : { kind: "redirect", to: SIGN_IN };
   }
-  return status === "signed-out" ? { kind: "show" } : { kind: "redirect", to: nextPath(search) };
+  if (status === "signed-out") return { kind: "show" };
+  if (route.view === "register" && input.registeredHere === true) return { kind: "registered" };
+  return { kind: "redirect", to: nextPath(search) };
 }
