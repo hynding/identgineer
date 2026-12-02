@@ -333,7 +333,7 @@ test.describe("the site's own tracker @account-shell", () => {
     expect(backend.ingested).toEqual([]);
   });
 
-  test("puts Analytics choices in the footer where its other content starts, in every layout", async ({
+  test("puts Analytics choices and each line of the colophon in the footer where its other content starts, in every layout", async ({
     page,
     context,
   }) => {
@@ -356,16 +356,37 @@ test.describe("the site's own tracker @account-shell", () => {
             const element = document.querySelector(selector);
             return element === null ? undefined : Math.round(element.getBoundingClientRect().left);
           };
+          // Where each line of the colophon's text starts, which its alignment decides.
+          const lineStarts = (selector: string) => {
+            const element = document.querySelector(selector);
+            if (element === null) return [];
+            const range = document.createRange();
+            range.selectNodeContents(element);
+            const lines = new Map<number, number>();
+            for (const rect of range.getClientRects()) {
+              const top = Math.round(rect.top);
+              lines.set(top, Math.min(lines.get(top) ?? Infinity, Math.round(rect.left)));
+            }
+            return [...lines.values()];
+          };
           return {
             choices: left('.site-footer idg-icon[name="shield"]'),
             links: left(".site-footer-pages li:first-child a"),
             colophon: left(".site-footer .colophon"),
+            colophonLines: lineStarts(".site-footer .colophon"),
           };
         });
         if (starts.choices === undefined || starts.choices !== starts.links) {
           problems.push(`${layout} at ${String(width)}px: ${JSON.stringify(starts)}`);
         } else if (starts.links !== starts.colophon) {
           problems.push(`${layout} at ${String(width)}px: ${JSON.stringify(starts)}`);
+        } else if (
+          starts.colophonLines.length === 0 ||
+          starts.colophonLines.some((line) => line !== starts.links)
+        ) {
+          problems.push(
+            `${layout} at ${String(width)}px, colophon's lines: ${JSON.stringify(starts)}`,
+          );
         }
       }
     }
