@@ -138,6 +138,115 @@ async function dashboard(page: Page, context: Parameters<typeof fakeBackend>[0],
 }
 
 const figures = (page: Page) => page.locator(".dashboard-figures idg-stat");
+test.describe("the profile against a hostile backend @account-data", () => {
+  const LONG = "U".repeat(3000);
+  const at = "2026-01-01T00:00:00.000Z";
+
+  for (const width of [320, 1280]) {
+    test(`draws the account, its profile and its sessions as text, the longest within the page, at ${String(width)}px`, async ({
+      page,
+      context,
+    }) => {
+      const backend = await signedIn(context);
+      backend.respond(
+        "GET",
+        /^\/api\/users\/me$/,
+        {
+          status: 200,
+          body: {
+            id: 1,
+            username: `${MARKUP}${BIDI}${LONG}`,
+            email: `${LONG}${MARKUP}@example.com`,
+            provider: "local",
+            confirmed: true,
+            blocked: false,
+          },
+        },
+        true,
+      );
+      backend.respond(
+        "GET",
+        /^\/api\/profiles$/,
+        {
+          status: 200,
+          body: {
+            data: [
+              {
+                id: 1,
+                documentId: "p1",
+                displayName: `${MARKUP}${LONG}`,
+                bio: `${BIDI}${LONG}`,
+                locale: MARKUP,
+                timezone: MARKUP,
+                marketingOptIn: false,
+              },
+            ],
+            meta: { pagination: { page: 1, pageSize: 25, pageCount: 1, total: 1 } },
+          },
+        },
+        true,
+      );
+      backend.respond(
+        "GET",
+        /^\/api\/auth\/sessions$/,
+        {
+          status: 200,
+          body: {
+            data: [
+              { id: "s1", deviceName: `${MARKUP}${LONG}`, current: true, lastActiveAt: at },
+              { id: "s2", deviceName: `${BIDI}\u0000\u0007`, current: false, lastActiveAt: at },
+              { id: "s3", current: false, lastActiveAt: at },
+            ],
+          },
+        },
+        true,
+      );
+      await page.setViewportSize({ width, height: 900 });
+      await openAccount(page, "/account/");
+      await expect(page.locator(".account-facts")).toContainText(MARKUP);
+      await expect(page.locator("idg-profile").locator('[part="session"]')).toHaveCount(3);
+      await expect(page.locator("idg-profile").locator('[part="session"]').first()).toContainText(
+        MARKUP,
+      );
+      await expectInert(page);
+      expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0);
+    });
+  }
+
+  for (const [what, path, body] of [
+    ["an account of the wrong shape", /^\/api\/users\/me$/, { id: "1", username: 7 }],
+    ["an account of null", /^\/api\/users\/me$/, null],
+    [
+      "sessions of the wrong shape",
+      /^\/api\/auth\/sessions$/,
+      { data: [{ id: 1, current: "yes" }] },
+    ],
+    ["sessions of null", /^\/api\/auth\/sessions$/, { data: null }],
+    [
+      "a session whose device is null",
+      /^\/api\/auth\/sessions$/,
+      { data: [{ id: "s", deviceName: null, current: true, lastActiveAt: at }] },
+    ],
+    ["profiles of the wrong shape", /^\/api\/profiles$/, { data: "profile" }],
+  ] as const) {
+    test(`draws a page that says what it can for ${what}, and nothing the backend sent runs`, async ({
+      page,
+      context,
+    }) => {
+      const backend = await signedIn(context);
+      backend.respond("GET", path, { status: 200, body }, true);
+      await page.setViewportSize({ width: 320, height: 900 });
+      await openAccount(page, "/account/");
+      await expect(page.locator("idg-profile, .account-notice, idg-sign-in").first()).toBeVisible({
+        timeout: 10_000,
+      });
+      await expect(page.locator("idg-skeleton")).toHaveCount(0, { timeout: 10_000 });
+      await expectInert(page);
+      expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0);
+    });
+  }
+});
+
 const rows = (page: Page) => page.locator("idg-event-table tbody tr");
 
 test.describe("the dashboard @account-data", () => {
