@@ -97,4 +97,44 @@ describe("what an account page shows", () => {
       accessOf(input("/account/sign-in/", { status: "signed-out", unreachable: true })),
     ).toEqual({ kind: "show" });
   });
+
+  it("waits on a signed-in page while a sign-out made on it is under way, instead of sending the visitor to sign in", () => {
+    for (const path of SIGNED_IN_PAGES) {
+      expect(accessOf(input(path, { status: "signed-out", reason: "user" }))).toEqual({
+        kind: "signing-out",
+      });
+    }
+  });
+
+  it("says a sign-out made on the page could not reach the server, which the next page could not say", () => {
+    expect(
+      accessOf(
+        input("/account/", { status: "signed-out", reason: "user", signOut: "server-unreachable" }),
+      ),
+    ).toEqual({ kind: "signed-out-unreachable" });
+  });
+
+  it("sends the visitor to sign in, carrying nothing, once a sign-out made on the page is done", () => {
+    for (const signOut of ["signed-out", "superseded"] as const) {
+      expect(
+        accessOf(input("/dashboard/", { status: "signed-out", reason: "user", signOut })),
+      ).toEqual({ kind: "redirect", to: "/account/sign-in/" });
+    }
+  });
+
+  it.each(["expired", "other-tab", "no-session", "user-changed"] as const)(
+    "sends a visitor signed out by %s to sign in again, carrying the page",
+    (reason) => {
+      expect(accessOf(input("/dashboard/", { status: "signed-out", reason }))).toEqual({
+        kind: "redirect",
+        to: "/account/sign-in/?next=%2Fdashboard%2F",
+      });
+    },
+  );
+
+  it("shows a signed-in page again when another tab's sign-in stands after a sign-out made on it", () => {
+    expect(
+      accessOf(input("/account/", { status: "signed-in", reason: "user", signOut: "superseded" })),
+    ).toEqual({ kind: "show" });
+  });
 });
