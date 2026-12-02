@@ -717,8 +717,8 @@ Slots `trigger` and default; part `surface`.
 
 ### `idg-tooltip`
 
-`text`, `placement` (default `top`), `offset` (default 8) and `for`; the default slot is the trigger.
-Part `tooltip`.
+`text`, `placement` (default `top`), `offset` (default 8), `for` and `repeats-name`; the default slot
+is the trigger. Part `tooltip`.
 
 - Shows after `--idg-feedback-hover-delay` (see the tokens; 250ms in `power`, 700ms in `calm`) for a
   mouse or pen, at once on keyboard focus (`:focus-visible`), and never for touch, so a long press
@@ -726,7 +726,9 @@ Part `tooltip`.
   stays until the pointer leaves or focus moves, and Escape hides it without closing anything else.
   It also hides on scroll. Reduced motion removes the fade's movement.
 - Text only, set as text. It is the trigger's accessible description (see above); the drawn hint is
-  `aria-hidden`, so it is not read twice. Put anything interactive in an `idg-popover`.
+  `aria-hidden`, so it is not read twice. Where the text is the trigger's name, as on a button drawn
+  as its icon alone, `repeats-name` gives the trigger no description, which would only say the name
+  again. Put anything interactive in an `idg-popover`.
 - A `popover="hint"`, so it does not close an open menu or popover; `manual` where `hint` is not
   supported.
 
