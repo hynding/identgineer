@@ -44,8 +44,16 @@ describe("page metadata", () => {
     expect(metadata.robots).toBe("noindex");
   });
 
-  it("lets every real page be indexed", () => {
+  it("lets every real page be indexed, but the account's", () => {
     expect(pageMetadata(docs, SITE).robots).toBeUndefined();
+    expect(pageMetadata(page("index.html"), SITE).robots).toBeUndefined();
+    for (const file of [
+      "account/index.html",
+      "account/sign-in/index.html",
+      "dashboard/index.html",
+    ]) {
+      expect(pageMetadata(page(file), SITE).robots, file).toBe("noindex");
+    }
   });
 
   it("gives the Open Graph basics, with the URL only where there is a canonical one", () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { livePaths, routeOfContent } from "../src/routes.ts";
+import { isAccountPath, livePaths, routeOfContent } from "../src/routes.ts";
 import { robotsTxt, sitemapXml } from "./sitemap.ts";
 
 const SITE = new URL("https://identgineer.example/");
@@ -8,7 +8,11 @@ describe("the sitemap", () => {
   it("lists every live page by its canonical address, in the route table's order", () => {
     const xml = sitemapXml(SITE, new Set());
     const listed = [...xml.matchAll(/<loc>([^<]*)<\/loc>/g)].map((match) => match[1]);
-    expect(listed).toEqual([...livePaths()].map((path) => new URL(path, SITE).href));
+    expect(listed).toEqual(
+      [...livePaths()]
+        .filter((path) => !isAccountPath(path))
+        .map((path) => new URL(path, SITE).href),
+    );
     expect(listed).toContain("https://identgineer.example/docs/theming/");
   });
 
@@ -17,7 +21,9 @@ describe("the sitemap", () => {
       [
         '<?xml version="1.0" encoding="UTF-8"?>',
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-        ...[...livePaths()].map((path) => `  <url><loc>${new URL(path, SITE).href}</loc></url>`),
+        ...[...livePaths()]
+          .filter((path) => !isAccountPath(path))
+          .map((path) => `  <url><loc>${new URL(path, SITE).href}</loc></url>`),
         "</urlset>",
         "",
       ].join("\n"),
@@ -31,11 +37,21 @@ describe("the sitemap", () => {
     });
     const xml = sitemapXml(SITE, new Set(), generated);
     const listed = [...xml.matchAll(/<loc>([^<]*)<\/loc>/g)].map((match) => match[1]);
-    expect(listed).toEqual([...livePaths(generated)].map((path) => new URL(path, SITE).href));
+    expect(listed).toEqual(
+      [...livePaths(generated)]
+        .filter((path) => !isAccountPath(path))
+        .map((path) => new URL(path, SITE).href),
+    );
     expect(listed.slice(-2)).toEqual([
       "https://identgineer.example/components/idg-button/",
       "https://identgineer.example/components/idg-input/",
     ]);
+  });
+
+  it("leaves out the account's pages, which are drawn for one visitor and kept out of search", () => {
+    const xml = sitemapXml(SITE, new Set());
+    expect(xml).not.toContain("/account/");
+    expect(xml).not.toContain("/dashboard/");
   });
 
   it("leaves out the page not found, and every page asked to stay out of search", () => {
