@@ -13,14 +13,35 @@ class FakeSheet {
   }
 }
 
-function fakeDocument() {
-  return { adoptedStyleSheets: [] as FakeSheet[] };
+interface FakeTarget {
+  top: number;
+  margin: number;
+  scrollIntoView: ReturnType<typeof vi.fn>;
+  getBoundingClientRect: () => { top: number };
+}
+
+function fakeTarget(top: number, margin: number): FakeTarget {
+  return { top, margin, scrollIntoView: vi.fn(), getBoundingClientRect: () => ({ top }) };
+}
+
+function fakeDocument(hash = "", target?: FakeTarget) {
+  return {
+    adoptedStyleSheets: [] as FakeSheet[],
+    location: { hash },
+    documentElement: { padding: 64 },
+    querySelector: (selector: string) => (selector === ":target" ? (target ?? null) : null),
+  };
 }
 
 const asDocument = (fake: ReturnType<typeof fakeDocument>) => fake as unknown as Document;
 
 beforeEach(() => {
   vi.stubGlobal("CSSStyleSheet", FakeSheet);
+  vi.stubGlobal("getComputedStyle", (element: FakeTarget | { padding: number }) =>
+    "margin" in element
+      ? { scrollMarginTop: `${String(element.margin)}px` }
+      : { scrollPaddingTop: `${String(element.padding)}px` },
+  );
 });
 
 afterEach(() => {
@@ -135,5 +156,54 @@ describe("pinInset", () => {
     const document = fakeDocument();
     pinInset(asDocument(document), {}, 65);
     expect(document.adoptedStyleSheets).toHaveLength(0);
+  });
+});
+
+describe("pinInset and the section the address names", () => {
+  // What is published is module state, so each test takes back what it published.
+  const owners: { document: Document; owner: object }[] = [];
+  const pin = (document: ReturnType<typeof fakeDocument>, owner: object, size: number) => {
+    owners.push({ document: asDocument(document), owner });
+    pinInset(asDocument(document), owner, size);
+  };
+  afterEach(() => {
+    for (const { document, owner } of owners.splice(0)) pinInset(document, owner, undefined);
+  });
+
+  it("brings the section back into view when the first bar is measured and the page is where the address left it", () => {
+    const target = fakeTarget(91, 91);
+    const document = fakeDocument("#section", target);
+    const shell = {};
+    pin(document, shell, 125);
+    expect(target.scrollIntoView).toHaveBeenCalledExactlyOnceWith({
+      block: "start",
+      behavior: "instant",
+    });
+    pin(document, shell, 140);
+    expect(target.scrollIntoView, "only for the first bar").toHaveBeenCalledOnce();
+  });
+
+  it("also takes the room the token's padding gave as where the address left it", () => {
+    const target = fakeTarget(64 + 20, 20);
+    pin(fakeDocument("#section", target), {}, 125);
+    expect(target.scrollIntoView).toHaveBeenCalledOnce();
+  });
+
+  it("leaves a visitor who has scrolled since where they are", () => {
+    const target = fakeTarget(300, 91);
+    pin(fakeDocument("#section", target), {}, 125);
+    expect(target.scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it("does nothing for an address that names no section", () => {
+    const target = fakeTarget(91, 91);
+    pin(fakeDocument("", target), {}, 125);
+    expect(target.scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it("does nothing when the address names nothing on the page", () => {
+    expect(() => {
+      pin(fakeDocument("#missing"), {}, 125);
+    }).not.toThrow();
   });
 });
