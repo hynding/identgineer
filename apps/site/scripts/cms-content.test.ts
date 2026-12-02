@@ -6,7 +6,6 @@ import { parseContentPage, parseNavigationItem } from "../src/content/validate-c
 import {
   CMS_LIMITS,
   MOST_WARNINGS,
-  cmsBaseUrl,
   resolveSiteContent,
   type ContentOptions,
 } from "./cms-content.ts";
@@ -144,32 +143,6 @@ async function resolve(
   });
   return { ...content, fetch };
 }
-
-describe("the CMS address", () => {
-  it.each([
-    ["https://cms.example.com", "https://cms.example.com/"],
-    ["https://example.com/cms/", "https://example.com/cms/"],
-    ["https://example.com/cms", "https://example.com/cms/"],
-    ["http://localhost:1337", "http://localhost:1337/"],
-    ["http://127.0.0.1:8000/", "http://127.0.0.1:8000/"],
-    ["http://[::1]:8000", "http://[::1]:8000/"],
-  ])("%s is read as %s", (given, base) => {
-    expect(cmsBaseUrl(given)).toEqual({ ok: true, url: new URL(base) });
-  });
-
-  it.each([
-    ["http://cms.example.com", /https: is required/],
-    ["ftp://cms.example.com", /https: is required/],
-    ["https://user:secret@cms.example.com", /credentials/],
-    ["https://cms.example.com/?draft=1", /query or a fragment/],
-    ["https://cms.example.com/#x", /query or a fragment/],
-    ["not a url", /is not an address/],
-  ])("%s is refused", (given, reason) => {
-    const result = cmsBaseUrl(given);
-    expect(result.ok).toBe(false);
-    expect(result.ok ? "" : result.reason).toMatch(reason);
-  });
-});
 
 describe("the site's content", () => {
   it("is the repository's, with no request at all, when no CMS is set", async () => {

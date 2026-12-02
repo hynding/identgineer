@@ -56,7 +56,11 @@ describe("the backend a build is given", () => {
     expect(
       siteBackendFrom({ IDG_CMS_URL: "http://localhost:1337", IDG_TRACKING_KEY: ` ${KEY} ` }),
     ).toEqual({
-      backend: { baseUrl: "http://localhost:1337/", origin: "http://localhost:1337", trackingKey: KEY },
+      backend: {
+        baseUrl: "http://localhost:1337/",
+        origin: "http://localhost:1337",
+        trackingKey: KEY,
+      },
       warnings: [],
     });
   });
@@ -82,16 +86,19 @@ describe("the backend a build is given", () => {
       IDG_CMS_URL: "https://cms.example.com",
       IDG_TRACKING_KEY: key,
     });
-    expect(backend).toEqual({ baseUrl: "https://cms.example.com/", origin: "https://cms.example.com" });
+    expect(backend).toEqual({
+      baseUrl: "https://cms.example.com/",
+      origin: "https://cms.example.com",
+    });
     expect(warnings).toEqual([
       "Tracking: IDG_TRACKING_KEY is not a property's ingest key (16 to 128 letters, digits, - or _); the site does not track itself",
     ]);
   });
 
   it("names the endpoint the tracker sends to, under the CMS's path", () => {
-    expect(ingestEndpoint({ baseUrl: "https://example.com/cms/", origin: "https://example.com" })).toBe(
-      "https://example.com/cms/api/ingest/events",
-    );
+    expect(
+      ingestEndpoint({ baseUrl: "https://example.com/cms/", origin: "https://example.com" }),
+    ).toBe("https://example.com/cms/api/ingest/events");
   });
 });
 
@@ -108,7 +115,11 @@ function headWith(tags: Readonly<Record<string, string>>) {
 
 describe("the backend a page reads from its head", () => {
   it("is what the build wrote, through the same checks", () => {
-    const backend = { baseUrl: "https://cms.example.com/", origin: "https://cms.example.com", trackingKey: KEY };
+    const backend = {
+      baseUrl: "https://cms.example.com/",
+      origin: "https://cms.example.com",
+      trackingKey: KEY,
+    };
     const tags = Object.fromEntries(
       backendMetaTags(backend).map(({ name, content }) => [name, content]),
     );
@@ -124,14 +135,16 @@ describe("the backend a page reads from its head", () => {
 
   it("writes no tag for a build without a backend, and no key tag without a key", () => {
     expect(backendMetaTags(undefined)).toEqual([]);
-    expect(backendMetaTags({ baseUrl: "https://cms.example.com/", origin: "https://cms.example.com" })).toEqual([
-      { name: BACKEND_META, content: "https://cms.example.com/" },
-    ]);
+    expect(
+      backendMetaTags({ baseUrl: "https://cms.example.com/", origin: "https://cms.example.com" }),
+    ).toEqual([{ name: BACKEND_META, content: "https://cms.example.com/" }]);
   });
 
   it("drops a key the checks refuse", () => {
     expect(
-      readSiteBackend(headWith({ [BACKEND_META]: "https://cms.example.com/", [TRACKING_KEY_META]: "x" })),
+      readSiteBackend(
+        headWith({ [BACKEND_META]: "https://cms.example.com/", [TRACKING_KEY_META]: "x" }),
+      ),
     ).toEqual({ baseUrl: "https://cms.example.com/", origin: "https://cms.example.com" });
   });
 });
