@@ -155,6 +155,25 @@ test.describe("the pages for a signed-in or a signed-out visitor @account-flows"
     await landsOn(page, "/account/properties/");
   });
 
+  test("leave the page they send a visitor away from out of the history, so Back does not return there", async ({
+    page,
+    context,
+  }) => {
+    const backend = await fakeBackend(context);
+    backend.addUser();
+    await page.goto("/docs/");
+    await hydrated(page, "site-content-page");
+    await page.goto("/account/");
+    await landsOn(page, "/account/sign-in/");
+    await page.goBack();
+    await expect(page).toHaveURL(`${BACKEND_SITE}/docs/`);
+    await backend.signIn();
+    await page.goto("/account/sign-in/");
+    await landsOn(page, "/account/");
+    await page.goBack();
+    await expect(page).toHaveURL(`${BACKEND_SITE}/docs/`);
+  });
+
   test("say the server could not be reached, and try again when asked", async ({
     page,
     context,
@@ -280,6 +299,32 @@ test.describe("the profile and signing out @account-flows", () => {
     await landsOn(page, "/account/sign-in/");
     await expectAccountLink(page, "Sign in", "/account/sign-in/");
     expect(backend.identity.activeSessionCount(ADA.email)).toBe(0);
+  });
+
+  test("sends one sign-out, and no second lookup of the session, for clicks that come before the page has drawn the first", async ({
+    page,
+    context,
+  }) => {
+    const backend = await fakeBackend(context);
+    backend.addUser();
+    await backend.signIn();
+    await openAccount(page, "/account/");
+    await expect(page.locator("idg-profile")).toBeVisible();
+    const release = backend.identity.holdNext("POST", "/api/auth/logout");
+    const sent = () => backend.requests.map((request) => `${request.method} ${request.path}`);
+    const before = sent().length;
+    let left: number | undefined;
+    page.on("framenavigated", (frame) => {
+      if (frame === page.mainFrame() && left === undefined) left = sent().length;
+    });
+    await page.evaluate(() => {
+      const button = document.querySelector<HTMLElement>(".account-card idg-button");
+      for (let click = 0; click < 3; click += 1) button?.click();
+    });
+    await expect.poll(() => sent().filter((request) => request.endsWith("/logout")).length).toBe(1);
+    release();
+    await landsOn(page, "/account/sign-in/");
+    expect(sent().slice(before, left)).toEqual(["POST /api/auth/logout", "POST /api/auth/refresh"]);
   });
 
   test("says when the server could not be told, and that the session may stay active there", async ({
