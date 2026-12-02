@@ -50,6 +50,8 @@ export function renderDocument({
   const head = [
     '<meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
+    // Before anything the page loads, so no request leaves with the address in its referrer.
+    metadata.referrer === undefined ? "" : meta("name", "referrer", metadata.referrer),
     `<script src="${escape(assets.bootstrap.src)}" integrity="${escape(assets.bootstrap.integrity)}"></script>`,
     `<title>${escape(metadata.title)}</title>`,
     meta("name", "description", metadata.description),

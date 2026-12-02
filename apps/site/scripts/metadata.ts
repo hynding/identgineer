@@ -13,6 +13,8 @@ export interface PageMetadata {
   /** Absent for the 404 page, which is served at whatever address was asked for. */
   readonly canonicalUrl: string | undefined;
   readonly robots: "noindex" | undefined;
+  /** The reset page's address holds a reset code, which no request it makes may carry away. */
+  readonly referrer: "no-referrer" | undefined;
   readonly openGraph: readonly (readonly [OpenGraphProperty, string])[];
   /** The browser's own chrome, before the page has painted, in the default theme of each scheme. */
   readonly themeColors: { readonly light: string; readonly dark: string };
@@ -49,6 +51,7 @@ export function pageMetadata(page: PrerenderedPage, siteUrl: URL, seo: Seo = {})
       page.path === undefined || page.view !== undefined || seo.noIndex === true
         ? "noindex"
         : undefined,
+    referrer: page.view === "reset" ? "no-referrer" : undefined,
     openGraph,
     themeColors: defaultThemeColors(),
   };
