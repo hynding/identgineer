@@ -1,5 +1,5 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { HydrateResults, SerializeDocumentOptions } from "@stencil/core/internal";
 import { bootstrapScriptAttributes } from "@identgineer/variations/bootstrap-tag";
@@ -39,7 +39,7 @@ const HYDRATE = join(SITE, "hydrate", "index.mjs");
 function outputFolder(args: readonly string[]): string {
   const index = args.indexOf("--out");
   const named = index === -1 ? undefined : args[index + 1];
-  return join(SITE, named ?? "www");
+  return resolve(SITE, named ?? "www");
 }
 
 const WWW = outputFolder(process.argv.slice(2));
@@ -64,6 +64,7 @@ async function render(
   if (content !== undefined) attributes.page = JSON.stringify(content);
   // Only labels the CMS gave: with none, the page is the same byte for byte as without a CMS.
   if (labels !== NO_LABELS) attributes.navigation = JSON.stringify(labels);
+  if (page.view !== undefined) attributes.view = page.view;
   const results = await hydrate.renderToString(
     renderDocument({
       metadata,

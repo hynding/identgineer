@@ -1,0 +1,50 @@
+import type { Page } from "@playwright/test";
+import { expect } from "./fixtures";
+import { hydrated } from "./pages";
+
+/** A field of one of the library's forms on the page, by its name. */
+export function field(page: Page, name: string) {
+  return page.locator(`idg-input[name="${name}"] input`);
+}
+
+/** Opens one of the account's pages and waits for it to hydrate. */
+export async function openAccount(page: Page, path: string): Promise<void> {
+  await page.goto(path);
+  await hydrated(page, "site-account-page");
+}
+
+/** Waits for the page to be at `path`, with its query, once any redirect is done. */
+export async function landsOn(page: Page, path: string): Promise<void> {
+  await expect(page).toHaveURL((url) => `${url.pathname}${url.search}` === path, {
+    timeout: 10_000,
+  });
+  await hydrated(page, "site-account-page");
+}
+
+/** Signs in through the sign-in form, as a visitor would. */
+export async function signInThroughForm(
+  page: Page,
+  user: { readonly email: string; readonly password: string },
+): Promise<void> {
+  await field(page, "identifier").fill(user.email);
+  await field(page, "password").fill(user.password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+}
+
+/** The account's link in the shell's actions. */
+export function accountLink(page: Page) {
+  return page.locator("site-account-link").getByRole("link");
+}
+
+/** Expects the account's link to say `name` and go to `href`. */
+export async function expectAccountLink(page: Page, name: string, href: string): Promise<void> {
+  await expect(accountLink(page)).toHaveAccessibleName(name, { timeout: 10_000 });
+  await expect(accountLink(page)).toHaveAttribute("href", href);
+}
+
+/** Everything the page keeps in its storage, as text, which no password or token may be in. */
+export function storedText(page: Page): Promise<string> {
+  return page.evaluate(() =>
+    JSON.stringify([Object.entries(localStorage), Object.entries(sessionStorage), document.cookie]),
+  );
+}
