@@ -15,14 +15,21 @@ prerendered, so a change is seen after the next `dev` (or `build`). `IDG_SITE_PO
 
 ## Settings
 
-| Variable       | Meaning                                                                                                                                    | Default                        |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------ |
-| `IDG_SITE_URL` | The site's public address, the root of an origin (`https://identgineer.dev`). Canonical links, Open Graph URLs and the sitemap use it.     | `https://identgineer.example/` |
-| `IDG_CMS_URL`  | The CMS's address (`https://cms.example.com`, or `http://localhost:1337`), read at build time for the reading pages and navigation labels. | unset: the repository's pages  |
+| Variable           | Meaning                                                                                                                                                                                                                  | Default                                         |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------- |
+| `IDG_SITE_URL`     | The site's public address, the root of an origin (`https://identgineer.dev`). Canonical links, Open Graph URLs and the sitemap use it.                                                                                   | `https://identgineer.example/`                  |
+| `IDG_CMS_URL`      | The CMS's address (`https://cms.example.com`, or `http://localhost:1337`), read at build time for the reading pages and navigation labels, and the backend the account's pages and the dashboard talk to in the browser. | unset: the repository's pages, and no backend   |
+| `IDG_TRACKING_KEY` | The ingest key of the property the site tracks itself under (16 to 128 letters, digits, `-` or `_`). With a backend, every page asks for consent and, once given, sends its page views to the CMS.                       | unset: the site tracks nothing and asks nothing |
 
 The default is on a reserved domain, so a build that forgot the setting never points at anyone's
 site. An address with a path, a query, a fragment or credentials is refused: every link of the site is
 root-relative, so it can only be served at the root.
+
+The backend reaches the browser as `<meta name="idg-backend">` (and the key as
+`<meta name="idg-tracking-key">`) in every page's head, which the browser checks again before it uses
+them. A setting that is refused (an address that is not a CMS's origin, a key of the wrong form, a key
+without a backend) is a warning, never a failed build: the build then has no backend, or does not
+track itself, and says so in the warning, which never prints the address it refused.
 
 ## Pages
 
@@ -33,7 +40,9 @@ adds: the home page lists it as coming soon, without a link, and it is left out 
 until it is `live`. Each live route is written to `<path>index.html`, and links between pages are
 ordinary links with full page loads. The pages of the components reference are not in the table:
 they are made at build time, one for each component (see below), and join the prerendered files,
-the sitemap and the checks. The sandbox is the one route still `coming`.
+the sitemap and the checks. The sandbox is the one route still `coming`. The account's pages (below)
+are live routes of the table too, left out of the navigation, the footer, the home page's list and the
+sitemap.
 
 An address the site does not have gets `404.html`, which the server sends with status 404. It has no
 canonical link and asks not to be indexed. The build writes `sitemap.xml`, every live route by its
@@ -71,6 +80,64 @@ passes the page to the component as JSON, and the component checks it again befo
 anything; every piece becomes an element or text, never markup. An external link gets
 `rel="noopener noreferrer"`. A code sample is plain text with a copy button that is drawn only with
 scripting, and no highlighter.
+
+### The account's pages
+
+| Path                   | Page                                                                                                        | For        |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------- | ---------- |
+| `/account/sign-in/`    | Signing in, with links to the reset and to registering                                                      | signed-out |
+| `/account/register/`   | Creating an account                                                                                         | signed-out |
+| `/account/reset/`      | Asking for a reset link, or, with the link's `?code=`, setting a new password                               | anyone     |
+| `/account/`            | The profile: who is signed in, the profile, the password, the devices, signing out                          | signed-in  |
+| `/account/properties/` | The visitor's tracked properties, each with a link to its dashboard, and the snippet that adds the tracker  | signed-in  |
+| `/dashboard/`          | One property's visitors, page views and events over 24 hours, 7 or 30 days, and its events a page at a time | signed-in  |
+
+One component, `site-account-page`, draws them all, with the library's own elements (`idg-sign-in`,
+`idg-register`, `idg-password-reset`, `idg-profile`, `idg-property-picker`, `idg-stat`,
+`idg-sparkline`, `idg-event-table`) given the page's one identity client
+(`@identgineer/identity`) and the CMS's dashboard source (`@identgineer/tracking/dashboard`, checked
+by the library's `validatedSource`). A page is one visitor's, so only the shell, the title and a wait
+are prerendered; the browser restores the session once per page (`src/account/session.ts`) and
+`accessOf` (`src/account/access.ts`) decides what is shown:
+
+- A signed-out visitor of a signed-in page is sent to sign in, carrying the page in `?next=`; a
+  signed-in visitor of signing in or registering is sent on. `next` is used only when it is exactly
+  one value, a live page of the route table that is not a signed-out page, and passes the identity
+  package's `safeRedirectPath`; anything else (`//evil.example`, `/\evil`, `javascript:`, an
+  encoded or a second value) leads to `/account/`. This is a convenience: the CMS refuses every
+  request without a valid token.
+- A sign-out made on a page waits for the server's answer there, and says so if the server could
+  not be reached, as the session may then stay active on it until it expires. A sign-out in another
+  tab, or a session the server has ended, sends the visitor to sign in, carrying the page.
+- A server out of reach while the session is restored is said, with a button that tries again (and
+  again when the browser comes back online); nothing of the visitor's is shown before it answers.
+- The reset code is taken out of the address with `history.replaceState` before anything else on the
+  page runs; a code that is not one (markup, two of them, none) is said, with the request form.
+- A registration and a password reset sign in from an answer whose refresh token came in the body,
+  which the identity package keeps in memory only: that session ends with the page. The page stays,
+  says the visitor is signed in on this page only, and links to signing in, which keeps the session
+  on every page.
+
+Every name and domain the backend sends is drawn as text, isolated in `<bdi>`. The properties page
+lists what the dashboard source returns, a name and a domain: the site has no client to create,
+rename or remove a property (the tracking package has none, and the CMS's admin does it) and never
+reads a property's ingest key, so the snippet names the CMS's ingestion endpoint and a placeholder
+for the key the CMS shows. The dashboard keeps the property and range in the address
+(`?property=&range=`), drops an answer for a choice the visitor has moved on from, and says each
+failure in its own words, never the server's. Deleting the account and changing its address are not
+offered: the identity package has neither.
+
+Without a backend each account page says this build has none and links to Getting started; without
+JavaScript it says it needs it. The account pages ask not to be indexed (`noindex` in the page and
+`X-Robots-Tag`) and are sent with `Cache-Control: no-store`.
+
+Every page's actions end with the account's link, "Sign in", or "Account" once the page knows the
+visitor is signed in; the word it does not say is drawn under it with no height, so the link is as
+wide either way and nothing moves. In a build with a backend and `IDG_TRACKING_KEY`, every page
+draws the library's consent banner and its panel (opened again from the footer's "Analytics
+choices"); the site's own tracker (`src/account/site-tracker.ts`) records page views, with the path
+and no query, only once the visitor has agreed. A build without a key draws no banner, as there is
+nothing to ask.
 
 ### The CMS
 
@@ -310,8 +377,9 @@ strip, and it adds module preloads the site does not need.
 Every page reads and navigates as plain HTML: the shell's landmarks, skip link and every component's
 look come from declarative shadow DOM and the stylesheets. A menu button would need a script, so
 without one `idg-layout` draws none and shows the navigation in the bar; the footer lists the pages
-as well. The appearance panel is the one thing that needs a script: under `@media (scripting: none)`
-its buttons are not drawn and the footer says so.
+as well. The appearance panel and the account's pages need a script: under `@media (scripting: none)`
+the panel's buttons and the account's wait are not drawn, an account page says it needs JavaScript,
+and the footer says so.
 
 With scripting on but the client build failed to load, the appearance buttons, Surprise me and the
 menu button are drawn and do nothing. They are not held back until the build has run: that would
@@ -332,7 +400,7 @@ The build writes the policy the pages need; nothing else may be loaded:
 
 ```text
 default-src 'none'; script-src 'self'; style-src 'self' 'sha256-…' …; img-src 'self';
-base-uri 'none'; form-action 'none'; frame-ancestors 'none';
+connect-src <the backend's origin>; base-uri 'none'; form-action 'self'; frame-ancestors 'none';
 require-trusted-types-for 'script'; trusted-types 'none'
 ```
 
@@ -346,14 +414,18 @@ require-trusted-types-for 'script'; trusted-types 'none'
 - **Trusted Types** are required and no policy may be created: neither the components nor the
   bootstrap script write HTML from a string.
 - **Nothing from another origin**, fonts included: the themes use system fonts.
-- **No form posts anywhere** (`form-action 'none'`): the sign-in form on the home page is an inert
-  preview. A page with a form that posts will name its target here.
+- **Requests** (`connect-src`) go to the backend's origin only, and only in a build with one; a build
+  without has no `connect-src` and asks nothing of anyone.
+- **Forms** may post to the site itself only (`form-action 'self'`): the account's forms are sent by
+  script, never posted.
 
 With the policy, `_headers.json` holds `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy`,
 `Permissions-Policy`, `Referrer-Policy`, `X-Content-Type-Options` and `X-Frame-Options`. The browser
 tests serve the site with exactly these headers (`scripts/static-server.ts`, also used by `dev`).
 `_headers.json` is a build product for the deployment, which turns it into its own header rules; it
-need not be served itself.
+need not be served itself. It is `{ "headers": {…}, "files": {…} }`: `headers` go with every
+response, and `files` names, by its path in `www`, each account page with the headers it adds
+(`Cache-Control: no-store`, `X-Robots-Tag: noindex`).
 
 ## Tests
 
@@ -372,7 +444,11 @@ need not be served itself.
   only, a missing list, a duplicated tag), the groups, the pages and the index drawn from them
   (split tables, empty cells, the limits), the example registry against the real `docs.json`
   (every component has one, with documented attributes and slots only, and no event handler), the
-  usage snippets, the gallery's records and the stylesheet that marks the current tile.
+  usage snippets, the gallery's records and the stylesheet that marks the current tile; and the
+  account's logic: the backend settings, where a sign-in leads (`next`, hostile values included),
+  what each page shows for each state, the reset code, the session restored once per page, the
+  site's tracker (nothing before consent, the path alone after), the dashboard's choice and figures,
+  its failures in fixed words and its latest-only answers, and the tracker snippet.
 - **Rendering** (`checks/content-render.test.ts`, once the site is built): a page with every block,
   drawn by the hydrate build as the prerenderer draws it: one h1, the sections and their headings,
   each block's elements, outbound links' `rel`, both tables of contents, the docs' navigation and
@@ -422,6 +498,29 @@ need not be served itself.
   beyond, in every layout; and a short name in code never wraps. Any console error, policy violation or request to
   another origin fails a test.
 
+The account's suites (`browser/account-*.browser.ts`) run against a second build of the same
+client build, prerendered by the global setup with a backend and a tracking key on a port of its own;
+nothing listens at the backend's address, and each test answers it in the browser
+(`browser/backend.ts`) with the identity package's fake of users-permissions (its cookie jar stands
+for the browser's HttpOnly cookie), a fake of the CMS's content API that shows each user only their
+own properties and events, and a record of what the ingestion route was sent; a request no test
+answers fails as the server out of reach. They check signing in (to the account, to a safe `next`,
+never to a hostile one, the same words for a wrong password and an unknown account, one request for
+three submits, nothing of the password or session in the page's storage), the pages that send a
+visitor on, the server out of reach and trying again, registering, the reset request (the same
+answer for any address) and completion (the code out of the address at once, invalid codes), signing
+out (here and on the server, or here only), an ended session, a sign-out in another tab; the
+properties and the dashboard with data, empty, and against a hostile backend: markup and scripts in
+every text field, bidi controls, the longest values the readers take, at 320px, the wrong shapes,
+HTML, oversized answers, 404s, slow answers dropped for a newer choice, dropped connections; the
+account's link moving nothing in the bar at 390 and 1440px in every layout, signed in and out; the
+tracker sending nothing before consent or after a refusal, then each page's path with the key and no
+referrer, cookie or reset code; the policy of the build with a backend; and the build without one.
+Every state passes axe in each of the eight layouts, the consent banner's included, and each state
+fits every design, each with its own layout, in every UX mode at 320 to 1920px in all three engines,
+the consent banner as well (words broken inside `idg-event-table`'s cells, which break a long word
+where they must, are not counted).
+
 Every link of the navigation is reachable (`browser/navigation-reach.browser.ts`): in each of the
 eight layouts and each engine, in every UX mode, at sixteen widths from 320 to 2560px, each link is
 drawn, in the window and inside every box that clips or scrolls it, with the menu opened where the
@@ -454,26 +553,32 @@ every value has a tile, a tile's link applies the choice both with and without s
 current value is marked with `aria-current` and visibly, the combinations and Surprise me work,
 and the page reads without scripting.
 
-CI runs the browser suite in thirty-three parts (`browser/parts.ts`): each engine's fit sweep in six (the
+CI runs the browser suite in forty parts (`browser/parts.ts`): each engine's fit sweep in eight (the
 home page and the identity page each alone, every other page, the components index, the page of
-`idg-input` and the variations gallery, each alone), each engine's narrow-window sweep of every component's
+`idg-input` and the variations gallery, each alone, then the account's pages as the build without a
+backend draws them, and their states in the build with one, signed out and signed in, against fakes
+of the CMS), each engine's narrow-window sweep of every component's
 example in two halves by page (at 320 and 390px, in every layout with every UX mode, with the page's
 own look and with a turning one, no word broken, nothing outside its stage and no sideways scroll),
 the sweep of every table of every page that has one (the components' pages, their index and the
 guides) in two halves in Chromium and in two without container style queries (in all eight UX modes,
 in the site's own look and in the terminal theme's monospace face with the pixel design, at six
 widths from 320 to 1920px, the index and the guides in every layout and each component page in one:
-whole or cards, no word broken inside a cell), the axe sweep of every page in every look in two halves, the layouts suite,
+whole or cards, no word broken inside a cell), the axe sweep of every page in every look in two
+halves, the account's flows, data, shell and axe sweep together, the layouts suite,
 chosen by a tag on each test or by its file, and every other test in two last parts.
 `pnpm --filter @identgineer/site test:browser:part <part>` runs one, and
 `test:browser:parts` checks that the parts hold every test exactly once, which CI does on every run.
 On two workers, with Inter, measured on a four-core machine with nothing else running, a part takes
-between two and a half and six and a half minutes: the home page and the identity page's fit parts three
-each, the other pages' five and a half, the components index five, a component's page four, the gallery's
-six and a half (the longest, the size at which another part would be added); an examples part four and
-a half; a tables part three and a half; the axe parts three and two and a half; the layouts suite four
-and a half; the last two parts two and a half each. A runner loaded by other work takes longer: a
-measurement with the components suite running beside it put the longest part, the gallery without `calc-size()`, at eight and a quarter minutes, and the rest under eight; the axe sweep was at ten minutes before it was split.
+between one and a half and six minutes: the home page and the identity page's fit parts about three
+each, the other pages' five, the components index four and a half, a component's page four, the
+gallery's five and a half to six (the longest, the size at which another part would be added), the
+account's pages' one and a half and their signed-in states' two and a half; an examples part four; a
+tables part two and a half to three; the axe parts four and three and a half; the account's part one
+and a half; the layouts suite five and a half; the last two parts six and four and a half. A runner
+loaded by other work takes longer: a measurement with the components suite running beside it put
+the longest part, the gallery without `calc-size()`, at eight and a quarter minutes, and the rest
+under eight; the axe sweep was at ten minutes before it was split.
 
 `IDG_CPU_THROTTLE=6` runs the hydration tests with the page's CPU six times slower, as a slow CI
 runner is; add `--repeat-each=3` to repeat them.
