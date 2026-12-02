@@ -1424,7 +1424,10 @@ headings), `labels`, `clock`. Events `idgProfileSaved` (`{ profile }`), `idgPass
 `idgSessionRevoked` (`{ id }`), `idgSignedOut` (`{ outcome, everywhere: true }`). Parts `details`,
 `details-saved`, `password`, `password-account`, `password-saved`, `byte-count`, `sessions`,
 `session`, `error`, `throttle`, `outcome`, `signed-out`. It reloads when another user signs in, and
-shows only a note while nobody is.
+shows only a note while nobody is. What the backend sends is drawn as text and wraps within the
+profile however long it is; a session's time is drawn only when it is an ISO 8601 date and time (in
+the page's language, or the browser's where the page's is not a tag), and a saved time zone the
+browser does not list is kept among the choices only when it has the form of a zone's name.
 
 ### `idg-session-guard`
 

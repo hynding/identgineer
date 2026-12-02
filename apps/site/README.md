@@ -139,7 +139,12 @@ that shares the bar with them (in the top bar, magazine and bento layouts, in so
 width). As icons they are narrower together than the appearance button was alone, so the
 navigation takes no more rows than it did without the account's link
 (`browser/navigation-rows.browser.ts` holds this at recorded points), and the link is as wide
-whichever it says, so nothing moves when the page learns who is signed in.
+whichever it says, so nothing moves when the page learns who is signed in. Each shows its name in the
+library's `idg-tooltip` on hover and on keyboard focus (below and to its end, so it stays in the window
+beside the window's edge; Escape hides it), the same text as its accessible name, which the tooltip
+does not repeat as a description (`repeats-name`). The tooltips and the account's link draw no box
+of their own, so the strip of actions is laid out as the buttons alone, and is no taller than a
+small button that says its name would make it.
 
 In a build with a backend and `IDG_TRACKING_KEY`, every page draws the library's consent banner and its panel (opened again from the footer's "Analytics
 choices"); the site's own tracker (`src/account/site-tracker.ts`) records page views, with the path
@@ -525,8 +530,13 @@ an ended session, a sign-out in another tab; the profile, the properties and the
 data, empty, and against a hostile backend: markup and scripts in
 every text field, bidi controls, the longest values the readers take, at 320px, the wrong shapes,
 HTML, oversized answers, 404s, slow answers dropped for a newer choice, dropped connections; the
-account's link moving nothing in the bar at 390 and 1440px in every layout, signed in and out;
-Analytics choices starting where the footer's other content does; the colophon of each build; the
+account's link moving nothing in the bar at 390 and 1440px in every layout, signed in and out; the
+actions' tooltips on hover and focus, hidden by Escape and blur, following the account's link from the
+served page's "Sign in" to "Account", inside the window and off their control at 320, 1280 and
+1920px in top-bar (its panel open or not) and dashboard, placed by CSS and by script, in all three
+engines, and clean in axe while shown; the strip of actions no taller than with a small button that
+says its name, in every design and UX mode; Analytics choices and each line of the colophon starting
+where the footer's other content does; the colophon of each build; the
 tracker sending nothing before consent or after a refusal, then each page's path with the key and no
 referrer, cookie or reset code; the policy of the build with a backend, the account's pages' own
 headers and the reset page's `no-referrer`; and the build without one.
