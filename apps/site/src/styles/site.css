@@ -2827,6 +2827,13 @@ figcaption {
   display: contents;
 }
 
+/* The account's link draws no box of its own either: as an inline box it would hold a line of the
+   strip's text around its button, which is taller than the button where the UX mode's type is
+   small (power). */
+site-account-link {
+  display: contents;
+}
+
 /* The account's pages: the links between the signed-in pages, then the page's form, notice or
    figures, in one column that its blocks lay themselves out in. */
 .account {

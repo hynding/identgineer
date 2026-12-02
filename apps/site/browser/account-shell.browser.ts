@@ -14,12 +14,15 @@ import { BACKEND_ORIGIN, TRACKING_KEY } from "./port";
 
 const CLIENT_BUILD = "**/build/site.esm.js";
 
-/** The boxes of the bar's parts that the account's link could push: its links and actions. */
+/**
+ * The boxes of the bar's parts that the account's link could push: its links and the actions'
+ * buttons (their tooltips and the account's link draw no box of their own).
+ */
 function barBoxes(page: Page): Promise<string[]> {
   return page.evaluate(() =>
     [
       ...document.querySelectorAll<HTMLElement>(
-        'a[slot="navigation"], [slot="actions"], a[slot="brand"]',
+        'a[slot="navigation"], [slot="actions"] idg-button, a[slot="brand"]',
       ),
     ].map((element) => {
       const box = element.getBoundingClientRect();
