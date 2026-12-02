@@ -176,8 +176,8 @@ test.describe("the profile against a hostile backend @account-data", () => {
                 documentId: "p1",
                 displayName: `${MARKUP}${LONG}`,
                 bio: `${BIDI}${LONG}`,
-                locale: MARKUP,
-                timezone: MARKUP,
+                locale: `${MARKUP}${LONG}`,
+                timezone: `Zone/${"Z".repeat(3000)}`,
                 marketingOptIn: false,
               },
             ],
@@ -193,8 +193,18 @@ test.describe("the profile against a hostile backend @account-data", () => {
           status: 200,
           body: {
             data: [
-              { id: "s1", deviceName: `${MARKUP}${LONG}`, current: true, lastActiveAt: at },
-              { id: "s2", deviceName: `${BIDI}\u0000\u0007`, current: false, lastActiveAt: at },
+              {
+                id: "s1",
+                deviceName: `${MARKUP}${LONG}`,
+                current: true,
+                lastActiveAt: "9".repeat(3000),
+              },
+              {
+                id: "s2",
+                deviceName: `${BIDI}\u0000\u0007`,
+                current: false,
+                lastActiveAt: `not a date ${MARKUP}`,
+              },
               { id: "s3", current: false, lastActiveAt: at },
             ],
           },
@@ -205,9 +215,15 @@ test.describe("the profile against a hostile backend @account-data", () => {
       await openAccount(page, "/account/");
       await expect(page.locator(".account-facts")).toContainText(MARKUP);
       await expect(page.locator("idg-profile").locator('[part="session"]')).toHaveCount(3);
-      await expect(page.locator("idg-profile").locator('[part="session"]').first()).toContainText(
-        MARKUP,
-      );
+      const sessions = page.locator("idg-profile").locator('[part="session"]');
+      await expect(sessions.first()).toContainText(MARKUP);
+      await expect(sessions.first()).not.toContainText("999");
+      await expect(sessions.nth(1)).not.toContainText("not a date");
+      await expect(sessions.nth(2)).toContainText("Last active");
+      await expect(sessions.nth(2)).toContainText("2026");
+      await expect(
+        page.locator("idg-profile").locator('select[name="timezone"] option', { hasText: "ZZZ" }),
+      ).toHaveCount(0);
       await expectInert(page);
       expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0);
     });
@@ -242,6 +258,36 @@ test.describe("the profile against a hostile backend @account-data", () => {
       });
       await expect(page.locator("idg-skeleton")).toHaveCount(0, { timeout: 10_000 });
       await expectInert(page);
+      expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0);
+    });
+  }
+});
+
+test.describe("the sessions with a time that is not text @account-data", () => {
+  for (const [what, lastActiveAt] of [
+    ["null", null],
+    ["a number", 1767225600000],
+    ["an object", { at: "2026-01-01" }],
+  ] as const) {
+    test(`says the list is not available when a session's time is ${what}`, async ({
+      page,
+      context,
+    }) => {
+      const backend = await signedIn(context);
+      backend.respond(
+        "GET",
+        /^\/api\/auth\/sessions$/,
+        {
+          status: 200,
+          body: { data: [{ id: "s", deviceName: "Here", current: true, lastActiveAt }] },
+        },
+        true,
+      );
+      await page.setViewportSize({ width: 320, height: 900 });
+      await openAccount(page, "/account/");
+      await expect(page.locator("idg-profile")).toContainText(
+        "The list of sessions is not available.",
+      );
       expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0);
     });
   }
