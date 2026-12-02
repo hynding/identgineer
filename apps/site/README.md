@@ -27,8 +27,9 @@ root-relative, so it can only be served at the root.
 
 The backend reaches the browser as `<meta name="idg-backend">` (and the key as
 `<meta name="idg-tracking-key">`) in every page's head, which the browser checks again before it uses
-them. A setting that is refused (an address that is not a CMS's origin, a key of the wrong form, a key
-without a backend) is a warning, never a failed build: the build then has no backend, or does not
+them. A setting that is refused (an address that is not `https:`, or `http:` on localhost, whose host
+is not a plain name or IP address, on port 0, or with credentials, a query or a fragment; a key of the
+wrong form; a key without a backend) is a warning, never a failed build: the build then has no backend, or does not
 track itself, and says so in the warning, which never prints the address it refused.
 
 ## Pages
