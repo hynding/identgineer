@@ -30,6 +30,16 @@ function routeOf(view: string): AccountRoute | undefined {
 }
 
 /**
+ * An email address with a break offered after its last `@`, so an address too wide for its column
+ * wraps between the mailbox and the domain before it is broken inside a word.
+ */
+function emailParts(email: string) {
+  const at = email.lastIndexOf("@");
+  if (at < 0) return email;
+  return [email.slice(0, at + 1), <wbr />, email.slice(at + 1)];
+}
+
+/**
  * Every page of the account: the shell, a title, and what the visitor may see. The page is one
  * visitor's, so nothing of it is prerendered but the shell, the title and what the page needs: the
  * prerendered page waits for the browser to know who is signed in, and says without JavaScript that
@@ -310,7 +320,7 @@ export class SiteAccountPage {
             <div>
               <dt>Email</dt>
               <dd>
-                <bdi>{identity.user.email}</bdi>
+                <bdi>{emailParts(identity.user.email)}</bdi>
               </dd>
             </div>
           </dl>
