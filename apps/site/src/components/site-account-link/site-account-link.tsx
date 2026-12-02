@@ -6,10 +6,11 @@ const SIGN_IN = "/account/sign-in/";
 const ACCOUNT = "/account/";
 
 /**
- * The account's link in the shell's actions: "Sign in" while nobody is known to be signed in, and
- * "Account" once someone is. The word it does not say is drawn under it, hidden and of no height,
- * so the link is as wide as the longer whichever it says: the prerendered page, which cannot know, and the
- * page once the session is known are laid out alike, and nothing moves when it changes.
+ * The account's link in the shell's actions: named "Sign in" while nobody is known to be signed in,
+ * and "Account" once someone is. It is drawn as its icon alone, its name out of sight, so it is as
+ * wide whichever it says: the prerendered page, which cannot know, and the page once the session is
+ * known are laid out alike, and nothing moves when it changes. Drawn as words, it would take a
+ * bar's navigation to two rows in a window as wide as 1280px with a wider fallback face.
  */
 @Component({ tag: "site-account-link" })
 export class SiteAccountLink {
@@ -40,9 +41,7 @@ export class SiteAccountLink {
       <Host>
         <idg-button variant="secondary" size="sm" href={signedIn ? ACCOUNT : SIGN_IN}>
           <idg-icon slot="start" name="user" />
-          <span class="account-link-words" data-other={signedIn ? "Sign in" : "Account"}>
-            {signedIn ? "Account" : "Sign in"}
-          </span>
+          <span class="visually-hidden">{signedIn ? "Account" : "Sign in"}</span>
         </idg-button>
       </Host>
     );

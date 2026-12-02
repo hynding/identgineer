@@ -15,7 +15,7 @@ const UX_MODES = REGISTRY.ux.variations.map((variation) => variation.id);
 
 /**
  * The looks and widths at which the site's navigation is a few pixels too wide for the bar with a
- * wide gap on each side of it (the gaps there are within 13px of the least the bar keeps), by the
+ * wide gap on each side of it (the narrowest gaps of a navigation of one row, 39 to 48px), by the
  * font a machine draws it in: a wide one (DejaVu Sans is where the browser has none the site names)
  * and a narrower one (Inter), with the bar's actions as wide as the appearance button and the
  * account's link make them. That it fits as soon as the links have the room beside them to is what
@@ -23,12 +23,12 @@ const UX_MODES = REGISTRY.ux.variations.map((variation) => variation.id);
  */
 const NEAR_MISSES = {
   wide: [
-    { ux: "guided", width: 1440 },
-    { ux: "spacious", width: 1536 },
+    { ux: "comfortable", width: 1280 },
+    { ux: "guided", width: 1366 },
   ],
   narrow: [
-    { ux: "comfortable", width: 1280 },
-    { ux: "spacious", width: 1440 },
+    { ux: "guided", width: 1280 },
+    { ux: "playful", width: 1280 },
   ],
 } as const;
 

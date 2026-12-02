@@ -131,9 +131,10 @@ Without a backend each account page says this build has none and links to Gettin
 JavaScript it says it needs it. The account pages ask not to be indexed (`noindex` in the page and
 `X-Robots-Tag`) and are sent with `Cache-Control: no-store`.
 
-Every page's actions end with the account's link, "Sign in", or "Account" once the page knows the
-visitor is signed in; the word it does not say is drawn under it with no height, so the link is as
-wide either way and nothing moves. In a build with a backend and `IDG_TRACKING_KEY`, every page
+Every page's actions end with the account's link, drawn as its icon and named "Sign in", or
+"Account" once the page knows the visitor is signed in; it is as wide either way, so nothing moves,
+and narrow enough that the top bar's navigation stays one row at 1280px in DejaVu Sans as it did
+without it. In a build with a backend and `IDG_TRACKING_KEY`, every page
 draws the library's consent banner and its panel (opened again from the footer's "Analytics
 choices"); the site's own tracker (`src/account/site-tracker.ts`) records page views, with the path
 and no query, only once the visitor has agreed. A build without a key draws no banner, as there is
