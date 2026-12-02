@@ -514,15 +514,19 @@ own properties and events, and a record of what the ingestion route was sent; a 
 answers fails as the server out of reach. They check signing in (to the account, to a safe `next`,
 never to a hostile one, the same words for a wrong password and an unknown account, one request for
 three submits, nothing of the password or session in the page's storage), the pages that send a
-visitor on, the server out of reach and trying again, registering, the reset request (the same
+visitor on (with the page they send a visitor from left out of the history), the server out of
+reach and trying again, registering, the reset request (the same
 answer for any address) and completion (the code out of the address at once, invalid codes), signing
-out (here and on the server, or here only), an ended session, a sign-out in another tab; the
-properties and the dashboard with data, empty, and against a hostile backend: markup and scripts in
+out (here and on the server, or here only, and one sign-out for clicks before the first is drawn),
+an ended session, a sign-out in another tab; the profile, the properties and the dashboard with
+data, empty, and against a hostile backend: markup and scripts in
 every text field, bidi controls, the longest values the readers take, at 320px, the wrong shapes,
 HTML, oversized answers, 404s, slow answers dropped for a newer choice, dropped connections; the
-account's link moving nothing in the bar at 390 and 1440px in every layout, signed in and out; the
+account's link moving nothing in the bar at 390 and 1440px in every layout, signed in and out;
+Analytics choices starting where the footer's other content does; the colophon of each build; the
 tracker sending nothing before consent or after a refusal, then each page's path with the key and no
-referrer, cookie or reset code; the policy of the build with a backend; and the build without one.
+referrer, cookie or reset code; the policy of the build with a backend, the account's pages' own
+headers and the reset page's `no-referrer`; and the build without one.
 Every state passes axe in each of the eight layouts, the consent banner's included, and each state
 fits every design, each with its own layout, in every UX mode at 320 to 1920px in all three engines,
 the consent banner as well (words broken inside `idg-event-table`'s cells, which break a long word
@@ -537,7 +541,10 @@ do not, and behind the menu button below; a link any box cuts fails.
 The bar gives the links the room beside them before it wraps them (`browser/navigation-fit.browser.ts`):
 the looks and widths at which the seven links were a few pixels too wide for the bar are one row, in
 the wider font and the narrower one, and at every 16px from 1152 to 1920 in every UX mode the
-navigation neither scrolls nor leaves a link alone on a row. The components suite holds the rest
+navigation neither scrolls nor leaves a link alone on a row. The navigation takes no more rows than it
+did on main before the account's link joined the bar's actions (`browser/navigation-rows.browser.ts`,
+against the rows measured from a build of main in four designs, every UX mode and both fonts, held in
+`browser/navigation-rows.ts`). The components suite holds the rest
 (`layout-top-bar-wrap`, `layout-top-bar-gaps`, `layout-top-bar-clicks`): with 3, 7 and 20 links in
 every UX mode, direction and engine, no link is cut or under anything, the rows are centred, the bar
 stays pinned and every link takes a click, and the gaps are at their least before a second row begins.
