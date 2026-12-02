@@ -63,6 +63,7 @@ export function cmsBaseUrl(
         "the host is not a name of letters, digits and hyphens, an IPv4 address or a bracketed IPv6 address",
     };
   }
+  if (url.port === "0") return { ok: false, reason: "port 0 is refused" };
   if (url.username !== "" || url.password !== "") {
     return { ok: false, reason: "an address with credentials is refused" };
   }
