@@ -14,6 +14,8 @@ export interface DocumentInput {
   readonly component: PageComponent;
   /** The component's attributes: a reading page's content, as JSON. */
   readonly attributes?: Readonly<Record<string, string>>;
+  /** Meta tags of the build's own, read by the page's script: the backend it is given. */
+  readonly meta?: readonly { readonly name: string; readonly content: string }[];
   readonly assets: DocumentAssets;
 }
 
@@ -42,6 +44,7 @@ export function renderDocument({
   metadata,
   component,
   attributes = {},
+  meta: buildMeta = [],
   assets,
 }: DocumentInput): string {
   const head = [
@@ -50,6 +53,7 @@ export function renderDocument({
     `<script src="${escape(assets.bootstrap.src)}" integrity="${escape(assets.bootstrap.integrity)}"></script>`,
     `<title>${escape(metadata.title)}</title>`,
     meta("name", "description", metadata.description),
+    ...buildMeta.map(({ name, content }) => meta("name", name, content)),
     metadata.robots === undefined ? "" : meta("name", "robots", metadata.robots),
     metadata.canonicalUrl === undefined
       ? ""
