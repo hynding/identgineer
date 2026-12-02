@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { REGISTRY } from "@identgineer/variations";
 import { BACKEND_SITE, fakeBackend } from "./backend";
 import { accountLink, expectAccountLink, openAccount } from "./account-page";
 import { expectNoAxeViolations } from "./accessibility";
@@ -208,6 +209,75 @@ test.describe("the names of the shell's actions @account-shell", () => {
     await expect(account.tooltip).toHaveText("Account");
     await account.control.hover();
     await expect(account.tooltip).toBeVisible();
+  });
+
+  test("keeps the strip of actions no taller than with a small button that says its name in words, in every design and UX mode", async ({
+    page,
+    context,
+  }) => {
+    test.setTimeout(120_000);
+    const backend = await fakeBackend(context);
+    backend.addUser();
+    const problems: string[] = [];
+    for (const [layout, width] of [
+      ["top-bar", 1280],
+      ["dashboard", 528],
+    ] as const) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`/docs/?idg-layout=${layout}`);
+      await hydrated(page, "site-content-page");
+      await expectAccountLink(page, "Sign in", "/account/sign-in/");
+      for (const design of REGISTRY.design.variations.map((variation) => variation.id)) {
+        for (const ux of REGISTRY.ux.variations.map((variation) => variation.id)) {
+          // The strip with the icon actions, then with a small button that says its name in their
+          // place, as the strip had before the actions were drawn as icons.
+          const heights = await page.evaluate(
+            async ([designId, uxId]) => {
+              const root = document.documentElement;
+              root.setAttribute("data-design", designId);
+              root.setAttribute("data-ux", uxId);
+              const frames = async () => {
+                for (let frame = 0; frame < 3; frame += 1) {
+                  await new Promise((resolve) => requestAnimationFrame(resolve));
+                }
+              };
+              const strip = () =>
+                document
+                  .querySelector("idg-layout")
+                  ?.shadowRoot?.querySelector('[part="actions"]')
+                  ?.getBoundingClientRect().height ?? -1;
+              await frames();
+              const icons = strip();
+              const actions = [
+                ...document.querySelectorAll<HTMLElement>('idg-layout > [slot="actions"]'),
+              ];
+              const words = document.createElement("idg-button") as HTMLElement & {
+                componentOnReady: () => Promise<unknown>;
+              };
+              words.setAttribute("slot", "actions");
+              words.setAttribute("variant", "secondary");
+              words.setAttribute("size", "sm");
+              words.textContent = "Appearance";
+              for (const action of actions) action.style.display = "none";
+              document.querySelector("idg-layout")?.append(words);
+              await words.componentOnReady();
+              await frames();
+              const named = strip();
+              words.remove();
+              for (const action of actions) action.style.removeProperty("display");
+              return { icons, named };
+            },
+            [design, ux] as const,
+          );
+          if (heights.icons > heights.named + 0.05) {
+            problems.push(
+              `${design} ${ux} in ${layout} at ${String(width)}px: ${JSON.stringify(heights)}`,
+            );
+          }
+        }
+      }
+    }
+    expect(problems).toEqual([]);
   });
 
   for (const engine of ENGINES) {
