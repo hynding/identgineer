@@ -10,7 +10,7 @@ const ACCOUNT = "/account/";
  * and "Account" once someone is. It is drawn as its icon alone, its name out of sight, so it is as
  * wide whichever it says: the prerendered page, which cannot know, and the page once the session is
  * known are laid out alike, and nothing moves when it changes. It is drawn as the shell's other
- * action is (see the shell).
+ * action is (see the shell), its name in a tooltip that follows it.
  */
 @Component({ tag: "site-account-link" })
 export class SiteAccountLink {
@@ -37,17 +37,20 @@ export class SiteAccountLink {
 
   render() {
     const signedIn = this.signedIn;
+    const name = signedIn ? "Account" : "Sign in";
     return (
       <Host>
-        <idg-button
-          class="shell-action"
-          variant="secondary"
-          size="sm"
-          href={signedIn ? ACCOUNT : SIGN_IN}
-        >
-          <idg-icon slot="start" name="user" />
-          <span class="visually-hidden">{signedIn ? "Account" : "Sign in"}</span>
-        </idg-button>
+        <idg-tooltip class="shell-tooltip" text={name} placement="bottom-end" repeats-name>
+          <idg-button
+            class="shell-action"
+            variant="secondary"
+            size="sm"
+            href={signedIn ? ACCOUNT : SIGN_IN}
+          >
+            <idg-icon slot="start" name="user" />
+            <span class="visually-hidden">{name}</span>
+          </idg-button>
+        </idg-tooltip>
       </Host>
     );
   }

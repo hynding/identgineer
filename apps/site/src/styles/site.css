@@ -2813,13 +2813,14 @@ figcaption {
   order: 3;
 }
 
-/* The account's link in the shell's actions. The word it does not say ("Sign in" or "Account") is a
-   row under the one it says, hidden, of no height and with no text for assistive technology, so the
-   link keeps the width of the longer whichever it says and nothing moves once the page knows who is
-   signed in. */
 /* The shell's actions are their icons alone: the label's box, which holds only the name out of
-   sight, takes no room and no gap beside the icon. */
+   sight, takes no room and no gap beside the icon. The tooltip that shows the name draws no box of
+   its own, so the bar is laid out as if the button were there alone, before and after hydration. */
 .shell-action::part(label) {
+  display: contents;
+}
+
+.shell-tooltip {
   display: contents;
 }
 

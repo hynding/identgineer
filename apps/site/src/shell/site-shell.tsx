@@ -100,17 +100,19 @@ export const SiteShell: FunctionalComponent<SiteShellProps> = (
       {PageLinks(current, labels.header, "navigation")}
       {/* The actions are drawn as their icons, their names out of sight: as words, the two of them
           take a row of links from a navigation that shares the bar with them, in some layouts at
-          every width. */}
-      <idg-button
+          every width. A tooltip shows each name on hover and keyboard focus. */}
+      <idg-tooltip
         slot="actions"
-        class="needs-script shell-action"
-        variant="secondary"
-        size="sm"
-        onClick={openAppearance}
+        class="needs-script shell-tooltip"
+        text="Appearance"
+        placement="bottom-end"
+        repeats-name
       >
-        <idg-icon slot="start" name="settings" />
-        <span class="visually-hidden">Appearance</span>
-      </idg-button>
+        <idg-button class="shell-action" variant="secondary" size="sm" onClick={openAppearance}>
+          <idg-icon slot="start" name="settings" />
+          <span class="visually-hidden">Appearance</span>
+        </idg-button>
+      </idg-tooltip>
       <site-account-link slot="actions" />
       {children}
       <div slot="footer" class="site-footer">

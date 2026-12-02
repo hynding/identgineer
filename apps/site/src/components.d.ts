@@ -15,7 +15,7 @@ export namespace Components {
      * and "Account" once someone is. It is drawn as its icon alone, its name out of sight, so it is as
      * wide whichever it says: the prerendered page, which cannot know, and the page once the session is
      * known are laid out alike, and nothing moves when it changes. It is drawn as the shell's other
-     * action is (see the shell).
+     * action is (see the shell), its name in a tooltip that follows it.
      */
     interface SiteAccountLink {
     }
@@ -120,7 +120,7 @@ declare global {
      * and "Account" once someone is. It is drawn as its icon alone, its name out of sight, so it is as
      * wide whichever it says: the prerendered page, which cannot know, and the page once the session is
      * known are laid out alike, and nothing moves when it changes. It is drawn as the shell's other
-     * action is (see the shell).
+     * action is (see the shell), its name in a tooltip that follows it.
      */
     interface HTMLSiteAccountLinkElement extends Components.SiteAccountLink, HTMLStencilElement {
     }
@@ -229,7 +229,7 @@ declare namespace LocalJSX {
      * and "Account" once someone is. It is drawn as its icon alone, its name out of sight, so it is as
      * wide whichever it says: the prerendered page, which cannot know, and the page once the session is
      * known are laid out alike, and nothing moves when it changes. It is drawn as the shell's other
-     * action is (see the shell).
+     * action is (see the shell), its name in a tooltip that follows it.
      */
     interface SiteAccountLink {
     }
@@ -366,7 +366,7 @@ declare module "@stencil/core" {
              * and "Account" once someone is. It is drawn as its icon alone, its name out of sight, so it is as
              * wide whichever it says: the prerendered page, which cannot know, and the page once the session is
              * known are laid out alike, and nothing moves when it changes. It is drawn as the shell's other
-             * action is (see the shell).
+             * action is (see the shell), its name in a tooltip that follows it.
              */
             "site-account-link": LocalJSX.IntrinsicElements["site-account-link"] & JSXBase.HTMLAttributes<HTMLSiteAccountLinkElement>;
             /**
