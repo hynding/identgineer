@@ -83,6 +83,20 @@ describe("the CMS address's host", () => {
     );
   });
 
+  it.each(["https://cms.example.com:0/", "http://localhost:0/", "https://cms.example.com:00/"])(
+    "%s, on port 0, which nothing listens on, is refused",
+    (given) => {
+      const result = cmsBaseUrl(given);
+      expect(result.ok).toBe(false);
+      expect(result.ok ? "" : result.reason).toBe("port 0 is refused");
+    },
+  );
+
+  it("keeps a port other than 0", () => {
+    const result = cmsBaseUrl("http://localhost:1337/");
+    expect(result.ok ? result.url.href : result.reason).toBe("http://localhost:1337/");
+  });
+
   it("is refused in a page's head as at build time", () => {
     for (const address of ["https://*.example.com/", "https://a;sandbox/", "https://a%2a.com/"]) {
       expect(readSiteBackend(headWith({ [BACKEND_META]: address }))).toBeUndefined();
