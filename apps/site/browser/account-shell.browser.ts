@@ -1,7 +1,9 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { BACKEND_SITE, fakeBackend } from "./backend";
-import { expectAccountLink, openAccount } from "./account-page";
+import { accountLink, expectAccountLink, openAccount } from "./account-page";
+import { expectNoAxeViolations } from "./accessibility";
 import { expect, test } from "./fixtures";
+import { ENGINES, settled } from "./misfits";
 import { LAYOUTS, hydrated } from "./pages";
 import { BACKEND_ORIGIN, TRACKING_KEY } from "./port";
 
@@ -65,6 +67,206 @@ test.describe("the account's link in the build with a backend @account-shell", (
       expect(problems).toEqual([]);
     });
   }
+});
+
+/** The shell's two actions, drawn as their icons, each with the name its tooltip shows. */
+function shellActions(page: Page, signedIn: boolean) {
+  return [
+    { name: "Appearance", control: page.getByRole("button", { name: "Appearance", exact: true }) },
+    { name: signedIn ? "Account" : "Sign in", control: accountLink(page) },
+  ];
+}
+
+/** The tooltip drawn for a control of the shell's actions. */
+function tooltipOf(page: Page, control: Locator): Locator {
+  return page.locator("idg-tooltip").filter({ has: control }).locator('[part="tooltip"]');
+}
+
+/** Moves focus with Tab, as a keyboard does, until it is on `control`. */
+async function tabTo(page: Page, control: Locator): Promise<void> {
+  for (let presses = 0; presses < 80; presses += 1) {
+    await page.keyboard.press("Tab");
+    if (await control.evaluate((element) => element.matches(":focus"))) return;
+  }
+  throw new Error("Tab never reached the control");
+}
+
+/** Opens the navigation's panel where the window is narrow enough to have one. */
+async function openMenu(page: Page): Promise<boolean> {
+  const menu = page.getByRole("button", { name: "Menu" });
+  if (!(await menu.isVisible())) return false;
+  await menu.click();
+  // The panel slides in: the actions are where they stay once the first link has stopped moving.
+  await page.evaluate(async () => {
+    const first = document.querySelector('a[slot="navigation"]');
+    let before: number | undefined;
+    let still = 0;
+    for (let tries = 0; tries < 90 && still < 3; tries += 1) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      const now = first?.getBoundingClientRect().left;
+      still = now !== undefined && now === before ? still + 1 : 0;
+      before = now;
+    }
+  });
+  return true;
+}
+
+/** Where a shown tooltip falls short: outside the window, or over its control. */
+async function tooltipProblems(tooltip: Locator, control: Locator): Promise<string[]> {
+  return tooltip.evaluate(
+    (surface, trigger) => {
+      const box = surface.getBoundingClientRect();
+      const own = trigger.getBoundingClientRect();
+      const problems: string[] = [];
+      const width = document.documentElement.clientWidth;
+      const height = document.documentElement.clientHeight;
+      if (box.left < 0 || box.top < 0 || box.right > width || box.bottom > height) {
+        problems.push(
+          `outside the window: ${JSON.stringify(box)} in ${String(width)}x${String(height)}`,
+        );
+      }
+      const overlaps =
+        box.left < own.right &&
+        own.left < box.right &&
+        box.top < own.bottom &&
+        own.top < box.bottom;
+      if (overlaps) problems.push(`over its control: ${JSON.stringify({ box, own })}`);
+      return problems;
+    },
+    await control.elementHandle(),
+  );
+}
+
+test.describe("the names of the shell's actions @account-shell", () => {
+  test.use({ baseURL: BACKEND_SITE });
+
+  for (const signedIn of [false, true]) {
+    test(`shows each action's name over it on hover and on keyboard focus, and hides it on Escape and blur, ${signedIn ? "signed in" : "signed out"}`, async ({
+      page,
+      context,
+    }) => {
+      const backend = await fakeBackend(context);
+      backend.addUser();
+      if (signedIn) await backend.signIn();
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await page.goto("/docs/");
+      await hydrated(page, "site-content-page");
+      await expectAccountLink(
+        page,
+        signedIn ? "Account" : "Sign in",
+        signedIn ? "/account/" : "/account/sign-in/",
+      );
+      for (const { name, control } of shellActions(page, signedIn)) {
+        const tooltip = tooltipOf(page, control);
+        await expect(control).toHaveAccessibleName(name);
+        await expect(control).toHaveAccessibleDescription("");
+        await expect(tooltip).toBeHidden();
+        await control.hover();
+        await expect(tooltip).toBeVisible();
+        await expect(tooltip).toHaveText(name);
+        await page.keyboard.press("Escape");
+        await expect(tooltip).toBeHidden();
+        await page.mouse.move(1, 450);
+        await tabTo(page, control);
+        await expect(tooltip).toBeVisible();
+        await expect(tooltip).toHaveText(name);
+        await page.keyboard.press("Escape");
+        await expect(tooltip).toBeHidden();
+        await expect(control).toBeFocused();
+        await page.keyboard.press("Shift+Tab");
+        await page.keyboard.press("Tab");
+        await expect(tooltip).toBeVisible();
+        await page.keyboard.press("Tab");
+        await expect(tooltip).toBeHidden();
+        await page.mouse.click(1, 450);
+      }
+    });
+  }
+
+  test("follows the account link's name when the visitor signs out", async ({ page, context }) => {
+    const backend = await fakeBackend(context);
+    backend.addUser();
+    await backend.signIn();
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await openAccount(page, "/account/");
+    const control = accountLink(page);
+    await expect(control).toHaveAccessibleName("Account", { timeout: 10_000 });
+    await page.getByRole("button", { name: "Sign out", exact: true }).click();
+    await expect(control).toHaveAccessibleName("Sign in", { timeout: 10_000 });
+    await control.hover();
+    await expect(tooltipOf(page, control)).toHaveText("Sign in");
+    await expect(tooltipOf(page, control)).toBeVisible();
+  });
+
+  for (const engine of ENGINES) {
+    for (const anchoring of ["CSS", "script"] as const) {
+      test(`keeps each name inside the window and off its control, placed by ${anchoring}${engine.name}, in top-bar and dashboard, the panel open or not`, async ({
+        page,
+        context,
+      }) => {
+        test.setTimeout(120_000);
+        const backend = await fakeBackend(context);
+        backend.addUser();
+        if (anchoring === "script") {
+          await page.addInitScript(() => {
+            // A browser without CSS anchor positioning, where the tooltip places itself by script.
+            const original = CSS.supports.bind(CSS);
+            const refused = (text: string) => /anchor|position-area/.test(text);
+            const supports = (property: string, value?: string): boolean =>
+              value === undefined
+                ? !refused(property) && original(property)
+                : !refused(`${property}: ${value}`) && original(property, value);
+            CSS.supports = supports;
+          });
+        }
+        const problems: string[] = [];
+        for (const layout of ["top-bar", "dashboard"]) {
+          for (const width of [320, 1280, 1920]) {
+            for (const panel of [false, true]) {
+              await page.setViewportSize({ width, height: 900 });
+              await page.goto(`/docs/?idg-layout=${layout}`);
+              await hydrated(page, "site-content-page");
+              await expectAccountLink(page, "Sign in", "/account/sign-in/");
+              if (engine.strip) await engine.strip(page);
+              await settled(page);
+              if (panel && !(await openMenu(page))) continue;
+              for (const { name, control } of shellActions(page, false)) {
+                const tooltip = tooltipOf(page, control);
+                await tabTo(page, control);
+                await expect(tooltip).toBeVisible();
+                await settled(page);
+                for (const problem of await tooltipProblems(tooltip, control)) {
+                  problems.push(
+                    `${layout} at ${String(width)}px${panel ? ", panel open" : ""}, ${name}: ${problem}`,
+                  );
+                }
+                await page.keyboard.press("Escape");
+                await expect(tooltip).toBeHidden();
+              }
+            }
+          }
+        }
+        expect(problems).toEqual([]);
+      });
+    }
+  }
+
+  test("is clean in axe while a name shows, at 320 and 1280px", async ({ page, context }) => {
+    const backend = await fakeBackend(context);
+    backend.addUser();
+    for (const width of [320, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/docs/");
+      await hydrated(page, "site-content-page");
+      await expectAccountLink(page, "Sign in", "/account/sign-in/");
+      for (const { control } of shellActions(page, false)) {
+        await tabTo(page, control);
+        await expect(tooltipOf(page, control)).toBeVisible();
+        await expectNoAxeViolations(page);
+        await page.keyboard.press("Escape");
+      }
+    }
+  });
 });
 
 test.describe("the site's own tracker @account-shell", () => {
