@@ -2,11 +2,14 @@ import { Build, h, type FunctionalComponent } from "@stencil/core";
 // Brings the component library's collection into this build, so Stencil compiles, prerenders and
 // hydrates its components together with the site's own.
 import "@identgineer/components";
+import { pageBackend } from "../account/page-backend";
+import { pageTracker } from "../account/site-tracker";
 import { readNavigationLabels } from "../content/navigation";
 import { navigationRoutes, routeOfPath, type RoutePath } from "../routes";
 import { BrandMark } from "./brand-mark";
 
 const APPEARANCE_DIALOG = "appearance";
+const ANALYTICS_CHOICES = "analytics-choices";
 
 interface SiteShellProps {
   /** The path of the page being drawn, which the navigation marks; none on the 404 page. */
@@ -18,6 +21,35 @@ interface SiteShellProps {
 export function openAppearance(): void {
   const dialog = document.getElementById(APPEARANCE_DIALOG) as HTMLIdgDialogElement | null;
   void dialog?.showModal();
+}
+
+function openAnalyticsChoices(): void {
+  const panel = document.getElementById(
+    ANALYTICS_CHOICES,
+  ) as HTMLIdgConsentPreferencesElement | null;
+  void panel?.open();
+}
+
+/**
+ * The consent banner and the panel of the analytics choice, for a build that tracks itself: the
+ * banner asks once, at the end of the page, and the panel, which the banner's "Choose" and the
+ * footer open, changes or withdraws the choice. They are drawn in the browser only, as the choice
+ * is the visitor's and is read from their storage. A build without a property tracks nothing, so
+ * there is nothing to ask.
+ */
+function ConsentParts() {
+  const backend = Build.isBrowser ? pageBackend() : undefined;
+  const tracker = backend === undefined ? undefined : pageTracker(backend);
+  if (tracker === undefined) return null;
+  return [
+    <idg-consent-preferences id={ANALYTICS_CHOICES} consent={tracker.consent} modal />,
+    <idg-consent-banner
+      class="site-consent"
+      consent={tracker.consent}
+      placement="bottom"
+      preferences={ANALYTICS_CHOICES}
+    />,
+  ];
 }
 
 /**
@@ -56,6 +88,7 @@ export const SiteShell: FunctionalComponent<SiteShellProps> = (
   children,
 ) => {
   const labels = readNavigationLabels(navigation);
+  const tracks = pageBackend()?.trackingKey !== undefined;
   return [
     <idg-layout class="site-layout">
       <a slot="brand" class="brand" href="/">
@@ -73,6 +106,7 @@ export const SiteShell: FunctionalComponent<SiteShellProps> = (
         <idg-icon slot="start" name="settings" />
         Appearance
       </idg-button>
+      <site-account-link slot="actions" />
       {children}
       <div slot="footer" class="site-footer">
         <div class="site-footer-brand">
@@ -88,8 +122,17 @@ export const SiteShell: FunctionalComponent<SiteShellProps> = (
             ))}
           </ul>
         </nav>
+        {tracks ? (
+          <p class="needs-script">
+            <idg-button variant="ghost" size="sm" onClick={openAnalyticsChoices}>
+              <idg-icon slot="start" name="shield" />
+              Analytics choices
+            </idg-button>
+          </p>
+        ) : null}
         <p class="script-note">
-          The appearance panel needs JavaScript. Every page reads and works without it.
+          The appearance panel needs JavaScript. So do the account's pages; every other page reads
+          and works without it.
         </p>
         <p class="colophon">
           Built from its own components and tokens, with no request to any other site. MIT licence.
@@ -101,5 +144,6 @@ export const SiteShell: FunctionalComponent<SiteShellProps> = (
         <idg-variation-switcher persist />
       </idg-dialog>
     ) : null,
+    <ConsentParts />,
   ];
 };
