@@ -1196,11 +1196,14 @@ figcaption {
   list-style: none;
 }
 
-/* The footer */
+/* The footer. Its rows (the brand, the links, Analytics choices) start at its edge, so its text does
+   too, even in a layout that centres the footer's text: a centred colophon of two lines would start
+   at neither. */
 
 .site-footer {
   display: grid;
   gap: var(--idg-space-m);
+  text-align: start;
 }
 
 .site-footer-brand {
