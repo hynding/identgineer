@@ -2862,6 +2862,28 @@ figcaption {
   justify-self: stretch;
 }
 
+/* A form sits on a card of its own, as the profile's facts do. */
+.account-form {
+  box-sizing: border-box;
+  padding: calc(var(--idg-space-l) * var(--idg-density-gap-scale));
+  border: var(--idg-border-width) var(--idg-border-style) var(--idg-color-border);
+  border-radius: var(--idg-shape-radius-md);
+  background: var(--idg-color-bg-subtle);
+}
+
+/* The links a form takes in its slots (the reset, registering, signing in) are the site's links. */
+.account-form a[slot] {
+  color: var(--idg-color-link);
+  text-decoration-thickness: var(--idg-border-width);
+  text-underline-offset: 0.2em;
+}
+
+.account-form a[slot]:focus-visible {
+  outline: calc(var(--idg-focus-ring-width) * var(--idg-focus-emphasis)) var(--idg-focus-ring-style)
+    var(--idg-color-focus-ring);
+  outline-offset: var(--idg-focus-ring-offset);
+}
+
 .account-waiting {
   margin: 0;
   color: var(--idg-color-text-muted);
