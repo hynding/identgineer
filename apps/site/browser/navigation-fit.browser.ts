@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { REGISTRY } from "@identgineer/variations";
 import { expect, test } from "./fixtures";
 import { settled } from "./misfits";
-import { hydrated } from "./pages";
+import { hydrated, inDejaVu } from "./pages";
 
 // The top bar gives its navigation the room beside it before it wraps it: a navigation that is a few
 // pixels too wide for the bar is not wrapped while the bar keeps a wide gap on each side of it, and
@@ -31,24 +31,6 @@ const NEAR_MISSES = {
     { ux: "playful", width: 1280 },
   ],
 } as const;
-
-/** Whether the page draws its text in DejaVu Sans, which no font the site names is. */
-function inDejaVu(page: Page): Promise<boolean> {
-  return page.evaluate(() => {
-    const widthIn = (family: string) => {
-      const probe = document.createElement("span");
-      probe.textContent = "Components of the identity";
-      probe.style.position = "absolute";
-      probe.style.whiteSpace = "nowrap";
-      if (family) probe.style.fontFamily = family;
-      document.body.append(probe);
-      const width = probe.getBoundingClientRect().width;
-      probe.remove();
-      return width;
-    };
-    return Math.abs(widthIn("") - widthIn("DejaVu Sans")) < 1;
-  });
-}
 
 async function topBar(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1440, height: 900 });
