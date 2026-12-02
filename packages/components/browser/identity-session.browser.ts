@@ -255,6 +255,24 @@ test.describe("idg-profile with what a backend may send", () => {
   }
 });
 
+/** What inside the profile reaches past its inline end, and whether the page scrolls sideways. */
+function profileMisfits(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const host = document.querySelector("#profile");
+    const box = host?.getBoundingClientRect();
+    if (!host?.shadowRoot || !box) return ["no profile"];
+    const found: string[] = [];
+    for (const element of host.shadowRoot.querySelectorAll<HTMLElement>("*")) {
+      const rect = element.getBoundingClientRect();
+      if (rect.width > 0 && rect.right > box.right + 1)
+        found.push(`${element.localName}.${element.className} spills`);
+    }
+    const sideways = document.documentElement.scrollWidth - document.documentElement.clientWidth;
+    if (sideways > 0) found.push(`the page scrolls ${String(sideways)}px sideways`);
+    return found;
+  });
+}
+
 test.describe("idg-profile with values a backend sends for its formatted fields", () => {
   for (const width of [320, 1280]) {
     test(`draws no time that is not a date, and no time zone that is not one, within the profile at ${String(width)}px`, async ({
@@ -309,24 +327,24 @@ test.describe("idg-profile with values a backend sends for its formatted fields"
       await expect(
         profile.locator('select[name="timezone"] option', { hasText: "ZZZ" }),
       ).toHaveCount(0);
-      const misfits = await page.evaluate(() => {
-        const host = document.querySelector("#profile");
-        const box = host?.getBoundingClientRect();
-        if (!host?.shadowRoot || !box) return ["no profile"];
-        const found: string[] = [];
-        for (const element of host.shadowRoot.querySelectorAll<HTMLElement>("*")) {
-          const rect = element.getBoundingClientRect();
-          if (rect.width > 0 && rect.right > box.right + 1)
-            found.push(`${element.localName}.${element.className} spills`);
-        }
-        const sideways =
-          document.documentElement.scrollWidth - document.documentElement.clientWidth;
-        if (sideways > 0) found.push(`the page scrolls ${String(sideways)}px sideways`);
-        return found;
-      });
-      expect(misfits).toEqual([]);
+      expect(await profileMisfits(page)).toEqual([]);
     });
   }
+
+  test("wraps a session's note longer than the line within the profile at 320px", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 900 });
+    await openIdentity(page);
+    await page.evaluate(() => {
+      const profile = document.querySelector<HTMLElement & { labels?: object }>("#profile");
+      if (profile) profile.labels = { lastActive: `${"L".repeat(400)} {time}` };
+    });
+    await signInThroughForm(page);
+    const sessions = page.locator("#profile").locator('[part="session"]');
+    await expect(sessions.first()).toContainText("LLLL");
+    expect(await profileMisfits(page)).toEqual([]);
+  });
 
   for (const [what, lastActiveAt] of [
     ["null", null],

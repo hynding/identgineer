@@ -51,6 +51,13 @@ describe("formatTime", () => {
     expect(formatTime("2026-01-02T03:04:05.000Z", "en-GB")).toMatch(/2026/);
   });
 
+  it.each(["en_GB", "x".repeat(300)])(
+    "draws the time in the browser's language when the page's, %s, is not a language tag",
+    (locale) => {
+      expect(formatTime("2026-01-02T03:04:05.000Z", locale)).toMatch(/2026/);
+    },
+  );
+
   it.each([
     "9".repeat(3000),
     "1",

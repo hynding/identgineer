@@ -9,17 +9,11 @@ import { fillTemplate } from "../../identity/labels";
 import type { ProfileLabels } from "./profile-labels";
 import type { LoadState, SectionHost } from "./profile-section";
 import type { SessionRevokedDetail } from "./profile-types";
+import { formatTime } from "./profile-values";
 
 interface SessionsEvents {
   readonly revoked: (detail: SessionRevokedDetail) => void;
   readonly signedOut: (detail: SignedOutDetail) => void;
-}
-
-/** The time a session was last used, in the page's language. */
-function formatTime(value: string, locale: string | undefined): string {
-  const time = new Date(value);
-  if (Number.isNaN(time.getTime())) return value;
-  return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(time);
 }
 
 /**
@@ -124,6 +118,7 @@ export class SessionsSection {
 
   private renderSession(session: SessionView, labels: ProfileLabels, locale: string | undefined) {
     const device = session.deviceName ?? labels.unknownDevice;
+    const lastActive = formatTime(session.lastActiveAt, locale);
     return (
       <li class="session" part="session">
         <span class="session-device">
@@ -132,9 +127,9 @@ export class SessionsSection {
             <idg-badge class="session-current">{labels.thisDevice}</idg-badge>
           ) : null}
         </span>
-        <span class="note">
-          {fillTemplate(labels.lastActive, { time: formatTime(session.lastActiveAt, locale) })}
-        </span>
+        {lastActive === undefined ? null : (
+          <span class="note">{fillTemplate(labels.lastActive, { time: lastActive })}</span>
+        )}
         {session.current ? null : (
           <idg-button
             class="revoke"
