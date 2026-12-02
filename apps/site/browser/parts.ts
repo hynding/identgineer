@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { accountRoutes } from "../src/routes.ts";
 
 /**
  * The parts CI runs the site's browser suite in, each a job of its own of a few minutes on two
@@ -14,8 +15,9 @@ export const ENGINE_KEYS = ["chromium", "no-calc-size", "no-style-queries"] as c
 
 /**
  * The pages whose fit sweep is a part of its own in each engine, by the part's name: the two longest
- * of the original sweeps each alone, the components' index and a component's page each alone, and the
- * gallery, which is swept at seven widths, alone.
+ * of the original sweeps each alone, the components' index and a component's page each alone, the
+ * gallery, which is swept at seven widths, alone, and the account's pages, as the build without a
+ * backend draws them, together.
  */
 const OWN_PART: Readonly<Record<string, string>> = {
   "/": "home",
@@ -23,9 +25,21 @@ const OWN_PART: Readonly<Record<string, string>> = {
   "/components/": "index",
   "/components/idg-input/": "component",
   "/variations/": "gallery",
+  ...Object.fromEntries(accountRoutes().map((route) => [route.path, "account"])),
 };
 const OTHER_PART = "2";
-const PART_NAMES = ["home", "identity", OTHER_PART, "index", "component", "gallery"] as const;
+/** The part of the account's pages as the build with a backend draws them, signed out and in. */
+const SIGNED_IN_PART = "signed-in";
+const PART_NAMES = [
+  "home",
+  "identity",
+  OTHER_PART,
+  "index",
+  "component",
+  "gallery",
+  "account",
+  SIGNED_IN_PART,
+] as const;
 
 export type EngineKey = (typeof ENGINE_KEYS)[number];
 
@@ -33,6 +47,17 @@ export type EngineKey = (typeof ENGINE_KEYS)[number];
 export function fitTag(engine: EngineKey, path: string): string {
   return `@fit-${engine}-${OWN_PART[path] ?? OTHER_PART}`;
 }
+
+/** The tag of the fit sweep of the account's states in the build with a backend, in one engine. */
+export function accountFitTag(engine: EngineKey): string {
+  return `@fit-${engine}-${SIGNED_IN_PART}`;
+}
+
+/**
+ * The tag of the account's flows, data and shell in the build with a backend, and of their axe
+ * sweep: a part of its own.
+ */
+export const ACCOUNT_TAG = "@account-";
 
 /**
  * The suite of every layout with every look, which is as long as the rest of the untagged suites
@@ -77,7 +102,7 @@ export function axeTag(half: (typeof AXE_HALVES)[number]): string {
 const REST_FIRST = "hydration|grids|reading|gallery|tables|rules|balance|navigation";
 
 /** What the parts of tagged tests leave out of the last ones. */
-const TAGGED = "@fit-|@examples-|@tables-|@axe-";
+const TAGGED = "@fit-|@examples-|@tables-|@axe-|@account-";
 
 const FIT_TAGS = ENGINE_KEYS.flatMap((engine) =>
   PART_NAMES.map((part) => `@fit-${engine}-${part}`),
@@ -100,6 +125,7 @@ export const PARTS: Readonly<Record<string, readonly string[]>> = {
     ),
   ),
   ...Object.fromEntries(AXE_HALVES.map((half) => [`axe-${half}`, ["--grep", axeTag(half)]])),
+  account: ["--grep", ACCOUNT_TAG],
   layouts: ["--grep-invert", TAGGED, LAYOUTS_FILE],
   "rest-1": ["--grep-invert", TAGGED, `/browser/(${REST_FIRST})`],
   "rest-2": [
