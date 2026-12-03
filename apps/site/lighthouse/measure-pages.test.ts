@@ -185,6 +185,45 @@ describe("measuring the pages", () => {
       expect(asked.filter((path) => path === "/a/")).toHaveLength(RUNS);
     });
 
+    it("keeps the report of its worst run beside the typical one, as the trace of what went wrong, and only for a page that failed", async () => {
+      const out = mkdtempSync(join(tmpdir(), "idg-reports-"));
+      try {
+        const seen = new Map<string, number>();
+        await measure(
+          (url) => {
+            const path = new URL(url).pathname;
+            const count = (seen.get(path) ?? 0) + 1;
+            seen.set(path, count);
+            const failing = path === "/b/";
+            // The third run of the second measurement is the worst of the ones the page is judged by.
+            const worst = failing && count === RUNS + 3;
+            return Promise.resolve({
+              ...reported(url, {
+                audits: {
+                  "total-blocking-time": {
+                    numericValue: failing ? 900 : 10,
+                    score: worst ? 0 : failing ? 0.5 : 1,
+                  },
+                },
+              }),
+              json: `{"run":${String(count)}}`,
+              html: `<p>${String(count)}</p>`,
+            });
+          },
+          { out },
+        );
+        expect(JSON.parse(readFileSync(join(out, "b", "report-worst.json"), "utf8"))).toEqual({
+          run: RUNS + 3,
+        });
+        expect(readFileSync(join(out, "b", "report-worst.html"), "utf8")).toBe(
+          `<p>${String(RUNS + 3)}</p>`,
+        );
+        expect(() => readFileSync(join(out, "a", "report-worst.json"), "utf8")).toThrow();
+      } finally {
+        rmSync(out, { recursive: true, force: true });
+      }
+    });
+
     it("keeps both measurements in the measurements, and the report of the second", async () => {
       const out = mkdtempSync(join(tmpdir(), "idg-reports-"));
       try {

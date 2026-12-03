@@ -117,13 +117,28 @@ function typicalRun(reports: readonly RunReport[]): RunReport | undefined {
   return reports.find((report) => report.summary.scores.performance === typical);
 }
 
-function keep(out: string, target: Target, reports: readonly RunReport[]): void {
+/** The run with the lowest performance score, the earliest of equals: the one to read for what went wrong. */
+function worstRun(reports: readonly RunReport[]): RunReport | undefined {
+  return reports.reduce<RunReport | undefined>(
+    (worst, report) =>
+      worst === undefined || report.summary.scores.performance < worst.summary.scores.performance
+        ? report
+        : worst,
+    undefined,
+  );
+}
+
+function keep(out: string, target: Target, reports: readonly RunReport[], failed: boolean): void {
   const folder = join(out, slugOf(target));
   mkdirSync(folder, { recursive: true });
   const typical = typicalRun(reports);
   if (typical === undefined) return;
   writeFileSync(join(folder, "report.json"), typical.json);
   writeFileSync(join(folder, "report.html"), typical.html);
+  const worst = failed ? worstRun(reports) : undefined;
+  if (worst === undefined) return;
+  writeFileSync(join(folder, "report-worst.json"), worst.json);
+  writeFileSync(join(folder, "report-worst.html"), worst.html);
 }
 
 /**
@@ -214,7 +229,9 @@ export async function measurePages(options: MeasureOptions): Promise<MeasureResu
     }
     const outcome = judge(target, measured);
     const firstOutcome = measured === earlier ? undefined : judge(target, earlier);
-    if (options.out !== undefined) keep(options.out, target, measured.reports);
+    if (options.out !== undefined) {
+      keep(options.out, target, measured.reports, outcome.violations.length > 0);
+    }
     measurements.push({
       page: target.id,
       medians: outcome.medians,
