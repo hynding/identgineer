@@ -3,14 +3,20 @@ import { launch } from "chrome-launcher";
 import lighthouse from "lighthouse";
 import { crawlableWith, withRobotsTxt, type RobotsTxtResponse } from "./robots-txt.ts";
 import { retryTransient } from "./transient.ts";
-import { CATEGORIES, summarise, type LighthouseReport, type RunSummary } from "./summary.ts";
+import {
+  CATEGORIES,
+  refuseFailedRun,
+  summarise,
+  type LighthouseReport,
+  type RunSummary,
+} from "./summary.ts";
 
 /**
  * Lighthouse's default for a phone on a slow 4G connection, written out so that nothing about the
  * throttling depends on a default a newer version may change: the page is loaded once without
  * throttling and the load is then simulated on this connection and a CPU four times slower.
  */
-const SETTINGS = {
+export const SETTINGS = {
   formFactor: "mobile",
   screenEmulation: {
     mobile: true,
@@ -38,7 +44,7 @@ const SETTINGS = {
  * resolve and no proxy is used, so a request that would leave the machine fails instead (and is
  * reported, as every request is checked too).
  */
-const CHROME_FLAGS = [
+export const CHROME_FLAGS = [
   "--headless=new",
   "--no-sandbox",
   "--disable-gpu",
@@ -48,6 +54,14 @@ const CHROME_FLAGS = [
   // not reach, and would carry the browser's own connections and a page's out of the machine.
   "--no-proxy-server",
 ];
+
+/**
+ * Chromium's preferences. A page it cannot load is shown Chromium's error page, which then probes
+ * the network for why, with DNS queries of its own straight to a public resolver (8.8.8.8), past
+ * the name rules above: the error page is told not to ask the web for help, which is what turns
+ * the probes on.
+ */
+export const CHROME_PREFERENCES = { alternate_error_pages: { enabled: false } } as const;
 
 /** A run takes seconds; one that takes this long is stuck, and fails instead of hanging the job. */
 const RUN_TIMEOUT_MS = 180_000;
@@ -89,7 +103,12 @@ function withTimeout<T>(work: Promise<T>, url: string): Promise<T> {
 }
 
 async function attemptOnce(url: string, chromePath: string): Promise<RunReport> {
-  const chrome = await launch({ chromePath, chromeFlags: CHROME_FLAGS, handleSIGINT: false });
+  const chrome = await launch({
+    chromePath,
+    chromeFlags: CHROME_FLAGS,
+    prefs: CHROME_PREFERENCES,
+    handleSIGINT: false,
+  });
   try {
     const result = await withTimeout(
       lighthouse(url, {
@@ -104,12 +123,14 @@ async function attemptOnce(url: string, chromePath: string): Promise<RunReport> 
     const [json, html] = result.report as string[];
     if (json === undefined || html === undefined)
       throw new Error(`Lighthouse wrote no report for ${url}`);
+    const lhr = result.lhr as unknown as LighthouseReport;
+    refuseFailedRun(lhr, url);
     const robots = await fetchRobotsTxt(new URL(url).origin);
     const crawlable = await crawlableWith(
       result.artifacts as unknown as Readonly<Record<string, unknown>>,
       robots,
     );
-    const report = withRobotsTxt(result.lhr as unknown as LighthouseReport, robots, crawlable);
+    const report = withRobotsTxt(lhr, robots, crawlable);
     return { summary: summarise(report), json, html };
   } finally {
     chrome.kill();

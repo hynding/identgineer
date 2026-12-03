@@ -162,6 +162,22 @@ export function weightedAudits(report: LighthouseReport, category: string): Weig
 }
 
 /**
+ * Refuses a run that did not measure the page asked for, with its real cause, before anything else
+ * is read of it: Lighthouse's own error, or an end at another address (a redirect, or the browser's
+ * error page for a host it may not reach), where every audit fails for want of the page.
+ */
+export function refuseFailedRun(report: LighthouseReport, url: string): void {
+  if (report.runtimeError !== undefined) {
+    throw new LighthouseRunError(report.runtimeError.code, report.runtimeError.message);
+  }
+  if (report.finalDisplayedUrl !== url) {
+    throw new Error(
+      `The page ended at ${report.finalDisplayedUrl}, not at ${url}, so nothing of it was measured`,
+    );
+  }
+}
+
+/**
  * What a report holds that the budgets bound. A report that ended in an error, or lacks anything
  * they bound, is refused with what is missing, so a page is never passed for a measurement that
  * did not happen.

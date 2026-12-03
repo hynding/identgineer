@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { makeReport } from "./report-fixtures.ts";
-import { scoreWithout, summarise } from "./summary.ts";
+import { LighthouseRunError, refuseFailedRun, scoreWithout, summarise } from "./summary.ts";
 
 describe("the summary of a Lighthouse report", () => {
   it("holds the four scores, the three metrics, the bytes by kind, the request count and the requests", () => {
@@ -240,5 +240,31 @@ describe("the score without audits", () => {
     expect(() => scoreWithout(audits, ["a", "b", "c"])).toThrow(
       "Every audit of the category is excluded",
     );
+  });
+});
+
+describe("a run that did not measure the page asked for", () => {
+  const URL_ASKED = "http://127.0.0.1:4000/page/";
+
+  it("is refused with Lighthouse's own error first, whatever else is wrong with it", () => {
+    const report = {
+      ...makeReport({ url: "chrome-error://chromewebdata/" }),
+      runtimeError: { code: "ERRORED_DOCUMENT_REQUEST", message: "Status code: 500" },
+    };
+    expect(() => refuseFailedRun(report, URL_ASKED)).toThrow(
+      new LighthouseRunError("ERRORED_DOCUMENT_REQUEST", "Status code: 500"),
+    );
+  });
+
+  it("is refused naming where it ended, when the page went to another address (the browser's error page for a host it may not reach)", () => {
+    expect(() =>
+      refuseFailedRun(makeReport({ url: "chrome-error://chromewebdata/" }), URL_ASKED),
+    ).toThrow(
+      "The page ended at chrome-error://chromewebdata/, not at http://127.0.0.1:4000/page/, so nothing of it was measured",
+    );
+  });
+
+  it("is let through when it ended where it was asked for", () => {
+    expect(() => refuseFailedRun(makeReport({ url: URL_ASKED }), URL_ASKED)).not.toThrow();
   });
 });
