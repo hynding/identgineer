@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildBootstrapFiles } from "./bootstrap-files.ts";
-import { bootstrapScriptAttributes } from "./bootstrap-tag.ts";
+import { bootstrapScript, bootstrapScriptAttributes, integrityOf } from "./bootstrap-tag.ts";
 
 const INTEGRITY = JSON.parse(buildBootstrapFiles()["bootstrap.sri.json"] ?? "{}") as {
   integrity: string;
@@ -41,5 +41,12 @@ describe("bootstrapScriptAttributes", () => {
 
   it("rejects a value that is not a string", () => {
     expect(() => bootstrapScriptAttributes(42 as never)).toThrow(/must be a string/);
+  });
+});
+
+describe("bootstrapScript", () => {
+  it("is the built script, byte for byte, whose integrity the tag attributes give", () => {
+    expect(bootstrapScript()).toBe(buildBootstrapFiles()["bootstrap.js"]);
+    expect(integrityOf(bootstrapScript())).toBe(INTEGRITY.integrity);
   });
 });

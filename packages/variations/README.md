@@ -202,6 +202,9 @@ writes storage or announces events; it only sets attributes.
   same-origin path: it starts with a single `/`, with no `//`, backslash, scheme or control
   character, otherwise it throws. The script is meant to run under `script-src 'self'`, so it is
   served from your own origin and needs no `crossorigin` attribute.
+- A site whose own head script runs this one and then statements of its own, in one file, gets
+  the script's text with `bootstrapScript()` from the same entry, serves the file it writes, and
+  takes that file's integrity with `integrityOf(text)`.
 - The integrity is computed from this package's source, not read from `dist`. The file you serve
   must be the one built from the same version of the package. To be sure, read
   `dist/bootstrap.sri.json` at deploy time instead.
