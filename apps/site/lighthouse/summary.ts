@@ -93,10 +93,25 @@ function audit(report: LighthouseReport, id: string): ReportAudit {
   return found;
 }
 
+/** How a value that is not a number is shown in an error: a string in quotes, as it was. */
+function shown(value: unknown): string {
+  return typeof value === "number" ? String(value) : String(JSON.stringify(value));
+}
+
 function numericValue(report: LighthouseReport, id: string): number {
   const { numericValue: value } = audit(report, id);
   if (value === undefined) throw new Error(`The audit "${id}" has no value`);
+  if (!Number.isFinite(value))
+    throw new Error(`The audit "${id}" has no finite value: ${shown(value)}`);
   return value;
+}
+
+/** A score Lighthouse gives, which is a number from 0 to 1 or the run is refused. */
+function checkedScore(score: number, what: string): number {
+  if (!(Number.isFinite(score) && score >= 0 && score <= 1)) {
+    throw new Error(`${what} has no score between 0 and 1: ${shown(score)}`);
+  }
+  return score;
 }
 
 function items(report: LighthouseReport, id: string): readonly Readonly<Record<string, unknown>>[] {
@@ -110,8 +125,19 @@ function resourceItem(report: LighthouseReport, kind: string): Readonly<Record<s
   return found;
 }
 
+/** A count of the resource summary: bytes or requests, a finite number as Lighthouse writes it. */
+function counted(report: LighthouseReport, kind: string, field: string): number {
+  const value = resourceItem(report, kind)[field];
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    throw new Error(
+      `The "${kind}" item of "resource-summary" has no finite ${field}: ${shown(value)}`,
+    );
+  }
+  return value;
+}
+
 function transferred(report: LighthouseReport, kind: string): number {
-  return Number(resourceItem(report, kind).transferSize);
+  return counted(report, kind, "transferSize");
 }
 
 export function weightedAudits(report: LighthouseReport, category: string): WeightedAudit[] {
@@ -125,7 +151,7 @@ export function weightedAudits(report: LighthouseReport, category: string): Weig
     }
     return weight === 0 || UNSCORED_MODES.has(scoreDisplayMode) || score === null
       ? []
-      : [{ id, weight, score }];
+      : [{ id, weight, score: checkedScore(score, `The audit "${id}"`) }];
   });
 }
 
@@ -143,11 +169,20 @@ export function summarise(report: LighthouseReport): RunSummary {
     CATEGORIES.map((category) => [category, weightedAudits(report, category)]),
   ) as Record<CategoryId, WeightedAudit[]>;
   const scores = Object.fromEntries(
-    CATEGORIES.map((category) => [category, report.categories[category]?.score]),
+    CATEGORIES.map((category) => [
+      category,
+      checkedScore(report.categories[category]?.score ?? Number.NaN, `The category "${category}"`),
+    ]),
   ) as Record<CategoryId, number>;
+  const { benchmarkIndex } = report.environment;
+  if (!Number.isFinite(benchmarkIndex)) {
+    throw new Error(
+      `The report's benchmark index is not a finite number: ${shown(benchmarkIndex)}`,
+    );
+  }
   return {
     url: report.finalDisplayedUrl,
-    benchmarkIndex: report.environment.benchmarkIndex,
+    benchmarkIndex,
     scores,
     metrics: {
       largestContentfulPaintMs: numericValue(report, "largest-contentful-paint"),
@@ -160,7 +195,7 @@ export function summarise(report: LighthouseReport): RunSummary {
       font: transferred(report, "font"),
       image: transferred(report, "image"),
     },
-    requestCount: Number(resourceItem(report, "total").requestCount),
+    requestCount: counted(report, "total", "requestCount"),
     requestUrls: items(report, "network-requests").map((item) => String(item.url)),
     weighted,
   };
