@@ -1516,7 +1516,7 @@ the page's `<main>` (given `tabindex="-1"` only while it has focus), and a polit
 
 Props `consent`, `labels` (`ConsentBannerLabels`, every string, partial objects merged over the
 English defaults), `placement` (`bottom`, `top`, `inline`), `announce-signal`, `preferences` (the
-id of an `idg-consent-preferences` that "Choose" opens). Events `idgConsentChange` (`{ state }`,
+id of an `idg-consent-preferences` that "Choose" opens), `asking` (below). Events `idgConsentChange` (`{ state }`,
 after a choice made here only; subscribe to `consent.onChange` for every change) and
 `idgConsentChoose` (cancelable; unless prevented, "Choose" opens the panel named by `preferences`
 or slotted as `slot="preferences"`, which a non-modal panel draws only then). Slots `message`,
@@ -1532,6 +1532,36 @@ holds to half the window and scrolls inside itself, and in a window under 32rem 
 page's flow instead. `top` and `inline` are in the flow where the element is (a top bar goes first
 in the body and scrolls away, so it never covers a sticky header). The padding is set through the
 root's style object, which the strict policy allows.
+
+**Drawn on the server (`asking`).** A banner drawn only in the browser appears when the page's
+script has run, seconds after the first paint on a slow phone, and is then often the largest thing
+the page paints. With `asking`, the banner draws its question before it has a consent object,
+exactly as it draws it for a visitor who has not chosen, so a server render (declarative shadow
+DOM) holds it. The server cannot know the visitor's choice, so the page hides it by default and
+shows it from the first paint only to a visitor the tracker will ask, from an attribute its head
+script sets on the root element before the first paint, with
+`consentAskingStatement({ version, attribute })` of `@identgineer/tracking/consent-bootstrap`
+(it reads what the tracker reads, the same way):
+
+```css
+idg-consent-banner.page-consent {
+  display: none;
+}
+
+:root[data-consent-asking] idg-consent-banner.page-consent {
+  display: block;
+}
+```
+
+```html
+<!-- In the server render, last in the page; the browser then gives it `consent`. -->
+<idg-consent-banner class="page-consent" placement="bottom" asking></idg-consent-banner>
+```
+
+When the consent object arrives, the banner keeps every element it drew for a visitor who has not
+chosen, so nothing moves or flashes, and takes the question away for one who has (whom the
+attribute already kept from seeing it). A press before the object arrives does nothing. Without
+JavaScript the attribute is never set, and there is no banner, as there is no tracking.
 
 ### `idg-consent-preferences`
 

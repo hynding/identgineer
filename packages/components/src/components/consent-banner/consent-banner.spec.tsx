@@ -14,6 +14,7 @@ interface BannerElement extends HTMLElement {
   placement?: string;
   announceSignal?: boolean;
   preferences?: string;
+  asking?: boolean;
 }
 
 async function mount(
@@ -58,6 +59,55 @@ describe("idg-consent-banner without a consent object", () => {
 
   it("ignores a value that is not a consent object", async () => {
     const { root } = await mount({ get: () => ({ state: "unknown" }) });
+    expect(banner(root)).toBeNull();
+  });
+});
+
+describe("idg-consent-banner drawn before its consent object, as a server draws it (asking)", () => {
+  it("draws the question as it is drawn for a visitor who has not chosen, every element and attribute alike", async () => {
+    const before = await mount(undefined, { asking: true });
+    const drawn = shadowOf(before.root).innerHTML;
+    expect(banner(before.root)?.getAttribute("role")).toBe("region");
+    removeHost(before.root);
+    const asked = await mount(createFakeConsent().consent);
+    expect(drawn).toBe(shadowOf(asked.root).innerHTML);
+  });
+
+  it("keeps the question, element for element, when the consent object of a visitor who has not chosen arrives", async () => {
+    const { root, waitForChanges } = await mount(undefined, { asking: true });
+    const region = banner(root);
+    const buttons = Array.from(shadowOf(root).querySelectorAll("idg-button"));
+    root.consent = createFakeConsent().consent;
+    await waitForChanges();
+    expect(banner(root)).toBe(region);
+    expect(Array.from(shadowOf(root).querySelectorAll("idg-button"))).toEqual(buttons);
+  });
+
+  it.each([
+    ["granted", { state: "granted" as const }],
+    ["denied", { state: "denied" as const }],
+    ["denied under Global Privacy Control", { state: "denied" as const, reason: "gpc" as const }],
+  ])(
+    "takes the question away when the consent object says the visitor has %s",
+    async (_, initial) => {
+      const { root, waitForChanges } = await mount(undefined, { asking: true });
+      root.consent = createFakeConsent(initial).consent;
+      await waitForChanges();
+      expect(banner(root)).toBeNull();
+    },
+  );
+
+  it("does nothing on a press before the consent object arrives, as there is nothing to store", async () => {
+    const { root, waitForChanges } = await mount(undefined, { asking: true });
+    pressed(root, ".accept");
+    pressed(root, ".decline");
+    await waitForChanges();
+    expect(events.seen).toEqual([]);
+    expect(banner(root)).not.toBeNull();
+  });
+
+  it("is drawn as nothing without the attribute, as before", async () => {
+    const { root } = await mount(undefined, { asking: false });
     expect(banner(root)).toBeNull();
   });
 });
