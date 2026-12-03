@@ -4,9 +4,9 @@ import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { startStaticServer } from "../scripts/static-server.ts";
 import { buildWithBackend } from "./backend-build.ts";
-import { checkPage, median, type Budget, type PageOutcome } from "./evaluate.ts";
+import { RUNS, checkPage, median, type Budget, type PageOutcome } from "./evaluate.ts";
 import { startFakeCms } from "./fake-cms.ts";
-import { measureRuns, type RunReport } from "./measure.ts";
+import type { RunReport } from "./measure.ts";
 import type { RunSummary } from "./summary.ts";
 import { slugOf, type Target } from "./targets.ts";
 
@@ -14,11 +14,14 @@ export interface MeasureOptions {
   /** The built site, served as it is deployed. */
   readonly www: string;
   readonly pages: readonly Target[];
-  readonly chromePath: string;
+  /** Measures a page once, at an address; the runs of a page are `RUNS` calls of it. */
+  readonly measureOnce: (url: string) => Promise<RunReport>;
   /** Where each page's report and the measurements are written; nothing is written without it. */
   readonly out?: string;
   readonly budgetFor: (page: string) => Budget;
   readonly excludedAuditsFor: (page: string) => readonly string[];
+  /** Called as each pass over the pages begins, from 1. */
+  readonly onPass?: (pass: number) => void;
   /** Called with each page's outcome as it is judged, or with the error that kept it from being measured. */
   readonly onPage?: (page: Target, result: PageOutcome | Error) => void;
 }
@@ -99,9 +102,12 @@ function keep(out: string, target: Target, reports: readonly RunReport[]): void 
 }
 
 /**
- * Measures each page three times on a local server of the build, judges it by its budgets, and
- * keeps the report of its typical run. A page that cannot be measured is a violation like any
- * other, so the rest are still measured and every problem is reported at once.
+ * Measures every page three times on a local server of the build, judges each by its budgets, and
+ * keeps the report of its typical run. The runs are three passes over all the pages, not three
+ * runs of a page one after another: a machine that is slow for a minute (another job on the same
+ * host) spoils the runs that fall in it, which are then one of each page's three, not all, and the
+ * median is the run that was not. A page that cannot be measured is a violation like any other, so
+ * the rest are still measured and every problem is reported at once.
  */
 export async function measurePages(options: MeasureOptions): Promise<MeasureResult> {
   const serving = new Map<Target["build"], Served>();
@@ -114,36 +120,55 @@ export async function measurePages(options: MeasureOptions): Promise<MeasureResu
     serving.set(build, started);
     return started;
   };
-  const outcomes: PageOutcome[] = [];
-  const violations: string[] = [];
-  const measurements: { page: string; medians: PageOutcome["medians"]; runs: RunSummary[] }[] = [];
+  const taken = new Map<
+    string,
+    { origin: string; origins: readonly string[]; reports: RunReport[] }
+  >();
+  const failed = new Map<string, Error>();
   try {
-    for (const target of options.pages) {
-      try {
-        const { origin, origins } = await served(target.build);
-        const reports = await measureRuns(`${origin}${target.path}`, options.chromePath);
-        const runs = reports.map((report) => report.summary);
-        const outcome = checkPage({
-          page: target.id,
-          expectedUrl: `${origin}${target.path}`,
-          origins,
-          runs,
-          budget: options.budgetFor(target.id),
-          excludedAudits: options.excludedAuditsFor(target.id),
-        });
-        if (options.out !== undefined) keep(options.out, target, reports);
-        measurements.push({ page: target.id, medians: outcome.medians, runs });
-        outcomes.push(outcome);
-        violations.push(...outcome.violations);
-        options.onPage?.(target, outcome);
-      } catch (error) {
-        const failure = error instanceof Error ? error : new Error(String(error));
-        violations.push(`${target.id}: ${failure.message}`);
-        options.onPage?.(target, failure);
+    for (let pass = 1; pass <= RUNS; pass += 1) {
+      options.onPass?.(pass);
+      for (const target of options.pages) {
+        if (failed.has(target.id)) continue;
+        try {
+          const { origin, origins } = await served(target.build);
+          const reports = taken.get(target.id)?.reports ?? [];
+          reports.push(await options.measureOnce(`${origin}${target.path}`));
+          taken.set(target.id, { origin, origins, reports });
+        } catch (error) {
+          failed.set(target.id, error instanceof Error ? error : new Error(String(error)));
+        }
       }
     }
   } finally {
     await Promise.all([...serving.values()].map((started) => started.close()));
+  }
+  const outcomes: PageOutcome[] = [];
+  const violations: string[] = [];
+  const measurements: { page: string; medians: PageOutcome["medians"]; runs: RunSummary[] }[] = [];
+  for (const target of options.pages) {
+    const failure = failed.get(target.id);
+    const measured = taken.get(target.id);
+    if (failure !== undefined || measured === undefined) {
+      const error = failure ?? new Error("The page was not measured");
+      violations.push(`${target.id}: ${error.message}`);
+      options.onPage?.(target, error);
+      continue;
+    }
+    const runs = measured.reports.map((report) => report.summary);
+    const outcome = checkPage({
+      page: target.id,
+      expectedUrl: `${measured.origin}${target.path}`,
+      origins: measured.origins,
+      runs,
+      budget: options.budgetFor(target.id),
+      excludedAudits: options.excludedAuditsFor(target.id),
+    });
+    if (options.out !== undefined) keep(options.out, target, measured.reports);
+    measurements.push({ page: target.id, medians: outcome.medians, runs });
+    outcomes.push(outcome);
+    violations.push(...outcome.violations);
+    options.onPage?.(target, outcome);
   }
   if (options.out !== undefined) {
     mkdirSync(options.out, { recursive: true });

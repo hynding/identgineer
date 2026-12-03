@@ -2,7 +2,6 @@ import { request } from "node:http";
 import { launch } from "chrome-launcher";
 import lighthouse from "lighthouse";
 import { withRobotsTxt, type RobotsTxtResponse } from "./robots-txt.ts";
-import { RUNS } from "./evaluate.ts";
 import { retryTransient } from "./transient.ts";
 import { CATEGORIES, summarise, type LighthouseReport, type RunSummary } from "./summary.ts";
 
@@ -121,11 +120,4 @@ export function measureOnce(url: string, chromePath: string): Promise<RunReport>
       console.error(`${url}: ${error.message}; measuring again`);
     },
   );
-}
-
-/** Measures a page `RUNS` times, one after the other, each in a Chromium of its own. */
-export async function measureRuns(url: string, chromePath: string): Promise<RunReport[]> {
-  const reports: RunReport[] = [];
-  for (let run = 0; run < RUNS; run += 1) reports.push(await measureOnce(url, chromePath));
-  return reports;
 }

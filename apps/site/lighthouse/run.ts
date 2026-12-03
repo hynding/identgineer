@@ -3,7 +3,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { budgetFor, excludedAuditsFor } from "./budgets.ts";
 import { chromiumPath } from "./chromium-path.ts";
-import type { PageOutcome } from "./evaluate.ts";
+import { RUNS, type PageOutcome } from "./evaluate.ts";
+import { measureOnce } from "./measure.ts";
 import { measurePages } from "./measure-pages.ts";
 import { SHARDS, shardProblems, shardTargets, targets, type Target } from "./targets.ts";
 
@@ -106,12 +107,16 @@ async function main(args: readonly string[]): Promise<number> {
     for (const page of pages) console.log(page.id);
     return 0;
   }
+  const chromePath = chromiumPath();
   const www = join(SITE, "www");
   if (!existsSync(www)) throw new Error("apps/site/www is missing. Run the site's build first.");
   const { violations } = await measurePages({
     www,
     pages,
-    chromePath: chromiumPath(),
+    measureOnce: (url) => measureOnce(url, chromePath),
+    onPass: (pass) => {
+      console.log(`Pass ${String(pass)} of ${String(RUNS)} over ${String(pages.length)} pages`);
+    },
     out: options.out,
     budgetFor,
     excludedAuditsFor,

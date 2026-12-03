@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { chromiumPath } from "./chromium-path.ts";
+import { measureOnce } from "./measure.ts";
 import type { Budget } from "./evaluate.ts";
 import { measurePages, type MeasureResult } from "./measure-pages.ts";
 
@@ -69,10 +70,11 @@ describe("a page that is heavy on purpose", () => {
   beforeAll(async () => {
     root = mkdtempSync(join(tmpdir(), "idg-heavy-"));
     writeHeavySite(root);
+    const chromePath = chromiumPath();
     result = await measurePages({
       www: root,
       pages: [{ id: "/", path: "/", build: "default" }],
-      chromePath: chromiumPath(),
+      measureOnce: (url) => measureOnce(url, chromePath),
       budgetFor: () => BUDGET,
       excludedAuditsFor: () => [],
     });
