@@ -9,6 +9,7 @@ export interface ReportAudit {
   readonly scoreDisplayMode: string;
   readonly numericValue?: number;
   readonly errorMessage?: string;
+  readonly explanation?: string;
   readonly details?: { readonly items?: readonly Readonly<Record<string, unknown>>[] };
 }
 
@@ -65,6 +66,17 @@ export interface RunSummary {
 /** Audits Lighthouse leaves out of a score: it has nothing to say about them. */
 const UNSCORED_MODES: ReadonlySet<string> = new Set(["notApplicable", "manual", "informative"]);
 
+/** The weighted mean of the audits that are left once the named ones are taken out. */
+export function scoreWithout(
+  audits: readonly WeightedAudit[],
+  excluded: readonly string[],
+): number {
+  const kept = audits.filter(({ id }) => !excluded.includes(id));
+  const total = kept.reduce((sum, { weight }) => sum + weight, 0);
+  if (total === 0) throw new Error("Every audit of the category is excluded");
+  return kept.reduce((sum, { weight, score }) => sum + weight * score, 0) / total;
+}
+
 function audit(report: LighthouseReport, id: string): ReportAudit {
   const found = report.audits[id];
   if (found === undefined) throw new Error(`The report has no audit "${id}"`);
@@ -92,7 +104,7 @@ function transferred(report: LighthouseReport, kind: string): number {
   return Number(resourceItem(report, kind).transferSize);
 }
 
-function weightedAudits(report: LighthouseReport, category: CategoryId): WeightedAudit[] {
+export function weightedAudits(report: LighthouseReport, category: string): WeightedAudit[] {
   const found = report.categories[category];
   if (found === undefined) throw new Error(`The report has no category "${category}"`);
   if (found.score === null) throw new Error(`The category "${category}" has no score`);

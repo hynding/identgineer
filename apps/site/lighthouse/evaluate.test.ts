@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { RUNS, checkPage, median, scoreWithout, type Budget } from "./evaluate.ts";
+import { RUNS, checkPage, median, type Budget } from "./evaluate.ts";
 import { makeReport } from "./report-fixtures.ts";
 import { summarise, type RunSummary } from "./summary.ts";
 
@@ -205,24 +205,5 @@ describe("an excluded audit", () => {
     expect(check(runs, ["is-crawlable"]).violations).toEqual([
       "/page/: SEO score 66.67 is below the budget of 95",
     ]);
-  });
-});
-
-describe("the score without audits", () => {
-  const audits = [
-    { id: "a", weight: 3, score: 1 },
-    { id: "b", weight: 1, score: 0 },
-    { id: "c", weight: 2, score: 0.5 },
-  ];
-
-  it("is the mean of the others by their weights", () => {
-    expect(scoreWithout(audits, ["b"])).toBeCloseTo(4 / 5);
-    expect(scoreWithout(audits, [])).toBeCloseTo(4 / 6);
-  });
-
-  it("is refused when nothing is left to score", () => {
-    expect(() => scoreWithout(audits, ["a", "b", "c"])).toThrow(
-      "Every audit of the category is excluded",
-    );
   });
 });

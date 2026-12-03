@@ -1,4 +1,4 @@
-import { CATEGORIES, type CategoryId, type RunSummary, type WeightedAudit } from "./summary.ts";
+import { CATEGORIES, scoreWithout, type CategoryId, type RunSummary } from "./summary.ts";
 
 /** How many times each page is measured: the median of an odd number of runs is one of them. */
 export const RUNS = 3;
@@ -35,17 +35,6 @@ export function median(values: readonly number[]): number {
   const lower = sorted[middle - 1];
   if (upper === undefined) throw new Error("The median of no values is undefined");
   return sorted.length % 2 === 1 || lower === undefined ? upper : (lower + upper) / 2;
-}
-
-/** The weighted mean of the audits that are left once the named ones are taken out. */
-export function scoreWithout(
-  audits: readonly WeightedAudit[],
-  excluded: readonly string[],
-): number {
-  const kept = audits.filter(({ id }) => !excluded.includes(id));
-  const total = kept.reduce((sum, { weight }) => sum + weight, 0);
-  if (total === 0) throw new Error("Every audit of the category is excluded");
-  return kept.reduce((sum, { weight, score }) => sum + weight * score, 0) / total;
 }
 
 function scoreOf(run: RunSummary, category: CategoryId, excluded: readonly string[]): number {

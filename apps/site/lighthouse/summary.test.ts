@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { makeReport } from "./report-fixtures.ts";
-import { summarise } from "./summary.ts";
+import { scoreWithout, summarise } from "./summary.ts";
 
 describe("the summary of a Lighthouse report", () => {
   it("holds the four scores, the three metrics, the bytes by kind, the request count and the requests", () => {
@@ -119,5 +119,24 @@ describe("the summary of an audit that failed to run", () => {
       },
     });
     expect(() => summarise(report)).toThrow('The audit "image-alt" ended in an error: Timed out');
+  });
+});
+
+describe("the score without audits", () => {
+  const audits = [
+    { id: "a", weight: 3, score: 1 },
+    { id: "b", weight: 1, score: 0 },
+    { id: "c", weight: 2, score: 0.5 },
+  ];
+
+  it("is the mean of the others by their weights", () => {
+    expect(scoreWithout(audits, ["b"])).toBeCloseTo(4 / 5);
+    expect(scoreWithout(audits, [])).toBeCloseTo(4 / 6);
+  });
+
+  it("is refused when nothing is left to score", () => {
+    expect(() => scoreWithout(audits, ["a", "b", "c"])).toThrow(
+      "Every audit of the category is excluded",
+    );
   });
 });
