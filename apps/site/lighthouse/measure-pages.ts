@@ -12,6 +12,7 @@ import {
   type Medians,
   type PageOutcome,
 } from "./evaluate.ts";
+import { describeCalibrations, disturbed } from "./calibration.ts";
 import { startFakeCms } from "./fake-cms.ts";
 import type { RunReport } from "./measure.ts";
 import type { RunSummary } from "./summary.ts";
@@ -23,14 +24,26 @@ export interface MeasureOptions {
   readonly pages: readonly Target[];
   /** Measures a page once, at an address; the runs of a page are `RUNS` calls of it. */
   readonly measureOnce: (url: string) => Promise<RunReport>;
+  /**
+   * Measures the calibration page once and gives its main-thread work (`calibration.ts`): before
+   * the first pass of a measurement and after each pass. Without it, nothing is calibrated.
+   */
+  readonly calibrate?: () => Promise<number>;
   /** Where each page's report and the measurements are written; nothing is written without it. */
   readonly out?: string;
   readonly budgetFor: (page: string) => Budget;
   readonly excludedAuditsFor: (page: string) => readonly string[];
-  /** Called as each pass over the pages begins, from 1. */
-  readonly onPass?: (pass: number) => void;
+  /** Called as each pass over the pages begins: the pass from 1, the measurement from 1, the pages. */
+  readonly onPass?: (pass: number, measurement: number, pages: number) => void;
   /** Called with each page's outcome as it is judged, or with the error that kept it from being measured. */
   readonly onPage?: (page: Target, result: PageOutcome | Error) => void;
+}
+
+/** A measurement of a page that broke a budget, before the one it is judged by. */
+export interface EarlierMeasurement {
+  readonly violations: readonly string[];
+  readonly runs: readonly RunSummary[];
+  readonly calibrations: readonly number[];
 }
 
 export interface MeasureResult {
@@ -38,23 +51,36 @@ export interface MeasureResult {
   /** Every way a page broke its budgets or was measured wrongly, each naming the page. */
   readonly violations: readonly string[];
   /**
-   * The pages that broke a budget in the first measurement and kept them in the second, with what
-   * the first one found: a stretch of a slow machine, as far as can be told, which is said and
-   * not failed. A page that breaks a budget in both fails.
+   * The pages that broke only the time budgets in a measurement and none in the last one, with
+   * what each earlier measurement found: said, and not failed.
    */
   readonly recovered: readonly {
     readonly page: string;
-    readonly violations: readonly string[];
-    readonly runs: readonly RunSummary[];
+    readonly earlier: readonly EarlierMeasurement[];
   }[];
+  /** The calibrations of each measurement, in order: the first over every page, then the others. */
+  readonly calibrations: readonly (readonly number[])[];
 }
+
+/**
+ * The most times a page is measured. A page that broke nothing but the time budgets is measured a
+ * second time, alone, after the others; a third time only when the calibration says the machine
+ * was too slow or busy during the second. A pass is never given by a measurement but one within
+ * every budget.
+ */
+export const MEASUREMENTS = 3;
 
 interface Measurement {
   readonly page: string;
   readonly medians: Medians;
   readonly runs: readonly RunSummary[];
-  /** The measurement that broke a budget, before the one the page is judged by. */
-  readonly firstMeasurement?: { readonly medians: Medians; readonly runs: readonly RunSummary[] };
+  readonly calibrations: readonly number[];
+  /** The measurements that broke a budget, before the one the page is judged by. */
+  readonly earlierMeasurements?: readonly {
+    readonly medians: Medians;
+    readonly runs: readonly RunSummary[];
+    readonly calibrations: readonly number[];
+  }[];
 }
 
 /** A build being served on the local machine. */
@@ -141,13 +167,36 @@ function keep(out: string, target: Target, reports: readonly RunReport[], failed
   writeFileSync(join(folder, "report-worst.html"), worst.html);
 }
 
+/** What was measured of a page in one measurement: where it was served, and each run's report. */
+interface Measured {
+  readonly origin: string;
+  readonly origins: readonly string[];
+  readonly reports: RunReport[];
+}
+
+/** One measurement of some pages: each page's runs, the pages that failed, and the calibrations. */
+interface Round {
+  readonly taken: Map<string, Measured>;
+  readonly failed: Map<string, Error>;
+  readonly calibrations: readonly number[];
+}
+
+/** A page's measurement, judged, with the calibrations taken around it. */
+interface Judged {
+  readonly measured: Measured;
+  readonly outcome: PageOutcome;
+  readonly calibrations: readonly number[];
+}
+
 /**
- * Measures every page three times on a local server of the build, judges each by its budgets, and
- * keeps the report of its typical run. The runs are three passes over all the pages, not three
- * runs of a page one after another: a machine that is slow for a minute (another job on the same
- * host) spoils the runs that fall in it, which are then one of each page's three, not all, and the
- * median is the run that was not. A page that cannot be measured is a violation like any other, so
- * the rest are still measured and every problem is reported at once.
+ * Measures every page five times on a local server of the build, judges each by its budgets, and
+ * keeps the report of its typical run. The runs are five passes over all the pages, not five runs
+ * of a page one after another: a machine that is slow for a minute (another job on the same host)
+ * spoils the runs that fall in it, which are then one of each page's five, not all, and the median
+ * is a run that was not. A page that broke only the time budgets is measured again (`MEASUREMENTS`)
+ * and judged by its last measurement; anything else it broke, in any run, fails it. A page that
+ * cannot be measured is a violation like any other, so the rest are still measured and every
+ * problem is reported at once.
  */
 export async function measurePages(options: MeasureOptions): Promise<MeasureResult> {
   const serving = new Map<Target["build"], Served>();
@@ -160,20 +209,16 @@ export async function measurePages(options: MeasureOptions): Promise<MeasureResu
     serving.set(build, started);
     return started;
   };
-  /** What was measured of a page in one measurement: where it was served, and each run's report. */
-  interface Measured {
-    readonly origin: string;
-    readonly origins: readonly string[];
-    readonly reports: RunReport[];
-  }
-  /** One measurement of some pages: `RUNS` passes over them, each page failing alone and for good. */
-  const measureRound = async (
-    pages: readonly Target[],
-  ): Promise<{ taken: Map<string, Measured>; failed: Map<string, Error> }> => {
+  const calibrate = async (calibrations: number[]): Promise<void> => {
+    if (options.calibrate !== undefined) calibrations.push(await options.calibrate());
+  };
+  const measureRound = async (pages: readonly Target[], measurement: number): Promise<Round> => {
     const taken = new Map<string, Measured>();
     const failed = new Map<string, Error>();
+    const calibrations: number[] = [];
+    await calibrate(calibrations);
     for (let pass = 1; pass <= RUNS; pass += 1) {
-      options.onPass?.(pass);
+      options.onPass?.(pass, measurement, pages.length);
       for (const target of pages) {
         if (failed.has(target.id)) continue;
         try {
@@ -185,8 +230,9 @@ export async function measurePages(options: MeasureOptions): Promise<MeasureResu
           failed.set(target.id, error instanceof Error ? error : new Error(String(error)));
         }
       }
+      await calibrate(calibrations);
     }
-    return { taken, failed };
+    return { taken, failed, calibrations };
   };
   const judge = (target: Target, measured: Measured): PageOutcome =>
     checkPage({
@@ -197,19 +243,35 @@ export async function measurePages(options: MeasureOptions): Promise<MeasureResu
       budget: options.budgetFor(target.id),
       excludedAudits: options.excludedAuditsFor(target.id),
     });
-  let first: { taken: Map<string, Measured>; failed: Map<string, Error> };
-  let second: { taken: Map<string, Measured>; failed: Map<string, Error> };
+  const history = new Map<string, Judged[]>();
+  const failures = new Map<string, Error>();
+  const calibrations: (readonly number[])[] = [];
   try {
-    first = await measureRound(options.pages);
-    const slow = options.pages.filter((target) => {
-      const measured = first.taken.get(target.id);
-      return (
-        measured !== undefined &&
-        !first.failed.has(target.id) &&
-        judge(target, measured).confirmable
-      );
-    });
-    second = slow.length === 0 ? { taken: new Map(), failed: new Map() } : await measureRound(slow);
+    let pending = options.pages;
+    for (let measurement = 1; measurement <= MEASUREMENTS && pending.length > 0; measurement += 1) {
+      const round = await measureRound(pending, measurement);
+      calibrations.push(round.calibrations);
+      for (const target of pending) {
+        const failure = round.failed.get(target.id);
+        const measured = round.taken.get(target.id);
+        if (failure !== undefined || measured === undefined) {
+          failures.set(target.id, failure ?? new Error("The page was not measured"));
+          continue;
+        }
+        const judged = {
+          measured,
+          outcome: judge(target, measured),
+          calibrations: round.calibrations,
+        };
+        history.set(target.id, [...(history.get(target.id) ?? []), judged]);
+      }
+      pending = pending.filter((target) => {
+        const last = history.get(target.id)?.at(-1);
+        if (failures.has(target.id) || last === undefined || !last.outcome.confirmable)
+          return false;
+        return measurement === 1 || disturbed(last.calibrations);
+      });
+    }
   } finally {
     await Promise.all([...serving.values()].map((started) => started.close()));
   }
@@ -218,40 +280,49 @@ export async function measurePages(options: MeasureOptions): Promise<MeasureResu
   const recovered: MeasureResult["recovered"][number][] = [];
   const measurements: Measurement[] = [];
   for (const target of options.pages) {
-    const failure = first.failed.get(target.id) ?? second.failed.get(target.id);
-    const earlier = first.taken.get(target.id);
-    const measured = second.taken.get(target.id) ?? earlier;
-    if (failure !== undefined || measured === undefined || earlier === undefined) {
+    const failure = failures.get(target.id);
+    const judged = history.get(target.id) ?? [];
+    const last = judged.at(-1);
+    if (failure !== undefined || last === undefined) {
       const error = failure ?? new Error("The page was not measured");
       violations.push(`${target.id}: ${error.message}`);
       options.onPage?.(target, error);
       continue;
     }
-    const outcome = judge(target, measured);
-    const firstOutcome = measured === earlier ? undefined : judge(target, earlier);
-    if (options.out !== undefined) {
-      keep(options.out, target, measured.reports, outcome.violations.length > 0);
-    }
+    const { outcome } = last;
+    const earlier = judged.slice(0, -1);
+    const failed = outcome.violations.length > 0;
+    if (options.out !== undefined) keep(options.out, target, last.measured.reports, failed);
     measurements.push({
       page: target.id,
       medians: outcome.medians,
-      runs: measured.reports.map((report) => report.summary),
-      ...(firstOutcome === undefined
+      runs: outcome.runs,
+      calibrations: last.calibrations,
+      ...(earlier.length === 0
         ? {}
         : {
-            firstMeasurement: {
-              medians: firstOutcome.medians,
-              runs: earlier.reports.map((report) => report.summary),
-            },
+            earlierMeasurements: earlier.map((before) => ({
+              medians: before.outcome.medians,
+              runs: before.outcome.runs,
+              calibrations: before.calibrations,
+            })),
           }),
     });
     outcomes.push(outcome);
     violations.push(...outcome.violations);
-    if (firstOutcome !== undefined && outcome.violations.length === 0) {
+    if (failed && disturbed(last.calibrations)) {
+      violations.push(
+        `${target.id}: the machine was too slow or busy to measure by: ${describeCalibrations(last.calibrations)}`,
+      );
+    }
+    if (!failed && earlier.length > 0) {
       recovered.push({
         page: target.id,
-        violations: firstOutcome.violations,
-        runs: firstOutcome.runs,
+        earlier: earlier.map((before) => ({
+          violations: before.outcome.violations,
+          runs: before.outcome.runs,
+          calibrations: before.calibrations,
+        })),
       });
     }
     options.onPage?.(target, outcome);
@@ -260,8 +331,8 @@ export async function measurePages(options: MeasureOptions): Promise<MeasureResu
     mkdirSync(options.out, { recursive: true });
     writeFileSync(
       join(options.out, "measurements.json"),
-      `${JSON.stringify(measurements, null, 2)}\n`,
+      `${JSON.stringify({ calibrations, pages: measurements }, null, 2)}\n`,
     );
   }
-  return { outcomes, violations, recovered };
+  return { outcomes, violations, recovered, calibrations };
 }

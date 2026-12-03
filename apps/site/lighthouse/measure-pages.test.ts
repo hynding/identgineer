@@ -126,10 +126,9 @@ describe("measuring the pages", () => {
       );
       expect(readFileSync(join(out, "a", "report.json"), "utf8")).toBe('{"pass":2}');
       expect(readFileSync(join(out, "a", "report.html"), "utf8")).toBe("<p>pass 2</p>");
-      const measurements = JSON.parse(readFileSync(join(out, "measurements.json"), "utf8")) as {
-        page: string;
-        runs: unknown[];
-      }[];
+      const { pages: measurements } = JSON.parse(
+        readFileSync(join(out, "measurements.json"), "utf8"),
+      ) as { pages: { page: string; runs: unknown[] }[] };
       expect(measurements.map(({ page, runs }) => [page, runs.length])).toEqual([
         ["/a/", RUNS],
         ["/b/", RUNS],
@@ -190,16 +189,17 @@ describe("measuring the pages", () => {
   );
 
   it("starts a pass for each of the five runs, and no pass of a second measurement when no page needs one", async () => {
-    const passes: number[] = [];
+    const passes: string[] = [];
     await measurePages({
       www,
       pages: PAGES,
       measureOnce: (url) => Promise.resolve(reported(url)),
       budgetFor: () => DEFAULT_BUDGET,
       excludedAuditsFor: () => [],
-      onPass: (pass) => passes.push(pass),
+      onPass: (pass, measurement, pages) =>
+        passes.push(`${String(measurement)}.${String(pass)} ${String(pages)}`),
     });
-    expect(passes).toEqual([1, 2, 3, 4, 5]);
+    expect(passes).toEqual(["1.1 3", "1.2 3", "1.3 3", "1.4 3", "1.5 3"]);
   });
 
   it("closes the server it measured on, whether the pages passed or not", async () => {
@@ -242,8 +242,11 @@ describe("measuring the pages", () => {
       expect(result.violations).toEqual([]);
       expect(result.recovered).toHaveLength(1);
       expect(result.recovered[0]?.page).toBe("/b/");
-      expect(result.recovered[0]?.runs).toHaveLength(RUNS);
-      expect(result.recovered[0]?.violations.join("\n")).toContain("total blocking time 2000 ms");
+      expect(result.recovered[0]?.earlier).toHaveLength(1);
+      expect(result.recovered[0]?.earlier[0]?.runs).toHaveLength(RUNS);
+      expect(result.recovered[0]?.earlier[0]?.violations).toEqual([
+        "/b/: total blocking time 2000 ms is over the budget of 300 ms",
+      ]);
     });
 
     it("fails when the second measurement breaks the budget too, naming what it measured", async () => {
@@ -398,19 +401,147 @@ describe("measuring the pages", () => {
           blockingOf((measurement) => (measurement === 1 ? 2000 : 50)),
           { out },
         );
-        const measurements = JSON.parse(readFileSync(join(out, "measurements.json"), "utf8")) as {
-          page: string;
-          runs: { metrics: { totalBlockingTimeMs: number } }[];
-          firstMeasurement?: { runs: { metrics: { totalBlockingTimeMs: number } }[] };
-        }[];
+        type Runs = { metrics: { totalBlockingTimeMs: number } }[];
+        const { pages: measurements } = JSON.parse(
+          readFileSync(join(out, "measurements.json"), "utf8"),
+        ) as { pages: { page: string; runs: Runs; earlierMeasurements?: { runs: Runs }[] }[] };
         const kept = measurements.find(({ page }) => page === "/b/");
         expect(kept?.runs.map((run) => run.metrics.totalBlockingTimeMs)).toEqual(
           Array.from({ length: RUNS }, () => 50),
         );
-        expect(kept?.firstMeasurement?.runs.map((run) => run.metrics.totalBlockingTimeMs)).toEqual(
-          Array.from({ length: RUNS }, () => 2000),
+        expect(
+          kept?.earlierMeasurements?.map((earlier) =>
+            earlier.runs.map((run) => run.metrics.totalBlockingTimeMs),
+          ),
+        ).toEqual([Array.from({ length: RUNS }, () => 2000)]);
+        expect(
+          measurements.find(({ page }) => page === "/a/")?.earlierMeasurements,
+        ).toBeUndefined();
+      } finally {
+        rmSync(out, { recursive: true, force: true });
+      }
+    });
+  });
+  describe("calibrated", () => {
+    /**
+     * A measurement where /b/ is slow in the measurements `slowIn` names (from 1), and the
+     * calibration of each measurement is `machine(measurement)`; the order of the calls is kept.
+     */
+    function calibrated(
+      slowIn: (measurement: number) => boolean,
+      machine: (measurement: number) => number,
+      out?: string,
+    ) {
+      const order: string[] = [];
+      const seen = new Map<string, number>();
+      let calibrations = 0;
+      return {
+        order,
+        result: measurePages({
+          www,
+          pages: PAGES,
+          measureOnce: (url) => {
+            const path = new URL(url).pathname;
+            order.push(path);
+            const count = (seen.get(path) ?? 0) + 1;
+            seen.set(path, count);
+            const slow = path === "/b/" && slowIn(Math.ceil(count / RUNS));
+            return Promise.resolve(
+              reported(url, {
+                audits: { "total-blocking-time": { numericValue: slow ? 900 : 10 } },
+              }),
+            );
+          },
+          // Each measurement calibrates once before its first pass and once after each pass.
+          calibrate: () => {
+            order.push("calibrate");
+            calibrations += 1;
+            return Promise.resolve(machine(Math.ceil(calibrations / (RUNS + 1))));
+          },
+          budgetFor: () => DEFAULT_BUDGET,
+          excludedAuditsFor: () => [],
+          ...(out === undefined ? {} : { out }),
+        }),
+      };
+    }
+
+    it("measures the calibration page before the first pass and after each, and only for a measurement that is made", async () => {
+      const { order, result } = calibrated(
+        () => false,
+        () => 900,
+      );
+      await result;
+      expect(order).toEqual([
+        "calibrate",
+        ...Array.from({ length: RUNS }, () => ["/a/", "/b/", "/c/", "calibrate"]).flat(),
+      ]);
+      expect((await result).calibrations).toEqual([Array.from({ length: RUNS + 1 }, () => 900)]);
+    });
+
+    it("measures a page a third time when the machine was too slow during the second, and passes it only on a measurement within budget", async () => {
+      const { order, result } = calibrated(
+        (measurement) => measurement < 3,
+        (measurement) => (measurement === 2 ? 2500 : 900),
+      );
+      const { violations, recovered, calibrations } = await result;
+      expect(order.filter((path) => path === "/b/")).toHaveLength(RUNS * 3);
+      expect(violations).toEqual([]);
+      expect(recovered.map((page) => [page.page, page.earlier.length])).toEqual([["/b/", 2]]);
+      expect(recovered[0]?.earlier[1]?.calibrations).toEqual(
+        Array.from({ length: RUNS + 1 }, () => 2500),
+      );
+      expect(calibrations.map((each) => each.length)).toEqual([RUNS + 1, RUNS + 1, RUNS + 1]);
+    });
+
+    it("fails a page that is slow in its third measurement too, saying the machine was too slow, and measures it no more", async () => {
+      const { order, result } = calibrated(
+        () => true,
+        () => 2500,
+      );
+      const { violations } = await result;
+      expect(order.filter((path) => path === "/b/")).toHaveLength(RUNS * 3);
+      expect(violations).toEqual([
+        "/b/: total blocking time 900 ms is over the budget of 300 ms",
+        "/b/: the machine was too slow or busy to measure by: the calibration page's main-thread work was 2500 2500 2500 2500 2500 2500 ms (usually about 850, at most 1600)",
+      ]);
+    });
+
+    it("fails a page slow in its second measurement when the machine was not, without a third, whatever the first was", async () => {
+      const { order, result } = calibrated(
+        () => true,
+        (measurement) => (measurement === 1 ? 2500 : 900),
+      );
+      const { violations } = await result;
+      expect(order.filter((path) => path === "/b/")).toHaveLength(RUNS * 2);
+      expect(violations).toEqual(["/b/: total blocking time 900 ms is over the budget of 300 ms"]);
+    });
+
+    it("keeps each measurement's calibrations in the measurements", async () => {
+      const out = mkdtempSync(join(tmpdir(), "idg-reports-"));
+      try {
+        const { result } = calibrated(
+          (measurement) => measurement === 1,
+          (measurement) => 900 + measurement,
+          out,
         );
-        expect(measurements.find(({ page }) => page === "/a/")?.firstMeasurement).toBeUndefined();
+        await result;
+        const kept = JSON.parse(readFileSync(join(out, "measurements.json"), "utf8")) as {
+          calibrations: number[][];
+          pages: {
+            page: string;
+            calibrations: number[];
+            earlierMeasurements?: { calibrations: number[] }[];
+          }[];
+        };
+        expect(kept.calibrations).toEqual([
+          Array.from({ length: RUNS + 1 }, () => 901),
+          Array.from({ length: RUNS + 1 }, () => 902),
+        ]);
+        const b = kept.pages.find(({ page }) => page === "/b/");
+        expect(b?.calibrations).toEqual(Array.from({ length: RUNS + 1 }, () => 902));
+        expect(b?.earlierMeasurements?.map((each) => each.calibrations)).toEqual([
+          Array.from({ length: RUNS + 1 }, () => 901),
+        ]);
       } finally {
         rmSync(out, { recursive: true, force: true });
       }
