@@ -28,6 +28,12 @@ export interface PageOutcome {
   /** The runs it was judged by, in the order they were taken. */
   readonly runs: readonly RunSummary[];
   readonly violations: readonly string[];
+  /**
+   * Whether a second measurement may be asked for: the page broke a budget, and only the budgets of
+   * the times a busy machine stretches (the performance score, the largest contentful paint, the
+   * total blocking time), judged by their medians. Anything else it broke fails it as it is.
+   */
+  readonly confirmable: boolean;
 }
 
 export function median(values: readonly number[]): number {
@@ -88,52 +94,115 @@ function plain(value: number): string {
 
 interface Limit {
   readonly name: string;
-  readonly value: number;
   readonly limit: number;
   readonly unit: string;
   readonly direction: "over" | "below";
 }
 
-function limitsOf(medians: Medians, budget: Budget): Limit[] {
-  const { metrics, bytes } = medians;
-  const over = (name: string, value: number, limit: number, unit = ""): Limit => ({
-    name,
-    value,
-    limit,
-    unit,
-    direction: "over",
-  });
-  return [
-    ...CATEGORIES.map((category): Limit => ({
-      name: `${CATEGORY_NAMES[category]} score`,
-      value: medians.scores[category] * 100,
-      limit: budget.scores[category] * 100,
-      unit: "",
-      direction: "below",
-    })),
-    over(
-      "largest contentful paint",
-      metrics.largestContentfulPaintMs,
-      budget.largestContentfulPaintMs,
-      " ms",
-    ),
-    over("total blocking time", metrics.totalBlockingTimeMs, budget.totalBlockingTimeMs, " ms"),
-    over("cumulative layout shift", metrics.cumulativeLayoutShift, budget.cumulativeLayoutShift),
-    over("JavaScript", bytes.javascript, budget.javascriptBytes, " bytes"),
-    over("CSS", bytes.css, budget.cssBytes, " bytes"),
-    over("fonts", bytes.font, budget.fontBytes, " bytes"),
-    over("images", bytes.image, budget.imageBytes, " bytes"),
-    over("", medians.requestCount, budget.requestCount, " requests"),
-  ];
+function over(name: string, limit: number, unit = ""): Limit {
+  return { name, limit, unit, direction: "over" };
 }
 
-function breaksLimit({ value, limit, direction }: Limit): boolean {
+function below(name: string, limit: number): Limit {
+  return { name, limit, unit: "", direction: "below" };
+}
+
+/** A limit a value keeps only when it is a finite number on the right side of it. */
+function breaks({ limit, direction }: Limit, value: number): boolean {
+  if (!Number.isFinite(value)) return true;
   return direction === "over" ? value > limit : value < limit;
 }
 
-function describeLimit({ name, value, limit, unit, direction }: Limit): string {
+function describeBroken({ name, limit, unit, direction }: Limit, value: number): string {
   const measured = name === "" ? `${plain(value)}${unit}` : `${name} ${plain(value)}${unit}`;
-  return `${measured} is ${direction} the budget of ${plain(limit)}${unit}`;
+  return Number.isFinite(value)
+    ? `${measured} is ${direction} the budget of ${plain(limit)}${unit}`
+    : `${measured} is not a finite number`;
+}
+
+/** What a run measured of a limit that every run must keep. */
+interface PerRun {
+  readonly limit: Limit;
+  readonly value: (run: RunSummary) => number;
+}
+
+/**
+ * The limits that do not depend on the machine's speed, which every run must keep: what a page
+ * costs in bytes and requests, and the scores of its accessibility, best practices and SEO.
+ */
+function perRunLimits(budget: Budget, excluded: readonly string[]): PerRun[] {
+  const scored = (category: CategoryId): PerRun => ({
+    limit: below(`${CATEGORY_NAMES[category]} score`, budget.scores[category] * 100),
+    value: (run) => scoreOf(run, category, excluded) * 100,
+  });
+  return [
+    scored("accessibility"),
+    scored("best-practices"),
+    scored("seo"),
+    {
+      limit: over("JavaScript", budget.javascriptBytes, " bytes"),
+      value: (run) => run.bytes.javascript,
+    },
+    { limit: over("CSS", budget.cssBytes, " bytes"), value: (run) => run.bytes.css },
+    { limit: over("fonts", budget.fontBytes, " bytes"), value: (run) => run.bytes.font },
+    { limit: over("images", budget.imageBytes, " bytes"), value: (run) => run.bytes.image },
+    { limit: over("", budget.requestCount, " requests"), value: (run) => run.requestCount },
+  ];
+}
+
+/** Which runs, from 1, as a list: "in run 2", "in runs 1, 3", or "in every run". */
+function whichRuns(numbers: readonly number[], total: number): string {
+  if (numbers.length === total) return "in every run";
+  return numbers.length === 1 ? `in run ${String(numbers[0])}` : `in runs ${numbers.join(", ")}`;
+}
+
+/** The worst of the values that break a limit: the most for a ceiling, the least for a floor. */
+function worstOf(limit: Limit, values: readonly number[]): number {
+  const strange = values.find((value) => !Number.isFinite(value));
+  if (strange !== undefined) return strange;
+  return limit.direction === "over" ? Math.max(...values) : Math.min(...values);
+}
+
+function perRunViolations(
+  runs: readonly RunSummary[],
+  budget: Budget,
+  excluded: readonly string[],
+): string[] {
+  return perRunLimits(budget, excluded).flatMap(({ limit, value }) => {
+    const broken = runs
+      .map((run, index) => ({ number: index + 1, measured: value(run) }))
+      .filter(({ measured }) => breaks(limit, measured));
+    if (broken.length === 0) return [];
+    const worst = worstOf(
+      limit,
+      broken.map(({ measured }) => measured),
+    );
+    const numbers = broken.map(({ number }) => number);
+    return [`${describeBroken(limit, worst)} ${whichRuns(numbers, runs.length)}`];
+  });
+}
+
+/** The layout shift, judged by its median, which a second measurement is not asked for. */
+function shiftViolations(medians: Medians, budget: Budget): string[] {
+  const limit = over("cumulative layout shift", budget.cumulativeLayoutShift);
+  const value = medians.metrics.cumulativeLayoutShift;
+  return breaks(limit, value) ? [describeBroken(limit, value)] : [];
+}
+
+/** The times, judged by their medians: what a second measurement may be asked for. */
+function timingViolations(medians: Medians, budget: Budget): string[] {
+  const { metrics } = medians;
+  const judged: [Limit, number][] = [
+    [below("performance score", budget.scores.performance * 100), medians.scores.performance * 100],
+    [
+      over("largest contentful paint", budget.largestContentfulPaintMs, " ms"),
+      metrics.largestContentfulPaintMs,
+    ],
+    [over("total blocking time", budget.totalBlockingTimeMs, " ms"), metrics.totalBlockingTimeMs],
+  ];
+  return judged
+    .filter(([limit, value]) => breaks(limit, value))
+    .map(([limit, value]) => describeBroken(limit, value));
 }
 
 /** The addresses the page asked for that are not on the server it was served by, each once. */
@@ -169,9 +238,13 @@ export interface PageCheck {
 }
 
 /**
- * Judges a page by the median of its runs. A page is also refused when it was not measured as
- * asked: too few runs, a request that left the local server, a redirect, or an exclusion that
- * excludes nothing.
+ * Judges a page by its runs. What does not depend on the machine's speed is judged in every run, so
+ * a single run that breaks it fails the page: a request to another host, an address other than the
+ * one asked for, the scores of accessibility, best practices and SEO, the bytes and the requests,
+ * and too few or too many runs or an exclusion that excludes nothing. The layout shift is judged by
+ * its median, and the times a busy machine stretches (the performance score, the largest
+ * contentful paint, the total blocking time) by theirs: a page that broke only those may be
+ * measured again (`confirmable`).
  */
 export function checkPage({
   page,
@@ -194,6 +267,15 @@ export function checkPage({
   for (const audit of unusedExclusions(runs, excludedAudits)) {
     problems.push(`the exclusion of "${audit}" is unused, as the audit passes in every run`);
   }
-  problems.push(...limitsOf(medians, budget).filter(breaksLimit).map(describeLimit));
-  return { page, medians, runs, violations: problems.map((problem) => `${page}: ${problem}`) };
+  problems.push(...perRunViolations(runs, budget, excludedAudits));
+  problems.push(...shiftViolations(medians, budget));
+  const timing = timingViolations(medians, budget);
+  const confirmable = problems.length === 0 && timing.length > 0;
+  return {
+    page,
+    medians,
+    runs,
+    violations: [...problems, ...timing].map((problem) => `${page}: ${problem}`),
+    confirmable,
+  };
 }

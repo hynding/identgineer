@@ -238,7 +238,7 @@ describe("an excluded audit", () => {
 
   it("fails a page that does not exclude it, and not one that does, without lowering the floor", () => {
     expect(check(failingRuns()).violations).toEqual([
-      "/page/: SEO score 42.86 is below the budget of 95",
+      "/page/: SEO score 42.86 is below the budget of 95 in every run",
     ]);
     const outcome = check(failingRuns(), ["is-crawlable"]);
     expect(outcome.violations).toEqual([]);
@@ -267,7 +267,7 @@ describe("an excluded audit", () => {
       run({ audits: { "is-crawlable": { score: 0 }, "meta-description": { score: 0 } } }),
     );
     expect(check(runs, ["is-crawlable"]).violations).toEqual([
-      "/page/: SEO score 66.67 is below the budget of 95",
+      "/page/: SEO score 66.67 is below the budget of 95 in every run",
     ]);
   });
 });
@@ -318,13 +318,21 @@ describe("what a page is judged by", () => {
   });
 
   it.each([
-    ["script", "JavaScript", 70_000, "60000 bytes", "bytes"],
-    ["stylesheet", "CSS", 41_000, "40000 bytes", "bytes"],
-    ["font", "fonts", 1_001, "1000 bytes", "bytes"],
-    ["image", "images", 5_000, "1000 bytes", "bytes"],
+    [
+      "script",
+      70_000,
+      "/page/: JavaScript 70000 bytes is over the budget of 60000 bytes in runs 3, 4",
+    ],
+    [
+      "stylesheet",
+      41_000,
+      "/page/: CSS 41000 bytes is over the budget of 40000 bytes in runs 3, 4",
+    ],
+    ["font", 1_001, "/page/: fonts 1001 bytes is over the budget of 1000 bytes in run 4"],
+    ["image", 5_000, "/page/: images 5000 bytes is over the budget of 1000 bytes in runs 3, 4"],
   ])(
     "is every run for the %s bytes: one run over is enough to fail, with the most it measured",
-    (kind, name, value, budget, unit) => {
+    (kind, value, message) => {
       const runs = [
         ...padding(2),
         run({ bytes: { [kind]: value - 1 } }),
@@ -332,9 +340,7 @@ describe("what a page is judged by", () => {
         run(),
       ];
       const outcome = check(runs);
-      expect(outcome.violations).toEqual([
-        `/page/: ${name} ${String(value)} ${unit} is over the budget of ${budget} in runs ${value - 1 > Number(budget.split(" ")[0]) ? "3, 4" : "4"}`,
-      ]);
+      expect(outcome.violations).toEqual([message]);
       expect(outcome.confirmable).toBe(false);
     },
   );

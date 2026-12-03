@@ -140,6 +140,81 @@ describe("measuring the pages", () => {
     }
   });
 
+  it.each(Array.from({ length: RUNS }, (_, index) => index + 1))(
+    "fails a page that asked another host in run %d of its first measurement, without measuring it again",
+    async (bad) => {
+      const asked: string[] = [];
+      const seen = new Map<string, number>();
+      const result = await measure((url) => {
+        const path = new URL(url).pathname;
+        asked.push(path);
+        const count = (seen.get(path) ?? 0) + 1;
+        seen.set(path, count);
+        const foreign = path === "/c/" && count === bad;
+        return Promise.resolve(
+          reported(url, {
+            // Slow too, which alone would be measured again.
+            audits: { "total-blocking-time": { numericValue: path === "/c/" ? 2000 : 10 } },
+            requests: foreign ? [url, "http://redirect.example/"] : [url],
+          }),
+        );
+      });
+      expect(asked.filter((path) => path === "/c/")).toHaveLength(RUNS);
+      expect(result.recovered).toEqual([]);
+      expect(result.violations.map((violation) => violation.replace(/:\d+/g, ":PORT"))).toEqual([
+        "/c/: a request to http://redirect.example/ is not to a local server (http://127.0.0.1:PORT)",
+        "/c/: total blocking time 2000 ms is over the budget of 300 ms",
+      ]);
+    },
+  );
+
+  it.each(Array.from({ length: RUNS }, (_, index) => index + 1))(
+    "fails a page that ended at another address in run %d of its first measurement, without measuring it again",
+    async (bad) => {
+      const asked: string[] = [];
+      const seen = new Map<string, number>();
+      const result = await measure((url) => {
+        const path = new URL(url).pathname;
+        asked.push(path);
+        const count = (seen.get(path) ?? 0) + 1;
+        seen.set(path, count);
+        const moved = path === "/c/" && count === bad;
+        return Promise.resolve(reported(moved ? "http://redirect.example/" : url));
+      });
+      expect(asked.filter((path) => path === "/c/")).toHaveLength(RUNS);
+      expect(result.violations.map((violation) => violation.replace(/:\d+/g, ":PORT"))).toEqual([
+        "/c/: the page ended at http://redirect.example/, not at http://127.0.0.1:PORT/c/",
+      ]);
+    },
+  );
+
+  it("starts a pass for each of the five runs, and no pass of a second measurement when no page needs one", async () => {
+    const passes: number[] = [];
+    await measurePages({
+      www,
+      pages: PAGES,
+      measureOnce: (url) => Promise.resolve(reported(url)),
+      budgetFor: () => DEFAULT_BUDGET,
+      excludedAuditsFor: () => [],
+      onPass: (pass) => passes.push(pass),
+    });
+    expect(passes).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it("closes the server it measured on, whether the pages passed or not", async () => {
+    let origin = "";
+    await measure((url) => {
+      origin = new URL(url).origin;
+      return Promise.resolve(reported(url));
+    });
+    await expect(fetch(`${origin}/`)).rejects.toThrow();
+    await measure((url) => {
+      origin = new URL(url).origin;
+      return Promise.reject(new Error("broken"));
+    });
+    await expect(fetch(`${origin}/`)).rejects.toThrow();
+  });
+
   describe("a page over a budget", () => {
     /** Reports a total blocking time of `blocking(measurement)` for /b/ and nothing for the others. */
     function blockingOf(blocking: (measurement: number) => number, asked: string[] = []) {
@@ -184,6 +259,97 @@ describe("measuring the pages", () => {
       expect(asked.filter((path) => path === "/b/")).toHaveLength(RUNS * 2);
       expect(asked.filter((path) => path === "/a/")).toHaveLength(RUNS);
     });
+
+    it("is measured again when the second measurement could not be made, and fails with why", async () => {
+      const seen = new Map<string, number>();
+      const result = await measure((url) => {
+        const path = new URL(url).pathname;
+        const count = (seen.get(path) ?? 0) + 1;
+        seen.set(path, count);
+        if (path === "/b/" && count === RUNS + 2) {
+          return Promise.reject(new Error("Lighthouse failed with NO_FCP: nothing was painted"));
+        }
+        const metric = path === "/b/" ? 2000 : 10;
+        return Promise.resolve(
+          reported(url, { audits: { "total-blocking-time": { numericValue: metric } } }),
+        );
+      });
+      expect(result.recovered).toEqual([]);
+      expect(result.violations).toEqual([
+        "/b/: Lighthouse failed with NO_FCP: nothing was painted",
+      ]);
+    });
+
+    it("is not measured again when it also broke a budget that does not depend on the machine, and fails with both", async () => {
+      const asked: string[] = [];
+      const result = await measure((url) => {
+        const path = new URL(url).pathname;
+        asked.push(path);
+        const slowAndHeavy = path === "/b/";
+        return Promise.resolve(
+          reported(url, {
+            audits: { "total-blocking-time": { numericValue: slowAndHeavy ? 2000 : 10 } },
+            ...(slowAndHeavy ? { requestCount: 60 } : {}),
+          }),
+        );
+      });
+      expect(asked).toHaveLength(PAGES.length * RUNS);
+      expect(result.recovered).toEqual([]);
+      expect(result.violations).toEqual([
+        "/b/: 60 requests is over the budget of 50 requests in every run",
+        "/b/: total blocking time 2000 ms is over the budget of 300 ms",
+      ]);
+    });
+
+    it.each(Array.from({ length: RUNS }, (_, index) => index + 1))(
+      "fails when a run of the second measurement asks another host (run %d), though its times are within budget",
+      async (bad) => {
+        const seen = new Map<string, number>();
+        const result = await measure((url) => {
+          const path = new URL(url).pathname;
+          const count = (seen.get(path) ?? 0) + 1;
+          seen.set(path, count);
+          const second = count > RUNS;
+          const metric = path === "/b/" && !second ? 2000 : 10;
+          const foreign = path === "/b/" && count === RUNS + bad;
+          return Promise.resolve(
+            reported(url, {
+              audits: { "total-blocking-time": { numericValue: metric } },
+              requests: foreign ? [url, "https://cdn.example/x.js"] : [url],
+            }),
+          );
+        });
+        expect(result.recovered).toEqual([]);
+        expect(result.violations).toHaveLength(1);
+        expect(result.violations[0]).toMatch(
+          /^\/b\/: a request to https:\/\/cdn\.example\/x\.js is not to a local server \(http:\/\/127\.0\.0\.1:\d+\)$/,
+        );
+      },
+    );
+
+    it.each(Array.from({ length: RUNS }, (_, index) => index + 1))(
+      "fails when a run of the second measurement ends at another address (run %d)",
+      async (bad) => {
+        const seen = new Map<string, number>();
+        const result = await measure((url) => {
+          const path = new URL(url).pathname;
+          const count = (seen.get(path) ?? 0) + 1;
+          seen.set(path, count);
+          const metric = path === "/b/" && count <= RUNS ? 2000 : 10;
+          const moved = path === "/b/" && count === RUNS + bad;
+          return Promise.resolve(
+            reported(moved ? url.replace("/b/", "/elsewhere/") : url, {
+              audits: { "total-blocking-time": { numericValue: metric } },
+            }),
+          );
+        });
+        expect(result.recovered).toEqual([]);
+        expect(result.violations).toHaveLength(1);
+        expect(result.violations[0]).toMatch(
+          /^\/b\/: the page ended at http:\/\/127\.0\.0\.1:\d+\/elsewhere\/, not at http:\/\/127\.0\.0\.1:\d+\/b\/$/,
+        );
+      },
+    );
 
     it("keeps the report of its worst run beside the typical one, as the trace of what went wrong, and only for a page that failed", async () => {
       const out = mkdtempSync(join(tmpdir(), "idg-reports-"));
