@@ -51,6 +51,11 @@ describe("formatTime", () => {
     expect(formatTime("2026-01-02T03:04:05.000Z", "en-GB")).toMatch(/2026/);
   });
 
+  it("draws a leap day, and a time whose offset moves it to another day in UTC", () => {
+    expect(formatTime("2024-02-29T10:00Z", "en-GB")).toMatch(/2024/);
+    expect(formatTime("2026-01-01T00:30:00+02:00", "en-GB")).toMatch(/2025|2026/);
+  });
+
   it.each(["en_GB", "x".repeat(300)])(
     "draws the time in the browser's language when the page's, %s, is not a language tag",
     (locale) => {
@@ -64,6 +69,11 @@ describe("formatTime", () => {
     "2026",
     "not a date at all",
     "2026-13-45T00:00:00.000Z",
+    "2024-02-30T10:00Z",
+    "2023-02-29T10:00:00Z",
+    "2026-04-31T00:00:00+02:00",
+    "2026-01-02T24:30:00Z",
+    "2026-01-02T10:60:00Z",
     "<b>2026-01-02T03:04:05.000Z</b>",
     "",
   ])("draws nothing for %s, which is not a date and time", (value) => {
