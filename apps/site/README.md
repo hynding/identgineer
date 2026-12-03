@@ -454,7 +454,7 @@ JSON and the HTML of the page's typical run, and `measurements.json` with every 
 
 ```sh
 pnpm --filter @identgineer/site build                 # the pages Lighthouse measures
-pnpm --filter @identgineer/site lighthouse            # every page, three runs each: about 40 minutes
+pnpm --filter @identgineer/site lighthouse            # every page, three runs each: about 35 minutes
 pnpm --filter @identgineer/site lighthouse --shard 2  # the pages of one shard
 pnpm --filter @identgineer/site lighthouse --only /docs/ --only /identity/
 pnpm --filter @identgineer/site lighthouse:check      # every page is in exactly one shard
@@ -474,8 +474,10 @@ installed for the browser suite, so nothing is downloaded.
   times as long, for pages that differ in their content and not in the shell the layouts arrange,
   so the other pages are measured in the default layout only. Two pages are also measured in the
   build a deployment makes (below), named `backend:/` and `backend:/identity/`.
-- **Runs.** Each page is measured three times, each in a Chromium of its own, one run at a time,
-  and judged by the median of each score and measurement over its runs. Lighthouse's own mobile
+- **Runs.** Each page is measured three times, each run in a Chromium of its own, one at a time, in
+  three passes over all the pages (not three runs of a page in a row, so that a spell of a busy
+  machine spoils one run of a page, not its median), and judged by the median of each score and
+  measurement over its runs. Lighthouse's own mobile
   profile is written out in `lighthouse/measure.ts` and pinned with the version (`lighthouse`
   13.6.0): a 412 by 823 screen, simulated throttling (a 150 ms round trip, 1.6 Mbps, a CPU four
   times slower), so that a result depends on the page and the machine's speed and not on its
@@ -537,36 +539,38 @@ passes in every run). The score of a page is then worked out without that audit 
 
 ### How steady it is
 
-Three complete runs, one after another on an otherwise idle four-core machine (855 runs: 95 pages,
-three runs each, three times), measured by the code of this section. Every one of the 285 page
-medians is within its budgets.
+Three complete runs of the final code, one after another on an otherwise idle four-core machine
+(855 runs: 95 pages, three runs each, three times), measured by the code of this section. Every one
+of the 285 page medians is within its budgets.
 
 - **Bytes and requests do not vary**: the same on every run of a page, to the byte.
-- **Layout shift** was 0 in every run, accessibility 100 and SEO 100 in every median.
+- **Layout shift** was 0 in all but one run of the 855 (0.12, on `/tracking/`, whose median was 0),
+  accessibility 100 and SEO 100 in every median.
 - **The largest contentful paint** is simulated from the connection and is 1354 ms to within 4 ms in
-  770 of the 855 runs (1204 ms on the pages with a short hero). On some pages in some runs the
-  largest paint is one frame later and takes 1.6 to 1.8 s; one run in a hundred is past 2 s, the
-  slowest 2.8 s. The median of three takes the later paint only when two runs do: that happened
-  for four pages in the 285, to at most 1.78 s.
-- **The total blocking time** is the machine's: 50 ms at the median of the runs, 138 ms at the 95th
-  percentile, 233 ms at the most; a page's median varied by up to 72 ms between the three runs
-  (the home page: 136, 94 and 165 ms). The machine itself varies: Lighthouse's benchmark index ran
-  from 1700 to 3400 in these runs.
-- **The performance score** of a run was never below 95, and 100 for nine medians in ten; a page's
-  median varied by at most 2 points between the three runs (the home page in the bento layout:
-  98, 99, 98).
+  91 runs in a hundred (1202 ms on the pages with a short hero). The 95th percentile is 1357 ms and
+  the slowest run 1658 ms; the slowest median 1358 ms, and a page's median varied by at most 4 ms
+  between the three runs.
+- **The total blocking time** is the machine's: 62 ms at the median of the runs, 161 ms at the 95th
+  percentile, 342 ms at the most; the slowest median was 250 ms (the home page in the magazine
+  layout: 144, 250 and 98 ms in the three runs), and a page's median varied by up to 152 ms between
+  the three runs. The machine itself varies: Lighthouse's benchmark index ran from 1400 to 3200 in
+  these runs.
+- **The performance score** of a run was never below 92; a median was never below 95, and 100 for
+  eight in ten. The lowest is the magazine layout of the home page, whose median was 98, 95 and 99
+  in the three runs: it sits on the floor of 95, which is not below it, and is the page to look at
+  first if the job ever fails.
 
 A single run is not enough, then: one earlier run of `/docs/` scored 88, on a total blocking time of
 461 ms, while another program was running. That is why each page is judged by the median of three,
-runs one at a time, and why the largest contentful paint and total blocking time budgets are wider
-than a typical run (2.5 s and 300 ms): a performance score under 95 comes first. The budgets assume a
-runner about as fast as this machine. A slower one raises the total blocking time in proportion (the
-home page, at 165 ms, scores 98 here and would score about 95 at 250 ms), which is why
+taken in separate passes, and why the largest contentful paint and total blocking time budgets are
+wider than a typical run (2.5 s and 300 ms): a performance score under 95 comes first. The budgets
+assume a runner about as fast as this machine. A slower one raises the total blocking time in
+proportion (the home page in the magazine layout, at 250 ms, scores 95 here), which is why
 `measurements.json` records the benchmark index of every run: read it first if a page fails
 on a runner and passes on another.
 
-Once in some hundreds of runs (16 of 855) Lighthouse could not record the load (`NO_NAVSTART`):
-that run is made again, and the retry is printed.
+Lighthouse could not record the load (`NO_NAVSTART`) in 16 runs of the 855 (the three runs had 5, 5
+and 6): that run is made again, and the retry is printed.
 
 ### Known findings
 
@@ -593,8 +597,8 @@ was given; a host does cache).
 
 ### Why five shards
 
-The runs of a page are one after another on one worker, so they do not disturb each other: a page
-takes about 25 seconds, and the 95 pages about 40 minutes. They are dealt to five shards of 19
+The runs are one after another on one worker, so they do not disturb each other: a page takes
+about 25 seconds in its three runs, and the 95 pages about 35 minutes. They are dealt to five shards of 19
 (`lighthouse/targets.ts`; the CI job's matrix is checked against the list), each about 8 minutes
 with the install and the build, under the job's limit of 20. `lighthouse:check`, and a unit test,
 check that every page is in exactly one shard. A run that Lighthouse could not make, because the
