@@ -52,9 +52,12 @@ describe("the summary of a Lighthouse report", () => {
       audits: {
         "image-alt": { score: null, scoreDisplayMode: "notApplicable" },
         "color-contrast": { score: null, scoreDisplayMode: "manual" },
+        "errors-in-console": { score: 0.5, scoreDisplayMode: "informative" },
       },
     });
-    expect(summarise(report).weighted.accessibility).toEqual([]);
+    const { weighted } = summarise(report);
+    expect(weighted.accessibility).toEqual([]);
+    expect(weighted["best-practices"]).toEqual([{ id: "uses-https", weight: 1, score: 1 }]);
   });
 
   it.each([

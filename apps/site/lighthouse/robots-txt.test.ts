@@ -30,6 +30,15 @@ describe("the robots.txt audit under the site's policy", () => {
     expect(report.categories.seo?.score).toBeCloseTo(6 / 7);
   });
 
+  it("is not applicable when the server has no robots.txt, as Lighthouse takes it, and the score does not change", () => {
+    const report = withRobotsTxt(makeReport({ audits: { "robots-txt": BLOCKED } }), {
+      status: 404,
+      content: "missing",
+    });
+    expect(report.audits["robots-txt"]).toEqual({ score: null, scoreDisplayMode: "notApplicable" });
+    expect(report.categories.seo?.score).toBe(1);
+  });
+
   it("fails a file whose request the server failed with an error of its own", () => {
     const report = withRobotsTxt(makeReport({ audits: { "robots-txt": BLOCKED } }), {
       status: 500,
