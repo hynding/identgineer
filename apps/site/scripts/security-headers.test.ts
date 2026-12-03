@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
   contentSecurityPolicy,
+  headersFile,
   inlineStyles,
   securityHeaders,
   styleSource,
@@ -112,11 +113,95 @@ describe("the content security policy", () => {
     expect(policy).not.toMatch(/unsafe-|https?:|\*|data:/);
   });
 
-  it("allows only same-origin images and no plugins, frames, base or form submission", () => {
+  it("allows only same-origin images and form submission, and no plugins, frames or base", () => {
     expect(directives.get("img-src")).toEqual(["'self'"]);
     expect(directives.get("base-uri")).toEqual(["'none'"]);
-    expect(directives.get("form-action")).toEqual(["'none'"]);
+    expect(directives.get("form-action")).toEqual(["'self'"]);
     expect(directives.get("frame-ancestors")).toEqual(["'none'"]);
+  });
+
+  it("lets the page connect nowhere when the build has no backend", () => {
+    expect(directives.get("connect-src")).toBeUndefined();
+  });
+});
+
+describe("the content security policy of a build with a backend", () => {
+  const styles = [":host{display:block}"];
+
+  it("lets the page connect to the backend's origin and nowhere else, its own included", () => {
+    const policy = contentSecurityPolicy(styles, "https://cms.example.com");
+    expect(policy).toBe(
+      [
+        "default-src 'none'",
+        "script-src 'self'",
+        `style-src 'self' ${styleSource(":host{display:block}")}`,
+        "img-src 'self'",
+        "connect-src https://cms.example.com",
+        "base-uri 'none'",
+        "form-action 'self'",
+        "frame-ancestors 'none'",
+        "require-trusted-types-for 'script'",
+        "trusted-types 'none'",
+      ].join("; "),
+    );
+  });
+
+  it("is otherwise the policy of a build without one", () => {
+    const without = contentSecurityPolicy(styles);
+    const withBackend = contentSecurityPolicy(styles, "http://localhost:1337");
+    expect(withBackend.replace("; connect-src http://localhost:1337", "")).toBe(without);
+  });
+
+  it.each([
+    "https://cms.example.com/",
+    "https://cms.example.com/cms",
+    "https://cms.example.com 'unsafe-inline'",
+    "https://cms.example.com; script-src *",
+    "http://cms.example.com",
+    "*",
+    "'self'",
+    "https://*.example.com",
+    "https://a;sandbox",
+    "https://a*.com",
+    "https://a,b.example.com",
+    "https://cms.example.com.",
+  ])("refuses %s, which is not an origin a backend may have", (origin) => {
+    expect(() => contentSecurityPolicy(styles, origin)).toThrow(/not the origin of a backend/);
+  });
+});
+
+describe("the headers file", () => {
+  it("holds the headers of every response, and those of the files drawn for one visitor", () => {
+    expect(
+      headersFile("default-src 'none'", ["account/index.html", "dashboard/index.html"]),
+    ).toEqual({
+      headers: securityHeaders("default-src 'none'"),
+      files: {
+        "account/index.html": { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" },
+        "dashboard/index.html": { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" },
+      },
+    });
+  });
+
+  it("sends no referrer from a page whose address carries a secret, as the reset's code", () => {
+    expect(
+      headersFile(
+        "x",
+        ["account/index.html", "account/reset/index.html"],
+        ["account/reset/index.html"],
+      ).files,
+    ).toEqual({
+      "account/index.html": { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" },
+      "account/reset/index.html": {
+        "Cache-Control": "no-store",
+        "X-Robots-Tag": "noindex",
+        "Referrer-Policy": "no-referrer",
+      },
+    });
+  });
+
+  it("holds no file's headers when no page is one visitor's", () => {
+    expect(headersFile("x", [])).toEqual({ headers: securityHeaders("x"), files: {} });
   });
 });
 

@@ -103,6 +103,13 @@ tracker.track("signup_completed", { plan: "pro", seats: 3 });
       " is that source over the CMS, read as the signed-in user, who sees only their own sites.",
     ),
     example("dashboard-figures", "Stat figures and sparklines, drawn from sample numbers."),
+    p(
+      "Signed in on this site, ",
+      link("/account/properties/", "your properties"),
+      " lists the sites your account tracks, and ",
+      link("/dashboard/", "the dashboard"),
+      " reads one of them over a day, a week or a month.",
+    ),
     h2("What the server must enforce"),
     p(
       "The write key is public, so it proves nothing on its own. The CMS's ingestion handlers enforce all of this:",

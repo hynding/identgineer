@@ -1,8 +1,9 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { HydrateResults, SerializeDocumentOptions } from "@stencil/core/internal";
 import { bootstrapScriptAttributes } from "@identgineer/variations/bootstrap-tag";
+import { backendMetaTags, siteBackendFrom, type SiteBackend } from "../src/account/backend.ts";
 import type { ContentPage } from "../src/content/content-page.ts";
 import { STATIC_PAGES } from "../src/content/pages/index.ts";
 import { tableCardsCss } from "../src/content/table-cards.ts";
@@ -16,8 +17,8 @@ import { pageMetadata } from "./metadata.ts";
 import {
   HEADERS_FILE,
   contentSecurityPolicy,
+  headersFile,
   inlineStyles,
-  securityHeaders,
   checkedWithoutStyleAttributes,
 } from "./security-headers.ts";
 import { prepareServerDocument } from "./server-document.ts";
@@ -29,8 +30,19 @@ interface HydrateModule {
 }
 
 const SITE = fileURLToPath(new URL("..", import.meta.url));
-const WWW = join(SITE, "www");
 const HYDRATE = join(SITE, "hydrate", "index.mjs");
+
+/**
+ * The folder the pages are written to: `www`, or the one named after `--out`, which holds a copy of
+ * `www` (the browser suite prerenders a build with a backend so, from the same client build).
+ */
+function outputFolder(args: readonly string[]): string {
+  const index = args.indexOf("--out");
+  const named = index === -1 ? undefined : args[index + 1];
+  return resolve(SITE, named ?? "www");
+}
+
+const WWW = outputFolder(process.argv.slice(2));
 
 const ASSETS: DocumentAssets = {
   bootstrap: bootstrapScriptAttributes("/assets/bootstrap.js"),
@@ -45,14 +57,22 @@ async function render(
   content: ContentPage | undefined,
   labels: NavigationLabels,
   siteUrl: URL,
+  backend: SiteBackend | undefined,
 ): Promise<string> {
   const metadata = pageMetadata(page, siteUrl, content?.seo);
   const attributes: Record<string, string> = {};
   if (content !== undefined) attributes.page = JSON.stringify(content);
   // Only labels the CMS gave: with none, the page is the same byte for byte as without a CMS.
   if (labels !== NO_LABELS) attributes.navigation = JSON.stringify(labels);
+  if (page.view !== undefined) attributes.view = page.view;
   const results = await hydrate.renderToString(
-    renderDocument({ metadata, component: page.component, attributes, assets: ASSETS }),
+    renderDocument({
+      metadata,
+      component: page.component,
+      attributes,
+      meta: backendMetaTags(backend),
+      assets: ASSETS,
+    }),
     {
       url: new URL(page.path ?? page.file, siteUrl).href,
       // Without it, Stencil takes the canonical link out of the document.
@@ -94,6 +114,8 @@ function write(file: string, content: string): void {
  */
 async function prerender(): Promise<void> {
   const siteUrl = siteUrlFrom(process.env);
+  const { backend, warnings: backendWarnings } = siteBackendFrom(process.env);
+  for (const warning of backendWarnings) console.warn(warning);
   const hydrate = (await import(pathToFileURL(HYDRATE).href)) as HydrateModule;
   const styles: string[] = [];
   const {
@@ -127,7 +149,7 @@ async function prerender(): Promise<void> {
       throw new Error(`${page.file} has no content page "${page.content}"`);
     }
     if (content?.seo.noIndex === true && page.path !== undefined) noIndex.add(page.path);
-    const rendered = await render(hydrate, page, content, labels, siteUrl);
+    const rendered = await render(hydrate, page, content, labels, siteUrl, backend);
     const html = checkedWithoutStyleAttributes(page.file, rendered);
     styles.push(...inlineStyles(html));
     write(page.file, html);
@@ -138,8 +160,13 @@ async function prerender(): Promise<void> {
   write("sitemap.xml", sitemapXml(siteUrl, noIndex, generated));
   write("robots.txt", robotsTxt(siteUrl));
   for (const file of UNUSED_OUTPUT) rmSync(join(WWW, file), { force: true });
-  const headers = securityHeaders(contentSecurityPolicy(styles));
-  write(HEADERS_FILE, `${JSON.stringify(headers, null, 2)}\n`);
+  const policy = contentSecurityPolicy(styles, backend?.origin);
+  const privateFiles = pages.flatMap((page) => (page.view === undefined ? [] : [page.file]));
+  const secretAddressFiles = pages.flatMap((page) => (page.view === "reset" ? [page.file] : []));
+  write(
+    HEADERS_FILE,
+    `${JSON.stringify(headersFile(policy, privateFiles, secretAddressFiles), null, 2)}\n`,
+  );
   console.log(`Prerendered ${String(pages.length)} pages for ${siteUrl.href}`);
 }
 

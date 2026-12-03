@@ -8,6 +8,7 @@ import {
   printable,
   type NavigationItem,
 } from "../src/content/validate-content-page.ts";
+import { cmsBaseUrl } from "../src/account/backend.ts";
 import { ROUTES, livePaths } from "../src/routes.ts";
 import { StrapiBlocksError, bodyFromStrapiBlocks } from "./strapi-blocks.ts";
 
@@ -39,33 +40,6 @@ export interface ContentOptions {
   /** The checks a record is read with; the real ones unless a test puts its own in their place. */
   readonly parsePage?: typeof parseContentPage;
   readonly parseNavigationItem?: typeof parseNavigationItem;
-}
-
-const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
-
-/** The CMS's address as a base for its API's paths, or why it is not used. */
-export function cmsBaseUrl(
-  value: string,
-): { readonly ok: true; readonly url: URL } | { readonly ok: false; readonly reason: string } {
-  let url: URL;
-  try {
-    url = new URL(value);
-  } catch {
-    // The value is never printed: an address the parser refuses may still hold a token.
-    return { ok: false, reason: "it is not an address" };
-  }
-  const local = url.protocol === "http:" && LOOPBACK.has(url.hostname);
-  if (url.protocol !== "https:" && !local) {
-    return { ok: false, reason: "https: is required, or http: on localhost" };
-  }
-  if (url.username !== "" || url.password !== "") {
-    return { ok: false, reason: "an address with credentials is refused" };
-  }
-  if (url.search !== "" || url.hash !== "" || value.includes("?") || value.includes("#")) {
-    return { ok: false, reason: "an address with a query or a fragment is refused" };
-  }
-  if (!url.pathname.endsWith("/")) url.pathname = `${url.pathname}/`;
-  return { ok: true, url };
 }
 
 class ReadFailure extends Error {}

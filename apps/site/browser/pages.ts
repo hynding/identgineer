@@ -98,3 +98,21 @@ export const TABLE_PAGES = prerenderedPages(COMPONENT_ROUTES).flatMap((page) =>
     ? [{ path: page.path }]
     : [],
 );
+
+/** Whether the page draws its text in DejaVu Sans, which no font the site names is. */
+export function inDejaVu(page: Page): Promise<boolean> {
+  return page.evaluate(() => {
+    const widthIn = (family: string) => {
+      const probe = document.createElement("span");
+      probe.textContent = "Components of the identity";
+      probe.style.position = "absolute";
+      probe.style.whiteSpace = "nowrap";
+      if (family) probe.style.fontFamily = family;
+      document.body.append(probe);
+      const width = probe.getBoundingClientRect().width;
+      probe.remove();
+      return width;
+    };
+    return Math.abs(widthIn("") - widthIn("DejaVu Sans")) < 1;
+  });
+}

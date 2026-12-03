@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { REGISTRY } from "@identgineer/variations";
 import { expect, test } from "./fixtures";
 import { settled } from "./misfits";
-import { hydrated } from "./pages";
+import { hydrated, inDejaVu } from "./pages";
 
 // The top bar gives its navigation the room beside it before it wraps it: a navigation that is a few
 // pixels too wide for the bar is not wrapped while the bar keeps a wide gap on each side of it, and
@@ -14,39 +14,41 @@ const ROUNDING = 1;
 const UX_MODES = REGISTRY.ux.variations.map((variation) => variation.id);
 
 /**
- * The looks and widths at which the site's navigation was a few pixels too wide for the bar, by the
- * font a machine draws it in: a wide one (DejaVu Sans is where the browser has none the site names)
- * and a narrower one (Inter). That it fits as soon as the links have the room beside them to is what
- * the next test holds at every width and in every look.
+ * The looks and widths at which the site's navigation just fits the bar, by 2px, and just does not,
+ * by 2px, by the font a machine draws it in: a wide one (DejaVu Sans is where the browser has none
+ * the site names, as on CI) and a narrower one (Inter). Measured with both actions in the bar: read
+ * at every pixel from 1152 to 1920px in every UX mode, each look named here goes from two rows to
+ * one once, at the width between its two points, and the looks left out are one row from 1152px in
+ * that font. A change to the bar or its actions of more than 2px either way moves one of them.
  */
 const NEAR_MISSES = {
-  wide: [
-    { ux: "compact", width: 1152 },
-    { ux: "spacious", width: 1366 },
-  ],
-  narrow: [
-    { ux: "comfortable", width: 1152 },
-    { ux: "calm", width: 1152 },
-  ],
+  wide: {
+    fits: [
+      { ux: "calm", width: 1161 },
+      { ux: "playful", width: 1208 },
+      { ux: "guided", width: 1218 },
+      { ux: "spacious", width: 1292 },
+      { ux: "focus", width: 1420 },
+    ],
+    wraps: [
+      { ux: "calm", width: 1157 },
+      { ux: "playful", width: 1204 },
+      { ux: "guided", width: 1214 },
+      { ux: "spacious", width: 1288 },
+      { ux: "focus", width: 1416 },
+    ],
+  },
+  narrow: {
+    fits: [
+      { ux: "spacious", width: 1220 },
+      { ux: "focus", width: 1350 },
+    ],
+    wraps: [
+      { ux: "spacious", width: 1216 },
+      { ux: "focus", width: 1346 },
+    ],
+  },
 } as const;
-
-/** Whether the page draws its text in DejaVu Sans, which no font the site names is. */
-function inDejaVu(page: Page): Promise<boolean> {
-  return page.evaluate(() => {
-    const widthIn = (family: string) => {
-      const probe = document.createElement("span");
-      probe.textContent = "Components of the identity";
-      probe.style.position = "absolute";
-      probe.style.whiteSpace = "nowrap";
-      if (family) probe.style.fontFamily = family;
-      document.body.append(probe);
-      const width = probe.getBoundingClientRect().width;
-      probe.remove();
-      return width;
-    };
-    return Math.abs(widthIn("") - widthIn("DejaVu Sans")) < 1;
-  });
-}
 
 async function topBar(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -85,12 +87,12 @@ function barOf(page: Page): Promise<Bar> {
   });
 }
 
-test("top-bar: the links of the navigation are one row where they were a few pixels too wide for the bar", async ({
+test("top-bar: the links of the navigation are one row where they just fit the bar", async ({
   page,
 }) => {
   await topBar(page);
   const problems: string[] = [];
-  for (const { ux, width } of NEAR_MISSES[(await inDejaVu(page)) ? "wide" : "narrow"]) {
+  for (const { ux, width } of NEAR_MISSES[(await inDejaVu(page)) ? "wide" : "narrow"].fits) {
     await page.evaluate((value) => {
       document.documentElement.setAttribute("data-ux", value);
     }, ux);
@@ -98,6 +100,27 @@ test("top-bar: the links of the navigation are one row where they were a few pix
     await settled(page);
     const { scrollsAcross, rows } = await barOf(page);
     if (rows.length > 1 || scrollsAcross > ROUNDING) {
+      problems.push(
+        `${ux} at ${String(width)}px is ${rows.join("+")} links, scrolling by ${String(scrollsAcross)}px`,
+      );
+    }
+  }
+  expect(problems).toEqual([]);
+});
+
+test("top-bar: the links of the navigation wrap, and do not scroll, where they just do not fit the bar", async ({
+  page,
+}) => {
+  await topBar(page);
+  const problems: string[] = [];
+  for (const { ux, width } of NEAR_MISSES[(await inDejaVu(page)) ? "wide" : "narrow"].wraps) {
+    await page.evaluate((value) => {
+      document.documentElement.setAttribute("data-ux", value);
+    }, ux);
+    await page.setViewportSize({ width, height: 900 });
+    await settled(page);
+    const { scrollsAcross, rows } = await barOf(page);
+    if (rows.length < 2 || rows.includes(1) || scrollsAcross > ROUNDING) {
       problems.push(
         `${ux} at ${String(width)}px is ${rows.join("+")} links, scrolling by ${String(scrollsAcross)}px`,
       );

@@ -717,8 +717,8 @@ Slots `trigger` and default; part `surface`.
 
 ### `idg-tooltip`
 
-`text`, `placement` (default `top`), `offset` (default 8) and `for`; the default slot is the trigger.
-Part `tooltip`.
+`text`, `placement` (default `top`), `offset` (default 8), `for` and `repeats-name`; the default slot
+is the trigger. Part `tooltip`.
 
 - Shows after `--idg-feedback-hover-delay` (see the tokens; 250ms in `power`, 700ms in `calm`) for a
   mouse or pen, at once on keyboard focus (`:focus-visible`), and never for touch, so a long press
@@ -726,7 +726,9 @@ Part `tooltip`.
   stays until the pointer leaves or focus moves, and Escape hides it without closing anything else.
   It also hides on scroll. Reduced motion removes the fade's movement.
 - Text only, set as text. It is the trigger's accessible description (see above); the drawn hint is
-  `aria-hidden`, so it is not read twice. Put anything interactive in an `idg-popover`.
+  `aria-hidden`, so it is not read twice. Where the text is the trigger's name, as on a button drawn
+  as its icon alone, `repeats-name` gives the trigger no description, which would only say the name
+  again. Put anything interactive in an `idg-popover`.
 - A `popover="hint"`, so it does not close an open menu or popover; `manual` where `hint` is not
   supported.
 
@@ -1422,7 +1424,11 @@ headings), `labels`, `clock`. Events `idgProfileSaved` (`{ profile }`), `idgPass
 `idgSessionRevoked` (`{ id }`), `idgSignedOut` (`{ outcome, everywhere: true }`). Parts `details`,
 `details-saved`, `password`, `password-account`, `password-saved`, `byte-count`, `sessions`,
 `session`, `error`, `throttle`, `outcome`, `signed-out`. It reloads when another user signs in, and
-shows only a note while nobody is.
+shows only a note while nobody is. What the backend sends is drawn as text and wraps within the
+profile however long it is; a session's time is drawn only when it is an ISO 8601 date and time (in
+the page's language, or the browser's where the page's is not a tag) on a calendar date that
+exists, and a saved time zone the browser does not list is kept among the choices only when it has
+the form of a zone's name and is at most 64 characters long.
 
 ### `idg-session-guard`
 

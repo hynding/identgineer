@@ -14,6 +14,7 @@ const METADATA: PageMetadata = {
   description: "How to adopt it.",
   canonicalUrl: "https://identgineer.dev/docs/",
   robots: undefined,
+  referrer: undefined,
   openGraph: [
     ["og:type", "website"],
     ["og:url", "https://identgineer.dev/docs/"],
@@ -86,6 +87,19 @@ describe("the document a page is rendered from", () => {
     expect(notFound).toContain('<meta name="robots" content="noindex">');
   });
 
+  it("sends no referrer from a page whose metadata says so, before it loads anything", () => {
+    expect(html).not.toContain('name="referrer"');
+    const reset = renderDocument({
+      metadata: { ...METADATA, referrer: "no-referrer" },
+      component: "site-account-page",
+      assets: ASSETS,
+    });
+    const meta = '<meta name="referrer" content="no-referrer">';
+    expect(reset).toContain(meta);
+    expect(reset.indexOf(meta)).toBeLessThan(reset.indexOf("<script"));
+    expect(reset.indexOf(meta)).toBeLessThan(reset.indexOf("<link"));
+  });
+
   it("escapes text and attribute values", () => {
     const hostile = renderDocument({
       metadata: { ...METADATA, title: "</title><script>", description: '"><b>&' },
@@ -95,6 +109,41 @@ describe("the document a page is rendered from", () => {
     expect(hostile).toContain("<title>&lt;/title&gt;&lt;script&gt;</title>");
     expect(hostile).toContain('content="&quot;&gt;&lt;b&gt;&amp;"');
     expect(hostile).not.toContain("<script>");
+  });
+});
+
+describe("the backend a page is given", () => {
+  it("is in no tag of a build without one", () => {
+    expect(head).not.toContain("idg-backend");
+    expect(head).not.toContain("idg-tracking-key");
+  });
+
+  it("is written as meta tags after the description and before any script reads it", () => {
+    const rendered = renderDocument({
+      metadata: METADATA,
+      component: "site-account-page",
+      assets: ASSETS,
+      meta: [
+        { name: "idg-backend", content: "https://cms.example.com/" },
+        { name: "idg-tracking-key", content: "pk_0123456789abcdef" },
+      ],
+    });
+    expect(rendered).toContain(
+      '<meta name="description" content="How to adopt it."><meta name="idg-backend" content="https://cms.example.com/"><meta name="idg-tracking-key" content="pk_0123456789abcdef">',
+    );
+    expect(rendered.indexOf("idg-tracking-key")).toBeLessThan(rendered.indexOf("site.esm.js"));
+  });
+
+  it("is escaped, so a value can never close the tag", () => {
+    const rendered = renderDocument({
+      metadata: METADATA,
+      component: "site-home",
+      assets: ASSETS,
+      meta: [{ name: "idg-backend", content: '"><script>alert(1)</script>' }],
+    });
+    expect(rendered).toContain(
+      '<meta name="idg-backend" content="&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;">',
+    );
   });
 });
 

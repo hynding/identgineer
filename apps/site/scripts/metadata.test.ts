@@ -44,8 +44,24 @@ describe("page metadata", () => {
     expect(metadata.robots).toBe("noindex");
   });
 
-  it("lets every real page be indexed", () => {
+  it("lets every real page be indexed, but the account's", () => {
     expect(pageMetadata(docs, SITE).robots).toBeUndefined();
+    expect(pageMetadata(page("index.html"), SITE).robots).toBeUndefined();
+    for (const file of [
+      "account/index.html",
+      "account/sign-in/index.html",
+      "dashboard/index.html",
+    ]) {
+      expect(pageMetadata(page(file), SITE).robots, file).toBe("noindex");
+    }
+  });
+
+  it("keeps the reset page's address, which holds a reset code, out of referrers, and no other's", () => {
+    expect(pageMetadata(page("account/reset/index.html"), SITE).referrer).toBe("no-referrer");
+    for (const file of ["index.html", "404.html", "account/index.html", "dashboard/index.html"]) {
+      expect(pageMetadata(page(file), SITE).referrer, file).toBeUndefined();
+    }
+    expect(pageMetadata(docs, SITE).referrer).toBeUndefined();
   });
 
   it("gives the Open Graph basics, with the URL only where there is a canonical one", () => {

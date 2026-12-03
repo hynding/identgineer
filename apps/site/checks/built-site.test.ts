@@ -4,11 +4,12 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseHtmlToDocument } from "@stencil/core/mock-doc";
 import { beforeAll, describe, expect, it } from "vitest";
-import { HEADERS_FILE, styleSource } from "../scripts/security-headers";
+import { HEADERS_FILE, styleSource, type HeadersFile } from "../scripts/security-headers";
+import { BACKEND_META, TRACKING_KEY_META, siteBackendFrom } from "../src/account/backend";
 import { styleAttributesWrittenIn } from "./markup-style-attributes";
 import { tableCardsCss } from "../src/content/table-cards";
 import { generatedRoutes } from "../src/reference/generated-routes";
-import { livePaths, pageFile, prerenderedPages } from "../src/routes";
+import { isAccountPath, livePaths, pageFile, prerenderedPages } from "../src/routes";
 
 const WWW = fileURLToPath(new URL("../www", import.meta.url));
 
@@ -94,13 +95,12 @@ describe.skipIf(!built)("the built site", () => {
   let styleSources = new Set<string>();
   let pages = new Map<string, BuiltPage>();
   let siteOrigin = "";
+  let headersFile: HeadersFile = { headers: {}, files: {} };
+  let policy = "";
 
   beforeAll(() => {
-    const headers = JSON.parse(readFileSync(join(WWW, HEADERS_FILE), "utf8")) as Record<
-      string,
-      string
-    >;
-    const policy = headers["Content-Security-Policy"] ?? "";
+    headersFile = JSON.parse(readFileSync(join(WWW, HEADERS_FILE), "utf8")) as HeadersFile;
+    policy = headersFile.headers["Content-Security-Policy"] ?? "";
     styleSources = new Set(
       policy
         .split("; ")
@@ -123,10 +123,14 @@ describe.skipIf(!built)("the built site", () => {
     expect(htmlFiles).toContain("404.html");
   });
 
-  it("lists every live route in its sitemap by its canonical address, and the sitemap in robots.txt", () => {
+  it("lists every live route but the account's in its sitemap by its canonical address, and the sitemap in robots.txt", () => {
     const sitemap = readFileSync(join(WWW, "sitemap.xml"), "utf8");
     const listed = [...sitemap.matchAll(/<loc>([^<]*)<\/loc>/g)].map((match) => match[1]);
-    expect(listed).toEqual([...livePaths(GENERATED)].map((path) => new URL(path, siteOrigin).href));
+    expect(listed).toEqual(
+      [...livePaths(GENERATED)]
+        .filter((path) => !isAccountPath(path))
+        .map((path) => new URL(path, siteOrigin).href),
+    );
     expect(sitemap).not.toContain("404");
     const robots = readFileSync(join(WWW, "robots.txt"), "utf8");
     expect(robots).toContain(`Sitemap: ${siteOrigin}/sitemap.xml\n`);
@@ -275,10 +279,74 @@ describe.skipIf(!built)("the built site", () => {
     expect(filesIn(WWW).filter((file) => !needed.has(file))).toEqual([]);
   });
 
-  it("names only the site's own address in its metadata", () => {
+  it("keeps each account page, and only those, out of search, out of the sitemap and out of every cache, and the reset page's address out of referrers", () => {
+    const accountPages = prerenderedPages(GENERATED).filter((page) => page.view !== undefined);
+    const accountFiles = accountPages.map((page) => page.file);
+    expect(accountFiles).toHaveLength(6);
+    expect(headersFile.files).toEqual(
+      Object.fromEntries(
+        accountPages.map((page) => [
+          page.file,
+          page.view === "reset"
+            ? {
+                "Cache-Control": "no-store",
+                "X-Robots-Tag": "noindex",
+                "Referrer-Policy": "no-referrer",
+              }
+            : { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" },
+        ]),
+      ),
+    );
+    expect(headersFile.files["account/reset/index.html"]).toEqual({
+      "Cache-Control": "no-store",
+      "X-Robots-Tag": "noindex",
+      "Referrer-Policy": "no-referrer",
+    });
+    for (const [file, page] of pages) {
+      const referrer = page.elements
+        .filter(
+          (element) => element.localName === "meta" && element.getAttribute("name") === "referrer",
+        )
+        .map((element) => element.getAttribute("content"));
+      expect(referrer, file).toEqual(file === "account/reset/index.html" ? ["no-referrer"] : []);
+    }
+    for (const file of accountFiles) {
+      const robots = pages
+        .get(file)
+        ?.elements.find(
+          (element) => element.localName === "meta" && element.getAttribute("name") === "robots",
+        );
+      expect(robots?.getAttribute("content"), file).toBe("noindex");
+    }
+    const sitemap = readFileSync(join(WWW, "sitemap.xml"), "utf8");
+    expect(sitemap).not.toMatch(/\/(account|dashboard)\//);
+  });
+
+  it("lets the pages connect to the build's backend and nowhere else, and names it in their heads", () => {
+    const { backend } = siteBackendFrom(process.env);
+    const connect = policy.split("; ").filter((directive) => directive.startsWith("connect-src"));
+    expect(connect).toEqual(backend === undefined ? [] : [`connect-src ${backend.origin}`]);
+    for (const [file, page] of pages) {
+      const named = (name: string) =>
+        page.elements
+          .filter(
+            (element) => element.localName === "meta" && element.getAttribute("name") === name,
+          )
+          .map((element) => element.getAttribute("content"));
+      expect(named(BACKEND_META), file).toEqual(backend === undefined ? [] : [backend.baseUrl]);
+      expect(named(TRACKING_KEY_META), file).toEqual(
+        backend?.trackingKey === undefined ? [] : [backend.trackingKey],
+      );
+    }
+  });
+
+  it("names only the site's own address in its metadata, but the backend it is given", () => {
     const contents = [...pages.values()].flatMap((page) =>
       page.elements
-        .filter((element) => element.localName === "meta")
+        .filter(
+          (element) =>
+            element.localName === "meta" && element.getAttribute("name") !== BACKEND_META,
+        )
         .map((element) => element.getAttribute("content") ?? ""),
     );
     const urls = contents.filter((content) => /^[a-z]+:\/\//i.test(content));

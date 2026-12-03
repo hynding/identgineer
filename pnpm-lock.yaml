@@ -47,9 +47,15 @@ importers:
       '@identgineer/components':
         specifier: workspace:*
         version: link:../../packages/components
+      '@identgineer/identity':
+        specifier: workspace:*
+        version: link:../../packages/identity
       '@identgineer/tokens':
         specifier: workspace:*
         version: link:../../packages/tokens
+      '@identgineer/tracking':
+        specifier: workspace:*
+        version: link:../../packages/tracking
       '@identgineer/variations':
         specifier: workspace:*
         version: link:../../packages/variations

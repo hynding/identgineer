@@ -2283,7 +2283,9 @@ export namespace Components {
      * only: put anything interactive in an idg-popover.
      * The text is also the trigger's accessible description, given to the trigger itself, so it is
      * read on focus whether or not the hint is showing; the drawn hint is hidden from assistive
-     * technology so it is not read twice.
+     * technology so it is not read twice. On a trigger whose name the text repeats, such as a button
+     * drawn as its icon alone, set `repeats-name`: the trigger is then given no description, which
+     * would only say its name again.
      */
     interface IdgTooltip {
         /**
@@ -2300,6 +2302,11 @@ export namespace Components {
           * @default "top"
          */
         "placement": Placement;
+        /**
+          * The text is the trigger's accessible name, so it is not also given as its description.
+          * @default false
+         */
+        "repeatsName": boolean;
         /**
           * The hint. Set as text, never as markup.
          */
@@ -3560,7 +3567,9 @@ declare global {
      * only: put anything interactive in an idg-popover.
      * The text is also the trigger's accessible description, given to the trigger itself, so it is
      * read on focus whether or not the hint is showing; the drawn hint is hidden from assistive
-     * technology so it is not read twice.
+     * technology so it is not read twice. On a trigger whose name the text repeats, such as a button
+     * drawn as its icon alone, set `repeats-name`: the trigger is then given no description, which
+     * would only say its name again.
      */
     interface HTMLIdgTooltipElement extends Components.IdgTooltip, HTMLStencilElement {
     }
@@ -5900,7 +5909,9 @@ declare namespace LocalJSX {
      * only: put anything interactive in an idg-popover.
      * The text is also the trigger's accessible description, given to the trigger itself, so it is
      * read on focus whether or not the hint is showing; the drawn hint is hidden from assistive
-     * technology so it is not read twice.
+     * technology so it is not read twice. On a trigger whose name the text repeats, such as a button
+     * drawn as its icon alone, set `repeats-name`: the trigger is then given no description, which
+     * would only say its name again.
      */
     interface IdgTooltip {
         /**
@@ -5917,6 +5928,11 @@ declare namespace LocalJSX {
           * @default "top"
          */
         "placement"?: Placement;
+        /**
+          * The text is the trigger's accessible name, so it is not also given as its description.
+          * @default false
+         */
+        "repeatsName"?: boolean;
         /**
           * The hint. Set as text, never as markup.
          */
@@ -6409,6 +6425,7 @@ declare namespace LocalJSX {
         "placement": Placement;
         "offset": number;
         "for": string;
+        "repeatsName": boolean;
     }
     interface IdgUserMenuAttributes {
         "displayName": string;
@@ -6952,7 +6969,9 @@ declare module "@stencil/core" {
              * only: put anything interactive in an idg-popover.
              * The text is also the trigger's accessible description, given to the trigger itself, so it is
              * read on focus whether or not the hint is showing; the drawn hint is hidden from assistive
-             * technology so it is not read twice.
+             * technology so it is not read twice. On a trigger whose name the text repeats, such as a button
+             * drawn as its icon alone, set `repeats-name`: the trigger is then given no description, which
+             * would only say its name again.
              */
             "idg-tooltip": LocalJSX.IntrinsicElements["idg-tooltip"] & JSXBase.HTMLAttributes<HTMLIdgTooltipElement>;
             /**

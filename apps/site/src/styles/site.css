@@ -206,11 +206,12 @@ body {
 }
 
 /* An engine without calc-size() (Firefox, Safari) keeps a card of the showcase or of the figures no
-   narrower than what it holds needs, with no limit at the row's width; a figure is never wider than
-   a phone's column at any type scale, so it fits there too. */
+   narrower than what it holds needs, with no limit at the row's width (the dashboard's figures
+   too); a figure is never wider than a phone's column at any type scale, so it fits there too. */
 @supports not (min-inline-size: calc-size(min-content, size)) {
   .hero-showcase > *,
-  .figures > * {
+  .figures > *,
+  .dashboard-figures > li {
     min-inline-size: min-content;
   }
 }
@@ -1195,11 +1196,14 @@ figcaption {
   list-style: none;
 }
 
-/* The footer */
+/* The footer. Its rows (the brand, the links, Analytics choices) start at its edge, so its text does
+   too, even in a layout that centres the footer's text: a centred colophon of two lines would start
+   at neither. */
 
 .site-footer {
   display: grid;
   gap: var(--idg-space-m);
+  text-align: start;
 }
 
 .site-footer-brand {
@@ -1216,6 +1220,38 @@ figcaption {
   display: flex;
   flex-wrap: wrap;
   gap: var(--idg-space-xs) var(--idg-space-m);
+}
+
+/* Analytics choices opens a panel, so it is a button, drawn as the footer's links are and starting
+   where they do: a padded button's icon would sit in from the footer's edge. */
+.footer-choices {
+  display: flex;
+  justify-content: flex-start;
+  margin: 0;
+}
+
+.analytics-choices {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--idg-space-2xs);
+  min-block-size: 1.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--idg-color-link);
+  font: inherit;
+  text-align: start;
+  text-decoration: underline;
+  text-decoration-thickness: var(--idg-border-width);
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.analytics-choices:focus-visible {
+  outline: calc(var(--idg-focus-ring-width) * var(--idg-focus-emphasis)) var(--idg-focus-ring-style)
+    var(--idg-color-focus-ring);
+  outline-offset: var(--idg-focus-ring-offset);
 }
 
 .colophon,
@@ -2778,4 +2814,278 @@ figcaption {
 
 .layout-thumb[data-layout="immersive"] > .t-foot {
   order: 3;
+}
+
+/* The shell's actions are their icons alone: the label's box, which holds only the name out of
+   sight, takes no room and no gap beside the icon. The tooltip that shows the name draws no box of
+   its own, so the bar is laid out as if the button were there alone, before and after hydration. */
+.shell-action::part(label) {
+  display: contents;
+}
+
+.shell-tooltip {
+  display: contents;
+}
+
+/* The account's link draws no box of its own either: as an inline box it would hold a line of the
+   strip's text around its button, which is taller than the button where the UX mode's type is
+   small (power). */
+site-account-link {
+  display: contents;
+}
+
+/* The account's pages: the links between the signed-in pages, then the page's form, notice or
+   figures, in one column that its blocks lay themselves out in. */
+.account {
+  container: account / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(var(--idg-space-l) * var(--idg-density-gap-scale));
+  align-content: start;
+}
+
+.account-pages ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--idg-space-2xs) var(--idg-space-m);
+  margin: 0;
+  padding: 0 0 var(--idg-space-2xs);
+  list-style: none;
+  border-block-end: var(--idg-border-width) var(--idg-border-style) var(--idg-color-border);
+}
+
+.account-pages a {
+  display: inline-block;
+  padding-block: var(--idg-space-2xs);
+  color: var(--idg-color-text-muted);
+  font-weight: var(--idg-font-weight-semibold);
+  text-decoration: none;
+}
+
+.account-pages a:hover {
+  color: var(--idg-color-text);
+}
+
+.account-pages a[aria-current="page"] {
+  color: var(--idg-color-link);
+  text-decoration: underline;
+  text-decoration-thickness: calc(var(--idg-border-width) * 2);
+  text-underline-offset: var(--idg-space-2xs);
+}
+
+.account-pages a:focus-visible {
+  outline: calc(var(--idg-focus-ring-width) * var(--idg-focus-emphasis)) var(--idg-focus-ring-style)
+    var(--idg-color-focus-ring);
+  outline-offset: var(--idg-focus-ring-offset);
+}
+
+/* A form, a notice or a wait is read in a column no wider than a form's. */
+.account-form,
+.account-notice,
+.account-waiting,
+.account-script-note {
+  inline-size: 100%;
+  max-inline-size: var(--idg-size-l);
+}
+
+.account-form,
+.account-notice {
+  display: grid;
+  gap: calc(var(--idg-space-m) * var(--idg-density-gap-scale));
+  justify-items: start;
+}
+
+.account-form > *,
+.account-notice > idg-alert {
+  justify-self: stretch;
+}
+
+/* A form sits on a card of its own, as the profile's facts do. */
+.account-form {
+  box-sizing: border-box;
+  padding: calc(var(--idg-space-l) * var(--idg-density-gap-scale));
+  border: var(--idg-border-width) var(--idg-border-style) var(--idg-color-border);
+  border-radius: var(--idg-shape-radius-md);
+  background: var(--idg-color-bg-subtle);
+}
+
+/* The links a form takes in its slots (the reset, registering, signing in) are the site's links. */
+.account-form a[slot] {
+  color: var(--idg-color-link);
+  text-decoration-thickness: var(--idg-border-width);
+  text-underline-offset: 0.2em;
+}
+
+.account-form a[slot]:focus-visible {
+  outline: calc(var(--idg-focus-ring-width) * var(--idg-focus-emphasis)) var(--idg-focus-ring-style)
+    var(--idg-color-focus-ring);
+  outline-offset: var(--idg-focus-ring-offset);
+}
+
+.account-waiting {
+  margin: 0;
+  color: var(--idg-color-text-muted);
+}
+
+.account-script-note {
+  margin: 0;
+}
+
+/* The profile: who is signed in, then the library's profile, side by side where there is room. */
+.account-profile {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--idg-size-m)), 1fr));
+  align-items: start;
+  gap: calc(var(--idg-space-l) * var(--idg-density-gap-scale));
+}
+
+.account-card {
+  display: grid;
+  gap: calc(var(--idg-space-m) * var(--idg-density-gap-scale));
+  justify-items: start;
+  padding: var(--idg-space-m);
+  border: var(--idg-border-width) var(--idg-border-style) var(--idg-color-border);
+  border-radius: var(--idg-shape-radius-md);
+  background: var(--idg-color-bg-subtle);
+}
+
+.account-facts {
+  display: grid;
+  gap: var(--idg-space-s);
+  margin: 0;
+  min-inline-size: 0;
+  justify-self: stretch;
+}
+
+.account-facts dt {
+  color: var(--idg-color-text-muted);
+  font-size: calc(var(--idg-font-size-step-neg1) * var(--idg-ux-type-scale));
+}
+
+.account-facts dd {
+  margin: 0;
+  font-weight: var(--idg-font-weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+/* Nothing to list yet: an icon, what is missing and where to start. */
+.account-empty {
+  display: grid;
+  gap: var(--idg-space-s);
+  justify-items: start;
+  max-inline-size: var(--idg-size-xl);
+  padding: var(--idg-space-l);
+  border: var(--idg-border-width) dashed var(--idg-color-border);
+  border-radius: var(--idg-shape-radius-md);
+  color: var(--idg-color-text-muted);
+}
+
+.account-empty h2 {
+  color: var(--idg-color-text);
+}
+
+.account-empty p {
+  margin: 0;
+}
+
+/* The properties: one card each, as many in a row as there is room for. */
+.properties {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(var(--idg-space-xl) * var(--idg-density-gap-scale));
+}
+
+.property-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--idg-size-m)), 1fr));
+  gap: calc(var(--idg-space-m) * var(--idg-density-gap-scale));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.property {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
+  gap: var(--idg-space-xs);
+  justify-items: start;
+  min-inline-size: 0;
+  padding: var(--idg-space-m);
+  border: var(--idg-border-width) var(--idg-border-style) var(--idg-color-border);
+  border-radius: var(--idg-shape-radius-md);
+  background: var(--idg-color-bg-subtle);
+}
+
+.site-layout .property-name {
+  max-inline-size: 100%;
+  font-size: calc(var(--idg-font-size-step-1) * var(--idg-ux-type-scale));
+  overflow-wrap: anywhere;
+}
+
+.site-layout .property-host {
+  margin: 0;
+  max-inline-size: 100%;
+  color: var(--idg-color-text-muted);
+  font-family: var(--idg-font-family-mono);
+  font-size: calc(var(--idg-font-size-step-neg1) * var(--idg-ux-type-scale));
+  overflow-wrap: anywhere;
+}
+
+.property-snippet {
+  display: grid;
+  gap: calc(var(--idg-space-s) * var(--idg-density-gap-scale));
+  min-inline-size: 0;
+  max-inline-size: var(--idg-size-2xl);
+}
+
+.property-snippet p {
+  margin: 0;
+}
+
+.property-note {
+  color: var(--idg-color-text-muted);
+  font-size: calc(var(--idg-font-size-step-neg1) * var(--idg-ux-type-scale));
+}
+
+/* The dashboard: the property and range, the three figures and the events. */
+.dashboard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(var(--idg-space-xl) * var(--idg-density-gap-scale));
+}
+
+.dashboard-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--idg-size-s)), var(--idg-size-m)));
+  align-items: end;
+  gap: calc(var(--idg-space-m) * var(--idg-density-gap-scale));
+}
+
+.dashboard-section {
+  display: grid;
+  gap: calc(var(--idg-space-m) * var(--idg-density-gap-scale));
+  min-inline-size: 0;
+}
+
+/* Each figure as wide as it needs in the current face and type size, three in a row where there is
+   room. */
+.dashboard-figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--idg-space-s) * var(--idg-density-gap-scale));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dashboard-figures > li {
+  display: grid;
+  flex: 1 1 var(--idg-size-xs);
+  min-inline-size: calc-size(min-content, min(size, 100%));
+}
+
+/* The consent banner sits over the end of the page, above its content. */
+.site-consent {
+  z-index: 10;
 }

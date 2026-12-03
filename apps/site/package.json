@@ -13,7 +13,9 @@
   },
   "dependencies": {
     "@identgineer/components": "workspace:*",
+    "@identgineer/identity": "workspace:*",
     "@identgineer/tokens": "workspace:*",
+    "@identgineer/tracking": "workspace:*",
     "@identgineer/variations": "workspace:*",
     "@stencil/core": "4.45.5"
   },

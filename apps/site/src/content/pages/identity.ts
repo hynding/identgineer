@@ -104,6 +104,17 @@ try {
       code("client"),
       " property, never creates one, and stores nothing in the browser.",
     ),
+    p(
+      "This site uses them itself, against the CMS its build names: ",
+      link("/account/sign-in/", "sign in"),
+      ", ",
+      link("/account/register/", "create an account"),
+      " or ",
+      link("/account/reset/", "reset a password"),
+      ", and once signed in, ",
+      link("/account/", "your account"),
+      " holds the profile, the password and the devices you are signed in on.",
+    ),
     bullets(
       "Real autocomplete hints on every field, so password managers know what each one is for",
       "Errors named on their field, focus moved to the first, and a summary drawn afresh for every attempt",

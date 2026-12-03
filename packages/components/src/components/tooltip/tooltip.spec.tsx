@@ -106,6 +106,46 @@ describe("idg-tooltip description", () => {
   });
 });
 
+describe("idg-tooltip that repeats its trigger's name", () => {
+  it("gives a native trigger no description, so the name is not read twice", async () => {
+    const { root } = await render(
+      <idg-tooltip text="Copy" repeats-name>
+        <button aria-label="Copy" />
+      </idg-tooltip>,
+    );
+    expect(trigger(root).ariaDescription).toBeNull();
+  });
+
+  it("gives an idg-* trigger no description", async () => {
+    const { root } = await render(
+      <idg-tooltip text="Copy" repeats-name>
+        <idg-button>Copy</idg-button>
+      </idg-tooltip>,
+    );
+    expect(trigger(root).accessibleDescription).toBeUndefined();
+  });
+
+  it("takes the description away when it comes to repeat the name, and gives it back after", async () => {
+    const { root, waitForChanges } = await render(native);
+    root.setAttribute("repeats-name", "");
+    await waitForChanges();
+    expect(trigger(root).ariaDescription).toBeNull();
+    root.removeAttribute("repeats-name");
+    await waitForChanges();
+    expect(trigger(root).ariaDescription).toBe("Copies the link");
+  });
+
+  it("still shows on keyboard focus", async () => {
+    const { root } = await renderTimed(
+      <idg-tooltip text="Copy" repeats-name>
+        <button aria-label="Copy" />
+      </idg-tooltip>,
+    );
+    trigger(root).dispatchEvent(new Event("focusin", { bubbles: true }));
+    expect(isShown(root)).toBe(true);
+  });
+});
+
 describe("idg-tooltip showing and hiding", () => {
   it("shows after the hover delay, not before", async () => {
     const { root } = await renderTimed(native);

@@ -33,7 +33,9 @@ function isFocusVisible(element: EventTarget | undefined): boolean {
  *
  * The text is also the trigger's accessible description, given to the trigger itself, so it is
  * read on focus whether or not the hint is showing; the drawn hint is hidden from assistive
- * technology so it is not read twice.
+ * technology so it is not read twice. On a trigger whose name the text repeats, such as a button
+ * drawn as its icon alone, set `repeats-name`: the trigger is then given no description, which
+ * would only say its name again.
  *
  * @slot - The trigger, usually an idg-button or a button.
  * @part tooltip - The drawn hint.
@@ -57,6 +59,9 @@ export class IdgTooltip {
 
   /** The id of a trigger elsewhere in the same document or shadow root, in place of the slot. */
   @Prop() for?: string;
+
+  /** The text is the trigger's accessible name, so it is not also given as its description. */
+  @Prop({ attribute: "repeats-name" }) repeatsName = false;
 
   @State() private anchoredByCss = false;
 
@@ -94,12 +99,21 @@ export class IdgTooltip {
 
   @Watch("text")
   textChanged(): void {
-    if (this.trigger) applyDescription(this.trigger, this.description());
-    if (this.description() === undefined) this.hideNow();
+    this.describeTrigger();
+    if (this.hint() === undefined) this.hideNow();
   }
 
-  private description(): string | undefined {
+  @Watch("repeatsName")
+  repeatsNameChanged(): void {
+    this.describeTrigger();
+  }
+
+  private hint(): string | undefined {
     return this.text === undefined || this.text.trim() === "" ? undefined : this.text;
+  }
+
+  private describeTrigger(): void {
+    if (this.trigger) applyDescription(this.trigger, this.repeatsName ? undefined : this.hint());
   }
 
   private attachTrigger(): void {
@@ -115,7 +129,7 @@ export class IdgTooltip {
       }
     }
     this.anchoredByCss = (this.for ?? "") === "" && supportsAnchorPositioning();
-    if (this.trigger) applyDescription(this.trigger, this.description());
+    this.describeTrigger();
   }
 
   private detachTrigger(): void {
@@ -144,7 +158,7 @@ export class IdgTooltip {
   private showNow(): void {
     this.clearTimers();
     const surface = this.surface;
-    if (this.shown || !surface || this.description() === undefined) return;
+    if (this.shown || !surface || this.hint() === undefined) return;
     showPopoverFrom(surface, this.trigger);
     this.shown = true;
     if (!this.anchoredByCss) {

@@ -3,7 +3,9 @@ import {
   COMPONENTS_PATH,
   NOT_FOUND_PAGE,
   ROUTES,
+  accountRoutes,
   componentPath,
+  isAccountPath,
   isComponentPath,
   routeOfContent,
   routeOfPath,
@@ -135,10 +137,92 @@ describe("the navigation", () => {
     expect(isOverview({ ...first, status: "coming" })).toBe(true);
   });
 
-  it("points the home page at every other top-level route, live or coming", () => {
+  it("points the home page at every other top-level route, live or coming, but the account's", () => {
     const links = linkableRoutes();
     expect(links.every((route) => route.path !== "/" && route.parent === undefined)).toBe(true);
-    expect(links.length).toBe(ROUTES.filter((route) => route.parent === undefined).length - 1);
+    expect(links.map((route) => route.path)).toEqual([
+      "/features/",
+      "/identity/",
+      "/tracking/",
+      "/components/",
+      "/variations/",
+      "/docs/",
+      "/sandbox/",
+    ]);
+  });
+});
+
+describe("the account's pages", () => {
+  it("are sign-in, registration, the password reset, the profile, the properties and the dashboard, each drawn in the browser for its visitor", () => {
+    expect(
+      accountRoutes().map(({ path, component, view, access }) => ({
+        path,
+        component,
+        view,
+        access,
+      })),
+    ).toEqual([
+      {
+        path: "/account/sign-in/",
+        component: "site-account-page",
+        view: "sign-in",
+        access: "signed-out",
+      },
+      {
+        path: "/account/register/",
+        component: "site-account-page",
+        view: "register",
+        access: "signed-out",
+      },
+      { path: "/account/reset/", component: "site-account-page", view: "reset", access: "anyone" },
+      { path: "/account/", component: "site-account-page", view: "profile", access: "signed-in" },
+      {
+        path: "/account/properties/",
+        component: "site-account-page",
+        view: "properties",
+        access: "signed-in",
+      },
+      {
+        path: "/dashboard/",
+        component: "site-account-page",
+        view: "dashboard",
+        access: "signed-in",
+      },
+    ]);
+  });
+
+  it("are live, so a link may point to them, and in no navigation, footer or list of the home page", () => {
+    const paths = accountRoutes().map((route) => route.path);
+    for (const path of paths) {
+      expect(livePaths().has(path), path).toBe(true);
+      expect(isAccountPath(path), path).toBe(true);
+    }
+    const listed = [...navigationRoutes(), ...linkableRoutes()].map((route) => route.path);
+    expect(listed.filter((path) => paths.includes(path))).toEqual([]);
+  });
+
+  it.each([
+    "/",
+    "/docs/",
+    "/account",
+    "/account/sign-in",
+    "/account/x/",
+    "/dashboard/x/",
+    undefined,
+  ])("do not include %s", (path) => {
+    expect(isAccountPath(path)).toBe(false);
+  });
+
+  it("carry their view to the prerendered page, which no other page has", () => {
+    const pages = prerenderedPages();
+    expect(pages.find((page) => page.path === "/dashboard/")).toMatchObject({
+      file: "dashboard/index.html",
+      component: "site-account-page",
+      view: "dashboard",
+    });
+    expect(pages.filter((page) => page.view !== undefined).map((page) => page.path)).toEqual(
+      accountRoutes().map((route) => route.path),
+    );
   });
 });
 

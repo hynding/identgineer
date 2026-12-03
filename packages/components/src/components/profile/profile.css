@@ -58,6 +58,16 @@
   font-weight: var(--idg-font-weight-semibold);
 }
 
+/* A device's name is the backend's text, and the note a label of any length. A flex item does not
+   shrink below its longest word by default; these do, to the line, where a word wider than it breaks
+   (the host's `break-word`), so a session's row never reaches past the profile. Each is on a line of
+   its own where it is longer than the row has room for beside the badge and the button. */
+.session-device,
+.session-device-name,
+.session > .note {
+  min-inline-size: 0;
+}
+
 .revoke {
   margin-inline-start: auto;
 }

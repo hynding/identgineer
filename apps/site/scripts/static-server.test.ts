@@ -12,6 +12,8 @@ interface Answer {
   readonly location: string | undefined;
   readonly policy: string | undefined;
   readonly type: string | undefined;
+  readonly cache: string | undefined;
+  readonly robots: string | undefined;
 }
 
 /** Asks for a path exactly as written: fetch would tidy it first. */
@@ -24,6 +26,8 @@ function ask(port: number, path: string): Promise<Answer> {
         location: response.headers.location,
         policy: response.headers["content-security-policy"] as string | undefined,
         type: response.headers["content-type"],
+        cache: response.headers["cache-control"],
+        robots: response.headers["x-robots-tag"] as string | undefined,
       });
     })
       .on("error", reject)
@@ -38,13 +42,23 @@ describe("the static server", () => {
 
   beforeAll(async () => {
     root = mkdtempSync(join(tmpdir(), "site-www-"));
-    writeFileSync(join(root, HEADERS_FILE), JSON.stringify({ "Content-Security-Policy": "x" }));
+    writeFileSync(
+      join(root, HEADERS_FILE),
+      JSON.stringify({
+        headers: { "Content-Security-Policy": "x" },
+        files: {
+          "private/index.html": { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" },
+        },
+      }),
+    );
     writeFileSync(join(root, "index.html"), "home");
     writeFileSync(join(root, "404.html"), "missing");
     writeFileSync(join(root, "sitemap.xml"), "<urlset/>");
     writeFileSync(join(root, "robots.txt"), "User-agent: *");
     mkdirSync(join(root, "x"));
     writeFileSync(join(root, "x", "index.html"), "x");
+    mkdirSync(join(root, "private"));
+    writeFileSync(join(root, "private", "index.html"), "mine");
     server = await startStaticServer(root, 0);
     port = (server.address() as AddressInfo).port;
   });
@@ -60,7 +74,22 @@ describe("the static server", () => {
       location: undefined,
       policy: "x",
       type: "text/html; charset=utf-8",
+      cache: "no-store",
+      robots: undefined,
     });
+  });
+
+  it("adds the headers the build wrote for a file to the response that serves it, however it is asked for", async () => {
+    for (const path of ["/private/", "/private/index.html"]) {
+      expect(await ask(port, path)).toEqual({
+        status: 200,
+        location: undefined,
+        policy: "x",
+        type: "text/html; charset=utf-8",
+        cache: "private, no-store",
+        robots: "noindex",
+      });
+    }
   });
 
   it.each([
