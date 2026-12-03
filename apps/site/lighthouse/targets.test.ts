@@ -3,7 +3,8 @@ import { fileURLToPath } from "node:url";
 import { REGISTRY } from "@identgineer/variations";
 import { describe, expect, it } from "vitest";
 import { generatedRoutes } from "../src/reference/generated-routes.ts";
-import { ROUTES, pageFile } from "../src/routes.ts";
+import { signInHref } from "../src/account/next-path.ts";
+import { ROUTES, accountRoutes, pageFile } from "../src/routes.ts";
 import {
   BACKEND_PAGES,
   LAYOUT_PAGES,
@@ -42,12 +43,27 @@ describe("the pages measured", () => {
     );
   });
 
-  it("include the home page and a reading page in the build with a backend, named as such", () => {
-    expect(BACKEND_PAGES).toEqual(["/", "/identity/"]);
-    expect(all.filter((target) => target.build === "backend")).toEqual([
-      { id: "backend:/", path: "/", build: "backend" },
-      { id: "backend:/identity/", path: "/identity/", build: "backend" },
+  it("include the home page, a reading page and the account's six pages in the build with a backend, named as such", () => {
+    expect(BACKEND_PAGES).toEqual([
+      "/",
+      "/identity/",
+      ...accountRoutes().map((route) => route.path),
     ]);
+    expect(accountRoutes()).toHaveLength(6);
+    expect(all.filter((target) => target.build === "backend").map((target) => target.id)).toEqual(
+      BACKEND_PAGES.map((page) => `backend:${page}`),
+    );
+  });
+
+  it("measure a page of the account that is for a signed-in visitor at the page a signed-out visitor is sent to, as a redirect cannot be scored: the first page's whole load comes before the first paint of the second", () => {
+    const measured = (page: string) => all.find((target) => target.id === `backend:${page}`)?.path;
+    for (const route of accountRoutes()) {
+      expect(measured(route.path), route.path).toBe(
+        route.access === "signed-in" ? signInHref(route.path) : route.path,
+      );
+    }
+    expect(measured("/dashboard/")).toBe("/account/sign-in/?next=%2Fdashboard%2F");
+    expect(measured("/")).toBe("/");
   });
 
   it("are each named by the address they are asked for, and none twice, nor a file name twice", () => {
@@ -84,14 +100,16 @@ describe("the shards", () => {
     ).toEqual([]);
   });
 
-  it("are five, each of about the same size", () => {
-    expect(SHARDS).toEqual(["1", "2", "3", "4", "5"]);
+  it("are six, each of about the same size", () => {
+    expect(SHARDS).toEqual(["1", "2", "3", "4", "5", "6"]);
     const sizes = SHARDS.map((shard) => shardTargets(shard).length);
     expect(Math.max(...sizes) - Math.min(...sizes)).toBeLessThanOrEqual(1);
   });
 
   it("are refused by name when unknown", () => {
-    expect(() => shardTargets("9")).toThrow('There is no shard "9"; the shards are 1, 2, 3, 4, 5');
+    expect(() => shardTargets("9")).toThrow(
+      'There is no shard "9"; the shards are 1, 2, 3, 4, 5, 6',
+    );
   });
 
   it("are checked: a page in none or in two is named with the shards that hold it", () => {

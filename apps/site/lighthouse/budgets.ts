@@ -79,7 +79,10 @@ export interface Exclusion {
 }
 
 /** The pages that ask not to be indexed: the account's, which are one visitor's, and the 404 page. */
-const NOINDEX_PAGES = [...accountRoutes().map((route) => route.path as string), NOT_FOUND_REQUEST];
+const NOINDEX_PAGES = [
+  ...accountRoutes().flatMap((route) => [route.path as string, `backend:${route.path}`]),
+  NOT_FOUND_REQUEST,
+];
 
 export const EXCLUSIONS: readonly Exclusion[] = [
   {

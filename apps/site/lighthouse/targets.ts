@@ -1,6 +1,7 @@
 import { REGISTRY } from "@identgineer/variations";
 import { generatedRoutes } from "../src/reference/generated-routes.ts";
-import { prerenderedPages } from "../src/routes.ts";
+import { signInHref } from "../src/account/next-path.ts";
+import { accountRoutes, prerenderedPages } from "../src/routes.ts";
 
 /** An address the site does not have, which the server answers with the 404 page. */
 export const NOT_FOUND_REQUEST = "/no-such-page/";
@@ -14,17 +15,35 @@ export const LAYOUT_PAGES = ["/", "/identity/"] as const;
 
 /**
  * The pages also measured in the build a deployment makes, with a backend the site tracks itself
- * under, where every page asks for consent: the home page and a reading page, which show what the
- * banner and the session check cost a page. The account's pages are measured in the build without
- * a backend only (see the README).
+ * under, where every page asks for consent and the account's pages ask the CMS who is signed in:
+ * the home page and a reading page, which show what the banner and the session check cost a page,
+ * and the account's six pages.
  */
-export const BACKEND_PAGES = ["/", "/identity/"] as const;
+export const BACKEND_PAGES: readonly string[] = [
+  "/",
+  "/identity/",
+  ...accountRoutes().map((route) => route.path),
+];
+
+/**
+ * The address a page of the build with a backend is asked for. A page for a signed-in visitor sends
+ * a signed-out one to sign in, once the browser has asked the CMS who is signed in, so it is
+ * measured at the page it sends them to: a redirect is not a page load Lighthouse can score, the
+ * first page's whole load (the app, the session check) comes before the first paint of the second,
+ * which would be the first paint of the page, 2.5 s later (performance 93, in the README). The
+ * redirect itself is checked by the browser suites.
+ */
+function backendAddress(page: string): string {
+  const route = accountRoutes().find((account) => account.path === page);
+  return route?.access === "signed-in" ? signInHref(route.path) : page;
+}
 
 /** A page to measure, by the address it is asked for. */
 export interface Target {
   /**
    * What the page is called in the budgets and in what is reported: the address, with its query,
-   * and `backend:` before it for the build with a backend.
+   * and `backend:` before it for the build with a backend, where it is the page's own address even
+   * when the page is measured at the one it sends a signed-out visitor to.
    */
   readonly id: string;
   /** The path and query the page is requested at. */
@@ -49,12 +68,16 @@ export function targets(): readonly Target[] {
   ];
   return [
     ...asked.map((path): Target => ({ id: path, path, build: "default" })),
-    ...BACKEND_PAGES.map((path): Target => ({ id: `backend:${path}`, path, build: "backend" })),
+    ...BACKEND_PAGES.map((page): Target => ({
+      id: `backend:${page}`,
+      path: backendAddress(page),
+      build: "backend",
+    })),
   ];
 }
 
 /** The shards the pages are measured in, as the CI job's matrix names them. */
-export const SHARDS = ["1", "2", "3", "4", "5"] as const;
+export const SHARDS = ["1", "2", "3", "4", "5", "6"] as const;
 
 /** The pages of one shard: every page is dealt to the shards in turn, so each has about as many. */
 export function shardTargets(shard: string): readonly Target[] {
