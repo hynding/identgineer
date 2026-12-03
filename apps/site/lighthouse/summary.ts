@@ -1,0 +1,145 @@
+/** The four categories whose scores the budgets bound, in the order they are reported. */
+export const CATEGORIES = ["performance", "accessibility", "best-practices", "seo"] as const;
+
+export type CategoryId = (typeof CATEGORIES)[number];
+
+/** One audit of a Lighthouse report, as far as the budget check reads it. */
+export interface ReportAudit {
+  readonly score: number | null;
+  readonly scoreDisplayMode: string;
+  readonly numericValue?: number;
+  readonly errorMessage?: string;
+  readonly details?: { readonly items?: readonly Readonly<Record<string, unknown>>[] };
+}
+
+/** A Lighthouse report cut to the parts the budget check reads. */
+export interface LighthouseReport {
+  readonly finalDisplayedUrl: string;
+  readonly runtimeError?: { readonly code: string; readonly message: string };
+  readonly categories: Readonly<
+    Record<
+      string,
+      {
+        readonly score: number | null;
+        readonly auditRefs: readonly { readonly id: string; readonly weight: number }[];
+      }
+    >
+  >;
+  readonly audits: Readonly<Record<string, ReportAudit>>;
+  readonly environment: { readonly benchmarkIndex: number };
+}
+
+/** An audit that counts towards a category's score, with the weight it counts by. */
+export interface WeightedAudit {
+  readonly id: string;
+  readonly weight: number;
+  readonly score: number;
+}
+
+/** What one run measured: everything the budgets are checked against, and nothing else. */
+export interface RunSummary {
+  /** The address the page was at when it was measured, after any redirect. */
+  readonly url: string;
+  /** Lighthouse's own measure of the machine's speed, to tell a slow runner from a slow page. */
+  readonly benchmarkIndex: number;
+  readonly scores: Readonly<Record<CategoryId, number>>;
+  readonly metrics: {
+    readonly largestContentfulPaintMs: number;
+    readonly totalBlockingTimeMs: number;
+    readonly cumulativeLayoutShift: number;
+  };
+  /** Bytes transferred, by the kind of resource. */
+  readonly bytes: {
+    readonly javascript: number;
+    readonly css: number;
+    readonly font: number;
+    readonly image: number;
+  };
+  readonly requestCount: number;
+  /** The address of every request the page made. */
+  readonly requestUrls: readonly string[];
+  /** The audits each score is the weighted mean of, so a score can be worked out without some. */
+  readonly weighted: Readonly<Record<CategoryId, readonly WeightedAudit[]>>;
+}
+
+/** Audits Lighthouse leaves out of a score: it has nothing to say about them. */
+const UNSCORED_MODES: ReadonlySet<string> = new Set(["notApplicable", "manual", "informative"]);
+
+function audit(report: LighthouseReport, id: string): ReportAudit {
+  const found = report.audits[id];
+  if (found === undefined) throw new Error(`The report has no audit "${id}"`);
+  return found;
+}
+
+function numericValue(report: LighthouseReport, id: string): number {
+  const { numericValue: value } = audit(report, id);
+  if (value === undefined) throw new Error(`The audit "${id}" has no value`);
+  return value;
+}
+
+function items(report: LighthouseReport, id: string): readonly Readonly<Record<string, unknown>>[] {
+  return audit(report, id).details?.items ?? [];
+}
+
+function resourceItem(report: LighthouseReport, kind: string): Readonly<Record<string, unknown>> {
+  const found = items(report, "resource-summary").find((item) => item.resourceType === kind);
+  if (found === undefined)
+    throw new Error(`The audit "resource-summary" has no item for "${kind}"`);
+  return found;
+}
+
+function transferred(report: LighthouseReport, kind: string): number {
+  return Number(resourceItem(report, kind).transferSize);
+}
+
+function weightedAudits(report: LighthouseReport, category: CategoryId): WeightedAudit[] {
+  const found = report.categories[category];
+  if (found === undefined) throw new Error(`The report has no category "${category}"`);
+  if (found.score === null) throw new Error(`The category "${category}" has no score`);
+  return found.auditRefs.flatMap(({ id, weight }) => {
+    const { score, scoreDisplayMode, errorMessage } = audit(report, id);
+    if (scoreDisplayMode === "error") {
+      throw new Error(`The audit "${id}" ended in an error: ${errorMessage ?? "no message"}`);
+    }
+    return weight === 0 || UNSCORED_MODES.has(scoreDisplayMode) || score === null
+      ? []
+      : [{ id, weight, score }];
+  });
+}
+
+/**
+ * What a report holds that the budgets bound. A report that ended in an error, or lacks anything
+ * they bound, is refused with what is missing, so a page is never passed for a measurement that
+ * did not happen.
+ */
+export function summarise(report: LighthouseReport): RunSummary {
+  if (report.runtimeError !== undefined) {
+    const { code, message } = report.runtimeError;
+    throw new Error(`Lighthouse failed with ${code}: ${message}`);
+  }
+  const weighted = Object.fromEntries(
+    CATEGORIES.map((category) => [category, weightedAudits(report, category)]),
+  ) as Record<CategoryId, WeightedAudit[]>;
+  const scores = Object.fromEntries(
+    CATEGORIES.map((category) => [category, report.categories[category]?.score]),
+  ) as Record<CategoryId, number>;
+  return {
+    url: report.finalDisplayedUrl,
+    benchmarkIndex: report.environment.benchmarkIndex,
+    scores,
+    metrics: {
+      largestContentfulPaintMs: numericValue(report, "largest-contentful-paint"),
+      totalBlockingTimeMs: numericValue(report, "total-blocking-time"),
+      cumulativeLayoutShift: numericValue(report, "cumulative-layout-shift"),
+    },
+    bytes: {
+      javascript: transferred(report, "script"),
+      css: transferred(report, "stylesheet"),
+      font: transferred(report, "font"),
+      image: transferred(report, "image"),
+    },
+    requestCount: Number(resourceItem(report, "total").requestCount),
+    requestUrls: items(report, "network-requests").map((item) => String(item.url)),
+    weighted,
+  };
+}

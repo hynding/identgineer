@@ -1,0 +1,123 @@
+import { describe, expect, it } from "vitest";
+import { makeReport } from "./report-fixtures.ts";
+import { summarise } from "./summary.ts";
+
+describe("the summary of a Lighthouse report", () => {
+  it("holds the four scores, the three metrics, the bytes by kind, the request count and the requests", () => {
+    const report = makeReport({
+      url: "http://127.0.0.1:4000/identity/",
+      requests: ["http://127.0.0.1:4000/identity/", "http://127.0.0.1:4000/assets/site.css"],
+      bytes: { script: 51_000, stylesheet: 31_000, font: 7, image: 9 },
+      requestCount: 12,
+      audits: {
+        "largest-contentful-paint": { numericValue: 1234.5 },
+        "total-blocking-time": { numericValue: 77 },
+        "cumulative-layout-shift": { numericValue: 0.015 },
+      },
+    });
+    expect(summarise(report)).toEqual({
+      url: "http://127.0.0.1:4000/identity/",
+      benchmarkIndex: 2000,
+      scores: { performance: 1, accessibility: 1, "best-practices": 1, seo: 1 },
+      metrics: {
+        largestContentfulPaintMs: 1234.5,
+        totalBlockingTimeMs: 77,
+        cumulativeLayoutShift: 0.015,
+      },
+      bytes: { javascript: 51_000, css: 31_000, font: 7, image: 9 },
+      requestCount: 12,
+      requestUrls: ["http://127.0.0.1:4000/identity/", "http://127.0.0.1:4000/assets/site.css"],
+      weighted: expect.objectContaining({ seo: expect.any(Array) }) as unknown,
+    });
+  });
+
+  it("keeps each audit's weight and score by category, so a score can be worked out without an audit", () => {
+    const report = makeReport({ audits: { "robots-txt": { score: 0 } } });
+    expect(summarise(report).weighted.seo).toEqual([
+      { id: "is-crawlable", weight: 4, score: 1 },
+      { id: "document-title", weight: 1, score: 1 },
+      { id: "meta-description", weight: 1, score: 1 },
+      { id: "robots-txt", weight: 1, score: 0 },
+    ]);
+  });
+
+  it("leaves out an audit that is not applicable, manual or informative, which Lighthouse leaves out of the score", () => {
+    const report = makeReport({
+      audits: {
+        "image-alt": { score: null, scoreDisplayMode: "notApplicable" },
+        "color-contrast": { score: null, scoreDisplayMode: "manual" },
+      },
+    });
+    expect(summarise(report).weighted.accessibility).toEqual([]);
+  });
+
+  it.each([
+    ["largest-contentful-paint", 'The report has no audit "largest-contentful-paint"'],
+    ["total-blocking-time", 'The report has no audit "total-blocking-time"'],
+    ["cumulative-layout-shift", 'The report has no audit "cumulative-layout-shift"'],
+    ["resource-summary", 'The report has no audit "resource-summary"'],
+    ["network-requests", 'The report has no audit "network-requests"'],
+  ])("refuses a report without the audit %s", (id, message) => {
+    expect(() => summarise(makeReport({ audits: { [id]: null } }))).toThrow(message);
+  });
+
+  it("refuses a report whose metric has no value", () => {
+    const report = makeReport();
+    const audit = report.audits["total-blocking-time"];
+    if (audit === undefined) throw new Error("fixture");
+    const { numericValue: _omitted, ...without } = audit;
+    expect(() =>
+      summarise({ ...report, audits: { ...report.audits, "total-blocking-time": without } }),
+    ).toThrow('The audit "total-blocking-time" has no value');
+  });
+
+  it("refuses a report whose resource summary lacks a kind of resource", () => {
+    const report = makeReport();
+    const summary = report.audits["resource-summary"];
+    expect(() =>
+      summarise({
+        ...report,
+        audits: {
+          ...report.audits,
+          "resource-summary": { ...summary, details: { items: [] } } as never,
+        },
+      }),
+    ).toThrow('The audit "resource-summary" has no item for "script"');
+  });
+
+  it("refuses a report that ended in an error, with its code and message", () => {
+    expect(() =>
+      summarise({
+        ...makeReport(),
+        runtimeError: { code: "ERRORED_DOCUMENT_REQUEST", message: "Status code: 404" },
+      }),
+    ).toThrow("Lighthouse failed with ERRORED_DOCUMENT_REQUEST: Status code: 404");
+  });
+
+  it("refuses a category without a score", () => {
+    const report = makeReport();
+    const seo = report.categories.seo;
+    if (seo === undefined) throw new Error("fixture");
+    expect(() =>
+      summarise({ ...report, categories: { ...report.categories, seo: { ...seo, score: null } } }),
+    ).toThrow('The category "seo" has no score');
+  });
+
+  it("refuses a report that lacks a category", () => {
+    const { seo: _omitted, ...rest } = makeReport().categories;
+    expect(() => summarise({ ...makeReport(), categories: rest })).toThrow(
+      'The report has no category "seo"',
+    );
+  });
+});
+
+describe("the summary of an audit that failed to run", () => {
+  it("refuses a weighted audit that ended in an error, with its message", () => {
+    const report = makeReport({
+      audits: {
+        "image-alt": { score: null, scoreDisplayMode: "error", errorMessage: "Timed out" },
+      },
+    });
+    expect(() => summarise(report)).toThrow('The audit "image-alt" ended in an error: Timed out');
+  });
+});
