@@ -3089,3 +3089,27 @@ site-account-link {
 .site-consent {
   z-index: 10;
 }
+
+/* A form is in the page while the browser finds out whether to show it, hidden under the wait, so
+   the page keeps the form's own size, whatever the font, the width or the zoom, and what is under
+   it never moves when the form is drawn. */
+.account-stage {
+  display: grid;
+  inline-size: 100%;
+  max-inline-size: var(--idg-size-l);
+}
+
+.account-stage > * {
+  grid-area: 1 / 1;
+  min-inline-size: 0;
+}
+
+.account-stage > .account-waiting,
+.account-stage > .account-script-note,
+.account-stage > .account-notice {
+  align-self: start;
+}
+
+.account-stage-form.is-covered {
+  visibility: hidden;
+}

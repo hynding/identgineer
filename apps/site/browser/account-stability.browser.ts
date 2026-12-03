@@ -16,13 +16,20 @@ const DESIGNS = REGISTRY.design.variations.map((variation) => variation.id);
 const UX_MODES = REGISTRY.ux.variations.map((variation) => variation.id);
 
 const FORMS = [
-  { name: "signing in", path: "/account/sign-in/", form: "idg-sign-in" },
-  { name: "registering", path: "/account/register/", form: "idg-register" },
-  { name: "asking for a reset link", path: "/account/reset/", form: "idg-password-reset" },
+  { name: "signing in", path: "/account/sign-in/", form: "idg-sign-in", checks: true },
+  { name: "registering", path: "/account/register/", form: "idg-register", checks: true },
+  // The reset page asks no one who is signed in, so its form is drawn as soon as the page is.
+  {
+    name: "asking for a reset link",
+    path: "/account/reset/",
+    form: "idg-password-reset",
+    checks: false,
+  },
   {
     name: "setting a new password",
     path: "/account/reset/?code=reset1",
     form: "idg-password-reset",
+    checks: false,
   },
 ] as const;
 
@@ -100,8 +107,10 @@ test.describe("the account's forms keep their place while the session is checked
           answer = held.after;
           await page.goto(address);
           await hydrated(page, "site-account-page");
-          await expect(page.getByRole("status").filter({ hasText: "Checking" })).toBeVisible();
-          await expect(page.locator(form.form)).toBeHidden();
+          if (form.checks) {
+            await expect(page.getByRole("status").filter({ hasText: "Checking" })).toBeVisible();
+            await expect(page.locator(form.form)).toBeHidden();
+          }
           const checking = await places(page);
           const before = await shiftsOf(page);
 
@@ -123,11 +132,14 @@ test.describe("the account's forms keep their place while the session is checked
               `${where}: the footer moves from ${String(checking.footer)} to ${String(shown.footer)} when the form is drawn`,
             );
           }
-          // A reset link's code is read in the browser, so the form it asks for is known only then:
-          // that page is held to the shifts of the answer's arrival, the others to every one.
-          const counted = form.path.includes("?") ? shifted - before : shifted;
-          if (counted > 0)
+          // What is held to nothing is what the check changes: the shifts from the page being
+          // hydrated, with the answer still to come, to the form being drawn. The page's first
+          // paint is the hydration suites' (`hydration.browser.ts`), and the footer's place is
+          // held to the prerendered page's above.
+          const counted = shifted - before;
+          if (counted > 0) {
             problems.push(`${where}: the browser recorded a layout shift of ${counted.toFixed(4)}`);
+          }
         }
       }
       expect(problems).toEqual([]);

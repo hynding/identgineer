@@ -542,7 +542,8 @@ test.describe("the account's pages without JavaScript @account-shell", () => {
         "This page needs JavaScript",
       );
       await expect(page.locator(".account-waiting")).toBeHidden();
-      await expect(page.locator("form")).toHaveCount(0);
+      // A form is in the prerendered page, to keep its place, and is not drawn without a script.
+      await expect(page.locator("form:visible")).toHaveCount(0);
     }
   });
 });
