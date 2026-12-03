@@ -164,7 +164,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # The Chromium Lighthouse drives is the one Playwright installs here: nothing else is downloaded.
-      # It downloads in seconds; the system packages `--with-deps` adds came from a mirror that took
+      # It downloads in seconds; the system packages Playwright would add came from a mirror that took
       # 6.5 to 7.8 minutes, and the runner's image already has what Chromium links to, so they are
       # installed only when the browser does not start.
       - run: pnpm --filter @identgineer/site exec playwright install chromium
