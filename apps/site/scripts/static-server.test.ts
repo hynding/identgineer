@@ -1,5 +1,6 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
+import { brotliDecompressSync, gunzipSync } from "node:zlib";
 import type { AddressInfo, Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -35,6 +36,41 @@ function ask(port: number, path: string): Promise<Answer> {
   });
 }
 
+interface Encoded {
+  readonly encoding: string | undefined;
+  readonly vary: string | undefined;
+  readonly length: string | undefined;
+  readonly body: Buffer;
+}
+
+/** Asks for a path with the given Accept-Encoding, and keeps the body as it came over the wire. */
+function askEncoded(port: number, path: string, acceptEncoding?: string): Promise<Encoded> {
+  return new Promise((resolve, reject) => {
+    request(
+      {
+        host: "127.0.0.1",
+        port,
+        path,
+        headers: acceptEncoding === undefined ? {} : { "Accept-Encoding": acceptEncoding },
+      },
+      (response) => {
+        const chunks: Buffer[] = [];
+        response.on("data", (chunk: Buffer) => chunks.push(chunk));
+        response.on("end", () => {
+          resolve({
+            encoding: response.headers["content-encoding"],
+            vary: response.headers.vary,
+            length: response.headers["content-length"],
+            body: Buffer.concat(chunks),
+          });
+        });
+      },
+    )
+      .on("error", reject)
+      .end();
+  });
+}
+
 describe("the static server", () => {
   let root: string;
   let server: Server;
@@ -55,6 +91,8 @@ describe("the static server", () => {
     writeFileSync(join(root, "404.html"), "missing");
     writeFileSync(join(root, "sitemap.xml"), "<urlset/>");
     writeFileSync(join(root, "robots.txt"), "User-agent: *");
+    writeFileSync(join(root, "page.css"), "a{color:red}".repeat(200));
+    writeFileSync(join(root, "mark.png"), Buffer.alloc(300, 7));
     mkdirSync(join(root, "x"));
     writeFileSync(join(root, "x", "index.html"), "x");
     mkdirSync(join(root, "private"));
@@ -112,5 +150,44 @@ describe("the static server", () => {
 
   it("answers anything else with the 404 page and its status", async () => {
     expect(await ask(port, "/nothing")).toMatchObject({ status: 404, policy: "x" });
+  });
+
+  describe("compression, as every host the site is deployed to does it", () => {
+    const css = "a{color:red}".repeat(200);
+
+    it("sends a text file in Brotli when the visitor accepts it, naming the header the answer varies by", async () => {
+      const answer = await askEncoded(port, "/page.css", "gzip, deflate, br");
+      expect(answer.encoding).toBe("br");
+      expect(answer.vary).toBe("Accept-Encoding");
+      expect(brotliDecompressSync(answer.body).toString()).toBe(css);
+      expect(answer.length).toBe(String(answer.body.length));
+      expect(answer.body.length).toBeLessThan(css.length);
+    });
+
+    it("sends it in gzip to a visitor that does not accept Brotli", async () => {
+      const answer = await askEncoded(port, "/page.css", "gzip");
+      expect(answer.encoding).toBe("gzip");
+      expect(gunzipSync(answer.body).toString()).toBe(css);
+    });
+
+    it("sends it as it is to a visitor that accepts no encoding, still naming the header", async () => {
+      const answer = await askEncoded(port, "/page.css");
+      expect(answer.encoding).toBeUndefined();
+      expect(answer.vary).toBe("Accept-Encoding");
+      expect(answer.body.toString()).toBe(css);
+    });
+
+    it("compresses the 404 page, which is served as any other", async () => {
+      const answer = await askEncoded(port, "/nothing", "gzip");
+      expect(answer.encoding).toBe("gzip");
+      expect(gunzipSync(answer.body).toString()).toBe("missing");
+    });
+
+    it("leaves a file that is not text as it is", async () => {
+      const answer = await askEncoded(port, "/mark.png", "gzip, br");
+      expect(answer.encoding).toBeUndefined();
+      expect(answer.vary).toBeUndefined();
+      expect(answer.body).toEqual(Buffer.alloc(300, 7));
+    });
   });
 });
