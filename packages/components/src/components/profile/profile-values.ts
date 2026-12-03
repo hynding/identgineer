@@ -55,7 +55,15 @@ export function timeZoneOptions(saved: string | null | undefined): readonly stri
 }
 
 /** A date and time as the backend sends one: ISO 8601, to the minute at least. */
-const DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/;
+const DATE_TIME = /^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/;
+
+/** Whether the calendar date as written exists: the browser rolls 30 February over to March. */
+function isCalendarDate(year: number, month: number, day: number): boolean {
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+  );
+}
 
 const TIME_STYLE: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" };
 
@@ -65,7 +73,10 @@ const TIME_STYLE: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle:
  * the browser's rather than failing the list.
  */
 export function formatTime(value: string, locale: string | undefined): string | undefined {
-  if (!DATE_TIME.test(value)) return undefined;
+  const parts = DATE_TIME.exec(value);
+  if (!parts || !isCalendarDate(Number(parts[1]), Number(parts[2]), Number(parts[3]))) {
+    return undefined;
+  }
   const time = new Date(value);
   if (Number.isNaN(time.getTime())) return undefined;
   return dateTimeFormat(locale).format(time);
