@@ -15,14 +15,11 @@ export const config: Config = {
       serviceWorker: null,
       buildDir: "build",
       // The pages themselves are written by scripts/prerender.ts, from the hydrate build below.
-      // src/assets, the icon, is copied to www/assets as it is.
+      // src/assets, the icon, is copied to www/assets as it is; the head script, the variation
+      // bootstrap with the site's own statement after it, is written by the prerender too.
       copy: [
         { src: "styles/site.css", dest: "assets/site.css" },
         { src: "../node_modules/@identgineer/tokens/dist/index.css", dest: "assets/tokens.css" },
-        {
-          src: "../node_modules/@identgineer/variations/dist/bootstrap.js",
-          dest: "assets/bootstrap.js",
-        },
       ],
     },
     { type: "dist-hydrate-script", dir: "hydrate" },

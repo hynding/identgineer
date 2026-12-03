@@ -3085,9 +3085,17 @@ site-account-link {
   min-inline-size: calc-size(min-content, min(size, 100%));
 }
 
-/* The consent banner sits over the end of the page, above its content. */
+/* The consent banner sits over the end of the page, above its content. It is drawn into every
+   page of a build that tracks itself, as it is for a visitor who has not chosen, and shown only when
+   the head script found, before the first paint, that the tracker will ask this visitor: one who
+   has chosen never sees it, and without a script there is no banner, as there is no tracking. */
 .site-consent {
   z-index: 10;
+  display: none;
+}
+
+:root[data-idg-consent-asking] .site-consent {
+  display: block;
 }
 
 /* A form is in the page while the browser finds out whether to show it, hidden under the wait, so

@@ -12,6 +12,13 @@ export const SITE_TRACKER_OPTIONS = {
   allowedQueryParameters: [],
 } as const satisfies Partial<TrackerOptions>;
 
+/**
+ * The attribute the head script sets on the root element, before the first paint, when the tracker
+ * will ask the visitor for consent: the site's stylesheet shows the consent banner drawn into the
+ * page only under it.
+ */
+export const CONSENT_ASKING_ATTRIBUTE = "data-idg-consent-asking";
+
 /** The tracker's options for a build with the key of the property it tracks itself under. */
 export function siteTrackerOptions(backend: SiteBackend): TrackerOptions | undefined {
   if (backend.trackingKey === undefined) return undefined;

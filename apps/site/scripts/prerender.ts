@@ -2,7 +2,6 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { HydrateResults, SerializeDocumentOptions } from "@stencil/core/internal";
-import { bootstrapScriptAttributes } from "@identgineer/variations/bootstrap-tag";
 import { backendMetaTags, siteBackendFrom, type SiteBackend } from "../src/account/backend.ts";
 import type { ContentPage } from "../src/content/content-page.ts";
 import { STATIC_PAGES } from "../src/content/pages/index.ts";
@@ -13,6 +12,7 @@ import { builtReference } from "../src/reference/generated-routes.ts";
 import { prerenderedPages, type PrerenderedPage } from "../src/routes.ts";
 import { resolveSiteContent } from "./cms-content.ts";
 import { renderDocument, type DocumentAssets } from "./document.ts";
+import { HEAD_SCRIPT, headScript, headScriptAttributes } from "./head-script.ts";
 import { pageMetadata } from "./metadata.ts";
 import {
   HEADERS_FILE,
@@ -45,7 +45,7 @@ function outputFolder(args: readonly string[]): string {
 const WWW = outputFolder(process.argv.slice(2));
 
 const ASSETS: DocumentAssets = {
-  bootstrap: bootstrapScriptAttributes("/assets/bootstrap.js"),
+  bootstrap: headScriptAttributes(),
   stylesheets: ["/assets/tokens.css", "/assets/site.css", "/assets/table-cards.css"],
   moduleScript: "/build/site.esm.js",
   icon: "/assets/favicon.svg",
@@ -157,6 +157,7 @@ async function prerender(): Promise<void> {
   // The rules that draw a table as cards are written from the widths the content code names, so a
   // page carries them in its head, as a stylesheet, whichever of its blocks is a table.
   write("assets/table-cards.css", tableCardsCss());
+  write(HEAD_SCRIPT, headScript());
   write("sitemap.xml", sitemapXml(siteUrl, noIndex, generated));
   write("robots.txt", robotsTxt(siteUrl));
   for (const file of UNUSED_OUTPUT) rmSync(join(WWW, file), { force: true });

@@ -1,4 +1,5 @@
 import {
+  Build,
   Component,
   Element,
   Event,
@@ -207,6 +208,9 @@ export class IdgConsentBanner {
   }
 
   private syncReservedSpace(): void {
+    // A server's render is drawn into a page that has no window yet; what it writes on the root
+    // element would be a style attribute in the markup, which a strict policy refuses.
+    if (!Build.isBrowser) return;
     const bar = this.host.shadowRoot?.querySelector<HTMLElement>(".banner");
     const placement = oneOf(CONSENT_PLACEMENTS, this.placement, "bottom");
     if (bar === null || bar === undefined || placement !== "bottom") {

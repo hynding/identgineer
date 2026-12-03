@@ -12,21 +12,11 @@ import { SiteShell } from "../../shell/site-shell";
 
 type SignOutOutcome = NonNullable<AccessInput["signOut"]>;
 
-/**
- * What each page is for, under its title. The pages a signed-out visitor is shown (the forms) say
- * what the visitor needs to know before using one, at some length: this paragraph is the largest
- * text of the page as it is prerendered, and so its largest paint, drawn with the first. A short
- * one would leave the consent banner, drawn by the browser only after the page has hydrated, the
- * largest text of the first screen and the page's largest paint seconds later (the build with a
- * backend is measured for this: `lighthouse/budgets.ts`).
- */
+/** What each page is for, under its title. */
 const LEDES: Readonly<Record<AccountView, string>> = {
-  "sign-in":
-    "Sign in to see your profile, the sites you track and their dashboard. Your session stays in this browser, and nothing about your visits is counted unless you agree to it.",
-  register:
-    "An account tracks your own sites with consent-first analytics. Registering takes a username, an email address and a password, and nothing about your visits is counted unless you agree to it.",
-  reset:
-    "Forgotten your password? Ask for a link to set a new one. The link is sent to the address you registered with, and the page it opens asks for the new password.",
+  "sign-in": "Sign in to see your profile, the sites you track and their dashboard.",
+  register: "An account tracks your own sites with consent-first analytics.",
+  reset: "Forgotten it? Ask for a link to set a new one.",
   profile: "Your profile, your password and the devices you are signed in on.",
   properties: "The sites and apps your account tracks.",
   dashboard: "How one of your sites is visited, over a day, a week or a month.",

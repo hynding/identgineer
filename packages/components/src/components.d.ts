@@ -761,6 +761,11 @@ export namespace Components {
          */
         "announceSignal": boolean;
         /**
+          * Draw the question while no consent object is given: for a page drawn on the server, which cannot know the visitor's choice and draws the banner as it is drawn for one who has not chosen, for the page to show or hide before its first paint (README, "Drawn on the server"). The consent object, once given, decides as always; a press before it does nothing.
+          * @default false
+         */
+        "asking": boolean;
+        /**
           * The tracker's consent object, `tracker.consent` (a JavaScript property).
          */
         "consent"?: ConsentClient;
@@ -4335,6 +4340,11 @@ declare namespace LocalJSX {
          */
         "announceSignal"?: boolean;
         /**
+          * Draw the question while no consent object is given: for a page drawn on the server, which cannot know the visitor's choice and draws the banner as it is drawn for one who has not chosen, for the page to show or hide before its first paint (README, "Drawn on the server"). The consent object, once given, decides as always; a press before it does nothing.
+          * @default false
+         */
+        "asking"?: boolean;
+        /**
           * The tracker's consent object, `tracker.consent` (a JavaScript property).
          */
         "consent"?: ConsentClient;
@@ -6122,6 +6132,7 @@ declare namespace LocalJSX {
         "placement": ConsentPlacement;
         "announceSignal": boolean;
         "preferences": string;
+        "asking": boolean;
     }
     interface IdgConsentPreferencesAttributes {
         "modal": boolean;

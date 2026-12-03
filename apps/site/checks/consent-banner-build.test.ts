@@ -1,0 +1,70 @@
+import { readFileSync, readdirSync, rmSync } from "node:fs";
+import { existsSync } from "node:fs";
+import { join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseHtmlToDocument } from "@stencil/core/mock-doc";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { buildWithBackend } from "../scripts/build-with-backend";
+import { HEADERS_FILE } from "../scripts/security-headers";
+
+const WWW = fileURLToPath(new URL("../www", import.meta.url));
+const built = existsSync(join(WWW, HEADERS_FILE));
+
+function htmlFilesIn(root: string, directory = root): string[] {
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) return htmlFilesIn(root, path);
+    return entry.name.endsWith(".html") ? [relative(root, path)] : [];
+  });
+}
+
+/** The site's own consent banner of a page, not an example of the component on its page. */
+function banners(folder: string, file: string): Element[] {
+  const document = parseHtmlToDocument(
+    readFileSync(join(folder, file), "utf8"),
+  ) as unknown as Document;
+  return [...document.querySelectorAll("idg-consent-banner.site-consent")];
+}
+
+// The pages of a build with a backend draw the consent banner, hidden, for the head script to show
+// before the first paint to a visitor who has not chosen (src/shell/site-shell.tsx).
+describe.skipIf(!built)("the consent banner of the build with a backend", () => {
+  let folder: string;
+  const files = built ? htmlFilesIn(WWW) : [];
+
+  beforeAll(() => {
+    folder = buildWithBackend(WWW, "http://127.0.0.1:41999", "pk_site_checks_0123456789");
+  }, 120_000);
+
+  afterAll(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  it.each(files)(
+    "%s draws it last, with its question, its three choices and nothing that needs the script",
+    (file) => {
+      const found = banners(folder, file);
+      expect(found).toHaveLength(1);
+      const banner = found[0];
+      expect(banner?.classList.contains("site-consent")).toBe(true);
+      expect(banner?.hasAttribute("asking")).toBe(true);
+      expect(banner?.getAttribute("placement")).toBe("bottom");
+      expect(banner?.parentElement?.lastElementChild).toBe(banner);
+      const shadow = [...(banner?.children ?? [])].find(
+        (child) =>
+          child.localName === "template" && child.getAttribute("shadowrootmode") === "open",
+      ) as HTMLTemplateElement | undefined;
+      const region = shadow?.content.querySelector('[role="region"]');
+      expect(region?.getAttribute("aria-label")).toBe("Analytics choice");
+      expect(
+        [...(shadow?.content.querySelectorAll("idg-button") ?? [])].map((button) =>
+          button.textContent.trim(),
+        ),
+      ).toEqual(["Decline", "Accept analytics", "Choose"]);
+    },
+  );
+
+  it("is drawn in no page of the build without one", () => {
+    for (const file of files) expect(banners(WWW, file), file).toEqual([]);
+  });
+});
