@@ -31,9 +31,7 @@ export function startFakeCms(siteOrigin: () => string, port = 0): Promise<Server
         .writeHead(204, {
           ...cors,
           "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE",
-          "Access-Control-Allow-Headers": String(
-            request.headers["access-control-request-headers"] ?? "",
-          ),
+          "Access-Control-Allow-Headers": request.headers["access-control-request-headers"] ?? "",
         })
         .end();
       return;

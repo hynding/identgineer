@@ -29,8 +29,6 @@ const SETTINGS = {
     uploadThroughputKbps: 675,
     cpuSlowdownMultiplier: 4,
   },
-  onlyCategories: [...CATEGORIES],
-  output: ["json", "html"],
   logLevel: "error",
   // The 404 page is served with status 404; the status code audit still judges every other page.
   ignoreStatusCode: true,
@@ -91,7 +89,15 @@ function withTimeout<T>(work: Promise<T>, url: string): Promise<T> {
 async function attemptOnce(url: string, chromePath: string): Promise<RunReport> {
   const chrome = await launch({ chromePath, chromeFlags: CHROME_FLAGS, handleSIGINT: false });
   try {
-    const result = await withTimeout(lighthouse(url, { ...SETTINGS, port: chrome.port }), url);
+    const result = await withTimeout(
+      lighthouse(url, {
+        ...SETTINGS,
+        output: ["json", "html"],
+        onlyCategories: [...CATEGORIES],
+        port: chrome.port,
+      }),
+      url,
+    );
     if (result === undefined) throw new Error(`Lighthouse gave no result for ${url}`);
     const [json, html] = result.report as string[];
     if (json === undefined || html === undefined)

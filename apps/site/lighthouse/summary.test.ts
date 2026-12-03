@@ -15,7 +15,14 @@ describe("the summary of a Lighthouse report", () => {
         "cumulative-layout-shift": { numericValue: 0.015 },
       },
     });
-    expect(summarise(report)).toEqual({
+    const { weighted, ...summary } = summarise(report);
+    expect(Object.keys(weighted)).toEqual([
+      "performance",
+      "accessibility",
+      "best-practices",
+      "seo",
+    ]);
+    expect(summary).toEqual({
       url: "http://127.0.0.1:4000/identity/",
       benchmarkIndex: 2000,
       scores: { performance: 1, accessibility: 1, "best-practices": 1, seo: 1 },
@@ -27,7 +34,6 @@ describe("the summary of a Lighthouse report", () => {
       bytes: { javascript: 51_000, css: 31_000, font: 7, image: 9 },
       requestCount: 12,
       requestUrls: ["http://127.0.0.1:4000/identity/", "http://127.0.0.1:4000/assets/site.css"],
-      weighted: expect.objectContaining({ seo: expect.any(Array) }) as unknown,
     });
   });
 
@@ -65,7 +71,7 @@ describe("the summary of a Lighthouse report", () => {
     const report = makeReport();
     const audit = report.audits["total-blocking-time"];
     if (audit === undefined) throw new Error("fixture");
-    const { numericValue: _omitted, ...without } = audit;
+    const without = { score: audit.score, scoreDisplayMode: audit.scoreDisplayMode };
     expect(() =>
       summarise({ ...report, audits: { ...report.audits, "total-blocking-time": without } }),
     ).toThrow('The audit "total-blocking-time" has no value');
@@ -104,7 +110,9 @@ describe("the summary of a Lighthouse report", () => {
   });
 
   it("refuses a report that lacks a category", () => {
-    const { seo: _omitted, ...rest } = makeReport().categories;
+    const rest = Object.fromEntries(
+      Object.entries(makeReport().categories).filter(([category]) => category !== "seo"),
+    );
     expect(() => summarise({ ...makeReport(), categories: rest })).toThrow(
       'The report has no category "seo"',
     );

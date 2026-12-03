@@ -60,9 +60,7 @@ describe("the budgets", () => {
   it("never allow a page more than the default of anything it does not name", () => {
     for (const { limits } of Object.values(PAGE_BUDGETS)) {
       for (const [limit, value] of Object.entries(limits)) {
-        expect(value, limit).toBeGreaterThan(
-          DEFAULT_BUDGET[limit as keyof typeof limits] as number,
-        );
+        expect(value, limit).toBeGreaterThan(DEFAULT_BUDGET[limit as keyof typeof limits]);
       }
     }
   });

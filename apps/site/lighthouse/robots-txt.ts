@@ -12,6 +12,14 @@ export interface RobotsTxtResponse {
   readonly content: string;
 }
 
+/** Lighthouse's check of a robots.txt, which needs no browser: a function of the file it is given. */
+const robotsTxtAudit = RobotsTxtAudit as unknown as {
+  audit: (artifacts: { RobotsTxt: RobotsTxtResponse }) => {
+    readonly score: number;
+    readonly notApplicable?: boolean;
+  };
+};
+
 const AUDIT = "robots-txt";
 
 /** What Lighthouse says when the page's policy stops it fetching the file from inside the page. */
@@ -31,7 +39,7 @@ export function withRobotsTxt(
   const audit = report.audits[AUDIT];
   if (audit === undefined) throw new Error(`The report has no audit "${AUDIT}"`);
   if (audit.explanation?.startsWith(FETCH_FAILED) !== true) return report;
-  const product = RobotsTxtAudit.audit({ RobotsTxt: robots } as never);
+  const product = robotsTxtAudit.audit({ RobotsTxt: robots });
   const replacement: ReportAudit = {
     score: product.notApplicable === true ? null : product.score,
     scoreDisplayMode: product.notApplicable === true ? "notApplicable" : "binary",
