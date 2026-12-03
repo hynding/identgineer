@@ -29,10 +29,31 @@ describe("the Lighthouse job", () => {
     expect(job).toContain(
       "run: pnpm --filter @identgineer/site lighthouse --shard ${{ matrix.shard }}",
     );
-    expect(job).toContain(
-      "run: pnpm --filter @identgineer/site exec playwright install --with-deps chromium",
-    );
     expect(job).toContain('run: pnpm --filter "@identgineer/site..." build');
+  });
+
+  it("installs the browser, and the system packages only when it does not start, before the build", () => {
+    const job = lighthouseJob();
+    const install =
+      "\n      - run: pnpm --filter @identgineer/site exec playwright install chromium\n";
+    const packages =
+      "\n      - run: pnpm --filter @identgineer/site exec node lighthouse/chromium-starts.ts || pnpm --filter @identgineer/site exec playwright install-deps chromium\n";
+    expect(job).toContain(install);
+    expect(job).toContain(packages);
+    expect(job).not.toContain("--with-deps");
+    expect(job.indexOf(install)).toBeLessThan(job.indexOf(packages));
+    expect(job.indexOf(packages)).toBeLessThan(job.indexOf("build\n"));
+  });
+
+  it("runs the heavy page that must fail in the first shard, before the shard's pages", () => {
+    const job = lighthouseJob();
+    const heavy =
+      "\n      - if: matrix.shard == '1'\n        run: pnpm --filter @identgineer/site test:lighthouse\n";
+    expect(job).toContain(heavy);
+    expect(job.indexOf(heavy)).toBeLessThan(
+      job.indexOf("run: pnpm --filter @identgineer/site lighthouse --shard"),
+    );
+    expect(SHARDS[0]).toBe("1");
   });
 
   it("keeps the reports as workflow artifacts, also when a budget is broken", () => {
