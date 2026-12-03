@@ -6,7 +6,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { chromiumPath } from "./chromium-path.ts";
 import { measureOnce } from "./measure.ts";
 import type { Budget } from "./evaluate.ts";
-import { measurePages, type MeasureResult } from "./measure-pages.ts";
+import { RUNS } from "./evaluate.ts";
+import { main } from "./run.ts";
 
 /** The budgets of the site's pages as they are, which the heavy page is held to. */
 const BUDGET: Budget = {
@@ -63,43 +64,72 @@ function writeHeavySite(root: string): void {
   );
 }
 
-describe("a page that is heavy on purpose", () => {
+describe("a page that is heavy on purpose, measured by the run as CI runs it", () => {
   let root: string;
-  let result: MeasureResult;
+  let code: number;
+  const said: string[] = [];
 
   beforeAll(async () => {
     root = mkdtempSync(join(tmpdir(), "idg-heavy-"));
-    writeHeavySite(root);
+    const www = join(root, "www");
+    mkdirSync(www);
+    writeHeavySite(www);
+    writeFileSync(join(root, "summary.md"), "");
     const chromePath = chromiumPath();
-    result = await measurePages({
-      www: root,
-      pages: [{ id: "/", path: "/", build: "default" }],
-      measureOnce: (url) => measureOnce(url, chromePath),
+    code = await main(["--out", join(root, "reports")], {
+      www,
+      targets: () => [{ id: "/", path: "/", build: "default" }],
+      shardTargets: () => [],
       budgetFor: () => BUDGET,
       excludedAuditsFor: () => [],
+      measureOnce: (url) => measureOnce(url, chromePath),
+      calibrated: true,
+      env: { GITHUB_ACTIONS: "true", GITHUB_STEP_SUMMARY: join(root, "summary.md") },
+      log: (line) => said.push(line),
+      error: (line) => said.push(`stderr: ${line}`),
     });
-  }, 300_000);
+  }, 600_000);
 
   afterAll(() => {
     rmSync(root, { recursive: true, force: true });
   });
 
-  it("breaks the budgets, so the job fails: each way is named with the page, the value and the budget", () => {
+  it("ends with 1, so the job fails", () => {
+    expect(code).toBe(1);
+  });
+
+  it("names each broken budget with the page, the value and the budget, in every run where it does not depend on the machine's speed", () => {
     const ways = [
-      /^\/: a request to https:\/\/fonts\.example\/inter\.css is not to a local server \(http:\/\/127\.0\.0\.1:\d+\)$/,
-      /^\/: performance score \d+(\.\d+)? is below the budget of 95$/,
-      /^\/: accessibility score \d+(\.\d+)? is below the budget of 95$/,
-      /^\/: SEO score \d+(\.\d+)? is below the budget of 95$/,
-      /^\/: largest contentful paint \d+(\.\d+)? ms is over the budget of 2500 ms$/,
-      /^\/: total blocking time \d+(\.\d+)? ms is over the budget of 300 ms$/,
-      /^\/: JavaScript \d+ bytes is over the budget of 300000 bytes$/,
-      /^\/: CSS \d+ bytes is over the budget of 60000 bytes$/,
-      /^\/: images \d+ bytes is over the budget of 0 bytes$/,
-      /^\/: 74 requests is over the budget of 60 requests$/,
+      /^stderr: \/: a request to https:\/\/fonts\.example\/inter\.css is not to a local server \(http:\/\/127\.0\.0\.1:\d+\)$/,
+      /^stderr: \/: accessibility score \d+(\.\d+)? is below the budget of 95 in every run$/,
+      /^stderr: \/: SEO score \d+(\.\d+)? is below the budget of 95 in every run$/,
+      /^stderr: \/: JavaScript \d+ bytes is over the budget of 300000 bytes in every run$/,
+      /^stderr: \/: CSS \d+ bytes is over the budget of 60000 bytes in every run$/,
+      /^stderr: \/: images \d+ bytes is over the budget of 0 bytes in every run$/,
+      /^stderr: \/: 74 requests is over the budget of 60 requests in every run$/,
+      /^stderr: \/: performance score \d+(\.\d+)? is below the budget of 95$/,
+      /^stderr: \/: largest contentful paint \d+(\.\d+)? ms is over the budget of 2500 ms$/,
+      /^stderr: \/: total blocking time \d+(\.\d+)? ms is over the budget of 300 ms$/,
     ];
-    expect(result.violations).toHaveLength(ways.length);
+    const broken = said.filter((line) => line.startsWith("stderr: /: "));
+    expect(broken).toHaveLength(ways.length);
     ways.forEach((way, index) => {
-      expect(result.violations[index]).toMatch(way);
+      expect(broken[index]).toMatch(way);
     });
+    expect(
+      said.filter((line) => line.startsWith("::error title=Lighthouse budget::/: ")),
+    ).toHaveLength(ways.length);
+    expect(said.at(-1 - ways.length)).toBe("10 budgets broken.");
+  });
+
+  it("is measured once, as what it broke does not depend on the machine, with a calibration before and after each pass", () => {
+    expect(said.filter((line) => line.startsWith("Pass "))).toEqual(
+      Array.from({ length: RUNS }, (_, index) => `Pass ${String(index + 1)} of 5 over 1 pages`),
+    );
+    expect(said.filter((line) => line.startsWith("Measurement 2"))).toEqual([]);
+    const calibration = said.find((line) => line.startsWith("Measurement 1: "));
+    expect(calibration).toMatch(
+      /^Measurement 1: the calibration page's main-thread work was( \d+){6} ms \(usually about 850, at most 1600\)$/,
+    );
   });
 });
