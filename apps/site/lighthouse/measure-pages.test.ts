@@ -183,6 +183,7 @@ describe("measuring the pages", () => {
       });
       expect(asked.filter((path) => path === "/c/")).toHaveLength(RUNS);
       expect(result.violations.map((violation) => violation.replace(/:\d+/g, ":PORT"))).toEqual([
+        "/c/: a request to http://redirect.example/ is not to a local server (http://127.0.0.1:PORT)",
         "/c/: the page ended at http://redirect.example/, not at http://127.0.0.1:PORT/c/",
       ]);
     },

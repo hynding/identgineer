@@ -201,15 +201,15 @@ export async function measurePages(options: MeasureOptions): Promise<MeasureResu
   let second: { taken: Map<string, Measured>; failed: Map<string, Error> };
   try {
     first = await measureRound(options.pages);
-    const over = options.pages.filter((target) => {
+    const slow = options.pages.filter((target) => {
       const measured = first.taken.get(target.id);
       return (
         measured !== undefined &&
         !first.failed.has(target.id) &&
-        judge(target, measured).violations.length > 0
+        judge(target, measured).confirmable
       );
     });
-    second = await measureRound(over);
+    second = slow.length === 0 ? { taken: new Map(), failed: new Map() } : await measureRound(slow);
   } finally {
     await Promise.all([...serving.values()].map((started) => started.close()));
   }
