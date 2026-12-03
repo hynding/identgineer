@@ -16,22 +16,26 @@ const UX_MODES = REGISTRY.ux.variations.map((variation) => variation.id);
 /**
  * The looks and widths at which the site's navigation just fits the bar, by 2px, and just does not,
  * by 2px, by the font a machine draws it in: a wide one (DejaVu Sans is where the browser has none
- * the site names) and a narrower one (Inter). Measured with both actions in the bar
- * (the widths at which two rows become one, read at every pixel from 1152 to 1920px
- * in every UX mode); the UX modes left out are one row from 1152px. A change to the bar or its
- * actions of more than 2px either way moves one of them.
+ * the site names, as on CI) and a narrower one (Inter). Measured with both actions in the bar: read
+ * at every pixel from 1152 to 1920px in every UX mode, each look named here goes from two rows to
+ * one once, at the width between its two points, and the looks left out are one row from 1152px in
+ * that font. A change to the bar or its actions of more than 2px either way moves one of them.
  */
 const NEAR_MISSES = {
   wide: {
     fits: [
       { ux: "calm", width: 1161 },
       { ux: "playful", width: 1208 },
+      { ux: "guided", width: 1218 },
       { ux: "spacious", width: 1292 },
+      { ux: "focus", width: 1420 },
     ],
     wraps: [
       { ux: "calm", width: 1157 },
       { ux: "playful", width: 1204 },
+      { ux: "guided", width: 1214 },
       { ux: "spacious", width: 1288 },
+      { ux: "focus", width: 1416 },
     ],
   },
   narrow: {

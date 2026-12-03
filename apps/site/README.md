@@ -554,8 +554,10 @@ do not, and behind the menu button below; a link any box cuts fails.
 The bar gives the links the room beside them before it wraps them (`browser/navigation-fit.browser.ts`):
 at the looks and widths at which the seven links fit the bar by 2px they are one row, and where they
 miss it by 2px they wrap without scrolling or leaving a link alone, in the wider font and the
-narrower one (measured with both actions in the bar, so a change to them of more than 2px either way
-fails one), and at every 16px from 1152 to 1920 in every UX mode the
+narrower one: on either side of every width from 1152 to 1920px at which a UX mode goes from two
+rows to one (in DejaVu Sans calm, playful, guided, spacious and focus; in Inter spacious and focus;
+every other mode is one row from 1152px), measured with both actions in the bar, so a change to them
+of more than 2px either way fails one. And at every 16px from 1152 to 1920 in every UX mode the
 navigation neither scrolls nor leaves a link alone on a row. The navigation takes no more rows than it
 did on main before the account's link joined the bar's actions (`browser/navigation-rows.browser.ts`,
 against the rows measured from a build of main in four designs, every UX mode and both fonts, held in
