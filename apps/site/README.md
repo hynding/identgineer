@@ -8,6 +8,7 @@ axes and reads, without JavaScript, as plain HTML.
 pnpm --filter @identgineer/site build         # www/: the pages, assets and _headers.json
 pnpm --filter @identgineer/site dev           # build, then serve www at http://127.0.0.1:4174
 pnpm --filter @identgineer/site test:browser  # the browser suite (needs the build)
+pnpm --filter @identgineer/site lighthouse    # Lighthouse over every page, against the budgets (needs the build)
 ```
 
 `dev` builds once and serves the result with the headers the build wrote. The pages are
@@ -441,6 +442,164 @@ response, and `files` names, by its path in `www`, each account page with the he
 its code until the page takes it out, `Referrer-Policy: no-referrer`). The reset page also says
 `<meta name="referrer" content="no-referrer">` first in its head, so a deployment that drops the
 header still sends no referrer.
+
+## Lighthouse
+
+Every page is measured with Lighthouse, on its mobile profile, and held to budgets: performance,
+accessibility, best practices and SEO at 95 or above, a largest contentful paint, a total blocking
+time and a cumulative layout shift (0.02 or less), and the bytes of script, style, fonts and images
+and the number of requests a page may cost. The CI job `lighthouse` runs it on every push, in five
+shards, and keeps every page's report as a workflow artifact (`lighthouse-reports-<shard>`, the
+JSON and the HTML of the page's typical run, and `measurements.json` with every run).
+
+```sh
+pnpm --filter @identgineer/site build                 # the pages Lighthouse measures
+pnpm --filter @identgineer/site lighthouse            # every page, three runs each: about 40 minutes
+pnpm --filter @identgineer/site lighthouse --shard 2  # the pages of one shard
+pnpm --filter @identgineer/site lighthouse --only /docs/ --only /identity/
+pnpm --filter @identgineer/site lighthouse:check      # every page is in exactly one shard
+pnpm --filter @identgineer/site test:lighthouse       # the heavy page that must fail its budgets
+```
+
+Reports go to `apps/site/lighthouse-reports/` (`--out` changes it). The Chromium is the one in
+`IDG_CHROMIUM_PATH`, a preinstalled one at `/opt/pw-browsers/chromium`, or else the one Playwright
+installed for the browser suite, so nothing is downloaded.
+
+### What is measured
+
+- **Pages.** Every prerendered page: each route of the table, the page of each of the components,
+  the account's pages and the 404 page (asked for at `/no-such-page/`), in the layout a visitor
+  gets. The home page and the identity page, the longest reading page, are also measured in each
+  of the other seven layouts (`/?idg-layout=side-rail`). Every page in every layout would take eight
+  times as long, for pages that differ in their content and not in the shell the layouts arrange,
+  so the other pages are measured in the default layout only. Two pages are also measured in the
+  build a deployment makes (below), named `backend:/` and `backend:/identity/`.
+- **Runs.** Each page is measured three times, each in a Chromium of its own, one run at a time,
+  and judged by the median of each score and measurement over its runs. Lighthouse's own mobile
+  profile is written out in `lighthouse/measure.ts` and pinned with the version (`lighthouse`
+  13.6.0): a 412 by 823 screen, simulated throttling (a 150 ms round trip, 1.6 Mbps, a CPU four
+  times slower), so that a result depends on the page and the machine's speed and not on its
+  network. The report kept for a page is that of the run whose performance score is the median.
+- **Served as deployed.** The pages come from the repository's static server (`scripts/static-server.ts`)
+  with the headers the build wrote to `_headers.json`: the strict policy, `X-Robots-Tag` and the
+  rest. Lighthouse's own scripts run under that policy as they are; nothing is relaxed. The server
+  compresses text as every host does (Brotli, else gzip): without it the home page is 275 KB
+  and Lighthouse's first contentful paint 3.3 s, with it 23 KB and 1.4 s.
+- **Nothing leaves the machine.** Chromium resolves no name but `127.0.0.1`, and the run fails any
+  page that asked for an address outside the local servers, whether or not the request got
+  anywhere (`fonts.example` in the heavy page of `test:lighthouse` does that). Lighthouse sends
+  nothing anywhere; the reports are files.
+- **The robots.txt audit.** Lighthouse fetches `/robots.txt` from inside the page, which the
+  policy's `default-src 'none'` forbids, so the audit cannot run as it is (it reports "CSP
+  violation"). The policy is not relaxed: the run fetches the file from the same server and gives it
+  to Lighthouse's own check (`lighthouse/robots-txt.ts`), which judges the real file. A report in
+  which the audit ran is left as it is.
+- **The build with a backend.** A deployment is built with a backend and a tracking key, where every
+  page asks for consent and every page asks the CMS who is signed in. The run prerenders a copy of
+  the build so, with a CMS of its own on the machine that knows no visitor (`lighthouse/fake-cms.ts`:
+  it answers the refresh with the 401 the CMS gives), and measures the home page and the identity
+  page in it. That the CMS answers with a 401 is logged by the browser as an error, which is why the
+  best practices score of these two pages is 96 and not 100.
+
+### The budgets
+
+`lighthouse/budgets.ts` is the one place of the budgets. The default is the limit of every page; a
+page that needs more is named in `PAGE_BUDGETS` with its reason, and may not be given a lower score.
+
+| Measurement              | Budget | Most any page measured (median of three)                                             |
+| ------------------------ | ------ | ------------------------------------------------------------------------------------ |
+| Performance              | 95     | 97 at the lowest, 100 for nine pages in ten                                          |
+| Accessibility            | 95     | 100                                                                                  |
+| Best practices           | 95     | 96 (the 404 page: the browser logs its 404; the pages with a backend: the CMS's 401) |
+| SEO                      | 95     | 100                                                                                  |
+| Largest contentful paint | 2.5 s  | 1354 ms on nearly every page, 1776 ms at the most                                    |
+| Total blocking time      | 300 ms | 197 ms (the home page in the bento layout: 165)                                      |
+| Cumulative layout shift  | 0.02   | 0                                                                                    |
+| JavaScript               | 290 KB | 276 KB (the brand components' pages: 298 to 331 KB, each its own budget)             |
+| CSS                      | 38 KB  | 36 KB                                                                                |
+| Fonts, images            | 0      | 0                                                                                    |
+| Requests                 | 50     | 47 (the pages with a backend: 51 to 46, budget 55)                                   |
+
+Bytes are transferred bytes, compressed. A page that breaks a budget fails with its name, the
+measurement, its value and the budget, for example `/docs/: total blocking time 310 ms is over the
+budget of 250 ms`. To change a budget, change it in `budgets.ts` with the measurement that justifies
+it; the unit tests refuse a score under 95, a layout shift over 0.02, a limit for a page that is not
+measured and an exclusion of a page it does not belong to.
+
+**Excluded audits** are named per page in `budgets.ts`, each with its reason, and a test fails for
+one that excludes a page it should not; the run fails for one that excludes nothing (the audit
+passes in every run). The score of a page is then worked out without that audit and held to the same 95.
+
+| Audit              | Pages                                  | Why                                                                                                                                                 |
+| ------------------ | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `is-crawlable`     | the six account pages and the 404 page | They ask not to be indexed (`noindex`), which the audit fails by definition. A test checks the list is exactly the pages whose HTML says `noindex`. |
+| `http-status-code` | the 404 page                           | The server answers it with status 404. A test fetches every page and checks the list is exactly those not answered with 200.                        |
+
+### How steady it is
+
+Three complete runs, one after another on an otherwise idle four-core machine (855 runs: 95 pages,
+three runs each, three times), measured by the code of this section. Every one of the 285 page
+medians is within its budgets.
+
+- **Bytes and requests do not vary**: the same on every run of a page, to the byte.
+- **Layout shift** was 0 in every run, accessibility 100 and SEO 100 in every median.
+- **The largest contentful paint** is simulated from the connection and is 1354 ms to within 4 ms in
+  770 of the 855 runs (1204 ms on the pages with a short hero). On some pages in some runs the
+  largest paint is one frame later and takes 1.6 to 1.8 s; one run in a hundred is past 2 s, the
+  slowest 2.8 s. The median of three takes the later paint only when two runs do: that happened
+  for four pages in the 285, to at most 1.78 s.
+- **The total blocking time** is the machine's: 50 ms at the median of the runs, 138 ms at the 95th
+  percentile, 233 ms at the most; a page's median varied by up to 72 ms between the three runs
+  (the home page: 136, 94 and 165 ms). The machine itself varies: Lighthouse's benchmark index ran
+  from 1700 to 3400 in these runs.
+- **The performance score** of a run was never below 95, and 100 for nine medians in ten; a page's
+  median varied by at most 2 points between the three runs (the home page in the bento layout:
+  98, 99, 98).
+
+A single run is not enough, then: one earlier run of `/docs/` scored 88, on a total blocking time of
+461 ms, while another program was running. That is why each page is judged by the median of three,
+runs one at a time, and why the largest contentful paint and total blocking time budgets are wider
+than a typical run (2.5 s and 300 ms): a performance score under 95 comes first. The budgets assume a
+runner about as fast as this machine. A slower one raises the total blocking time in proportion (the
+home page, at 165 ms, scores 98 here and would score about 95 at 250 ms), which is why
+`measurements.json` records the benchmark index of every run: read it first if a page fails
+on a runner and passes on another.
+
+Once in some hundreds of runs (16 of 855) Lighthouse could not record the load (`NO_NAVSTART`):
+that run is made again, and the retry is printed.
+
+### Known findings
+
+Measuring the build a deployment makes found what the build without a backend hides. In it, with
+the consent banner and a CMS that answers at once, the account's pages that wait for the session
+(`/account/sign-in/`, `/account/register/`, `/account/reset/`) have a cumulative layout shift of
+0.08 to 0.18, where the footer is pushed down when the form replaces "Checking whether you are signed
+in", and a largest contentful paint of 3 to 3.5 s, because the consent banner is their largest text
+and is drawn only after the chain of component chunks (the page's, then the banner's) has loaded;
+the pages that send a signed-out visitor to sign in (`/account/`, `/account/properties/`,
+`/dashboard/`) measure the redirect too and score 70. Their performance scores are 70 to 90. They
+fail the 95 and are **not measured in CI**: the account's pages are measured as the build without a
+backend draws them ("This build has no backend"), where they pass. They need a change in the
+account page and the banner (space kept for the form, the banner drawn in the prerendered page),
+which this budget did not make; preloading every chunk, tried, made them slower. The home page and
+the identity page pass in the build with a backend (`backend:/`, `backend:/identity/`).
+
+Lighthouse also reports, without scoring, that `site.css` is not minified (its comments are the
+documentation of the styles: 8 KB, about 1 KB compressed) and that most of it is unused by any one
+page (15 KB), that the stylesheets and `bootstrap.js` block the first paint (they are what stops
+the page flashing before it is styled), and that the server's `Cache-Control: no-store` keeps pages
+out of the back/forward cache (the static server never caches, so that a test reads the build it
+was given; a host does cache).
+
+### Why five shards
+
+The runs of a page are one after another on one worker, so they do not disturb each other: a page
+takes about 25 seconds, and the 95 pages about 40 minutes. They are dealt to five shards of 19
+(`lighthouse/targets.ts`; the CI job's matrix is checked against the list), each about 8 minutes
+with the install and the build, under the job's limit of 20. `lighthouse:check`, and a unit test,
+check that every page is in exactly one shard. A run that Lighthouse could not make, because the
+browser did not record the load (`NO_NAVSTART`, once in some hundreds of runs), is made again and
+says so; any other failure, a score under a budget included, fails the page at once.
 
 ## Tests
 
