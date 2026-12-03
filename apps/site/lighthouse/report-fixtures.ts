@@ -8,6 +8,7 @@ interface ReportOptions {
   readonly requests?: readonly string[];
   readonly bytes?: Readonly<Record<string, number>>;
   readonly requestCount?: number;
+  readonly benchmarkIndex?: number;
 }
 
 /** The audits of each category in a report of a page that passes everything, with their weights. */
@@ -89,5 +90,10 @@ export function makeReport(options: ReportOptions = {}): LighthouseReport {
       ];
     }),
   );
-  return { finalDisplayedUrl: url, categories, audits, environment: { benchmarkIndex: 2000 } };
+  return {
+    finalDisplayedUrl: url,
+    categories,
+    audits,
+    environment: { benchmarkIndex: options.benchmarkIndex ?? 2000 },
+  };
 }

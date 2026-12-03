@@ -1,7 +1,7 @@
 import { CATEGORIES, scoreWithout, type CategoryId, type RunSummary } from "./summary.ts";
 
 /** How many times each page is measured: the median of an odd number of runs is one of them. */
-export const RUNS = 3;
+export const RUNS = 5;
 
 /** What one page may not exceed (or, for the scores, fall under). */
 export interface Budget {
@@ -25,6 +25,8 @@ export type Medians = Pick<RunSummary, "scores" | "metrics" | "bytes" | "request
 export interface PageOutcome {
   readonly page: string;
   readonly medians: Medians;
+  /** The runs it was judged by, in the order they were taken. */
+  readonly runs: readonly RunSummary[];
   readonly violations: readonly string[];
 }
 
@@ -193,5 +195,5 @@ export function checkPage({
     problems.push(`the exclusion of "${audit}" is unused, as the audit passes in every run`);
   }
   problems.push(...limitsOf(medians, budget).filter(breaksLimit).map(describeLimit));
-  return { page, medians, violations: problems.map((problem) => `${page}: ${problem}`) };
+  return { page, medians, runs, violations: problems.map((problem) => `${page}: ${problem}`) };
 }

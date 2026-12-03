@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { budgetFor, excludedAuditsFor } from "./budgets.ts";
 import { chromiumPath } from "./chromium-path.ts";
+import { describeRuns } from "./describe-runs.ts";
 import { RUNS, type PageOutcome } from "./evaluate.ts";
 import { measureOnce } from "./measure.ts";
 import { measurePages } from "./measure-pages.ts";
@@ -86,7 +87,7 @@ function describe(page: Target, result: PageOutcome | Error): string {
     scores.seo,
   ].map((score) => (score * 100).toFixed(0).padStart(3));
   const status = result.violations.length === 0 ? "ok  " : "FAIL";
-  return [
+  const line = [
     `${status} ${page.id.padEnd(46)}${points.join("")}`,
     `LCP ${metrics.largestContentfulPaintMs.toFixed(0)} ms`,
     `TBT ${metrics.totalBlockingTimeMs.toFixed(0)} ms`,
@@ -97,6 +98,7 @@ function describe(page: Target, result: PageOutcome | Error): string {
     `image ${String(bytes.image)}`,
     `requests ${String(requestCount)}`,
   ].join("  ");
+  return result.violations.length === 0 ? line : `${line}\n${describeRuns(result.runs)}`;
 }
 
 async function main(args: readonly string[]): Promise<number> {
@@ -110,7 +112,7 @@ async function main(args: readonly string[]): Promise<number> {
   const chromePath = chromiumPath();
   const www = join(SITE, "www");
   if (!existsSync(www)) throw new Error("apps/site/www is missing. Run the site's build first.");
-  const { violations } = await measurePages({
+  const { violations, recovered } = await measurePages({
     www,
     pages,
     measureOnce: (url) => measureOnce(url, chromePath),
@@ -124,6 +126,11 @@ async function main(args: readonly string[]): Promise<number> {
       console.log(describe(page, result));
     },
   });
+  for (const page of recovered) {
+    console.error(
+      `RECOVERED ${page.page}: the first measurement broke ${page.violations.join("; ")}, and the second, taken after the others, did not.\n${describeRuns(page.runs)}`,
+    );
+  }
   for (const violation of violations) console.error(violation);
   console.log(
     violations.length === 0

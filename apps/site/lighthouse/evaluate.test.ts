@@ -32,6 +32,16 @@ function check(runs: readonly RunSummary[], excludedAudits: readonly string[] = 
   });
 }
 
+/** `count` runs of a page that is as it should be. */
+function padding(count: number) {
+  return Array.from({ length: count }, () => run());
+}
+
+/** The runs of a page that is as it should be. */
+function five() {
+  return Array.from({ length: RUNS }, () => run());
+}
+
 function blockedRun(score: number) {
   return run({ audits: { "total-blocking-time": { score } } });
 }
@@ -52,11 +62,13 @@ describe("the median", () => {
 });
 
 describe("a page within every budget", () => {
-  it("has no violations, and the median of each measurement over its three runs", () => {
+  it("has no violations, and the median of each measurement over its five runs", () => {
     const runs = [
       run({ audits: { "total-blocking-time": { numericValue: 100 } }, bytes: { script: 30_000 } }),
       run({ audits: { "total-blocking-time": { numericValue: 180 } }, bytes: { script: 50_000 } }),
       run({ audits: { "total-blocking-time": { numericValue: 120 } }, bytes: { script: 40_000 } }),
+      run({ audits: { "total-blocking-time": { numericValue: 90 } }, bytes: { script: 20_000 } }),
+      run({ audits: { "total-blocking-time": { numericValue: 400 } }, bytes: { script: 60_000 } }),
     ];
     const outcome = check(runs);
     expect(outcome.violations).toEqual([]);
@@ -65,8 +77,14 @@ describe("a page within every budget", () => {
     expect(outcome.medians.requestCount).toBe(6);
   });
 
-  it("is judged by the median, not the mean: one run far off changes nothing (a mean of 0.9 would fail it)", () => {
-    const outcome = check([blockedRun(0), blockedRun(1), blockedRun(1)]);
+  it("is judged by the median, not the mean: two runs far off change nothing (a mean of 0.6 would fail it)", () => {
+    const outcome = check([
+      blockedRun(0),
+      blockedRun(1),
+      blockedRun(0),
+      blockedRun(1),
+      blockedRun(1),
+    ]);
     expect(outcome.violations).toEqual([]);
     expect(outcome.medians.scores.performance).toBe(1);
   });
@@ -74,7 +92,7 @@ describe("a page within every budget", () => {
 
 describe("a page over a budget", () => {
   it("is refused naming the page, the measurement, its value and the budget", () => {
-    const runs = Array.from({ length: 3 }, () =>
+    const runs = Array.from({ length: RUNS }, () =>
       run({
         audits: {
           "largest-contentful-paint": { numericValue: 2500 },
@@ -101,6 +119,8 @@ describe("a page over a budget", () => {
     const runs = [
       run({ audits: { "image-alt": { score: 0 } } }),
       run({ audits: { "image-alt": { score: 0 } } }),
+      run({ audits: { "image-alt": { score: 0 } } }),
+      run(),
       run(),
     ];
     expect(check(runs).violations).toEqual([
@@ -110,7 +130,7 @@ describe("a page over a budget", () => {
 
   it("is refused for each category, in the order performance, accessibility, best practices, SEO", () => {
     const failing = (id: string) => ({ [id]: { score: 0 } });
-    const runs = Array.from({ length: 3 }, () =>
+    const runs = Array.from({ length: RUNS }, () =>
       run({
         audits: {
           ...failing("speed-index"),
@@ -129,7 +149,9 @@ describe("a page over a budget", () => {
   });
 
   it("is judged at the budget exactly: a score of 95 passes, one hair under fails", () => {
-    const at = Array.from({ length: 3 }, () => run({ audits: { "speed-index": { score: 0.5 } } }));
+    const at = Array.from({ length: RUNS }, () =>
+      run({ audits: { "speed-index": { score: 0.5 } } }),
+    );
     const withScore = (score: number) =>
       at.map((summary) => ({ ...summary, scores: { ...summary.scores, performance: score } }));
     expect(check(withScore(0.95)).violations).toEqual([]);
@@ -140,9 +162,9 @@ describe("a page over a budget", () => {
 });
 
 describe("a page that was measured wrongly", () => {
-  it("is refused when fewer than three runs were taken", () => {
-    expect(RUNS).toBe(3);
-    expect(check([run(), run()]).violations).toEqual(["/page/: 2 runs were measured, not 3"]);
+  it("is refused when fewer than five runs were taken", () => {
+    expect(RUNS).toBe(5);
+    expect(check([run(), run()]).violations).toEqual(["/page/: 2 runs were measured, not 5"]);
   });
 
   it("is refused for a request to anywhere but the local server, naming each address once", () => {
@@ -152,7 +174,7 @@ describe("a page that was measured wrongly", () => {
       `${ORIGIN}.evil.example/x.js`,
       "http://127.0.0.1:4001/other.js",
     ];
-    const runs = [run({ requests }), run({ requests }), run()];
+    const runs = [run({ requests }), run({ requests }), ...padding(RUNS - 2)];
     expect(check(runs).violations).toEqual([
       "/page/: a request to https://fonts.example/inter.woff2 is not to a local server (http://127.0.0.1:4000)",
       "/page/: a request to http://127.0.0.1:4000.evil.example/x.js is not to a local server (http://127.0.0.1:4000)",
@@ -170,7 +192,7 @@ describe("a page that was measured wrongly", () => {
       page: "/page/",
       expectedUrl: `${ORIGIN}/page/`,
       origins: [ORIGIN, "http://127.0.0.1:4001"],
-      runs: [run({ requests }), run({ requests }), run({ requests })],
+      runs: Array.from({ length: RUNS }, () => run({ requests })),
       budget: BUDGET,
       excludedAudits: [],
     });
@@ -180,7 +202,7 @@ describe("a page that was measured wrongly", () => {
   });
 
   it("is refused when it ended at another address than the one asked for", () => {
-    const runs = [run(), run({ url: `${ORIGIN}/elsewhere/` }), run()];
+    const runs = [run({ url: `${ORIGIN}/elsewhere/` }), ...padding(RUNS - 1)];
     expect(check(runs).violations).toEqual([
       "/page/: the page ended at http://127.0.0.1:4000/elsewhere/, not at http://127.0.0.1:4000/page/",
     ]);
@@ -189,7 +211,7 @@ describe("a page that was measured wrongly", () => {
 
 describe("an excluded audit", () => {
   const failingRuns = () =>
-    Array.from({ length: 3 }, () => run({ audits: { "is-crawlable": { score: 0 } } }));
+    Array.from({ length: RUNS }, () => run({ audits: { "is-crawlable": { score: 0 } } }));
 
   it("fails a page that does not exclude it, and not one that does, without lowering the floor", () => {
     expect(check(failingRuns()).violations).toEqual([
@@ -201,24 +223,24 @@ describe("an excluded audit", () => {
   });
 
   it("is refused as unused when the audit passes in every run", () => {
-    expect(check([run(), run(), run()], ["is-crawlable"]).violations).toEqual([
+    expect(check(five(), ["is-crawlable"]).violations).toEqual([
       '/page/: the exclusion of "is-crawlable" is unused, as the audit passes in every run',
     ]);
   });
 
   it("is refused as unused when the report has no such audit", () => {
-    expect(check([run(), run(), run()], ["no-such-audit"]).violations).toEqual([
+    expect(check(five(), ["no-such-audit"]).violations).toEqual([
       '/page/: the exclusion of "no-such-audit" is unused, as the audit passes in every run',
     ]);
   });
 
   it("is used when the audit fails in only one run", () => {
-    const runs = [run({ audits: { "is-crawlable": { score: 0 } } }), run(), run()];
+    const runs = [run({ audits: { "is-crawlable": { score: 0 } } }), ...padding(RUNS - 1)];
     expect(check(runs, ["is-crawlable"]).violations).toEqual([]);
   });
 
   it("takes only that audit out of the score: another failing audit still counts", () => {
-    const runs = Array.from({ length: 3 }, () =>
+    const runs = Array.from({ length: RUNS }, () =>
       run({ audits: { "is-crawlable": { score: 0 }, "meta-description": { score: 0 } } }),
     );
     expect(check(runs, ["is-crawlable"]).violations).toEqual([
