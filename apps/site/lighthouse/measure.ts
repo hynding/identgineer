@@ -35,8 +35,8 @@ const SETTINGS = {
 
 /**
  * Chromium's flags. Nothing but the local server may be reached: every name but 127.0.0.1 fails to
- * resolve, so a request that would leave the machine fails instead (and is reported, as every
- * request is checked too).
+ * resolve and no proxy is used, so a request that would leave the machine fails instead (and is
+ * reported, as every request is checked too).
  */
 const CHROME_FLAGS = [
   "--headless=new",
@@ -44,6 +44,9 @@ const CHROME_FLAGS = [
   "--disable-gpu",
   "--disable-dev-shm-usage",
   "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1",
+  // A proxy in the environment (a runner's) resolves names on its side, where the rule above does
+  // not reach, and would carry the browser's own connections and a page's out of the machine.
+  "--no-proxy-server",
 ];
 
 /** A run takes seconds; one that takes this long is stuck, and fails instead of hanging the job. */
