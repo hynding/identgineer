@@ -267,8 +267,7 @@ export async function measurePages(options: MeasureOptions): Promise<MeasureResu
       }
       pending = pending.filter((target) => {
         const last = history.get(target.id)?.at(-1);
-        if (failures.has(target.id) || last === undefined || !last.outcome.confirmable)
-          return false;
+        if (failures.has(target.id) || last?.outcome.confirmable !== true) return false;
         return measurement === 1 || disturbed(last.calibrations);
       });
     }

@@ -12,6 +12,7 @@ export function describeRuns(runs: readonly RunSummary[]): string {
     `  runs: TBT ${list((run) => run.metrics.totalBlockingTimeMs)} ms`,
     `LCP ${list((run) => run.metrics.largestContentfulPaintMs)} ms`,
     `performance ${list((run) => run.scores.performance * 100)}`,
+    `main-thread work ${list((run) => run.mainThreadMs)} ms`,
     `benchmark index ${list((run) => run.benchmarkIndex)}`,
   ].join("; ");
 }

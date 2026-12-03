@@ -100,7 +100,8 @@ function audit(report: LighthouseReport, id: string): ReportAudit {
 
 /** How a value that is not a number is shown in an error: a string in quotes, as it was. */
 function shown(value: unknown): string {
-  return typeof value === "number" ? String(value) : String(JSON.stringify(value));
+  if (typeof value === "number" || value === undefined) return String(value);
+  return JSON.stringify(value);
 }
 
 function numericValue(report: LighthouseReport, id: string): number {
