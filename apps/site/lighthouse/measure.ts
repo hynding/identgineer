@@ -1,7 +1,7 @@
 import { request } from "node:http";
 import { launch } from "chrome-launcher";
 import lighthouse from "lighthouse";
-import { withRobotsTxt, type RobotsTxtResponse } from "./robots-txt.ts";
+import { crawlableWith, withRobotsTxt, type RobotsTxtResponse } from "./robots-txt.ts";
 import { retryTransient } from "./transient.ts";
 import { CATEGORIES, summarise, type LighthouseReport, type RunSummary } from "./summary.ts";
 
@@ -105,7 +105,11 @@ async function attemptOnce(url: string, chromePath: string): Promise<RunReport> 
     if (json === undefined || html === undefined)
       throw new Error(`Lighthouse wrote no report for ${url}`);
     const robots = await fetchRobotsTxt(new URL(url).origin);
-    const report = withRobotsTxt(result.lhr as unknown as LighthouseReport, robots);
+    const crawlable = await crawlableWith(
+      result.artifacts as unknown as Readonly<Record<string, unknown>>,
+      robots,
+    );
+    const report = withRobotsTxt(result.lhr as unknown as LighthouseReport, robots, crawlable);
     return { summary: summarise(report), json, html };
   } finally {
     chrome.kill();
