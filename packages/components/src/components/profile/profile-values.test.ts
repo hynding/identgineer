@@ -51,6 +51,20 @@ describe("formatTime", () => {
     expect(formatTime("2026-01-02T03:04:05.000Z", "en-GB")).toMatch(/2026/);
   });
 
+  it.each(["0024-02-29T00:00Z", "0001-01-01T00:00:00Z", "0099-12-31T23:59Z"])(
+    "draws %s, a date in the first century",
+    (value) => {
+      expect(formatTime(value, "en-GB")).toBeTypeOf("string");
+    },
+  );
+
+  it.each(["0023-02-29T00:00Z", "0099-02-30T00:00Z"])(
+    "draws nothing for %s, a first-century date that does not exist",
+    (value) => {
+      expect(formatTime(value, "en-GB")).toBeUndefined();
+    },
+  );
+
   it("draws a leap day, and a time whose offset moves it to another day in UTC", () => {
     expect(formatTime("2024-02-29T10:00Z", "en-GB")).toMatch(/2024/);
     expect(formatTime("2026-01-01T00:30:00+02:00", "en-GB")).toMatch(/2025|2026/);
