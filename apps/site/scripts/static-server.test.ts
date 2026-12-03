@@ -170,6 +170,13 @@ describe("the static server", () => {
       expect(gunzipSync(answer.body).toString()).toBe(css);
     });
 
+    it("does not send an encoding the visitor refuses with a weight of zero", async () => {
+      const answer = await askEncoded(port, "/page.css", "br;q=0, gzip;q=0.5");
+      expect(answer.encoding).toBe("gzip");
+      expect(gunzipSync(answer.body).toString()).toBe(css);
+      expect((await askEncoded(port, "/page.css", "br;q=0, gzip;q=0")).encoding).toBeUndefined();
+    });
+
     it("sends it as it is to a visitor that accepts no encoding, still naming the header", async () => {
       const answer = await askEncoded(port, "/page.css");
       expect(answer.encoding).toBeUndefined();

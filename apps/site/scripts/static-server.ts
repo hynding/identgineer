@@ -24,8 +24,9 @@ function isText(path: string): boolean {
 
 /** Brotli when the visitor accepts it, as a host prefers it, then gzip, else none. */
 function encodingFor(request: IncomingMessage): "br" | "gzip" | undefined {
-  const accepted = String(request.headers["accept-encoding"] ?? "")
+  const accepted = (request.headers["accept-encoding"] ?? "")
     .split(",")
+    .filter((item) => !/;\s*q=0(\.0*)?\s*$/i.test(item))
     .map((item) => item.split(";")[0]?.trim());
   return (["br", "gzip"] as const).find((encoding) => accepted.includes(encoding));
 }
