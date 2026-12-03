@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -19,15 +20,13 @@ const BUDGET: Budget = {
   requestCount: 60,
 };
 
-/** Text that does not compress, the same on every run: a sequence of a fixed generator. */
+/** Text that does not compress, the same on every run: base64 of the hashes of a counter. */
 function incompressible(length: number): string {
-  let state = 12345;
   let text = "";
-  for (let index = 0; index < length; index += 1) {
-    state = (state * 1103515245 + 12345) % 2147483648;
-    text += String.fromCharCode(97 + ((state >> 16) % 26));
+  for (let counter = 0; text.length < length; counter += 1) {
+    text += createHash("sha256").update(String(counter)).digest("base64");
   }
-  return text;
+  return text.slice(0, length).replace(/[+/=]/g, "x");
 }
 
 const IMAGES = 70;
@@ -43,7 +42,7 @@ function writeHeavySite(root: string): void {
   writeFileSync(join(root, "robots.txt"), "User-agent: *\nAllow: /\n");
   writeFileSync(
     join(root, "heavy.js"),
-    `var payload = "${incompressible(1_200_000)}";\nvar until = Date.now() + 1500; while (Date.now() < until) { payload.length; }\n`,
+    `var payload = "${incompressible(1_200_000)}";\naddEventListener("load", function () { var until = Date.now() + 1500; while (Date.now() < until) { payload.length; } });\n`,
   );
   writeFileSync(join(root, "heavy.css"), `/* ${incompressible(200_000)} */\nbody{margin:0}\n`);
   mkdirSync(join(root, "images"));
@@ -84,7 +83,21 @@ describe("a page that is heavy on purpose", () => {
   });
 
   it("breaks the budgets, so the job fails: each way is named with the page, the value and the budget", () => {
-    console.log(result.violations.join("\n"));
-    expect(result.violations).toEqual([]);
+    const ways = [
+      /^\/: a request to https:\/\/fonts\.example\/inter\.css is not to a local server \(http:\/\/127\.0\.0\.1:\d+\)$/,
+      /^\/: performance score \d+(\.\d+)? is below the budget of 95$/,
+      /^\/: accessibility score \d+(\.\d+)? is below the budget of 95$/,
+      /^\/: SEO score \d+(\.\d+)? is below the budget of 95$/,
+      /^\/: largest contentful paint \d+(\.\d+)? ms is over the budget of 2500 ms$/,
+      /^\/: total blocking time \d+(\.\d+)? ms is over the budget of 300 ms$/,
+      /^\/: JavaScript \d+ bytes is over the budget of 300000 bytes$/,
+      /^\/: CSS \d+ bytes is over the budget of 60000 bytes$/,
+      /^\/: images \d+ bytes is over the budget of 0 bytes$/,
+      /^\/: 74 requests is over the budget of 60 requests$/,
+    ];
+    expect(result.violations).toHaveLength(ways.length);
+    ways.forEach((way, index) => {
+      expect(result.violations[index]).toMatch(way);
+    });
   });
 });
