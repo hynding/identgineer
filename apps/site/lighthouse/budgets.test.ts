@@ -18,7 +18,7 @@ const WWW = fileURLToPath(new URL("../www", import.meta.url));
 const IDS = targets().map((target) => target.id);
 
 function fileOf(id: string): string {
-  const path = id.replace(/^backend:/, "");
+  const path = id.replace(/^no-backend:/, "");
   return path === NOT_FOUND_REQUEST ? "404.html" : pageFile(path.split("?")[0] as `/${string}`);
 }
 
@@ -66,7 +66,6 @@ describe("the budgets", () => {
       ...DEFAULT_BUDGET,
       javascriptBytes: 345_000,
     });
-    expect(budgetFor("backend:/").requestCount).toBe(55);
     expect(budgetFor("/")).toEqual(DEFAULT_BUDGET);
     expect(budgetFor("/components/idg-button/")).toEqual(DEFAULT_BUDGET);
   });
@@ -100,6 +99,12 @@ describe("the exclusions", () => {
   it("are looked up by page: a page is given the audits that name it and no other", () => {
     expect(excludedAuditsFor("/account/")).toEqual(["is-crawlable"]);
     expect(excludedAuditsFor(NOT_FOUND_REQUEST)).toEqual(["is-crawlable", "http-status-code"]);
+    expect(excludedAuditsFor("no-backend:/no-such-page/")).toEqual([
+      "is-crawlable",
+      "http-status-code",
+    ]);
+    expect(excludedAuditsFor("no-backend:/account/sign-in/")).toEqual(["is-crawlable"]);
+    expect(excludedAuditsFor("no-backend:/")).toEqual([]);
     expect(excludedAuditsFor("/")).toEqual([]);
   });
 

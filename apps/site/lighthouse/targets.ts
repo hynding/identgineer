@@ -14,16 +14,22 @@ export const NOT_FOUND_REQUEST = "/no-such-page/";
 export const LAYOUT_PAGES = ["/", "/identity/"] as const;
 
 /**
- * The pages also measured in the build a deployment makes, with a backend the site tracks itself
- * under, where every page asks for consent and the account's pages ask the CMS who is signed in:
- * the home page and a reading page, which show what the banner and the session check cost a page,
- * and the account's six pages.
+ * The pages also measured in the build without a backend, which a deployment does not make but a
+ * developer's `pnpm build` does: the home page, a reading page, a component's page, the sign-in
+ * page (which says there is no backend) and the 404 page. Every other page is the same in both
+ * builds but for the consent banner and the account's forms, which only the build with a backend
+ * draws.
  */
-export const BACKEND_PAGES: readonly string[] = [
+export const NO_BACKEND_PAGES: readonly string[] = [
   "/",
   "/identity/",
-  ...accountRoutes().map((route) => route.path),
+  "/components/idg-button/",
+  "/account/sign-in/",
+  NOT_FOUND_REQUEST,
 ];
+
+/** What the name of a page measured in the build without a backend starts with. */
+export const NO_BACKEND = "no-backend:";
 
 /**
  * The address a page of the build with a backend is asked for. A page for a signed-in visitor sends
@@ -42,20 +48,20 @@ function backendAddress(page: string): string {
 export interface Target {
   /**
    * What the page is called in the budgets and in what is reported: the address, with its query,
-   * and `backend:` before it for the build with a backend, where it is the page's own address even
-   * when the page is measured at the one it sends a signed-out visitor to.
+   * which is the page's own address even when it is measured at the one it sends a signed-out
+   * visitor to, and `no-backend:` before it for the build without a backend.
    */
   readonly id: string;
   /** The path and query the page is requested at. */
   readonly path: string;
-  /** The build the page is served from: the one `pnpm build` makes, or the one with a backend. */
+  /** The build the page is served from: the one with a backend a deployment makes, or the one without. */
   readonly build: "default" | "backend";
 }
 
 /**
- * Every prerendered page in the layout a visitor gets, then the pages of `LAYOUT_PAGES` in each
- * of the other layouts, which the address asks for, then the pages of `BACKEND_PAGES` in the build
- * with a backend.
+ * Every prerendered page in the build a deployment makes, with a backend and a key the site tracks
+ * itself under, in the layout a visitor gets, then the pages of `LAYOUT_PAGES` in each of the other
+ * layouts, which the address asks for, then the pages of `NO_BACKEND_PAGES` in the build without.
  */
 export function targets(): readonly Target[] {
   const pages = prerenderedPages(generatedRoutes()).map((page) => page.path ?? NOT_FOUND_REQUEST);
@@ -67,11 +73,11 @@ export function targets(): readonly Target[] {
     ...LAYOUT_PAGES.flatMap((page) => otherLayouts.map((layout) => `${page}?idg-layout=${layout}`)),
   ];
   return [
-    ...asked.map((path): Target => ({ id: path, path, build: "default" })),
-    ...BACKEND_PAGES.map((page): Target => ({
-      id: `backend:${page}`,
-      path: backendAddress(page),
-      build: "backend",
+    ...asked.map((page): Target => ({ id: page, path: backendAddress(page), build: "backend" })),
+    ...NO_BACKEND_PAGES.map((page): Target => ({
+      id: `${NO_BACKEND}${page}`,
+      path: page,
+      build: "default",
     })),
   ];
 }

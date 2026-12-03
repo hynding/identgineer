@@ -1,6 +1,6 @@
 import { accountRoutes } from "../src/routes.ts";
 import type { Budget } from "./evaluate.ts";
-import { NOT_FOUND_REQUEST } from "./targets.ts";
+import { NOT_FOUND_REQUEST, NO_BACKEND } from "./targets.ts";
 
 /**
  * What a page may not exceed, measured as the median of three runs on Lighthouse's mobile profile
@@ -59,16 +59,6 @@ export const PAGE_BUDGETS: Readonly<Record<string, PageBudget>> = {
     reason: `${BRAND_CHUNKS}the swatches are 298 KB.`,
     limits: { javascriptBytes: 313_000 },
   },
-  "backend:/": {
-    reason:
-      "The build with a backend asks the CMS who is signed in (a request and its preflight, twice) and draws the consent banner, whose code is loaded.",
-    limits: { requestCount: 55 },
-  },
-  "backend:/identity/": {
-    reason:
-      "The build with a backend asks the CMS who is signed in (a request and its preflight, twice) and draws the consent banner, whose code is loaded.",
-    limits: { requestCount: 55 },
-  },
 };
 
 /** An audit left out of the score of the pages it names, and why. */
@@ -78,10 +68,14 @@ export interface Exclusion {
   readonly reason: string;
 }
 
+/** The 404 page, in both builds. */
+const NOT_FOUND_PAGES = [NOT_FOUND_REQUEST, `${NO_BACKEND}${NOT_FOUND_REQUEST}`];
+
 /** The pages that ask not to be indexed: the account's, which are one visitor's, and the 404 page. */
 const NOINDEX_PAGES = [
-  ...accountRoutes().flatMap((route) => [route.path as string, `backend:${route.path}`]),
-  NOT_FOUND_REQUEST,
+  ...accountRoutes().map((route) => route.path as string),
+  `${NO_BACKEND}/account/sign-in/`,
+  ...NOT_FOUND_PAGES,
 ];
 
 export const EXCLUSIONS: readonly Exclusion[] = [
@@ -93,7 +87,7 @@ export const EXCLUSIONS: readonly Exclusion[] = [
   },
   {
     audit: "http-status-code",
-    pages: [NOT_FOUND_REQUEST],
+    pages: NOT_FOUND_PAGES,
     reason:
       "The server answers an address the site does not have with the 404 page and status 404, as the audit says a page should not be answered.",
   },

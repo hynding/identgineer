@@ -6,9 +6,10 @@ import { generatedRoutes } from "../src/reference/generated-routes.ts";
 import { signInHref } from "../src/account/next-path.ts";
 import { ROUTES, accountRoutes, pageFile } from "../src/routes.ts";
 import {
-  BACKEND_PAGES,
   LAYOUT_PAGES,
   NOT_FOUND_REQUEST,
+  NO_BACKEND,
+  NO_BACKEND_PAGES,
   SHARDS,
   shardProblems,
   shardTargets,
@@ -23,40 +24,45 @@ const OTHER_LAYOUTS = LAYOUTS.filter((layout) => layout !== REGISTRY.layout.defa
 
 describe("the pages measured", () => {
   const all = targets();
+  const deployed = all.filter((target) => target.build === "backend");
   const plain = all.filter((target) => target.build === "default");
 
-  it("are every live route, every component's page and the 404 page, each in the default layout", () => {
+  it("are every live route, every component's page and the 404 page in the build a deployment makes, with a backend, each in the default layout", () => {
     const routes = ROUTES.filter((route) => route.status === "live").map((route) => route.path);
     const components = generatedRoutes().map((route) => route.path);
     expect(
-      plain.filter((target) => !target.path.includes("?")).map((target) => target.path),
+      deployed.filter((target) => !target.id.includes("?")).map((target) => target.id),
     ).toEqual([...routes, ...components, NOT_FOUND_REQUEST]);
   });
 
-  it("include the home page and one reading page in each of the other seven layouts", () => {
+  it("include the home page and one reading page in each of the other seven layouts, in that build", () => {
     expect(LAYOUT_PAGES).toEqual(["/", "/identity/"]);
     expect(OTHER_LAYOUTS).toHaveLength(7);
     expect(
-      plain.filter((target) => target.path.includes("?")).map((target) => target.path),
+      deployed.filter((target) => target.id.includes("?")).map((target) => target.path),
     ).toEqual(
       LAYOUT_PAGES.flatMap((page) => OTHER_LAYOUTS.map((layout) => `${page}?idg-layout=${layout}`)),
     );
   });
 
-  it("include the home page, a reading page and the account's six pages in the build with a backend, named as such", () => {
-    expect(BACKEND_PAGES).toEqual([
+  it("include a fixed few in the build without a backend, named as such: the home page, a reading page, a component's page, the sign-in page and the 404 page", () => {
+    expect(NO_BACKEND).toBe("no-backend:");
+    expect(NO_BACKEND_PAGES).toEqual([
       "/",
       "/identity/",
-      ...accountRoutes().map((route) => route.path),
+      "/components/idg-button/",
+      "/account/sign-in/",
+      NOT_FOUND_REQUEST,
     ]);
-    expect(accountRoutes()).toHaveLength(6);
-    expect(all.filter((target) => target.build === "backend").map((target) => target.id)).toEqual(
-      BACKEND_PAGES.map((page) => `backend:${page}`),
+    expect(plain.map((target) => [target.id, target.path])).toEqual(
+      NO_BACKEND_PAGES.map((page) => [`no-backend:${page}`, page]),
     );
+    expect(all).toHaveLength(deployed.length + 5);
   });
 
   it("measure a page of the account that is for a signed-in visitor at the page a signed-out visitor is sent to, as a redirect cannot be scored: the first page's whole load comes before the first paint of the second", () => {
-    const measured = (page: string) => all.find((target) => target.id === `backend:${page}`)?.path;
+    const measured = (page: string) => all.find((target) => target.id === page)?.path;
+    expect(accountRoutes()).toHaveLength(6);
     for (const route of accountRoutes()) {
       expect(measured(route.path), route.path).toBe(
         route.access === "signed-in" ? signInHref(route.path) : route.path,
@@ -66,11 +72,16 @@ describe("the pages measured", () => {
     expect(measured("/")).toBe("/");
   });
 
-  it("are each named by the address they are asked for, and none twice, nor a file name twice", () => {
+  it("are each named by the address they are asked for, but for those, and none twice, nor a file name twice", () => {
+    const signedIn = new Set<string>(
+      accountRoutes()
+        .filter((route) => route.access === "signed-in")
+        .map((route) => route.path),
+    );
     expect(new Set(all.map((target) => target.id)).size).toBe(all.length);
     expect(
-      all
-        .filter((target) => target.build === "default")
+      deployed
+        .filter((target) => !signedIn.has(target.id))
         .every((target) => target.id === target.path),
     ).toBe(true);
     expect(new Set(all.map((target) => slugOf(target))).size).toBe(all.length);
