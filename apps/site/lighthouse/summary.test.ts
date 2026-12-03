@@ -80,6 +80,93 @@ describe("the summary of a Lighthouse report", () => {
     ).toThrow('The audit "total-blocking-time" has no value');
   });
 
+  it.each([
+    ["largest-contentful-paint", Number.NaN, "NaN"],
+    ["total-blocking-time", Number.POSITIVE_INFINITY, "Infinity"],
+    ["cumulative-layout-shift", Number.NEGATIVE_INFINITY, "-Infinity"],
+  ])("refuses a report whose %s is not a finite number (%d)", (id, value, shown) => {
+    expect(() => summarise(makeReport({ audits: { [id]: { numericValue: value } } }))).toThrow(
+      `The audit "${id}" has no finite value: ${shown}`,
+    );
+  });
+
+  it.each([
+    [
+      "script",
+      "transferSize",
+      undefined,
+      'The "script" item of "resource-summary" has no finite transferSize: undefined',
+    ],
+    [
+      "stylesheet",
+      "transferSize",
+      "12",
+      'The "stylesheet" item of "resource-summary" has no finite transferSize: "12"',
+    ],
+    [
+      "font",
+      "transferSize",
+      Number.NaN,
+      'The "font" item of "resource-summary" has no finite transferSize: NaN',
+    ],
+    [
+      "image",
+      "transferSize",
+      null,
+      'The "image" item of "resource-summary" has no finite transferSize: null',
+    ],
+    [
+      "total",
+      "requestCount",
+      undefined,
+      'The "total" item of "resource-summary" has no finite requestCount: undefined',
+    ],
+  ])(
+    "refuses a report whose %s %s is %j, which is no count of bytes or requests",
+    (kind, field, value, message) => {
+      const report = makeReport();
+      const summary = report.audits["resource-summary"];
+      const items = (summary?.details?.items ?? []).map((item) =>
+        item.resourceType === kind ? { ...item, [field]: value } : item,
+      );
+      expect(() =>
+        summarise({
+          ...report,
+          audits: {
+            ...report.audits,
+            "resource-summary": { ...summary, details: { items } },
+          } as never,
+        }),
+      ).toThrow(message);
+    },
+  );
+
+  it.each([
+    [Number.NaN, "NaN"],
+    [1.5, "1.5"],
+    [-0.1, "-0.1"],
+  ])("refuses a category whose score is not between 0 and 1 (%d)", (score, shown) => {
+    const report = makeReport();
+    const seo = report.categories.seo;
+    if (seo === undefined) throw new Error("fixture");
+    expect(() =>
+      summarise({ ...report, categories: { ...report.categories, seo: { ...seo, score } } }),
+    ).toThrow(`The category "seo" has no score between 0 and 1: ${shown}`);
+  });
+
+  it("refuses a report whose benchmark index is not a finite number", () => {
+    expect(() => summarise(makeReport({ benchmarkIndex: Number.NaN }))).toThrow(
+      "The report's benchmark index is not a finite number: NaN",
+    );
+  });
+
+  it("refuses a weighted audit whose score is not a finite number", () => {
+    const report = makeReport({ audits: { "image-alt": { score: Number.NaN } } });
+    expect(() => summarise(report)).toThrow(
+      'The audit "image-alt" has no score between 0 and 1: NaN',
+    );
+  });
+
   it("refuses a report whose resource summary lacks a kind of resource", () => {
     const report = makeReport();
     const summary = report.audits["resource-summary"];
