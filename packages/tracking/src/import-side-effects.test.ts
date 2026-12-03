@@ -38,6 +38,7 @@ describe("importing the package", () => {
       await import("./testing/index.ts");
       await import("./wire.ts");
       await import("./dashboard.ts");
+      await import("./consent-bootstrap.ts");
     } finally {
       for (const name of TOUCHED) Reflect.deleteProperty(globalThis, name);
     }
@@ -65,6 +66,8 @@ describe("importing the package", () => {
       "MAX_DASHBOARD_PROPERTIES",
       "createCmsDashboardSource",
     ]);
+    const bootstrap = await import("./consent-bootstrap.ts");
+    expect(Object.keys(bootstrap)).toEqual(["consentAskingStatement"]);
     const testing = await import("./testing/index.ts");
     expect(Object.keys(testing).sort()).toEqual([
       "createCrossTabHub",

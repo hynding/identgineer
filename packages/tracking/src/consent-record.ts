@@ -8,7 +8,7 @@ export interface ConsentRecord {
   readonly decidedAt: number;
 }
 
-const MAX_RECORD_LENGTH = 200;
+export const MAX_RECORD_LENGTH = 200;
 
 export const serialiseConsentRecord = (record: ConsentRecord): string =>
   JSON.stringify({ state: record.state, version: record.version, decidedAt: record.decidedAt });

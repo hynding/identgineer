@@ -162,6 +162,18 @@ that goes away does not turn tracking on), and the reason is in `consent.get()`.
 `reset()` are still stored. The signals are read at every use, so one that appears after the
 page loaded counts at the next call, send or timer, and is treated as a revocation.
 
+**Before the script loads: `@identgineer/tracking/consent-bootstrap`.** A page that draws its
+consent banner on the server can show it in its first paint to a visitor who has not chosen, and
+never to one who has, without waiting for its script. `consentAskingStatement({ version,
+attribute })` returns a statement of plain ES5 for the page's head script (one that runs before the
+first paint, from a file, under a strict policy) that sets `attribute` (a `data-` attribute) on the
+root element exactly when the tracker created with that `consentVersion` will ask: nothing is
+stored that it reads as a choice of that version and no privacy signal is set. It reads the same
+key, validates the record the same way and honours the same signals (a test runs both over the same
+visitors); it never throws. The page's CSS then shows the banner only under that attribute, so
+without JavaScript there is no banner, as there is no tracking. It is a Node entry: the statement is
+text to put in a script file, not code the tracker runs.
+
 **Revocation.** `deny()`, `reset()`, a consent version change seen at start, and a browser signal
 appearing all do the same, at once: the in-memory queue is dropped, the stored queue and the
 session id are removed (every key but the consent record for `deny()` and a signal; all keys for
