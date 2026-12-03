@@ -2,8 +2,8 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
+import { buildWithBackend } from "../scripts/build-with-backend.ts";
 import { startStaticServer } from "../scripts/static-server.ts";
-import { buildWithBackend } from "./backend-build.ts";
 import {
   RUNS,
   checkPage,
@@ -83,6 +83,12 @@ interface Measurement {
   }[];
 }
 
+/**
+ * The ingest key of the property the build with a backend tracks itself under. It is only a key of
+ * the right form: the fake CMS the pages talk to has no property, and nothing is ever sent to it.
+ */
+export const TRACKING_KEY = "pk_site_lighthouse_0123456789";
+
 /** A build being served on the local machine. */
 interface Served {
   readonly origin: string;
@@ -120,7 +126,7 @@ async function serveWithBackend(www: string): Promise<Served> {
   let folder: string;
   let site: Server;
   try {
-    folder = buildWithBackend(www, originOf(cms));
+    folder = buildWithBackend(www, originOf(cms), TRACKING_KEY);
     site = await startStaticServer(folder, 0);
   } catch (error) {
     await closing(cms);

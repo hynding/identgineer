@@ -251,20 +251,22 @@ describe("a run that did not measure the page asked for", () => {
       ...makeReport({ url: "chrome-error://chromewebdata/" }),
       runtimeError: { code: "ERRORED_DOCUMENT_REQUEST", message: "Status code: 500" },
     };
-    expect(() => refuseFailedRun(report, URL_ASKED)).toThrow(
-      new LighthouseRunError("ERRORED_DOCUMENT_REQUEST", "Status code: 500"),
-    );
+    expect(() => {
+      refuseFailedRun(report, URL_ASKED);
+    }).toThrow(new LighthouseRunError("ERRORED_DOCUMENT_REQUEST", "Status code: 500"));
   });
 
   it("is refused naming where it ended, when the page went to another address (the browser's error page for a host it may not reach)", () => {
-    expect(() =>
-      refuseFailedRun(makeReport({ url: "chrome-error://chromewebdata/" }), URL_ASKED),
-    ).toThrow(
+    expect(() => {
+      refuseFailedRun(makeReport({ url: "chrome-error://chromewebdata/" }), URL_ASKED);
+    }).toThrow(
       "The page ended at chrome-error://chromewebdata/, not at http://127.0.0.1:4000/page/, so nothing of it was measured",
     );
   });
 
   it("is let through when it ended where it was asked for", () => {
-    expect(() => refuseFailedRun(makeReport({ url: URL_ASKED }), URL_ASKED)).not.toThrow();
+    expect(() => {
+      refuseFailedRun(makeReport({ url: URL_ASKED }), URL_ASKED);
+    }).not.toThrow();
   });
 });

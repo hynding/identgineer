@@ -2,7 +2,8 @@ import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { TRACKING_KEY, buildWithBackend } from "./backend-build.ts";
+import { buildWithBackend } from "../scripts/build-with-backend.ts";
+import { TRACKING_KEY } from "./measure-pages.ts";
 
 const WWW = fileURLToPath(new URL("../www", import.meta.url));
 const CMS = "http://127.0.0.1:41999";
@@ -11,7 +12,7 @@ describe("the build with a backend", () => {
   let folder: string;
 
   beforeAll(() => {
-    folder = buildWithBackend(WWW, CMS);
+    folder = buildWithBackend(WWW, CMS, TRACKING_KEY);
   }, 120_000);
 
   afterAll(() => {
