@@ -12,17 +12,31 @@ export const NOT_FOUND_REQUEST = "/no-such-page/";
  */
 export const LAYOUT_PAGES = ["/", "/identity/"] as const;
 
+/**
+ * The pages also measured in the build a deployment makes, with a backend the site tracks itself
+ * under, where every page asks for consent: the home page and a reading page, which show what the
+ * banner and the session check cost a page. The account's pages are measured in the build without
+ * a backend only (see the README).
+ */
+export const BACKEND_PAGES = ["/", "/identity/"] as const;
+
 /** A page to measure, by the address it is asked for. */
 export interface Target {
-  /** What the page is called in the budgets and in what is reported: the address, with its query. */
+  /**
+   * What the page is called in the budgets and in what is reported: the address, with its query,
+   * and `backend:` before it for the build with a backend.
+   */
   readonly id: string;
   /** The path and query the page is requested at. */
   readonly path: string;
+  /** The build the page is served from: the one `pnpm build` makes, or the one with a backend. */
+  readonly build: "default" | "backend";
 }
 
 /**
  * Every prerendered page in the layout a visitor gets, then the pages of `LAYOUT_PAGES` in each
- * of the other layouts, which the address asks for.
+ * of the other layouts, which the address asks for, then the pages of `BACKEND_PAGES` in the build
+ * with a backend.
  */
 export function targets(): readonly Target[] {
   const pages = prerenderedPages(generatedRoutes()).map((page) => page.path ?? NOT_FOUND_REQUEST);
@@ -33,7 +47,10 @@ export function targets(): readonly Target[] {
     ...pages,
     ...LAYOUT_PAGES.flatMap((page) => otherLayouts.map((layout) => `${page}?idg-layout=${layout}`)),
   ];
-  return asked.map((path) => ({ id: path, path }));
+  return [
+    ...asked.map((path): Target => ({ id: path, path, build: "default" })),
+    ...BACKEND_PAGES.map((path): Target => ({ id: `backend:${path}`, path, build: "backend" })),
+  ];
 }
 
 /** The shards the pages are measured in, as the CI job's matrix names them. */
@@ -68,4 +85,9 @@ export function shardProblems(
     }
   }
   return problems.sort((first, second) => first.localeCompare(second));
+}
+
+/** A name for a page that is safe in a file name: its address with the slashes and query run together. */
+export function slugOf(target: Target): string {
+  return target.id.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "") || "home";
 }

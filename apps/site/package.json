@@ -9,7 +9,10 @@
     "typecheck": "tsc -p tsconfig.json",
     "test:browser": "playwright test --trace off",
     "test:browser:part": "node browser/parts.ts",
-    "test:browser:parts": "node browser/parts.ts --check"
+    "test:browser:parts": "node browser/parts.ts --check",
+    "test:lighthouse": "vitest run --config vitest.lighthouse.config.ts",
+    "lighthouse": "node lighthouse/run.ts",
+    "lighthouse:check": "node lighthouse/run.ts --check"
   },
   "dependencies": {
     "@identgineer/components": "workspace:*",

@@ -25,7 +25,7 @@ function check(runs: readonly RunSummary[], excludedAudits: readonly string[] = 
   return checkPage({
     page: "/page/",
     expectedUrl: `${ORIGIN}/page/`,
-    origin: ORIGIN,
+    origins: [ORIGIN],
     runs,
     budget: BUDGET,
     excludedAudits,
@@ -154,9 +154,28 @@ describe("a page that was measured wrongly", () => {
     ];
     const runs = [run({ requests }), run({ requests }), run()];
     expect(check(runs).violations).toEqual([
-      "/page/: a request to https://fonts.example/inter.woff2 leaves the local server http://127.0.0.1:4000",
-      "/page/: a request to http://127.0.0.1:4000.evil.example/x.js leaves the local server http://127.0.0.1:4000",
-      "/page/: a request to http://127.0.0.1:4001/other.js leaves the local server http://127.0.0.1:4000",
+      "/page/: a request to https://fonts.example/inter.woff2 is not to a local server (http://127.0.0.1:4000)",
+      "/page/: a request to http://127.0.0.1:4000.evil.example/x.js is not to a local server (http://127.0.0.1:4000)",
+      "/page/: a request to http://127.0.0.1:4001/other.js is not to a local server (http://127.0.0.1:4000)",
+    ]);
+  });
+
+  it("may ask the other local servers it is given, and no others", () => {
+    const requests = [
+      `${ORIGIN}/page/`,
+      "http://127.0.0.1:4001/api/auth/refresh",
+      "http://127.0.0.1:4002/x",
+    ];
+    const outcome = checkPage({
+      page: "/page/",
+      expectedUrl: `${ORIGIN}/page/`,
+      origins: [ORIGIN, "http://127.0.0.1:4001"],
+      runs: [run({ requests }), run({ requests }), run({ requests })],
+      budget: BUDGET,
+      excludedAudits: [],
+    });
+    expect(outcome.violations).toEqual([
+      "/page/: a request to http://127.0.0.1:4002/x is not to a local server (http://127.0.0.1:4000, http://127.0.0.1:4001)",
     ]);
   });
 

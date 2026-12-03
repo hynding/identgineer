@@ -135,9 +135,11 @@ function describeLimit({ name, value, limit, unit, direction }: Limit): string {
 }
 
 /** The addresses the page asked for that are not on the server it was served by, each once. */
-function foreignRequests(runs: readonly RunSummary[], origin: string): string[] {
+function foreignRequests(runs: readonly RunSummary[], origins: readonly string[]): string[] {
   const urls = runs.flatMap((run) => run.requestUrls);
-  return [...new Set(urls)].filter((url) => !url.startsWith(`${origin}/`));
+  return [...new Set(urls)].filter(
+    (url) => !origins.some((origin) => url.startsWith(`${origin}/`)),
+  );
 }
 
 function unusedExclusions(runs: readonly RunSummary[], excluded: readonly string[]): string[] {
@@ -156,8 +158,8 @@ export interface PageCheck {
   readonly page: string;
   /** The address every run must have ended at. */
   readonly expectedUrl: string;
-  /** The origin of the server the page was served by, which every request must be to. */
-  readonly origin: string;
+  /** The origins of the local servers the page may ask: its own, and the fake CMS of a build with one. */
+  readonly origins: readonly string[];
   readonly runs: readonly RunSummary[];
   readonly budget: Budget;
   /** The audits the page's score is worked out without; each must fail somewhere to be needed. */
@@ -172,7 +174,7 @@ export interface PageCheck {
 export function checkPage({
   page,
   expectedUrl,
-  origin,
+  origins,
   runs,
   budget,
   excludedAudits,
@@ -181,8 +183,8 @@ export function checkPage({
   const problems: string[] = [];
   if (runs.length !== RUNS)
     problems.push(`${String(runs.length)} runs were measured, not ${String(RUNS)}`);
-  for (const url of foreignRequests(runs, origin)) {
-    problems.push(`a request to ${url} leaves the local server ${origin}`);
+  for (const url of foreignRequests(runs, origins)) {
+    problems.push(`a request to ${url} is not to a local server (${origins.join(", ")})`);
   }
   for (const url of new Set(runs.map((run) => run.url))) {
     if (url !== expectedUrl) problems.push(`the page ended at ${url}, not at ${expectedUrl}`);

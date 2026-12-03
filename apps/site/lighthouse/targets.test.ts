@@ -5,11 +5,13 @@ import { describe, expect, it } from "vitest";
 import { generatedRoutes } from "../src/reference/generated-routes.ts";
 import { ROUTES, pageFile } from "../src/routes.ts";
 import {
+  BACKEND_PAGES,
   LAYOUT_PAGES,
   NOT_FOUND_REQUEST,
   SHARDS,
   shardProblems,
   shardTargets,
+  slugOf,
   targets,
 } from "./targets.ts";
 
@@ -20,26 +22,42 @@ const OTHER_LAYOUTS = LAYOUTS.filter((layout) => layout !== REGISTRY.layout.defa
 
 describe("the pages measured", () => {
   const all = targets();
+  const plain = all.filter((target) => target.build === "default");
 
   it("are every live route, every component's page and the 404 page, each in the default layout", () => {
     const routes = ROUTES.filter((route) => route.status === "live").map((route) => route.path);
     const components = generatedRoutes().map((route) => route.path);
-    expect(all.filter((target) => !target.path.includes("?")).map((target) => target.path)).toEqual(
-      [...routes, ...components, NOT_FOUND_REQUEST],
-    );
+    expect(
+      plain.filter((target) => !target.path.includes("?")).map((target) => target.path),
+    ).toEqual([...routes, ...components, NOT_FOUND_REQUEST]);
   });
 
   it("include the home page and one reading page in each of the other seven layouts", () => {
     expect(LAYOUT_PAGES).toEqual(["/", "/identity/"]);
     expect(OTHER_LAYOUTS).toHaveLength(7);
-    expect(all.filter((target) => target.path.includes("?")).map((target) => target.path)).toEqual(
+    expect(
+      plain.filter((target) => target.path.includes("?")).map((target) => target.path),
+    ).toEqual(
       LAYOUT_PAGES.flatMap((page) => OTHER_LAYOUTS.map((layout) => `${page}?idg-layout=${layout}`)),
     );
   });
 
-  it("are each named by the address they are asked for, and none twice", () => {
+  it("include the home page and a reading page in the build with a backend, named as such", () => {
+    expect(BACKEND_PAGES).toEqual(["/", "/identity/"]);
+    expect(all.filter((target) => target.build === "backend")).toEqual([
+      { id: "backend:/", path: "/", build: "backend" },
+      { id: "backend:/identity/", path: "/identity/", build: "backend" },
+    ]);
+  });
+
+  it("are each named by the address they are asked for, and none twice, nor a file name twice", () => {
     expect(new Set(all.map((target) => target.id)).size).toBe(all.length);
-    expect(all.every((target) => target.id === target.path)).toBe(true);
+    expect(
+      all
+        .filter((target) => target.build === "default")
+        .every((target) => target.id === target.path),
+    ).toBe(true);
+    expect(new Set(all.map((target) => slugOf(target))).size).toBe(all.length);
   });
 
   it("are all in the build, the 404 page served for the address the site does not have", () => {

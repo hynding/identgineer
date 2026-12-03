@@ -76,6 +76,9 @@ export default defineConfig({
         test: {
           name: "site",
           include: ["apps/site/{src,scripts,checks,browser,lighthouse}/**/*.test.ts"],
+          // The Lighthouse tests that drive a browser run in the Lighthouse job
+          // (apps/site/vitest.lighthouse.config.ts), where the browser is installed.
+          exclude: ["**/node_modules/**", "**/*.lighthouse.test.ts"],
         },
       },
     ],

@@ -1,3 +1,13 @@
+/** Lighthouse's own report that a run failed, with the code it gives. */
+export class LighthouseRunError extends Error {
+  readonly code: string;
+
+  constructor(code: string, message: string) {
+    super(`Lighthouse failed with ${code}: ${message}`);
+    this.code = code;
+  }
+}
+
 /** The four categories whose scores the budgets bound, in the order they are reported. */
 export const CATEGORIES = ["performance", "accessibility", "best-practices", "seo"] as const;
 
@@ -127,7 +137,7 @@ export function weightedAudits(report: LighthouseReport, category: string): Weig
 export function summarise(report: LighthouseReport): RunSummary {
   if (report.runtimeError !== undefined) {
     const { code, message } = report.runtimeError;
-    throw new Error(`Lighthouse failed with ${code}: ${message}`);
+    throw new LighthouseRunError(code, message);
   }
   const weighted = Object.fromEntries(
     CATEGORIES.map((category) => [category, weightedAudits(report, category)]),

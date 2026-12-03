@@ -14,3 +14,4 @@ test-results
 playwright-report
 # Byte-exact emitter output, compared by tests
 packages/brand/src/__golden__
+apps/site/lighthouse-reports

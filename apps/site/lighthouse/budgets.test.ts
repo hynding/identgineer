@@ -1,0 +1,135 @@
+import { readFileSync } from "node:fs";
+import type { AddressInfo } from "node:net";
+import { fileURLToPath } from "node:url";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { startStaticServer } from "../scripts/static-server.ts";
+import { pageFile } from "../src/routes.ts";
+import { CATEGORIES } from "./summary.ts";
+import {
+  DEFAULT_BUDGET,
+  EXCLUSIONS,
+  PAGE_BUDGETS,
+  budgetFor,
+  excludedAuditsFor,
+} from "./budgets.ts";
+import { NOT_FOUND_REQUEST, targets } from "./targets.ts";
+
+const WWW = fileURLToPath(new URL("../www", import.meta.url));
+const IDS = targets().map((target) => target.id);
+
+function fileOf(id: string): string {
+  const path = id.replace(/^backend:/, "");
+  return path === NOT_FOUND_REQUEST ? "404.html" : pageFile(path.split("?")[0] as `/${string}`);
+}
+
+describe("the budgets", () => {
+  it("hold every category's score at 95 or above for every page, whatever else a page is given", () => {
+    for (const id of IDS) {
+      for (const category of CATEGORIES) {
+        expect(budgetFor(id).scores[category], `${id} ${category}`).toBeGreaterThanOrEqual(0.95);
+      }
+    }
+    expect(DEFAULT_BUDGET.scores).toEqual({
+      performance: 0.95,
+      accessibility: 0.95,
+      "best-practices": 0.95,
+      seo: 0.95,
+    });
+    expect(DEFAULT_BUDGET.cumulativeLayoutShift).toBeLessThanOrEqual(0.02);
+  });
+
+  it("name only pages that are measured, each given its own limits on top of the default, with a reason", () => {
+    for (const [page, { reason, limits }] of Object.entries(PAGE_BUDGETS)) {
+      expect(IDS, `${page} has a budget but is not measured`).toContain(page);
+      expect(reason.length, `${page} has no reason`).toBeGreaterThan(20);
+      expect(Object.keys(limits).length, `${page} changes nothing`).toBeGreaterThan(0);
+      expect(Object.keys(limits), `${page} loosens a score`).not.toContain("scores");
+    }
+  });
+
+  it("give a page its own limits and every other the default", () => {
+    expect(budgetFor("/components/idg-brand-editor/")).toEqual({
+      ...DEFAULT_BUDGET,
+      javascriptBytes: 345_000,
+    });
+    expect(budgetFor("backend:/").requestCount).toBe(55);
+    expect(budgetFor("/")).toEqual(DEFAULT_BUDGET);
+    expect(budgetFor("/components/idg-button/")).toEqual(DEFAULT_BUDGET);
+  });
+
+  it("never allow a page more than the default of anything it does not name", () => {
+    for (const { limits } of Object.values(PAGE_BUDGETS)) {
+      for (const [limit, value] of Object.entries(limits)) {
+        expect(value, limit).toBeGreaterThan(
+          DEFAULT_BUDGET[limit as keyof typeof limits] as number,
+        );
+      }
+    }
+  });
+
+  it("never let a page exceed the default layout shift of 0.02", () => {
+    for (const id of IDS) expect(budgetFor(id).cumulativeLayoutShift).toBeLessThanOrEqual(0.02);
+  });
+});
+
+describe("the exclusions", () => {
+  it("each name an audit, a reason and pages that are measured, none twice", () => {
+    for (const { audit, reason, pages } of EXCLUSIONS) {
+      expect(audit).toMatch(/^[a-z-]+$/);
+      expect(reason.length, `${audit} has no reason`).toBeGreaterThan(20);
+      expect(pages.length, `${audit} excludes no page`).toBeGreaterThan(0);
+      expect(new Set(pages).size).toBe(pages.length);
+      for (const page of pages) expect(IDS, `${audit} excludes ${page}`).toContain(page);
+    }
+    const pairs = EXCLUSIONS.map((exclusion) => exclusion.audit);
+    expect(new Set(pairs).size).toBe(pairs.length);
+  });
+
+  it("are looked up by page: a page is given the audits that name it and no other", () => {
+    expect(excludedAuditsFor("/account/")).toEqual(["is-crawlable"]);
+    expect(excludedAuditsFor(NOT_FOUND_REQUEST)).toEqual(["is-crawlable", "http-status-code"]);
+    expect(excludedAuditsFor("/")).toEqual([]);
+  });
+
+  it("leave out of is-crawlable exactly the pages that ask not to be indexed", () => {
+    const noindex = IDS.filter((id) =>
+      /<meta name="robots" content="[^"]*noindex/.test(
+        readFileSync(`${WWW}/${fileOf(id)}`, "utf8"),
+      ),
+    );
+    const excluded = EXCLUSIONS.find((exclusion) => exclusion.audit === "is-crawlable")?.pages;
+    expect([...(excluded ?? [])].sort()).toEqual(noindex.sort());
+  });
+
+  describe("of the status code", () => {
+    let origin: string;
+    let close: () => void;
+
+    beforeAll(async () => {
+      const server = await startStaticServer(WWW, 0);
+      origin = `http://127.0.0.1:${String((server.address() as AddressInfo).port)}`;
+      close = () => server.close();
+    });
+
+    afterAll(() => {
+      close();
+    });
+
+    it("leave out exactly the pages the server answers with another status than 200", async () => {
+      const statuses = await Promise.all(
+        targets().map(
+          async (target) => [target.id, (await fetch(`${origin}${target.path}`)).status] as const,
+        ),
+      );
+      const excluded = EXCLUSIONS.find(
+        (exclusion) => exclusion.audit === "http-status-code",
+      )?.pages;
+      expect(
+        statuses
+          .filter(([, status]) => status !== 200)
+          .map(([id]) => id)
+          .sort(),
+      ).toEqual([...(excluded ?? [])].sort());
+    }, 30_000);
+  });
+});
