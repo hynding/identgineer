@@ -51,8 +51,13 @@ export interface WeightedAudit {
 export interface RunSummary {
   /** The address the page was at when it was measured, after any redirect. */
   readonly url: string;
-  /** Lighthouse's own measure of the machine's speed, to tell a slow runner from a slow page. */
+  /** Lighthouse's own measure of the machine's speed, which follows it only loosely. */
   readonly benchmarkIndex: number;
+  /**
+   * The main thread's work in the load, in milliseconds on the slowed-down CPU: on the calibration
+   * page, whose work is fixed, it is how fast the machine ran (see `calibration.ts`).
+   */
+  readonly mainThreadMs: number;
   readonly scores: Readonly<Record<CategoryId, number>>;
   readonly metrics: {
     readonly largestContentfulPaintMs: number;
@@ -183,6 +188,7 @@ export function summarise(report: LighthouseReport): RunSummary {
   return {
     url: report.finalDisplayedUrl,
     benchmarkIndex,
+    mainThreadMs: numericValue(report, "mainthread-work-breakdown"),
     scores,
     metrics: {
       largestContentfulPaintMs: numericValue(report, "largest-contentful-paint"),

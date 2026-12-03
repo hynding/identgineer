@@ -9,6 +9,7 @@ interface ReportOptions {
   readonly bytes?: Readonly<Record<string, number>>;
   readonly requestCount?: number;
   readonly benchmarkIndex?: number;
+  readonly mainThreadMs?: number;
 }
 
 /** The audits of each category in a report of a page that passes everything, with their weights. */
@@ -50,6 +51,11 @@ export function makeReport(options: ReportOptions = {}): LighthouseReport {
   };
   audits["total-blocking-time"] = { score: 1, scoreDisplayMode: "numeric", numericValue: 100 };
   audits["cumulative-layout-shift"] = { score: 1, scoreDisplayMode: "numeric", numericValue: 0 };
+  audits["mainthread-work-breakdown"] = {
+    score: 1,
+    scoreDisplayMode: "metricSavings",
+    numericValue: options.mainThreadMs ?? 900,
+  };
   const bytes = { script: 50_000, stylesheet: 30_000, font: 0, image: 0, ...options.bytes };
   audits["resource-summary"] = {
     score: null,

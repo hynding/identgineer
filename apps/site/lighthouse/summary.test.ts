@@ -14,6 +14,7 @@ describe("the summary of a Lighthouse report", () => {
         "total-blocking-time": { numericValue: 77 },
         "cumulative-layout-shift": { numericValue: 0.015 },
       },
+      mainThreadMs: 1234,
     });
     const { weighted, ...summary } = summarise(report);
     expect(Object.keys(weighted)).toEqual([
@@ -25,6 +26,7 @@ describe("the summary of a Lighthouse report", () => {
     expect(summary).toEqual({
       url: "http://127.0.0.1:4000/identity/",
       benchmarkIndex: 2000,
+      mainThreadMs: 1234,
       scores: { performance: 1, accessibility: 1, "best-practices": 1, seo: 1 },
       metrics: {
         largestContentfulPaintMs: 1234.5,
@@ -66,6 +68,7 @@ describe("the summary of a Lighthouse report", () => {
     ["cumulative-layout-shift", 'The report has no audit "cumulative-layout-shift"'],
     ["resource-summary", 'The report has no audit "resource-summary"'],
     ["network-requests", 'The report has no audit "network-requests"'],
+    ["mainthread-work-breakdown", 'The report has no audit "mainthread-work-breakdown"'],
   ])("refuses a report without the audit %s", (id, message) => {
     expect(() => summarise(makeReport({ audits: { [id]: null } }))).toThrow(message);
   });
@@ -84,6 +87,7 @@ describe("the summary of a Lighthouse report", () => {
     ["largest-contentful-paint", Number.NaN, "NaN"],
     ["total-blocking-time", Number.POSITIVE_INFINITY, "Infinity"],
     ["cumulative-layout-shift", Number.NEGATIVE_INFINITY, "-Infinity"],
+    ["mainthread-work-breakdown", Number.NaN, "NaN"],
   ])("refuses a report whose %s is not a finite number (%d)", (id, value, shown) => {
     expect(() => summarise(makeReport({ audits: { [id]: { numericValue: value } } }))).toThrow(
       `The audit "${id}" has no finite value: ${shown}`,
