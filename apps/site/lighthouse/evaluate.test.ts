@@ -104,14 +104,14 @@ describe("a page over a budget", () => {
       }),
     );
     expect(check(runs).violations).toEqual([
+      "/page/: JavaScript 70000 bytes is over the budget of 60000 bytes in every run",
+      "/page/: CSS 45000 bytes is over the budget of 40000 bytes in every run",
+      "/page/: fonts 2000 bytes is over the budget of 1000 bytes in every run",
+      "/page/: images 3000 bytes is over the budget of 1000 bytes in every run",
+      "/page/: 12 requests is over the budget of 10 requests in every run",
+      "/page/: cumulative layout shift 0.03 is over the budget of 0.02",
       "/page/: largest contentful paint 2500 ms is over the budget of 2000 ms",
       "/page/: total blocking time 250 ms is over the budget of 200 ms",
-      "/page/: cumulative layout shift 0.03 is over the budget of 0.02",
-      "/page/: JavaScript 70000 bytes is over the budget of 60000 bytes",
-      "/page/: CSS 45000 bytes is over the budget of 40000 bytes",
-      "/page/: fonts 2000 bytes is over the budget of 1000 bytes",
-      "/page/: images 3000 bytes is over the budget of 1000 bytes",
-      "/page/: 12 requests is over the budget of 10 requests",
     ]);
   });
 
@@ -124,11 +124,11 @@ describe("a page over a budget", () => {
       run(),
     ];
     expect(check(runs).violations).toEqual([
-      "/page/: accessibility score 41.18 is below the budget of 95",
+      "/page/: accessibility score 41.18 is below the budget of 95 in runs 1, 2, 3",
     ]);
   });
 
-  it("is refused for each category, in the order performance, accessibility, best practices, SEO", () => {
+  it("is refused for each category, the three judged in every run first, then performance, judged by its median", () => {
     const failing = (id: string) => ({ [id]: { score: 0 } });
     const runs = Array.from({ length: RUNS }, () =>
       run({
@@ -141,10 +141,10 @@ describe("a page over a budget", () => {
       }),
     );
     expect(check(runs).violations).toEqual([
+      "/page/: accessibility score 58.82 is below the budget of 95 in every run",
+      "/page/: best practices score 50 is below the budget of 95 in every run",
+      "/page/: SEO score 85.71 is below the budget of 95 in every run",
       "/page/: performance score 90 is below the budget of 95",
-      "/page/: accessibility score 58.82 is below the budget of 95",
-      "/page/: best practices score 50 is below the budget of 95",
-      "/page/: SEO score 85.71 is below the budget of 95",
     ]);
   });
 
@@ -167,6 +167,10 @@ describe("a page that was measured wrongly", () => {
     expect(check([run(), run()]).violations).toEqual(["/page/: 2 runs were measured, not 5"]);
   });
 
+  it("is refused when more than five runs were taken", () => {
+    expect(check([...five(), run()]).violations).toEqual(["/page/: 6 runs were measured, not 5"]);
+  });
+
   it("is refused for a request to anywhere but the local server, naming each address once", () => {
     const requests = [
       `${ORIGIN}/page/`,
@@ -174,7 +178,7 @@ describe("a page that was measured wrongly", () => {
       `${ORIGIN}.evil.example/x.js`,
       "http://127.0.0.1:4001/other.js",
     ];
-    const runs = [run({ requests }), run({ requests }), ...padding(RUNS - 2)];
+    const runs = [...padding(RUNS - 2), run({ requests }), run({ requests })];
     expect(check(runs).violations).toEqual([
       "/page/: a request to https://fonts.example/inter.woff2 is not to a local server (http://127.0.0.1:4000)",
       "/page/: a request to http://127.0.0.1:4000.evil.example/x.js is not to a local server (http://127.0.0.1:4000)",
@@ -201,12 +205,31 @@ describe("a page that was measured wrongly", () => {
     ]);
   });
 
-  it("is refused when it ended at another address than the one asked for", () => {
-    const runs = [run({ url: `${ORIGIN}/elsewhere/` }), ...padding(RUNS - 1)];
-    expect(check(runs).violations).toEqual([
-      "/page/: the page ended at http://127.0.0.1:4000/elsewhere/, not at http://127.0.0.1:4000/page/",
-    ]);
-  });
+  it.each(Array.from({ length: RUNS }, (_, index) => index))(
+    "is refused when it ended at another address than the one asked for, in any run (run index %d)",
+    (index) => {
+      const runs = five();
+      runs[index] = run({ url: `${ORIGIN}/elsewhere/` });
+      const outcome = check(runs);
+      expect(outcome.violations).toEqual([
+        "/page/: the page ended at http://127.0.0.1:4000/elsewhere/, not at http://127.0.0.1:4000/page/",
+      ]);
+      expect(outcome.confirmable).toBe(false);
+    },
+  );
+
+  it.each(Array.from({ length: RUNS }, (_, index) => index))(
+    "is refused for a request to another host in any one run (run index %d), and that is never measured again",
+    (index) => {
+      const runs = five();
+      runs[index] = run({ requests: [`${ORIGIN}/page/`, "https://fonts.example/a.woff2"] });
+      const outcome = check(runs);
+      expect(outcome.violations).toEqual([
+        "/page/: a request to https://fonts.example/a.woff2 is not to a local server (http://127.0.0.1:4000)",
+      ]);
+      expect(outcome.confirmable).toBe(false);
+    },
+  );
 });
 
 describe("an excluded audit", () => {
@@ -246,5 +269,125 @@ describe("an excluded audit", () => {
     expect(check(runs, ["is-crawlable"]).violations).toEqual([
       "/page/: SEO score 66.67 is below the budget of 95",
     ]);
+  });
+});
+
+describe("what a page is judged by", () => {
+  const withTimes = (lcp: number, tbt: number) =>
+    run({
+      audits: {
+        "largest-contentful-paint": { numericValue: lcp },
+        "total-blocking-time": { numericValue: tbt },
+      },
+    });
+
+  it("is the median for the largest contentful paint and the blocking time, neither the least nor the most of the runs", () => {
+    const runs = [
+      withTimes(3000, 50),
+      withTimes(1000, 500),
+      withTimes(3000, 500),
+      withTimes(1000, 50),
+      withTimes(2500, 300),
+    ];
+    const outcome = check(runs);
+    expect(outcome.medians.metrics.largestContentfulPaintMs).toBe(2500);
+    expect(outcome.medians.metrics.totalBlockingTimeMs).toBe(300);
+    expect(outcome.violations).toEqual([
+      "/page/: largest contentful paint 2500 ms is over the budget of 2000 ms",
+      "/page/: total blocking time 300 ms is over the budget of 200 ms",
+    ]);
+    expect(outcome.confirmable).toBe(true);
+  });
+
+  it("is the median for the layout shift, which a second measurement is not asked for", () => {
+    const shifted = (value: number) =>
+      run({ audits: { "cumulative-layout-shift": { numericValue: value } } });
+    const runs = [shifted(0.5), shifted(0), shifted(0.03), shifted(0.03), shifted(0)];
+    const outcome = check(runs);
+    expect(outcome.medians.metrics.cumulativeLayoutShift).toBe(0.03);
+    expect(outcome.violations).toEqual([
+      "/page/: cumulative layout shift 0.03 is over the budget of 0.02",
+    ]);
+    expect(outcome.confirmable).toBe(false);
+    expect(check([shifted(0.5), shifted(0.5), ...padding(3)]).violations).toEqual([]);
+  });
+
+  it("is the median for the benchmark index, which is recorded and bounds nothing", () => {
+    const runs = [1000, 3000, 2000, 1500, 2500].map((benchmarkIndex) => run({ benchmarkIndex }));
+    expect(check(runs).medians.benchmarkIndex).toBe(2000);
+  });
+
+  it.each([
+    ["script", "JavaScript", 70_000, "60000 bytes", "bytes"],
+    ["stylesheet", "CSS", 41_000, "40000 bytes", "bytes"],
+    ["font", "fonts", 1_001, "1000 bytes", "bytes"],
+    ["image", "images", 5_000, "1000 bytes", "bytes"],
+  ])(
+    "is every run for the %s bytes: one run over is enough to fail, with the most it measured",
+    (kind, name, value, budget, unit) => {
+      const runs = [
+        ...padding(2),
+        run({ bytes: { [kind]: value - 1 } }),
+        run({ bytes: { [kind]: value } }),
+        run(),
+      ];
+      const outcome = check(runs);
+      expect(outcome.violations).toEqual([
+        `/page/: ${name} ${String(value)} ${unit} is over the budget of ${budget} in runs ${value - 1 > Number(budget.split(" ")[0]) ? "3, 4" : "4"}`,
+      ]);
+      expect(outcome.confirmable).toBe(false);
+    },
+  );
+
+  it("is every run for the request count", () => {
+    const runs = [run({ requestCount: 11 }), ...padding(RUNS - 1)];
+    const outcome = check(runs);
+    expect(outcome.violations).toEqual([
+      "/page/: 11 requests is over the budget of 10 requests in run 1",
+    ]);
+    expect(outcome.confirmable).toBe(false);
+  });
+
+  it.each([
+    ["accessibility", "color-contrast", "accessibility score 58.82"],
+    ["best practices", "uses-https", "best practices score 50"],
+    ["SEO", "meta-description", "SEO score 85.71"],
+  ])("is every run for the %s score: one run under the floor fails the page", (_, audit, said) => {
+    const runs = [...padding(RUNS - 1), run({ audits: { [audit]: { score: 0 } } })];
+    const outcome = check(runs);
+    expect(outcome.violations).toEqual([`/page/: ${said} is below the budget of 95 in run 5`]);
+    expect(outcome.confirmable).toBe(false);
+  });
+
+  it("works the score of every run out without the excluded audits", () => {
+    const runs = [...padding(RUNS - 1), run({ audits: { "is-crawlable": { score: 0 } } })];
+    expect(check(runs, ["is-crawlable"]).violations).toEqual([]);
+    expect(check(runs).violations).toEqual([
+      "/page/: SEO score 42.86 is below the budget of 95 in run 5",
+    ]);
+  });
+
+  it("asks for a second measurement only when the page broke nothing but the times: its performance score, largest contentful paint or blocking time", () => {
+    const slow = Array.from({ length: RUNS }, () => withTimes(1000, 900));
+    expect(check(slow).confirmable).toBe(true);
+    const slowAndHeavy = Array.from({ length: RUNS }, () =>
+      run({ audits: { "total-blocking-time": { numericValue: 900 } }, requestCount: 11 }),
+    );
+    expect(check(slowAndHeavy).confirmable).toBe(false);
+    expect(check(five()).confirmable).toBe(false);
+  });
+
+  it("refuses a value that is not a finite number, whichever it is, as no measurement", () => {
+    const runs = five().map((summary) => ({
+      ...summary,
+      metrics: { ...summary.metrics, totalBlockingTimeMs: Number.NaN },
+      bytes: { ...summary.bytes, css: Number.POSITIVE_INFINITY },
+    }));
+    const outcome = check(runs);
+    expect(outcome.violations).toEqual([
+      "/page/: CSS Infinity bytes is not a finite number in every run",
+      "/page/: total blocking time NaN ms is not a finite number",
+    ]);
+    expect(outcome.confirmable).toBe(false);
   });
 });
