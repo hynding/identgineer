@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { CHROME_FLAGS, CHROME_PREFERENCES, SETTINGS } from "./measure.ts";
 
 describe("how a page is measured", () => {
-  it("is Lighthouse's mobile profile, written out: a phone's screen, a slow 4G connection simulated and a CPU four times slower", () => {
+  it("is Lighthouse's mobile profile, written out: a phone's screen, a slow 4G connection simulated and a CPU four times slower, asking for gzip", () => {
     expect(SETTINGS).toEqual({
       formFactor: "mobile",
       screenEmulation: {
@@ -23,6 +23,7 @@ describe("how a page is measured", () => {
       },
       logLevel: "error",
       ignoreStatusCode: true,
+      extraHeaders: { "Accept-Encoding": "gzip" },
     });
   });
 

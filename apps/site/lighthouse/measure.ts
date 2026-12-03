@@ -37,6 +37,9 @@ export const SETTINGS = {
   logLevel: "error",
   // The 404 page is served with status 404; the status code audit still judges every other page.
   ignoreStatusCode: true,
+  // Shared hosting compresses with gzip reliably and with Brotli not always, so the bytes a page
+  // costs are measured as gzip sends them: the browser asks for nothing else.
+  extraHeaders: { "Accept-Encoding": "gzip" },
 } as const;
 
 /**

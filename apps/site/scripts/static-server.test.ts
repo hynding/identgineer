@@ -177,6 +177,17 @@ describe("the static server", () => {
       expect((await askEncoded(port, "/page.css", "br;q=0, gzip;q=0")).encoding).toBeUndefined();
     });
 
+    it.each(["br;q=0.0, gzip", "br; q=0.000, gzip", "br;Q=0., gzip"])(
+      "reads a weight of zero written with decimals (%s) as a refusal",
+      async (accepted) => {
+        expect((await askEncoded(port, "/page.css", accepted)).encoding).toBe("gzip");
+      },
+    );
+
+    it("still sends Brotli to a visitor that weighs it above zero (br;q=0.01)", async () => {
+      expect((await askEncoded(port, "/page.css", "br;q=0.01, gzip")).encoding).toBe("br");
+    });
+
     it("sends it as it is to a visitor that accepts no encoding, still naming the header", async () => {
       const answer = await askEncoded(port, "/page.css");
       expect(answer.encoding).toBeUndefined();
