@@ -38,6 +38,20 @@ describe("the budgets", () => {
     expect(DEFAULT_BUDGET.cumulativeLayoutShift).toBeLessThanOrEqual(0.02);
   });
 
+  it("are the ones the README gives", () => {
+    expect(DEFAULT_BUDGET).toEqual({
+      scores: { performance: 0.95, accessibility: 0.95, "best-practices": 0.95, seo: 0.95 },
+      largestContentfulPaintMs: 2_500,
+      totalBlockingTimeMs: 300,
+      cumulativeLayoutShift: 0.02,
+      javascriptBytes: 290_000,
+      cssBytes: 38_000,
+      fontBytes: 0,
+      imageBytes: 0,
+      requestCount: 50,
+    });
+  });
+
   it("name only pages that are measured, each given its own limits on top of the default, with a reason", () => {
     for (const [page, { reason, limits }] of Object.entries(PAGE_BUDGETS)) {
       expect(IDS, `${page} has a budget but is not measured`).toContain(page);

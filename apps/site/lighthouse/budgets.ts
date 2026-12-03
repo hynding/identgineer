@@ -7,16 +7,19 @@ import { NOT_FOUND_REQUEST } from "./targets.ts";
  * (README, "The budgets"). The four scores are 95 or above everywhere and are never loosened for a
  * page: an audit a page cannot pass is excluded by name below, with its reason, instead.
  *
- * Each limit is a little over the most any page measured (median of three), so that a regression
- * fails and the variation between runs does not: the metrics Lighthouse simulates (the largest
- * contentful paint, which the connection decides) varied by 4 ms; the total blocking time, which
- * the speed of the machine decides, by up to 60 ms between medians, hence the wider margin.
+ * The bytes and the requests are a little over the most any page measured, which does not vary
+ * between runs. The two times vary, over 855 runs of the 95 pages (README, "How steady it is"):
+ * the largest contentful paint, which the simulated connection decides, is 1354 ms to within 4 on
+ * nearly every run, but a frame later (1.6 to 1.8 s) on some pages in some runs, and one run in a
+ * hundred is past 2 s; the total blocking time, which the speed of the machine decides, is up to
+ * 233 ms in a run and up to 197 between medians. So they are 2.5 s, the limit Lighthouse itself
+ * gives a good paint, and 300 ms: past either, the performance score is below its own floor.
  * Everything is transferred bytes, compressed as a host sends them.
  */
 export const DEFAULT_BUDGET: Budget = {
   scores: { performance: 0.95, accessibility: 0.95, "best-practices": 0.95, seo: 0.95 },
-  largestContentfulPaintMs: 1_700,
-  totalBlockingTimeMs: 250,
+  largestContentfulPaintMs: 2_500,
+  totalBlockingTimeMs: 300,
   cumulativeLayoutShift: 0.02,
   javascriptBytes: 290_000,
   cssBytes: 38_000,
