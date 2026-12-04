@@ -62,6 +62,20 @@ describe("the summary of a Lighthouse report", () => {
     expect(weighted["best-practices"]).toEqual([{ id: "uses-https", weight: 1, score: 1 }]);
   });
 
+  it("leaves out an audit of weight 0, which does not count towards the score, even when it fails", () => {
+    const report = makeReport({ audits: { "uses-https": { score: 0 } } });
+    const practices = report.categories["best-practices"];
+    if (practices === undefined) throw new Error("fixture");
+    const refs = practices.auditRefs.map((ref) =>
+      ref.id === "uses-https" ? { ...ref, weight: 0 } : ref,
+    );
+    const { weighted } = summarise({
+      ...report,
+      categories: { ...report.categories, "best-practices": { ...practices, auditRefs: refs } },
+    });
+    expect(weighted["best-practices"]).toEqual([{ id: "errors-in-console", weight: 1, score: 1 }]);
+  });
+
   it.each([
     ["largest-contentful-paint", 'The report has no audit "largest-contentful-paint"'],
     ["total-blocking-time", 'The report has no audit "total-blocking-time"'],
