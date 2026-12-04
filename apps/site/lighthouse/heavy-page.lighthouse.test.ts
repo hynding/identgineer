@@ -9,7 +9,7 @@ import type { Budget } from "./evaluate.ts";
 import { RUNS } from "./evaluate.ts";
 import { main } from "./run.ts";
 
-/** The budgets of the site's pages as they are, which the heavy page is held to. */
+/** Budgets like the site's own (`budgets.ts`), which the heavy page is made to break most of. */
 const BUDGET: Budget = {
   scores: { performance: 0.95, accessibility: 0.95, "best-practices": 0.95, seo: 0.95 },
   largestContentfulPaintMs: 2_500,

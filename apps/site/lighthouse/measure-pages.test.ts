@@ -300,7 +300,7 @@ describe("measuring the pages", () => {
       expect(asked).toHaveLength(PAGES.length * RUNS);
       expect(result.recovered).toEqual([]);
       expect(result.violations).toEqual([
-        "/b/: 60 requests is over the budget of 50 requests in every run",
+        "/b/: 60 requests is over the budget of 55 requests in every run",
         "/b/: total blocking time 2000 ms is over the budget of 300 ms",
       ]);
     });

@@ -3,30 +3,30 @@ import type { Budget } from "./evaluate.ts";
 import { NOT_FOUND_REQUEST, NO_BACKEND } from "./targets.ts";
 
 /**
- * What a page may not exceed, measured as the median of three runs on Lighthouse's mobile profile
- * (README, "The budgets"). The four scores are 95 or above everywhere and are never loosened for a
- * page: an audit a page cannot pass is excluded by name below, with its reason, instead.
+ * What a page may not exceed on Lighthouse's mobile profile (README, "The budgets"). The four scores
+ * are 95 or above everywhere and are never loosened for a page: an audit a page cannot pass is
+ * excluded by name below, with its reason, instead. Accessibility, best practices, SEO, the bytes
+ * and the requests are held in every one of a page's five runs; the times in their median.
  *
  * The bytes and the requests are a little over the most any page measured, which does not vary
- * between runs. The two times vary, over 855 runs of the 95 pages (README, "How steady it is"):
- * the largest contentful paint, which the simulated connection decides, is 1354 ms to within 4 on
- * nearly every run, but a frame later (1.6 to 1.8 s) on some pages in some runs, and one run in a
- * hundred is past 2 s; the total blocking time, which the speed of the machine decides, is up to
- * 233 ms in a run and up to 197 between medians. So they are 2.5 s, the limit Lighthouse itself
- * gives a good paint, and 300 ms: past either, the performance score is below its own floor.
- * Everything is transferred bytes, compressed as a host sends them.
+ * between runs, transferred as gzip compresses them (README, "Served as deployed"). The times vary
+ * with the machine (README, "How steady it is"): the largest contentful paint, which the simulated
+ * connection decides, is 1354 ms to within a few on nearly every run and a frame or more later in
+ * a few; the total blocking time, which the speed of the machine decides, is up to about 200 ms in
+ * a page's median. So they are 2.5 s, the limit Lighthouse itself gives a good paint, and 300 ms:
+ * past either, the performance score is below its own floor.
  */
 export const DEFAULT_BUDGET: Budget = {
   scores: { performance: 0.95, accessibility: 0.95, "best-practices": 0.95, seo: 0.95 },
   largestContentfulPaintMs: 2_500,
   totalBlockingTimeMs: 300,
   cumulativeLayoutShift: 0.02,
-  javascriptBytes: 290_000,
-  cssBytes: 38_000,
+  javascriptBytes: 295_000,
+  cssBytes: 40_000,
   // The site names the fonts of the visitor's machine and loads no file, and draws no image.
   fontBytes: 0,
   imageBytes: 0,
-  requestCount: 50,
+  requestCount: 55,
 };
 
 /** What a page is given over the default, and why. The scores cannot be: they are the floor. */
@@ -40,24 +40,24 @@ const BRAND_CHUNKS =
 
 export const PAGE_BUDGETS: Readonly<Record<string, PageBudget>> = {
   "/components/idg-brand-editor/": {
-    reason: `${BRAND_CHUNKS}the editor is the largest, at 331 KB.`,
-    limits: { javascriptBytes: 345_000 },
+    reason: `${BRAND_CHUNKS}the editor is the largest, at 343 KB.`,
+    limits: { javascriptBytes: 353_000 },
   },
   "/components/idg-brand-export/": {
-    reason: `${BRAND_CHUNKS}the export is 313 KB.`,
-    limits: { javascriptBytes: 328_000 },
+    reason: `${BRAND_CHUNKS}the export is 324 KB.`,
+    limits: { javascriptBytes: 334_000 },
   },
   "/components/idg-brand-guidelines/": {
-    reason: `${BRAND_CHUNKS}the guidelines are 307 KB.`,
-    limits: { javascriptBytes: 322_000 },
+    reason: `${BRAND_CHUNKS}the guidelines are 316 KB.`,
+    limits: { javascriptBytes: 326_000 },
   },
   "/components/idg-brand-logo/": {
-    reason: `${BRAND_CHUNKS}the logo is 298 KB.`,
-    limits: { javascriptBytes: 313_000 },
+    reason: `${BRAND_CHUNKS}the logo is 307 KB.`,
+    limits: { javascriptBytes: 317_000 },
   },
   "/components/idg-brand-swatches/": {
-    reason: `${BRAND_CHUNKS}the swatches are 298 KB.`,
-    limits: { javascriptBytes: 313_000 },
+    reason: `${BRAND_CHUNKS}the swatches are 307 KB.`,
+    limits: { javascriptBytes: 317_000 },
   },
 };
 

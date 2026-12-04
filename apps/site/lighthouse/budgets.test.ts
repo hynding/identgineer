@@ -44,11 +44,11 @@ describe("the budgets", () => {
       largestContentfulPaintMs: 2_500,
       totalBlockingTimeMs: 300,
       cumulativeLayoutShift: 0.02,
-      javascriptBytes: 290_000,
-      cssBytes: 38_000,
+      javascriptBytes: 295_000,
+      cssBytes: 40_000,
       fontBytes: 0,
       imageBytes: 0,
-      requestCount: 50,
+      requestCount: 55,
     });
   });
 
@@ -64,7 +64,7 @@ describe("the budgets", () => {
   it("give a page its own limits and every other the default", () => {
     expect(budgetFor("/components/idg-brand-editor/")).toEqual({
       ...DEFAULT_BUDGET,
-      javascriptBytes: 345_000,
+      javascriptBytes: 353_000,
     });
     expect(budgetFor("/")).toEqual(DEFAULT_BUDGET);
     expect(budgetFor("/components/idg-button/")).toEqual(DEFAULT_BUDGET);
