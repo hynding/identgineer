@@ -689,20 +689,20 @@ The home page, its arrangements and the brand editor's page are the pages the to
 touches most: a median of 120 to 190 ms at four times slowed, and performance 97 to 99. It comes
 from the Stencil core's first hydration of the page's components and the style and layout that
 follows. The prerendered HTML repeats each component's CSS in every declarative shadow root, 66
-`<style>` blocks on the home page without a backend, 215 KB of its 275 KB of HTML (61 KB if each were once); Stencil
-takes each prerendered sheet over as it hydrates rather than adding its own. Things tried and not
-kept: replacing the shadow roots' styles with a shared stylesheet link took the blocking time from
-188 to 133 ms but delayed the largest contentful paint from 1.35 to 2.5 s and moved the layout
-(0.046); a different Stencil task queue (`congestionAsync`: no gain, as Stencil does not split the
-first hydration across frames whatever the queue); setting Lighthouse's CPU slowdown from its
-benchmark index (the index hardly follows the machine's speed: on one core it stayed near 1900 while
-the blocking time quadrupled); and leaving the two reads of computed style made as the page hydrates
-(the layout's navigation mode and the consent banner's reserved space) to the first ResizeObserver
-callback, which left the long tasks as they were in a profile of five loads. In thirty runs of each
-of these nine pages, a single measurement of five runs broke a time budget in at most 8 of 20,000
-resamples (0.04 %), so they are within their budgets with margin as they are; emitting each
-component's CSS once in the prerender is the follow-up, a change to the prerender and to every
-page's HTML left to its own task.
+`<style>` blocks on the home page without a backend, 215 KB of its 275 KB of HTML (61 KB if each
+were once); Stencil takes each prerendered sheet over as it hydrates rather than adding its own.
+Things tried and not kept: replacing the shadow roots' styles with a shared stylesheet link took the
+blocking time from 188 to 133 ms but delayed the largest contentful paint from 1.35 to 2.5 s and
+moved the layout (0.046); a different Stencil task queue (`congestionAsync`: no gain, as Stencil
+does not split the first hydration across frames whatever the queue); setting Lighthouse's CPU
+slowdown from its benchmark index (the index hardly follows the machine's speed: on one core it
+stayed near 1900 while the blocking time quadrupled); and leaving the two reads of computed style
+made as the page hydrates (the layout's navigation mode and the consent banner's reserved space) to
+the first ResizeObserver callback, which left the long tasks as they were in a profile of five
+loads. In thirty runs of each of these nine pages, a single measurement of five runs broke a time
+budget in at most 8 of 20,000 resamples (0.04 %), so they are within their budgets with margin as
+they are; emitting each component's CSS once in the prerender is the follow-up, a change to the
+prerender and to every page's HTML left to its own task.
 
 ## Tests
 
