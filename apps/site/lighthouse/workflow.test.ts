@@ -62,4 +62,8 @@ describe("the Lighthouse job", () => {
     expect(job).toContain("path: apps/site/lighthouse-reports");
     expect(job).toContain("name: lighthouse-reports-${{ matrix.shard }}");
   });
+
+  it("gives a shard room for a second measurement of every one of its pages before it is stopped", () => {
+    expect(lighthouseJob()).toContain("\n    timeout-minutes: 40\n");
+  });
 });

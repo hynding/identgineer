@@ -144,11 +144,12 @@ jobs:
     name: lighthouse (${{ matrix.shard }})
     runs-on: ubuntu-latest
     # Every page is measured five times, each on a slowed-down CPU, one after the other on a single
-    # worker so that the runs do not disturb each other: about an hour for all 101 pages, so the
-    # pages are dealt to six shards of about 10 minutes each (apps/site/lighthouse/targets.ts, which
-    # checks that every page is in exactly one). The limit leaves room for a slow runner and for the
-    # measurement a failing page is given again.
-    timeout-minutes: 20
+    # worker so that the runs do not disturb each other, with a page of fixed work measured before
+    # and after each pass: about 70 minutes for all 98 pages, so the pages are dealt to six shards
+    # (apps/site/lighthouse/targets.ts, which checks that every page is in exactly one), each about
+    # 13 minutes of measuring after 3 of install and build. The limit leaves room for a slow runner
+    # and for a second measurement of every page of a shard (apps/site/README.md, "Why six shards").
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
