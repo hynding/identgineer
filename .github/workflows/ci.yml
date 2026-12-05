@@ -139,3 +139,46 @@ jobs:
       # The site and the workspace packages it is built from, and nothing else.
       - run: pnpm --filter "@identgineer/site..." build
       - run: pnpm --filter @identgineer/site test:browser:part ${{ matrix.part }}
+
+  lighthouse:
+    name: lighthouse (${{ matrix.shard }})
+    runs-on: ubuntu-latest
+    # Every page is measured five times, each on a slowed-down CPU, one after the other on a single
+    # worker so that the runs do not disturb each other, with a page of fixed work measured before
+    # and after each pass: about an hour for all 98 pages, so the pages are dealt to six shards
+    # (apps/site/lighthouse/targets.ts, which checks that every page is in exactly one), each about
+    # 10 minutes of measuring after 1 of install and build. The limit leaves room for a runner half
+    # as fast, or for a second measurement of every page of a shard (apps/site/README.md, "Why six
+    # shards").
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ["1", "2", "3", "4", "5", "6"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # The Chromium Lighthouse drives is the one Playwright installs here: nothing else is downloaded.
+      # It downloads in seconds; the system packages Playwright would add came from a mirror that took
+      # 6.5 to 7.8 minutes, and the runner's image already has what Chromium links to, so they are
+      # installed only when the browser does not start.
+      - run: pnpm --filter @identgineer/site exec playwright install chromium
+      - run: pnpm --filter @identgineer/site exec node lighthouse/chromium-starts.ts || pnpm --filter @identgineer/site exec playwright install-deps chromium
+      - run: pnpm --filter "@identgineer/site..." build
+      # A heavy page must fail its budgets: the one shard that runs this shows the job can fail.
+      - if: matrix.shard == '1'
+        run: pnpm --filter @identgineer/site test:lighthouse
+      - run: pnpm --filter @identgineer/site lighthouse --shard ${{ matrix.shard }}
+      - if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: lighthouse-reports-${{ matrix.shard }}
+          path: apps/site/lighthouse-reports
+          retention-days: 14

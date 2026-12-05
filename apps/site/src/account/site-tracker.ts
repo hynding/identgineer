@@ -1,4 +1,9 @@
-import { createTracker, type Tracker, type TrackerOptions } from "@identgineer/tracking";
+import {
+  createTracker,
+  followConsentAsking,
+  type Tracker,
+  type TrackerOptions,
+} from "@identgineer/tracking";
 import { ingestEndpoint, type SiteBackend } from "./backend.ts";
 
 /**
@@ -11,6 +16,13 @@ export const SITE_TRACKER_OPTIONS = {
   events: {},
   allowedQueryParameters: [],
 } as const satisfies Partial<TrackerOptions>;
+
+/**
+ * The attribute the head script sets on the root element, before the first paint, when the tracker
+ * will ask the visitor for consent: the site's stylesheet shows the consent banner drawn into the
+ * page only under it.
+ */
+export const CONSENT_ASKING_ATTRIBUTE = "data-idg-consent-asking";
 
 /** The tracker's options for a build with the key of the property it tracks itself under. */
 export function siteTrackerOptions(backend: SiteBackend): TrackerOptions | undefined {
@@ -28,5 +40,21 @@ export function siteTrackerOptions(backend: SiteBackend): TrackerOptions | undef
  */
 export function pageTracker(backend: SiteBackend): Tracker | undefined {
   const options = siteTrackerOptions(backend);
-  return options === undefined ? undefined : createTracker(options);
+  if (options === undefined) return undefined;
+  const tracker = createTracker(options);
+  followOnce(tracker);
+  return tracker;
+}
+
+const followed = new WeakSet<Tracker>();
+
+/**
+ * From the moment the page has its tracker, the root's mark follows whether it asks, so the banner
+ * comes back after a withdrawal or a choice cleared in another tab, and goes once one is made; the
+ * head script marked it until then. The tracker is shared by every caller, so it is followed once.
+ */
+function followOnce(tracker: Tracker): void {
+  if (followed.has(tracker)) return;
+  followed.add(tracker);
+  followConsentAsking(tracker.consent, { attribute: CONSENT_ASKING_ATTRIBUTE });
 }

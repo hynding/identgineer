@@ -8,6 +8,7 @@ axes and reads, without JavaScript, as plain HTML.
 pnpm --filter @identgineer/site build         # www/: the pages, assets and _headers.json
 pnpm --filter @identgineer/site dev           # build, then serve www at http://127.0.0.1:4174
 pnpm --filter @identgineer/site test:browser  # the browser suite (needs the build)
+pnpm --filter @identgineer/site lighthouse    # Lighthouse over every page, against the budgets (needs the build)
 ```
 
 `dev` builds once and serves the result with the headers the build wrote. The pages are
@@ -97,8 +98,8 @@ One component, `site-account-page`, draws them all, with the library's own eleme
 `idg-register`, `idg-password-reset`, `idg-profile`, `idg-property-picker`, `idg-stat`,
 `idg-sparkline`, `idg-event-table`) given the page's one identity client
 (`@identgineer/identity`) and the CMS's dashboard source (`@identgineer/tracking/dashboard`, checked
-by the library's `validatedSource`). A page is one visitor's, so only the shell, the title and a wait
-are prerendered; the browser restores the session once per page (`src/account/session.ts`) and
+by the library's `validatedSource`). A page is one visitor's, so only the shell, the title, a wait
+and, for the pages that are a form, the form itself are prerendered; the browser restores the session once per page (`src/account/session.ts`) and
 `accessOf` (`src/account/access.ts`) decides what is shown:
 
 - A signed-out visitor of a signed-in page is sent to sign in, carrying the page in `?next=`; a
@@ -114,6 +115,19 @@ are prerendered; the browser restores the session once per page (`src/account/se
   again when the browser comes back online); nothing of the visitor's is shown before it answers.
 - The reset code is taken out of the address with `history.replaceState` before anything else on the
   page runs; a code that is not one (markup, two of them, none) is said, with the request form.
+- The page of a form (signing in, registering, asking for a reset) holds the form's own place from
+  the first paint: the form is in the prerendered page and in the browser's first draw, hidden under
+  the wait (`.account-stage`, one grid cell they share, so the place is the taller of the two, the
+  form's, in every font, at every width and zoom), and the wait goes when the browser knows nobody
+  is signed in, so the footer under it never moves
+  (`browser/account-stability.browser.ts`, in every layout, design and UX mode at 320 and 1440 px).
+  Without a script the form is not drawn (`needs-script`). A reset link's `?code=` is read in the
+  browser, so the form a visitor with one gets is known only when the page is hydrated: the place
+  is held from then on. The form for a new password is taller than the one that asks for a link,
+  so it moves what is under it once, as the page hydrates (a layout shift of 0.03 to 0.085 at 320 px
+  and 0.016 to 0.025 at 1440 px, measured with a code in the address; Lighthouse measures the page
+  without one). Holding the taller form's place on every visit would leave the page without a code
+  a gap under its form.
 - A registration and a password reset sign in from an answer whose refresh token came in the body,
   which the identity package keeps in memory only: that session ends with the page. The page stays,
   says the visitor is signed in on this page only, and links to signing in, which keeps the session
@@ -150,6 +164,31 @@ In a build with a backend and `IDG_TRACKING_KEY`, every page draws the library's
 choices"); the site's own tracker (`src/account/site-tracker.ts`) records page views, with the path
 and no query, only once the visitor has agreed. A build without a key draws no banner, as there is
 nothing to ask.
+
+The banner is in every page's HTML, last in the shell, drawn by the prerender with its question
+(the library's `asking` property) and hidden by `site.css`. The head script (`assets/bootstrap.js`,
+below) ends with the tracking package's own reading of whether the tracker will ask
+(`consentAskingStatement`: no valid choice of this consent version stored, and no Global Privacy
+Control or Do Not Track): when it will, the script sets `data-idg-consent-asking` on the root
+before the first paint, and `site.css` shows the banner. A visitor the tracker will ask sees the
+banner in the first paint, where it stays when the page hydrates; a visitor who has chosen, or whose
+browser sends a privacy signal, never sees it; without JavaScript it is never shown, as nothing is
+tracked (`browser/consent-first-paint.browser.ts`, and `checks/consent-banner-build.test.ts` for the
+markup of every page). A build without a key has no such statement in its head script, and each
+build's pages carry the integrity of their own script.
+
+The statement decides the first paint only. Once the tracker exists, the site's wiring
+(`src/account/site-tracker.ts`, with the tracking package's `followConsentAsking`) keeps the mark
+following the tracker's consent through its `onChange`: a visitor who withdraws on a page loaded
+with a choice stored, or whose choice is cleared in another tab, sees the banner again, and a choice
+removes the mark. The banner leaves the mark to the page, as it is the page's stylesheet that hides
+it.
+
+Until the page hydrates, the banner's three buttons are drawn unavailable (`aria-disabled`, faded,
+at the same size and place and still focusable), as none of them can do anything before the
+tracker's consent object arrives; a press then stores nothing. When it arrives they become
+available in place, keeping focus, and nothing moves (both states are checked with axe). Drawn late by the browser, the banner was the largest text of the first
+screen of the account's forms, painted 2.5 s after the page began on Lighthouse's profile.
 
 ### The CMS
 
@@ -357,15 +396,19 @@ Both pages are in the navigation, the footer, the sitemap and the home page's li
    The workspace packages are TypeScript source; `stencil.config.ts` transpiles their files with
    the components package's own plugin (`@identgineer/components/stencil-workspace-sources`). Two outputs are written: `www/build`, the client build the pages load,
    and `hydrate/`, the server build that renders them. The `www` copy step adds the tokens
-   stylesheet, the variation bootstrap script, the site stylesheet and the icon under `www/assets`.
+   stylesheet, the site stylesheet and the icon under `www/assets`.
    The library's built types are not there before its build, and CI lints and type-checks first, so
    `tsconfig.json` maps `@identgineer/components` to its source, whose `src/components.d.ts` is
    committed. `tsconfig.build.json` drops the mapping, so Stencil reads the built collection. Both
    `src/components.d.ts` files are written again by every build, and CI fails if that changes them.
 2. **`scripts/prerender.ts`** renders every page with the hydrate build's `renderToString`. The
-   document it starts from (`scripts/document.ts`) puts the variation bootstrap script first in the
-   head, blocking and checked by its integrity, then the stylesheets as plain links, so a stored or
-   URL-given choice is on the root before the first paint. Shadow roots are written as declarative
+   document it starts from (`scripts/document.ts`) puts the head script, `assets/bootstrap.js`,
+   first in the head, blocking and checked by its integrity, then the stylesheets as plain links, so
+   a stored or URL-given choice is on the root before the first paint. The prerenderer writes that
+   script (`scripts/head-script.ts`): the variation bootstrap's text
+   (`@identgineer/variations`' `bootstrapScript()`), then the statement that marks a visitor the
+   consent banner will ask (above, "The account's pages"), which a build without a tracking key
+   leaves out. Shadow roots are written as declarative
    shadow DOM: a page is drawn and styled by the HTML parser alone. Stencil's prerender document
    lacks three things the components reach for while they connect (`adoptedStyleSheets`,
    `MutationObserver` and native `validity`); `scripts/server-document.ts` gives each the answer a
@@ -441,6 +484,272 @@ response, and `files` names, by its path in `www`, each account page with the he
 its code until the page takes it out, `Referrer-Policy: no-referrer`). The reset page also says
 `<meta name="referrer" content="no-referrer">` first in its head, so a deployment that drops the
 header still sends no referrer.
+
+## Lighthouse
+
+Every page is measured with Lighthouse, on its mobile profile, and held to budgets: performance,
+accessibility, best practices and SEO at 95 or above, a largest contentful paint, a total blocking
+time and a cumulative layout shift (0.02 or less), and the bytes of script, style, fonts and images
+and the number of requests a page may cost. The CI job `lighthouse` runs it on every push, in six
+shards, and keeps every page's report as a workflow artifact (`lighthouse-reports-<shard>`, the
+JSON and the HTML of the page's typical run, and `measurements.json` with every run).
+
+```sh
+pnpm --filter @identgineer/site build                 # the pages Lighthouse measures
+pnpm --filter @identgineer/site lighthouse            # every page, five runs each: about an hour
+pnpm --filter @identgineer/site lighthouse --shard 2  # the pages of one shard
+pnpm --filter @identgineer/site lighthouse --only /docs/ --only /identity/
+pnpm --filter @identgineer/site lighthouse --list     # the pages, measuring nothing
+pnpm --filter @identgineer/site lighthouse:check      # every page is in exactly one shard
+pnpm --filter @identgineer/site test:lighthouse       # the heavy page that must fail, and more
+```
+
+Reports go to `apps/site/lighthouse-reports/` (`--out` changes it). The Chromium is the one in
+`IDG_CHROMIUM_PATH`, a preinstalled one at `/opt/pw-browsers/chromium`, or else the one Playwright
+installed for the browser suite, so nothing is downloaded. The run exits with 0 when every page is
+within its budgets and 1 when any is not; in GitHub Actions each broken budget is also an error
+annotation, each page that needed a second measurement a warning annotation, and both are written
+to the job's summary.
+
+### What is measured
+
+- **Pages.** Every prerendered page as a deployment builds it: with a backend and a tracking key,
+  so that every page asks for consent and asks the CMS who is signed in. The run prerenders a copy
+  of the build so (`scripts/build-with-backend.ts`, which the browser suite uses too), with a CMS
+  of its own on the machine that knows no visitor (`lighthouse/fake-cms.ts`: it answers the
+  session refresh with the 401 the CMS gives). Each route of the table, the page of each of the
+  components, the account's pages and the 404 page (asked for at `/no-such-page/`) are measured in
+  the layout a visitor gets; the home page and the identity page, the longest reading page, also in
+  each of the other seven layouts (`/?idg-layout=side-rail`). Every page in every layout would take
+  eight times as long, for pages that differ in their content and not in the shell the layouts
+  arrange. Five pages are also measured in the build without a backend, which a developer's
+  `pnpm build` makes and a deployment does not: the home page, the identity page, a component's
+  page, the sign-in page (which says there is no backend) and the 404 page, named
+  `no-backend:/` and so on. 98 pages in all.
+- **The pages for a signed-in visitor** (`/account/`, `/account/properties/`, `/dashboard/`) are
+  measured at the page they send a signed-out visitor to (`/account/sign-in/?next=%2Fdashboard%2F`),
+  as a client-side redirect cannot be scored as a page: Lighthouse counts the whole load of the
+  first page, the app and the session check, before the first paint of the second, which is then
+  the page's first paint 2.5 s after it began (performance 93 in the measurements of the redirect).
+  The browser suites check the redirect itself.
+- **Runs.** Each page is measured five times, each run in a Chromium of its own, one at a time, in
+  five passes over all the pages (not five runs of a page in a row, so that a spell of a busy
+  machine spoils one run of a page, not its median). Lighthouse's own mobile profile is written
+  out in `lighthouse/measure.ts` and pinned with the version (`lighthouse` 13.6.0): a 412 by 823
+  screen, simulated throttling (a 150 ms round trip, 1.6 Mbps, a CPU four times slower), so that a
+  result depends on the page and the machine's speed and not on its network. The report kept for
+  a page is that of the run whose performance score is the median.
+- **What is judged in every run, and what by the median.** What does not depend on the machine is
+  judged in every one of the five runs, and a page fails if any run breaks it: the accessibility,
+  best practices and SEO scores, the bytes of each kind, the number of requests, a request to any
+  address outside the local servers, and a run that ended at another address than the page's (the
+  failure names the runs: `in run 4`, `in runs 3, 4`, `in every run`). The times depend on the
+  machine and are judged by their median: the performance score, the largest contentful paint and
+  the total blocking time, and the layout shift. A value that is not a finite number fails the
+  page, as does a report that lacks one.
+- **Measured again.** A page whose median broke the performance score, the largest contentful paint
+  or the total blocking time, and nothing else, is measured again, alone, five more runs once the
+  others are done, and is judged by that second measurement. A page that broke anything else, or a
+  layout shift, fails at once. A page that was saved by a second measurement is printed as
+  `RECOVERED` with every run of the first, is a warning annotation in CI and is listed in the job's
+  summary, and `measurements.json` keeps both measurements (`earlierMeasurements`), so a page that
+  needs it often is seen.
+- **The machine's speed.** Before the first pass and after each one, the run measures a page of
+  fixed work (`lighthouse/calibration.ts`: twenty scripts of the same computation and sixty shadow
+  roots each, served by the same server), whose main-thread work is the machine's. It was 440 to 858
+  ms on GitHub's runners and 571 to 826 ms on the four-core machine the budgets were set on; held to
+  one core (`taskset -c 0`), 1183 to 1881 ms on one machine and 1294 to 2060 ms on another, where
+  the pages blocked several times as long. A measurement during which it took more than 1100 ms
+  (about one and a half times the usual median) was made on a machine too slow or busy to measure
+  by. A page that is still slow in its second measurement is measured a third time only if the
+  machine was too slow during the second, and if the third is slow too it fails saying so, with the
+  calibrations ("the machine was too slow or busy to measure by: the calibration page's main-thread
+  work was 1569 1501 1554 1704 1936 1781 ms (usually 440 to 860, at most 1100)", from a run held to
+  one core). Being taken as too slow never passes a page: it buys a slow page its third measurement
+  and the message, nothing else (a unit test pins this). The detection is best effort: a slow or
+  busy machine can calibrate under the limit on some passes and be taken for a usual one, and its
+  pages then fail with their budgets alone. The log prints each measurement's calibrations, and the
+  log of a page that fails gives each of its runs' total blocking time, largest contentful paint,
+  performance, main-thread work and the benchmark index, and its folder in the artifact has the
+  report of its worst run (`report-worst.html`) beside the typical one.
+- **Served as deployed.** The pages come from the repository's static server
+  (`scripts/static-server.ts`) with the headers the build wrote to `_headers.json`: the strict
+  policy, `X-Robots-Tag` and the rest. Lighthouse's own scripts run under that policy as they are;
+  nothing is relaxed. Lighthouse asks for gzip alone (`Accept-Encoding: gzip`), the compression
+  every shared host gives, and the byte budgets are gzip's. **A host must compress HTML, CSS,
+  JavaScript and JSON with gzip at least**: without it the home page is 275 KB and its first
+  contentful paint 3.3 s, with it 28 KB and 1.4 s. A host that sends Brotli does better than
+  the budgets.
+- **Nothing leaves the machine.** Chromium resolves no name but `127.0.0.1`
+  (`--host-resolver-rules`), uses no proxy (`--no-proxy-server`: a proxy in the environment would
+  resolve names on its side and carry the browser's own connections out, which a test of
+  `test:lighthouse` pins), and its error pages make no DNS probes
+  (`alternate_error_pages.enabled` off: before, a page that could not be reached sent four UDP
+  packets to 8.8.8.8, seen with `strace`; `test:lighthouse` reads the preference back from the
+  launched Chromium's `chrome://prefs-internals`, so a launch without it fails). The run fails any page that asked for an address
+  outside the local servers in any run, whether or not the request got anywhere (`fonts.example`
+  in the heavy page of `test:lighthouse` does that), and a run that ended at another address, such
+  as the browser's error page for a host it may not reach, fails with that, not with what the
+  error page lacks. Lighthouse sends nothing anywhere; the reports are files.
+- **The robots.txt audits.** Lighthouse fetches `/robots.txt` from inside the page, which the
+  policy's `default-src 'none'` forbids, so its `robots-txt` audit cannot run as it is (it reports
+  "CSP violation") and `is-crawlable` would judge the page as if there were none. The policy is
+  not relaxed: the run fetches the file from the same server and gives it to Lighthouse's own
+  checks (`lighthouse/robots-txt.ts`): the file's validity, and `is-crawlable` run again on the
+  run's own artifacts with the real file. `robots.lighthouse.test.ts` measures pages served with a
+  robots.txt that allows everything, disallows everything, disallows the measured page and is
+  invalid, in a real browser. A report in which the audits ran is left as it is.
+
+### The budgets
+
+`lighthouse/budgets.ts` is the one place of the budgets. The default is the limit of every page; a
+page that needs more is named in `PAGE_BUDGETS` with its reason, and may not be given a lower score.
+
+| Measurement              | Budget | Most any page measured                                                                       |
+| ------------------------ | ------ | -------------------------------------------------------------------------------------------- |
+| Performance              | 95     | 97 at the lowest median (the home page in three layouts), 90 in the lowest single run        |
+| Accessibility            | 95     | 100 in every run                                                                             |
+| Best practices           | 95     | 96 in every run of the pages with a backend (the CMS's 401) and of the 404 pages (their 404) |
+| SEO                      | 95     | 100 in every run, the noindex pages without `is-crawlable` (below)                           |
+| Largest contentful paint | 2.5 s  | 1356 ms at the slowest median; a single run up to 3.5 s                                      |
+| Total blocking time      | 300 ms | 207 ms at the slowest median (the home page in the bento layout); 251 ms in a run            |
+| Cumulative layout shift  | 0.02   | 0 in every median; 0.043 in the worst of 1470 runs                                           |
+| JavaScript               | 295 KB | 284 KB (the home page; the brand components' pages: 307 to 343 KB, each its own budget)      |
+| CSS                      | 40 KB  | 38.5 KB                                                                                      |
+| Fonts, images            | 0      | 0                                                                                            |
+| Requests                 | 55     | 51 (the home page in every layout and two of the brand components' pages)                    |
+
+Bytes are transferred bytes, as gzip compresses them, and the same in every run of a page. A page
+that breaks a budget fails with its name, the measurement, its value and the budget, and for what
+is judged in every run the runs it broke it in, for example `/docs/: CSS 41210 bytes is over the
+budget of 40000 bytes in every run` or `/docs/: total blocking time 310 ms is over the budget of 300
+ms`. To change a budget, change it in `budgets.ts` with the measurement that justifies it; the unit
+tests refuse a score under 95, a layout shift over 0.02, a limit for a page that is not measured and
+an exclusion of a page it does not belong to.
+
+**Excluded audits** are named per page in `budgets.ts`, each with its reason, and a test fails for
+one that excludes a page it should not; the run fails for one that excludes nothing (the audit
+passes in every run). The score of a page is then worked out without that audit and held to the
+same 95.
+
+| Audit              | Pages                                                                                      | Why                                                                                                                                                 |
+| ------------------ | ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `is-crawlable`     | the six account pages, the sign-in page without a backend, and the 404 page in both builds | They ask not to be indexed (`noindex`), which the audit fails by definition. A test checks the list is exactly the pages whose HTML says `noindex`. |
+| `http-status-code` | the 404 page, in both builds                                                               | The server answers it with status 404. A test fetches every page and checks the list is exactly those not answered with 200.                        |
+
+### How steady it is
+
+Three complete runs of the final code, one after another on an otherwise idle four-core machine
+(1470 runs: 98 pages, five runs each, three times), each in 57 to 59 minutes. Every one of the 294
+page medians is within its budgets, and no page needed a second measurement.
+
+- **Bytes and requests do not vary**: the same on every run of a page, to the byte.
+- **Accessibility** was 100 in every run, best practices 96 or 100, and SEO 100 once `is-crawlable`
+  is left out of the pages that ask not to be indexed.
+- **Layout shift** was 0 in every median, and above 0 in 3 of the 1470 runs (0.043 at the most, on
+  `/components/idg-grid/`).
+- **The largest contentful paint** is simulated from the connection and is 1354 ms to within 4 ms
+  (1202 ms on the pages with a short first screen) in 1413 of the 1470 runs. The slowest median was
+  1356 ms, and a page's median varied by at most 3 ms between the three runs. 27 runs were later
+  than 2 s (3.5 s at the most), which is why the median is used.
+- **The total blocking time** is the machine's: 55 ms at the median of the runs, 151 ms at the 95th
+  percentile, 251 ms at the most. The slowest median was 207 ms (the home page in the bento layout),
+  and a page's median varied by up to 84 ms between the three runs (`/variations/`).
+- **The performance score** of a median was never below 97. 11 single runs were below 95 (90 at the
+  lowest), each outvoted by the page's other runs.
+- **The machine**: the calibration page took 577 to 826 ms in the 18 calibrations, and Lighthouse's
+  benchmark index ran from 1680 to 3486.
+- **The fragile pages**, the home page in its eight layouts and the brand editor's page, had medians
+  of 96 to 207 ms of blocking time and performance 97 to 99 over the three runs. With each page's
+  fifteen runs resampled, a single measurement of five breaks a time budget in at most 0.3 % of
+  resamples for these pages; the most for any page was 1.5 % (`/components/idg-cluster/`, from two
+  late paints in its fifteen runs), under the 2 % aimed at.
+
+Lighthouse could not record the load (`NO_NAVSTART`) in 5 to 13 runs of each full measurement: that
+run is made again, and the retry is printed. A page that could not be measured at all is not
+measured again; it fails.
+
+### Known findings
+
+Measuring the build a deployment makes found what the build without a backend hides, and these
+were fixed. With the consent banner and a CMS that answers at once, the account's forms had a
+cumulative layout shift of 0.08 to 0.18, where the footer was pushed down when the form replaced
+"Checking whether you are signed in" (the form's place is now kept from the first paint, above).
+The consent banner, which the browser drew only once the page had hydrated, was the largest text of
+the first screen of a page with little text, such as the account's forms: their largest contentful
+paint was 3 to 3.7 s. The banner is now drawn by the prerender and shown before the first paint to
+a visitor the tracker will ask ("The account's pages"), and those pages paint at 1.35 s.
+
+What is left is a cost of the way the account's pages know the visitor, and is not scored:
+`/account/`, `/account/properties/` and `/dashboard/` send a signed-out visitor to sign in once the
+browser has asked the CMS who is signed in, which comes after the whole page has loaded and
+hydrated. Lighthouse counts both loads: 88 requests and 500 KB of script when it was measured, a
+first contentful paint at 2.5 s and performance 93, under the 95. The first page could send the
+visitor sooner only by asking the CMS before the page's code has loaded, which a strict policy and
+the identity package, which keeps the session in the page, leave to the page. These three pages are
+therefore measured at the page they send a signed-out visitor to (see "What is measured"), and the
+redirect is a cost a visitor who opens one of them without a session pays once.
+
+Lighthouse also reports, without scoring, that `site.css` is not minified (its comments are the
+documentation of the styles: 8 KB, about 1 KB compressed) and that most of it is unused by any one
+page (15 KB), that the stylesheets and `bootstrap.js` block the first paint (they are what stops
+the page flashing before it is styled, and the banner showing late), and that the server's
+`Cache-Control: no-store` keeps pages out of the back/forward cache (the static server never
+caches, so that a test reads the build it was given; a host does cache).
+
+### Why six shards
+
+The runs are one after another on one worker, so they do not disturb each other: a run takes about 7
+seconds here, a page about 35 seconds in its five runs, and the 98 pages about an hour with the
+calibrations (57 to 59 minutes in the three runs above). They are dealt to six shards of 17 or 16
+(`lighthouse/targets.ts`; the CI job's matrix is checked against the list), each about 10 minutes of
+measuring on a machine like this one after the install and the build (about 1 minute in CI), and
+the first shard runs `test:lighthouse` too (about two and a half minutes). The job's limit is 40
+minutes, room for a runner half as fast, or for a second measurement of every page of a shard.
+`lighthouse:check`, and a unit test, check that every page is in exactly one shard. A run that
+Lighthouse could not make, because the browser did not record the load (`NO_NAVSTART`), is made
+again and says so.
+
+The CI job installs Playwright's Chromium without its system packages, which came from a mirror
+that took 6.5 to 7.8 minutes, and the runner's image already has what Chromium links to: it
+installs them only if the browser does not start (`lighthouse/chromium-starts.ts`, which starts it
+with `--version`).
+
+### A failure on the first CI run
+
+The first run in CI (five shards of three runs) passed four shards in about 8.3 minutes each and
+failed the fifth, on `/components/idg-link/`, with a total blocking time of 2013 ms (median of
+three) and performance 72. The passes of that shard took 2:51 and 2:38 where the others took about
+2:16, and the other 94 pages' medians matched local ones, so the runner stalled for a while rather
+than the page being slow. The cause is not proven: the log had no benchmark index, and the uploaded
+report could not be downloaded from where this was investigated. It could not be reproduced here
+in 42 runs of the page in the usual font and in DejaVu, with six programs using every core, or with
+the browser stopped for a second. The method was changed rather than the budget: five runs instead
+of three, a slow page measured again alone, a page of fixed work measured before and after each
+pass so that a slow or busy machine shows in the log, and a log of each run's values for a failing
+page, so the next such failure has the evidence in the log. The budgets, and the floor of 95, are
+unchanged.
+
+### The total blocking time of the home page
+
+The home page, its arrangements and the brand editor's page are the pages the total blocking time
+touches most: a median of 96 to 207 ms at four times slowed, and performance 97 to 99. It comes
+from the Stencil core's first hydration of the page's components and the style and layout that
+follows. The prerendered HTML repeats each component's CSS in every declarative shadow root, 66
+`<style>` blocks on the home page without a backend, 215 KB of its 275 KB of HTML (61 KB if each
+were once); Stencil takes each prerendered sheet over as it hydrates rather than adding its own.
+Things tried and not kept: replacing the shadow roots' styles with a shared stylesheet link took the
+blocking time from 188 to 133 ms but delayed the largest contentful paint from 1.35 to 2.5 s and
+moved the layout (0.046); a different Stencil task queue (`congestionAsync`: no gain, as Stencil
+does not split the first hydration across frames whatever the queue); setting Lighthouse's CPU
+slowdown from its benchmark index (the index hardly follows the machine's speed: on one core it
+stayed near 1900 while the blocking time quadrupled); and leaving the two reads of computed style
+made as the page hydrates (the layout's navigation mode and the consent banner's reserved space) to
+the first ResizeObserver callback, which left the long tasks as they were in a profile of five
+loads. In thirty runs of each of these nine pages, a single measurement of five runs broke a time
+budget in at most 8 of 20,000 resamples (0.04 %), so they are within their budgets with margin as
+they are; emitting each component's CSS once in the prerender is the follow-up, a change to the
+prerender and to every page's HTML left to its own task.
 
 ## Tests
 

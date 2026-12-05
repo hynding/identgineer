@@ -14,6 +14,7 @@ interface BannerElement extends HTMLElement {
   placement?: string;
   announceSignal?: boolean;
   preferences?: string;
+  asking?: boolean;
 }
 
 async function mount(
@@ -58,6 +59,69 @@ describe("idg-consent-banner without a consent object", () => {
 
   it("ignores a value that is not a consent object", async () => {
     const { root } = await mount({ get: () => ({ state: "unknown" }) });
+    expect(banner(root)).toBeNull();
+  });
+});
+
+describe("idg-consent-banner drawn before its consent object, as a server draws it (asking)", () => {
+  it("draws the question as it is drawn for a visitor who has not chosen, every element and attribute alike but its three buttons, which are unavailable until then", async () => {
+    const before = await mount(undefined, { asking: true });
+    const drawn = shadowOf(before.root).innerHTML;
+    expect(banner(before.root)?.getAttribute("role")).toBe("region");
+    expect(
+      Array.from(shadowOf(before.root).querySelectorAll("idg-button")).map((each) => [
+        each.className.split(" ")[0],
+        each.getAttribute("unavailable"),
+      ]),
+    ).toEqual([
+      ["decline", ""],
+      ["accept", ""],
+      ["choose", ""],
+    ]);
+    removeHost(before.root);
+    const asked = await mount(createFakeConsent().consent);
+    expect(shadowOf(asked.root).querySelectorAll("idg-button[unavailable]")).toHaveLength(0);
+    expect(drawn.replaceAll(' unavailable=""', "").replaceAll(' aria-disabled="true"', "")).toBe(
+      shadowOf(asked.root).innerHTML,
+    );
+  });
+
+  it("keeps the question, element for element, when the consent object of a visitor who has not chosen arrives, and makes its buttons available in place", async () => {
+    const { root, waitForChanges } = await mount(undefined, { asking: true });
+    const region = banner(root);
+    const buttons = Array.from(shadowOf(root).querySelectorAll("idg-button"));
+    root.consent = createFakeConsent().consent;
+    await waitForChanges();
+    expect(banner(root)).toBe(region);
+    expect(Array.from(shadowOf(root).querySelectorAll("idg-button"))).toEqual(buttons);
+    expect(buttons.map((each) => each.hasAttribute("unavailable"))).toEqual([false, false, false]);
+  });
+
+  it.each([
+    ["granted", { state: "granted" as const }],
+    ["denied", { state: "denied" as const }],
+    ["denied under Global Privacy Control", { state: "denied" as const, reason: "gpc" as const }],
+  ])(
+    "takes the question away when the consent object says the visitor has %s",
+    async (_, initial) => {
+      const { root, waitForChanges } = await mount(undefined, { asking: true });
+      root.consent = createFakeConsent(initial).consent;
+      await waitForChanges();
+      expect(banner(root)).toBeNull();
+    },
+  );
+
+  it("does nothing on a press before the consent object arrives, as there is nothing to store", async () => {
+    const { root, waitForChanges } = await mount(undefined, { asking: true });
+    pressed(root, ".accept");
+    pressed(root, ".decline");
+    await waitForChanges();
+    expect(events.seen).toEqual([]);
+    expect(banner(root)).not.toBeNull();
+  });
+
+  it("is drawn as nothing without the attribute, as before", async () => {
+    const { root } = await mount(undefined, { asking: false });
     expect(banner(root)).toBeNull();
   });
 });

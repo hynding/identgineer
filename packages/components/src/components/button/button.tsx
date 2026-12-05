@@ -44,6 +44,14 @@ export class IdgButton {
   /** Shows a spinner and blocks activation, but keeps the control focusable. */
   @Prop({ reflect: true }) loading = false;
 
+  /**
+   * Unavailable for now: marked `aria-disabled`, drawn faded and kept in the tab order, so focus
+   * stays on it, and a press does nothing. For an action that is not ready yet, such as one that
+   * waits for an object the page gives later; unlike `loading`, no spinner replaces the start slot,
+   * so nothing changes size when it becomes available.
+   */
+  @Prop({ reflect: true }) unavailable = false;
+
   /** Renders a link. Only http, https, mailto, tel and relative urls are kept. */
   @Prop() href?: string;
 
@@ -81,6 +89,17 @@ export class IdgButton {
     if (native && "ariaControlsElements" in native) {
       native.ariaControlsElements = this.accessibleControls ?? null;
     }
+    this.reconcileUnavailable();
+  }
+
+  // A button drawn on the server while unavailable carries aria-disabled in its markup. Hydration
+  // keeps an attribute the browser's first render leaves out, so one that has become available
+  // before its script ran would stay marked unavailable; the state decides it after every render.
+  private reconcileUnavailable(): void {
+    const native = this.native;
+    if (!native) return;
+    if (this.markedUnavailable()) native.setAttribute("aria-disabled", "true");
+    else native.removeAttribute("aria-disabled");
   }
 
   // Handled on the inner control, which every pointer and keyboard activation passes through,
@@ -94,8 +113,15 @@ export class IdgButton {
     if (!this.isLink()) this.activateForm();
   };
 
+  // What aria-disabled says: a link with no href left, or a button that is busy or unavailable
+  // (a disabled button says it with the native attribute).
+  private markedUnavailable(): boolean {
+    if (this.isLink()) return this.isBlocked() || safeUrl(this.href) === undefined;
+    return (this.loading || this.unavailable) && !this.disabled;
+  }
+
   private isBlocked(): boolean {
-    return this.disabled || this.loading;
+    return this.disabled || this.loading || this.unavailable;
   }
 
   private isLink(): boolean {
@@ -144,7 +170,7 @@ export class IdgButton {
           {...shared}
           href={href}
           role={unavailable ? "link" : undefined}
-          aria-disabled={unavailable ? "true" : undefined}
+          aria-disabled={this.markedUnavailable() ? "true" : undefined}
           target={unavailable ? undefined : this.target}
           rel={unavailable ? undefined : linkRel(this.target, this.rel)}
         >
@@ -159,7 +185,7 @@ export class IdgButton {
         {...shared}
         type={oneOf(BUTTON_TYPES, this.type, "button")}
         disabled={this.disabled}
-        aria-disabled={this.loading && !this.disabled ? "true" : undefined}
+        aria-disabled={this.markedUnavailable() ? "true" : undefined}
       >
         {content}
       </button>,

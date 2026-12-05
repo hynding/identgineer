@@ -1,4 +1,5 @@
 import {
+  Build,
   Component,
   Element,
   Event,
@@ -85,6 +86,14 @@ export class IdgConsentBanner {
 
   /** The id of an `idg-consent-preferences` elsewhere in the page that "Choose" opens. */
   @Prop() preferences?: string;
+
+  /**
+   * Draw the question while no consent object is given: for a page drawn on the server, which
+   * cannot know the visitor's choice and draws the banner as it is drawn for one who has not
+   * chosen, for the page to show or hide before its first paint (README, "Drawn on the server").
+   * The consent object, once given, decides as always; a press before it does nothing.
+   */
+  @Prop({ reflect: true }) asking = false;
 
   /**
    * Fires when the user chooses here, with the state that is now stored. A change made elsewhere
@@ -199,6 +208,9 @@ export class IdgConsentBanner {
   }
 
   private syncReservedSpace(): void {
+    // A server's render is drawn into a page that has no window yet; what it writes on the root
+    // element would be a style attribute in the markup, which a strict policy refuses.
+    if (!Build.isBrowser) return;
     const bar = this.host.shadowRoot?.querySelector<HTMLElement>(".banner");
     const placement = oneOf(CONSENT_PLACEMENTS, this.placement, "bottom");
     if (bar === null || bar === undefined || placement !== "bottom") {
@@ -298,6 +310,9 @@ export class IdgConsentBanner {
     const placement = oneOf(CONSENT_PLACEMENTS, this.placement, "bottom");
     const slotted = this.slottedPanel();
     const drawsPanel = slotted !== undefined && (slotted.modal === true || this.preferencesShown);
+    // Drawn ahead of its consent object, a press could store nothing: the buttons say they are not
+    // ready, at the same size and place, and become available in place when it arrives.
+    const unavailable = this.binding.current() === undefined;
     return (
       <div
         class={{ banner: true, [`placement-${placement}`]: true }}
@@ -315,6 +330,7 @@ export class IdgConsentBanner {
           <idg-button
             class="decline"
             part="decline"
+            unavailable={unavailable}
             variant="secondary"
             fullWidth
             onClick={this.decline}
@@ -324,6 +340,7 @@ export class IdgConsentBanner {
           <idg-button
             class="accept"
             part="accept"
+            unavailable={unavailable}
             variant="secondary"
             fullWidth
             onClick={this.accept}
@@ -333,6 +350,7 @@ export class IdgConsentBanner {
           <idg-button
             class="choose"
             part="choose"
+            unavailable={unavailable}
             variant="ghost"
             fullWidth
             accessibleExpanded={
@@ -368,9 +386,14 @@ export class IdgConsentBanner {
   }
 
   render() {
-    // Without a consent object there is nothing to ask about, so nothing is drawn at all.
-    if (this.binding.current() === undefined) return null;
     const labels = mergeLabels(CONSENT_BANNER_LABELS, this.labels);
+    // Without a consent object there is nothing to ask about, so nothing is drawn at all, unless
+    // the question is drawn ahead of it.
+    if (this.binding.current() === undefined) {
+      return this.asking
+        ? [this.renderAsking(labels), <AnnouncementView announcement={this.announcement} />]
+        : null;
+    }
     return [this.renderState(labels), <AnnouncementView announcement={this.announcement} />];
   }
 }

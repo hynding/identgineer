@@ -25,6 +25,14 @@ const LEDES: Readonly<Record<AccountView, string>> = {
 /** The signed-in pages, linked from each other. */
 const SIGNED_IN_PAGES = accountRoutes().filter((route) => route.access === "signed-in");
 
+/** The client as the library's forms take it, or nothing in the prerendered page, which has none. */
+function clientOf(client: IdentityClient | undefined): { client: IdentityClient } | object {
+  return client === undefined ? {} : { client };
+}
+
+/** The pages that are a form for a visitor who is signed out. */
+const FORM_VIEWS: readonly AccountView[] = ["sign-in", "register", "reset"];
+
 function routeOf(view: string): AccountRoute | undefined {
   return accountRoutes().find((route) => route.view === view);
 }
@@ -236,10 +244,10 @@ export class SiteAccountPage {
     );
   }
 
-  private renderSignIn(client: IdentityClient) {
+  private renderSignIn(client: IdentityClient | undefined) {
     return (
       <div class="account-form">
-        <idg-sign-in client={client}>
+        <idg-sign-in {...clientOf(client)}>
           <a slot="reset" href="/account/reset/">
             Forgot your password?
           </a>
@@ -251,10 +259,10 @@ export class SiteAccountPage {
     );
   }
 
-  private renderRegister(client: IdentityClient) {
+  private renderRegister(client: IdentityClient | undefined) {
     return (
       <div class="account-form">
-        <idg-register client={client}>
+        <idg-register {...clientOf(client)}>
           <a slot="sign-in" href="/account/sign-in/">
             Already have an account? Sign in
           </a>
@@ -280,7 +288,7 @@ export class SiteAccountPage {
     );
   }
 
-  private renderReset(client: IdentityClient) {
+  private renderReset(client: IdentityClient | undefined) {
     const code = this.resetCode;
     return (
       <div class="account-form">
@@ -291,13 +299,13 @@ export class SiteAccountPage {
           </idg-alert>
         ) : null}
         {code.kind === "code" ? (
-          <idg-password-reset client={client} mode="complete" code={code.code}>
+          <idg-password-reset {...clientOf(client)} mode="complete" code={code.code}>
             <a slot="request" href="/account/reset/">
               Ask for a new link
             </a>
           </idg-password-reset>
         ) : (
-          <idg-password-reset client={client} mode="request">
+          <idg-password-reset {...clientOf(client)} mode="request">
             <a slot="sign-in" href="/account/sign-in/">
               Back to sign in
             </a>
@@ -358,7 +366,63 @@ export class SiteAccountPage {
     }
   }
 
+  /** The form of a page that is one, drawn whether or not the browser has shown it yet. */
+  private renderForm(route: AccountRoute) {
+    switch (route.view) {
+      case "sign-in":
+        return this.renderSignIn(this.client);
+      case "register":
+        return this.renderRegister(this.client);
+      default:
+        return this.renderReset(this.client);
+    }
+  }
+
+  /** What stands over a form while it is not shown: the wait, or a notice that it cannot be. */
+  private renderOverForm(access: Access) {
+    switch (access.kind) {
+      case "checking":
+      case "redirect":
+        return this.renderWaiting("Checking whether you are signed in…");
+      case "signing-out":
+        return this.renderWaiting("Signing out…");
+      case "unreachable":
+        return this.renderUnreachable();
+      case "signed-out-unreachable":
+        return this.renderSignedOutUnreachable();
+      case "show":
+        // The prerendered page, which has no client: the browser draws the form.
+        return this.client === undefined ? this.renderWaiting("Loading the form…") : null;
+      default:
+        return null;
+    }
+  }
+
+  /**
+   * A form is in the page whether it is shown or not, hidden under what stands over it until the
+   * browser knows nobody is signed in, so the place it takes is the form's own, in every font and at
+   * every width, and the footer under it never moves when the form is shown. The prerendered page
+   * has the form too, without a client, and a visitor without a script does not see it.
+   */
+  private renderFormStage(route: AccountRoute, access: Access) {
+    const over = this.renderOverForm(access);
+    return [
+      <div class="account-stage">
+        <div
+          class={{ "account-stage-form": true, "needs-script": true, "is-covered": over !== null }}
+        >
+          {this.renderForm(route)}
+        </div>
+        {over}
+      </div>,
+      access.kind === "registered" ? this.renderThisPageOnly("Your account is ready") : null,
+    ];
+  }
+
   private renderBody(route: AccountRoute, access: Access) {
+    if (FORM_VIEWS.includes(route.view) && access.kind !== "no-backend") {
+      return this.renderFormStage(route, access);
+    }
     switch (access.kind) {
       case "no-backend":
         return this.renderNoBackend();
@@ -372,9 +436,7 @@ export class SiteAccountPage {
       case "signed-out-unreachable":
         return this.renderSignedOutUnreachable();
       case "registered":
-        return this.client === undefined
-          ? null
-          : [this.renderRegister(this.client), this.renderThisPageOnly("Your account is ready")];
+        return null;
       case "show":
         // In the prerendered page the show of the password reset still waits for the browser.
         return this.client === undefined

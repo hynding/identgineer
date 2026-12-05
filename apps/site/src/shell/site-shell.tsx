@@ -34,23 +34,30 @@ function openAnalyticsChoices(): void {
 /**
  * The consent banner and the panel of the analytics choice, for a build that tracks itself: the
  * banner asks once, at the end of the page, and the panel, which the banner's "Choose" and the
- * footer open, changes or withdraws the choice. They are drawn in the browser only, as the choice
- * is the visitor's and is read from their storage. A build without a property tracks nothing, so
- * there is nothing to ask.
+ * footer open, changes or withdraws the choice. The banner is drawn into the page as it is for a
+ * visitor who has not chosen (`asking`), hidden, and the head script shows it before the first paint
+ * to such a visitor only (`CONSENT_ASKING_ATTRIBUTE`); in the browser it is given the tracker's
+ * consent and keeps what it drew. The panel is drawn in the browser only, closed until asked for. A
+ * build without a property tracks nothing, so there is nothing to ask.
  */
 function ConsentParts() {
-  const backend = Build.isBrowser ? pageBackend() : undefined;
-  const tracker = backend === undefined ? undefined : pageTracker(backend);
-  if (tracker === undefined) return null;
-  return [
-    <idg-consent-preferences id={ANALYTICS_CHOICES} consent={tracker.consent} modal />,
+  const backend = pageBackend();
+  if (backend?.trackingKey === undefined) return null;
+  const tracker = Build.isBrowser ? pageTracker(backend) : undefined;
+  // Last, here and in the server's render, so that the browser's first render keeps the banner
+  // drawn on the server however many parts it adds before it.
+  const banner = (
     <idg-consent-banner
       class="site-consent"
-      consent={tracker.consent}
+      consent={tracker?.consent}
       placement="bottom"
       preferences={ANALYTICS_CHOICES}
-    />,
-  ];
+      asking
+    />
+  );
+  return tracker === undefined
+    ? banner
+    : [<idg-consent-preferences id={ANALYTICS_CHOICES} consent={tracker.consent} modal />, banner];
 }
 
 /**

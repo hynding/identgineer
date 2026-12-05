@@ -149,6 +149,33 @@ describe("idg-button loading", () => {
   });
 });
 
+describe("idg-button unavailable", () => {
+  it("marks the control unavailable, keeps it in the tab order and draws the same label without a spinner", async () => {
+    const { root } = await render(<idg-button unavailable>Accept</idg-button>);
+    const native = control(root);
+    expect(native.getAttribute("aria-disabled")).toBe("true");
+    expect(native.hasAttribute("disabled")).toBe(false);
+    expect(native.hasAttribute("aria-busy")).toBe(false);
+    expect(root.shadowRoot?.querySelector('[part="spinner"]')).toBeNull();
+    expect(root.getAttribute("unavailable")).toBe("");
+  });
+
+  it("does not deliver clicks, and does once it is available again, in the same control", async () => {
+    const { root, waitForChanges } = await render(<idg-button unavailable>Accept</idg-button>);
+    const onClick = vi.fn();
+    root.addEventListener("click", onClick);
+    const before = control(root);
+    before.click();
+    expect(onClick).not.toHaveBeenCalled();
+    (root as HTMLElement & { unavailable: boolean }).unavailable = false;
+    await waitForChanges();
+    expect(control(root)).toBe(before);
+    expect(before.hasAttribute("aria-disabled")).toBe(false);
+    before.click();
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("idg-button as a link", () => {
   it("renders an anchor with the url", async () => {
     const { root } = await render(<idg-button href="https://example.com/a">Docs</idg-button>);

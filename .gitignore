@@ -11,3 +11,4 @@ apps/site/hydrate
 .claude
 test-results
 playwright-report
+apps/site/lighthouse-reports

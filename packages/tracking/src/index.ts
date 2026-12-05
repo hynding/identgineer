@@ -1,3 +1,4 @@
+export { followConsentAsking } from "./consent-asking.ts";
 export { createTracker } from "./create-tracker.ts";
 export { TRACKER_DEFAULTS } from "./defaults.ts";
 export {
@@ -8,6 +9,7 @@ export {
 } from "./parse-tracking-batch.ts";
 export { TRACKING_BATCH_JSON_SCHEMA } from "./tracking-batch-schema.ts";
 export { WIRE_VERSION } from "./wire-format.ts";
+export type { AskingRoot, FollowConsentAskingOptions } from "./consent-asking.ts";
 export type { Clock } from "./clock.ts";
 export type { CrossTab } from "./cross-tab.ts";
 export type { DropCode, DropReason } from "./drop-reason.ts";

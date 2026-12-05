@@ -41,7 +41,18 @@ function assertSameOriginPath(src: unknown): asserts src is string {
  */
 export function bootstrapScriptAttributes(src: string): BootstrapScriptAttributes {
   assertSameOriginPath(src);
+  return { src, integrity: integrityOf(bootstrapScript()) };
+}
+
+/**
+ * The script itself, as `dist/bootstrap.js` holds it: for a site whose own head script runs it
+ * first and then statements of its own, in one file, and which then serves that file and takes
+ * its integrity with `integrityOf`.
+ */
+export function bootstrapScript(): string {
   const script = buildBootstrapFiles()["bootstrap.js"];
   if (script === undefined) throw new Error("The bootstrap build produced no script");
-  return { src, integrity: integrityOf(script) };
+  return script;
 }
+
+export { integrityOf };
