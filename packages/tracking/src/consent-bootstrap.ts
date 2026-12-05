@@ -1,3 +1,4 @@
+import { checkAskingAttribute } from "./consent-asking.ts";
 import { MAX_RECORD_LENGTH } from "./consent-record.ts";
 import { STORAGE_KEYS } from "./storage-keys.ts";
 import { MAX_TIMESTAMP } from "./wire-format.ts";
@@ -19,11 +20,7 @@ export interface ConsentAskingOptions {
  * its script. It is plain ES5 and never throws.
  */
 export function consentAskingStatement({ version, attribute }: ConsentAskingOptions): string {
-  if (!/^data-[a-z]+(-[a-z]+)*$/.test(attribute)) {
-    throw new Error(
-      `The attribute ${JSON.stringify(attribute)} is not a data attribute of lower-case letters and hyphens`,
-    );
-  }
+  checkAskingAttribute(attribute);
   if (!Number.isInteger(version)) {
     throw new Error(`The consent version ${String(version)} is not a whole number`);
   }

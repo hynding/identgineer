@@ -174,6 +174,12 @@ visitors); it never throws. The page's CSS then shows the banner only under that
 without JavaScript there is no banner, as there is no tracking. It is a Node entry: the statement is
 text to put in a script file, not code the tracker runs.
 
+The statement only covers the time before the page's script runs. Once the tracker exists,
+`followConsentAsking(tracker.consent, { attribute })` (from the main entry) keeps the attribute on the
+root element exactly while the tracker asks: it sets it when the choice is taken back (`reset()`) or
+cleared in another tab, and removes it when one is made or a privacy signal appears. On binding it
+agrees with what the statement set, so nothing changes then. It returns what stops it.
+
 **Revocation.** `deny()`, `reset()`, a consent version change seen at start, and a browser signal
 appearing all do the same, at once: the in-memory queue is dropped, the stored queue and the
 session id are removed (every key but the consent record for `deny()` and a signal; all keys for

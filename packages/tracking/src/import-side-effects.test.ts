@@ -55,6 +55,7 @@ describe("importing the package", () => {
       "TRACKING_BATCH_JSON_SCHEMA",
       "WIRE_VERSION",
       "createTracker",
+      "followConsentAsking",
       "parseTrackingBatch",
       "parseTrackingBatchText",
       "parseTrackingEvent",
