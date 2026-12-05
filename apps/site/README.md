@@ -174,7 +174,20 @@ before the first paint, and `site.css` shows the banner. A visitor the tracker w
 banner in the first paint, where it stays when the page hydrates; a visitor who has chosen, or whose
 browser sends a privacy signal, never sees it; without JavaScript it is never shown, as nothing is
 tracked (`browser/consent-first-paint.browser.ts`, and `checks/consent-banner-build.test.ts` for the
-markup of every page). Drawn late by the browser, the banner was the largest text of the first
+markup of every page). A build without a key has no such statement in its head script, and each
+build's pages carry the integrity of their own script.
+
+The statement decides the first paint only. Once the tracker exists, the site's wiring
+(`src/account/site-tracker.ts`, with the tracking package's `followConsentAsking`) keeps the mark
+following the tracker's consent through its `onChange`: a visitor who withdraws on a page loaded
+with a choice stored, or whose choice is cleared in another tab, sees the banner again, and a choice
+removes the mark. The banner leaves the mark to the page, as it is the page's stylesheet that hides
+it.
+
+Until the page hydrates, the banner's three buttons are drawn unavailable (`aria-disabled`, faded,
+at the same size and place and still focusable), as none of them can do anything before the
+tracker's consent object arrives; a press then stores nothing. When it arrives they become
+available in place, keeping focus, and nothing moves (both states are checked with axe). Drawn late by the browser, the banner was the largest text of the first
 screen of the account's forms, painted 2.5 s after the page began on Lighthouse's profile.
 
 ### The CMS
@@ -394,7 +407,8 @@ Both pages are in the navigation, the footer, the sitemap and the home page's li
    a stored or URL-given choice is on the root before the first paint. The prerenderer writes that
    script (`scripts/head-script.ts`): the variation bootstrap's text
    (`@identgineer/variations`' `bootstrapScript()`), then the statement that marks a visitor the
-   consent banner will ask (above, "The account's pages"). Shadow roots are written as declarative
+   consent banner will ask (above, "The account's pages"), which a build without a tracking key
+   leaves out. Shadow roots are written as declarative
    shadow DOM: a page is drawn and styled by the HTML parser alone. Stencil's prerender document
    lacks three things the components reach for while they connect (`adoptedStyleSheets`,
    `MutationObserver` and native `validity`); `scripts/server-document.ts` gives each the answer a
@@ -571,7 +585,8 @@ to the job's summary.
   resolve names on its side and carry the browser's own connections out, which a test of
   `test:lighthouse` pins), and its error pages make no DNS probes
   (`alternate_error_pages.enabled` off: before, a page that could not be reached sent four UDP
-  packets to 8.8.8.8, seen with `strace`). The run fails any page that asked for an address
+  packets to 8.8.8.8, seen with `strace`; `test:lighthouse` reads the preference back from the
+  launched Chromium's `chrome://prefs-internals`, so a launch without it fails). The run fails any page that asked for an address
   outside the local servers in any run, whether or not the request got anywhere (`fonts.example`
   in the heavy page of `test:lighthouse` does that), and a run that ended at another address, such
   as the browser's error page for a host it may not reach, fails with that, not with what the
@@ -688,7 +703,7 @@ The runs are one after another on one worker, so they do not disturb each other:
 seconds here, a page about 35 seconds in its five runs, and the 98 pages about an hour with the
 calibrations (57 to 59 minutes in the three runs above). They are dealt to six shards of 17 or 16
 (`lighthouse/targets.ts`; the CI job's matrix is checked against the list), each about 10 minutes of
-measuring on a machine like this one after the install and the build (about 3 minutes in CI), and
+measuring on a machine like this one after the install and the build (about 1 minute in CI), and
 the first shard runs `test:lighthouse` too (about two and a half minutes). The job's limit is 40
 minutes, room for a runner half as fast, or for a second measurement of every page of a shard.
 `lighthouse:check`, and a unit test, check that every page is in exactly one shard. A run that
