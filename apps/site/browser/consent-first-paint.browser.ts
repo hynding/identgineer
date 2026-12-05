@@ -88,9 +88,10 @@ function bannerButtons(page: Page) {
     const inner = [...(host?.shadowRoot?.querySelectorAll("idg-button") ?? [])].map(
       (button) => button.shadowRoot?.querySelector("button") ?? null,
     );
-    const focused = inner.findIndex(
-      (button) => button !== null && button === button.getRootNode().activeElement,
-    );
+    const focused = inner.findIndex((button) => {
+      const root = button?.getRootNode();
+      return root instanceof ShadowRoot && root.activeElement === button;
+    });
     return {
       unavailable: inner.map((button) => button?.getAttribute("aria-disabled") ?? null),
       focused,
