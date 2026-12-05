@@ -516,6 +516,55 @@ describe("measuring the pages", () => {
       expect(violations).toEqual(["/b/: total blocking time 900 ms is over the budget of 300 ms"]);
     });
 
+    it("never turns a failure into a pass on a machine too slow to measure by: it buys only the third measurement and the message", async () => {
+      const seen = new Map<string, number>();
+      const { violations, recovered, calibrations } = await measurePages({
+        www,
+        pages: PAGES,
+        measureOnce: (url) => {
+          const path = new URL(url).pathname;
+          const count = (seen.get(path) ?? 0) + 1;
+          seen.set(path, count);
+          // /a/ is over a byte budget in one run and slow; /b/ is slow in every measurement;
+          // /c/ is within every budget.
+          if (path === "/a/") {
+            return Promise.resolve(
+              reported(url, {
+                bytes: count === 2 ? { stylesheet: 90_000 } : {},
+                audits: { "total-blocking-time": { numericValue: 900 } },
+              }),
+            );
+          }
+          const slow = path === "/b/";
+          return Promise.resolve(
+            reported(url, { audits: { "total-blocking-time": { numericValue: slow ? 900 : 10 } } }),
+          );
+        },
+        calibrate: () => Promise.resolve(99_999),
+        budgetFor: () => DEFAULT_BUDGET,
+        excludedAuditsFor: () => [],
+      });
+      expect([...seen]).toEqual([
+        ["/a/", RUNS],
+        ["/b/", RUNS * 3],
+        ["/c/", RUNS],
+      ]);
+      expect(calibrations).toHaveLength(3);
+      expect(recovered).toEqual([]);
+      const machine =
+        "the machine was too slow or busy to measure by: the calibration page's main-thread work was 99999 99999 99999 99999 99999 99999 ms";
+      expect(violations.filter((line) => line.startsWith("/a/"))).toEqual([
+        "/a/: CSS 90000 bytes is over the budget of 40000 bytes in run 2",
+        "/a/: total blocking time 900 ms is over the budget of 300 ms",
+        expect.stringContaining(`/a/: ${machine}`),
+      ]);
+      expect(violations.filter((line) => line.startsWith("/b/"))).toEqual([
+        "/b/: total blocking time 900 ms is over the budget of 300 ms",
+        expect.stringContaining(`/b/: ${machine}`),
+      ]);
+      expect(violations.filter((line) => line.startsWith("/c/"))).toEqual([]);
+    });
+
     it("keeps each measurement's calibrations in the measurements", async () => {
       const out = mkdtempSync(join(tmpdir(), "idg-reports-"));
       try {
