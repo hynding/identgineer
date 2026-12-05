@@ -12,6 +12,7 @@ interface Page {
   readonly stored?: string;
   readonly gpc?: unknown;
   readonly dnt?: unknown;
+  /** Do Not Track on the window, or `"throws"` for a window whose property throws when read. */
   readonly windowDnt?: unknown;
   readonly msDnt?: unknown;
 }
@@ -33,14 +34,19 @@ function marked(page: Page): boolean {
   const context: Record<string, unknown> = {
     navigator,
     localStorage,
-    doNotTrack: page.windowDnt,
     document: {
       documentElement: {
         setAttribute: (name: string, value: string) => attributes.set(name, value),
       },
     },
   };
-  context.window = context;
+  // The window, as the statement reads it; a contextified object would not run a getter.
+  context.window = {
+    get doNotTrack(): unknown {
+      if (page.windowDnt === "throws") throw new Error("SecurityError");
+      return page.windowDnt;
+    },
+  };
   runInNewContext(consentAskingStatement({ version: VERSION, attribute: ATTRIBUTE }), context);
   return attributes.get(ATTRIBUTE) === "";
 }
@@ -65,7 +71,9 @@ function asks(page: Page): boolean {
     version: VERSION,
     now: () => 0,
     signals: () => {
-      const dnt = [page.dnt, page.windowDnt, page.msDnt].includes("1") ? "1" : page.dnt;
+      // The browser page reads the window's value apart, and takes one that throws as none.
+      const windowDnt = page.windowDnt === "throws" ? undefined : page.windowDnt;
+      const dnt = [page.dnt, windowDnt, page.msDnt].includes("1") ? "1" : page.dnt;
       return { globalPrivacyControl: page.gpc, doNotTrack: dnt };
     },
   });
@@ -107,6 +115,8 @@ const PAGES: readonly (readonly [string, Page])[] = [
   ["Do Not Track off", { dnt: "0" }],
   ["Do Not Track on the window", { windowDnt: "1" }],
   ["Do Not Track in the old name", { msDnt: "1" }],
+  ["Do Not Track, with a window whose own value throws", { dnt: "1", windowDnt: "throws" }],
+  ["a window whose Do Not Track throws, and nothing else", { windowDnt: "throws" }],
   ["Do Not Track as a number", { dnt: 1 }],
   ["a signal and a stored choice", { gpc: true, stored: record(valid) }],
 ];

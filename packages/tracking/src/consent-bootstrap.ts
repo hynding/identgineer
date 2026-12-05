@@ -30,9 +30,11 @@ export function consentAskingStatement({ version, attribute }: ConsentAskingOpti
   return [
     "(function(){",
     "try{",
-    "var n=navigator,r,o;",
+    "var n=navigator,r,o,w;",
+    // The window's own value is read apart, and one that throws is none, as the tracker reads it.
+    "try{w=window.doNotTrack}catch(e){}",
     "try{if(n.globalPrivacyControl===true)return;",
-    'if([n.doNotTrack,window.doNotTrack,n.msDoNotTrack].indexOf("1")>=0)return}catch(e){}',
+    'if([n.doNotTrack,w,n.msDoNotTrack].indexOf("1")>=0)return}catch(e){}',
     `try{r=localStorage.getItem(${JSON.stringify(STORAGE_KEYS.consent)})}catch(e){}`,
     `if(typeof r=="string"&&r.length<=${String(MAX_RECORD_LENGTH)}){`,
     "try{o=JSON.parse(r)}catch(e){}",
