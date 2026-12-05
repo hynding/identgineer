@@ -12,7 +12,12 @@ import { builtReference } from "../src/reference/generated-routes.ts";
 import { prerenderedPages, type PrerenderedPage } from "../src/routes.ts";
 import { resolveSiteContent } from "./cms-content.ts";
 import { renderDocument, type DocumentAssets } from "./document.ts";
-import { HEAD_SCRIPT, headScript, headScriptAttributes } from "./head-script.ts";
+import {
+  HEAD_SCRIPT,
+  headScript,
+  headScriptAttributes,
+  type HeadScriptOptions,
+} from "./head-script.ts";
 import { pageMetadata } from "./metadata.ts";
 import {
   HEADERS_FILE,
@@ -44,12 +49,20 @@ function outputFolder(args: readonly string[]): string {
 
 const WWW = outputFolder(process.argv.slice(2));
 
-const ASSETS: DocumentAssets = {
-  bootstrap: headScriptAttributes(),
-  stylesheets: ["/assets/tokens.css", "/assets/site.css", "/assets/table-cards.css"],
-  moduleScript: "/build/site.esm.js",
-  icon: "/assets/favicon.svg",
-};
+/** The files every page loads; the head script is that of a build that tracks itself or not. */
+function documentAssets(options: HeadScriptOptions): DocumentAssets {
+  return {
+    bootstrap: headScriptAttributes(options),
+    stylesheets: ["/assets/tokens.css", "/assets/site.css", "/assets/table-cards.css"],
+    moduleScript: "/build/site.esm.js",
+    icon: "/assets/favicon.svg",
+  };
+}
+
+/** A build tracks itself, and asks for consent, when it has a backend with a tracking key. */
+function headScriptOptions(backend: SiteBackend | undefined): HeadScriptOptions {
+  return { tracked: backend?.trackingKey !== undefined };
+}
 
 async function render(
   hydrate: HydrateModule,
@@ -71,7 +84,7 @@ async function render(
       component: page.component,
       attributes,
       meta: backendMetaTags(backend),
-      assets: ASSETS,
+      assets: documentAssets(headScriptOptions(backend)),
     }),
     {
       url: new URL(page.path ?? page.file, siteUrl).href,
@@ -157,7 +170,7 @@ async function prerender(): Promise<void> {
   // The rules that draw a table as cards are written from the widths the content code names, so a
   // page carries them in its head, as a stylesheet, whichever of its blocks is a table.
   write("assets/table-cards.css", tableCardsCss());
-  write(HEAD_SCRIPT, headScript());
+  write(HEAD_SCRIPT, headScript(headScriptOptions(backend)));
   write("sitemap.xml", sitemapXml(siteUrl, noIndex, generated));
   write("robots.txt", robotsTxt(siteUrl));
   for (const file of UNUSED_OUTPUT) rmSync(join(WWW, file), { force: true });

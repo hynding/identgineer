@@ -4,7 +4,10 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseHtmlToDocument } from "@stencil/core/mock-doc";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { integrityOf } from "@identgineer/variations/bootstrap-tag";
+import { CONSENT_ASKING_ATTRIBUTE } from "../src/account/site-tracker";
 import { buildWithBackend } from "../scripts/build-with-backend";
+import { HEAD_SCRIPT } from "../scripts/head-script";
 import { HEADERS_FILE } from "../scripts/security-headers";
 
 const WWW = fileURLToPath(new URL("../www", import.meta.url));
@@ -67,4 +70,28 @@ describe.skipIf(!built)("the consent banner of the build with a backend", () => 
   it("is drawn in no page of the build without one", () => {
     for (const file of files) expect(banners(WWW, file), file).toEqual([]);
   });
+
+  it("is shown by a head script that reads the consent key and marks the root, checked by its own integrity in every page", () => {
+    const script = readFileSync(join(folder, HEAD_SCRIPT), "utf8");
+    expect(script).toContain('"idg.tracking.consent.v1"');
+    expect(script).toContain(`"${CONSENT_ASKING_ATTRIBUTE}"`);
+    for (const file of files)
+      expect(headScriptIntegrity(folder, file), file).toBe(integrityOf(script));
+  });
+
+  it("leaves the build without a tracking key a head script that neither reads the consent key nor marks the root, checked by its own integrity", () => {
+    const script = readFileSync(join(WWW, HEAD_SCRIPT), "utf8");
+    expect(script).not.toContain("idg.tracking.consent");
+    expect(script).not.toContain(CONSENT_ASKING_ATTRIBUTE);
+    for (const file of files)
+      expect(headScriptIntegrity(WWW, file), file).toBe(integrityOf(script));
+  });
 });
+
+/** The integrity the page gives its head script. */
+function headScriptIntegrity(folder: string, file: string): string | null {
+  const document = parseHtmlToDocument(
+    readFileSync(join(folder, file), "utf8"),
+  ) as unknown as Document;
+  return document.querySelector(`script[src="/${HEAD_SCRIPT}"]`)?.getAttribute("integrity") ?? null;
+}
