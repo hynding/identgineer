@@ -1560,7 +1560,19 @@ idg-consent-banner.page-consent {
 
 When the consent object arrives, the banner keeps every element it drew for a visitor who has not
 chosen, so nothing moves or flashes, and takes the question away for one who has (whom the
-attribute already kept from seeing it). A press before the object arrives does nothing. Without
+attribute already kept from seeing it). The head script can only mark the first paint: once the
+page has its tracker, it hands the attribute to `followConsentAsking(tracker.consent, { attribute
+})` of `@identgineer/tracking`, which keeps it exactly while the tracker asks, so the banner shows
+again after "Withdraw consent and erase" or a choice cleared in another tab, and the attribute goes
+once a choice is made. The banner itself never writes to the root element:
+
+````js
+import { createTracker, followConsentAsking } from "@identgineer/tracking";
+
+const tracker = createTracker(options);
+followConsentAsking(tracker.consent, { attribute: "data-consent-asking" });
+document.querySelector("idg-consent-banner.page-consent").consent = tracker.consent;
+``` A press before the object arrives does nothing. Without
 JavaScript the attribute is never set, and there is no banner, as there is no tracking.
 
 ### `idg-consent-preferences`
@@ -1658,7 +1670,7 @@ const kit = parseBrandKit(stored).kit; // after checking `ok`
 logo.logo = kit.logo; // the SVG text exactly as the sanitiser returned it
 logo.name = kit.name;
 swatches.theme = generateBrandTheme(kit); // or its `document`
-```
+````
 
 ### `idg-brand-logo`
 

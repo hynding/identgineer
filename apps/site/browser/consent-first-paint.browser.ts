@@ -64,10 +64,36 @@ async function holdClientBuild(page: Page): Promise<void> {
   );
 }
 
-async function hydratedPage(page: Page, component: string): Promise<void> {
-  await page.waitForFunction(
-    (tag) => document.querySelector(tag)?.classList.contains("hydrated") === true,
-    component,
+/**
+ * Waits until the client build has taken the element `selector` finds over: the prerendered markup already carries the
+ * class `hydrated`, so it waits on the element being defined and its component ready instead.
+ */
+async function hydratedPage(page: Page, selector: string): Promise<void> {
+  const tag = selector.split(".")[0] ?? selector;
+  await page.waitForFunction((name) => customElements.get(name) !== undefined, tag);
+  await page.evaluate(async (found) => {
+    const element = document.querySelector<Element & { componentOnReady?: () => Promise<unknown> }>(
+      found,
+    );
+    if (element?.componentOnReady === undefined) throw new Error(`${found} was not hydrated`);
+    await element.componentOnReady();
+  }, selector);
+}
+
+/** Whether the root carries the mark under which the stylesheet shows the banner. */
+function marked(page: Page): Promise<boolean> {
+  return page.evaluate(() => document.documentElement.hasAttribute("data-idg-consent-asking"));
+}
+
+/** Stores a choice in the first page of the context only, as if it had been made before. */
+async function choiceMadeBefore(page: Page, state: "granted" | "denied"): Promise<void> {
+  await page.context().addInitScript(
+    ([key, choice]) => {
+      if (sessionStorage.getItem("seeded") !== null) return;
+      sessionStorage.setItem("seeded", "1");
+      localStorage.setItem(key, JSON.stringify({ state: choice, version: 1, decidedAt: 5 }));
+    },
+    [CONSENT_KEY, state] as const,
   );
 }
 
@@ -94,9 +120,7 @@ test.describe("the consent banner from the first paint @account-consent", () => 
         await page.evaluate(() => document.fonts.ready);
         const beforeHydration = await shiftsOf(page);
         await hydratedPage(page, component);
-        await page.waitForFunction(() =>
-          document.querySelector("idg-consent-banner.site-consent")?.classList.contains("hydrated"),
-        );
+        await hydratedPage(page, "idg-consent-banner.site-consent");
         expect(await bannerSeen(page)).toEqual(prerendered);
         expect((await shiftsOf(page)) - beforeHydration).toBe(0);
         await expect(
@@ -138,6 +162,47 @@ test.describe("the consent banner from the first paint @account-consent", () => 
     await page.goto("/");
     await hydratedPage(page, "site-home");
     expect(await bannerSeen(page)).toBeNull();
+  });
+
+  test("comes back for a visitor who chose before the page loaded and then withdraws, and goes once one chooses", async ({
+    page,
+    context,
+  }) => {
+    await fakeBackend(context);
+    await choiceMadeBefore(page, "granted");
+    await page.goto("/identity/");
+    await hydratedPage(page, "site-content-page");
+    await hydratedPage(page, "idg-consent-banner.site-consent");
+    expect(await bannerSeen(page)).toBeNull();
+    expect(await marked(page)).toBe(false);
+    await page.getByRole("button", { name: "Analytics choices" }).click();
+    await page.getByRole("button", { name: "Withdraw consent and erase" }).click();
+    await page.getByRole("button", { name: "Yes, withdraw and erase" }).click();
+    await page.keyboard.press("Escape");
+    await expect.poll(() => bannerSeen(page)).toMatchObject({ name: "Analytics choice" });
+    expect(await marked(page)).toBe(true);
+    await page
+      .locator("idg-consent-banner.site-consent")
+      .getByRole("button", { name: "Decline" })
+      .click();
+    await expect.poll(() => marked(page)).toBe(false);
+    expect(await bannerSeen(page)).toBeNull();
+  });
+
+  test("comes back when the choice is cleared in another tab", async ({ page, context }) => {
+    await fakeBackend(context);
+    await choiceMadeBefore(page, "denied");
+    await page.goto("/");
+    await hydratedPage(page, "site-home");
+    await hydratedPage(page, "idg-consent-banner.site-consent");
+    expect(await bannerSeen(page)).toBeNull();
+    const other = await context.newPage();
+    await other.goto("/identity/");
+    await other.evaluate((key) => {
+      localStorage.removeItem(key);
+    }, CONSENT_KEY);
+    await expect.poll(() => bannerSeen(page)).toMatchObject({ name: "Analytics choice" });
+    expect(await marked(page)).toBe(true);
   });
 
   test.describe("without JavaScript", () => {
