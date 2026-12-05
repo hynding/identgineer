@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   CALIBRATION_LIMIT_MS,
-  USUAL_CALIBRATION_MS,
+  USUAL_CALIBRATION_RANGE_MS,
   calibrationFiles,
   describeCalibrations,
   disturbed,
@@ -51,17 +51,17 @@ describe("the calibration page", () => {
 
 describe("a measurement the machine disturbed", () => {
   it("is one with a calibration over the limit, or one that is no number", () => {
-    expect(USUAL_CALIBRATION_MS).toBe(850);
-    expect(CALIBRATION_LIMIT_MS).toBe(1_600);
-    expect(disturbed([900, 1_600, 1_000])).toBe(false);
-    expect(disturbed([900, 1_601, 1_000])).toBe(true);
+    expect(USUAL_CALIBRATION_RANGE_MS).toEqual([440, 860]);
+    expect(CALIBRATION_LIMIT_MS).toBe(1_100);
+    expect(disturbed([860, 1_100, 1_000])).toBe(false);
+    expect(disturbed([860, 1_101, 1_000])).toBe(true);
     expect(disturbed([Number.NaN])).toBe(true);
     expect(disturbed([])).toBe(false);
   });
 
   it("is described by each of its calibrations against the usual and the limit", () => {
     expect(describeCalibrations([903.4, 2450.6])).toBe(
-      "the calibration page's main-thread work was 903 2451 ms (usually about 850, at most 1600)",
+      "the calibration page's main-thread work was 903 2451 ms (usually 440 to 860, at most 1100)",
     );
   });
 });

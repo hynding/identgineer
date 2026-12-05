@@ -129,7 +129,7 @@ describe("a page that is heavy on purpose, measured by the run as CI runs it", (
     expect(said.filter((line) => line.startsWith("Measurement 2"))).toEqual([]);
     const calibration = said.find((line) => line.startsWith("Measurement 1: "));
     expect(calibration).toMatch(
-      /^Measurement 1: the calibration page's main-thread work was( \d+){6} ms \(usually about 850, at most 1600\)$/,
+      /^Measurement 1: the calibration page's main-thread work was( \d+){6} ms \(usually 440 to 860, at most 1100\)$/,
     );
   });
 });

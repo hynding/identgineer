@@ -542,17 +542,22 @@ to the job's summary.
   needs it often is seen.
 - **The machine's speed.** Before the first pass and after each one, the run measures a page of
   fixed work (`lighthouse/calibration.ts`: twenty scripts of the same computation and sixty shadow
-  roots each, served by the same server), whose main-thread work is the machine's: about 850 ms
-  on a machine as fast as the one the budgets were set on (577 to 1324 ms over its runs here), 1978
-  to 2837 ms held to one core, where the pages block five to ten times as long. A measurement
-  during which it took more than 1600 ms was made on a machine too slow or busy to measure by. A
-  page that is still slow in its second measurement is measured a third time only if the machine
-  was too slow during the second, and if the third is slow too it fails saying so, with the
+  roots each, served by the same server), whose main-thread work is the machine's. It was 440 to 858
+  ms on GitHub's runners and 571 to 826 ms on the four-core machine the budgets were set on; held to
+  one core (`taskset -c 0`), 1183 to 1881 ms on one machine and 1294 to 2060 ms on another, where
+  the pages blocked several times as long. A measurement during which it took more than 1100 ms
+  (about one and a half times the usual median) was made on a machine too slow or busy to measure
+  by. A page that is still slow in its second measurement is measured a third time only if the
+  machine was too slow during the second, and if the third is slow too it fails saying so, with the
   calibrations ("the machine was too slow or busy to measure by: the calibration page's main-thread
-  work was 903 2451 ms (usually about 850, at most 1600)"). The log prints each measurement's
-  calibrations, and the log of a page that fails gives each of its runs' total blocking time,
-  largest contentful paint, performance, main-thread work and the benchmark index, and its folder in
-  the artifact has the report of its worst run (`report-worst.html`) beside the typical one.
+  work was 1569 1501 1554 1704 1936 1781 ms (usually 440 to 860, at most 1100)", from a run held to
+  one core). Being taken as too slow never passes a page: it buys a slow page its third measurement
+  and the message, nothing else (a unit test pins this). The detection is best effort: a slow or
+  busy machine can calibrate under the limit on some passes and be taken for a usual one, and its
+  pages then fail with their budgets alone. The log prints each measurement's calibrations, and the
+  log of a page that fails gives each of its runs' total blocking time, largest contentful paint,
+  performance, main-thread work and the benchmark index, and its folder in the artifact has the
+  report of its worst run (`report-worst.html`) beside the typical one.
 - **Served as deployed.** The pages come from the repository's static server
   (`scripts/static-server.ts`) with the headers the build wrote to `_headers.json`: the strict
   policy, `X-Robots-Tag` and the rest. Lighthouse's own scripts run under that policy as they are;

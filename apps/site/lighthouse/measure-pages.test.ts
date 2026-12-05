@@ -502,7 +502,7 @@ describe("measuring the pages", () => {
       expect(order.filter((path) => path === "/b/")).toHaveLength(RUNS * 3);
       expect(violations).toEqual([
         "/b/: total blocking time 900 ms is over the budget of 300 ms",
-        "/b/: the machine was too slow or busy to measure by: the calibration page's main-thread work was 2500 2500 2500 2500 2500 2500 ms (usually about 850, at most 1600)",
+        "/b/: the machine was too slow or busy to measure by: the calibration page's main-thread work was 2500 2500 2500 2500 2500 2500 ms (usually 440 to 860, at most 1100)",
       ]);
     });
 

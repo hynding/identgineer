@@ -52,14 +52,19 @@ export function calibrationFiles(): Readonly<Record<string, string>> {
 }
 
 /**
- * The calibration page's main-thread work on a machine as fast as the one the budgets were set on,
- * in milliseconds of Lighthouse's slowed-down CPU (the median of its runs there: README, "How
- * steady it is"), and the most it may take before the machine counts as too slow or too busy to
- * measure by. Losing CPU (the measurement held to one core) takes it to 2000 to 2800 ms, and the
- * site's pages then block for five to ten times as long as they do.
+ * The calibration page's main-thread work, in milliseconds of Lighthouse's slowed-down CPU, as it
+ * was observed: 440 to 858 ms on GitHub's runners and 571 to 826 ms on the four-core machine the
+ * budgets were set on, and, with the measurement held to one core (`taskset -c 0`), 1183 to 1881
+ * ms on one machine and 1294 to 2060 ms on another, where the pages block several times as long.
+ * Over the limit, about one and a half times the usual median and well over the top of the usual
+ * range, the machine counts as too slow or too busy to measure by.
+ *
+ * This is best effort: a one-core or busy machine may still calibrate under the limit on some
+ * passes and be taken as a usual one. Being taken as too slow never passes a page; it only buys a
+ * slow page its third measurement, and the failure of a page that is still slow says so.
  */
-export const USUAL_CALIBRATION_MS = 850;
-export const CALIBRATION_LIMIT_MS = 1_600;
+export const USUAL_CALIBRATION_RANGE_MS = [440, 860] as const;
+export const CALIBRATION_LIMIT_MS = 1_100;
 
 /** Whether any calibration of a measurement says the machine was too slow or busy to measure by. */
 export function disturbed(calibrations: readonly number[]): boolean {
@@ -69,7 +74,7 @@ export function disturbed(calibrations: readonly number[]): boolean {
 /** What the log and a failure say of the calibrations of a measurement. */
 export function describeCalibrations(calibrations: readonly number[]): string {
   const values = calibrations.map((work) => work.toFixed(0)).join(" ");
-  return `the calibration page's main-thread work was ${values} ms (usually about ${String(USUAL_CALIBRATION_MS)}, at most ${String(CALIBRATION_LIMIT_MS)})`;
+  return `the calibration page's main-thread work was ${values} ms (usually ${String(USUAL_CALIBRATION_RANGE_MS[0])} to ${String(USUAL_CALIBRATION_RANGE_MS[1])}, at most ${String(CALIBRATION_LIMIT_MS)})`;
 }
 
 export interface Calibration {
