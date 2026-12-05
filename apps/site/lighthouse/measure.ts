@@ -1,5 +1,5 @@
 import { request } from "node:http";
-import { launch } from "chrome-launcher";
+import { launch, type LaunchedChrome } from "chrome-launcher";
 import lighthouse from "lighthouse";
 import { crawlableWith, withRobotsTxt, type RobotsTxtResponse } from "./robots-txt.ts";
 import { retryTransient } from "./transient.ts";
@@ -105,13 +105,18 @@ function withTimeout<T>(work: Promise<T>, url: string): Promise<T> {
   });
 }
 
-async function attemptOnce(url: string, chromePath: string): Promise<RunReport> {
-  const chrome = await launch({
+/** Starts a Chromium of its own for one run, with the flags and preferences above. */
+export function launchChromium(chromePath: string): Promise<LaunchedChrome> {
+  return launch({
     chromePath,
     chromeFlags: CHROME_FLAGS,
     prefs: CHROME_PREFERENCES,
     handleSIGINT: false,
   });
+}
+
+async function attemptOnce(url: string, chromePath: string): Promise<RunReport> {
+  const chrome = await launchChromium(chromePath);
   try {
     const result = await withTimeout(
       lighthouse(url, {
