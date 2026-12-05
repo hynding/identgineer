@@ -20,11 +20,11 @@
     "@identgineer/tokens": "workspace:*",
     "@identgineer/tracking": "workspace:*",
     "@identgineer/variations": "workspace:*",
-    "@stencil/core": "4.45.5"
+    "@stencil/core": "4.45.6"
   },
   "devDependencies": {
-    "@axe-core/playwright": "4.14.0",
-    "@playwright/test": "1.63.0",
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.65.2",
     "chrome-launcher": "1.2.3",
     "lighthouse": "13.6.0",
     "typescript": "6.0.3"
