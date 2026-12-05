@@ -482,7 +482,7 @@ JSON and the HTML of the page's typical run, and `measurements.json` with every 
 
 ```sh
 pnpm --filter @identgineer/site build                 # the pages Lighthouse measures
-pnpm --filter @identgineer/site lighthouse            # every page, five runs each: about 70 minutes
+pnpm --filter @identgineer/site lighthouse            # every page, five runs each: about an hour
 pnpm --filter @identgineer/site lighthouse --shard 2  # the pages of one shard
 pnpm --filter @identgineer/site lighthouse --only /docs/ --only /identity/
 pnpm --filter @identgineer/site lighthouse --list     # the pages, measuring nothing
@@ -543,7 +543,7 @@ to the job's summary.
 - **The machine's speed.** Before the first pass and after each one, the run measures a page of
   fixed work (`lighthouse/calibration.ts`: twenty scripts of the same computation and sixty shadow
   roots each, served by the same server), whose main-thread work is the machine's: about 850 ms
-  on a machine as fast as the one the budgets were set on (780 to 1324 ms over its runs here), 1978
+  on a machine as fast as the one the budgets were set on (577 to 1324 ms over its runs here), 1978
   to 2837 ms held to one core, where the pages block five to ten times as long. A measurement
   during which it took more than 1600 ms was made on a machine too slow or busy to measure by. A
   page that is still slow in its second measurement is measured a third time only if the machine
@@ -587,13 +587,13 @@ page that needs more is named in `PAGE_BUDGETS` with its reason, and may not be 
 
 | Measurement              | Budget | Most any page measured                                                                       |
 | ------------------------ | ------ | -------------------------------------------------------------------------------------------- |
-| Performance              | 95     | 97 at the lowest median (the home page in three layouts), 95 in the lowest single run        |
+| Performance              | 95     | 97 at the lowest median (the home page in three layouts), 90 in the lowest single run        |
 | Accessibility            | 95     | 100 in every run                                                                             |
 | Best practices           | 95     | 96 in every run of the pages with a backend (the CMS's 401) and of the 404 pages (their 404) |
 | SEO                      | 95     | 100 in every run, the noindex pages without `is-crawlable` (below)                           |
-| Largest contentful paint | 2.5 s  | 1355 ms at the slowest median; a single run up to 2.7 s                                      |
-| Total blocking time      | 300 ms | 192 ms at the slowest median (the home page in the dashboard layout); 255 ms in a run        |
-| Cumulative layout shift  | 0.02   | 0 in every run                                                                               |
+| Largest contentful paint | 2.5 s  | 1356 ms at the slowest median; a single run up to 3.5 s                                      |
+| Total blocking time      | 300 ms | 207 ms at the slowest median (the home page in the bento layout); 251 ms in a run            |
+| Cumulative layout shift  | 0.02   | 0 in every median; 0.043 in the worst of 1470 runs                                           |
 | JavaScript               | 295 KB | 284 KB (the home page; the brand components' pages: 307 to 343 KB, each its own budget)      |
 | CSS                      | 40 KB  | 38.5 KB                                                                                      |
 | Fonts, images            | 0      | 0                                                                                            |
@@ -619,9 +619,35 @@ same 95.
 
 ### How steady it is
 
-One complete run of the final code on an otherwise idle four-core machine (490 runs: 98 pages,
-five runs each). Every page's median is within its time budgets; bytes and requests are the same in
-every run of a page, to the byte.
+Three complete runs of the final code, one after another on an otherwise idle four-core machine
+(1470 runs: 98 pages, five runs each, three times), each in 57 to 59 minutes. Every one of the 294
+page medians is within its budgets, and no page needed a second measurement.
+
+- **Bytes and requests do not vary**: the same on every run of a page, to the byte.
+- **Accessibility** was 100 in every run, best practices 96 or 100, and SEO 100 once `is-crawlable`
+  is left out of the pages that ask not to be indexed.
+- **Layout shift** was 0 in every median, and above 0 in 3 of the 1470 runs (0.043 at the most, on
+  `/components/idg-grid/`).
+- **The largest contentful paint** is simulated from the connection and is 1354 ms to within 4 ms
+  (1202 ms on the pages with a short first screen) in 1413 of the 1470 runs. The slowest median was
+  1356 ms, and a page's median varied by at most 3 ms between the three runs. 27 runs were later
+  than 2 s (3.5 s at the most), which is why the median is used.
+- **The total blocking time** is the machine's: 55 ms at the median of the runs, 151 ms at the 95th
+  percentile, 251 ms at the most. The slowest median was 207 ms (the home page in the bento layout),
+  and a page's median varied by up to 84 ms between the three runs (`/variations/`).
+- **The performance score** of a median was never below 97. 11 single runs were below 95 (90 at the
+  lowest), each outvoted by the page's other runs.
+- **The machine**: the calibration page took 577 to 826 ms in the 18 calibrations, and Lighthouse's
+  benchmark index ran from 1680 to 3486.
+- **The fragile pages**, the home page in its eight layouts and the brand editor's page, had medians
+  of 96 to 207 ms of blocking time and performance 97 to 99 over the three runs. With each page's
+  fifteen runs resampled, a single measurement of five breaks a time budget in at most 0.3 % of
+  resamples for these pages; the most for any page was 1.5 % (`/components/idg-cluster/`, from two
+  late paints in its fifteen runs), under the 2 % aimed at.
+
+Lighthouse could not record the load (`NO_NAVSTART`) in 5 to 13 runs of each full measurement: that
+run is made again, and the retry is printed. A page that could not be measured at all is not
+measured again; it fails.
 
 ### Known findings
 
@@ -653,15 +679,16 @@ caches, so that a test reads the build it was given; a host does cache).
 
 ### Why six shards
 
-The runs are one after another on one worker, so they do not disturb each other: a run takes about 8
-seconds here, a page about 40 seconds in its five runs, and the 98 pages about 70 minutes with the
-calibrations. They are dealt to six shards of 17 or 16 (`lighthouse/targets.ts`; the CI job's matrix
-is checked against the list), each about 13 minutes of measuring after about 3 of install and build,
-and the first shard runs `test:lighthouse` too (about 2 minutes). The job's limit is 40
-minutes, room for a slower runner and for a second measurement of every page of a shard.
+The runs are one after another on one worker, so they do not disturb each other: a run takes about 7
+seconds here, a page about 35 seconds in its five runs, and the 98 pages about an hour with the
+calibrations (57 to 59 minutes in the three runs above). They are dealt to six shards of 17 or 16
+(`lighthouse/targets.ts`; the CI job's matrix is checked against the list), each about 10 minutes of
+measuring on a machine like this one after the install and the build (about 3 minutes in CI), and
+the first shard runs `test:lighthouse` too (about two and a half minutes). The job's limit is 40
+minutes, room for a runner half as fast, or for a second measurement of every page of a shard.
 `lighthouse:check`, and a unit test, check that every page is in exactly one shard. A run that
-Lighthouse could not make, because the browser did not record the load (`NO_NAVSTART`, a few runs in
-a full measurement), is made again and says so.
+Lighthouse could not make, because the browser did not record the load (`NO_NAVSTART`), is made
+again and says so.
 
 The CI job installs Playwright's Chromium without its system packages, which came from a mirror
 that took 6.5 to 7.8 minutes, and the runner's image already has what Chromium links to: it
@@ -686,7 +713,7 @@ unchanged.
 ### The total blocking time of the home page
 
 The home page, its arrangements and the brand editor's page are the pages the total blocking time
-touches most: a median of 120 to 190 ms at four times slowed, and performance 97 to 99. It comes
+touches most: a median of 96 to 207 ms at four times slowed, and performance 97 to 99. It comes
 from the Stencil core's first hydration of the page's components and the style and layout that
 follows. The prerendered HTML repeats each component's CSS in every declarative shadow root, 66
 `<style>` blocks on the home page without a backend, 215 KB of its 275 KB of HTML (61 KB if each
