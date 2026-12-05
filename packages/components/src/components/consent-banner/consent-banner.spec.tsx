@@ -64,16 +64,29 @@ describe("idg-consent-banner without a consent object", () => {
 });
 
 describe("idg-consent-banner drawn before its consent object, as a server draws it (asking)", () => {
-  it("draws the question as it is drawn for a visitor who has not chosen, every element and attribute alike", async () => {
+  it("draws the question as it is drawn for a visitor who has not chosen, every element and attribute alike but its three buttons, which are unavailable until then", async () => {
     const before = await mount(undefined, { asking: true });
     const drawn = shadowOf(before.root).innerHTML;
     expect(banner(before.root)?.getAttribute("role")).toBe("region");
+    expect(
+      Array.from(shadowOf(before.root).querySelectorAll("idg-button")).map((each) => [
+        each.className.split(" ")[0],
+        each.getAttribute("unavailable"),
+      ]),
+    ).toEqual([
+      ["decline", ""],
+      ["accept", ""],
+      ["choose", ""],
+    ]);
     removeHost(before.root);
     const asked = await mount(createFakeConsent().consent);
-    expect(drawn).toBe(shadowOf(asked.root).innerHTML);
+    expect(shadowOf(asked.root).querySelectorAll("idg-button[unavailable]")).toHaveLength(0);
+    expect(drawn.replaceAll(' unavailable=""', "").replaceAll(' aria-disabled="true"', "")).toBe(
+      shadowOf(asked.root).innerHTML,
+    );
   });
 
-  it("keeps the question, element for element, when the consent object of a visitor who has not chosen arrives", async () => {
+  it("keeps the question, element for element, when the consent object of a visitor who has not chosen arrives, and makes its buttons available in place", async () => {
     const { root, waitForChanges } = await mount(undefined, { asking: true });
     const region = banner(root);
     const buttons = Array.from(shadowOf(root).querySelectorAll("idg-button"));
@@ -81,6 +94,7 @@ describe("idg-consent-banner drawn before its consent object, as a server draws 
     await waitForChanges();
     expect(banner(root)).toBe(region);
     expect(Array.from(shadowOf(root).querySelectorAll("idg-button"))).toEqual(buttons);
+    expect(buttons.map((each) => each.hasAttribute("unavailable"))).toEqual([false, false, false]);
   });
 
   it.each([

@@ -612,6 +612,11 @@ export namespace Components {
          */
         "type": ButtonType;
         /**
+          * Unavailable for now: marked `aria-disabled`, drawn faded and kept in the tab order, so focus stays on it, and a press does nothing. For an action that is not ready yet, such as one that waits for an object the page gives later; unlike `loading`, no spinner replaces the start slot, so nothing changes size when it becomes available.
+          * @default false
+         */
+        "unavailable": boolean;
+        /**
           * Visual emphasis.
           * @default "primary"
          */
@@ -4195,6 +4200,11 @@ declare namespace LocalJSX {
          */
         "type"?: ButtonType;
         /**
+          * Unavailable for now: marked `aria-disabled`, drawn faded and kept in the tab order, so focus stays on it, and a press does nothing. For an action that is not ready yet, such as one that waits for an object the page gives later; unlike `loading`, no spinner replaces the start slot, so nothing changes size when it becomes available.
+          * @default false
+         */
+        "unavailable"?: boolean;
+        /**
           * Visual emphasis.
           * @default "primary"
          */
@@ -6093,6 +6103,7 @@ declare namespace LocalJSX {
         "type": ButtonType;
         "disabled": boolean;
         "loading": boolean;
+        "unavailable": boolean;
         "href": string;
         "target": string;
         "rel": string;

@@ -44,6 +44,14 @@ export class IdgButton {
   /** Shows a spinner and blocks activation, but keeps the control focusable. */
   @Prop({ reflect: true }) loading = false;
 
+  /**
+   * Unavailable for now: marked `aria-disabled`, drawn faded and kept in the tab order, so focus
+   * stays on it, and a press does nothing. For an action that is not ready yet, such as one that
+   * waits for an object the page gives later; unlike `loading`, no spinner replaces the start slot,
+   * so nothing changes size when it becomes available.
+   */
+  @Prop({ reflect: true }) unavailable = false;
+
   /** Renders a link. Only http, https, mailto, tel and relative urls are kept. */
   @Prop() href?: string;
 
@@ -95,7 +103,7 @@ export class IdgButton {
   };
 
   private isBlocked(): boolean {
-    return this.disabled || this.loading;
+    return this.disabled || this.loading || this.unavailable;
   }
 
   private isLink(): boolean {
@@ -159,7 +167,7 @@ export class IdgButton {
         {...shared}
         type={oneOf(BUTTON_TYPES, this.type, "button")}
         disabled={this.disabled}
-        aria-disabled={this.loading && !this.disabled ? "true" : undefined}
+        aria-disabled={(this.loading || this.unavailable) && !this.disabled ? "true" : undefined}
       >
         {content}
       </button>,

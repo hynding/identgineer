@@ -310,6 +310,9 @@ export class IdgConsentBanner {
     const placement = oneOf(CONSENT_PLACEMENTS, this.placement, "bottom");
     const slotted = this.slottedPanel();
     const drawsPanel = slotted !== undefined && (slotted.modal === true || this.preferencesShown);
+    // Drawn ahead of its consent object, a press could store nothing: the buttons say they are not
+    // ready, at the same size and place, and become available in place when it arrives.
+    const unavailable = this.binding.current() === undefined;
     return (
       <div
         class={{ banner: true, [`placement-${placement}`]: true }}
@@ -327,6 +330,7 @@ export class IdgConsentBanner {
           <idg-button
             class="decline"
             part="decline"
+            unavailable={unavailable}
             variant="secondary"
             fullWidth
             onClick={this.decline}
@@ -336,6 +340,7 @@ export class IdgConsentBanner {
           <idg-button
             class="accept"
             part="accept"
+            unavailable={unavailable}
             variant="secondary"
             fullWidth
             onClick={this.accept}
@@ -345,6 +350,7 @@ export class IdgConsentBanner {
           <idg-button
             class="choose"
             part="choose"
+            unavailable={unavailable}
             variant="ghost"
             fullWidth
             accessibleExpanded={

@@ -165,34 +165,39 @@ read at all. They fail the same way on main.
 
 ## `idg-button`
 
-| Prop        | Attribute    | Values                                    | Default   |
-| ----------- | ------------ | ----------------------------------------- | --------- |
-| `variant`   | `variant`    | `primary`, `secondary`, `ghost`, `danger` | `primary` |
-| `size`      | `size`       | `sm`, `md`, `lg`                          | `md`      |
-| `type`      | `type`       | `button`, `submit`, `reset`               | `button`  |
-| `disabled`  | `disabled`   | boolean                                   | `false`   |
-| `loading`   | `loading`    | boolean                                   | `false`   |
-| `href`      | `href`       | http, https, mailto, tel or relative url  |           |
-| `target`    | `target`     | any browsing context name                 |           |
-| `rel`       | `rel`        | link relationships                        |           |
-| `fullWidth` | `full-width` | boolean                                   | `false`   |
-| `shortcut`  | `shortcut`   | a hint such as `Enter`                    |           |
+| Prop          | Attribute     | Values                                    | Default   |
+| ------------- | ------------- | ----------------------------------------- | --------- |
+| `variant`     | `variant`     | `primary`, `secondary`, `ghost`, `danger` | `primary` |
+| `size`        | `size`        | `sm`, `md`, `lg`                          | `md`      |
+| `type`        | `type`        | `button`, `submit`, `reset`               | `button`  |
+| `disabled`    | `disabled`    | boolean                                   | `false`   |
+| `loading`     | `loading`     | boolean                                   | `false`   |
+| `unavailable` | `unavailable` | boolean                                   | `false`   |
+| `href`        | `href`        | http, https, mailto, tel or relative url  |           |
+| `target`      | `target`      | any browsing context name                 |           |
+| `rel`         | `rel`         | link relationships                        |           |
+| `fullWidth`   | `full-width`  | boolean                                   | `false`   |
+| `shortcut`    | `shortcut`    | a hint such as `Enter`                    |           |
 
 Unknown `variant`, `size` and `type` values fall back to the defaults.
 
 - **Slots:** default (label), `start`, `end`. The `start` slot is replaced by the spinner while loading.
 - **Parts:** `control` (the native `<button>` or `<a>`), `label`, `spinner`.
-- **Events:** the native `click` only. It is not delivered while `disabled` or `loading`.
+- **Events:** the native `click` only. It is not delivered while `disabled`, `loading` or
+  `unavailable`.
 - **Form:** form-associated. `type="submit"` calls `form.requestSubmit()` and `type="reset"` calls
   `form.reset()` on the owning form. A disabled or loading button does nothing. Veto a submission on
   the form's `submit` event, not on the button's `click`.
 - **Loading:** sets `aria-busy="true"` and `aria-disabled="true"` and keeps the control focusable.
   The spinner rotates only where `--idg-motion-enabled` is `1` and `prefers-reduced-motion` is not
   set, otherwise it pulses or stays still.
+- **Unavailable:** sets `aria-disabled="true"`, draws the control faded like a disabled one and keeps
+  it focusable, with no spinner, so nothing changes size or place when it becomes available again:
+  for an action that is not ready yet, such as the consent banner's before its consent object.
 - **Link mode:** with `href` the control is an `<a>`. The url goes through `safeUrl`; anything else
   (`javascript:`, `data:`, control-character tricks, leading whitespace) is dropped and the control
   renders as an unavailable link with no `href`. A `target` other than `_self` always adds
-  `rel="noopener noreferrer"`. A disabled or loading link also loses its `href`.
+  `rel="noopener noreferrer"`. A disabled, loading or unavailable link also loses its `href`.
 - **Overlay trigger:** `accessibleExpanded`, `accessibleHaspopup`, `accessibleControls` and
   `accessibleDescription` are set by an overlay and applied to the inner control (see
   [Overlays](#overlays)). The description is a visually hidden element outside the control.
@@ -1566,14 +1571,19 @@ page has its tracker, it hands the attribute to `followConsentAsking(tracker.con
 again after "Withdraw consent and erase" or a choice cleared in another tab, and the attribute goes
 once a choice is made. The banner itself never writes to the root element:
 
-````js
+```js
 import { createTracker, followConsentAsking } from "@identgineer/tracking";
 
 const tracker = createTracker(options);
 followConsentAsking(tracker.consent, { attribute: "data-consent-asking" });
 document.querySelector("idg-consent-banner.page-consent").consent = tracker.consent;
-``` A press before the object arrives does nothing. Without
-JavaScript the attribute is never set, and there is no banner, as there is no tracking.
+```
+
+Until the consent object arrives, the three buttons are drawn `unavailable` (see `idg-button`):
+marked `aria-disabled`, faded at the same size and place and still focusable, so a press does nothing
+and a screen reader says they are unavailable; "Choose" too, as the preferences it opens need the
+object as well. When it arrives they become available in place, and focus stays where it was.
+Without JavaScript the attribute is never set, and there is no banner, as there is no tracking.
 
 ### `idg-consent-preferences`
 
@@ -1670,7 +1680,7 @@ const kit = parseBrandKit(stored).kit; // after checking `ok`
 logo.logo = kit.logo; // the SVG text exactly as the sanitiser returned it
 logo.name = kit.name;
 swatches.theme = generateBrandTheme(kit); // or its `document`
-````
+```
 
 ### `idg-brand-logo`
 
