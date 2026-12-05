@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { BACKEND_SITE, fakeBackend } from "./backend";
+import { expectNoAxeViolations } from "./accessibility";
 import { expect, test } from "./fixtures";
 
 // The consent banner is drawn into every page of the build with a backend, hidden, and the head
@@ -78,6 +79,37 @@ async function hydratedPage(page: Page, selector: string): Promise<void> {
     if (element?.componentOnReady === undefined) throw new Error(`${found} was not hydrated`);
     await element.componentOnReady();
   }, selector);
+}
+
+/** The banner's three inner buttons, as `aria-disabled` says of each, and the one with focus. */
+function bannerButtons(page: Page) {
+  return page.evaluate(() => {
+    const host = document.querySelector("idg-consent-banner.site-consent");
+    const inner = [...(host?.shadowRoot?.querySelectorAll("idg-button") ?? [])].map(
+      (button) => button.shadowRoot?.querySelector("button") ?? null,
+    );
+    const focused = inner.findIndex(
+      (button) => button !== null && button === button.getRootNode().activeElement,
+    );
+    return {
+      unavailable: inner.map((button) => button?.getAttribute("aria-disabled") ?? null),
+      focused,
+      marked: inner.map((button) => (button as { mark?: boolean } | null)?.mark === true),
+    };
+  });
+}
+
+/** Holds the client build until the returned function is called. */
+async function heldClientBuild(page: Page): Promise<() => void> {
+  let release = (): void => undefined;
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(CLIENT_BUILD, async (route) => {
+    await released;
+    await route.continue();
+  });
+  return release;
 }
 
 /** Whether the root carries the mark under which the stylesheet shows the banner. */
@@ -162,6 +194,57 @@ test.describe("the consent banner from the first paint @account-consent", () => 
     await page.goto("/");
     await hydratedPage(page, "site-home");
     expect(await bannerSeen(page)).toBeNull();
+  });
+
+  test("has its buttons unavailable until the page hydrates, where a press stores nothing, and then available in place, with focus kept, nothing moved and axe clean in both states", async ({
+    page,
+    context,
+  }) => {
+    await fakeBackend(context);
+    await page.setViewportSize({ width: 320, height: 800 });
+    await recordShifts(page);
+    const release = await heldClientBuild(page);
+    await page.goto("/", { waitUntil: "commit" });
+    await page.waitForFunction(
+      () =>
+        document
+          .querySelector("idg-consent-banner.site-consent")
+          ?.shadowRoot?.querySelector("idg-button.choose") != null,
+    );
+    await page.evaluate(() => document.fonts.ready);
+    const before = await bannerSeen(page);
+    expect(before?.name).toBe("Analytics choice");
+    await page.evaluate(() => {
+      const accept = document
+        .querySelector("idg-consent-banner.site-consent")
+        ?.shadowRoot?.querySelector("idg-button.accept")
+        ?.shadowRoot?.querySelector("button");
+      if (!(accept instanceof HTMLButtonElement)) throw new Error("no accept button");
+      Object.assign(accept, { mark: true });
+      accept.focus();
+    });
+    await page.keyboard.press("Enter");
+    expect(await bannerButtons(page)).toEqual({
+      unavailable: ["true", "true", "true"],
+      focused: 1,
+      marked: [false, true, false],
+    });
+    await expectNoAxeViolations(page);
+    const shiftsBefore = await shiftsOf(page);
+    release();
+    await hydratedPage(page, "idg-consent-banner.site-consent");
+    await expect
+      .poll(async () => (await bannerButtons(page)).unavailable)
+      .toEqual([null, null, null]);
+    expect(await bannerButtons(page)).toEqual({
+      unavailable: [null, null, null],
+      focused: 1,
+      marked: [false, true, false],
+    });
+    expect(await page.evaluate((key) => localStorage.getItem(key), CONSENT_KEY)).toBeNull();
+    expect(await bannerSeen(page)).toEqual(before);
+    expect((await shiftsOf(page)) - shiftsBefore).toBe(0);
+    await expectNoAxeViolations(page);
   });
 
   test("comes back for a visitor who chose before the page loaded and then withdraws, and goes once one chooses", async ({
