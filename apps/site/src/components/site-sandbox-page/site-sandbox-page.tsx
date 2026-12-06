@@ -1,5 +1,6 @@
 import { Build, Component, Prop, State, h } from "@stencil/core";
 import { getVariations, onVariationsChange } from "@identgineer/variations";
+import { wrapParts } from "../../content/long-names";
 import { componentPath } from "../../routes";
 import {
   SANDBOX_LIMITS,
@@ -33,6 +34,11 @@ const LOG_SIZE = 50;
 
 const FRAME_PATH = "/sandbox/frame/";
 const UNSET = "unset";
+
+/** A summary with a chance to wrap between the parts of each long name in it, as a package's. */
+function breakable(text: string) {
+  return wrapParts(text).flatMap((part, index) => (index === 0 ? [part] : [<wbr />, part]));
+}
 
 interface LoggedEvent {
   readonly id: number;
@@ -252,15 +258,16 @@ export class SiteSandboxPage {
     this.change({ ...this.state, props });
   }
 
-  /** Text typed for a property: its value when the control takes it, unset when empty. */
+  /**
+   * Text typed for a property: its value when the control takes it, unset when empty or refused, so
+   * a refused text never leaves the part of it typed before it was refused (`javascript` before
+   * `javascript:`) drawn.
+   */
   private typed(prop: ControlledProp, text: string) {
-    if (text === "") {
-      this.setProp(prop, undefined);
-      return;
-    }
     const value: unknown = prop.control.kind === "number" ? Number(text) : text;
-    if (fitsControl(prop.control, value) && text.trim() !== "") this.setProp(prop, value);
-    else this.setProp(prop, this.state?.props[prop.name], text);
+    if (text === "") this.setProp(prop, undefined);
+    else if (fitsControl(prop.control, value) && text.trim() !== "") this.setProp(prop, value);
+    else this.setProp(prop, undefined, text);
   }
 
   private readonly reset = () => {
@@ -414,7 +421,7 @@ export class SiteSandboxPage {
             <code>{entry.tag}</code>
           </h2>
           <p class="sandbox-summary">
-            {entry.summary} <a href={componentPath(entry.tag)}>Its reference page</a>
+            {breakable(entry.summary)} <a href={componentPath(entry.tag)}>Its reference page</a>
           </p>
           {/* The chosen option is marked as well as given as the value, so the prerendered page shows
               it before the select has run. */}
@@ -516,7 +523,7 @@ export class SiteSandboxPage {
                     <a href={componentPath(component.tag)}>
                       <code>{component.tag}</code>
                     </a>
-                    <span class="sandbox-catalogue-summary">{component.summary}</span>
+                    <span class="sandbox-catalogue-summary">{breakable(component.summary)}</span>
                     <idg-button
                       class="needs-script sandbox-try"
                       variant="ghost"

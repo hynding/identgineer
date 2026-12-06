@@ -438,10 +438,17 @@ says so.
   and a property the component has not, a value its control refuses or a text over its bound is left
   out, and the page says how many settings it left out. `component=` alone opens that component as
   its example starts. A link shares a state.
-- **Addresses.** A property that is a link (`href`) takes `http:`, `https:` and relative addresses;
-  one the element loads (`src`, an avatar's picture) takes relative addresses only, so the preview
-  asks no other origin. Other schemes (`javascript:`, `data:`, `blob:`…), control-character tricks
-  and `//host` are refused, in the controls, in the fragment and in the frame.
+- **Addresses.** A property that is a link (`href`) takes `http:`, `https:` and relative addresses.
+  Other schemes (`javascript:`, `data:`, `blob:`…), control-character tricks and `//host` are
+  refused, in the controls, in the fragment and in the frame; text typed into a field is drawn only
+  while the field holds a value it takes, and the property is unset while it does not, so the part
+  typed before a refusal (`javascript` before `javascript:`) is not kept.
+- **Pictures.** A property that is a picture the element loads (`src`) is a choice of three sample
+  pictures served for the sandbox (`src/sandbox/pictures/`, copied to `assets/sandbox/`), or none,
+  and the catalogue, the fragment and the frame take exactly those paths, so the preview asks no
+  other origin and loads nothing a visitor names. An identity element's picture (`avatarSrc` on
+  `idg-profile` and `idg-user-menu`) has a reason instead of a control: the element draws it only
+  for someone its client has signed in, and the frame gives it no client.
 - **Without JavaScript** the workbench is not drawn: the page says the preview needs JavaScript, and
   the catalogue's links lead to each component's reference page, which shows it with an example.
 
@@ -555,10 +562,11 @@ the others still apply. The sandbox uses that:
 - `sandbox/index.html` has the site's policy with `frame-src 'self'`, so it may frame the site's own
   pages and no other origin's.
 - `sandbox/frame/index.html`, the preview frame, has a policy of its own: `default-src 'none';
-script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none';
+script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none';
 form-action 'none'; frame-ancestors 'self'; require-trusted-types-for 'script'; trusted-types
 'none'` (`style-src` would name the hash of an inline style, as the site's does; the frame's page
-  has none), with `X-Frame-Options: SAMEORIGIN` (only the site may frame it; every other page still
+  has none; `data:` images are allowed in the frame alone, for a brand's logo, which `idg-brand-logo`
+  takes as a sanitised data address, and a data image asks no origin and runs no script), with `X-Frame-Options: SAMEORIGIN` (only the site may frame it; every other page still
   says `DENY` and `frame-ancestors 'none'`) and `X-Robots-Tag: noindex`. It has no `connect-src`,
   and its forms post nowhere.
 - Every file the frame loads (the client build's files in `build/`, `assets/tokens.css` and
@@ -571,6 +579,9 @@ form-action 'none'; frame-ancestors 'self'; require-trusted-types-for 'script'; 
   whoever framed it, so `null` would admit every sandboxed document on the web just as `*` admits
   every origin, and be no stricter. Nor need it be: these are the site's public static files, the
   same for every visitor, and the header is never sent with credentials or on a page.
+- The sample pictures the frame shows (`assets/sandbox/*.svg`) have
+  `Cross-Origin-Resource-Policy: cross-origin`. An image is asked for without CORS, so from the
+  frame's opaque origin `same-origin` would block it; no other file of the site has that value.
 
 A deployment (Feature 14) must send these per-file headers as written.
 
@@ -718,7 +729,9 @@ tests refuse a score under 95, a layout shift over 0.02, a limit for a page that
 an exclusion of a page it does not belong to.
 
 The sandbox's page counts the load of its preview frame, a document of its own whose script and
-stylesheets the static server, which never caches, sends again for the frame's cross-origin requests:
+stylesheets are transferred again: the frame asks for them anonymously from its opaque origin, and
+the browser keeps what such a document loads apart from what the page loaded, from any host, cached
+or not:
 58 KB of script and 15 KB of style of the page's 298 KB and 59 KB. Its own budget is 305 KB and 62 KB;
 the frame's page, measured alone, is within the default.
 
@@ -989,8 +1002,12 @@ keeps to the token and the page looks the same before and after hydration
 (`browser/hydration.browser.ts`).
 
 The sandbox's suite (`browser/sandbox.browser.ts`) draws every component of the catalogue in the
-frame; sets each kind of property through its control and reopens the address to the same state;
-logs events with their detail as text; sizes the frame to its content and checks it settles; checks
+frame, as its example starts and with every controlled property set to a value its control takes,
+with nothing logged in error; sets each kind of property through its control, unsets one, and
+reopens the address to the same state; shows each sample picture painted in each picture property
+and a brand's logo drawn from data; logs events with their detail as text; sizes the frame to its
+content in one step and checks it settles, and holds a cover as tall as the screen on its stage
+after two steps, through a change; checks
 that the page loads the frame once, that a link in the preview leaves the frame on its page, and that
 Try brings the workbench's heading into view below the bar, focused. Against the isolation: the frame
 has the origin `null` and reading the site's storage, cookies or page throws; hostile messages to the
@@ -1004,6 +1021,14 @@ links every component; and the page with its preview drawn passes axe in each of
 light and dark. The fixture fails any test on a console error, a policy violation or a request to
 another origin, from the page or the frame.
 
+The sandbox's sweep (`browser/sandbox-fit.browser.ts`) opens the sandbox on `idg-input`, the
+component with the most controls and the longest names, at 320px in every design with every layout
+and every UX mode, with the general fit sweep's checks, and with the text at 200% in one UX mode of
+each pair (each UX mode meeting each design and each layout at that size across the sweep). With
+the text enlarged only what the sandbox draws is held, nothing of it past the window, and its words
+may break where a phone's line cannot hold them: the site's footer is wider than a phone in some
+looks at that size, on every page alike (a component's page scrolls sideways by the same amount).
+
 The browser suite also visits every component's page (`browser/reference.browser.ts`): its
 example and snippet are there, it does not scroll sideways at 320 and 1440px and passes axe;
 the example follows the page's design, theme and UX mode; the copy button copies the snippet; a
@@ -1013,7 +1038,7 @@ every value has a tile, a tile's link applies the choice both with and without s
 current value is marked with `aria-current` and visibly, the combinations and Surprise me work,
 and the page reads without scripting.
 
-CI runs the browser suite in forty parts (`browser/parts.ts`): each engine's fit sweep in eight (the
+CI runs the browser suite in forty-one parts (`browser/parts.ts`): each engine's fit sweep in eight (the
 home page and the identity page each alone, every other page, the components index, the page of
 `idg-input` and the variations gallery, each alone, then the account's pages as the build without a
 backend draws them, and their states in the build with one, signed out and signed in, against fakes
@@ -1025,8 +1050,8 @@ guides) in two halves in Chromium and in two without container style queries (in
 in the site's own look and in the terminal theme's monospace face with the pixel design, at six
 widths from 320 to 1920px, the index and the guides in every layout and each component page in one:
 whole or cards, no word broken inside a cell), the axe sweep of every page in every look in two
-halves, the account's flows, data, shell and axe sweep together, the layouts suite,
-chosen by a tag on each test or by its file, and every other test in two last parts.
+halves, the account's flows, data, shell and axe sweep together, the sandbox's sweep (below), the
+layouts suite, chosen by a tag on each test or by its file, and every other test in two last parts.
 `pnpm --filter @identgineer/site test:browser:part <part>` runs one, and
 `test:browser:parts` checks that the parts hold every test exactly once, which CI does on every run.
 On two workers, with Inter, measured on a four-core machine with nothing else running, a part takes
@@ -1035,7 +1060,7 @@ each, the other pages' five, the components index four and a half, a component's
 gallery's five and a half to six (the longest, the size at which another part would be added), the
 account's pages' one and a half and their signed-in states' two and a half; an examples part four; a
 tables part two and a half to three; the axe parts four and three and a half; the account's part one
-and a half; the layouts suite five and a half; the last two parts six and four and a half. A runner
+and a half; the sandbox's sweep three; the layouts suite five and a half; the last two parts six and four and a half. A runner
 loaded by other work takes longer: a measurement with the components suite running beside it put
 the longest part, the gallery without `calc-size()`, at eight and a quarter minutes, and the rest
 under eight; the axe sweep was at ten minutes before it was split.

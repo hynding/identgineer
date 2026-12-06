@@ -5,20 +5,21 @@
    then the catalogue. Without a script the workbench is not drawn and a note says the preview needs
    one; the catalogue's links lead to each component's reference page. */
 
+/* A word is broken only when it cannot fit on a line of its own: unlike anywhere, break-word
+   leaves a block its whole width, so the blocks around it make room for it first. With the text
+   enlarged on a phone a heading's word or a package's name can be wider than its column. */
 .sandbox {
   container: sandbox / inline-size;
+  overflow-wrap: break-word;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--idg-layout-section-gap);
   padding-block-end: var(--idg-layout-section-gap);
 }
 
-/* A name is broken only when it cannot fit on a line of its own: unlike anywhere, break-word
-   leaves a block its whole width, so the blocks around it make room for it first. */
 .sandbox code {
   font-family: var(--idg-font-family-mono);
   font-size: 0.9em;
-  overflow-wrap: break-word;
 }
 
 .sandbox-script-note {
@@ -37,8 +38,11 @@
   gap: calc(var(--idg-space-l) * var(--idg-density-gap-scale));
 }
 
+/* Each column below is one track no wider than the room: an implicit track is as wide as the
+   longest word in it, which with the text enlarged is wider than a phone. */
 .sandbox-head {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: calc(var(--idg-space-s) * var(--idg-density-gap-scale));
   justify-items: start;
 }
@@ -68,6 +72,7 @@
    drawn what the page sent, in the page's theme, so it never shows a flash of another one. */
 .sandbox-stage {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   border: var(--idg-border-width) var(--idg-border-style) var(--idg-color-border);
   border-radius: var(--idg-shape-radius-md);
   background: var(--idg-color-bg);
@@ -112,6 +117,7 @@
 
 .sandbox-panel {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: calc(var(--idg-space-m) * var(--idg-density-gap-scale));
   justify-items: start;
   min-inline-size: 0;
@@ -129,6 +135,7 @@
 
 .sandbox-controls {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: calc(var(--idg-space-m) * var(--idg-density-gap-scale));
 }
 
@@ -138,6 +145,7 @@
 
 .sandbox-uncontrolled {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--idg-space-xs);
   justify-self: stretch;
 }
@@ -149,6 +157,7 @@
 
 .sandbox-uncontrolled dl {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--idg-space-2xs);
   margin: 0;
 }
@@ -200,11 +209,13 @@
 
 .sandbox-catalogue {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: calc(var(--idg-space-m) * var(--idg-density-gap-scale));
 }
 
 .sandbox-group {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: calc(var(--idg-space-s) * var(--idg-density-gap-scale));
 }
 
@@ -230,6 +241,11 @@
   border: var(--idg-border-width) var(--idg-border-style) var(--idg-color-border);
   border-radius: var(--idg-shape-radius-md);
   background: var(--idg-color-bg-subtle);
+}
+
+/* Each may be narrower than its longest word, which then breaks (see .sandbox above). */
+.sandbox-catalogue-list li > * {
+  min-inline-size: 0;
 }
 
 .sandbox-catalogue-summary {

@@ -218,12 +218,40 @@ test.describe("the sandbox", () => {
     await expect(slot).toHaveValue("<b>Delete</b> & more");
   });
 
+  test("unsets a property: draws the element anew without its attribute, and leaves it out of the address", async ({
+    page,
+  }) => {
+    const frame = await openSandbox(
+      page,
+      "/sandbox/#v=1&component=idg-button&prop.href=%2Fidentity%2F&prop.disabled=true&slot=Save",
+    );
+    await expect
+      .poll(() => drawn(frame))
+      .toBe(
+        '<idg-button disabled="" href="/identity/" variant="primary" size="md">Save</idg-button>',
+      );
+    await frame.evaluate(() => {
+      Object.assign(document.querySelector("idg-button") ?? {}, { kept: true });
+    });
+    await control(page, "textbox", "href").fill("");
+    await expect
+      .poll(() => drawn(frame))
+      .toBe('<idg-button disabled="" variant="primary" size="md">Save</idg-button>');
+    expect(new URL(page.url()).hash).toBe("#v=1&component=idg-button&prop.disabled=true&slot=Save");
+    // An element keeps a property it was given even once its attribute is gone, so it is drawn anew.
+    expect(await frame.evaluate(() => "kept" in (document.querySelector("idg-button") ?? {}))).toBe(
+      false,
+    );
+  });
+
   test("refuses an address of another scheme in a link, saying so, and any picture but the samples", async ({
     page,
   }) => {
     const frame = await openSandbox(page);
     const href = control(page, "textbox", "href");
-    await href.fill("javascript:alert(1)");
+    // Typed a key at a time: "javascript" alone is a relative address, which is no reason to keep it
+    // once the text is refused.
+    await href.pressSequentially("javascript:alert(1)");
     await expect(href).toHaveAccessibleDescription(/An http or https address/);
     await expect(href).toHaveAttribute("aria-invalid", "true");
     await expect

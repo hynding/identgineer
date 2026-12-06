@@ -38,8 +38,9 @@ export interface PageBudget {
 /**
  * The sandbox's page holds its preview frame, a document of its own in an opaque origin, whose
  * requests the page's load counts: the client build's entry and the sandbox's code again (58 KB),
- * and the tokens again with the frame's own stylesheet (15 KB), as the frame's requests are
- * cross-origin ones that the static server, which never caches, answers anew.
+ * and the tokens again with the frame's own stylesheet (15 KB). The frame asks for them anonymously,
+ * from its opaque origin, and the browser keeps what such a document loads apart from what the page
+ * loaded, so they are transferred again, from any host, cached or not.
  */
 const SANDBOX_FRAME_LOAD =
   "The page loads its preview frame, whose script and stylesheets are counted with the page's: ";
