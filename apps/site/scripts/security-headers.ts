@@ -69,6 +69,15 @@ function backendSource(origin: string): string {
   return origin;
 }
 
+function hashSources(styles: readonly string[]): string[] {
+  return [...new Set(styles.map(styleSource))].sort();
+}
+
+export interface PolicyOptions {
+  /** The page frames a page of the site's own origin: the sandbox's page, its preview frame. */
+  readonly frames?: boolean;
+}
+
 /**
  * The policy every page is served with. Scripts and stylesheets come from the site's own origin;
  * the only inline content is the components' styles in their declarative shadow roots, each
@@ -76,19 +85,47 @@ function backendSource(origin: string): string {
  * page's own allowed, since neither the components nor the bootstrap script write HTML as a string.
  * A form may be sent to the site itself only. With a backend, the page may connect to its origin,
  * where the identity client, the dashboard and the tracker send their requests, and nowhere else:
- * the site's own origin has nothing to answer a script.
+ * the site's own origin has nothing to answer a script. A page that `frames` may hold a frame of the
+ * site's own origin, which also keeps every navigation inside that frame on the site; the only page
+ * of the site that lets itself be framed is the sandbox's preview frame (`previewFramePolicy`).
  */
-export function contentSecurityPolicy(styles: readonly string[], backendOrigin?: string): string {
-  const hashes = [...new Set(styles.map(styleSource))].sort();
+export function contentSecurityPolicy(
+  styles: readonly string[],
+  backendOrigin?: string,
+  { frames = false }: PolicyOptions = {},
+): string {
   return [
     "default-src 'none'",
     "script-src 'self'",
-    ["style-src 'self'", ...hashes].join(" "),
+    ["style-src 'self'", ...hashSources(styles)].join(" "),
     "img-src 'self'",
     ...(backendOrigin === undefined ? [] : [`connect-src ${backendSource(backendOrigin)}`]),
+    ...(frames ? ["frame-src 'self'"] : []),
     "base-uri 'none'",
     "form-action 'self'",
     "frame-ancestors 'none'",
+    "require-trusted-types-for 'script'",
+    "trusted-types 'none'",
+  ].join("; ");
+}
+
+/**
+ * The policy of the sandbox's preview frame, stricter than the site's: it may run the site's own
+ * scripts and styles and its own page's inline styles, by hash, show the site's own images, and
+ * nothing else: no request of its own (no `connect-src`), no form (`form-action 'none'`), no base,
+ * no frame of its own, and only a page of the site may frame it. It runs in an opaque origin
+ * (`sandbox="allow-scripts"`), where `'self'` still names the site's origin, the origin of its
+ * address, in Chromium.
+ */
+export function previewFramePolicy(styles: readonly string[]): string {
+  return [
+    "default-src 'none'",
+    "script-src 'self'",
+    ["style-src 'self'", ...hashSources(styles)].join(" "),
+    "img-src 'self'",
+    "base-uri 'none'",
+    "form-action 'none'",
+    "frame-ancestors 'self'",
     "require-trusted-types-for 'script'",
     "trusted-types 'none'",
   ].join("; ");
@@ -116,6 +153,42 @@ const PRIVATE_PAGE_HEADERS: Readonly<Record<string, string>> = {
   "X-Robots-Tag": "noindex",
 };
 
+/**
+ * The sandbox's files and their policies: the page that frames the preview, the preview frame, and
+ * every file the frame loads (the client build and the stylesheets it links).
+ */
+export interface SandboxFiles {
+  readonly page: string;
+  readonly pagePolicy: string;
+  readonly frame: string;
+  readonly framePolicy: string;
+  readonly frameAssets: readonly string[];
+}
+
+/**
+ * What the preview frame needs to load a file of the site. The frame runs in an opaque origin, so
+ * each script and stylesheet it loads is a cross-origin request (`Origin: null`, in CORS mode, with
+ * no credentials), which the response must allow. Any origin may read these files, which are the
+ * site's public build and send no cookie or credential (`Access-Control-Allow-Credentials` is
+ * never sent); `Cross-Origin-Resource-Policy: same-origin` stays, so no other origin can embed them
+ * without CORS.
+ */
+const FRAME_ASSET_HEADERS: Readonly<Record<string, string>> = {
+  "Access-Control-Allow-Origin": "*",
+};
+
+/**
+ * The preview frame's own headers: its policy in place of the site's, framing by the site itself
+ * (`X-Frame-Options: SAMEORIGIN` for a browser that reads only that), and kept out of search engines.
+ */
+function frameHeaders(policy: string): Readonly<Record<string, string>> {
+  return {
+    "Content-Security-Policy": policy,
+    "X-Frame-Options": "SAMEORIGIN",
+    "X-Robots-Tag": "noindex",
+  };
+}
+
 /** `_headers.json`: the headers of every response, and those added for each file named. */
 export interface HeadersFile {
   readonly headers: Readonly<Record<string, string>>;
@@ -127,23 +200,35 @@ export interface HeadersFile {
  * serves one of `files` (by its path in `www`, whatever address asked for it) carries its headers
  * too. The account's pages are one visitor's, so no cache keeps them and no search engine lists them.
  * A page whose address carries a secret (the reset's code, until the page takes it out) sends no
- * referrer, so the requests for its own scripts and styles do not carry the address either.
+ * referrer, so the requests for its own scripts and styles do not carry the address either. The
+ * sandbox's page and preview frame are sent with their own policies, and the files the frame loads
+ * allow its opaque origin to read them. A file's header takes the place of the header of the same
+ * name that every response carries: a deployment must replace it, never send both (two policies
+ * would both apply, and the site's `frame-ancestors 'none'` would refuse the frame).
  */
 export function headersFile(
   policy: string,
   privateFiles: readonly string[],
   secretAddressFiles: readonly string[] = [],
+  sandbox?: SandboxFiles,
 ): HeadersFile {
   const secret = new Set(secretAddressFiles);
   return {
     headers: securityHeaders(policy),
-    files: Object.fromEntries(
-      privateFiles.map((file) => [
+    files: Object.fromEntries([
+      ...privateFiles.map((file) => [
         file,
         secret.has(file)
           ? { ...PRIVATE_PAGE_HEADERS, "Referrer-Policy": "no-referrer" }
           : PRIVATE_PAGE_HEADERS,
       ]),
-    ),
+      ...(sandbox === undefined
+        ? []
+        : [
+            [sandbox.page, { "Content-Security-Policy": sandbox.pagePolicy }],
+            [sandbox.frame, frameHeaders(sandbox.framePolicy)],
+            ...sandbox.frameAssets.map((file) => [file, FRAME_ASSET_HEADERS]),
+          ]),
+    ]),
   };
 }

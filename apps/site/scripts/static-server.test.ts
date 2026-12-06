@@ -84,6 +84,7 @@ describe("the static server", () => {
         headers: { "Content-Security-Policy": "x" },
         files: {
           "private/index.html": { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" },
+          "framed/index.html": { "Content-Security-Policy": "framed" },
         },
       }),
     );
@@ -97,6 +98,8 @@ describe("the static server", () => {
     writeFileSync(join(root, "x", "index.html"), "x");
     mkdirSync(join(root, "private"));
     writeFileSync(join(root, "private", "index.html"), "mine");
+    mkdirSync(join(root, "framed"));
+    writeFileSync(join(root, "framed", "index.html"), "framed");
     server = await startStaticServer(root, 0);
     port = (server.address() as AddressInfo).port;
   });
@@ -128,6 +131,22 @@ describe("the static server", () => {
         robots: "noindex",
       });
     }
+  });
+
+  it("sends a file's own header in place of the one every response carries, never both", async () => {
+    const answer = await new Promise<string[]>((resolve, reject) => {
+      request({ host: "127.0.0.1", port, path: "/framed/" }, (response) => {
+        response.resume();
+        resolve(
+          response.rawHeaders.filter(
+            (_, index, all) => index % 2 === 1 && all[index - 1] === "Content-Security-Policy",
+          ),
+        );
+      })
+        .on("error", reject)
+        .end();
+    });
+    expect(answer).toEqual(["framed"]);
   });
 
   it.each([

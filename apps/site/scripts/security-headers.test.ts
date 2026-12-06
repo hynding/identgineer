@@ -4,6 +4,7 @@ import {
   contentSecurityPolicy,
   headersFile,
   inlineStyles,
+  previewFramePolicy,
   securityHeaders,
   styleSource,
   styleAttributes,
@@ -125,6 +126,40 @@ describe("the content security policy", () => {
   });
 });
 
+describe("the policy of the sandbox's page", () => {
+  it("is the site's policy that may also frame a page of the site's own origin, and nothing else", () => {
+    const styles = [".a{}"];
+    const site = contentSecurityPolicy(styles, "https://cms.example.com");
+    const framing = contentSecurityPolicy(styles, "https://cms.example.com", { frames: true });
+    expect(framing).toBe(site.replace("; base-uri", "; frame-src 'self'; base-uri"));
+    expect(site).not.toContain("frame-src");
+  });
+});
+
+describe("the policy of the sandbox's preview frame", () => {
+  const policy = previewFramePolicy([":host{display:block}", ".a{}", ".a{}"]);
+
+  it("is stricter than the site's: no request, form, base or plugin, scripts and styles of the site alone", () => {
+    expect(policy).toBe(
+      [
+        "default-src 'none'",
+        "script-src 'self'",
+        [
+          "style-src 'self'",
+          ...[styleSource(".a{}"), styleSource(":host{display:block}")].sort(),
+        ].join(" "),
+        "img-src 'self'",
+        "base-uri 'none'",
+        "form-action 'none'",
+        "frame-ancestors 'self'",
+        "require-trusted-types-for 'script'",
+        "trusted-types 'none'",
+      ].join("; "),
+    );
+    expect(policy).not.toMatch(/connect-src|frame-src|unsafe-|https?:|\*|data:/);
+  });
+});
+
 describe("the content security policy of a build with a backend", () => {
   const styles = [":host{display:block}"];
 
@@ -198,6 +233,27 @@ describe("the headers file", () => {
         "Referrer-Policy": "no-referrer",
       },
     });
+  });
+
+  it("lets the sandbox's page frame its preview, and the preview be framed by the site alone", () => {
+    const { files } = headersFile("site", [], [], {
+      page: "sandbox/index.html",
+      pagePolicy: "framing",
+      frame: "sandbox/frame/index.html",
+      framePolicy: "frame",
+      frameAssets: ["build/site.esm.js", "assets/tokens.css"],
+    });
+    expect(files).toEqual({
+      "sandbox/index.html": { "Content-Security-Policy": "framing" },
+      "sandbox/frame/index.html": {
+        "Content-Security-Policy": "frame",
+        "X-Frame-Options": "SAMEORIGIN",
+        "X-Robots-Tag": "noindex",
+      },
+      "build/site.esm.js": { "Access-Control-Allow-Origin": "*" },
+      "assets/tokens.css": { "Access-Control-Allow-Origin": "*" },
+    });
+    expect(JSON.stringify(files)).not.toMatch(/Credentials|Cross-Origin-Resource-Policy/);
   });
 
   it("holds no file's headers when no page is one visitor's", () => {
