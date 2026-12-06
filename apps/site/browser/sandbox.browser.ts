@@ -196,7 +196,7 @@ test.describe("the sandbox", () => {
     const order: string[] = [];
     await page.exposeFunction("noteHydrated", () => order.push("hydrated"));
     await page.addInitScript(() => {
-      customElements.whenDefined("site-sandbox-page").then(async () => {
+      void customElements.whenDefined("site-sandbox-page").then(async () => {
         // The script runs in the frame too, which has no page element.
         const element = document.querySelector<
           HTMLElement & {
