@@ -543,6 +543,9 @@ test.describe("the sandbox's frame alone", () => {
   test("says, opened by itself, that it draws the sandbox's previews", async ({ page }) => {
     await page.goto(FRAME_PATH);
     await hydrated(page, "site-sandbox-frame");
+    // A document of its own, with its main landmark.
+    await expect(page.getByRole("main")).toHaveCount(1);
+    await expectNoAxeViolations(page);
     await expect(page.locator(".sandbox-frame-note")).toHaveText(
       "This page draws the sandbox's previews, inside the sandbox page at /sandbox/, which tells it what to draw.",
     );

@@ -35,10 +35,23 @@ export interface PageBudget {
   readonly limits: Partial<Omit<Budget, "scores">>;
 }
 
+/**
+ * The sandbox's page holds its preview frame, a document of its own in an opaque origin, whose
+ * requests the page's load counts: the client build's entry and the sandbox's code again (58 KB),
+ * and the tokens again with the frame's own stylesheet (15 KB), as the frame's requests are
+ * cross-origin ones that the static server, which never caches, answers anew.
+ */
+const SANDBOX_FRAME_LOAD =
+  "The page loads its preview frame, whose script and stylesheets are counted with the page's: ";
+
 const BRAND_CHUNKS =
   "The page's examples run the brand components, whose code is loaded for them: ";
 
 export const PAGE_BUDGETS: Readonly<Record<string, PageBudget>> = {
+  "/sandbox/": {
+    reason: `${SANDBOX_FRAME_LOAD}298 KB of script and 59 KB of style in all, the frame's 58 KB and 15 KB of them.`,
+    limits: { javascriptBytes: 305_000, cssBytes: 62_000 },
+  },
   "/components/idg-brand-editor/": {
     reason: `${BRAND_CHUNKS}the editor is the largest, at 343 KB.`,
     limits: { javascriptBytes: 353_000 },

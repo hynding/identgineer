@@ -130,14 +130,17 @@ export class SiteSandboxFrame {
 
   render() {
     const note = this.status === "drawn" ? undefined : NOTES[this.status];
-    return [
-      note === undefined ? null : <p class="sandbox-frame-note">{note}</p>,
-      <div
-        class="sandbox-frame-root"
-        ref={(element) => {
-          this.root = element;
-        }}
-      />,
-    ];
+    // The frame is a document of its own, so it has a main landmark of its own.
+    return (
+      <main>
+        {note === undefined ? null : <p class="sandbox-frame-note">{note}</p>}
+        <div
+          class="sandbox-frame-root"
+          ref={(element) => {
+            this.root = element;
+          }}
+        />
+      </main>
+    );
   }
 }

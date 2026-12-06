@@ -685,19 +685,19 @@ to the job's summary.
 `lighthouse/budgets.ts` is the one place of the budgets. The default is the limit of every page; a
 page that needs more is named in `PAGE_BUDGETS` with its reason, and may not be given a lower score.
 
-| Measurement              | Budget | Most any page measured                                                                       |
-| ------------------------ | ------ | -------------------------------------------------------------------------------------------- |
-| Performance              | 95     | 97 at the lowest median (the home page in three layouts), 90 in the lowest single run        |
-| Accessibility            | 95     | 100 in every run                                                                             |
-| Best practices           | 95     | 96 in every run of the pages with a backend (the CMS's 401) and of the 404 pages (their 404) |
-| SEO                      | 95     | 100 in every run, the noindex pages without `is-crawlable` (below)                           |
-| Largest contentful paint | 2.5 s  | 1356 ms at the slowest median; a single run up to 3.5 s                                      |
-| Total blocking time      | 300 ms | 207 ms at the slowest median (the home page in the bento layout); 251 ms in a run            |
-| Cumulative layout shift  | 0.02   | 0 in every median; 0.043 in the worst of 1470 runs                                           |
-| JavaScript               | 295 KB | 284 KB (the home page; the brand components' pages: 307 to 343 KB, each its own budget)      |
-| CSS                      | 40 KB  | 38.5 KB                                                                                      |
-| Fonts, images            | 0      | 0                                                                                            |
-| Requests                 | 55     | 51 (the home page in every layout and two of the brand components' pages)                    |
+| Measurement              | Budget | Most any page measured                                                                                       |
+| ------------------------ | ------ | ------------------------------------------------------------------------------------------------------------ |
+| Performance              | 95     | 97 at the lowest median (the home page in three layouts), 90 in the lowest single run                        |
+| Accessibility            | 95     | 100 in every run                                                                                             |
+| Best practices           | 95     | 96 in every run of the pages with a backend (the CMS's 401) and of the 404 pages (their 404)                 |
+| SEO                      | 95     | 100 in every run, the noindex pages without `is-crawlable` (below)                                           |
+| Largest contentful paint | 2.5 s  | 1356 ms at the slowest median; a single run up to 3.5 s                                                      |
+| Total blocking time      | 300 ms | 207 ms at the slowest median (the home page in the bento layout); 251 ms in a run                            |
+| Cumulative layout shift  | 0.02   | 0 in every median; 0.043 in the worst of 1470 runs                                                           |
+| JavaScript               | 295 KB | 284 KB (the home page; the brand components' pages: 307 to 343 KB, the sandbox: 298 KB, each its own budget) |
+| CSS                      | 40 KB  | 38.5 KB (the sandbox: 59 KB with its frame's, its own budget)                                                |
+| Fonts, images            | 0      | 0                                                                                                            |
+| Requests                 | 55     | 51 (the home page in every layout and two of the brand components' pages)                                    |
 
 Bytes are transferred bytes, as gzip compresses them, and the same in every run of a page. A page
 that breaks a budget fails with its name, the measurement, its value and the budget, and for what
@@ -707,15 +707,20 @@ ms`. To change a budget, change it in `budgets.ts` with the measurement that jus
 tests refuse a score under 95, a layout shift over 0.02, a limit for a page that is not measured and
 an exclusion of a page it does not belong to.
 
+The sandbox's page counts the load of its preview frame, a document of its own whose script and
+stylesheets the static server, which never caches, sends again for the frame's cross-origin requests:
+58 KB of script and 15 KB of style of the page's 298 KB and 59 KB. Its own budget is 305 KB and 62 KB;
+the frame's page, measured alone, is within the default.
+
 **Excluded audits** are named per page in `budgets.ts`, each with its reason, and a test fails for
 one that excludes a page it should not; the run fails for one that excludes nothing (the audit
 passes in every run). The score of a page is then worked out without that audit and held to the
 same 95.
 
-| Audit              | Pages                                                                                      | Why                                                                                                                                                 |
-| ------------------ | ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `is-crawlable`     | the six account pages, the sign-in page without a backend, and the 404 page in both builds | They ask not to be indexed (`noindex`), which the audit fails by definition. A test checks the list is exactly the pages whose HTML says `noindex`. |
-| `http-status-code` | the 404 page, in both builds                                                               | The server answers it with status 404. A test fetches every page and checks the list is exactly those not answered with 200.                        |
+| Audit              | Pages                                                                                                                   | Why                                                                                                                                                 |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `is-crawlable`     | the six account pages, the sign-in page without a backend, the sandbox's preview frame, and the 404 page in both builds | They ask not to be indexed (`noindex`), which the audit fails by definition. A test checks the list is exactly the pages whose HTML says `noindex`. |
+| `http-status-code` | the 404 page, in both builds                                                                                            | The server answers it with status 404. A test fetches every page and checks the list is exactly those not answered with 200.                        |
 
 ### How steady it is
 
