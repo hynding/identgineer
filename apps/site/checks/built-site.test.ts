@@ -256,7 +256,7 @@ describe.skipIf(!built)("the built site", () => {
     expect(frame?.["X-Frame-Options"]).toBe("SAMEORIGIN");
     expect(frame?.["X-Robots-Tag"]).toBe("noindex");
     expect(frame?.["Content-Security-Policy"]).toMatch(
-      /^default-src 'none'; script-src 'self'; style-src 'self'[^;]*; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; require-trusted-types-for 'script'; trusted-types 'none'$/,
+      /^default-src 'none'; script-src 'self'; style-src 'self'[^;]*; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; require-trusted-types-for 'script'; trusted-types 'none'$/,
     );
     const readable = Object.entries(files)
       .filter(([, headers]) => headers["Access-Control-Allow-Origin"] !== undefined)

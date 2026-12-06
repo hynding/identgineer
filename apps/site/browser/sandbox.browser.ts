@@ -2,7 +2,9 @@ import { test as plain, type Frame, type Page } from "@playwright/test";
 import { REGISTRY } from "@identgineer/variations";
 import { BUNDLES } from "@identgineer/components/bundles";
 import { readDocsFile } from "../src/reference/docs-file";
+import { SAMPLE_PICTURES, type Control, type PropValue } from "../src/sandbox/catalogue";
 import { sandboxCatalogue } from "../src/sandbox/catalogue-build";
+import { encodeState } from "../src/sandbox/state";
 import { SANDBOX_PROTOCOL, SANDBOX_PROTOCOL_VERSION } from "../src/sandbox/protocol";
 import { expectNoAxeViolations } from "./accessibility";
 import { expect, test } from "./fixtures";
@@ -46,6 +48,62 @@ function drawn(frame: Frame): Promise<string> {
 
 const AXES = ["theme", "design", "layout", "ux", "scheme"] as const;
 
+/** What the frame draws once it has stopped changing: two reads, a moment apart, that agree. */
+async function settledDrawing(frame: Frame): Promise<string> {
+  let last = await drawn(frame);
+  await expect
+    .poll(async () => {
+      const now = await drawn(frame);
+      const same = now === last;
+      last = now;
+      return same;
+    })
+    .toBe(true);
+  return last;
+}
+
+/** A value each kind of control takes, for a test that sets every property of a component. */
+function acceptedValue(control: Control): PropValue {
+  switch (control.kind) {
+    case "text":
+      return control.url === "link" ? "/identity/" : "Sample";
+    case "number":
+      return 2;
+    case "boolean":
+      return true;
+    case "choice":
+      return control.options.at(-1) ?? "";
+  }
+}
+
+/**
+ * A brand's logo exactly as the brand package's sanitiser returns it, the only text
+ * `idg-brand-logo` draws.
+ */
+const SAMPLE_LOGO =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 40" width="120" height="40"><rect width="40" height="40" rx="8" fill="#4f46e5"/><circle cx="20" cy="20" r="9" fill="#ffffff"/><rect x="50" y="14" width="64" height="12" rx="6" fill="#1e1b4b"/></svg>';
+
+/**
+ * The images the preview has painted, inside the shadow roots of its elements: the picture's
+ * address, or for a data URL its type alone.
+ */
+function paintedImages(frame: Frame): Promise<string[]> {
+  return frame.evaluate(() => {
+    const found: string[] = [];
+    const visit = (root: Document | ShadowRoot | Element) => {
+      for (const element of root.querySelectorAll("*")) {
+        if (element instanceof HTMLImageElement && element.complete && element.naturalWidth > 0) {
+          const source = element.getAttribute("src") ?? "";
+          found.push(source.startsWith("data:") ? (source.split(/[;,]/)[0] ?? "") : source);
+        }
+        if (element.shadowRoot) visit(element.shadowRoot);
+      }
+    };
+    visit(document);
+    return found;
+  });
+}
+
 /** The variation a document is drawn in: each axis's attribute on its root, or its default. */
 async function variationOf(target: Page | Frame) {
   const attributes = await target.evaluate(
@@ -84,7 +142,9 @@ test.describe("the sandbox", () => {
     await expect(page.locator(".sandbox-stage-note")).toHaveCSS("visibility", "hidden");
     const frame = await previewFrame(page);
     // The example's text, and what the button reflects of its own defaults.
-    expect(await drawn(frame)).toBe('<idg-button variant="primary" size="md">Save</idg-button>');
+    await expect
+      .poll(() => drawn(frame))
+      .toBe('<idg-button variant="primary" size="md">Save</idg-button>');
     expect(await variationOf(page)).toEqual(["ember", "glass", "top-bar", "focus", "dark"]);
     expect(await variationOf(frame)).toEqual(await variationOf(page));
     await expect(page.locator(".sandbox-frame")).toHaveAttribute("title", "Preview of idg-button");
@@ -131,7 +191,7 @@ test.describe("the sandbox", () => {
     await expect(slot).toHaveValue("<b>Delete</b> & more");
   });
 
-  test("refuses an address of another scheme in a link and anything but the site's own in a picture, saying so", async ({
+  test("refuses an address of another scheme in a link, saying so, and any picture but the samples", async ({
     page,
   }) => {
     const frame = await openSandbox(page);
@@ -139,17 +199,31 @@ test.describe("the sandbox", () => {
     await href.fill("javascript:alert(1)");
     await expect(href).toHaveAccessibleDescription(/An http or https address/);
     await expect(href).toHaveAttribute("aria-invalid", "true");
-    expect(await drawn(frame)).toBe('<idg-button variant="primary" size="md">Save</idg-button>');
+    await expect
+      .poll(() => drawn(frame))
+      .toBe('<idg-button variant="primary" size="md">Save</idg-button>');
     // The address keeps the state the preview draws, without what was refused.
     expect(new URL(page.url()).hash).toBe("#v=1&component=idg-button&slot=Save");
-    await page.getByRole("combobox", { name: "Component", exact: true }).selectOption("idg-avatar");
-    await expect.poll(() => drawn(frame)).toContain("<idg-avatar");
-    const before = await drawn(frame);
-    const src = control(page, "textbox", "src");
-    await src.fill("https://example.com/face.png");
-    await expect(src).toHaveAccessibleDescription(/An address relative to the site/);
-    await page.waitForTimeout(300);
-    expect(await drawn(frame)).toBe(before);
+    // A picture is chosen from the samples, so only an address can name another, and it is left out.
+    const pictures = control(page, "combobox", "src");
+    for (const refused of [
+      "https://example.com/face.png",
+      "/favicon.svg",
+      "/assets/sandbox/../../favicon.svg",
+      `${SAMPLE_PICTURES[0] ?? ""}?x`,
+    ]) {
+      const avatar = await openSandbox(
+        page,
+        `/sandbox/#v=1&component=idg-avatar&prop.name=Ada&prop.src=${encodeURIComponent(refused)}`,
+      );
+      await expect(page.locator(".sandbox-address-note")).toHaveText(
+        "1 setting in the address could not be used and was left out.",
+      );
+      await expect(pictures).toHaveValue("unset");
+      await expect
+        .poll(() => drawn(avatar), { message: refused })
+        .toBe('<idg-avatar name="Ada" size="md"></idg-avatar>');
+    }
   });
 
   test("draws every component of the catalogue in the frame, with nothing logged in error", async ({
@@ -174,6 +248,69 @@ test.describe("the sandbox", () => {
       );
       await expect(page.locator(".sandbox-uncontrolled dt")).toHaveCount(entry.uncontrolled.length);
     }
+  });
+
+  test("draws every component with every controlled property set to a value its control takes, with nothing logged in error", async ({
+    page,
+  }) => {
+    test.setTimeout(240_000);
+    for (const entry of CATALOGUE.components) {
+      const props: Record<string, PropValue> = {};
+      for (const prop of entry.props) props[prop.name] = acceptedValue(prop.control);
+      const frame = await openSandbox(
+        page,
+        `/sandbox/#${encodeState({ tag: entry.tag, props, slot: entry.defaultSlot ? "Text" : "" })}`,
+      );
+      await expect(page.locator(".sandbox-address-note")).toBeHidden();
+      // Every property is drawn as its attribute, and the element has rendered.
+      await expect
+        .poll(
+          () =>
+            frame.evaluate(
+              (names) => {
+                const element = document.querySelector(".sandbox-frame-root > *");
+                return (
+                  element?.classList.contains("hydrated") === true &&
+                  names.every((name) => element.hasAttribute(name))
+                );
+              },
+              entry.props.map((prop) => prop.attribute),
+            ),
+          { message: entry.tag },
+        )
+        .toBe(true);
+    }
+  });
+
+  test("shows each sample picture in each picture property, and a brand's logo drawn from data", async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    const pictures = CATALOGUE.components.flatMap((entry) =>
+      entry.props
+        .filter((prop) => prop.control.kind === "choice" && prop.control.pictures === true)
+        .map((prop) => ({ tag: entry.tag, prop: prop.name, start: entry.start.props })),
+    );
+    // An identity element's picture has no control: it is drawn only once a client signs in.
+    expect(pictures.map(({ tag, prop }) => `${tag} ${prop}`)).toEqual(["idg-avatar src"]);
+    for (const { tag, prop, start } of pictures) {
+      for (const picture of SAMPLE_PICTURES) {
+        const frame = await openSandbox(
+          page,
+          `/sandbox/#${encodeState({ tag, props: { ...start, [prop]: picture }, slot: "" })}`,
+        );
+        await page.locator(".sandbox-frame").scrollIntoViewIfNeeded();
+        await expect
+          .poll(() => paintedImages(frame), { message: `${tag} ${prop} ${picture}` })
+          .toEqual([picture]);
+      }
+    }
+    const frame = await openSandbox(
+      page,
+      `/sandbox/#${encodeState({ tag: "idg-brand-logo", props: { name: "Acme", logo: SAMPLE_LOGO }, slot: "" })}`,
+    );
+    await page.locator(".sandbox-frame").scrollIntoViewIfNeeded();
+    await expect.poll(() => paintedImages(frame)).toEqual(["data:image/svg+xml"]);
   });
 
   test("logs each event the component fires, its detail as text", async ({ page }) => {
@@ -226,7 +363,7 @@ test.describe("the sandbox", () => {
     await frame.locator("idg-link").press("Enter");
     await page.waitForTimeout(300);
     expect(frame.url()).toMatch(/\/sandbox\/frame\/$/);
-    expect(await drawn(frame)).toContain("Away");
+    await expect.poll(() => drawn(frame)).toContain("Away");
   });
 
   test("opens a component tried from the catalogue, its heading in view below the bar and focused", async ({
@@ -293,7 +430,7 @@ test.describe("the sandbox's isolation", () => {
     page,
   }) => {
     const frame = await openSandbox(page);
-    const before = await drawn(frame);
+    const before = await settledDrawing(frame);
     const envelope = {
       protocol: SANDBOX_PROTOCOL,
       version: SANDBOX_PROTOCOL_VERSION,
@@ -354,7 +491,7 @@ test.describe("the sandbox's isolation", () => {
       [{ ...envelope, variation, preview: { tag: "idg-badge", props: {}, slot: "from myself" } }],
     );
     await page.waitForTimeout(300);
-    expect(await drawn(frame)).toBe(before);
+    await expect.poll(() => drawn(frame)).toBe(before);
     expect(await frame.evaluate(() => ({}))).toEqual({});
     expect(
       await frame.evaluate(() => (Object.prototype as Record<string, unknown>).polluted),
@@ -461,9 +598,11 @@ test.describe("the sandbox's isolation", () => {
       page,
       "/sandbox/#v=1&component=idg-button&slot=%3Cimg%20src%3Dx%20onerror%3Dalert(1)%3E&prop.href=javascript%3Aalert(1)&prop.__proto__=x&prop.onclick=alert(1)&prop.variant=%3Cscript%3E",
     );
-    expect(await drawn(frame)).toBe(
-      '<idg-button variant="primary" size="md">&lt;img src=x onerror=alert(1)&gt;</idg-button>',
-    );
+    await expect
+      .poll(() => drawn(frame))
+      .toBe(
+        '<idg-button variant="primary" size="md">&lt;img src=x onerror=alert(1)&gt;</idg-button>',
+      );
     await expect(page.locator(".sandbox-address-note")).toHaveText(
       "4 settings in the address could not be used and were left out.",
     );
@@ -627,7 +766,7 @@ test.describe("the sandbox's accessibility", () => {
           `/sandbox/?idg-layout=${layout}&idg-scheme=${scheme}#component=idg-checkbox`,
         );
         // A control set, so its state is checked as well, and the preview redrawn before it is used.
-        const before = await drawn(frame);
+        const before = await settledDrawing(frame);
         await control(page, "checkbox", "required").check();
         await expect.poll(() => drawn(frame)).not.toBe(before);
         await frame.locator("idg-checkbox").click();

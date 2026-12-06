@@ -17,7 +17,7 @@ import {
   prerenderedPages,
   type PrerenderedPage,
 } from "../src/routes.ts";
-import type { Catalogue } from "../src/sandbox/catalogue.ts";
+import { SAMPLE_PICTURES, type Catalogue } from "../src/sandbox/catalogue.ts";
 import { frameCatalogue, sandboxCatalogue } from "../src/sandbox/catalogue-build.ts";
 import { resolveSiteContent } from "./cms-content.ts";
 import { renderDocument, renderFrameDocument, type DocumentAssets } from "./document.ts";
@@ -240,6 +240,7 @@ async function prerender(): Promise<void> {
         .map((file) => `build/${file}`),
       ...FRAME_STYLESHEETS.map((path) => path.slice(1)),
     ],
+    samplePictures: SAMPLE_PICTURES.map((path) => path.slice(1)),
   };
   write(
     HEADERS_FILE,

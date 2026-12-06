@@ -1,5 +1,7 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  SAMPLE_PICTURES,
   SANDBOX_LIMITS,
   fitsControl,
   isAcceptedUrl,
@@ -166,6 +168,32 @@ describe("reading the catalogue a page was given", () => {
     expect(readCatalogue(json)).toBeUndefined();
   });
 
+  it("reads a choice of the sample pictures, and refuses one of any other pictures", () => {
+    const pictures = {
+      kind: "choice",
+      options: [...SAMPLE_PICTURES],
+      optional: true,
+      pictures: true,
+    };
+    const withControl = (control: Record<string, unknown>) =>
+      readCatalogue(
+        changed((value) => {
+          firstProp(value).control = control;
+          entry(value).start = { props: {}, slot: "" };
+        }),
+      );
+    expect(withControl(pictures)?.components[0]?.props[0]?.control).toEqual(pictures);
+    for (const options of [
+      ["/assets/favicon.svg"],
+      [...SAMPLE_PICTURES, "https://example.com/a.png"],
+      [...SAMPLE_PICTURES].reverse(),
+      SAMPLE_PICTURES.slice(1),
+    ]) {
+      expect(withControl({ ...pictures, options })).toBeUndefined();
+    }
+    expect(withControl({ ...pictures, pictures: 1 })).toBeUndefined();
+  });
+
   it("keeps a start state's properties out of the object prototype", () => {
     const read = readCatalogue(JSON.stringify(CATALOGUE));
     expect(Object.getPrototypeOf(read?.components[0]?.start.props)).toBeNull();
@@ -189,22 +217,6 @@ describe("the values a control takes", () => {
     [{ kind: "choice", options: ["a"], optional: false } as const, "toString", false],
   ])("%j takes %j: %s", (control, value, expected) => {
     expect(fitsControl(control, value)).toBe(expected);
-  });
-});
-
-describe("the addresses a resource property takes", () => {
-  it.each(["/assets/favicon.svg", "relative.svg", "?x", ""])("takes %j", (url) => {
-    expect(isAcceptedUrl(url, "resource")).toBe(true);
-  });
-
-  it.each([
-    "https://example.com/a.png",
-    "http://example.com/a.png",
-    "//example.com/a.png",
-    "javascript:alert(1)",
-    "data:image/svg+xml,<svg/>",
-  ])("refuses %j, which another origin or a scheme would answer", (url) => {
-    expect(isAcceptedUrl(url, "resource")).toBe(false);
   });
 });
 
@@ -239,5 +251,18 @@ describe("the addresses a URL property takes", () => {
     "\\/evil.example/",
   ])("refuses %j", (url) => {
     expect(isAcceptedUrl(url)).toBe(false);
+  });
+});
+
+describe("the sample pictures", () => {
+  it("are SVG files the site ships in its sandbox folder, each under its own name", () => {
+    expect(new Set(SAMPLE_PICTURES).size).toBe(SAMPLE_PICTURES.length);
+    for (const path of SAMPLE_PICTURES) {
+      expect(path).toMatch(/^\/assets\/sandbox\/[a-z-]+\.svg$/);
+      const file = new URL(`./pictures/${path.slice("/assets/sandbox/".length)}`, import.meta.url);
+      expect(readFileSync(file, "utf8")).toMatch(
+        /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"[^>]*>.*<\/svg>\n$/s,
+      );
+    }
   });
 });

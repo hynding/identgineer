@@ -9,11 +9,20 @@
 /** What a control can set a property to. Text, a number, or on and off: never an object. */
 export type PropValue = string | number | boolean;
 
+/** What kind of address a text property is: a `link` the visitor would follow (`href`). */
+export type UrlKind = "link";
+
 /**
- * What kind of address a text property is: a `link` the visitor would follow (`href`), or a
- * `resource` the element loads itself (`src`), which takes fewer forms.
+ * The pictures a property the element loads (`src`, `avatarSrc`) may be set to: sample pictures
+ * the site ships in one folder for the sandbox, which alone is served so that the preview frame, in
+ * its opaque origin, may load it (`Cross-Origin-Resource-Policy: cross-origin`). Nothing a visitor
+ * types is ever loaded.
  */
-export type UrlKind = "link" | "resource";
+export const SAMPLE_PICTURES: readonly string[] = [
+  "/assets/sandbox/portrait-indigo.svg",
+  "/assets/sandbox/portrait-teal.svg",
+  "/assets/sandbox/portrait-amber.svg",
+];
 
 /** A control for text; `url` when the property is an address. */
 export interface TextControl {
@@ -32,11 +41,15 @@ export interface BooleanControl {
   readonly default?: boolean;
 }
 
-/** One of a list of literal values; `optional` when the property may also be left unset. */
+/**
+ * One of a list of literal values; `optional` when the property may also be left unset, and
+ * `pictures` when the options are the sample pictures, exactly.
+ */
 export interface ChoiceControl {
   readonly kind: "choice";
   readonly options: readonly (string | number)[];
   readonly optional: boolean;
+  readonly pictures?: true;
   readonly default?: string | number;
 }
 
@@ -153,8 +166,7 @@ export function fitsControl(control: Control, value: unknown): value is PropValu
   switch (control.kind) {
     case "text":
       return (
-        isText(value, SANDBOX_LIMITS.text) &&
-        (control.url === undefined || isAcceptedUrl(value, control.url))
+        isText(value, SANDBOX_LIMITS.text) && (control.url === undefined || isAcceptedUrl(value))
       );
     case "number":
       return (
@@ -172,19 +184,17 @@ export function fitsControl(control: Control, value: unknown): value is PropValu
 }
 
 /**
- * The addresses a property that is a URL may be given in the sandbox. A link takes `http:`,
- * `https:` and relative ones (a path, a query or a fragment); the frame follows none of them. A
- * resource the element loads takes a relative one alone, so nothing a visitor types makes the frame
- * ask another origin (whose policy would refuse it anyway). Anything with another scheme
+ * The addresses a link may be given in the sandbox: `http:`, `https:` and relative ones (a path, a
+ * query or a fragment); the frame follows none of them. Anything with another scheme
  * (`javascript:`, `data:`, `blob:`, `mailto:`), or that a browser would read as one once it drops the
  * tabs and line breaks a URL parser drops, or a protocol-relative `//host`, is refused.
  */
-export function isAcceptedUrl(value: string, kind: UrlKind = "link"): boolean {
+export function isAcceptedUrl(value: string): boolean {
   // The URL parser removes tabs and line breaks anywhere and controls and spaces at either end.
   const withoutBreaks = value.replace(/[\t\n\r]/g, "");
   // eslint-disable-next-line no-control-regex -- the characters a URL parser ignores
   const parsed = withoutBreaks.replace(/^[\u0000- ]+|[\u0000- ]+$/g, "");
-  if (/^[a-z][a-z0-9+.-]*:/i.test(parsed)) return kind === "link" && /^https?:/i.test(parsed);
+  if (/^[a-z][a-z0-9+.-]*:/i.test(parsed)) return /^https?:/i.test(parsed);
   return !/^[\\/]{2}/.test(parsed);
 }
 
@@ -193,7 +203,7 @@ function readControl(source: unknown): Control | undefined {
   switch (source.kind) {
     case "text": {
       const { url } = source;
-      if (url !== undefined && url !== "link" && url !== "resource") return undefined;
+      if (url !== undefined && url !== "link") return undefined;
       const control: TextControl = { kind: "text", ...(url === undefined ? {} : { url }) };
       if (source.default === undefined) return control;
       return fitsControl(control, source.default)
@@ -209,11 +219,21 @@ function readControl(source: unknown): Control | undefined {
         : undefined;
     }
     case "choice": {
-      const { options, optional } = source;
+      const { options, optional, pictures } = source;
       if (!Array.isArray(options) || options.length === 0 || !options.every(isOption))
         return undefined;
       if (typeof optional !== "boolean") return undefined;
-      const control: ChoiceControl = { kind: "choice", options, optional };
+      if (pictures !== undefined && pictures !== true) return undefined;
+      const samples =
+        options.length === SAMPLE_PICTURES.length &&
+        options.every((option, index) => option === SAMPLE_PICTURES[index]);
+      if (pictures === true && !samples) return undefined;
+      const control: ChoiceControl = {
+        kind: "choice",
+        options,
+        optional,
+        ...(pictures === true ? { pictures } : {}),
+      };
       if (source.default === undefined) return control;
       const fallback: unknown = source.default;
       return isOption(fallback) && fitsControl(control, fallback)

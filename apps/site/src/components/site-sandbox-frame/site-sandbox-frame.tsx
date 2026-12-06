@@ -16,6 +16,9 @@ const NOTES: Readonly<Record<Exclude<Status, "drawn">, string>> = {
   refused: "The sandbox page asked for a preview this frame does not draw.",
 };
 
+/** The longest the frame waits for a drawn element to render before it says it has drawn it. */
+const READY_WAIT_MS = 3_000;
+
 /** Every axis at its default, which an axis the page did not send, or sent wrong, falls back to. */
 const DEFAULT_VARIATION: VariationState = {
   theme: REGISTRY.theme.defaultId,
@@ -46,6 +49,8 @@ export class SiteSandboxFrame {
   private preview: Preview | undefined;
   private resizes: ResizeObserver | undefined;
   private lastHeight = -1;
+  /** How many states have been drawn, so only the last is reported once its element is ready. */
+  private drawing = 0;
   /** The site's origin, the origin of the frame's address, which its parent's messages come from. */
   private siteOrigin = "";
 
@@ -122,10 +127,22 @@ export class SiteSandboxFrame {
     this.preview = drawPreview(this.root, entry, message.preview, this.preview, (name, detail) => {
       this.post({ type: "event", tag: entry.tag, name, detail: detailText(detail) });
     });
-    this.status = "drawn";
-    this.post({ type: "rendered", tag: entry.tag });
-    this.lastHeight = -1;
-    this.reportHeight();
+    // Said once the element has rendered, so the page never shows a preview the component has not
+    // drawn yet; a state sent meanwhile replaces this one, and only the last is said to be drawn.
+    const drawing = (this.drawing += 1);
+    const element = this.preview.element as HTMLElement & {
+      componentOnReady?: () => Promise<unknown>;
+    };
+    void Promise.race([
+      element.componentOnReady?.() ?? Promise.resolve(),
+      new Promise((resolve) => setTimeout(resolve, READY_WAIT_MS)),
+    ]).then(() => {
+      if (drawing !== this.drawing) return;
+      this.status = "drawn";
+      this.post({ type: "rendered", tag: entry.tag });
+      this.lastHeight = -1;
+      this.reportHeight();
+    });
   };
 
   render() {

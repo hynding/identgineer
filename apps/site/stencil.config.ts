@@ -21,6 +21,8 @@ export const config: Config = {
         { src: "styles/site.css", dest: "assets/site.css" },
         { src: "styles/sandbox.css", dest: "assets/sandbox.css" },
         { src: "styles/sandbox-frame.css", dest: "assets/sandbox-frame.css" },
+        // The sample pictures the sandbox's picture properties take (`SAMPLE_PICTURES`).
+        { src: "sandbox/pictures", dest: "assets/sandbox" },
         { src: "../node_modules/@identgineer/tokens/dist/index.css", dest: "assets/tokens.css" },
       ],
     },

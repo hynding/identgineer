@@ -111,18 +111,22 @@ export function contentSecurityPolicy(
 
 /**
  * The policy of the sandbox's preview frame, stricter than the site's: it may run the site's own
- * scripts and styles and its own page's inline styles, by hash, show the site's own images, and
- * nothing else: no request of its own (no `connect-src`), no form (`form-action 'none'`), no base,
+ * scripts and styles and its own page's inline styles, by hash, show the site's own images and
+ * images drawn from data, and nothing else: no request of its own (no `connect-src`), no form (`form-action 'none'`), no base,
  * no frame of its own, and only a page of the site may frame it. It runs in an opaque origin
  * (`sandbox="allow-scripts"`), where `'self'` still names the site's origin, the origin of its
  * address, in Chromium.
+ *
+ * `data:` images are allowed because a brand's logo is drawn as one (`idg-brand-logo`). An image
+ * runs no script and, as SVG, loads nothing of its own, so it can do no more than be shown; and
+ * the frame's document holds nothing of the visitor's to show.
  */
 export function previewFramePolicy(styles: readonly string[]): string {
   return [
     "default-src 'none'",
     "script-src 'self'",
     ["style-src 'self'", ...hashSources(styles)].join(" "),
-    "img-src 'self'",
+    "img-src 'self' data:",
     "base-uri 'none'",
     "form-action 'none'",
     "frame-ancestors 'self'",
@@ -163,7 +167,18 @@ export interface SandboxFiles {
   readonly frame: string;
   readonly framePolicy: string;
   readonly frameAssets: readonly string[];
+  /** The sandbox's sample pictures, which the frame's previews show. */
+  readonly samplePictures: readonly string[];
 }
+
+/**
+ * What the preview frame needs to show a sample picture: an image is asked for without CORS, so
+ * from its opaque origin the site's `Cross-Origin-Resource-Policy: same-origin` would refuse it.
+ * These pictures alone, public samples the same for every visitor, may be shown by any origin.
+ */
+const SAMPLE_PICTURE_HEADERS: Readonly<Record<string, string>> = {
+  "Cross-Origin-Resource-Policy": "cross-origin",
+};
 
 /**
  * What the preview frame needs to load a file of the site. The frame runs in an opaque origin, so
@@ -227,6 +242,7 @@ export function headersFile(
           [sandbox.page, { "Content-Security-Policy": sandbox.pagePolicy }],
           [sandbox.frame, frameHeaders(sandbox.framePolicy)],
           ...sandbox.frameAssets.map((file): Entry => [file, FRAME_ASSET_HEADERS]),
+          ...sandbox.samplePictures.map((file): Entry => [file, SAMPLE_PICTURE_HEADERS]),
         ];
   return {
     headers: securityHeaders(policy),

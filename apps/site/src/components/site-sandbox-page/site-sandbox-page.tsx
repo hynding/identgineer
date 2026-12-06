@@ -41,9 +41,16 @@ interface LoggedEvent {
 const INVALID: Readonly<Record<"number" | UrlKind, string>> = {
   number: `A number from -${String(SANDBOX_LIMITS.number)} to ${String(SANDBOX_LIMITS.number)}.`,
   link: "An http or https address, or one relative to the site. Other schemes are not taken.",
-  resource:
-    "An address relative to the site, such as /assets/favicon.svg: the preview loads nothing from elsewhere.",
 };
+
+/** What a choice's option is called: a sample picture by its name, empty text said as such. */
+function optionLabel(option: string | number, pictures: boolean): string {
+  if (pictures && typeof option === "string") {
+    const name = option.slice(option.lastIndexOf("/") + 1).replace(/\.svg$/, "");
+    return `Sample picture: ${name.replace("portrait-", "")} portrait`;
+  }
+  return option === "" ? "(empty text)" : String(option);
+}
 
 function plural(count: number, noun: string): string {
   return `${String(count)} ${noun}${count === 1 ? "" : "s"}`;
@@ -284,7 +291,7 @@ export class SiteSandboxPage {
               ) : null}
               {control.options.map((option, position) => (
                 <option value={String(position)} selected={position === index}>
-                  {option === "" ? "(empty text)" : String(option)}
+                  {optionLabel(option, control.pictures === true)}
                 </option>
               ))}
             </idg-select>

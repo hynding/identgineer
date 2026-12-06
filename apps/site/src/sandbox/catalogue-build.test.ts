@@ -4,7 +4,7 @@ import { BUNDLES } from "@identgineer/components/bundles";
 import { el } from "../examples/component-example.ts";
 import type { ComponentDoc, PropertyDoc } from "../reference/component-docs.ts";
 import { DOCS_JSON, readDocsFile } from "../reference/docs-file.ts";
-import { readCatalogue } from "./catalogue.ts";
+import { SAMPLE_PICTURES, readCatalogue } from "./catalogue.ts";
 import { frameCatalogue, sandboxCatalogue } from "./catalogue-build.ts";
 
 function doc(overrides: Partial<ComponentDoc> = {}): ComponentDoc {
@@ -110,13 +110,23 @@ describe("the sandbox's catalogue", () => {
         name: "avatarSrc",
         attribute: "avatar-src",
         description: "",
-        control: { kind: "text", url: "resource" },
+        control: {
+          kind: "choice",
+          options: [...SAMPLE_PICTURES],
+          optional: true,
+          pictures: true,
+        },
       },
       {
         name: "src",
         attribute: "src",
         description: "",
-        control: { kind: "text", url: "resource" },
+        control: {
+          kind: "choice",
+          options: [...SAMPLE_PICTURES],
+          optional: true,
+          pictures: true,
+        },
       },
       {
         name: "hrefTemplate",
@@ -184,6 +194,41 @@ describe("the sandbox's catalogue", () => {
       {
         name: "onclick",
         reason: "It has no attribute the sandbox sets: a page sets it from a script.",
+      },
+    ]);
+  });
+
+  it("gives no control to a picture that an element taking a client draws only once signed in", () => {
+    const catalogue = sandboxCatalogue(
+      [
+        doc({
+          properties: [
+            prop({
+              name: "client",
+              type: "ProfileClient | undefined",
+              values: [T("ProfileClient"), T("undefined")],
+            }),
+            prop({ name: "avatarSrc", attribute: "avatar-src", values: [T("string")] }),
+            prop({ name: "heading", attribute: "heading", values: [T("string")] }),
+          ],
+        }),
+      ],
+      [],
+      {},
+    );
+    expect(catalogue.components[0]?.props).toEqual([
+      { name: "heading", attribute: "heading", description: "", control: { kind: "text" } },
+    ]);
+    expect(catalogue.components[0]?.uncontrolled).toEqual([
+      {
+        name: "client",
+        reason:
+          "A page sets it from a script: its type, ProfileClient | undefined, is not text, a number, on or off, or a choice.",
+      },
+      {
+        name: "avatarSrc",
+        reason:
+          "The element draws it only for someone its client has signed in, and the sandbox gives it no client.",
       },
     ]);
   });

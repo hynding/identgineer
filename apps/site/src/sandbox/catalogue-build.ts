@@ -5,6 +5,7 @@ import type { ComponentDoc, PropertyDoc, TypeMemberDoc } from "../reference/comp
 import { groupComponents, type Bundle } from "../reference/component-groups.ts";
 import { firstSentence } from "../reference/component-pages.ts";
 import {
+  SAMPLE_PICTURES,
   SANDBOX_LIMITS,
   fitsControl,
   isPropName,
@@ -62,18 +63,14 @@ function defaultOf(text: string | undefined): PropValue | undefined {
   return text.trim() !== "" && Number.isFinite(number) ? number : undefined;
 }
 
-/**
- * Whether a property's value is an address, as its name says, and of what kind: a link (`href`,
- * `hrefTemplate`, `url`) or a resource the element loads (`src`, `avatarSrc`).
- */
-function urlKindOf(name: string): UrlKind | undefined {
-  if (/^src(?:[A-Z]|$)|Src(?:[A-Z]|$)/.test(name)) return "resource";
-  return /^(?:href|url)(?:[A-Z]|$)|(?:Href|Url)(?:[A-Z]|$)/.test(name) ? "link" : undefined;
+/** Whether a property's value is a link, as its name says (`href`, `hrefTemplate`, `url`). */
+function urlOf(name: string): { readonly url?: UrlKind } {
+  return /^(?:href|url)(?:[A-Z]|$)|(?:Href|Url)(?:[A-Z]|$)/.test(name) ? { url: "link" } : {};
 }
 
-function urlOf(name: string): { readonly url?: UrlKind } {
-  const url = urlKindOf(name);
-  return url === undefined ? {} : { url };
+/** Whether a property is a picture the element loads, as its name says (`src`, `avatarSrc`). */
+function isPicture(name: string): boolean {
+  return /^src(?:[A-Z]|$)|Src(?:[A-Z]|$)/.test(name);
 }
 
 /** The control a property's type allows, or why there is none. */
@@ -96,11 +93,13 @@ function controlOf(prop: PropertyDoc): Control | string {
       ? { kind: "choice", options: literals, optional: optional || fallback === undefined }
       : primitives.size === 1 && literals.length === 0 && primitives.has("boolean")
         ? { kind: "boolean" }
-        : primitives.size === 1 && primitives.has("string")
-          ? { kind: "text", ...urlOf(prop.name) }
-          : primitives.size === 1 && literals.length === 0 && primitives.has("number")
-            ? { kind: "number" }
-            : undefined;
+        : primitives.size === 1 && primitives.has("string") && isPicture(prop.name)
+          ? { kind: "choice", options: [...SAMPLE_PICTURES], optional: true, pictures: true }
+          : primitives.size === 1 && primitives.has("string")
+            ? { kind: "text", ...urlOf(prop.name) }
+            : primitives.size === 1 && literals.length === 0 && primitives.has("number")
+              ? { kind: "number" }
+              : undefined;
   if (control === undefined) {
     const { head } = clipAtWord(prop.type, TYPE_LIMIT);
     return `Its type, ${head}, mixes kinds of value that no one control sets.`;
@@ -116,6 +115,11 @@ function descriptionOf(prop: PropertyDoc): string {
   return clipAtWord(sentence.replaceAll("`", ""), DESCRIPTION_LIMIT).head;
 }
 
+// An identity element draws its owner's picture only once its client has signed someone in, and a
+// client is a script's object the frame never makes: a control there would change nothing drawn.
+const SIGNED_IN_PICTURE =
+  "The element draws it only for someone its client has signed in, and the sandbox gives it no client.";
+
 /** Each property with its control, or with the reason it has none. */
 function propsOf(doc: ComponentDoc): {
   readonly props: ControlledProp[];
@@ -123,9 +127,14 @@ function propsOf(doc: ComponentDoc): {
 } {
   const props: ControlledProp[] = [];
   const uncontrolled: UncontrolledProp[] = [];
+  const takesClient = doc.properties.some((prop) => prop.name === "client");
   for (const prop of doc.properties) {
     if (!isPropName(prop.name)) {
       uncontrolled.push({ name: prop.name, reason: "Its name is not one the sandbox sets." });
+      continue;
+    }
+    if (takesClient && isPicture(prop.name)) {
+      uncontrolled.push({ name: prop.name, reason: SIGNED_IN_PICTURE });
       continue;
     }
     const control = controlOf(prop);

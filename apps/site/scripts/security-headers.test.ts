@@ -139,7 +139,7 @@ describe("the policy of the sandbox's page", () => {
 describe("the policy of the sandbox's preview frame", () => {
   const policy = previewFramePolicy([":host{display:block}", ".a{}", ".a{}"]);
 
-  it("is stricter than the site's: no request, form, base or plugin, scripts and styles of the site alone", () => {
+  it("is stricter than the site's: no request, form, base or plugin, scripts and styles of the site alone, images of the site or drawn from data", () => {
     expect(policy).toBe(
       [
         "default-src 'none'",
@@ -148,7 +148,7 @@ describe("the policy of the sandbox's preview frame", () => {
           "style-src 'self'",
           ...[styleSource(".a{}"), styleSource(":host{display:block}")].sort(),
         ].join(" "),
-        "img-src 'self'",
+        "img-src 'self' data:",
         "base-uri 'none'",
         "form-action 'none'",
         "frame-ancestors 'self'",
@@ -156,7 +156,8 @@ describe("the policy of the sandbox's preview frame", () => {
         "trusted-types 'none'",
       ].join("; "),
     );
-    expect(policy).not.toMatch(/connect-src|frame-src|unsafe-|https?:|\*|data:/);
+    expect(policy).not.toMatch(/connect-src|frame-src|unsafe-|https?:|\*|blob:/);
+    expect(policy.match(/data:/g)).toEqual(["data:"]);
   });
 });
 
@@ -242,6 +243,7 @@ describe("the headers file", () => {
       frame: "sandbox/frame/index.html",
       framePolicy: "frame",
       frameAssets: ["build/site.esm.js", "assets/tokens.css"],
+      samplePictures: ["assets/sandbox/a.svg", "assets/sandbox/b.svg"],
     });
     expect(files).toEqual({
       "sandbox/index.html": { "Content-Security-Policy": "framing" },
@@ -252,8 +254,10 @@ describe("the headers file", () => {
       },
       "build/site.esm.js": { "Access-Control-Allow-Origin": "*" },
       "assets/tokens.css": { "Access-Control-Allow-Origin": "*" },
+      "assets/sandbox/a.svg": { "Cross-Origin-Resource-Policy": "cross-origin" },
+      "assets/sandbox/b.svg": { "Cross-Origin-Resource-Policy": "cross-origin" },
     });
-    expect(JSON.stringify(files)).not.toMatch(/Credentials|Cross-Origin-Resource-Policy/);
+    expect(JSON.stringify(files)).not.toMatch(/Credentials/);
   });
 
   it("holds no file's headers when no page is one visitor's", () => {
