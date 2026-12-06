@@ -42,9 +42,11 @@ adds: the home page lists it as coming soon, without a link, and it is left out 
 until it is `live`. Each live route is written to `<path>index.html`, and links between pages are
 ordinary links with full page loads. The pages of the components reference are not in the table:
 they are made at build time, one for each component (see below), and join the prerendered files,
-the sitemap and the checks. The sandbox is the one route still `coming`. The account's pages (below)
-are live routes of the table too, left out of the navigation, the footer, the home page's list and the
-sitemap.
+the sitemap and the checks. No route is `coming` now; the field stays for the next page a task adds.
+A route marked `topBar: false` is left out of the top bar and kept in the footer, the home page's
+links and the 404 page's list: the sandbox (below) is the one, as an eighth link in the bar would
+change the rows the navigation suites hold it to. The account's pages (below) are live routes of the
+table too, left out of the navigation, the footer, the home page's list and the sitemap.
 
 An address the site does not have gets `404.html`, which the server sends with status 404. It has no
 canonical link and asks not to be indexed. The build writes `sitemap.xml`, every live route by its
@@ -388,6 +390,60 @@ next build, and a fixture in `src/gallery/gallery-records.test.ts` proves it wit
 
 Both pages are in the navigation, the footer, the sitemap and the home page's links.
 
+### The sandbox
+
+`/sandbox/` lets a visitor try every component of the library live. Its catalogue is generated at
+build time from `docs.json` (`src/sandbox/catalogue-build.ts`): for each component, its group, its
+summary, a control for each property by its type (a choice of its literal values, on or off, a
+number, or text, with a property that is an address checked as one), the default the documentation
+gives, the events it declares, whether it has a default slot, and the state its reference example
+starts in. A property no control can set (an object, a function, a type that mixes kinds) is listed
+with the reason, as is one without an attribute. A test fails if a component of `docs.json` is
+missing from the catalogue, or a property of one has neither a control nor a reason.
+
+The page draws the catalogue, each name a link to the component's reference page, and a workbench:
+a picker, the preview, the controls, a one-line field for the default slot's text and a log of the
+events the component fires (the last 50, the newest last). Named slots are left empty, and the page
+says so.
+
+- **The preview runs in a frame of its own.** `/sandbox/frame/` is a page of the site loaded in an
+  `<iframe sandbox="allow-scripts">`, without `allow-same-origin`, so the frame's document has an
+  opaque origin: it cannot read the site's storage, cookies or page, and its requests carry no
+  cookie. It builds the preview with `createElement`, attributes and text nodes only (no HTML
+  string is parsed), and a link or form in the preview is not followed, so the frame stays on its
+  page.
+- **They talk by messages only**, a typed and versioned protocol (`src/sandbox/protocol.ts`,
+  `idg-sandbox`, version 1). The page sends `render`: the page's variation (the four axes and the
+  scheme) and the preview as a tag, property values and the slot's text. The frame answers `ready`,
+  `rendered`, `size`, `event` (the detail written out as bounded text, `src/sandbox/detail-text.ts`)
+  and `refused`. Each side reads the other's messages as untrusted: the page hears only its frame's
+  window from the origin `null`, the frame only its parent from the site's origin, and each message
+  is checked whole against the catalogue (the component, each property's control, the bounds), or
+  ignored.
+- **No flash of another look.** The frame is hidden until it says it has drawn what the page sent,
+  in the page's variation; until then, and if it never does, a note says the preview is loading or
+  could not draw the settings. It follows a change of the page's variation at once.
+- **Its height is its content's**, reported by the frame when it changes and bounded by the page
+  (128 to 1600px), so nothing loops: the frame's content does not depend on its height. The browser
+  does not lay out a frame of another origin while it is out of view, so a change made then is
+  reported when the frame comes into view.
+- **The state is in the address's fragment**: `#v=1&component=idg-button&prop.variant=danger&slot=Save`
+  (`src/sandbox/state.ts`). It is read as untrusted text: an unknown component opens the first one,
+  and a property the component has not, a value its control refuses or a text over its bound is left
+  out, and the page says how many settings it left out. `component=` alone opens that component as
+  its example starts. A link shares a state.
+- **Addresses.** A property that is a link (`href`) takes `http:`, `https:` and relative addresses;
+  one the element loads (`src`, an avatar's picture) takes relative addresses only, so the preview
+  asks no other origin. Other schemes (`javascript:`, `data:`, `blob:`…), control-character tricks
+  and `//host` are refused, in the controls, in the fragment and in the frame.
+- **Without JavaScript** the workbench is not drawn: the page says the preview needs JavaScript, and
+  the catalogue's links lead to each component's reference page, which shows it with an example.
+
+The frame's page is prerendered like the 404 page, outside the route table: it is not in the
+sitemap, asks not to be indexed, and opened on its own says what it is for. Its document has no head
+script and loads its stylesheets with `crossorigin`, as its opaque origin needs (below). The sandbox's
+code and stylesheet load on its two pages only.
+
 ## How it is built
 
 1. **`stencil build --prod`** compiles the site's components together with the component library.
@@ -447,7 +503,9 @@ default choices before the switcher has read the visitor's.
 
 The client build takes over the prerendered page as it is: the browser suite compares the first
 screen before and after hydration in each layout. Nothing the page looks like is decided by a
-script, so nothing moves when the client build arrives.
+script, so nothing moves when the client build arrives. The one thing only a script draws is the
+sandbox's preview, which the frame draws once the page tells it what to; the check masks it, so its
+place is still compared.
 
 ## The policy
 
@@ -485,6 +543,27 @@ its code until the page takes it out, `Referrer-Policy: no-referrer`). The reset
 `<meta name="referrer" content="no-referrer">` first in its head, so a deployment that drops the
 header still sends no referrer.
 
+A header that `files` names for a file replaces the one of the same name in `headers` for that file;
+the others still apply. The sandbox uses that:
+
+- `sandbox/index.html` has the site's policy with `frame-src 'self'`, so it may frame the site's own
+  pages and no other origin's.
+- `sandbox/frame/index.html`, the preview frame, has a policy of its own: `default-src 'none';
+script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none';
+form-action 'none'; frame-ancestors 'self'; require-trusted-types-for 'script'; trusted-types
+'none'` (`style-src` would name the hash of an inline style, as the site's does; the frame's page
+  has none), with `X-Frame-Options: SAMEORIGIN` (only the site may frame it; every other page still
+  says `DENY` and `frame-ancestors 'none'`) and `X-Robots-Tag: noindex`. It has no `connect-src`,
+  and its forms post nowhere.
+- Every file the frame loads (the client build's files in `build/`, `assets/tokens.css` and
+  `assets/sandbox-frame.css`) has `Access-Control-Allow-Origin: *`. The frame's document has an
+  opaque origin, so the browser asks for its module scripts and its stylesheets (linked with
+  `crossorigin`) as cross-origin requests from `null`, which need that header; they never carry
+  credentials, and the header allows no credentials. `Cross-Origin-Resource-Policy: same-origin`
+  stays on them, as it does not apply to such requests. No page and no other file has the header.
+
+A deployment (Feature 14) must send these per-file headers as written.
+
 ## Lighthouse
 
 Every page is measured with Lighthouse, on its mobile profile, and held to budgets: performance,
@@ -518,14 +597,15 @@ to the job's summary.
   of the build so (`scripts/build-with-backend.ts`, which the browser suite uses too), with a CMS
   of its own on the machine that knows no visitor (`lighthouse/fake-cms.ts`: it answers the
   session refresh with the 401 the CMS gives). Each route of the table, the page of each of the
-  components, the account's pages and the 404 page (asked for at `/no-such-page/`) are measured in
+  components, the account's pages, the sandbox's preview frame and the 404 page (asked for at
+  `/no-such-page/`) are measured in
   the layout a visitor gets; the home page and the identity page, the longest reading page, also in
   each of the other seven layouts (`/?idg-layout=side-rail`). Every page in every layout would take
   eight times as long, for pages that differ in their content and not in the shell the layouts
   arrange. Five pages are also measured in the build without a backend, which a developer's
   `pnpm build` makes and a deployment does not: the home page, the identity page, a component's
   page, the sign-in page (which says there is no backend) and the 404 page, named
-  `no-backend:/` and so on. 98 pages in all.
+  `no-backend:/` and so on. 100 pages in all.
 - **The pages for a signed-in visitor** (`/account/`, `/account/properties/`, `/dashboard/`) are
   measured at the page they send a signed-out visitor to (`/account/sign-in/?next=%2Fdashboard%2F`),
   as a client-side redirect cannot be scored as a page: Lighthouse counts the whole load of the
@@ -700,8 +780,8 @@ caches, so that a test reads the build it was given; a host does cache).
 ### Why six shards
 
 The runs are one after another on one worker, so they do not disturb each other: a run takes about 7
-seconds here, a page about 35 seconds in its five runs, and the 98 pages about an hour with the
-calibrations (57 to 59 minutes in the three runs above). They are dealt to six shards of 17 or 16
+seconds here, a page about 35 seconds in its five runs, and the pages about an hour with the
+calibrations (57 to 59 minutes in the three runs above, of 98 pages). They are dealt to six shards of 17 or 16
 (`lighthouse/targets.ts`; the CI job's matrix is checked against the list), each about 10 minutes of
 measuring on a machine like this one after the install and the build (about 1 minute in CI), and
 the first shard runs `test:lighthouse` too (about two and a half minutes). The job's limit is 40
@@ -768,7 +848,13 @@ prerender and to every page's HTML left to its own task.
   only, a missing list, a duplicated tag), the groups, the pages and the index drawn from them
   (split tables, empty cells, the limits), the example registry against the real `docs.json`
   (every component has one, with documented attributes and slots only, and no event handler), the
-  usage snippets, the gallery's records and the stylesheet that marks the current tile; and the
+  usage snippets, the gallery's records and the stylesheet that marks the current tile; the
+  sandbox: its catalogue from the real `docs.json` (every component, and every property a control
+  or a reason), the catalogue as a page reads it (a bad tag, attribute, control or default refused
+  whole), the controls' values and the addresses each kind of property takes, the state in the
+  address (hostile fragments: markup, unknown properties, `__proto__`, refused schemes, oversized
+  text), both sides' reading of the messages, and the detail text (cycles, getters that throw,
+  deep and wide values, elements); and the
   account's logic: the backend settings, where a sign-in leads (`next`, hostile values included),
   what each page shows for each state, the reset code, the session restored once per page, the
   site's tracker (nothing before consent, the path alone after), the dashboard's choice and figures,
@@ -883,6 +969,22 @@ follow a bar that wraps: the card sits partly under it, and the section the addr
 room the token gives. A one-row bar measures within a few pixels of the token, so for it the card
 keeps to the token and the page looks the same before and after hydration
 (`browser/hydration.browser.ts`).
+
+The sandbox's suite (`browser/sandbox.browser.ts`) draws every component of the catalogue in the
+frame; sets each kind of property through its control and reopens the address to the same state;
+logs events with their detail as text; sizes the frame to its content and checks it settles; checks
+that the page loads the frame once, that a link in the preview leaves the frame on its page, and that
+Try brings the workbench's heading into view below the bar, focused. Against the isolation: the frame
+has the origin `null` and reading the site's storage, cookies or page throws; hostile messages to the
+frame (the wrong shape or version, a tag, attribute or address the catalogue refuses, an oversized
+text, an own `__proto__` property, a message from the frame itself) and to the page (from the page
+itself, undeclared events, the wrong component, heights out of bounds) are ignored, and markup in a
+valid one is drawn as text; a hostile fragment sets nothing it refuses and opens no dialog; the
+frame's and the assets' headers are the ones above, the sandbox page may frame only its own origin
+and no other page may frame the frame. Without JavaScript the page says the preview needs it and
+links every component; and the page with its preview drawn passes axe in each of the eight layouts,
+light and dark. The fixture fails any test on a console error, a policy violation or a request to
+another origin, from the page or the frame.
 
 The browser suite also visits every component's page (`browser/reference.browser.ts`): its
 example and snippet are there, it does not scroll sideways at 320 and 1440px and passes axe;
