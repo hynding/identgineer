@@ -19,6 +19,8 @@ export const config: Config = {
       // bootstrap with the site's own statement after it, is written by the prerender too.
       copy: [
         { src: "styles/site.css", dest: "assets/site.css" },
+        { src: "styles/sandbox.css", dest: "assets/sandbox.css" },
+        { src: "styles/sandbox-frame.css", dest: "assets/sandbox-frame.css" },
         { src: "../node_modules/@identgineer/tokens/dist/index.css", dest: "assets/tokens.css" },
       ],
     },

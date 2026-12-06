@@ -211,3 +211,22 @@ export function sandboxCatalogue(
     ),
   };
 }
+
+/**
+ * The catalogue the preview frame is given: what it checks a message against and draws by (each
+ * component's tag, properties, attributes, controls, events and default slot), without the text
+ * only the page shows, so the frame's page stays small.
+ */
+export function frameCatalogue(catalogue: Catalogue): Catalogue {
+  return {
+    components: catalogue.components.map((entry) => ({
+      ...entry,
+      summary: "",
+      group: "",
+      props: entry.props.map((prop) => ({ ...prop, description: "" })),
+      uncontrolled: [],
+      namedSlots: [],
+      start: { props: {}, slot: "" },
+    })),
+  };
+}

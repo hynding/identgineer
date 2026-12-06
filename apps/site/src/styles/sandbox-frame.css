@@ -1,0 +1,28 @@
+/* The sandbox's preview frame. The page sets the variation on the frame's root, and the frame's
+   content is drawn on the theme's background with its text colour, as a page would draw it. Its
+   height is its content's: the frame reports that height to the page, which sizes the frame to it,
+   so nothing here may depend on the frame's own height. */
+
+html {
+  background: var(--idg-color-bg);
+  color: var(--idg-color-text);
+  font-family: var(--idg-font-family-body);
+}
+
+body {
+  margin: 0;
+}
+
+.sandbox-frame-root {
+  display: flow-root;
+  padding: var(--idg-space-m);
+}
+
+.sandbox-frame-root:empty {
+  display: none;
+}
+
+.sandbox-frame-note {
+  margin: 0;
+  padding: var(--idg-space-m);
+}

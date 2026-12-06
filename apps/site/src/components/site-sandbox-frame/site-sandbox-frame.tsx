@@ -1,0 +1,139 @@
+import { Build, Component, Prop, State, h } from "@stencil/core";
+import { REGISTRY, applyVariations, type VariationState } from "@identgineer/variations";
+import { entryOf, readCatalogue, type Catalogue } from "../../sandbox/catalogue";
+import { detailText } from "../../sandbox/detail-text";
+import { drawPreview, type Preview } from "../../sandbox/frame-preview";
+import { readPageMessage, sandboxMessage, type FrameMessage } from "../../sandbox/protocol";
+
+/** What the frame shows: a note until it has drawn a state the page sent, then the preview. */
+type Status = "no-script" | "top-level" | "waiting" | "drawn" | "refused";
+
+const NOTES: Readonly<Record<Exclude<Status, "drawn">, string>> = {
+  "no-script": "The live preview needs JavaScript.",
+  "top-level":
+    "This page draws the sandbox's previews, inside the sandbox page at /sandbox/, which tells it what to draw.",
+  waiting: "Waiting for the sandbox page to say what to draw.",
+  refused: "The sandbox page asked for a preview this frame does not draw.",
+};
+
+/** Every axis at its default, which an axis the page did not send, or sent wrong, falls back to. */
+const DEFAULT_VARIATION: VariationState = {
+  theme: REGISTRY.theme.defaultId,
+  design: REGISTRY.design.defaultId,
+  layout: REGISTRY.layout.defaultId,
+  ux: REGISTRY.ux.defaultId,
+  scheme: "system",
+};
+
+/**
+ * The sandbox's preview frame: the page `/sandbox/frame/`, which the sandbox's page loads in an
+ * `<iframe sandbox="allow-scripts">`, so it runs in an opaque origin, under a policy of its own,
+ * and can read nothing of the site's storage, cookies or page. It listens to its parent alone, reads
+ * each message as untrusted (`readPageMessage`, against the catalogue), applies the variation to its
+ * own root and draws the state (`drawPreview`); it tells the parent when it is ready, what it drew,
+ * how tall its content is and every event of the element, its detail as text. A link or a form in
+ * the preview does nothing: the frame stays on its page.
+ */
+@Component({ tag: "site-sandbox-frame" })
+export class SiteSandboxFrame {
+  /** The catalogue, as JSON, from the prerenderer. */
+  @Prop() readonly catalogue: string = "";
+
+  @State() status: Status = "no-script";
+
+  private parsed: Catalogue | undefined;
+  private root: HTMLElement | undefined;
+  private preview: Preview | undefined;
+  private resizes: ResizeObserver | undefined;
+  private lastHeight = -1;
+  /** The site's origin, the origin of the frame's address, which its parent's messages come from. */
+  private siteOrigin = "";
+
+  connectedCallback() {
+    if (!Build.isBrowser) return;
+    this.parsed = readCatalogue(this.catalogue);
+    this.siteOrigin = new URL(window.location.href).origin;
+    if (window.parent === window) {
+      this.status = "top-level";
+      return;
+    }
+    this.status = "waiting";
+    window.addEventListener("message", this.received);
+    window.addEventListener("click", this.stayOnPage, true);
+    window.addEventListener("submit", this.stayOnPage, true);
+    this.post({ type: "ready" });
+  }
+
+  disconnectedCallback() {
+    window.removeEventListener("message", this.received);
+    window.removeEventListener("click", this.stayOnPage, true);
+    window.removeEventListener("submit", this.stayOnPage, true);
+    this.resizes?.disconnect();
+  }
+
+  componentDidLoad() {
+    if (!Build.isBrowser || this.root === undefined) return;
+    this.resizes = new ResizeObserver(() => {
+      this.reportHeight();
+    });
+    this.resizes.observe(this.root);
+  }
+
+  private post(message: FrameMessage) {
+    window.parent.postMessage(sandboxMessage(message), this.siteOrigin);
+  }
+
+  private reportHeight() {
+    if (this.root === undefined || this.status !== "drawn") return;
+    const height = Math.ceil(this.root.getBoundingClientRect().height);
+    if (height === this.lastHeight) return;
+    this.lastHeight = height;
+    this.post({ type: "size", height });
+  }
+
+  /** A link or a form in the preview would take the frame off its page: none is followed. */
+  private readonly stayOnPage = (event: Event) => {
+    const leaves =
+      event.type === "submit" ||
+      event
+        .composedPath()
+        .some((node) => node instanceof Element && node.closest("a[href], area[href]") !== null);
+    if (leaves) event.preventDefault();
+  };
+
+  private readonly received = (event: MessageEvent) => {
+    if (event.source !== window.parent || event.origin !== this.siteOrigin) return;
+    const catalogue = this.parsed;
+    if (catalogue === undefined || this.root === undefined) return;
+    const message = readPageMessage(event.data, catalogue);
+    if (message === undefined) return;
+    if (message.type === "refused") {
+      if (this.preview === undefined) this.status = "refused";
+      this.post(message);
+      return;
+    }
+    const entry = entryOf(catalogue, message.preview.tag);
+    if (entry === undefined) return;
+    applyVariations({ ...DEFAULT_VARIATION, ...message.variation }, { root: document });
+    this.preview = drawPreview(this.root, entry, message.preview, this.preview, (name, detail) => {
+      this.post({ type: "event", tag: entry.tag, name, detail: detailText(detail) });
+    });
+    this.status = "drawn";
+    this.post({ type: "rendered", tag: entry.tag });
+    this.lastHeight = -1;
+    this.reportHeight();
+  };
+
+  render() {
+    const note = this.status === "drawn" ? undefined : NOTES[this.status];
+    return [
+      note === undefined ? null : <p class="sandbox-frame-note">{note}</p>,
+      <div
+        class="sandbox-frame-root"
+        ref={(element) => {
+          this.root = element;
+        }}
+      />,
+    ];
+  }
+}

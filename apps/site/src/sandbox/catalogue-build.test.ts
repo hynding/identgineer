@@ -5,7 +5,7 @@ import { el } from "../examples/component-example.ts";
 import type { ComponentDoc, PropertyDoc } from "../reference/component-docs.ts";
 import { DOCS_JSON, readDocsFile } from "../reference/docs-file.ts";
 import { readCatalogue } from "./catalogue.ts";
-import { sandboxCatalogue } from "./catalogue-build.ts";
+import { frameCatalogue, sandboxCatalogue } from "./catalogue-build.ts";
 
 function doc(overrides: Partial<ComponentDoc> = {}): ComponentDoc {
   return {
@@ -251,6 +251,52 @@ describe("the sandbox's catalogue", () => {
       },
     });
     expect(refused.components[0]?.start).toEqual({ props: {}, slot: "" });
+  });
+
+  it("gives the frame what it checks and draws by, and none of the page's text", () => {
+    const catalogue = sandboxCatalogue(
+      [
+        doc({
+          properties: [
+            prop({ name: "label", values: [T("string")], description: "Words." }),
+            prop({ name: "client", values: [T("Client")] }),
+          ],
+          events: [{ name: "idgPick", detail: "PickDetail", cancelable: false, description: "" }],
+          slots: [
+            { name: "", description: "" },
+            { name: "start", description: "" },
+          ],
+        }),
+      ],
+      [],
+      {
+        "idg-sample": {
+          stage: "row",
+          caption: "",
+          nodes: [el("idg-sample", { label: "x" }, "Hi")],
+        },
+      },
+    );
+    expect(frameCatalogue(catalogue)).toEqual({
+      components: [
+        {
+          tag: "idg-sample",
+          summary: "",
+          group: "",
+          props: [
+            { name: "label", attribute: "label", description: "", control: { kind: "text" } },
+          ],
+          uncontrolled: [],
+          events: [{ name: "idgPick", detail: "PickDetail" }],
+          defaultSlot: true,
+          namedSlots: [],
+          start: { props: {}, slot: "" },
+        },
+      ],
+    });
+    expect(readCatalogue(JSON.stringify(frameCatalogue(catalogue)))).toEqual(
+      frameCatalogue(catalogue),
+    );
   });
 
   it("is read back whole from its JSON", () => {
