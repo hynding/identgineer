@@ -89,6 +89,12 @@ async function settledDrawing(frame: Frame): Promise<string> {
   return last;
 }
 
+/** A default slot's text long enough to wrap to more lines in a narrower frame. */
+const LONG_TEXT =
+  "A card's text that runs on for a while, so that it takes a few lines in a wide frame and more in a narrow one, as a paragraph of a real page would. ".repeat(
+    3,
+  );
+
 /** A value each kind of control takes, for a test that sets every property of a component. */
 function acceptedValue(control: Control): PropValue {
   switch (control.kind) {
@@ -438,6 +444,90 @@ test.describe("the sandbox", () => {
         () => document.documentElement.scrollHeight > document.documentElement.clientHeight,
       ),
     ).toBe(true);
+  });
+
+  test("holds idg-layout, which grows with the frame's height too, on the stage in two steps", async ({
+    page,
+  }) => {
+    await recordFrameHeights(page);
+    await openSandbox(page, "/sandbox/#v=1&component=idg-layout");
+    await page.locator(".sandbox-frame").scrollIntoViewIfNeeded();
+    const stage = await page.evaluate(() =>
+      Math.max(128, Math.min(600, Math.floor(window.innerHeight * 0.75))),
+    );
+    await expect.poll(async () => (await frameHeights(page)).at(-1)).toBe(stage);
+    await page.waitForTimeout(500);
+    const steps = await frameHeights(page);
+    expect(steps).toEqual([steps[0], stage]);
+    expect(steps[0]).toBeGreaterThan(128);
+  });
+
+  // A card whose text wraps to more lines as the window narrows, and a form that rearranges.
+  const WRAPPING = {
+    "idg-card": `v=1&component=idg-card&slot=${encodeURIComponent(LONG_TEXT)}`,
+    "idg-sign-in": "component=idg-sign-in",
+  };
+  for (const [tag, address] of Object.entries(WRAPPING)) {
+    test(`sizes ${tag} to its content in one step as the window narrows and in one as it widens, never holding it`, async ({
+      page,
+    }) => {
+      await recordFrameHeights(page);
+      const frame = await openSandbox(page, `/sandbox/#${address}`);
+      await page.locator(".sandbox-frame").scrollIntoViewIfNeeded();
+      const content = () =>
+        frame.evaluate(() =>
+          Math.ceil(
+            document.querySelector(".sandbox-frame-root")?.getBoundingClientRect().height ?? 0,
+          ),
+        );
+      const frameHeight = async () =>
+        Number(await page.locator(".sandbox-frame").getAttribute("height"));
+      await expect.poll(async () => (await frameHeights(page)).length).toBe(1);
+      const wide = await frameHeight();
+      expect(wide).toBe(await content());
+      await page.setViewportSize({ width: 700, height: 720 });
+      await expect.poll(async () => (await frameHeights(page)).length).toBe(2);
+      await page.waitForTimeout(500);
+      const narrow = await frameHeight();
+      expect(narrow).toBe(await content());
+      expect(narrow).not.toBe(wide);
+      await page.setViewportSize({ width: 1280, height: 720 });
+      await expect.poll(async () => (await frameHeights(page)).length).toBe(3);
+      await page.waitForTimeout(500);
+      expect(await frameHeights(page)).toEqual([wide, narrow, wide]);
+      expect(await content()).toBe(wide);
+    });
+  }
+
+  test("grows the frame with content that grows by itself past the stage's height, up to its bound", async ({
+    page,
+  }) => {
+    await recordFrameHeights(page);
+    const frame = await openSandbox(
+      page,
+      `/sandbox/#v=1&component=idg-card&slot=${encodeURIComponent(LONG_TEXT)}`,
+    );
+    await page.locator(".sandbox-frame").scrollIntoViewIfNeeded();
+    await expect.poll(async () => (await frameHeights(page)).length).toBe(1);
+    const [first] = await frameHeights(page);
+    // The element changes itself: nothing the page sent, and no height it set.
+    const grown = await frame.evaluate(() => {
+      const card = document.querySelector(".sandbox-frame-root > *");
+      card?.append(" Sample text that runs on.".repeat(160));
+      return Math.ceil(
+        document.querySelector(".sandbox-frame-root")?.getBoundingClientRect().height ?? 0,
+      );
+    });
+    expect(grown).toBeGreaterThan(600);
+    expect(grown).toBeLessThan(1600);
+    await expect.poll(async () => (await frameHeights(page)).length).toBe(2);
+    await page.waitForTimeout(500);
+    expect(await frameHeights(page)).toEqual([first, grown]);
+    expect(
+      await frame.evaluate(
+        () => document.documentElement.scrollHeight > document.documentElement.clientHeight,
+      ),
+    ).toBe(false);
   });
 
   test("keeps a link or a form in the preview from taking the frame off its page", async ({

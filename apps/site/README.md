@@ -439,11 +439,17 @@ control again (off, then on) draws the dialog open again.
   changes, and bounded by the page (128 to 1600px): one step for each state. Content can follow the
   frame's own height instead (a cover as tall as the screen, `min-height="screen"`), so each height
   the page gave it would make it taller again. The frame tells that apart (`src/sandbox/frame-height.ts`):
-  content that changes when only the page has changed the frame's height follows it, and the frame
-  says so once (`follows-height`). The page then holds the frame on a stage of 600px, or three
+  it reads when its preview's box changes and when its own does (the window's `resize`), so it
+  always knows the height the page last gave it, and content that changed in answer to that height,
+  toward what the frame reported, with neither its width nor the frame's changed, follows it; the
+  frame says so once (`follows-height`). The page then holds the frame on a stage of 600px, or three
   quarters of the window's height if that is less, and the frame scrolls inside it; for later states
-  of that element the frame stays on the stage while its content is taller than the frame. Such a
-  preview takes two steps, to its content's height and then to the stage, and no more. The browser
+  of that element the frame stays on the stage while its content fills the frame. The hold ends when
+  the content no longer fills the frame, by itself or in a new state, and when another component is
+  opened. Such a preview takes two steps, to its content's height and then to the stage, and no
+  more; content that wraps as the window narrows or widens takes one step each way and is never
+  held, and content that grows by itself is followed up to 1600px. The unit tests replay readings
+  recorded in Chromium. The browser
   does not lay out a frame of another origin while it is out of view, so a change made then is
   reported when the frame comes into view.
 - **The state is in the address's fragment**: `#v=1&component=idg-button&prop.variant=danger&slot=Save`

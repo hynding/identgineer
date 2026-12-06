@@ -70,6 +70,9 @@ export class SiteSandboxFrame {
     window.addEventListener("message", this.received);
     window.addEventListener("click", this.stayOnPage, true);
     window.addEventListener("submit", this.stayOnPage, true);
+    // The page sets the frame's height and the window its width, which the preview may not follow:
+    // read then too, so the last reading has the frame's height as it is.
+    window.addEventListener("resize", this.resized);
     // Made on each connection, which disconnecting ends, so an element taken out and put back keeps
     // reporting. The browser does not lay out a frame of another origin while it is out of view, so
     // a change made then is reported once the frame comes into view.
@@ -84,6 +87,7 @@ export class SiteSandboxFrame {
     window.removeEventListener("message", this.received);
     window.removeEventListener("click", this.stayOnPage, true);
     window.removeEventListener("submit", this.stayOnPage, true);
+    window.removeEventListener("resize", this.resized);
     this.resizes?.disconnect();
     this.resizes = undefined;
   }
@@ -98,12 +102,19 @@ export class SiteSandboxFrame {
 
   private reportHeight() {
     if (this.root === undefined || !this.measuring) return;
+    const box = this.root.getBoundingClientRect();
     const report = this.height.read({
-      content: Math.ceil(this.root.getBoundingClientRect().height),
+      content: Math.ceil(box.height),
+      contentWidth: Math.round(box.width),
       viewport: document.documentElement.clientHeight,
+      viewportWidth: document.documentElement.clientWidth,
     });
     if (report !== undefined) this.post(report);
   }
+
+  private readonly resized = () => {
+    this.reportHeight();
+  };
 
   /** A link or a form in the preview would take the frame off its page: none is followed. */
   private readonly stayOnPage = (event: Event) => {
