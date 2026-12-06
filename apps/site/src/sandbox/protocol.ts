@@ -1,0 +1,116 @@
+import { parseVariations, type VariationState } from "@identgineer/variations";
+import { SANDBOX_LIMITS, type Catalogue, type CatalogueEntry } from "./catalogue.ts";
+import { checkState, type SandboxState } from "./state.ts";
+
+/**
+ * The messages the sandbox page and its preview frame exchange through `postMessage`, the only
+ * channel between them: the frame runs in an opaque origin and shares nothing else with the page.
+ * Every message names the protocol and its version, and each side reads the other's messages as
+ * untrusted data with the functions below, after checking that the message came from the window it
+ * expects (`event.source`). A message that fails any check is ignored as a whole.
+ *
+ * The page sends one kind, `render`: the variation to draw in and the state of the preview, a
+ * description of an element (its tag, the values of its properties, its slot's text) and never
+ * markup. The frame sends `ready` once it listens, `rendered` once it has drawn a state, `size`
+ * when its content's height changes, `event` for each event of the element and `refused` for a
+ * `render` it would not draw.
+ */
+export const SANDBOX_PROTOCOL = "idg-sandbox";
+export const SANDBOX_PROTOCOL_VERSION = 1;
+
+/** The tallest preview the frame reports, in CSS pixels: far past any page's sizing of it. */
+export const MAX_REPORTED_HEIGHT = 100_000;
+
+export interface RenderMessage {
+  readonly type: "render";
+  readonly variation: Partial<VariationState>;
+  readonly preview: SandboxState;
+}
+
+/** Why the frame did not draw a `render`: a fixed word, never text from the message. */
+export type RefusalReason = "malformed" | "unknown-state";
+
+export type FrameMessage =
+  | { readonly type: "ready" }
+  | { readonly type: "rendered"; readonly tag: string }
+  | { readonly type: "size"; readonly height: number }
+  | { readonly type: "event"; readonly tag: string; readonly name: string; readonly detail: string }
+  | { readonly type: "refused"; readonly reason: RefusalReason };
+
+type Envelope = Record<string, unknown> & { readonly type: unknown };
+
+/** The message as a record of this protocol and version, or none. */
+function envelope(data: unknown): Envelope | undefined {
+  if (typeof data !== "object" || data === null || Array.isArray(data)) return undefined;
+  const record = data as Record<string, unknown>;
+  return record.protocol === SANDBOX_PROTOCOL && record.version === SANDBOX_PROTOCOL_VERSION
+    ? (record as Envelope)
+    : undefined;
+}
+
+/** A message of the protocol, ready to post: the envelope around its content. */
+export function sandboxMessage<T extends { readonly type: string }>(content: T) {
+  return { protocol: SANDBOX_PROTOCOL, version: SANDBOX_PROTOCOL_VERSION, ...content };
+}
+
+/**
+ * What the frame makes of a message from the page: a `render` whose preview the catalogue allows,
+ * with the variation's valid axes (an axis that is not one is left to its default), or a refusal
+ * when it is a `render` it cannot draw, or nothing for anything else.
+ */
+export function readPageMessage(
+  data: unknown,
+  catalogue: Catalogue,
+): RenderMessage | { readonly type: "refused"; readonly reason: RefusalReason } | undefined {
+  const message = envelope(data);
+  if (message?.type !== "render") return undefined;
+  const { variation, preview } = message;
+  if (typeof variation !== "object" || variation === null || Array.isArray(variation)) {
+    return { type: "refused", reason: "malformed" };
+  }
+  const state = checkState(preview, catalogue);
+  if (state === undefined) return { type: "refused", reason: "unknown-state" };
+  return { type: "render", variation: parseVariations(variation), preview: state };
+}
+
+const REFUSALS: readonly RefusalReason[] = ["malformed", "unknown-state"];
+
+/**
+ * What the page makes of a message from the frame, given the component it last asked the frame to
+ * draw: `rendered` and `event` only for that component, an event only of the names it declares and
+ * with its detail as text within its bound, a height only as a finite number within reason.
+ */
+export function readFrameMessage(data: unknown, current: CatalogueEntry): FrameMessage | undefined {
+  const message = envelope(data);
+  switch (message?.type) {
+    case "ready":
+      return { type: "ready" };
+    case "rendered":
+      return message.tag === current.tag ? { type: "rendered", tag: current.tag } : undefined;
+    case "size": {
+      const { height } = message;
+      return typeof height === "number" &&
+        Number.isFinite(height) &&
+        height >= 0 &&
+        height <= MAX_REPORTED_HEIGHT
+        ? { type: "size", height }
+        : undefined;
+    }
+    case "event": {
+      const { tag, name, detail } = message;
+      const event = current.events.find((candidate) => candidate.name === name);
+      return tag === current.tag &&
+        event !== undefined &&
+        typeof detail === "string" &&
+        detail.length <= SANDBOX_LIMITS.detail
+        ? { type: "event", tag: current.tag, name: event.name, detail }
+        : undefined;
+    }
+    case "refused": {
+      const reason = REFUSALS.find((candidate) => candidate === message.reason);
+      return reason === undefined ? undefined : { type: "refused", reason };
+    }
+    default:
+      return undefined;
+  }
+}

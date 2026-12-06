@@ -1,0 +1,213 @@
+import { describe, expect, it } from "vitest";
+import { SANDBOX_LIMITS, type Catalogue, type CatalogueEntry } from "./catalogue.ts";
+import { detailText } from "./detail-text.ts";
+import {
+  SANDBOX_PROTOCOL,
+  SANDBOX_PROTOCOL_VERSION,
+  readFrameMessage,
+  readPageMessage,
+  sandboxMessage,
+} from "./protocol.ts";
+
+const BUTTON: CatalogueEntry = {
+  tag: "idg-button",
+  summary: "A button.",
+  group: "Controls",
+  props: [
+    {
+      name: "variant",
+      description: "",
+      control: { kind: "choice", options: ["primary", "ghost"], optional: false },
+    },
+  ],
+  uncontrolled: [],
+  events: [{ name: "idgPick", detail: "PickDetail" }],
+  defaultSlot: true,
+  namedSlots: [],
+  start: { props: {}, slot: "" },
+};
+const CATALOGUE: Catalogue = { components: [BUTTON] };
+
+const render = (overrides: Record<string, unknown> = {}) => ({
+  protocol: SANDBOX_PROTOCOL,
+  version: SANDBOX_PROTOCOL_VERSION,
+  type: "render",
+  variation: { theme: "ember", design: "glass", layout: "bento", ux: "focus", scheme: "dark" },
+  preview: { tag: "idg-button", props: { variant: "ghost" }, slot: "Hi" },
+  ...overrides,
+});
+
+describe("what the frame makes of the page's messages", () => {
+  it("draws a render the catalogue allows, in its variation", () => {
+    expect(readPageMessage(render(), CATALOGUE)).toEqual({
+      type: "render",
+      variation: { theme: "ember", design: "glass", layout: "bento", ux: "focus", scheme: "dark" },
+      preview: {
+        tag: "idg-button",
+        props: expect.objectContaining({ variant: "ghost" }) as unknown,
+        slot: "Hi",
+      },
+    });
+  });
+
+  it("leaves an axis that is not one to its default", () => {
+    const message = readPageMessage(
+      render({ variation: { theme: "<script>", design: "glass", __proto__: { ux: "focus" } } }),
+      CATALOGUE,
+    );
+    expect(message?.type === "render" ? message.variation : undefined).toEqual({ design: "glass" });
+  });
+
+  it.each([
+    ["a string", "render"],
+    ["null", null],
+    ["a list", [render()]],
+    ["another protocol", render({ protocol: "other" })],
+    ["another version", render({ version: 2 })],
+    ["a version as text", render({ version: "1" })],
+    ["another type", render({ type: "eval" })],
+    [
+      "a message the frame sends",
+      { protocol: SANDBOX_PROTOCOL, version: SANDBOX_PROTOCOL_VERSION, type: "ready" },
+    ],
+  ])("ignores %s", (_, data) => {
+    expect(readPageMessage(data, CATALOGUE)).toBeUndefined();
+  });
+
+  it.each([
+    ["no variation", render({ variation: undefined }), "malformed"],
+    ["a variation that is a list", render({ variation: [] }), "malformed"],
+    [
+      "an unknown tag",
+      render({ preview: { tag: "script", props: {}, slot: "" } }),
+      "unknown-state",
+    ],
+    [
+      "an unknown property",
+      render({ preview: { tag: "idg-button", props: { onclick: "x" }, slot: "" } }),
+      "unknown-state",
+    ],
+    [
+      "a value outside its choice",
+      render({ preview: { tag: "idg-button", props: { variant: "<b>" }, slot: "" } }),
+      "unknown-state",
+    ],
+    [
+      "a huge slot",
+      render({ preview: { tag: "idg-button", props: {}, slot: "x".repeat(10_000_000) } }),
+      "unknown-state",
+    ],
+    [
+      "markup as an object",
+      render({ preview: { tag: "idg-button", props: { variant: { html: "<b>" } }, slot: "" } }),
+      "unknown-state",
+    ],
+  ])("refuses a render with %s, by a fixed word", (_, data, reason) => {
+    expect(readPageMessage(data, CATALOGUE)).toEqual({ type: "refused", reason });
+  });
+});
+
+describe("what the page makes of the frame's messages", () => {
+  const from = (content: Record<string, unknown>) => sandboxMessage({ type: "x", ...content });
+
+  it.each([
+    [{ type: "ready" }, { type: "ready" }],
+    [
+      { type: "rendered", tag: "idg-button" },
+      { type: "rendered", tag: "idg-button" },
+    ],
+    [
+      { type: "size", height: 120.5 },
+      { type: "size", height: 120.5 },
+    ],
+    [
+      { type: "event", tag: "idg-button", name: "idgPick", detail: '{"value": "<b>x</b>"}' },
+      { type: "event", tag: "idg-button", name: "idgPick", detail: '{"value": "<b>x</b>"}' },
+    ],
+    [
+      { type: "refused", reason: "malformed" },
+      { type: "refused", reason: "malformed" },
+    ],
+  ])("reads %j", (content, expected) => {
+    expect(readFrameMessage(from(content), BUTTON)).toEqual(expected);
+  });
+
+  it.each([
+    ["no envelope", { type: "ready" }],
+    ["another version", { ...sandboxMessage({ type: "ready" }), version: 0 }],
+    ["a drawn other component", from({ type: "rendered", tag: "idg-link" })],
+    ["a height as text", from({ type: "size", height: "100" })],
+    ["a negative height", from({ type: "size", height: -1 })],
+    ["an endless height", from({ type: "size", height: Number.POSITIVE_INFINITY })],
+    ["a height past reason", from({ type: "size", height: 1e9 })],
+    ["an undeclared event", from({ type: "event", tag: "idg-button", name: "click", detail: "" })],
+    [
+      "an event of another component",
+      from({ type: "event", tag: "idg-link", name: "idgPick", detail: "" }),
+    ],
+    [
+      "a detail that is not text",
+      from({ type: "event", tag: "idg-button", name: "idgPick", detail: { a: 1 } }),
+    ],
+    [
+      "a detail past its bound",
+      from({
+        type: "event",
+        tag: "idg-button",
+        name: "idgPick",
+        detail: "x".repeat(SANDBOX_LIMITS.detail + 1),
+      }),
+    ],
+    [
+      "a refusal in words of its own",
+      from({ type: "refused", reason: "<img src=x onerror=alert(1)>" }),
+    ],
+    ["an unknown type", from({ type: "navigate", to: "javascript:alert(1)" })],
+  ])("ignores %s", (_, data) => {
+    expect(readFrameMessage(data, BUTTON)).toBeUndefined();
+  });
+});
+
+describe("an event's detail as text", () => {
+  it("writes values as a reader would read them", () => {
+    expect(
+      detailText({
+        value: "<b>x</b>",
+        count: 2,
+        on: true,
+        nothing: null,
+        gone: undefined,
+        big: 3n,
+      }),
+    ).toBe(
+      '{"value": "<b>x</b>", "count": 2, "on": true, "nothing": null, "gone": undefined, "big": 3n}',
+    );
+    expect(detailText(undefined)).toBe("undefined");
+    expect(detailText([1, "two", () => 3, Symbol("s")])).toBe('[1, "two", function, Symbol]');
+  });
+
+  it("stops at a cycle, a depth and a count, and at its length", () => {
+    const cycle: Record<string, unknown> = { a: 1 };
+    cycle.self = cycle;
+    expect(detailText(cycle)).toBe('{"a": 1, "self": (circular)}');
+    expect(detailText({ a: { b: { c: { d: { e: 1 } } } } })).toBe(
+      '{"a": {"b": {"c": {"d": {…}}}}}',
+    );
+    expect(detailText(Array.from({ length: 25 }, (_, i) => i))).toBe(
+      `[${Array.from({ length: 20 }, (_, i) => String(i)).join(", ")}, …]`,
+    );
+    const long = detailText({ text: "x".repeat(100_000) });
+    expect(long).toHaveLength(SANDBOX_LIMITS.detail);
+    expect(long.endsWith("…")).toBe(true);
+  });
+
+  it("says a part it cannot read is unreadable", () => {
+    const hostile = Object.defineProperty({}, "boom", {
+      enumerable: true,
+      get() {
+        throw new Error("no");
+      },
+    });
+    expect(detailText({ hostile })).toBe('{"hostile": (unreadable)}');
+  });
+});
