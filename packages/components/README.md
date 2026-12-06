@@ -1120,9 +1120,11 @@ change at the `xl` and `3xl` steps (`--idg-size-3xl` is 72rem, added for this), 
 the `2xl` step (56rem), not from 40rem. `magazine` gives its links the ruled strip's whole width, the
 actions centred under it, until 56rem, and puts the actions at the strip's end from then. `bento`
 makes its header a row of three tiles (brand, navigation, actions) from 72rem, the brand's tile at
-most a fifth of the row, where the brand's name goes under its mark: with a third, the site's eight
-links in a roomy UX mode would take a third row between the brand's tile and the actions' one up to
-about 1216px.
+most a fifth of the row but never narrower than its longest word (a mark and a name that may wrap
+stack, and a word breaks only where it fits nowhere), and the tiles a step less padded at the sides
+than above and below: with a third and the same padding all round, the site's eight links in a
+roomy UX mode would take a third row between the brand's tile and the actions' one up to about
+1216px.
 
 Where the navigation is a row (`top-bar`, `magazine`, `centered`, `bento`), its links wrap, balanced
 and centred, onto as many rows as they need: the stylesheet does not count them, and nothing turns

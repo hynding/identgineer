@@ -1365,8 +1365,11 @@
       box-sizing: border-box;
       align-self: stretch;
       /* Not the percentage-capped --_pad: a percentage counts as 0 when auto columns are sized, so
-         the tiles would be narrower than their own padding and break the brand. */
-      padding: calc(var(--idg-space-s) * var(--idg-density-gap-scale));
+         the tiles would be narrower than their own padding and break the brand. A step less at the
+         sides than above and below, which leaves the links of a roomy UX mode two rows between the
+         brand's tile and the actions' one from 72rem. */
+      padding: calc(var(--idg-space-s) * var(--idg-density-gap-scale))
+        calc(var(--idg-space-xs) * var(--idg-density-gap-scale));
       border-width: var(--idg-surface-border-width);
       border-style: var(--idg-surface-border-style);
       border-color: var(--idg-surface-border-color);
@@ -1374,6 +1377,13 @@
       background: var(--idg-surface-background);
       backdrop-filter: var(--idg-surface-backdrop-filter);
       box-shadow: var(--idg-elevation-sm);
+    }
+
+    /* The brand's tile may be narrower than the brand on one line, but no narrower than its longest
+       word: a word breaks only where it would not fit at all, and its mark and name may stack. */
+    .brand {
+      min-inline-size: min-content;
+      overflow-wrap: break-word;
     }
 
     .navigation {
