@@ -541,15 +541,13 @@ plain.describe("framing anything else", () => {
       });
       // The other origin is refused by the sandbox page's own policy; the site's other page refuses
       // to be framed, which its policy reports, not the page that framed it.
-      await expect
-        .poll(violations)
-        .toEqual([
-          {
-            directive: "frame-src",
-            blocked: "https://example.com",
-            document: `${origin}/sandbox/`,
-          },
-        ]);
+      await expect.poll(violations).toEqual([
+        {
+          directive: "frame-src",
+          blocked: "https://example.com",
+          document: `${origin}/sandbox/`,
+        },
+      ]);
       await expect
         .poll(() => errors)
         .toEqual([
@@ -572,15 +570,13 @@ plain.describe("framing anything else", () => {
         frame.src = "/sandbox/frame/";
         document.body.append(frame);
       });
-      await expect
-        .poll(violations)
-        .toEqual([
-          {
-            directive: "frame-src",
-            blocked: `${origin}${FRAME_PATH}`,
-            document: `${origin}/identity/`,
-          },
-        ]);
+      await expect.poll(violations).toEqual([
+        {
+          directive: "frame-src",
+          blocked: `${origin}${FRAME_PATH}`,
+          document: `${origin}/identity/`,
+        },
+      ]);
       expect(frameAddresses()).toEqual([`${origin}/identity/`, "chrome-error://chromewebdata/"]);
     },
   );
