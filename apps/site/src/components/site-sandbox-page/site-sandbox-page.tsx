@@ -554,16 +554,17 @@ export class SiteSandboxPage {
                       <code>{component.tag}</code>
                     </a>
                     <span class="sandbox-catalogue-summary">{component.summary}</span>
-                    <idg-button
+                    {/* A native button drawn as a small ghost one: sixty-five components of a
+                        button would each hydrate as the page loads, the most of its blocking time. */}
+                    <button
+                      type="button"
                       class="needs-script sandbox-try"
-                      variant="ghost"
-                      size="sm"
                       onClick={() => {
                         this.tryComponent(component);
                       }}
                     >
                       Try<span class="visually-hidden"> {component.tag}</span>
-                    </idg-button>
+                    </button>
                   </li>
                 ))}
             </ul>

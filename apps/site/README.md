@@ -753,11 +753,13 @@ ms`. To change a budget, change it in `budgets.ts` with the measurement that jus
 tests refuse a score under 95, a layout shift over 0.02, a limit for a page that is not measured and
 an exclusion of a page it does not belong to.
 
-The sandbox's page gives its preview frame its address once it has hydrated and is idle, not in
-the prerendered page, so the frame's document, script and first drawing come after the page's own
-work: its total blocking time went from about 205 to 65ms in five local runs, and its performance
-from 96 to 100. It still counts the load of the frame, a document of its own whose script and
-stylesheets are transferred again: the frame asks for them anonymously from its opaque origin, and
+The sandbox's page does less as it loads: its catalogue's sixty-five Try buttons are native buttons
+drawn as small ghost ones (`src/styles/sandbox.css`), not components that each hydrate, and it gives
+its preview frame its address once it has hydrated and is idle, not in the prerendered page, so the
+frame's document, script and first drawing come after the page's own work. In five local runs its
+median total blocking time went from 205 to 63ms and its performance from 96 to 99 (the Try buttons
+alone: 180ms and 97; the idle frame alone: about the same as before). It still counts the load of
+the frame, a document of its own whose script and stylesheets are transferred again: the frame asks for them anonymously from its opaque origin, and
 the browser keeps what such a document loads apart from what the page loaded, from any host, cached
 or not:
 49 KB of script and 16 KB of style of the page's 281 KB and 59 KB. Its script is within the default
