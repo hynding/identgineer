@@ -263,7 +263,7 @@ export class SiteSandboxPage {
               this.setProp(prop, event.detail.checked);
             }}
           >
-            <code>{prop.name}</code>
+            {prop.name}
           </idg-checkbox>
         );
       case "choice": {
@@ -277,9 +277,13 @@ export class SiteSandboxPage {
                 this.setProp(prop, event.detail.value === UNSET ? undefined : chosen);
               }}
             >
-              {index < 0 || control.optional ? <option value={UNSET}>Not set</option> : null}
+              {index < 0 || control.optional ? (
+                <option value={UNSET} selected={index < 0}>
+                  Not set
+                </option>
+              ) : null}
               {control.options.map((option, position) => (
-                <option value={String(position)}>
+                <option value={String(position)} selected={position === index}>
                   {option === "" ? "(empty text)" : String(option)}
                 </option>
               ))}
@@ -325,9 +329,10 @@ export class SiteSandboxPage {
     }
     return [
       <idg-field class="sandbox-control" label="Default slot" hint="Set as text, never as markup.">
-        <idg-textarea
+        {/* One line, as the slot's text is drawn; and a prerendered input shows its value, which a
+            prerendered idg-textarea does not until it has run. */}
+        <idg-input
           value={state.slot}
-          rows={2}
           maxlength={SANDBOX_LIMITS.slot}
           onIdgInput={(event: CustomEvent<{ readonly value: string }>) => {
             this.change({ ...state, slot: event.detail.value.slice(0, SANDBOX_LIMITS.slot) });
@@ -391,6 +396,8 @@ export class SiteSandboxPage {
           <p class="sandbox-summary">
             {entry.summary} <a href={componentPath(entry.tag)}>Its reference page</a>
           </p>
+          {/* The chosen option is marked as well as given as the value, so the prerendered page shows
+              it before the select has run. */}
           <idg-field class="sandbox-picker" label="Component">
             <idg-select value={entry.tag} onIdgChange={this.chooseComponent}>
               {groups.map((group) => (
@@ -398,13 +405,15 @@ export class SiteSandboxPage {
                   {catalogue.components
                     .filter((component) => component.group === group)
                     .map((component) => (
-                      <option value={component.tag}>{component.tag}</option>
+                      <option value={component.tag} selected={component.tag === entry.tag}>
+                        {component.tag}
+                      </option>
                     ))}
                 </optgroup>
               ))}
             </idg-select>
           </idg-field>
-          <p class="sandbox-address-note" role="status">
+          <p class="sandbox-address-note" role="status" hidden={this.dropped === 0}>
             {this.dropped === 0
               ? ""
               : `${plural(this.dropped, "setting")} in the address could not be used and ${this.dropped === 1 ? "was" : "were"} left out.`}

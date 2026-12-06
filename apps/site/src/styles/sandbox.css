@@ -13,10 +13,12 @@
   padding-block-end: var(--idg-layout-section-gap);
 }
 
+/* A name is broken only when it cannot fit on a line of its own: unlike anywhere, break-word
+   leaves a block its whole width, so the blocks around it make room for it first. */
 .sandbox code {
   font-family: var(--idg-font-family-mono);
   font-size: 0.9em;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .sandbox-script-note {
@@ -59,11 +61,6 @@
 
 .sandbox-picker {
   inline-size: min(100%, var(--idg-size-m));
-}
-
-/* Empty until the address has settings the sandbox could not use; it takes no room then. */
-.sandbox-address-note:empty {
-  display: none;
 }
 
 /* The preview and the note shown until it is drawn share one cell, so the place is the frame's
@@ -220,10 +217,14 @@
   list-style: none;
 }
 
+/* A component's name with its Try button beside it, or under it where the two do not fit on a
+   line, and its summary under both. */
 .sandbox-catalogue-list li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
   align-content: start;
+  justify-content: space-between;
   gap: var(--idg-space-2xs) var(--idg-space-s);
   padding: var(--idg-space-s);
   border: var(--idg-border-width) var(--idg-border-style) var(--idg-color-border);
@@ -232,11 +233,7 @@
 }
 
 .sandbox-catalogue-summary {
-  grid-column: 1 / -1;
+  flex-basis: 100%;
+  order: 1;
   color: var(--idg-color-text-muted);
-}
-
-.sandbox-try {
-  grid-row: 1;
-  grid-column: 2;
 }
