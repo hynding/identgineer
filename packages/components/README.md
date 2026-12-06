@@ -1116,7 +1116,12 @@ The host is a size container: each layout picks its small (below 40rem), medium 
 large (from 72rem) arrangement from the width of the shell, not of the viewport. The thresholds are
 the `xl` and `3xl` steps of the size scale (`--idg-size-3xl` is 72rem, added for this). The bar of
 `top-bar`, `split-hero` and `bento` joins the actions to the brand and the menu button on one row from
-the `2xl` step (56rem), not from 40rem.
+the `2xl` step (56rem), not from 40rem. `magazine` gives its links the ruled strip's whole width, the
+actions centred under it, until 56rem, and puts the actions at the strip's end from then. `bento`
+makes its header a row of three tiles (brand, navigation, actions) only from 78rem, past the large
+step: between 72 and 78rem its links keep the header tile's whole width under the brand and the
+actions, as from 56rem. Beside the actions, or between the brand's tile and the actions' one, the
+links of a roomy UX mode would take a third row; the navigation takes at most two.
 
 | Layout       | Arrangement                                                                       | Navigation small / medium / large |
 | ------------ | --------------------------------------------------------------------------------- | --------------------------------- |

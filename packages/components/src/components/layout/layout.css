@@ -940,43 +940,60 @@
     text-align: center;
   }
 
+  /* The links have the ruled strip's whole width, and the actions sit centred under it, until
+     the strip has room for both: beside the actions the links of a roomy UX mode would take three
+     rows. */
   @container idg-shell (min-inline-size: 40rem) {
     .shell {
       --_nav: inline;
     }
 
     .header {
-      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-columns: minmax(0, 1fr);
       grid-template-areas:
-        "brand brand"
-        "nav actions";
+        "brand"
+        "nav"
+        "actions";
       justify-items: stretch;
-      column-gap: 0;
-      row-gap: var(--_section);
+      gap: 0;
       padding-block: var(--_section) 0;
     }
 
     .brand {
       justify-self: center;
+      margin-block-end: var(--_section);
       font-size: calc(var(--idg-font-size-step-6) * var(--idg-ux-type-scale));
     }
 
-    .navigation,
-    .actions {
+    .navigation {
       align-self: stretch;
+      justify-content: center;
       padding-block: var(--idg-space-xs);
+      padding-inline: var(--_pad);
       border-block-start: medium solid var(--idg-color-text);
       border-block-end: thin solid var(--idg-color-text);
     }
 
-    .navigation {
+    .actions {
       justify-content: center;
-      padding-inline: var(--_pad);
+      padding-block: var(--idg-space-xs);
+    }
+  }
+
+  @container idg-shell (min-inline-size: 56rem) {
+    .header {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas:
+        "brand brand"
+        "nav actions";
     }
 
     .actions {
+      align-self: stretch;
       justify-content: flex-end;
       padding-inline: 0 var(--_pad);
+      border-block-start: medium solid var(--idg-color-text);
+      border-block-end: thin solid var(--idg-color-text);
     }
   }
 
@@ -1326,10 +1343,44 @@
       grid-template-rows: auto auto minmax(0, 1fr) auto;
     }
 
-    /* The header is a row of tiles of its own: the brand, the navigation and the actions. */
     .header {
       grid-column: 1 / -1;
       grid-row: 1;
+    }
+
+    .hero {
+      grid-column: 1 / 4;
+      grid-row: 2;
+    }
+
+    .main {
+      grid-column: 1 / 4;
+      grid-row: 3;
+    }
+
+    .aside {
+      grid-column: 4;
+      grid-row: 2 / 4;
+    }
+
+    /* The aside's column is the content's where there is no aside. */
+    .no-aside .hero,
+    .no-aside .main {
+      grid-column: 1 / -1;
+    }
+
+    .footer {
+      grid-column: 1 / -1;
+      grid-row: 4;
+    }
+  }
+
+  /* The header is a row of tiles of its own, the brand, the navigation and the actions, once the
+     navigation's tile between the other two has room for the links of a roomy UX mode in two rows;
+     until then the links have the header tile's whole width under the brand and the actions, as
+     from 56rem. */
+  @container idg-shell (min-inline-size: 78rem) {
+    .header {
       grid-template-columns: fit-content(33%) minmax(min-content, 1fr) auto;
       grid-template-areas: "brand nav actions";
       gap: var(--_gap);
@@ -1363,32 +1414,6 @@
 
     .actions {
       justify-content: flex-end;
-    }
-
-    .hero {
-      grid-column: 1 / 4;
-      grid-row: 2;
-    }
-
-    .main {
-      grid-column: 1 / 4;
-      grid-row: 3;
-    }
-
-    .aside {
-      grid-column: 4;
-      grid-row: 2 / 4;
-    }
-
-    /* The aside's column is the content's where there is no aside. */
-    .no-aside .hero,
-    .no-aside .main {
-      grid-column: 1 / -1;
-    }
-
-    .footer {
-      grid-column: 1 / -1;
-      grid-row: 4;
     }
   }
 }

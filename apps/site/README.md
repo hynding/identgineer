@@ -1010,8 +1010,12 @@ recorded (`browser/navigation-rows.browser.ts`, against the rows of the eight li
 build of this site in four designs, every UX mode and both fonts at every 16px from 640 to 1920px,
 held in `browser/navigation-rows.ts`). An eighth link, the sandbox's, wraps the bar's links where
 seven fit: in the top bar it is two rows of four up to 1473px in Inter and 1547px in DejaVu Sans in
-the focus mode; in magazine, from 640 to about 784px in the modes with the largest type, and in
-bento in the focus mode from 1152 to about 1216px, it takes a third row, which is recorded too. The components suite holds the rest
+the focus mode. The navigation never takes more than two rows: the record holds no third
+(`browser/navigation-rows.test.ts`), and a sweep of every 16px from 640 to 1920px in every row
+layout, design of the four and UX mode fails on one (a part of its own in CI). The eighth link
+would have taken a third row in magazine from 640 to about 784px and in bento's focus mode from 1152
+to about 1216px, so magazine gives its links the strip's whole width below 56rem, and bento keeps
+its links under the brand and the actions until 78rem (the components' README). The components suite holds the rest
 (`layout-top-bar-wrap`, `layout-top-bar-gaps`, `layout-top-bar-clicks`): with 3, 7 and 20 links in
 every UX mode, direction and engine, no link is cut or under anything, the rows are centred, the bar
 stays pinned and every link takes a click, and the gaps are at their least before a second row begins.
@@ -1062,7 +1066,7 @@ every value has a tile, a tile's link applies the choice both with and without s
 current value is marked with `aria-current` and visibly, the combinations and Surprise me work,
 and the page reads without scripting.
 
-CI runs the browser suite in forty-one parts (`browser/parts.ts`): each engine's fit sweep in eight (the
+CI runs the browser suite in forty-two parts (`browser/parts.ts`): each engine's fit sweep in eight (the
 home page and the identity page each alone, every other page, the components index, the page of
 `idg-input` and the variations gallery, each alone, then the account's pages as the build without a
 backend draws them, and their states in the build with one, signed out and signed in, against fakes
@@ -1075,7 +1079,7 @@ in the site's own look and in the terminal theme's monospace face with the pixel
 widths from 320 to 1920px, the index and the guides in every layout and each component page in one:
 whole or cards, no word broken inside a cell), the axe sweep of every page in every look in two
 halves, the account's flows, data, shell and axe sweep together, the sandbox's sweep (below), the
-layouts suite, chosen by a tag on each test or by its file, and every other test in two last parts.
+navigation's rows at every 16px from 640 to 1920px (at most two), the layouts suite, chosen by a tag on each test or by its file, and every other test in two last parts.
 `pnpm --filter @identgineer/site test:browser:part <part>` runs one, and
 `test:browser:parts` checks that the parts hold every test exactly once, which CI does on every run.
 On two workers, with Inter, measured on a four-core machine with nothing else running, a part takes
@@ -1084,7 +1088,7 @@ each, the other pages' five, the components index four and a half, a component's
 gallery's five and a half to six (the longest, the size at which another part would be added), the
 account's pages' one and a half and their signed-in states' two and a half; an examples part four; a
 tables part two and a half to three; the axe parts four and three and a half; the account's part one
-and a half; the sandbox's sweep three; the layouts suite five and a half; the last two parts six and four and a half. A runner
+and a half; the sandbox's sweep three; the navigation's rows three; the layouts suite five and a half; the last two parts six and four and a half. A runner
 loaded by other work takes longer: a measurement with the components suite running beside it put
 the longest part, the gallery without `calc-size()`, at eight and a quarter minutes, and the rest
 under eight; the axe sweep was at ten minutes before it was split.

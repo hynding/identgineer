@@ -411,7 +411,7 @@ test.describe("the sandbox", () => {
     expect(await frameHeights(page)).toEqual([Number(settled)]);
   });
 
-  test("holds a preview that grows with the frame's height on a stage it scrolls in, settled after a change", async ({
+  test("holds a preview that grows with the frame's height on a stage it scrolls in, in two steps, settled after a change", async ({
     page,
   }) => {
     await recordFrameHeights(page);

@@ -59,6 +59,9 @@ export function accountFitTag(engine: EngineKey): string {
  */
 export const ACCOUNT_TAG = "@account-";
 
+/** The tag of the sweep of every width for the navigation's rows: a part of its own. */
+export const ROWS_SWEEP_TAG = "@rows-sweep";
+
 /** The tag of the sandbox's sweep of every look at a phone's width and with enlarged text: a part of its own. */
 export const SANDBOX_FIT_TAG = "@sandbox-fit";
 
@@ -105,7 +108,7 @@ export function axeTag(half: (typeof AXE_HALVES)[number]): string {
 const REST_FIRST = "navigation|gallery|tables|rules|balance";
 
 /** What the parts of tagged tests leave out of the last ones. */
-const TAGGED = "@fit-|@examples-|@tables-|@axe-|@account-|@sandbox-fit";
+const TAGGED = "@fit-|@examples-|@tables-|@axe-|@account-|@sandbox-fit|@rows-sweep";
 
 const FIT_TAGS = ENGINE_KEYS.flatMap((engine) =>
   PART_NAMES.map((part) => `@fit-${engine}-${part}`),
@@ -130,6 +133,7 @@ export const PARTS: Readonly<Record<string, readonly string[]>> = {
   ...Object.fromEntries(AXE_HALVES.map((half) => [`axe-${half}`, ["--grep", axeTag(half)]])),
   account: ["--grep", ACCOUNT_TAG],
   sandbox: ["--grep", SANDBOX_FIT_TAG],
+  rows: ["--grep", ROWS_SWEEP_TAG],
   layouts: ["--grep-invert", TAGGED, LAYOUTS_FILE],
   "rest-1": ["--grep-invert", TAGGED, `/browser/(${REST_FIRST})`],
   "rest-2": [
