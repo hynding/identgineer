@@ -186,6 +186,36 @@ test.describe("the sandbox", () => {
     expect(frameLoads).toBe(1);
   });
 
+  test("loads the frame once the page has hydrated, never from the prerendered page", async ({
+    page,
+  }) => {
+    const prerendered = await (await page.request.get("/sandbox/")).text();
+    const frameTag = /<iframe[^>]*class="sandbox-frame"[^>]*>/.exec(prerendered)?.[0] ?? "";
+    expect(frameTag).toContain('sandbox="allow-scripts"');
+    expect(frameTag).not.toContain("src=");
+    const order: string[] = [];
+    await page.exposeFunction("noteHydrated", () => order.push("hydrated"));
+    await page.addInitScript(() => {
+      customElements.whenDefined("site-sandbox-page").then(async () => {
+        // The script runs in the frame too, which has no page element.
+        const element = document.querySelector<
+          HTMLElement & {
+            componentOnReady(): Promise<unknown>;
+          }
+        >("site-sandbox-page");
+        if (element === null) return;
+        await element.componentOnReady();
+        (window as unknown as { noteHydrated(): void }).noteHydrated();
+      });
+    });
+    page.on("request", (request) => {
+      if (request.url().endsWith(FRAME_PATH)) order.push("frame");
+    });
+    await openSandbox(page);
+    await page.waitForTimeout(300);
+    expect(order).toEqual(["hydrated", "frame"]);
+  });
+
   test("follows the page's variation as it changes", async ({ page }) => {
     const frame = await openSandbox(page);
     for (const theme of REGISTRY.theme.variations.map((variation) => variation.id).slice(0, 3)) {

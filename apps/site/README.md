@@ -753,7 +753,10 @@ ms`. To change a budget, change it in `budgets.ts` with the measurement that jus
 tests refuse a score under 95, a layout shift over 0.02, a limit for a page that is not measured and
 an exclusion of a page it does not belong to.
 
-The sandbox's page counts the load of its preview frame, a document of its own whose script and
+The sandbox's page gives its preview frame its address once it has hydrated and is idle, not in
+the prerendered page, so the frame's document, script and first drawing come after the page's own
+work: its total blocking time went from about 205 to 65ms in five local runs, and its performance
+from 96 to 100. It still counts the load of the frame, a document of its own whose script and
 stylesheets are transferred again: the frame asks for them anonymously from its opaque origin, and
 the browser keeps what such a document loads apart from what the page loaded, from any host, cached
 or not:
