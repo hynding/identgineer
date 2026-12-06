@@ -61,8 +61,9 @@ export class SiteSandboxFrame {
     window.addEventListener("message", this.received);
     window.addEventListener("click", this.stayOnPage, true);
     window.addEventListener("submit", this.stayOnPage, true);
-    // A frame that is taken out of its document and put back (as hydration may do) is connected
-    // again after it has loaded, so the observer is made here, not only once it has loaded.
+    // Made on each connection, which disconnecting ends, so an element taken out and put back keeps
+    // reporting. The browser does not lay out a frame of another origin while it is out of view, so
+    // a change made then is reported once the frame comes into view.
     this.resizes = new ResizeObserver(() => {
       this.reportHeight();
     });
