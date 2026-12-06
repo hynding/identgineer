@@ -10,6 +10,7 @@ import type {
   TableBlock,
 } from "../../content/content-page";
 import { headingId, sectionsOf, tableOfContents, type BodySection } from "../../content/headings";
+import { LONG_NAME, wrapParts } from "../../content/long-names";
 import { tableClassOf } from "../../content/table-cards";
 import type { ComponentExample, ExampleNode } from "../../examples/component-example";
 import { usageSnippet } from "../../examples/component-example";
@@ -82,38 +83,11 @@ function PreviewFrame(_: unknown, children: VNode[]) {
 }
 
 /**
- * A name shorter than this fits a line of the narrowest column whole (sixteen characters of code
- * in a note at 320px), so it is never broken; a longer one may need to be.
- */
-const LONG_NAME = 17;
-
-/**
- * Where a long name may wrap: after a `_`, `/`, `.`, `=` or `-` that follows a letter or a digit,
- * or after `://`, and comes before another part (so not after a leading `?`, `/` or `--`), and
- * inside camelCase. A type may wrap too, after a `<`, a `,`, a `|` or a `=>`, and before the first
- * of the `>` that close a generic, never inside an identifier or between the two marks of an arrow.
- */
-const NAME_PARTS = new RegExp(
-  [
-    String.raw`(?<=[\p{L}\p{N}][_/.=-]|:\/\/)(?=[\p{L}\p{N}@])`,
-    String.raw`(?<=\p{Ll})(?=\p{Lu})`,
-    String.raw`(?<=[<,|]|=>)(?=[^\s>=])`,
-    String.raw`(?<=[^\s>=-])(?=>)`,
-  ].join("|"),
-  "u",
-);
-
-/**
- * Text with a chance to wrap between the parts of each long name in it, such as an environment
- * variable, a file's path or a function, so it breaks there on a narrow screen and never inside a
- * word. A short one is left whole: it wraps as a word does.
+ * Text with a chance to wrap between the parts of each long name in it (`wrapParts`), so it breaks
+ * there on a narrow screen and never inside a word.
  */
 function breakable(text: string) {
-  return text.split(/(\s+)/).flatMap((word) => {
-    if (word.length < LONG_NAME) return [word];
-    const parts = word.split(NAME_PARTS);
-    return parts.flatMap((part, index) => (index === 0 ? [part] : [<wbr />, part]));
-  });
+  return wrapParts(text).flatMap((part, index) => (index === 0 ? [part] : [<wbr />, part]));
 }
 
 /** A run of text with its emphasis, the code innermost, or a link. */

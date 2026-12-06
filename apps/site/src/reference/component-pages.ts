@@ -232,7 +232,7 @@ export function componentRoute(doc: ComponentDoc): ContentRoute {
 const INDEX_SUMMARY_LIMIT = 140;
 
 /** The first sentence of the description, for a line of the index, cut at a word if it is long. */
-function firstSentence(doc: ComponentDoc): string {
+export function firstSentence(doc: ComponentDoc): string {
   const first = doc.summary[0] ?? "";
   if (withoutBackticks(first) === "") return NOT_DOCUMENTED;
   return withoutBackticks(clipAtWord(sentenceOf(first).sentence, INDEX_SUMMARY_LIMIT).head);

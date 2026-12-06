@@ -101,6 +101,44 @@ export namespace Components {
         "source"?: DashboardSource;
     }
     /**
+     * The sandbox's preview frame: the page `/sandbox/frame/`, which the sandbox's page loads in an
+     * `<iframe sandbox="allow-scripts">`, so it runs in an opaque origin, under a policy of its own,
+     * and can read nothing of the site's storage, cookies or page. It listens to its parent alone, reads
+     * each message as untrusted (`readPageMessage`, against the catalogue), applies the variation to its
+     * own root and draws the state (`drawPreview`); it tells the parent when it is ready, what it drew,
+     * how tall its content is and every event of the element, its detail as text. A link or a form in
+     * the preview does nothing: the frame stays on its page.
+     */
+    interface SiteSandboxFrame {
+        /**
+          * The catalogue, as JSON, from the prerenderer.
+          * @default ""
+         */
+        "catalogue": string;
+    }
+    /**
+     * The sandbox: a catalogue of every component, generated from the library's documentation, and a
+     * workbench where a visitor picks one, sees it live in the preview frame (`site-sandbox-frame`, an
+     * isolated document in an opaque origin), sets each of its properties with a control made for its
+     * type, gives its default slot text, and reads the events it fires. What is set is kept in the
+     * address's fragment, read back as untrusted text, so a link shares it. The page sends the frame a
+     * description of the preview and the page's variation, and nothing else, by `postMessage`, and
+     * reads only what the frame sends back, checked against the catalogue. Without a script the
+     * catalogue links to each component's reference page and says the preview needs JavaScript.
+     */
+    interface SiteSandboxPage {
+        /**
+          * The catalogue, as JSON, from the prerenderer.
+          * @default ""
+         */
+        "catalogue": string;
+        /**
+          * The labels the CMS gives the navigation's pages, as JSON, from the prerenderer.
+          * @default ""
+         */
+        "navigation": string;
+    }
+    /**
      * The variations gallery: every value of the four axes on a tile, drawn from the registries of
      * `@identgineer/variations`, each tile a link that applies it. The page reads as links without a
      * script. With one, a tile applies its value in place, as the appearance panel does, and the
@@ -201,6 +239,37 @@ declare global {
         new (): HTMLSitePropertiesViewElement;
     };
     /**
+     * The sandbox's preview frame: the page `/sandbox/frame/`, which the sandbox's page loads in an
+     * `<iframe sandbox="allow-scripts">`, so it runs in an opaque origin, under a policy of its own,
+     * and can read nothing of the site's storage, cookies or page. It listens to its parent alone, reads
+     * each message as untrusted (`readPageMessage`, against the catalogue), applies the variation to its
+     * own root and draws the state (`drawPreview`); it tells the parent when it is ready, what it drew,
+     * how tall its content is and every event of the element, its detail as text. A link or a form in
+     * the preview does nothing: the frame stays on its page.
+     */
+    interface HTMLSiteSandboxFrameElement extends Components.SiteSandboxFrame, HTMLStencilElement {
+    }
+    var HTMLSiteSandboxFrameElement: {
+        prototype: HTMLSiteSandboxFrameElement;
+        new (): HTMLSiteSandboxFrameElement;
+    };
+    /**
+     * The sandbox: a catalogue of every component, generated from the library's documentation, and a
+     * workbench where a visitor picks one, sees it live in the preview frame (`site-sandbox-frame`, an
+     * isolated document in an opaque origin), sets each of its properties with a control made for its
+     * type, gives its default slot text, and reads the events it fires. What is set is kept in the
+     * address's fragment, read back as untrusted text, so a link shares it. The page sends the frame a
+     * description of the preview and the page's variation, and nothing else, by `postMessage`, and
+     * reads only what the frame sends back, checked against the catalogue. Without a script the
+     * catalogue links to each component's reference page and says the preview needs JavaScript.
+     */
+    interface HTMLSiteSandboxPageElement extends Components.SiteSandboxPage, HTMLStencilElement {
+    }
+    var HTMLSiteSandboxPageElement: {
+        prototype: HTMLSiteSandboxPageElement;
+        new (): HTMLSiteSandboxPageElement;
+    };
+    /**
      * The variations gallery: every value of the four axes on a tile, drawn from the registries of
      * `@identgineer/variations`, each tile a link that applies it. The page reads as links without a
      * script. With one, a tile applies its value in place, as the appearance panel does, and the
@@ -220,6 +289,8 @@ declare global {
         "site-home": HTMLSiteHomeElement;
         "site-not-found": HTMLSiteNotFoundElement;
         "site-properties-view": HTMLSitePropertiesViewElement;
+        "site-sandbox-frame": HTMLSiteSandboxFrameElement;
+        "site-sandbox-page": HTMLSiteSandboxPageElement;
         "site-variations": HTMLSiteVariationsElement;
     }
 }
@@ -315,6 +386,44 @@ declare namespace LocalJSX {
         "source"?: DashboardSource;
     }
     /**
+     * The sandbox's preview frame: the page `/sandbox/frame/`, which the sandbox's page loads in an
+     * `<iframe sandbox="allow-scripts">`, so it runs in an opaque origin, under a policy of its own,
+     * and can read nothing of the site's storage, cookies or page. It listens to its parent alone, reads
+     * each message as untrusted (`readPageMessage`, against the catalogue), applies the variation to its
+     * own root and draws the state (`drawPreview`); it tells the parent when it is ready, what it drew,
+     * how tall its content is and every event of the element, its detail as text. A link or a form in
+     * the preview does nothing: the frame stays on its page.
+     */
+    interface SiteSandboxFrame {
+        /**
+          * The catalogue, as JSON, from the prerenderer.
+          * @default ""
+         */
+        "catalogue"?: string;
+    }
+    /**
+     * The sandbox: a catalogue of every component, generated from the library's documentation, and a
+     * workbench where a visitor picks one, sees it live in the preview frame (`site-sandbox-frame`, an
+     * isolated document in an opaque origin), sets each of its properties with a control made for its
+     * type, gives its default slot text, and reads the events it fires. What is set is kept in the
+     * address's fragment, read back as untrusted text, so a link shares it. The page sends the frame a
+     * description of the preview and the page's variation, and nothing else, by `postMessage`, and
+     * reads only what the frame sends back, checked against the catalogue. Without a script the
+     * catalogue links to each component's reference page and says the preview needs JavaScript.
+     */
+    interface SiteSandboxPage {
+        /**
+          * The catalogue, as JSON, from the prerenderer.
+          * @default ""
+         */
+        "catalogue"?: string;
+        /**
+          * The labels the CMS gives the navigation's pages, as JSON, from the prerenderer.
+          * @default ""
+         */
+        "navigation"?: string;
+    }
+    /**
      * The variations gallery: every value of the four axes on a tile, drawn from the registries of
      * `@identgineer/variations`, each tile a link that applies it. The page reads as links without a
      * script. With one, a tile applies its value in place, as the appearance panel does, and the
@@ -342,6 +451,13 @@ declare namespace LocalJSX {
     interface SiteNotFoundAttributes {
         "navigation": string;
     }
+    interface SiteSandboxFrameAttributes {
+        "catalogue": string;
+    }
+    interface SiteSandboxPageAttributes {
+        "catalogue": string;
+        "navigation": string;
+    }
     interface SiteVariationsAttributes {
         "navigation": string;
     }
@@ -354,6 +470,8 @@ declare namespace LocalJSX {
         "site-home": Omit<SiteHome, keyof SiteHomeAttributes> & { [K in keyof SiteHome & keyof SiteHomeAttributes]?: SiteHome[K] } & { [K in keyof SiteHome & keyof SiteHomeAttributes as `attr:${K}`]?: SiteHomeAttributes[K] } & { [K in keyof SiteHome & keyof SiteHomeAttributes as `prop:${K}`]?: SiteHome[K] };
         "site-not-found": Omit<SiteNotFound, keyof SiteNotFoundAttributes> & { [K in keyof SiteNotFound & keyof SiteNotFoundAttributes]?: SiteNotFound[K] } & { [K in keyof SiteNotFound & keyof SiteNotFoundAttributes as `attr:${K}`]?: SiteNotFoundAttributes[K] } & { [K in keyof SiteNotFound & keyof SiteNotFoundAttributes as `prop:${K}`]?: SiteNotFound[K] };
         "site-properties-view": SitePropertiesView;
+        "site-sandbox-frame": Omit<SiteSandboxFrame, keyof SiteSandboxFrameAttributes> & { [K in keyof SiteSandboxFrame & keyof SiteSandboxFrameAttributes]?: SiteSandboxFrame[K] } & { [K in keyof SiteSandboxFrame & keyof SiteSandboxFrameAttributes as `attr:${K}`]?: SiteSandboxFrameAttributes[K] } & { [K in keyof SiteSandboxFrame & keyof SiteSandboxFrameAttributes as `prop:${K}`]?: SiteSandboxFrame[K] };
+        "site-sandbox-page": Omit<SiteSandboxPage, keyof SiteSandboxPageAttributes> & { [K in keyof SiteSandboxPage & keyof SiteSandboxPageAttributes]?: SiteSandboxPage[K] } & { [K in keyof SiteSandboxPage & keyof SiteSandboxPageAttributes as `attr:${K}`]?: SiteSandboxPageAttributes[K] } & { [K in keyof SiteSandboxPage & keyof SiteSandboxPageAttributes as `prop:${K}`]?: SiteSandboxPage[K] };
         "site-variations": Omit<SiteVariations, keyof SiteVariationsAttributes> & { [K in keyof SiteVariations & keyof SiteVariationsAttributes]?: SiteVariations[K] } & { [K in keyof SiteVariations & keyof SiteVariationsAttributes as `attr:${K}`]?: SiteVariationsAttributes[K] } & { [K in keyof SiteVariations & keyof SiteVariationsAttributes as `prop:${K}`]?: SiteVariations[K] };
     }
 }
@@ -411,6 +529,27 @@ declare module "@stencil/core" {
              * Creating, renaming and removing a property is the CMS's: the site has no client for it.
              */
             "site-properties-view": LocalJSX.IntrinsicElements["site-properties-view"] & JSXBase.HTMLAttributes<HTMLSitePropertiesViewElement>;
+            /**
+             * The sandbox's preview frame: the page `/sandbox/frame/`, which the sandbox's page loads in an
+             * `<iframe sandbox="allow-scripts">`, so it runs in an opaque origin, under a policy of its own,
+             * and can read nothing of the site's storage, cookies or page. It listens to its parent alone, reads
+             * each message as untrusted (`readPageMessage`, against the catalogue), applies the variation to its
+             * own root and draws the state (`drawPreview`); it tells the parent when it is ready, what it drew,
+             * how tall its content is and every event of the element, its detail as text. A link or a form in
+             * the preview does nothing: the frame stays on its page.
+             */
+            "site-sandbox-frame": LocalJSX.IntrinsicElements["site-sandbox-frame"] & JSXBase.HTMLAttributes<HTMLSiteSandboxFrameElement>;
+            /**
+             * The sandbox: a catalogue of every component, generated from the library's documentation, and a
+             * workbench where a visitor picks one, sees it live in the preview frame (`site-sandbox-frame`, an
+             * isolated document in an opaque origin), sets each of its properties with a control made for its
+             * type, gives its default slot text, and reads the events it fires. What is set is kept in the
+             * address's fragment, read back as untrusted text, so a link shares it. The page sends the frame a
+             * description of the preview and the page's variation, and nothing else, by `postMessage`, and
+             * reads only what the frame sends back, checked against the catalogue. Without a script the
+             * catalogue links to each component's reference page and says the preview needs JavaScript.
+             */
+            "site-sandbox-page": LocalJSX.IntrinsicElements["site-sandbox-page"] & JSXBase.HTMLAttributes<HTMLSiteSandboxPageElement>;
             /**
              * The variations gallery: every value of the four axes on a tile, drawn from the registries of
              * `@identgineer/variations`, each tile a link that applies it. The page reads as links without a

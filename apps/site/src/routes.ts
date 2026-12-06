@@ -13,7 +13,13 @@ export function componentPath(tag: string): RoutePath {
 
 /** The Stencil component that draws a whole page, shell included. */
 export type PageComponent =
-  "site-home" | "site-variations" | "site-content-page" | "site-account-page" | "site-not-found";
+  | "site-home"
+  | "site-variations"
+  | "site-content-page"
+  | "site-account-page"
+  | "site-sandbox-page"
+  | "site-sandbox-frame"
+  | "site-not-found";
 
 interface RouteFields {
   readonly path: RoutePath;
@@ -32,7 +38,7 @@ interface RouteFields {
 
 interface LivePage extends RouteFields {
   readonly status: "live";
-  readonly component: "site-home" | "site-variations";
+  readonly component: "site-home" | "site-variations" | "site-sandbox-page";
 }
 
 /** A reading page, drawn by one component from the content page of its slug. */
@@ -258,8 +264,9 @@ export const ROUTES: readonly Route[] = [
     label: "Sandbox",
     title: "Sandbox",
     description:
-      "A testbed where every component runs against fake backends, so you can try sign-in, consent and dashboards without a server.",
-    status: "coming",
+      "Try every component live in an isolated frame: set each property, watch its events and share what you made by its address.",
+    status: "live",
+    component: "site-sandbox-page",
   },
 ];
 
@@ -277,6 +284,27 @@ export const NOT_FOUND_PAGE: NotFoundPage = {
   component: "site-not-found",
   title: "Page not found",
   description: "There is no page at this address. The home page lists everything the site has.",
+};
+
+/**
+ * The page that draws the sandbox's preview, inside the sandbox's page and nowhere else: it is not a
+ * route of the table, so no navigation, sitemap or link names it, and it has no shell of its own.
+ */
+export interface SandboxFramePage {
+  readonly path: RoutePath;
+  readonly file: string;
+  readonly component: "site-sandbox-frame";
+  readonly title: string;
+  readonly description: string;
+}
+
+export const SANDBOX_FRAME_PAGE: SandboxFramePage = {
+  path: "/sandbox/frame/",
+  file: "sandbox/frame/index.html",
+  component: "site-sandbox-frame",
+  title: "Sandbox preview",
+  description:
+    "The frame the sandbox draws its previews in. It is shown inside the sandbox page, which sends it what to draw.",
 };
 
 /** A file the prerenderer writes, and the route it is the page of (none for the 404 page). */
@@ -428,5 +456,9 @@ export function prerenderedPages(generated: readonly LiveRoute[] = []): readonly
     return route.component === "site-account-page" ? { ...page, view: route.view } : page;
   });
   const { file, component, title, description } = NOT_FOUND_PAGE;
-  return [...routes, { file, path: undefined, component, title, description }];
+  return [
+    ...routes,
+    { ...SANDBOX_FRAME_PAGE },
+    { file, path: undefined, component, title, description },
+  ];
 }

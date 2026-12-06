@@ -41,6 +41,7 @@ describe("where a sign-in leads", () => {
       "/account/",
       "/account/properties/",
       "/dashboard/",
+      "/sandbox/",
     ]);
   });
 
@@ -72,7 +73,7 @@ describe("where a sign-in leads", () => {
     ["sign-in itself, which would loop", "/account/sign-in/"],
     ["registration", "/account/register/"],
     ["the password reset", "/account/reset/"],
-    ["a coming page", "/sandbox/"],
+    ["the sandbox's preview frame, which the table does not list", "/sandbox/frame/"],
     ["a huge value", `/${"a".repeat(100_000)}/`],
   ])("is the account when the address names %s", (_, next) => {
     expect(nextPath(search(next))).toBe("/account/");

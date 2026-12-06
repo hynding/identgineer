@@ -59,6 +59,9 @@ export function accountFitTag(engine: EngineKey): string {
  */
 export const ACCOUNT_TAG = "@account-";
 
+/** The tag of the sandbox's sweep of every look at a phone's width and with enlarged text: a part of its own. */
+export const SANDBOX_FIT_TAG = "@sandbox-fit";
+
 /**
  * The suite of every layout with every look, which is as long as the rest of the untagged suites
  * together, so it is a part of its own and the last part is every untagged suite but this one. A
@@ -97,12 +100,12 @@ export function axeTag(half: (typeof AXE_HALVES)[number]): string {
  * The files of the first of the two parts that hold every other suite, by the start of their names:
  * the navigation, the gallery, the tables, the rules and the balance, which with the rest's other
  * files (the hydration, the grids, the reading page, the no-script pages, the reference, the
- * examples, the variations, the security headers) are of about one length.
+ * examples, the variations, the security headers, the sandbox) are of about one length.
  */
 const REST_FIRST = "navigation|gallery|tables|rules|balance";
 
 /** What the parts of tagged tests leave out of the last ones. */
-const TAGGED = "@fit-|@examples-|@tables-|@axe-|@account-";
+const TAGGED = "@fit-|@examples-|@tables-|@axe-|@account-|@sandbox-fit";
 
 const FIT_TAGS = ENGINE_KEYS.flatMap((engine) =>
   PART_NAMES.map((part) => `@fit-${engine}-${part}`),
@@ -126,6 +129,7 @@ export const PARTS: Readonly<Record<string, readonly string[]>> = {
   ),
   ...Object.fromEntries(AXE_HALVES.map((half) => [`axe-${half}`, ["--grep", axeTag(half)]])),
   account: ["--grep", ACCOUNT_TAG],
+  sandbox: ["--grep", SANDBOX_FIT_TAG],
   layouts: ["--grep-invert", TAGGED, LAYOUTS_FILE],
   "rest-1": ["--grep-invert", TAGGED, `/browser/(${REST_FIRST})`],
   "rest-2": [

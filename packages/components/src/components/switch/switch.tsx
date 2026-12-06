@@ -100,6 +100,12 @@ export class IdgSwitch {
     this.internals.setFormValue(this.checked ? this.value : null);
     const native = this.native;
     if (!native) return;
+    // A disabled or read-only control is not validated, and its native validity can still say
+    // missing or mismatched with no message, which setValidity refuses.
+    if ("willValidate" in native && !native.willValidate) {
+      this.internals.setValidity({});
+      return;
+    }
     this.internals.setValidity(validityFlags(native.validity), native.validationMessage, native);
   }
 

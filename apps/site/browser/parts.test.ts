@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ENGINE_KEYS, PARTS, accountFitTag, fitTag, partProblems } from "./parts";
 
 describe("the browser suite's parts", () => {
-  it("are each engine's fit sweep in eight, by page, the narrow-window sweep of the examples in each engine, the axe sweep of the looks, the account's suites, the layouts and the rest", () => {
+  it("are each engine's fit sweep in eight, by page, the narrow-window sweep of the examples in each engine, the axe sweep of the looks, the account's suites, the sandbox's sweep, the layouts and the rest", () => {
     expect(Object.keys(PARTS)).toEqual([
       "chromium-home",
       "chromium-identity",
@@ -41,6 +41,7 @@ describe("the browser suite's parts", () => {
       "axe-a",
       "axe-b",
       "account",
+      "sandbox",
       "layouts",
       "rest-1",
       "rest-2",
@@ -49,6 +50,7 @@ describe("the browser suite's parts", () => {
     expect(PARTS["no-calc-size-2"]).toEqual(["--grep", "@fit-no-calc-size-2"]);
     expect(PARTS["axe-b"]).toEqual(["--grep", "@axe-b"]);
     expect(PARTS.account).toEqual(["--grep", "@account-"]);
+    expect(PARTS.sandbox).toEqual(["--grep", "@sandbox-fit"]);
     expect(PARTS["no-style-queries-signed-in"]).toEqual([
       "--grep",
       "@fit-no-style-queries-signed-in",
@@ -56,12 +58,12 @@ describe("the browser suite's parts", () => {
     expect(PARTS["examples-no-calc-size-b"]).toEqual(["--grep", "@examples-no-calc-size-b"]);
     expect(PARTS.layouts).toEqual([
       "--grep-invert",
-      "@fit-|@examples-|@tables-|@axe-|@account-",
+      "@fit-|@examples-|@tables-|@axe-|@account-|@sandbox-fit",
       "layouts.browser",
     ]);
     expect(PARTS["rest-1"]).toEqual([
       "--grep-invert",
-      "@fit-|@examples-|@tables-|@axe-|@account-",
+      "@fit-|@examples-|@tables-|@axe-|@account-|@sandbox-fit",
       "/browser/(navigation|gallery|tables|rules|balance)",
     ]);
   });

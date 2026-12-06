@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { h } from "@stencil/vitest";
 import {
+  barFromValidation,
   renderControl as render,
   renderWithInternals,
   stubValidity,
@@ -233,6 +234,16 @@ describe("idg-input events and value", () => {
 });
 
 describe("idg-input as a form control", () => {
+  it("reports no validity while the browser does not validate it, as a disabled input", async () => {
+    const { internals, root, waitForChanges } = await renderWithInternals(
+      <idg-input type="email" value="ab" disabled />,
+    );
+    barFromValidation(native(root), { typeMismatch: true });
+    type(root, "abc");
+    await waitForChanges();
+    expect(internals.setValidity).toHaveBeenLastCalledWith({});
+  });
+
   it("reports its value to the form", async () => {
     const { internals, root, waitForChanges } = await renderWithInternals(
       <idg-input name="a" value="x" />,

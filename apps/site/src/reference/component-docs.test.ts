@@ -114,8 +114,52 @@ describe("reading the components package's docs.json", () => {
     });
   });
 
+  it("keeps the members of a property's type, literals with their value, as text", () => {
+    const [record] = readComponentDocs(
+      docs(
+        component({
+          props: [
+            {
+              name: "tone",
+              type: '"calm" | "loud" | undefined',
+              values: [
+                { type: "string", value: "calm" },
+                { type: "string", value: "lo‮ud" },
+                { type: "undefined" },
+                { type: '""' },
+              ],
+            },
+          ],
+        }),
+      ),
+    );
+    expect(record?.properties).toEqual([
+      {
+        name: "tone",
+        type: '"calm" | "loud" | undefined',
+        values: [
+          { type: "string", value: "calm" },
+          { type: "string", value: "loud" },
+          { type: "undefined" },
+          { type: '""' },
+        ],
+        description: "",
+      },
+    ]);
+  });
+
   it.each([
     ["no components list", {}, "components"],
+    [
+      "a member of a type without a type",
+      docs(component({ props: [{ name: "p", values: [{ value: "x" }] }] })),
+      "props[0].values[0].type",
+    ],
+    [
+      "members of a type that are not a list",
+      docs(component({ props: [{ name: "p", values: "x" }] })),
+      "props[0].values",
+    ],
     ["a component that is not an object", docs("idg-x" as never), "components[0]"],
     ["a tag that is not an idg- name", docs(component({ tag: "div" })), "components[0].tag"],
     ["a tag that could be a path", docs(component({ tag: "idg-a/../b" })), "components[0].tag"],

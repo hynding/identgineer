@@ -222,7 +222,8 @@ Shared behaviour:
   element's `ValidityState` and message into `setValidity`, anchored on the native element so
   `reportValidity()` focuses it. The rules (`required`, `minlength`, `maxlength`, `pattern`, `min`,
   `max`, `step`, `type`) and the messages are therefore the browser's own. The form value is also
-  updated inside the input and change handlers, so a submit in the same frame sees it.
+  updated inside the input and change handlers, so a submit in the same frame sees it. A control the
+  browser does not validate (disabled, or read-only) reports itself valid, as a native one is.
 - **Reset** restores the value or state the element had when first connected. `fieldset disabled`
   and `disabled` both disable the inner element. A saved value is restored through
   `formStateRestoreCallback`.

@@ -1,4 +1,4 @@
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { HydrateResults, SerializeDocumentOptions } from "@stencil/core/internal";
@@ -8,10 +8,19 @@ import { STATIC_PAGES } from "../src/content/pages/index.ts";
 import { tableCardsCss } from "../src/content/table-cards.ts";
 import { NO_LABELS, type NavigationLabels } from "../src/content/navigation.ts";
 import { checkReference } from "../src/reference/component-pages.ts";
+import { BUNDLES } from "@identgineer/components/bundles";
+import { readDocsFile } from "../src/reference/docs-file.ts";
 import { builtReference } from "../src/reference/generated-routes.ts";
-import { prerenderedPages, type PrerenderedPage } from "../src/routes.ts";
+import {
+  SANDBOX_FRAME_PAGE,
+  pageFile,
+  prerenderedPages,
+  type PrerenderedPage,
+} from "../src/routes.ts";
+import { SAMPLE_PICTURES, type Catalogue } from "../src/sandbox/catalogue.ts";
+import { frameCatalogue, sandboxCatalogue } from "../src/sandbox/catalogue-build.ts";
 import { resolveSiteContent } from "./cms-content.ts";
-import { renderDocument, type DocumentAssets } from "./document.ts";
+import { renderDocument, renderFrameDocument, type DocumentAssets } from "./document.ts";
 import {
   HEAD_SCRIPT,
   headScript,
@@ -25,6 +34,7 @@ import {
   headersFile,
   inlineStyles,
   checkedWithoutStyleAttributes,
+  previewFramePolicy,
 } from "./security-headers.ts";
 import { prepareServerDocument } from "./server-document.ts";
 import { siteUrlFrom } from "./site-url.ts";
@@ -49,13 +59,29 @@ function outputFolder(args: readonly string[]): string {
 
 const WWW = outputFolder(process.argv.slice(2));
 
-/** The files every page loads; the head script is that of a build that tracks itself or not. */
-function documentAssets(options: HeadScriptOptions): DocumentAssets {
+const MODULE_SCRIPT = "/build/site.esm.js";
+const ICON = "/assets/favicon.svg";
+const TOKENS = "/assets/tokens.css";
+/** The sandbox page's own stylesheet, which no other page loads. */
+const SANDBOX_STYLESHEET = "/assets/sandbox.css";
+/** The preview frame's stylesheets: the tokens and its own, nothing of the site's pages. */
+const FRAME_STYLESHEETS = [TOKENS, "/assets/sandbox-frame.css"];
+
+/**
+ * The files a page loads; the head script is that of a build that tracks itself or not, and the
+ * sandbox's page adds its own stylesheet.
+ */
+function documentAssets(options: HeadScriptOptions, page: PrerenderedPage): DocumentAssets {
   return {
     bootstrap: headScriptAttributes(options),
-    stylesheets: ["/assets/tokens.css", "/assets/site.css", "/assets/table-cards.css"],
-    moduleScript: "/build/site.esm.js",
-    icon: "/assets/favicon.svg",
+    stylesheets: [
+      TOKENS,
+      "/assets/site.css",
+      "/assets/table-cards.css",
+      ...(page.component === "site-sandbox-page" ? [SANDBOX_STYLESHEET] : []),
+    ],
+    moduleScript: MODULE_SCRIPT,
+    icon: ICON,
   };
 }
 
@@ -64,42 +90,64 @@ function headScriptOptions(backend: SiteBackend | undefined): HeadScriptOptions 
   return { tracked: backend?.trackingKey !== undefined };
 }
 
-async function render(
-  hydrate: HydrateModule,
-  page: PrerenderedPage,
-  content: ContentPage | undefined,
-  labels: NavigationLabels,
-  siteUrl: URL,
-  backend: SiteBackend | undefined,
-): Promise<string> {
+interface PageInput {
+  readonly page: PrerenderedPage;
+  readonly content: ContentPage | undefined;
+  readonly labels: NavigationLabels;
+  readonly siteUrl: URL;
+  readonly backend: SiteBackend | undefined;
+  readonly catalogue: Catalogue;
+}
+
+/** The document a page is rendered from: the preview frame's own, or every other page's. */
+function pageDocument({ page, content, labels, siteUrl, backend, catalogue }: PageInput): {
+  readonly html: string;
+  readonly canonicalUrl: string | undefined;
+} {
+  if (page.component === "site-sandbox-frame") {
+    return {
+      html: renderFrameDocument({
+        title: page.title,
+        description: page.description,
+        attributes: { catalogue: JSON.stringify(frameCatalogue(catalogue)) },
+        assets: { stylesheets: FRAME_STYLESHEETS, moduleScript: MODULE_SCRIPT, icon: ICON },
+      }),
+      canonicalUrl: undefined,
+    };
+  }
   const metadata = pageMetadata(page, siteUrl, content?.seo);
   const attributes: Record<string, string> = {};
   if (content !== undefined) attributes.page = JSON.stringify(content);
   // Only labels the CMS gave: with none, the page is the same byte for byte as without a CMS.
   if (labels !== NO_LABELS) attributes.navigation = JSON.stringify(labels);
   if (page.view !== undefined) attributes.view = page.view;
-  const results = await hydrate.renderToString(
-    renderDocument({
-      metadata,
-      component: page.component,
-      attributes,
-      meta: backendMetaTags(backend),
-      assets: documentAssets(headScriptOptions(backend)),
-    }),
-    {
-      url: new URL(page.path ?? page.file, siteUrl).href,
-      // Without it, Stencil takes the canonical link out of the document.
-      ...(metadata.canonicalUrl === undefined ? {} : { canonicalUrl: metadata.canonicalUrl }),
-      // Shadow roots are written as declarative shadow DOM, so a page is drawn and styled before,
-      // and without, any script. Their styles are the only inline content, allowed by hash.
-      serializeShadowRoot: "declarative-shadow-dom",
-      // A fixed id keeps two builds of the same source byte for byte the same.
-      buildId: "site",
-      prettyHtml: false,
-      removeAttributeQuotes: false,
-      beforeHydrate: prepareServerDocument,
-    },
-  );
+  if (page.component === "site-sandbox-page") attributes.catalogue = JSON.stringify(catalogue);
+  const html = renderDocument({
+    metadata,
+    component: page.component,
+    attributes,
+    meta: backendMetaTags(backend),
+    assets: documentAssets(headScriptOptions(backend), page),
+  });
+  return { html, canonicalUrl: metadata.canonicalUrl };
+}
+
+async function render(hydrate: HydrateModule, input: PageInput): Promise<string> {
+  const { page, siteUrl } = input;
+  const { html: document, canonicalUrl } = pageDocument(input);
+  const results = await hydrate.renderToString(document, {
+    url: new URL(page.path ?? page.file, siteUrl).href,
+    // Without it, Stencil takes the canonical link out of the document.
+    ...(canonicalUrl === undefined ? {} : { canonicalUrl }),
+    // Shadow roots are written as declarative shadow DOM, so a page is drawn and styled before,
+    // and without, any script. Their styles are the only inline content, allowed by hash.
+    serializeShadowRoot: "declarative-shadow-dom",
+    // A fixed id keeps two builds of the same source byte for byte the same.
+    buildId: "site",
+    prettyHtml: false,
+    removeAttributeQuotes: false,
+    beforeHydrate: prepareServerDocument,
+  });
   const errors = results.diagnostics.filter((diagnostic) => diagnostic.level === "error");
   if (errors.length > 0 || results.html === null) {
     const messages = errors.map((error) => error.messageText).join("\n");
@@ -144,6 +192,7 @@ async function prerender(): Promise<void> {
   // anything is written; a CMS record cannot replace them.
   const reference = builtReference();
   checkReference(reference);
+  const catalogue = sandboxCatalogue(readDocsFile(), BUNDLES);
   const generated = reference.components.map(({ route }) => route);
   const generatedContents = new Map(
     [reference.index, ...reference.components.map(({ page }) => page)].map((page) => [
@@ -152,6 +201,7 @@ async function prerender(): Promise<void> {
     ]),
   );
   const noIndex = new Set<string>();
+  const frameStyles: string[] = [];
   const pages = prerenderedPages(generated);
   for (const page of pages) {
     const content =
@@ -162,9 +212,10 @@ async function prerender(): Promise<void> {
       throw new Error(`${page.file} has no content page "${page.content}"`);
     }
     if (content?.seo.noIndex === true && page.path !== undefined) noIndex.add(page.path);
-    const rendered = await render(hydrate, page, content, labels, siteUrl, backend);
+    const rendered = await render(hydrate, { page, content, labels, siteUrl, backend, catalogue });
     const html = checkedWithoutStyleAttributes(page.file, rendered);
-    styles.push(...inlineStyles(html));
+    // The preview frame has a policy of its own, which names its own styles alone.
+    (page.component === "site-sandbox-frame" ? frameStyles : styles).push(...inlineStyles(html));
     write(page.file, html);
   }
   // The rules that draw a table as cards are written from the widths the content code names, so a
@@ -177,9 +228,23 @@ async function prerender(): Promise<void> {
   const policy = contentSecurityPolicy(styles, backend?.origin);
   const privateFiles = pages.flatMap((page) => (page.view === undefined ? [] : [page.file]));
   const secretAddressFiles = pages.flatMap((page) => (page.view === "reset" ? [page.file] : []));
+  const sandbox = {
+    page: pageFile("/sandbox/"),
+    pagePolicy: contentSecurityPolicy(styles, backend?.origin, { frames: true }),
+    frame: SANDBOX_FRAME_PAGE.file,
+    framePolicy: previewFramePolicy(frameStyles),
+    // The frame loads the client build, any of whose chunks a preview may need, and its stylesheets.
+    frameAssets: [
+      ...readdirSync(join(WWW, "build"))
+        .sort()
+        .map((file) => `build/${file}`),
+      ...FRAME_STYLESHEETS.map((path) => path.slice(1)),
+    ],
+    samplePictures: SAMPLE_PICTURES.map((path) => path.slice(1)),
+  };
   write(
     HEADERS_FILE,
-    `${JSON.stringify(headersFile(policy, privateFiles, secretAddressFiles), null, 2)}\n`,
+    `${JSON.stringify(headersFile(policy, privateFiles, secretAddressFiles, sandbox), null, 2)}\n`,
   );
   console.log(`Prerendered ${String(pages.length)} pages for ${siteUrl.href}`);
 }
