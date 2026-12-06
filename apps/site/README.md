@@ -1014,8 +1014,8 @@ the focus mode. The navigation never takes more than two rows: the record holds 
 (`browser/navigation-rows.test.ts`), and a sweep of every 16px from 640 to 1920px in every row
 layout, design of the four and UX mode fails on one (a part of its own in CI). The eighth link
 would have taken a third row in magazine from 640 to about 784px and in bento's focus mode from 1152
-to about 1216px, so magazine gives its links the strip's whole width below 56rem, and bento keeps
-its links under the brand and the actions until 78rem (the components' README). The components suite holds the rest
+to about 1216px, so magazine gives its links the strip's whole width below 56rem, and bento's brand
+tile takes at most a fifth of the header's row, not a third (the components' README). The components suite holds the rest
 (`layout-top-bar-wrap`, `layout-top-bar-gaps`, `layout-top-bar-clicks`): with 3, 7 and 20 links in
 every UX mode, direction and engine, no link is cut or under anything, the rows are centred, the bar
 stays pinned and every link takes a click, and the gaps are at their least before a second row begins.
