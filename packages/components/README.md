@@ -1113,15 +1113,26 @@ page's content keeps most of the width.
 `toggle`, `drawer`, `close`, `navigation`, `actions`, `hero`, `main`, `aside`, `footer`.
 
 The host is a size container: each layout picks its small (below 40rem), medium (from 40rem) and
-large (from 72rem) arrangement from the width of the shell, not of the viewport. The thresholds are
-the `xl` and `3xl` steps of the size scale (`--idg-size-3xl` is 72rem, added for this). The bar of
+large (from 72rem) arrangement from the width of the shell, not of the viewport. Every threshold
+is a step of the size scale (`checks/layout-rules.test.ts` refuses any other): the arrangements
+change at the `xl` and `3xl` steps (`--idg-size-3xl` is 72rem, added for this), and the bar of
 `top-bar`, `split-hero` and `bento` joins the actions to the brand and the menu button on one row from
 the `2xl` step (56rem), not from 40rem. `magazine` gives its links the ruled strip's whole width, the
 actions centred under it, until 56rem, and puts the actions at the strip's end from then. `bento`
 makes its header a row of three tiles (brand, navigation, actions) from 72rem, the brand's tile at
-most a fifth of the row, where the brand's name goes under its mark: with a third, the links of a
-roomy UX mode would take a third row between the brand's tile and the actions' one up to about
-1216px. Beside the actions, too, they would take a third row; the navigation takes at most two.
+most a fifth of the row, where the brand's name goes under its mark: with a third, the site's eight
+links in a roomy UX mode would take a third row between the brand's tile and the actions' one up to
+about 1216px.
+
+Where the navigation is a row (`top-bar`, `magazine`, `centered`, `bento`), its links wrap, balanced
+and centred, onto as many rows as they need: the stylesheet does not count them, and nothing turns
+a crowded row into the menu. The site's eight links take at most two rows in every design, UX mode
+and both fonts from 640 to 1920px (its `browser/navigation-rows.browser.ts`); ten links of the same
+length take three in the focus mode (`magazine` at 640 to 672px, `bento` at 1152 to about 1264px, in
+Inter), twelve take three in every row layout at some widths (in `centered`, whose navigation has
+a measure of its own, at every width), and twenty take several (`layout-top-bar-wrap`), none cut or
+alone on a row. A page with more links than its bar holds in two rows uses a layout whose
+navigation is a column or a menu: `side-rail`, `dashboard`, `split-hero` or `immersive`.
 
 | Layout       | Arrangement                                                                       | Navigation small / medium / large |
 | ------------ | --------------------------------------------------------------------------------- | --------------------------------- |
