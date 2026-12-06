@@ -9,6 +9,7 @@ import { BACKEND_META, TRACKING_KEY_META, siteBackendFrom } from "../src/account
 import { styleAttributesWrittenIn } from "./markup-style-attributes";
 import { tableCardsCss } from "../src/content/table-cards";
 import { generatedRoutes } from "../src/reference/generated-routes";
+import { SAMPLE_PICTURES } from "../src/sandbox/catalogue";
 import {
   SANDBOX_FRAME_PAGE,
   isAccountPath,
@@ -326,6 +327,11 @@ describe.skipIf(!built)("the built site", () => {
           if (file !== undefined) needed.add(file);
         }
       }
+    }
+    // The sandbox's catalogue, written into its page, offers the sample pictures its frame loads.
+    const sandbox = readFileSync(join(WWW, "sandbox/index.html"), "utf8");
+    for (const picture of SAMPLE_PICTURES) {
+      if (sandbox.includes(JSON.stringify(picture).slice(1, -1))) needed.add(picture.slice(1));
     }
     const chunks = filesIn(WWW).filter((file) => file.startsWith("build/"));
     // A lazy component is loaded by its bundle id, with ".entry.js" added at run time; any other
