@@ -1,3 +1,4 @@
+import { wrapParts } from "../content/long-names.ts";
 import type { ComponentExample, ExampleElement } from "../examples/component-example.ts";
 import { COMPONENT_EXAMPLES } from "../examples/component-examples.ts";
 import { clipAtWord } from "../reference/clip.ts";
@@ -21,6 +22,15 @@ import {
 } from "./catalogue.ts";
 
 type Examples = Readonly<Record<string, ComponentExample>>;
+
+/**
+ * A summary with a zero-width space where a long name in it may wrap (`wrapParts`), so a package's
+ * name breaks between its parts on a phone. It is written here, at build time, so the sandbox's
+ * pages take no script for it, and a zero-width space is not read aloud.
+ */
+function wrappable(text: string): string {
+  return wrapParts(text).join("\u200B");
+}
 
 /** A description beside a control: the first sentence of the property's own, cut at a word. */
 const DESCRIPTION_LIMIT = 160;
@@ -202,7 +212,7 @@ function entryOf(doc: ComponentDoc, group: string, examples: Examples): Catalogu
   const { props, uncontrolled } = propsOf(doc);
   return {
     tag: doc.tag,
-    summary: firstSentence(doc),
+    summary: wrappable(firstSentence(doc)),
     group,
     props,
     uncontrolled,

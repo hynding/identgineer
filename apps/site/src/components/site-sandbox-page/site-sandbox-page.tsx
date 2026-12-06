@@ -1,6 +1,5 @@
 import { Build, Component, Prop, State, h } from "@stencil/core";
-import { getVariations, onVariationsChange } from "@identgineer/variations";
-import { wrapParts } from "../../content/long-names";
+import { getVariations } from "@identgineer/variations";
 import { componentPath } from "../../routes";
 import {
   SANDBOX_LIMITS,
@@ -15,6 +14,7 @@ import {
 } from "../../sandbox/catalogue";
 import { readFrameMessage, sandboxMessage } from "../../sandbox/protocol";
 import { decodeState, encodeState, startState, type SandboxState } from "../../sandbox/state";
+import { followVariation } from "../../sandbox/variation-root";
 import { SiteShell } from "../../shell/site-shell";
 
 /** The component the sandbox opens with when the address names none. */
@@ -39,11 +39,6 @@ const LOG_SIZE = 50;
 
 const FRAME_PATH = "/sandbox/frame/";
 const UNSET = "unset";
-
-/** A summary with a chance to wrap between the parts of each long name in it, as a package's. */
-function breakable(text: string) {
-  return wrapParts(text).flatMap((part, index) => (index === 0 ? [part] : [<wbr />, part]));
-}
 
 interface LoggedEvent {
   readonly id: number;
@@ -141,7 +136,7 @@ export class SiteSandboxPage {
     if (!Build.isBrowser) return;
     window.addEventListener("message", this.received);
     window.addEventListener("hashchange", this.addressChanged);
-    this.stopVariations = onVariationsChange(() => {
+    this.stopVariations = followVariation(document.documentElement, () => {
       this.send();
     });
   }
@@ -438,7 +433,7 @@ export class SiteSandboxPage {
             <code>{entry.tag}</code>
           </h2>
           <p class="sandbox-summary">
-            {breakable(entry.summary)} <a href={componentPath(entry.tag)}>Its reference page</a>
+            {entry.summary} <a href={componentPath(entry.tag)}>Its reference page</a>
           </p>
           {/* The chosen option is marked as well as given as the value, so the prerendered page shows
               it before the select has run. */}
@@ -544,7 +539,7 @@ export class SiteSandboxPage {
                     <a href={componentPath(component.tag)}>
                       <code>{component.tag}</code>
                     </a>
-                    <span class="sandbox-catalogue-summary">{breakable(component.summary)}</span>
+                    <span class="sandbox-catalogue-summary">{component.summary}</span>
                     <idg-button
                       class="needs-script sandbox-try"
                       variant="ghost"

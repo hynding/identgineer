@@ -1,10 +1,11 @@
 import { Build, Component, Prop, State, h } from "@stencil/core";
-import { REGISTRY, applyVariations, type VariationState } from "@identgineer/variations";
+import { REGISTRY, type VariationState } from "@identgineer/variations";
 import { entryOf, readCatalogue, type Catalogue } from "../../sandbox/catalogue";
 import { detailText } from "../../sandbox/detail-text";
 import { FrameHeight } from "../../sandbox/frame-height";
 import { drawPreview, type Preview } from "../../sandbox/frame-preview";
 import { readPageMessage, sandboxMessage, type FrameMessage } from "../../sandbox/protocol";
+import { showVariation } from "../../sandbox/variation-root";
 
 /** What the frame shows: a note until it has drawn a state the page sent, then the preview. */
 type Status = "no-script" | "top-level" | "waiting" | "drawn" | "refused";
@@ -127,7 +128,7 @@ export class SiteSandboxFrame {
     }
     const entry = entryOf(catalogue, message.preview.tag);
     if (entry === undefined) return;
-    applyVariations({ ...DEFAULT_VARIATION, ...message.variation }, { root: document });
+    showVariation(document.documentElement, { ...DEFAULT_VARIATION, ...message.variation });
     this.measuring = false;
     this.preview = drawPreview(this.root, entry, message.preview, this.preview, (name, detail) => {
       this.post({ type: "event", tag: entry.tag, name, detail: detailText(detail) });

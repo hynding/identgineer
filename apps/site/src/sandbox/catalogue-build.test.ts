@@ -280,6 +280,17 @@ describe("the sandbox's catalogue", () => {
     });
   });
 
+  it("lets a summary wrap between the parts of a long name, by a zero-width space, and nowhere else", () => {
+    const catalogue = sandboxCatalogue(
+      [doc({ summary: ["Takes the token source @identgineer/brand emits, as idg-button does."] })],
+      [],
+      {},
+    );
+    expect(catalogue.components[0]?.summary).toBe(
+      "Takes the token source @identgineer/\u200Bbrand emits, as idg-button does.",
+    );
+  });
+
   it("starts with nothing set when the example is of another element or drops a value its control refuses", () => {
     const docs = [
       doc({
