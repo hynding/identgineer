@@ -170,7 +170,6 @@
   margin: 0;
   padding: var(--idg-space-xs) var(--idg-space-s);
   overflow: auto;
-  list-style: none;
   border: var(--idg-border-width) var(--idg-border-style) var(--idg-color-border);
   border-radius: var(--idg-shape-radius-sm);
   background: var(--idg-color-bg-subtle);
@@ -182,7 +181,15 @@
   outline-offset: var(--idg-focus-ring-offset);
 }
 
-.sandbox-log li {
+.sandbox-log ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sandbox-log li,
+.sandbox-log-empty {
+  margin: 0;
   padding-block: var(--idg-space-2xs);
   overflow-wrap: anywhere;
 }

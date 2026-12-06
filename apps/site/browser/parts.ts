@@ -97,7 +97,7 @@ export function axeTag(half: (typeof AXE_HALVES)[number]): string {
  * The files of the first of the two parts that hold every other suite, by the start of their names:
  * the navigation, the gallery, the tables, the rules and the balance, which with the rest's other
  * files (the hydration, the grids, the reading page, the no-script pages, the reference, the
- * examples, the variations, the security headers) are of about one length.
+ * examples, the variations, the security headers, the sandbox) are of about one length.
  */
 const REST_FIRST = "navigation|gallery|tables|rules|balance";
 

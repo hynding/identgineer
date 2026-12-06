@@ -347,17 +347,20 @@ export class SiteSandboxPage {
         Listening for{" "}
         {entry.events.map((event, index) => [index === 0 ? "" : ", ", <code>{event.name}</code>])}.
       </p>,
-      <ol class="sandbox-log" role="log" aria-label="Events fired" tabindex={0}>
+      // The log's role is on a wrapper: on the list itself it would take away the list's own.
+      <div class="sandbox-log" role="log" aria-label="Events fired" tabindex={0}>
         {this.log.length === 0 ? (
-          <li class="sandbox-log-empty">No events yet.</li>
+          <p class="sandbox-log-empty">No events yet.</p>
         ) : (
-          this.log.map((logged) => (
-            <li key={logged.id}>
-              <code>{logged.name}</code> <span class="sandbox-log-detail">{logged.detail}</span>
-            </li>
-          ))
+          <ol>
+            {this.log.map((logged) => (
+              <li key={logged.id}>
+                <code>{logged.name}</code> <span class="sandbox-log-detail">{logged.detail}</span>
+              </li>
+            ))}
+          </ol>
         )}
-      </ol>,
+      </div>,
       <idg-button
         variant="secondary"
         size="sm"
@@ -410,7 +413,9 @@ export class SiteSandboxPage {
         <div class={{ "sandbox-stage": true, "is-shown": this.frameShown }}>
           <iframe
             class="sandbox-frame"
-            src={FRAME_PATH}
+            // Written in the prerendered page alone: setting a frame's address loads it again even
+            // when it is the same, so the page would load its preview twice if it set it once more.
+            {...(Build.isBrowser ? {} : { src: FRAME_PATH })}
             sandbox="allow-scripts"
             title={`Preview of ${entry.tag}`}
             height={String(this.frameHeight)}

@@ -61,6 +61,12 @@ export class SiteSandboxFrame {
     window.addEventListener("message", this.received);
     window.addEventListener("click", this.stayOnPage, true);
     window.addEventListener("submit", this.stayOnPage, true);
+    // A frame that is taken out of its document and put back (as hydration may do) is connected
+    // again after it has loaded, so the observer is made here, not only once it has loaded.
+    this.resizes = new ResizeObserver(() => {
+      this.reportHeight();
+    });
+    if (this.root !== undefined) this.resizes.observe(this.root);
     this.post({ type: "ready" });
   }
 
@@ -69,14 +75,11 @@ export class SiteSandboxFrame {
     window.removeEventListener("click", this.stayOnPage, true);
     window.removeEventListener("submit", this.stayOnPage, true);
     this.resizes?.disconnect();
+    this.resizes = undefined;
   }
 
   componentDidLoad() {
-    if (!Build.isBrowser || this.root === undefined) return;
-    this.resizes = new ResizeObserver(() => {
-      this.reportHeight();
-    });
-    this.resizes.observe(this.root);
+    if (this.root !== undefined) this.resizes?.observe(this.root);
   }
 
   private post(message: FrameMessage) {

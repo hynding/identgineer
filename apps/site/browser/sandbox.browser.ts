@@ -1,0 +1,593 @@
+import { test as plain, type Frame, type Page } from "@playwright/test";
+import { REGISTRY } from "@identgineer/variations";
+import { BUNDLES } from "@identgineer/components/bundles";
+import { readDocsFile } from "../src/reference/docs-file";
+import { sandboxCatalogue } from "../src/sandbox/catalogue-build";
+import { SANDBOX_PROTOCOL, SANDBOX_PROTOCOL_VERSION } from "../src/sandbox/protocol";
+import { expectNoAxeViolations } from "./accessibility";
+import { expect, test } from "./fixtures";
+import { LAYOUTS, hydrated, sidewaysScroll } from "./pages";
+
+// The sandbox's page and its preview frame: the frame runs in an opaque origin under its own
+// policy, the two talk only by messages that each reads as untrusted, and the state lives in the
+// address. The fixture fails any test on a console error, a policy violation or a request to another
+// origin, in the page or in the frame.
+
+const CATALOGUE = sandboxCatalogue(readDocsFile(), BUNDLES);
+const FRAME_PATH = "/sandbox/frame/";
+
+/** The preview frame of the page, once it is there. */
+async function previewFrame(page: Page): Promise<Frame> {
+  await expect
+    .poll(() => page.frames().some((frame) => frame.url().endsWith(FRAME_PATH)))
+    .toBe(true);
+  const frame = page.frames().find((candidate) => candidate.url().endsWith(FRAME_PATH));
+  if (frame === undefined) throw new Error("the page has no preview frame");
+  return frame;
+}
+
+/** Opens the sandbox at an address and waits until the frame has drawn what the page sent. */
+async function openSandbox(page: Page, address = "/sandbox/"): Promise<Frame> {
+  await page.goto(address);
+  await hydrated(page, "site-sandbox-page");
+  await expect(page.locator(".sandbox-stage")).toHaveClass(/is-shown/);
+  return previewFrame(page);
+}
+
+/** What the frame draws: the outer HTML of its preview's root, with the hydration class left out. */
+function drawn(frame: Frame): Promise<string> {
+  return frame.evaluate(() =>
+    (document.querySelector(".sandbox-frame-root")?.innerHTML ?? "").replace(
+      / class="hydrated"/g,
+      "",
+    ),
+  );
+}
+
+const AXES = ["theme", "design", "layout", "ux", "scheme"] as const;
+
+/** The variation a document is drawn in: each axis's attribute on its root, or its default. */
+async function variationOf(target: Page | Frame) {
+  const attributes = await target.evaluate(
+    (names) => names.map((name) => document.documentElement.getAttribute(`data-${name}`)),
+    [...AXES],
+  );
+  return AXES.map((axis, index) => attributes[index] ?? REGISTRY[axis].defaultId);
+}
+
+/** The native control of a property in the workbench, by the name its field gives it. */
+function control(page: Page, role: "combobox" | "textbox" | "checkbox", name: string) {
+  return page.locator(".sandbox-controls").getByRole(role, { name, exact: true });
+}
+
+/** The index of an option among a choice property's options, which is the select's value. */
+function optionIndex(tag: string, prop: string, option: string): string {
+  const entry = CATALOGUE.components.find((candidate) => candidate.tag === tag);
+  const found = entry?.props.find((candidate) => candidate.name === prop)?.control;
+  return found?.kind === "choice" ? String(found.options.indexOf(option)) : "none";
+}
+
+test.describe("the sandbox", () => {
+  test("draws the first component in the frame, in the page's variation, shown only once drawn", async ({
+    page,
+  }) => {
+    let frameLoads = 0;
+    page.on("framenavigated", (navigated) => {
+      if (navigated.url().endsWith(FRAME_PATH)) frameLoads += 1;
+    });
+    await page.goto("/sandbox/?idg-theme=ember&idg-design=glass&idg-ux=focus&idg-scheme=dark");
+    // Until the frame has drawn, it is hidden under a note in the same place.
+    await expect(page.locator(".sandbox-frame")).toHaveCSS("visibility", /hidden|visible/);
+    await hydrated(page, "site-sandbox-page");
+    await expect(page.locator(".sandbox-stage")).toHaveClass(/is-shown/);
+    await expect(page.locator(".sandbox-frame")).toHaveCSS("visibility", "visible");
+    await expect(page.locator(".sandbox-stage-note")).toHaveCSS("visibility", "hidden");
+    const frame = await previewFrame(page);
+    // The example's text, and what the button reflects of its own defaults.
+    expect(await drawn(frame)).toBe('<idg-button variant="primary" size="md">Save</idg-button>');
+    expect(await variationOf(page)).toEqual(["ember", "glass", "top-bar", "focus", "dark"]);
+    expect(await variationOf(frame)).toEqual(await variationOf(page));
+    await expect(page.locator(".sandbox-frame")).toHaveAttribute("title", "Preview of idg-button");
+    // Hydrating the page does not load the frame a second time.
+    await page.waitForTimeout(300);
+    expect(frameLoads).toBe(1);
+  });
+
+  test("follows the page's variation as it changes", async ({ page }) => {
+    const frame = await openSandbox(page);
+    for (const theme of REGISTRY.theme.variations.map((variation) => variation.id).slice(0, 3)) {
+      await page.evaluate((id) => {
+        document.documentElement.setAttribute("data-theme", id);
+        document.documentElement.setAttribute("data-scheme", "dark");
+      }, theme);
+      await expect.poll(() => variationOf(frame)).toEqual(await variationOf(page));
+    }
+  });
+
+  test("sets each kind of property through its control, keeps the state in the address and restores it", async ({
+    page,
+  }) => {
+    const frame = await openSandbox(page);
+    const slot = page.getByRole("textbox", { name: "Default slot", exact: true });
+    await control(page, "combobox", "variant").selectOption({ label: "danger" });
+    await control(page, "checkbox", "disabled").check();
+    await control(page, "textbox", "href").fill("/identity/");
+    await slot.fill("<b>Delete</b> & more");
+    const expected =
+      '<idg-button variant="danger" size="md" disabled="" href="/identity/">&lt;b&gt;Delete&lt;/b&gt; &amp; more</idg-button>';
+    await expect.poll(() => drawn(frame)).toBe(expected);
+    const address = new URL(page.url()).hash;
+    expect(address).toBe(
+      "#v=1&component=idg-button&prop.variant=danger&prop.disabled=true&prop.href=%2Fidentity%2F&slot=%3Cb%3EDelete%3C%2Fb%3E+%26+more",
+    );
+    // A link of this state, opened anew, is the same state, in the preview and in the controls.
+    const reopened = await openSandbox(page, `/sandbox/${address}`);
+    await expect.poll(() => drawn(reopened)).toBe(expected);
+    await expect(control(page, "combobox", "variant")).toHaveValue(
+      optionIndex("idg-button", "variant", "danger"),
+    );
+    await expect(control(page, "checkbox", "disabled")).toBeChecked();
+    await expect(control(page, "textbox", "href")).toHaveValue("/identity/");
+    await expect(slot).toHaveValue("<b>Delete</b> & more");
+  });
+
+  test("refuses an address of another scheme in a link and anything but the site's own in a picture, saying so", async ({
+    page,
+  }) => {
+    const frame = await openSandbox(page);
+    const href = control(page, "textbox", "href");
+    await href.fill("javascript:alert(1)");
+    await expect(href).toHaveAccessibleDescription(/An http or https address/);
+    await expect(href).toHaveAttribute("aria-invalid", "true");
+    expect(await drawn(frame)).toBe('<idg-button variant="primary" size="md">Save</idg-button>');
+    expect(new URL(page.url()).hash).not.toContain("javascript");
+    await page.getByRole("combobox", { name: "Component", exact: true }).selectOption("idg-avatar");
+    await expect.poll(() => drawn(frame)).toContain("<idg-avatar");
+    const before = await drawn(frame);
+    const src = control(page, "textbox", "src");
+    await src.fill("https://example.com/face.png");
+    await expect(src).toHaveAccessibleDescription(/An address relative to the site/);
+    await page.waitForTimeout(300);
+    expect(await drawn(frame)).toBe(before);
+  });
+
+  test("draws every component of the catalogue in the frame, with nothing logged in error", async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    const frame = await openSandbox(page);
+    for (const entry of CATALOGUE.components) {
+      await page.getByRole("combobox", { name: "Component", exact: true }).selectOption(entry.tag);
+      await expect
+        .poll(() =>
+          frame.evaluate(() => document.querySelector(".sandbox-frame-root > *")?.localName),
+        )
+        .toBe(entry.tag);
+      await expect(page.locator(".sandbox-frame")).toHaveAttribute(
+        "title",
+        `Preview of ${entry.tag}`,
+      );
+      // Every property is a control or is named with the reason it is not.
+      await expect(page.locator(".sandbox-controls > .sandbox-control")).toHaveCount(
+        entry.props.length,
+      );
+      await expect(page.locator(".sandbox-uncontrolled dt")).toHaveCount(entry.uncontrolled.length);
+    }
+  });
+
+  test("logs each event the component fires, its detail as text", async ({ page }) => {
+    const frame = await openSandbox(page, "/sandbox/#component=idg-checkbox");
+    await expect(page.locator(".sandbox-log")).toHaveText("No events yet.");
+    // The example starts checked.
+    await frame.locator("idg-checkbox").click();
+    await expect(page.locator(".sandbox-log li")).toHaveText([
+      'idgChange {"checked": false, "value": "on"}',
+    ]);
+    await frame.locator("idg-checkbox").click();
+    await expect(page.locator(".sandbox-log li")).toHaveText([
+      'idgChange {"checked": false, "value": "on"}',
+      'idgChange {"checked": true, "value": "on"}',
+    ]);
+    await page.getByRole("button", { name: "Clear the log" }).click();
+    await expect(page.locator(".sandbox-log")).toHaveText("No events yet.");
+  });
+
+  test("sizes the frame to its content, within bounds, and settles", async ({ page }) => {
+    const frame = await openSandbox(page, "/sandbox/#component=idg-card");
+    // The browser does not lay out a frame of another origin while it is out of view, so the frame
+    // reports its height once it is in view.
+    await page.locator(".sandbox-frame").scrollIntoViewIfNeeded();
+    const content = () =>
+      frame.evaluate(() =>
+        Math.ceil(
+          document.querySelector(".sandbox-frame-root")?.getBoundingClientRect().height ?? 0,
+        ),
+      );
+    await expect
+      .poll(async () => Number(await page.locator(".sandbox-frame").getAttribute("height")))
+      .toBe(Math.min(1600, Math.max(128, await content())));
+    const settled = await page.locator(".sandbox-frame").getAttribute("height");
+    await page.waitForTimeout(500);
+    expect(await page.locator(".sandbox-frame").getAttribute("height")).toBe(settled);
+    expect(Number(settled)).toBeGreaterThan(128);
+    const box = await page.locator(".sandbox-frame").boundingBox();
+    expect(box?.height).toBe(Number(settled));
+  });
+
+  test("keeps a link or a form in the preview from taking the frame off its page", async ({
+    page,
+  }) => {
+    const frame = await openSandbox(
+      page,
+      "/sandbox/#v=1&component=idg-link&prop.href=https%3A%2F%2Fexample.com%2F&slot=Away",
+    );
+    await frame.locator("idg-link").click();
+    await frame.locator("idg-link").press("Enter");
+    await page.waitForTimeout(300);
+    expect(frame.url()).toMatch(/\/sandbox\/frame\/$/);
+    expect(await drawn(frame)).toContain("Away");
+  });
+
+  test("opens a component tried from the catalogue, its heading in view below the bar and focused", async ({
+    page,
+  }) => {
+    const frame = await openSandbox(page);
+    await page.getByRole("button", { name: "Try idg-badge" }).click();
+    await expect.poll(() => drawn(frame)).toContain("<idg-badge");
+    await expect(page.locator("#workbench-title")).toBeFocused();
+    await expect(page.locator("#workbench-title")).toBeInViewport();
+    const [headingTop, barBottom] = await page.evaluate(() => {
+      const bar = document.querySelector("idg-layout")?.shadowRoot?.querySelector("header");
+      return [
+        document.querySelector("#workbench-title")?.getBoundingClientRect().top ?? 0,
+        bar === null || bar === undefined || getComputedStyle(bar).position === "static"
+          ? 0
+          : bar.getBoundingClientRect().bottom,
+      ];
+    });
+    expect(headingTop).toBeGreaterThanOrEqual(barBottom);
+  });
+});
+
+test.describe("the sandbox's isolation", () => {
+  test("gives the frame an opaque origin that cannot read the site's storage, cookies or page", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page.evaluate(() => {
+      localStorage.setItem("secret", "s3");
+      document.cookie = "session=s3; path=/";
+    });
+    const frame = await openSandbox(page);
+    expect(
+      await frame.evaluate(() => {
+        const attempt = (read: () => unknown) => {
+          try {
+            return String(read());
+          } catch (error) {
+            return (error as Error).name;
+          }
+        };
+        return {
+          origin: self.origin,
+          storage: attempt(() => localStorage.getItem("secret")),
+          session: attempt(() => sessionStorage.length),
+          cookie: attempt(() => document.cookie),
+          parentPage: attempt(() => window.parent.document.title),
+          parentStorage: attempt(() => window.parent.localStorage.getItem("secret")),
+        };
+      }),
+    ).toEqual({
+      origin: "null",
+      storage: "SecurityError",
+      session: "SecurityError",
+      cookie: "SecurityError",
+      parentPage: "SecurityError",
+      parentStorage: "SecurityError",
+    });
+    await expect(page.locator(".sandbox-frame")).toHaveAttribute("sandbox", "allow-scripts");
+  });
+
+  test("ignores hostile messages to the frame, and draws markup in a valid one as text", async ({
+    page,
+  }) => {
+    const frame = await openSandbox(page);
+    const before = await drawn(frame);
+    const envelope = {
+      protocol: SANDBOX_PROTOCOL,
+      version: SANDBOX_PROTOCOL_VERSION,
+      type: "render",
+    };
+    const variation = {
+      theme: "aurora",
+      design: "flat",
+      layout: "top-bar",
+      ux: "comfortable",
+      scheme: "light",
+    };
+    const hostile = [
+      "<img src=x onerror=alert(1)>",
+      null,
+      [envelope],
+      { ...envelope, version: 2, variation, preview: { tag: "idg-badge", props: {}, slot: "" } },
+      { ...envelope, variation, preview: { tag: "script", props: {}, slot: "alert(1)" } },
+      { ...envelope, variation, preview: { tag: "img", props: { onerror: "alert(1)" }, slot: "" } },
+      {
+        ...envelope,
+        variation,
+        preview: { tag: "idg-button", props: { onclick: "alert(1)" }, slot: "" },
+      },
+      {
+        ...envelope,
+        variation,
+        preview: { tag: "idg-button", props: { href: "javascript:alert(1)" }, slot: "" },
+      },
+      {
+        ...envelope,
+        variation,
+        preview: { tag: "idg-button", props: { variant: { toString: 1 } }, slot: "" },
+      },
+      {
+        ...envelope,
+        variation,
+        preview: { tag: "idg-button", props: {}, slot: "x".repeat(2_000_000) },
+      },
+    ];
+    await page.evaluate(
+      ([messages, base]) => {
+        const target = document.querySelector("iframe")?.contentWindow;
+        for (const message of messages) target?.postMessage(message, "*");
+        // Made here, so the property named __proto__ is the message's own and is posted as such.
+        const polluting = JSON.parse(
+          '{"tag":"idg-button","props":{"__proto__":{"polluted":1}},"slot":""}',
+        ) as unknown;
+        target?.postMessage({ ...base, preview: polluting }, "*");
+      },
+      [hostile, { ...envelope, variation }] as const,
+    );
+    // A valid message from the frame itself, not its parent, is ignored as well.
+    await frame.evaluate(
+      ([message]) => {
+        window.postMessage(message, "*");
+      },
+      [{ ...envelope, variation, preview: { tag: "idg-badge", props: {}, slot: "from myself" } }],
+    );
+    await page.waitForTimeout(300);
+    expect(await drawn(frame)).toBe(before);
+    expect(await frame.evaluate(() => ({}))).toEqual({});
+    expect(
+      await frame.evaluate(() => (Object.prototype as Record<string, unknown>).polluted),
+    ).toBeUndefined();
+    // Markup in a valid message is text.
+    await page.evaluate(
+      ([message]) => {
+        document.querySelector("iframe")?.contentWindow?.postMessage(message, "*");
+      },
+      [
+        {
+          ...envelope,
+          variation,
+          preview: { tag: "idg-badge", props: {}, slot: "<img src=x onerror=alert(1)>" },
+        },
+      ],
+    );
+    await expect
+      .poll(() => drawn(frame))
+      .toBe("<idg-badge>&lt;img src=x onerror=alert(1)&gt;</idg-badge>");
+    expect(await frame.locator("img").count()).toBe(0);
+  });
+
+  test("ignores hostile messages to the page, and shows markup in an event's detail as text", async ({
+    page,
+  }) => {
+    const frame = await openSandbox(page, "/sandbox/#component=idg-checkbox");
+    const envelope = { protocol: SANDBOX_PROTOCOL, version: SANDBOX_PROTOCOL_VERSION };
+    const height = await page.locator(".sandbox-frame").getAttribute("height");
+    // From the page itself, not the frame: ignored, however well formed.
+    await page.evaluate(
+      (message) => {
+        window.postMessage(message, "*");
+      },
+      { ...envelope, type: "event", tag: "idg-checkbox", name: "idgChange", detail: "forged" },
+    );
+    // From the frame, but of the wrong shape, an undeclared event or another component.
+    await frame.evaluate(
+      (messages) => {
+        for (const message of messages) window.parent.postMessage(message, "*");
+      },
+      [
+        { ...envelope, type: "event", tag: "idg-checkbox", name: "click", detail: "x" },
+        { ...envelope, type: "event", tag: "idg-button", name: "idgChange", detail: "x" },
+        {
+          ...envelope,
+          type: "event",
+          tag: "idg-checkbox",
+          name: "idgChange",
+          detail: { html: "<b>" },
+        },
+        {
+          ...envelope,
+          type: "event",
+          tag: "idg-checkbox",
+          name: "idgChange",
+          detail: "x".repeat(100_000),
+        },
+        { ...envelope, type: "size", height: 1e9 },
+        { ...envelope, type: "size", height: "100" },
+        {
+          ...envelope,
+          version: 0,
+          type: "event",
+          tag: "idg-checkbox",
+          name: "idgChange",
+          detail: "x",
+        },
+        { ...envelope, type: "refused", reason: "<img src=x onerror=alert(1)>" },
+        "<img src=x onerror=alert(1)>",
+      ],
+    );
+    await page.waitForTimeout(300);
+    await expect(page.locator(".sandbox-log")).toHaveText("No events yet.");
+    expect(await page.locator(".sandbox-frame").getAttribute("height")).toBe(height);
+    // A well-formed event from the frame whose detail holds markup is shown as text.
+    await frame.evaluate(
+      (message) => {
+        window.parent.postMessage(message, "*");
+      },
+      {
+        ...envelope,
+        type: "event",
+        tag: "idg-checkbox",
+        name: "idgChange",
+        detail: "<img src=x onerror=alert(1)>",
+      },
+    );
+    await expect(page.locator(".sandbox-log li")).toHaveText([
+      "idgChange <img src=x onerror=alert(1)>",
+    ]);
+    expect(await page.locator(".sandbox-log img").count()).toBe(0);
+  });
+
+  test("reads a hostile address as text, sets nothing it refuses and says how much it left out", async ({
+    page,
+  }) => {
+    let dialogs = 0;
+    page.on("dialog", (dialog) => {
+      dialogs += 1;
+      void dialog.dismiss();
+    });
+    const frame = await openSandbox(
+      page,
+      "/sandbox/#v=1&component=idg-button&slot=%3Cimg%20src%3Dx%20onerror%3Dalert(1)%3E&prop.href=javascript%3Aalert(1)&prop.__proto__=x&prop.onclick=alert(1)&prop.variant=%3Cscript%3E",
+    );
+    expect(await drawn(frame)).toBe(
+      '<idg-button variant="primary" size="md">&lt;img src=x onerror=alert(1)&gt;</idg-button>',
+    );
+    await expect(page.locator(".sandbox-address-note")).toHaveText(
+      "4 settings in the address could not be used and were left out.",
+    );
+    expect(await page.locator("main img").count()).toBe(0);
+    expect(dialogs).toBe(0);
+    expect(
+      await page.evaluate(() => (Object.prototype as Record<string, unknown>).x),
+    ).toBeUndefined();
+    // An address of an unknown component, or far too long, opens the first component.
+    await openSandbox(page, `/sandbox/#component=${"x".repeat(20_000)}`);
+    await expect(page.locator("#workbench-title")).toHaveText("idg-button");
+  });
+
+  test("lets the frame be framed by the site's sandbox page, and lets no page frame any other", async ({
+    page,
+  }) => {
+    const frame = await openSandbox(page);
+    expect(frame.url()).toMatch(/\/sandbox\/frame\/$/);
+    const headers = (await page.request.get(FRAME_PATH)).headers();
+    expect(headers["content-security-policy"]).toContain("frame-ancestors 'self'");
+    expect(headers["content-security-policy"]).toContain("form-action 'none'");
+    expect(headers["content-security-policy"]).not.toContain("connect-src");
+    expect(headers["x-frame-options"]).toBe("SAMEORIGIN");
+    expect(headers["access-control-allow-origin"]).toBeUndefined();
+    for (const asset of ["/build/site.esm.js", "/assets/tokens.css", "/assets/sandbox-frame.css"]) {
+      const asked = (await page.request.get(asset)).headers();
+      expect(asked["access-control-allow-origin"], asset).toBe("*");
+      expect(asked["access-control-allow-credentials"], asset).toBeUndefined();
+      expect(asked["cross-origin-resource-policy"], asset).toBe("same-origin");
+    }
+    for (const other of ["/", "/sandbox/", "/assets/site.css"]) {
+      expect(
+        (await page.request.get(other)).headers()["access-control-allow-origin"],
+        other,
+      ).toBeUndefined();
+    }
+  });
+});
+
+// The fixture fails a test on any console error; these tests expect one, the browser's refusal, and
+// check it is exactly that.
+plain.describe("framing anything else", () => {
+  plain(
+    "is refused: the sandbox page may frame only its own origin, whose other pages refuse it",
+    async ({ page }) => {
+      const errors: string[] = [];
+      page.on("console", (message) => {
+        if (message.type() === "error") errors.push(message.text());
+      });
+      await page.goto("/sandbox/");
+      await page.evaluate(() => {
+        for (const src of ["/identity/", "https://example.com/"]) {
+          const frame = document.createElement("iframe");
+          frame.src = src;
+          document.body.append(frame);
+        }
+      });
+      await expect.poll(() => errors.length).toBeGreaterThanOrEqual(2);
+      expect(errors.some((text) => text.includes("frame-ancestors 'none'"))).toBe(true);
+      expect(
+        errors.some((text) => text.includes("frame-src 'self'") && text.includes("example.com")),
+      ).toBe(true);
+      // A page of the site that is not the sandbox frames nothing at all.
+      errors.length = 0;
+      await page.goto("/identity/");
+      await page.evaluate(() => {
+        const frame = document.createElement("iframe");
+        frame.src = "/sandbox/frame/";
+        document.body.append(frame);
+      });
+      await expect.poll(() => errors.length).toBeGreaterThanOrEqual(1);
+      expect(errors.every((text) => text.includes("Content Security Policy"))).toBe(true);
+    },
+  );
+});
+
+test.describe("the sandbox's frame alone", () => {
+  test("says, opened by itself, that it draws the sandbox's previews", async ({ page }) => {
+    await page.goto(FRAME_PATH);
+    await hydrated(page, "site-sandbox-frame");
+    await expect(page.locator(".sandbox-frame-note")).toHaveText(
+      "This page draws the sandbox's previews, inside the sandbox page at /sandbox/, which tells it what to draw.",
+    );
+  });
+});
+
+test.describe("the sandbox without JavaScript", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("says the preview needs JavaScript and links every component to its reference page", async ({
+    page,
+  }) => {
+    await page.goto("/sandbox/");
+    await expect(page.locator(".sandbox-script-note")).toBeVisible();
+    await expect(page.locator(".sandbox-workbench")).toBeHidden();
+    await expect(page.locator(".sandbox-try").first()).toBeHidden();
+    const links = await page
+      .locator(".sandbox-catalogue-list a")
+      .evaluateAll((anchors) => anchors.map((anchor) => anchor.getAttribute("href")));
+    expect(links).toEqual(CATALOGUE.components.map((entry) => `/components/${entry.tag}/`));
+    expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0);
+    await page.goto(FRAME_PATH);
+    await expect(page.locator(".sandbox-frame-note")).toHaveText(
+      "The live preview needs JavaScript.",
+    );
+  });
+});
+
+test.describe("the sandbox's accessibility", () => {
+  for (const layout of LAYOUTS) {
+    for (const scheme of ["light", "dark"] as const) {
+      test(`passes axe with its preview drawn in ${layout}, ${scheme}`, async ({ page }) => {
+        test.setTimeout(60_000);
+        const frame = await openSandbox(
+          page,
+          `/sandbox/?idg-layout=${layout}&idg-scheme=${scheme}#component=idg-checkbox`,
+        );
+        // A control set, so its state is checked as well, and the preview redrawn before it is used.
+        const before = await drawn(frame);
+        await control(page, "checkbox", "required").check();
+        await expect.poll(() => drawn(frame)).not.toBe(before);
+        await frame.locator("idg-checkbox").click();
+        await expect(page.locator(".sandbox-log li")).toHaveCount(1);
+        await expectNoAxeViolations(page);
+      });
+    }
+  }
+});

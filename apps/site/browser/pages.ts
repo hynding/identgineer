@@ -17,16 +17,21 @@ export const COMPONENT_ROUTES = generatedRoutes();
  */
 export const SAMPLED_COMPONENTS = ["idg-input", "idg-layout"] as const;
 
-/** Every prerendered page, by the address a visitor opens it at. */
+/**
+ * Every prerendered page with the site's shell, by the address a visitor opens it at. The sandbox's
+ * preview frame is drawn inside the sandbox's page, and `sandbox.browser.ts` checks it there.
+ */
 export const PAGES = prerenderedPages(
   COMPONENT_ROUTES.filter((route) =>
     (SAMPLED_COMPONENTS as readonly string[]).includes(route.content),
   ),
-).map((page) => ({
-  name: page.path ?? "404",
-  path: page.path ?? MISSING_PATH,
-  component: page.component,
-}));
+)
+  .filter((page) => page.component !== "site-sandbox-frame")
+  .map((page) => ({
+    name: page.path ?? "404",
+    path: page.path ?? MISSING_PATH,
+    component: page.component,
+  }));
 
 /**
  * The pages the fit sweep takes through every design with every layout: the home page, the longest
