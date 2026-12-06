@@ -9,6 +9,7 @@ const BUTTON: CatalogueEntry = {
   props: [
     {
       name: "variant",
+      attribute: "variant",
       description: "",
       control: {
         kind: "choice",
@@ -17,11 +18,21 @@ const BUTTON: CatalogueEntry = {
         default: "primary",
       },
     },
-    { name: "size", description: "", control: { kind: "choice", options: [1, 2], optional: true } },
-    { name: "href", description: "", control: { kind: "text", url: true } },
-    { name: "label", description: "", control: { kind: "text" } },
-    { name: "rows", description: "", control: { kind: "number" } },
-    { name: "disabled", description: "", control: { kind: "boolean", default: false } },
+    {
+      name: "size",
+      attribute: "size",
+      description: "",
+      control: { kind: "choice", options: [1, 2], optional: true },
+    },
+    { name: "href", attribute: "href", description: "", control: { kind: "text", url: true } },
+    { name: "label", attribute: "label", description: "", control: { kind: "text" } },
+    { name: "rows", attribute: "rows", description: "", control: { kind: "number" } },
+    {
+      name: "disabled",
+      attribute: "disabled",
+      description: "",
+      control: { kind: "boolean", default: false },
+    },
   ],
   uncontrolled: [{ name: "client", reason: "A script sets it." }],
   events: [],

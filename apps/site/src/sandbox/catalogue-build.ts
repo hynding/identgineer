@@ -8,6 +8,7 @@ import {
   SANDBOX_LIMITS,
   fitsControl,
   isPropName,
+  isSettableAttribute,
   type Catalogue,
   type CatalogueEntry,
   type Control,
@@ -118,8 +119,17 @@ function propsOf(doc: ComponentDoc): {
       continue;
     }
     const control = controlOf(prop);
-    if (typeof control === "string") uncontrolled.push({ name: prop.name, reason: control });
-    else props.push({ name: prop.name, description: descriptionOf(prop), control });
+    const { attribute } = prop;
+    if (typeof control === "string") {
+      uncontrolled.push({ name: prop.name, reason: control });
+    } else if (attribute === undefined || !isSettableAttribute(attribute)) {
+      uncontrolled.push({
+        name: prop.name,
+        reason: "It has no attribute the sandbox sets: a page sets it from a script.",
+      });
+    } else {
+      props.push({ name: prop.name, attribute, description: descriptionOf(prop), control });
+    }
   }
   return { props, uncontrolled };
 }
@@ -157,8 +167,7 @@ function startOf(
     typeof first === "object" && first.tag === doc.tag ? first : undefined;
   const values: Record<string, PropValue> = {};
   for (const [attribute, value] of Object.entries(element?.attributes ?? {})) {
-    const docProp = doc.properties.find((prop) => prop.attribute === attribute);
-    const prop = props.find((candidate) => candidate.name === docProp?.name);
+    const prop = props.find((candidate) => candidate.attribute === attribute);
     const read = prop === undefined ? undefined : startValue(prop.control, value);
     if (prop !== undefined && read !== undefined) values[prop.name] = read;
   }

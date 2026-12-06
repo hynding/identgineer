@@ -16,6 +16,7 @@ const CATALOGUE: Catalogue = {
       props: [
         {
           name: "variant",
+          attribute: "variant",
           description: "How it looks.",
           control: {
             kind: "choice",
@@ -24,9 +25,19 @@ const CATALOGUE: Catalogue = {
             default: "primary",
           },
         },
-        { name: "href", description: "", control: { kind: "text", url: true } },
-        { name: "rows", description: "", control: { kind: "number", default: 3 } },
-        { name: "open", description: "", control: { kind: "boolean", default: false } },
+        { name: "href", attribute: "href", description: "", control: { kind: "text", url: true } },
+        {
+          name: "rows",
+          attribute: "rows",
+          description: "",
+          control: { kind: "number", default: 3 },
+        },
+        {
+          name: "open",
+          attribute: "open",
+          description: "",
+          control: { kind: "boolean", default: false },
+        },
       ],
       uncontrolled: [{ name: "client", reason: "A script sets it." }],
       events: [{ name: "idgPick", detail: "PickDetail" }],
@@ -101,6 +112,12 @@ describe("reading the catalogue a page was given", () => {
         (value) => (entry(value).start = { props: {}, slot: "x".repeat(SANDBOX_LIMITS.slot + 1) }),
       ),
     ],
+    [
+      "an event handler as the attribute",
+      changed((value) => (firstProp(value).attribute = "onclick")),
+    ],
+    ["style as the attribute", changed((value) => (firstProp(value).attribute = "style"))],
+    ["no attribute", changed((value) => delete firstProp(value).attribute)],
     [
       "an event name with markup",
       changed((value) => (entry(value).events = [{ name: "<b>", detail: "" }])),

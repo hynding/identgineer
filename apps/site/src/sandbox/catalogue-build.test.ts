@@ -21,8 +21,11 @@ function doc(overrides: Partial<ComponentDoc> = {}): ComponentDoc {
   };
 }
 
+const kebab = (name: string) => name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+
 const prop = (overrides: Partial<PropertyDoc> & Pick<PropertyDoc, "name">): PropertyDoc => ({
   type: "string",
+  attribute: kebab(overrides.name),
   description: "",
   ...overrides,
 });
@@ -64,6 +67,7 @@ describe("the sandbox's catalogue", () => {
     expect(catalogue.components[0]?.props).toEqual([
       {
         name: "variant",
+        attribute: "variant",
         description: "How it looks.",
         control: {
           kind: "choice",
@@ -74,24 +78,46 @@ describe("the sandbox's catalogue", () => {
       },
       {
         name: "size",
+        attribute: "size",
         description: "",
         control: { kind: "choice", options: ["sm", "lg"], optional: true },
       },
       {
         name: "sortKey",
+        attribute: "sort-key",
         description: "",
         control: { kind: "choice", options: ["", "name"], optional: false, default: "" },
       },
-      { name: "disabled", description: "", control: { kind: "boolean", default: false } },
-      { name: "expanded", description: "", control: { kind: "boolean" } },
-      { name: "label", description: "", control: { kind: "text", default: "Hi" } },
-      { name: "tone", description: "", control: { kind: "text" } },
-      { name: "rows", description: "", control: { kind: "number", default: 3 } },
-      { name: "total", description: "", control: { kind: "number" } },
-      { name: "href", description: "", control: { kind: "text", url: true } },
-      { name: "avatarSrc", description: "", control: { kind: "text", url: true } },
-      { name: "hrefTemplate", description: "", control: { kind: "text", url: true } },
-      { name: "sourceName", description: "", control: { kind: "text" } },
+      {
+        name: "disabled",
+        attribute: "disabled",
+        description: "",
+        control: { kind: "boolean", default: false },
+      },
+      { name: "expanded", attribute: "expanded", description: "", control: { kind: "boolean" } },
+      {
+        name: "label",
+        attribute: "label",
+        description: "",
+        control: { kind: "text", default: "Hi" },
+      },
+      { name: "tone", attribute: "tone", description: "", control: { kind: "text" } },
+      { name: "rows", attribute: "rows", description: "", control: { kind: "number", default: 3 } },
+      { name: "total", attribute: "total", description: "", control: { kind: "number" } },
+      { name: "href", attribute: "href", description: "", control: { kind: "text", url: true } },
+      {
+        name: "avatarSrc",
+        attribute: "avatar-src",
+        description: "",
+        control: { kind: "text", url: true },
+      },
+      {
+        name: "hrefTemplate",
+        attribute: "href-template",
+        description: "",
+        control: { kind: "text", url: true },
+      },
+      { name: "sourceName", attribute: "source-name", description: "", control: { kind: "text" } },
     ]);
     expect(catalogue.components[0]?.uncontrolled).toEqual([]);
   });
@@ -114,6 +140,8 @@ describe("the sandbox's catalogue", () => {
             prop({ name: "mixed", type: 'boolean | "auto"', values: [T("boolean"), S("auto")] }),
             prop({ name: "bare", type: "Thing" }),
             prop({ name: "__proto__", values: [T("string")] }),
+            { name: "scriptOnly", type: "string", values: [T("string")], description: "" },
+            prop({ name: "onclick", values: [T("string")] }),
           ],
         }),
       ],
@@ -142,6 +170,14 @@ describe("the sandbox's catalogue", () => {
           "A page sets it from a script: its type, Thing, is not text, a number, on or off, or a choice.",
       },
       { name: "__proto__", reason: "Its name is not one the sandbox sets." },
+      {
+        name: "scriptOnly",
+        reason: "It has no attribute the sandbox sets: a page sets it from a script.",
+      },
+      {
+        name: "onclick",
+        reason: "It has no attribute the sandbox sets: a page sets it from a script.",
+      },
     ]);
   });
 

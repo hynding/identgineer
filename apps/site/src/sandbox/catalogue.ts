@@ -36,9 +36,10 @@ export interface ChoiceControl {
 
 export type Control = TextControl | NumberControl | BooleanControl | ChoiceControl;
 
-/** A property the sandbox has a control for. */
+/** A property the sandbox has a control for, and the attribute the frame sets it by. */
 export interface ControlledProp {
   readonly name: string;
+  readonly attribute: string;
   readonly description: string;
   readonly control: Control;
 }
@@ -98,6 +99,21 @@ const TAG = /^idg-[a-z0-9]+(?:-[a-z0-9]+)*$/;
 /** A property's name: a JavaScript identifier of letters and digits, as Stencil's are. */
 const PROP_NAME = /^[a-z][A-Za-z0-9]{0,63}$/;
 const EVENT_NAME = /^[a-z][A-Za-z0-9-]{0,63}$/;
+/**
+ * An attribute the frame may set: lower-case words, never an event handler (`on…`) nor one that
+ * styles, names a slot or upgrades the element (`style`, `slot`, `is`).
+ */
+const ATTRIBUTE = /^(?!on)[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
+const RESERVED_ATTRIBUTES: ReadonlySet<string> = new Set(["style", "slot", "is"]);
+
+export function isSettableAttribute(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    value.length <= 64 &&
+    ATTRIBUTE.test(value) &&
+    !RESERVED_ATTRIBUTES.has(value)
+  );
+}
 const SLOT_NAME = /^[a-z][a-z0-9-]{0,63}$/;
 /** Text of the catalogue: descriptions and reasons, cut by the build to this length. */
 const TEXT_LIMIT = 2_000;
@@ -228,8 +244,16 @@ function readEntry(source: unknown): CatalogueEntry | undefined {
   if (!isText(summary) || !isText(group) || typeof defaultSlot !== "boolean") return undefined;
   const props = readList(source.props, (entry): ControlledProp | undefined => {
     if (!isSource(entry) || !isPropName(entry.name) || !isText(entry.description)) return undefined;
+    if (!isSettableAttribute(entry.attribute)) return undefined;
     const control = readControl(entry.control);
-    return control && { name: entry.name, description: entry.description, control };
+    return (
+      control && {
+        name: entry.name,
+        attribute: entry.attribute,
+        description: entry.description,
+        control,
+      }
+    );
   });
   const uncontrolled = readList(source.uncontrolled, (entry): UncontrolledProp | undefined =>
     isSource(entry) && isPropName(entry.name) && isText(entry.reason)

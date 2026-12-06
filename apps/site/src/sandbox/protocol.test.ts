@@ -16,6 +16,7 @@ const BUTTON: CatalogueEntry = {
   props: [
     {
       name: "variant",
+      attribute: "variant",
       description: "",
       control: { kind: "choice", options: ["primary", "ghost"], optional: false },
     },
