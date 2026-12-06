@@ -69,6 +69,13 @@ describe("reading the catalogue a page was given", () => {
     expect(readCatalogue(JSON.stringify(CATALOGUE))).toEqual(CATALOGUE);
   });
 
+  it("reads an attribute of 64 characters, the longest it takes", () => {
+    const attribute = `a${"-b".repeat(31)}c`;
+    expect(attribute).toHaveLength(64);
+    const read = readCatalogue(changed((value) => (firstProp(value).attribute = attribute)));
+    expect(read?.components[0]?.props[0]?.attribute).toBe(attribute);
+  });
+
   it.each([
     ["text that is not JSON", "{"],
     ["a list", "[]"],
@@ -121,7 +128,23 @@ describe("reading the catalogue a page was given", () => {
       "an event handler as the attribute",
       changed((value) => (firstProp(value).attribute = "onclick")),
     ],
+    [
+      "more properties than the bound",
+      changed((value) => {
+        entry(value).props = Array.from({ length: SANDBOX_LIMITS.props + 1 }, (_, index) => ({
+          name: `p${String(index)}`,
+          attribute: `p${String(index)}`,
+          description: "",
+          control: { kind: "boolean" },
+        }));
+        entry(value).start = { props: {}, slot: "" };
+      }),
+    ],
     ["style as the attribute", changed((value) => (firstProp(value).attribute = "style"))],
+    [
+      "an attribute longer than 64 characters",
+      changed((value) => (firstProp(value).attribute = `a${"-b".repeat(32)}`)),
+    ],
     ["no attribute", changed((value) => delete firstProp(value).attribute)],
     [
       "an event name with markup",

@@ -42,8 +42,9 @@ export function checkState(input: unknown, catalogue: Catalogue): SandboxState |
   }
   if (slot !== "" && !entry.defaultSlot) return undefined;
   if (typeof props !== "object" || props === null || Array.isArray(props)) return undefined;
+  // No bound on the number of names is needed: each must be a property of the entry, of which the
+  // catalogue holds at most SANDBOX_LIMITS.props, so one name too many is one the entry has not.
   const names = Object.keys(props);
-  if (names.length > SANDBOX_LIMITS.props) return undefined;
   const checked = emptyProps();
   for (const name of names) {
     const prop = entry.props.find((candidate) => candidate.name === name);

@@ -191,6 +191,11 @@ describe("an event's detail as text", () => {
     const cycle: Record<string, unknown> = { a: 1 };
     cycle.self = cycle;
     expect(detailText(cycle)).toBe('{"a": 1, "self": (circular)}');
+    // The same object twice, side by side, is no cycle.
+    const shared = { id: 1 };
+    expect(detailText({ first: shared, second: [shared, shared] })).toBe(
+      '{"first": {"id": 1}, "second": [{"id": 1}, {"id": 1}]}',
+    );
     expect(detailText({ a: { b: { c: { d: { e: 1 } } } } })).toBe(
       '{"a": {"b": {"c": {"d": {…}}}}}',
     );
