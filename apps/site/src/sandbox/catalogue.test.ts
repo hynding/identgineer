@@ -1,0 +1,178 @@
+import { describe, expect, it } from "vitest";
+import {
+  SANDBOX_LIMITS,
+  fitsControl,
+  isAcceptedUrl,
+  readCatalogue,
+  type Catalogue,
+} from "./catalogue.ts";
+
+const CATALOGUE: Catalogue = {
+  components: [
+    {
+      tag: "idg-sample",
+      summary: "A sample.",
+      group: "Controls",
+      props: [
+        {
+          name: "variant",
+          description: "How it looks.",
+          control: {
+            kind: "choice",
+            options: ["primary", "ghost", 2],
+            optional: true,
+            default: "primary",
+          },
+        },
+        { name: "href", description: "", control: { kind: "text", url: true } },
+        { name: "rows", description: "", control: { kind: "number", default: 3 } },
+        { name: "open", description: "", control: { kind: "boolean", default: false } },
+      ],
+      uncontrolled: [{ name: "client", reason: "A script sets it." }],
+      events: [{ name: "idgPick", detail: "PickDetail" }],
+      defaultSlot: true,
+      namedSlots: ["start"],
+      start: { props: { variant: "ghost" }, slot: "Save" },
+    },
+  ],
+};
+
+/** The catalogue with one change made to its JSON value, for each way a page could be handed a bad one. */
+function changed(change: (value: Record<string, unknown>) => void): string {
+  const value = JSON.parse(JSON.stringify(CATALOGUE)) as Record<string, unknown>;
+  change(value);
+  return JSON.stringify(value);
+}
+
+type Json = Record<string, unknown>;
+const entry = (value: Json): Json => (value.components as [Json])[0];
+const firstProp = (value: Json): Json => (entry(value).props as [Json])[0];
+
+describe("reading the catalogue a page was given", () => {
+  it("reads a valid one as it was written", () => {
+    expect(readCatalogue(JSON.stringify(CATALOGUE))).toEqual(CATALOGUE);
+  });
+
+  it.each([
+    ["text that is not JSON", "{"],
+    ["a list", "[]"],
+    ["no components", changed((value) => (value.components = []))],
+    ["a tag that is not an idg- name", changed((value) => (entry(value).tag = "script"))],
+    ["a tag twice", changed((value) => (value.components = [entry(value), entry(value)]))],
+    [
+      "an unknown kind of control",
+      changed((value) => (firstProp(value).control = { kind: "html" })),
+    ],
+    [
+      "a choice without options",
+      changed(
+        (value) => (firstProp(value).control = { kind: "choice", options: [], optional: true }),
+      ),
+    ],
+    [
+      "an option that is an object",
+      changed(
+        (value) => (firstProp(value).control = { kind: "choice", options: [{}], optional: true }),
+      ),
+    ],
+    [
+      "a default outside the choice",
+      changed((value) => ((firstProp(value).control as Record<string, unknown>).default = "loud")),
+    ],
+    [
+      "a property name that is not an identifier",
+      changed((value) => (firstProp(value).name = "__proto__")),
+    ],
+    [
+      "a property named twice",
+      changed((value) => (entry(value).uncontrolled = [{ name: "variant", reason: "x" }])),
+    ],
+    [
+      "a start value the control refuses",
+      changed((value) => (entry(value).start = { props: { rows: "3" }, slot: "" })),
+    ],
+    [
+      "a start value for a property it has not",
+      changed((value) => (entry(value).start = { props: { onclick: "x" }, slot: "" })),
+    ],
+    [
+      "a start text over the bound",
+      changed(
+        (value) => (entry(value).start = { props: {}, slot: "x".repeat(SANDBOX_LIMITS.slot + 1) }),
+      ),
+    ],
+    [
+      "an event name with markup",
+      changed((value) => (entry(value).events = [{ name: "<b>", detail: "" }])),
+    ],
+    ["a slot name with markup", changed((value) => (entry(value).namedSlots = ["<b>"]))],
+    [
+      "a URL default with a script scheme",
+      changed(
+        (value) =>
+          (firstProp(value).control = { kind: "text", url: true, default: "javascript:alert(1)" }),
+      ),
+    ],
+  ])("refuses %s", (_, json) => {
+    expect(readCatalogue(json)).toBeUndefined();
+  });
+
+  it("keeps a start state's properties out of the object prototype", () => {
+    const read = readCatalogue(JSON.stringify(CATALOGUE));
+    expect(Object.getPrototypeOf(read?.components[0]?.start.props)).toBeNull();
+  });
+});
+
+describe("the values a control takes", () => {
+  it.each([
+    [{ kind: "text" } as const, "anything at all <b>", true],
+    [{ kind: "text" } as const, "x".repeat(SANDBOX_LIMITS.text + 1), false],
+    [{ kind: "text" } as const, 3, false],
+    [{ kind: "number" } as const, 3.5, true],
+    [{ kind: "number" } as const, Number.NaN, false],
+    [{ kind: "number" } as const, Number.POSITIVE_INFINITY, false],
+    [{ kind: "number" } as const, SANDBOX_LIMITS.number * 10, false],
+    [{ kind: "number" } as const, "3", false],
+    [{ kind: "boolean" } as const, false, true],
+    [{ kind: "boolean" } as const, "true", false],
+    [{ kind: "choice", options: ["a", 2], optional: false } as const, 2, true],
+    [{ kind: "choice", options: ["a", 2], optional: false } as const, "2", false],
+    [{ kind: "choice", options: ["a"], optional: false } as const, "toString", false],
+  ])("%j takes %j: %s", (control, value, expected) => {
+    expect(fitsControl(control, value)).toBe(expected);
+  });
+});
+
+describe("the addresses a URL property takes", () => {
+  it.each([
+    "https://example.com/a?b#c",
+    "http://example.com",
+    "HTTPS://EXAMPLE.COM",
+    "/components/",
+    "relative/page",
+    "?page=2",
+    "#section",
+    "",
+  ])("takes %j", (url) => {
+    expect(isAcceptedUrl(url)).toBe(true);
+  });
+
+  it.each([
+    "javascript:alert(1)",
+    "JavaScript:alert(1)",
+    " javascript:alert(1)",
+    "java\tscript:alert(1)",
+    "java\nscript:alert(1)",
+    "\u0000javascript:alert(1)",
+    "data:text/html,<script>alert(1)</script>",
+    "vbscript:x",
+    "blob:https://example.com/x",
+    "mailto:a@example.com",
+    "//evil.example/",
+    "\\\\evil.example/",
+    "/\\evil.example/",
+    "\\/evil.example/",
+  ])("refuses %j", (url) => {
+    expect(isAcceptedUrl(url)).toBe(false);
+  });
+});
