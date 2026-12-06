@@ -597,9 +597,12 @@ test.describe("the sandbox's isolation", () => {
         },
       ],
     );
+    // Polled until the badge has rendered and reflected its defaults, not the moment it is drawn.
     await expect
       .poll(() => drawn(frame))
-      .toBe("<idg-badge>&lt;img src=x onerror=alert(1)&gt;</idg-badge>");
+      .toBe(
+        '<idg-badge variant="neutral" size="md">&lt;img src=x onerror=alert(1)&gt;</idg-badge>',
+      );
     expect(await frame.locator("img").count()).toBe(0);
   });
 
