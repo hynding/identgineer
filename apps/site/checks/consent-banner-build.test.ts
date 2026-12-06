@@ -9,6 +9,7 @@ import { CONSENT_ASKING_ATTRIBUTE } from "../src/account/site-tracker";
 import { buildWithBackend } from "../scripts/build-with-backend";
 import { HEAD_SCRIPT } from "../scripts/head-script";
 import { HEADERS_FILE } from "../scripts/security-headers";
+import { SANDBOX_FRAME_PAGE } from "../src/routes";
 
 const WWW = fileURLToPath(new URL("../www", import.meta.url));
 const built = existsSync(join(WWW, HEADERS_FILE));
@@ -33,7 +34,8 @@ function banners(folder: string, file: string): Element[] {
 // before the first paint to a visitor who has not chosen (src/shell/site-shell.tsx).
 describe.skipIf(!built)("the consent banner of the build with a backend", () => {
   let folder: string;
-  const files = built ? htmlFilesIn(WWW) : [];
+  // Every page with the site's shell: the sandbox's preview frame has none, and is checked below.
+  const files = built ? htmlFilesIn(WWW).filter((file) => file !== SANDBOX_FRAME_PAGE.file) : [];
 
   beforeAll(() => {
     folder = buildWithBackend(WWW, "http://127.0.0.1:41999", "pk_site_checks_0123456789");
@@ -66,6 +68,15 @@ describe.skipIf(!built)("the consent banner of the build with a backend", () => 
       ).toEqual(["Decline", "Accept analytics", "Choose"]);
     },
   );
+
+  it("is drawn in neither build's preview frame, which runs no head script: it asks nothing and tracks nothing", () => {
+    for (const root of [folder, WWW]) {
+      expect(htmlFilesIn(root)).toContain(SANDBOX_FRAME_PAGE.file);
+      expect(banners(root, SANDBOX_FRAME_PAGE.file)).toEqual([]);
+      expect(headScriptIntegrity(root, SANDBOX_FRAME_PAGE.file)).toBeNull();
+      expect(readFileSync(join(root, SANDBOX_FRAME_PAGE.file), "utf8")).not.toContain(HEAD_SCRIPT);
+    }
+  });
 
   it("is drawn in no page of the build without one", () => {
     for (const file of files) expect(banners(WWW, file), file).toEqual([]);

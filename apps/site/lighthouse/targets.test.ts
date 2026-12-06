@@ -4,7 +4,7 @@ import { REGISTRY } from "@identgineer/variations";
 import { describe, expect, it } from "vitest";
 import { generatedRoutes } from "../src/reference/generated-routes.ts";
 import { signInHref } from "../src/account/next-path.ts";
-import { ROUTES, accountRoutes, pageFile } from "../src/routes.ts";
+import { ROUTES, SANDBOX_FRAME_PAGE, accountRoutes, pageFile } from "../src/routes.ts";
 import {
   LAYOUT_PAGES,
   NOT_FOUND_REQUEST,
@@ -27,12 +27,12 @@ describe("the pages measured", () => {
   const deployed = all.filter((target) => target.build === "backend");
   const plain = all.filter((target) => target.build === "default");
 
-  it("are every live route, every component's page and the 404 page in the build a deployment makes, with a backend, each in the default layout", () => {
+  it("are every live route, every component's page, the sandbox's preview frame and the 404 page in the build a deployment makes, with a backend, each in the default layout", () => {
     const routes = ROUTES.filter((route) => route.status === "live").map((route) => route.path);
     const components = generatedRoutes().map((route) => route.path);
     expect(
       deployed.filter((target) => !target.id.includes("?")).map((target) => target.id),
-    ).toEqual([...routes, ...components, NOT_FOUND_REQUEST]);
+    ).toEqual([...routes, ...components, SANDBOX_FRAME_PAGE.path, NOT_FOUND_REQUEST]);
   });
 
   it("include the home page and one reading page in each of the other seven layouts, in that build", () => {

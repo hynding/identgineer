@@ -45,6 +45,12 @@
   max-inline-size: 100%;
 }
 
+/* A component tried from the catalogue brings the workbench's heading into view, clear of a pinned
+   bar (site.css: the page's scroll padding, or the token until the layout has measured the bar). */
+.sandbox-head h2 {
+  scroll-margin-block-start: calc(var(--_early-inset) + var(--idg-space-m));
+}
+
 .sandbox-head h2:focus-visible {
   outline: calc(var(--idg-focus-ring-width) * var(--idg-focus-emphasis)) var(--idg-focus-ring-style)
     var(--idg-color-focus-ring);

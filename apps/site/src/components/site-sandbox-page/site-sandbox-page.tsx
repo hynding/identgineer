@@ -203,6 +203,13 @@ export class SiteSandboxPage {
     this.change(state);
   }
 
+  /** Opens a component of the catalogue in the workbench, and takes the visitor there. */
+  private tryComponent(entry: CatalogueEntry) {
+    this.open(startState(entry));
+    this.heading?.scrollIntoView({ block: "start" });
+    this.heading?.focus({ preventScroll: true });
+  }
+
   private readonly chooseComponent = (event: CustomEvent<{ readonly value: string }>) => {
     const entry = this.parsed && entryOf(this.parsed, event.detail.value);
     if (entry !== undefined && entry.tag !== this.state?.tag) this.open(startState(entry));
@@ -474,9 +481,16 @@ export class SiteSandboxPage {
                       <code>{component.tag}</code>
                     </a>
                     <span class="sandbox-catalogue-summary">{component.summary}</span>
-                    <a class="needs-script sandbox-try" href={`#component=${component.tag}`}>
+                    <idg-button
+                      class="needs-script sandbox-try"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        this.tryComponent(component);
+                      }}
+                    >
                       Try<span class="visually-hidden"> {component.tag}</span>
-                    </a>
+                    </idg-button>
                   </li>
                 ))}
             </ul>
