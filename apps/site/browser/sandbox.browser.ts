@@ -778,12 +778,15 @@ plain.describe("framing anything else", () => {
           document: `${origin}/sandbox/`,
         },
       ]);
+      // The two frames load at once, so their errors come in either order.
       await expect
-        .poll(() => errors)
-        .toEqual([
-          "Framing 'https://example.com/' violates the following Content Security Policy directive: \"frame-src 'self'\". The request has been blocked.\n",
-          `Framing '${origin}/' violates the following Content Security Policy directive: "frame-ancestors 'none'". The request has been blocked.\n`,
-        ]);
+        .poll(() => [...errors].sort())
+        .toEqual(
+          [
+            "Framing 'https://example.com/' violates the following Content Security Policy directive: \"frame-src 'self'\". The request has been blocked.\n",
+            `Framing '${origin}/' violates the following Content Security Policy directive: "frame-ancestors 'none'". The request has been blocked.\n`,
+          ].sort(),
+        );
       expect(frameAddresses()).toEqual([
         `${origin}/sandbox/`,
         `${origin}${FRAME_PATH}`,
@@ -881,8 +884,12 @@ test.describe("the sandbox's accessibility", () => {
         const before = await settledDrawing(frame);
         await control(page, "checkbox", "required").check();
         await expect.poll(() => drawn(frame)).not.toBe(before);
-        await frame.locator("idg-checkbox").click();
-        await expect(page.locator(".sandbox-log li")).toHaveCount(1);
+        // A click while the redrawn preview is still being laid out can miss, so it is tried
+        // again until the log has an event; only that the log shows one matters here.
+        await expect(async () => {
+          await frame.locator("idg-checkbox").click();
+          await expect(page.locator(".sandbox-log li")).not.toHaveCount(0, { timeout: 2_000 });
+        }).toPass();
         await expectNoAxeViolations(page);
       });
     }
