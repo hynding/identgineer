@@ -213,22 +213,23 @@ export function headersFile(
   sandbox?: SandboxFiles,
 ): HeadersFile {
   const secret = new Set(secretAddressFiles);
+  type Entry = readonly [string, Readonly<Record<string, string>>];
+  const privateEntries = privateFiles.map((file): Entry => [
+    file,
+    secret.has(file)
+      ? { ...PRIVATE_PAGE_HEADERS, "Referrer-Policy": "no-referrer" }
+      : PRIVATE_PAGE_HEADERS,
+  ]);
+  const sandboxEntries: readonly Entry[] =
+    sandbox === undefined
+      ? []
+      : [
+          [sandbox.page, { "Content-Security-Policy": sandbox.pagePolicy }],
+          [sandbox.frame, frameHeaders(sandbox.framePolicy)],
+          ...sandbox.frameAssets.map((file): Entry => [file, FRAME_ASSET_HEADERS]),
+        ];
   return {
     headers: securityHeaders(policy),
-    files: Object.fromEntries([
-      ...privateFiles.map((file) => [
-        file,
-        secret.has(file)
-          ? { ...PRIVATE_PAGE_HEADERS, "Referrer-Policy": "no-referrer" }
-          : PRIVATE_PAGE_HEADERS,
-      ]),
-      ...(sandbox === undefined
-        ? []
-        : [
-            [sandbox.page, { "Content-Security-Policy": sandbox.pagePolicy }],
-            [sandbox.frame, frameHeaders(sandbox.framePolicy)],
-            ...sandbox.frameAssets.map((file) => [file, FRAME_ASSET_HEADERS]),
-          ]),
-    ]),
+    files: Object.fromEntries([...privateEntries, ...sandboxEntries]),
   };
 }
