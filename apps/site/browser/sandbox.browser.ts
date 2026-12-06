@@ -140,7 +140,8 @@ test.describe("the sandbox", () => {
     await expect(href).toHaveAccessibleDescription(/An http or https address/);
     await expect(href).toHaveAttribute("aria-invalid", "true");
     expect(await drawn(frame)).toBe('<idg-button variant="primary" size="md">Save</idg-button>');
-    expect(new URL(page.url()).hash).not.toContain("javascript");
+    // The address keeps the state the preview draws, without what was refused.
+    expect(new URL(page.url()).hash).toBe("#v=1&component=idg-button&slot=Save");
     await page.getByRole("combobox", { name: "Component", exact: true }).selectOption("idg-avatar");
     await expect.poll(() => drawn(frame)).toContain("<idg-avatar");
     const before = await drawn(frame);
@@ -507,12 +508,30 @@ test.describe("the sandbox's isolation", () => {
 plain.describe("framing anything else", () => {
   plain(
     "is refused: the sandbox page may frame only its own origin, whose other pages refuse it",
-    async ({ page }) => {
+    async ({ page, baseURL }) => {
+      const origin = new URL(baseURL ?? "http://invalid").origin;
       const errors: string[] = [];
       page.on("console", (message) => {
         if (message.type() === "error") errors.push(message.text());
       });
+      // Each policy violation the page reports, as the page's own event gives it.
+      await page.addInitScript(() => {
+        const seen: object[] = [];
+        Object.defineProperty(window, "violations", { value: seen });
+        document.addEventListener("securitypolicyviolation", (event) => {
+          seen.push({
+            directive: event.effectiveDirective,
+            blocked: event.blockedURI,
+            document: event.documentURI,
+          });
+        });
+      });
+      const violations = () =>
+        page.evaluate(() => (window as unknown as { violations: object[] }).violations);
+      const frameAddresses = () => page.frames().map((frame) => frame.url());
+
       await page.goto("/sandbox/");
+      await hydrated(page, "site-sandbox-page");
       await page.evaluate(() => {
         for (const src of ["/identity/", "https://example.com/"]) {
           const frame = document.createElement("iframe");
@@ -520,21 +539,49 @@ plain.describe("framing anything else", () => {
           document.body.append(frame);
         }
       });
-      await expect.poll(() => errors.length).toBeGreaterThanOrEqual(2);
-      expect(errors.some((text) => text.includes("frame-ancestors 'none'"))).toBe(true);
-      expect(
-        errors.some((text) => text.includes("frame-src 'self'") && text.includes("example.com")),
-      ).toBe(true);
-      // A page of the site that is not the sandbox frames nothing at all.
+      // The other origin is refused by the sandbox page's own policy; the site's other page refuses
+      // to be framed, which its policy reports, not the page that framed it.
+      await expect
+        .poll(violations)
+        .toEqual([
+          {
+            directive: "frame-src",
+            blocked: "https://example.com",
+            document: `${origin}/sandbox/`,
+          },
+        ]);
+      await expect
+        .poll(() => errors)
+        .toEqual([
+          "Framing 'https://example.com/' violates the following Content Security Policy directive: \"frame-src 'self'\". The request has been blocked.\n",
+          `Framing '${origin}/' violates the following Content Security Policy directive: "frame-ancestors 'none'". The request has been blocked.\n`,
+        ]);
+      expect(frameAddresses()).toEqual([
+        `${origin}/sandbox/`,
+        `${origin}${FRAME_PATH}`,
+        "chrome-error://chromewebdata/",
+        "chrome-error://chromewebdata/",
+      ]);
+
+      // A page of the site that is not the sandbox frames nothing at all, the frame included.
       errors.length = 0;
       await page.goto("/identity/");
+      await hydrated(page, "site-content-page");
       await page.evaluate(() => {
         const frame = document.createElement("iframe");
         frame.src = "/sandbox/frame/";
         document.body.append(frame);
       });
-      await expect.poll(() => errors.length).toBeGreaterThanOrEqual(1);
-      expect(errors.every((text) => text.includes("Content Security Policy"))).toBe(true);
+      await expect
+        .poll(violations)
+        .toEqual([
+          {
+            directive: "frame-src",
+            blocked: `${origin}${FRAME_PATH}`,
+            document: `${origin}/identity/`,
+          },
+        ]);
+      expect(frameAddresses()).toEqual([`${origin}/identity/`, "chrome-error://chromewebdata/"]);
     },
   );
 });
