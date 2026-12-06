@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { h } from "@stencil/vitest";
 import {
+  barFromValidation,
   renderControl as render,
   renderWithInternals,
   stubValidity,
@@ -126,6 +127,18 @@ describe("idg-select events and form", () => {
     expect(input.lastEvent?.detail).toEqual({ value: "a" });
     expect(change.lastEvent?.detail).toEqual({ value: "a" });
     expect((root as unknown as { value: string }).value).toBe("a");
+  });
+
+  it("reports no validity while the browser does not validate it, as a disabled select", async () => {
+    const { internals, root, waitForChanges } = await renderWithInternals(
+      <idg-select required disabled>
+        {options}
+      </idg-select>,
+    );
+    barFromValidation(native(root), { valueMissing: true });
+    native(root).dispatchEvent(new Event("change", { bubbles: true }));
+    await waitForChanges();
+    expect(internals.setValidity).toHaveBeenLastCalledWith({});
   });
 
   it("reports the value and mirrored validity, anchored on the select", async () => {
