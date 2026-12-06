@@ -10,6 +10,7 @@ import {
   type CatalogueEntry,
   type ControlledProp,
   type PropValue,
+  type UrlKind,
 } from "../../sandbox/catalogue";
 import { readFrameMessage, sandboxMessage } from "../../sandbox/protocol";
 import { decodeState, encodeState, startState, type SandboxState } from "../../sandbox/state";
@@ -37,9 +38,11 @@ interface LoggedEvent {
 }
 
 /** What a field shows while a visitor types a value its control does not take. */
-const INVALID: Readonly<Record<"number" | "url", string>> = {
+const INVALID: Readonly<Record<"number" | UrlKind, string>> = {
   number: `A number from -${String(SANDBOX_LIMITS.number)} to ${String(SANDBOX_LIMITS.number)}.`,
-  url: "An http or https address, or one relative to the site. Other schemes are not taken.",
+  link: "An http or https address, or one relative to the site. Other schemes are not taken.",
+  resource:
+    "An address relative to the site, such as /assets/favicon.svg: the preview loads nothing from elsewhere.",
 };
 
 function plural(count: number, noun: string): string {
@@ -287,8 +290,7 @@ export class SiteSandboxPage {
       case "number":
       case "text": {
         const draft = this.drafts[prop.name];
-        const kind =
-          control.kind === "number" ? "number" : control.url === true ? "url" : undefined;
+        const kind = control.kind === "number" ? "number" : control.url;
         return (
           <idg-field
             class="sandbox-control"

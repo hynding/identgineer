@@ -25,7 +25,12 @@ const CATALOGUE: Catalogue = {
             default: "primary",
           },
         },
-        { name: "href", attribute: "href", description: "", control: { kind: "text", url: true } },
+        {
+          name: "href",
+          attribute: "href",
+          description: "",
+          control: { kind: "text", url: "link" },
+        },
         {
           name: "rows",
           attribute: "rows",
@@ -127,7 +132,11 @@ describe("reading the catalogue a page was given", () => {
       "a URL default with a script scheme",
       changed(
         (value) =>
-          (firstProp(value).control = { kind: "text", url: true, default: "javascript:alert(1)" }),
+          (firstProp(value).control = {
+            kind: "text",
+            url: "link",
+            default: "javascript:alert(1)",
+          }),
       ),
     ],
   ])("refuses %s", (_, json) => {
@@ -157,6 +166,22 @@ describe("the values a control takes", () => {
     [{ kind: "choice", options: ["a"], optional: false } as const, "toString", false],
   ])("%j takes %j: %s", (control, value, expected) => {
     expect(fitsControl(control, value)).toBe(expected);
+  });
+});
+
+describe("the addresses a resource property takes", () => {
+  it.each(["/assets/favicon.svg", "relative.svg", "?x", ""])("takes %j", (url) => {
+    expect(isAcceptedUrl(url, "resource")).toBe(true);
+  });
+
+  it.each([
+    "https://example.com/a.png",
+    "http://example.com/a.png",
+    "//example.com/a.png",
+    "javascript:alert(1)",
+    "data:image/svg+xml,<svg/>",
+  ])("refuses %j, which another origin or a scheme would answer", (url) => {
+    expect(isAcceptedUrl(url, "resource")).toBe(false);
   });
 });
 

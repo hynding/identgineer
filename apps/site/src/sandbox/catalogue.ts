@@ -9,10 +9,16 @@
 /** What a control can set a property to. Text, a number, or on and off: never an object. */
 export type PropValue = string | number | boolean;
 
-/** A control for text; `url` when the property is an address, which takes fewer forms. */
+/**
+ * What kind of address a text property is: a `link` the visitor would follow (`href`), or a
+ * `resource` the element loads itself (`src`), which takes fewer forms.
+ */
+export type UrlKind = "link" | "resource";
+
+/** A control for text; `url` when the property is an address. */
 export interface TextControl {
   readonly kind: "text";
-  readonly url?: true;
+  readonly url?: UrlKind;
   readonly default?: string;
 }
 
@@ -146,7 +152,10 @@ function isOption(value: unknown): value is string | number {
 export function fitsControl(control: Control, value: unknown): value is PropValue {
   switch (control.kind) {
     case "text":
-      return isText(value, SANDBOX_LIMITS.text) && (control.url !== true || isAcceptedUrl(value));
+      return (
+        isText(value, SANDBOX_LIMITS.text) &&
+        (control.url === undefined || isAcceptedUrl(value, control.url))
+      );
     case "number":
       return (
         typeof value === "number" &&
@@ -163,18 +172,19 @@ export function fitsControl(control: Control, value: unknown): value is PropValu
 }
 
 /**
- * The addresses a property that is a URL may be given in the sandbox: `http:`, `https:` and
- * relative ones (a path, a query or a fragment). Anything with another scheme (`javascript:`,
- * `data:`, `blob:`, `mailto:`), or that a browser would read as one once it drops the tabs and line
- * breaks a URL parser drops, or a protocol-relative `//host`, is refused. The preview frame's own
- * policy keeps any request on the site's origin besides.
+ * The addresses a property that is a URL may be given in the sandbox. A link takes `http:`,
+ * `https:` and relative ones (a path, a query or a fragment); the frame follows none of them. A
+ * resource the element loads takes a relative one alone, so nothing a visitor types makes the frame
+ * ask another origin (whose policy would refuse it anyway). Anything with another scheme
+ * (`javascript:`, `data:`, `blob:`, `mailto:`), or that a browser would read as one once it drops the
+ * tabs and line breaks a URL parser drops, or a protocol-relative `//host`, is refused.
  */
-export function isAcceptedUrl(value: string): boolean {
+export function isAcceptedUrl(value: string, kind: UrlKind = "link"): boolean {
   // The URL parser removes tabs and line breaks anywhere and controls and spaces at either end.
   const withoutBreaks = value.replace(/[\t\n\r]/g, "");
   // eslint-disable-next-line no-control-regex -- the characters a URL parser ignores
   const parsed = withoutBreaks.replace(/^[\u0000- ]+|[\u0000- ]+$/g, "");
-  if (/^[a-z][a-z0-9+.-]*:/i.test(parsed)) return /^https?:/i.test(parsed);
+  if (/^[a-z][a-z0-9+.-]*:/i.test(parsed)) return kind === "link" && /^https?:/i.test(parsed);
   return !/^[\\/]{2}/.test(parsed);
 }
 
@@ -182,8 +192,9 @@ function readControl(source: unknown): Control | undefined {
   if (!isSource(source)) return undefined;
   switch (source.kind) {
     case "text": {
-      if (source.url !== undefined && source.url !== true) return undefined;
-      const control: TextControl = { kind: "text", ...(source.url === true ? { url: true } : {}) };
+      const { url } = source;
+      if (url !== undefined && url !== "link" && url !== "resource") return undefined;
+      const control: TextControl = { kind: "text", ...(url === undefined ? {} : { url }) };
       if (source.default === undefined) return control;
       return fitsControl(control, source.default)
         ? { ...control, default: source.default as string }

@@ -16,6 +16,7 @@ import {
   type PropValue,
   type StartState,
   type UncontrolledProp,
+  type UrlKind,
 } from "./catalogue.ts";
 
 type Examples = Readonly<Record<string, ComponentExample>>;
@@ -61,9 +62,18 @@ function defaultOf(text: string | undefined): PropValue | undefined {
   return text.trim() !== "" && Number.isFinite(number) ? number : undefined;
 }
 
-/** A property whose value is an address, as its name says: `href`, `src`, `avatarSrc`, `hrefTemplate`. */
-function isUrlProp(name: string): boolean {
-  return /^(?:href|src|url)(?:[A-Z]|$)|(?:Href|Src|Url)(?:[A-Z]|$)/.test(name);
+/**
+ * Whether a property's value is an address, as its name says, and of what kind: a link (`href`,
+ * `hrefTemplate`, `url`) or a resource the element loads (`src`, `avatarSrc`).
+ */
+function urlKindOf(name: string): UrlKind | undefined {
+  if (/^src(?:[A-Z]|$)|Src(?:[A-Z]|$)/.test(name)) return "resource";
+  return /^(?:href|url)(?:[A-Z]|$)|(?:Href|Url)(?:[A-Z]|$)/.test(name) ? "link" : undefined;
+}
+
+function urlOf(name: string): { readonly url?: UrlKind } {
+  const url = urlKindOf(name);
+  return url === undefined ? {} : { url };
 }
 
 /** The control a property's type allows, or why there is none. */
@@ -87,7 +97,7 @@ function controlOf(prop: PropertyDoc): Control | string {
       : primitives.size === 1 && literals.length === 0 && primitives.has("boolean")
         ? { kind: "boolean" }
         : primitives.size === 1 && primitives.has("string")
-          ? { kind: "text", ...(isUrlProp(prop.name) ? { url: true as const } : {}) }
+          ? { kind: "text", ...urlOf(prop.name) }
           : primitives.size === 1 && literals.length === 0 && primitives.has("number")
             ? { kind: "number" }
             : undefined;

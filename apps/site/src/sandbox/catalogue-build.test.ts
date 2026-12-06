@@ -56,6 +56,7 @@ describe("the sandbox's catalogue", () => {
             prop({ name: "total", values: [T("number"), T("undefined")] }),
             prop({ name: "href", values: [T("string"), T("undefined")] }),
             prop({ name: "avatarSrc", values: [T("string"), T("undefined")] }),
+            prop({ name: "src", values: [T("string"), T("undefined")] }),
             prop({ name: "hrefTemplate", values: [T("string"), T("undefined")] }),
             prop({ name: "sourceName", values: [T("string")] }),
           ],
@@ -104,18 +105,24 @@ describe("the sandbox's catalogue", () => {
       { name: "tone", attribute: "tone", description: "", control: { kind: "text" } },
       { name: "rows", attribute: "rows", description: "", control: { kind: "number", default: 3 } },
       { name: "total", attribute: "total", description: "", control: { kind: "number" } },
-      { name: "href", attribute: "href", description: "", control: { kind: "text", url: true } },
+      { name: "href", attribute: "href", description: "", control: { kind: "text", url: "link" } },
       {
         name: "avatarSrc",
         attribute: "avatar-src",
         description: "",
-        control: { kind: "text", url: true },
+        control: { kind: "text", url: "resource" },
+      },
+      {
+        name: "src",
+        attribute: "src",
+        description: "",
+        control: { kind: "text", url: "resource" },
       },
       {
         name: "hrefTemplate",
         attribute: "href-template",
         description: "",
-        control: { kind: "text", url: true },
+        control: { kind: "text", url: "link" },
       },
       { name: "sourceName", attribute: "source-name", description: "", control: { kind: "text" } },
     ]);
@@ -358,7 +365,7 @@ describe.skipIf(!described)("the catalogue of the components package's documenta
     });
     expect(button?.props.find((prop) => prop.name === "href")?.control).toEqual({
       kind: "text",
-      url: true,
+      url: "link",
     });
     expect(button?.uncontrolled.map((prop) => prop.name)).toEqual(["accessibleControls"]);
     expect(button?.start.slot).not.toBe("");

@@ -24,7 +24,7 @@ const BUTTON: CatalogueEntry = {
       description: "",
       control: { kind: "choice", options: [1, 2], optional: true },
     },
-    { name: "href", attribute: "href", description: "", control: { kind: "text", url: true } },
+    { name: "href", attribute: "href", description: "", control: { kind: "text", url: "link" } },
     { name: "label", attribute: "label", description: "", control: { kind: "text" } },
     { name: "rows", attribute: "rows", description: "", control: { kind: "number" } },
     {
