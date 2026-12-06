@@ -5,13 +5,7 @@ import "@identgineer/components";
 import { pageBackend } from "../account/page-backend";
 import { pageTracker } from "../account/site-tracker";
 import { readNavigationLabels } from "../content/navigation";
-import {
-  footerRoutes,
-  navigationRoutes,
-  routeOfPath,
-  type LiveRoute,
-  type RoutePath,
-} from "../routes";
+import { navigationRoutes, routeOfPath, type RoutePath } from "../routes";
 import { BrandMark } from "./brand-mark";
 import { colophonText } from "./colophon";
 
@@ -77,12 +71,11 @@ function currentness(path: RoutePath, current: RoutePath | undefined): "page" | 
 }
 
 function PageLinks(
-  routes: readonly LiveRoute[],
   current: RoutePath | undefined,
   labels: Readonly<Record<string, string>>,
   slot?: string,
 ) {
-  return routes.map((route) => (
+  return navigationRoutes().map((route) => (
     <a slot={slot} href={route.path} aria-current={currentness(route.path, current)}>
       {labels[route.path] ?? route.label}
     </a>
@@ -111,7 +104,7 @@ export const SiteShell: FunctionalComponent<SiteShellProps> = (
         <BrandMark />
         <span class="brand-name">Identgineer</span>
       </a>
-      {PageLinks(navigationRoutes(), current, labels.header, "navigation")}
+      {PageLinks(current, labels.header, "navigation")}
       {/* The actions are drawn as their icons, their names out of sight: as words, the two of them
           take a row of links from a navigation that shares the bar with them, in some layouts at
           every width. A tooltip shows each name on hover and keyboard focus. */}
@@ -138,7 +131,7 @@ export const SiteShell: FunctionalComponent<SiteShellProps> = (
         </div>
         <nav class="site-footer-pages" aria-label="Site pages">
           <ul>
-            {PageLinks(footerRoutes(), current, labels.footer).map((link) => (
+            {PageLinks(current, labels.footer).map((link) => (
               <li>{link}</li>
             ))}
           </ul>

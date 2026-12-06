@@ -43,10 +43,9 @@ until it is `live`. Each live route is written to `<path>index.html`, and links 
 ordinary links with full page loads. The pages of the components reference are not in the table:
 they are made at build time, one for each component (see below), and join the prerendered files,
 the sitemap and the checks. No route is `coming` now; the field stays for the next page a task adds.
-A route marked `topBar: false` is left out of the top bar and kept in the footer, the home page's
-links and the 404 page's list: the sandbox (below) is the one, as an eighth link in the bar would
-change the rows the navigation suites hold it to. The account's pages (below) are live routes of the
-table too, left out of the navigation, the footer, the home page's list and the sitemap.
+The navigation, the footer and the 404 page's list are the same eight pages, the sandbox last. The
+account's pages (below) are live routes of the table too, left out of the navigation, the footer, the
+home page's list and the sitemap.
 
 An address the site does not have gets `404.html`, which the server sends with status 404. It has no
 canonical link and asks not to be indexed. The build writes `sitemap.xml`, every live route by its
@@ -153,8 +152,8 @@ the visitor is signed in. Both actions, the appearance button and the account's 
 their icons with their names out of sight: as words, the two take a row of links from a navigation
 that shares the bar with them (in the top bar, magazine and bento layouts, in some looks at every
 width). As icons they are narrower together than the appearance button was alone, so the
-navigation takes no more rows than it did without the account's link
-(`browser/navigation-rows.browser.ts` holds this at recorded points), and the link is as wide
+navigation took no more rows than it did without the account's link (measured from main at the
+time), and the link is as wide
 whichever it says, so nothing moves when the page learns who is signed in. Each shows its name in the
 library's `idg-tooltip` on hover and on keyboard focus (below and to its end, so it stays in the window
 beside the window's edge; Escape hides it), the same text as its accessible name, which the tooltip
@@ -561,6 +560,10 @@ form-action 'none'; frame-ancestors 'self'; require-trusted-types-for 'script'; 
   `crossorigin`) as cross-origin requests from `null`, which need that header; they never carry
   credentials, and the header allows no credentials. `Cross-Origin-Resource-Policy: same-origin`
   stays on them, as it does not apply to such requests. No page and no other file has the header.
+  The value is `*`, not `null`: a frame's opaque origin is always `null`, whatever page it is and
+  whoever framed it, so `null` would admit every sandboxed document on the web just as `*` admits
+  every origin, and be no stricter. Nor need it be: these are the site's public static files, the
+  same for every visitor, and the header is never sent with credentials or on a page.
 
 A deployment (Feature 14) must send these per-file headers as written.
 
@@ -952,16 +955,19 @@ layout draws one; and the top bar is read at every 20px from 1000 to 2560px. The
 bar from 72rem, as a row where they fit and wrapped onto more rows, balanced and centred, where they
 do not, and behind the menu button below; a link any box cuts fails.
 The bar gives the links the room beside them before it wraps them (`browser/navigation-fit.browser.ts`):
-at the looks and widths at which the seven links fit the bar by 2px they are one row, and where they
+at the looks and widths at which the eight links fit the bar by 2px they are one row, and where they
 miss it by 2px they wrap without scrolling or leaving a link alone, in the wider font and the
 narrower one: on either side of every width from 1152 to 1920px at which a UX mode goes from two
-rows to one (in DejaVu Sans calm, playful, guided, spacious and focus; in Inter spacious and focus;
-every other mode is one row from 1152px), measured with both actions in the bar, so a change to them
+rows to one (in DejaVu Sans every mode but power; in Inter every mode but compact and power, which
+are one row from 1152px), measured with both actions in the bar, so a change to them
 of more than 2px either way fails one. And at every 16px from 1152 to 1920 in every UX mode the
-navigation neither scrolls nor leaves a link alone on a row. The navigation takes no more rows than it
-did on main before the account's link joined the bar's actions (`browser/navigation-rows.browser.ts`,
-against the rows measured from a build of main in four designs, every UX mode and both fonts, held in
-`browser/navigation-rows.ts`). The components suite holds the rest
+navigation neither scrolls nor leaves a link alone on a row. The navigation takes no more rows than
+recorded (`browser/navigation-rows.browser.ts`, against the rows of the eight links measured from a
+build of this site in four designs, every UX mode and both fonts at every 16px from 640 to 1920px,
+held in `browser/navigation-rows.ts`). An eighth link, the sandbox's, wraps the bar's links where
+seven fit: in the top bar it is two rows of four up to 1473px in Inter and 1547px in DejaVu Sans in
+the focus mode; in magazine, from 640 to about 784px in the modes with the largest type, and in
+bento in the focus mode from 1152 to about 1216px, it takes a third row, which is recorded too. The components suite holds the rest
 (`layout-top-bar-wrap`, `layout-top-bar-gaps`, `layout-top-bar-clicks`): with 3, 7 and 20 links in
 every UX mode, direction and engine, no link is cut or under anything, the rows are centred, the bar
 stays pinned and every link takes a click, and the gaps are at their least before a second row begins.

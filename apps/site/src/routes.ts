@@ -34,13 +34,6 @@ interface RouteFields {
   readonly title: string;
   /** The meta description, which search results and link previews show. */
   readonly description: string;
-  /**
-   * Left out of the top bar's links, and listed in the footer and the home page's links only. How
-   * the bar lays out its links, where it wraps them and how many rows they take, is held to
-   * measurements of the seven it has (`browser/navigation-fit.browser.ts`,
-   * `browser/navigation-rows.ts`).
-   */
-  readonly topBar?: false;
 }
 
 interface LivePage extends RouteFields {
@@ -274,7 +267,6 @@ export const ROUTES: readonly Route[] = [
       "Try every component live in an isolated frame: set each property, watch its events and share what you made by its address.",
     status: "live",
     component: "site-sandbox-page",
-    topBar: false,
   },
 ];
 
@@ -352,18 +344,13 @@ export function isAccountPath(path: string | undefined): boolean {
 }
 
 /**
- * The live pages of the site's footer and of the list on the 404 page: every top-level one, in
- * table order, but the account's, which the shell's actions lead to.
+ * The live pages of the site's navigation and footer: every top-level one, in table order, but the
+ * account's, which the shell's actions lead to.
  */
-export function footerRoutes(): readonly LiveRoute[] {
+export function navigationRoutes(): readonly LiveRoute[] {
   return ROUTES.filter(isLive).filter(
     (route) => route.parent === undefined && !isAccountRoute(route),
   );
-}
-
-/** The live pages of the top bar's navigation: the footer's, but those kept out of the bar. */
-export function navigationRoutes(): readonly LiveRoute[] {
-  return footerRoutes().filter((route) => route.topBar !== false);
 }
 
 /**

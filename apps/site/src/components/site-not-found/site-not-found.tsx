@@ -1,5 +1,5 @@
 import { Component, Prop, h } from "@stencil/core";
-import { footerRoutes } from "../../routes";
+import { navigationRoutes } from "../../routes";
 import { SiteShell } from "../../shell/site-shell";
 
 /**
@@ -31,7 +31,7 @@ export class SiteNotFound {
           </idg-cluster>
           <h2>Pages on this site</h2>
           <ul class="page-list">
-            {footerRoutes().map((route) => (
+            {navigationRoutes().map((route) => (
               <li>
                 <a href={route.path}>{route.label}</a>
                 <span class="page-list-description">{route.description}</span>

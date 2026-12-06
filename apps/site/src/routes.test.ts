@@ -4,7 +4,6 @@ import {
   NOT_FOUND_PAGE,
   ROUTES,
   SANDBOX_FRAME_PAGE,
-  footerRoutes,
   accountRoutes,
   componentPath,
   isAccountPath,
@@ -121,15 +120,6 @@ describe("the navigation", () => {
       "/components/",
       "/variations/",
       "/docs/",
-    ]);
-  });
-
-  it("lists the sandbox in the footer, after the bar's links, and not in the bar", () => {
-    expect(footerRoutes().map((route) => route.path)).toEqual([
-      ...navigationRoutes().map((route) => route.path),
-      "/sandbox/",
-    ]);
-    expect(ROUTES.filter((route) => route.topBar === false).map((route) => route.path)).toEqual([
       "/sandbox/",
     ]);
   });

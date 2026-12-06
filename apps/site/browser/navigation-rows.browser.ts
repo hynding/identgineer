@@ -1,23 +1,21 @@
 import { expect, test } from "./fixtures";
 import { settled } from "./misfits";
-import { MAIN_ROWS } from "./navigation-rows";
+import { RECORDED_ROWS } from "./navigation-rows";
 import { hydrated, inDejaVu } from "./pages";
 
-// The bar's actions take no room the navigation had: in every layout whose navigation is a row of
-// links, in four designs and every UX mode, the links take no more rows than they did before the
-// account's link joined the actions, at the widths where they just fit and across the range.
+// Nothing takes room the navigation had: in every layout whose navigation is a row of links, in four
+// designs and every UX mode, the links take no more rows than recorded (`navigation-rows.ts`), at the
+// widths where they just fit and across the range.
 
 const DESIGNS = ["default", "brutalist", "pixel", "editorial"] as const;
 
 for (const design of DESIGNS) {
-  test(`${design}: the navigation takes no more rows than before the account's link joined the bar`, async ({
-    page,
-  }) => {
+  test(`${design}: the navigation takes no more rows than recorded`, async ({ page }) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/identity/");
     await hydrated(page, "site-content-page");
-    const recorded = MAIN_ROWS[(await inDejaVu(page)) ? "dejavu" : "inter"];
+    const recorded = RECORDED_ROWS[(await inDejaVu(page)) ? "dejavu" : "inter"];
     await page.evaluate((value) => {
       if (value !== "default") document.documentElement.setAttribute("data-design", value);
     }, design);
