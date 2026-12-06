@@ -121,6 +121,7 @@ describe("what the page makes of the frame's messages", () => {
       { type: "size", height: 120.5 },
       { type: "size", height: 120.5 },
     ],
+    [{ type: "follows-height", height: 1 }, { type: "follows-height" }],
     [
       { type: "event", tag: "idg-button", name: "idgPick", detail: '{"value": "<b>x</b>"}' },
       { type: "event", tag: "idg-button", name: "idgPick", detail: '{"value": "<b>x</b>"}' },

@@ -2,6 +2,7 @@ import { Build, Component, Prop, State, h } from "@stencil/core";
 import { REGISTRY, applyVariations, type VariationState } from "@identgineer/variations";
 import { entryOf, readCatalogue, type Catalogue } from "../../sandbox/catalogue";
 import { detailText } from "../../sandbox/detail-text";
+import { FrameHeight } from "../../sandbox/frame-height";
 import { drawPreview, type Preview } from "../../sandbox/frame-preview";
 import { readPageMessage, sandboxMessage, type FrameMessage } from "../../sandbox/protocol";
 
@@ -48,9 +49,11 @@ export class SiteSandboxFrame {
   private root: HTMLElement | undefined;
   private preview: Preview | undefined;
   private resizes: ResizeObserver | undefined;
-  private lastHeight = -1;
+  private readonly height = new FrameHeight();
   /** How many states have been drawn, so only the last is reported once its element is ready. */
   private drawing = 0;
+  /** Whether the last state drawn is ready, so its height is its own and not the one before it. */
+  private measuring = false;
   /** The site's origin, the origin of the frame's address, which its parent's messages come from. */
   private siteOrigin = "";
 
@@ -93,11 +96,12 @@ export class SiteSandboxFrame {
   }
 
   private reportHeight() {
-    if (this.root === undefined || this.status !== "drawn") return;
-    const height = Math.ceil(this.root.getBoundingClientRect().height);
-    if (height === this.lastHeight) return;
-    this.lastHeight = height;
-    this.post({ type: "size", height });
+    if (this.root === undefined || !this.measuring) return;
+    const report = this.height.read({
+      content: Math.ceil(this.root.getBoundingClientRect().height),
+      viewport: document.documentElement.clientHeight,
+    });
+    if (report !== undefined) this.post(report);
   }
 
   /** A link or a form in the preview would take the frame off its page: none is followed. */
@@ -124,6 +128,7 @@ export class SiteSandboxFrame {
     const entry = entryOf(catalogue, message.preview.tag);
     if (entry === undefined) return;
     applyVariations({ ...DEFAULT_VARIATION, ...message.variation }, { root: document });
+    this.measuring = false;
     this.preview = drawPreview(this.root, entry, message.preview, this.preview, (name, detail) => {
       this.post({ type: "event", tag: entry.tag, name, detail: detailText(detail) });
     });
@@ -140,7 +145,8 @@ export class SiteSandboxFrame {
       if (drawing !== this.drawing) return;
       this.status = "drawn";
       this.post({ type: "rendered", tag: entry.tag });
-      this.lastHeight = -1;
+      this.height.drawn(entry.tag);
+      this.measuring = true;
       this.reportHeight();
     });
   };

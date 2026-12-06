@@ -414,7 +414,7 @@ says so.
 - **They talk by messages only**, a typed and versioned protocol (`src/sandbox/protocol.ts`,
   `idg-sandbox`, version 1). The page sends `render`: the page's variation (the four axes and the
   scheme) and the preview as a tag, property values and the slot's text. The frame answers `ready`,
-  `rendered`, `size`, `event` (the detail written out as bounded text, `src/sandbox/detail-text.ts`)
+  `rendered`, `size`, `follows-height`, `event` (the detail written out as bounded text, `src/sandbox/detail-text.ts`)
   and `refused`. Each side reads the other's messages as untrusted: the page hears only its frame's
   window from the origin `null`, the frame only its parent from the site's origin, and each message
   is checked whole against the catalogue (the component, each property's control, the bounds), or
@@ -422,8 +422,15 @@ says so.
 - **No flash of another look.** The frame is hidden until it says it has drawn what the page sent,
   in the page's variation; until then, and if it never does, a note says the preview is loading or
   could not draw the settings. It follows a change of the page's variation at once.
-- **Its height is its content's**, reported by the frame when it changes and bounded by the page
-  (128 to 1600px), so nothing loops: the frame's content does not depend on its height. The browser
+- **Its height is its content's**, reported by the frame once the element is ready and when it
+  changes, and bounded by the page (128 to 1600px): one step for each state. Content can follow the
+  frame's own height instead (a cover as tall as the screen, `min-height="screen"`), so each height
+  the page gave it would make it taller again. The frame tells that apart (`src/sandbox/frame-height.ts`):
+  content that changes when only the page has changed the frame's height follows it, and the frame
+  says so once (`follows-height`). The page then holds the frame on a stage of 600px, or three
+  quarters of the window's height if that is less, and the frame scrolls inside it; for later states
+  of that element the frame stays on the stage while its content is taller than the frame. Such a
+  preview takes two steps, to its content's height and then to the stage, and no more. The browser
   does not lay out a frame of another origin while it is out of view, so a change made then is
   reported when the frame comes into view.
 - **The state is in the address's fragment**: `#v=1&component=idg-button&prop.variant=danger&slot=Save`

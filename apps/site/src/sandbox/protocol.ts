@@ -12,8 +12,8 @@ import { checkState, type SandboxState } from "./state.ts";
  * The page sends one kind, `render`: the variation to draw in and the state of the preview, a
  * description of an element (its tag, the values of its properties, its slot's text) and never
  * markup. The frame sends `ready` once it listens, `rendered` once it has drawn a state, `size`
- * when its content's height changes, `event` for each event of the element and `refused` for a
- * `render` it would not draw.
+ * when its content's height changes, `follows-height` when its content grows with the frame's own
+ * height, `event` for each event of the element and `refused` for a `render` it would not draw.
  */
 export const SANDBOX_PROTOCOL = "idg-sandbox";
 export const SANDBOX_PROTOCOL_VERSION = 1;
@@ -34,6 +34,7 @@ export type FrameMessage =
   | { readonly type: "ready" }
   | { readonly type: "rendered"; readonly tag: string }
   | { readonly type: "size"; readonly height: number }
+  | { readonly type: "follows-height" }
   | { readonly type: "event"; readonly tag: string; readonly name: string; readonly detail: string }
   | { readonly type: "refused"; readonly reason: RefusalReason };
 
@@ -96,6 +97,8 @@ export function readFrameMessage(data: unknown, current: CatalogueEntry): FrameM
         ? { type: "size", height }
         : undefined;
     }
+    case "follows-height":
+      return { type: "follows-height" };
     case "event": {
       const { tag, name, detail } = message;
       const event = current.events.find((candidate) => candidate.name === name);

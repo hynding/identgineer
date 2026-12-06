@@ -18,13 +18,16 @@ import { SiteShell } from "../../shell/site-shell";
 
 /** The component the sandbox opens with when the address names none. */
 const FIRST_COMPONENT = "idg-button";
-/** The preview's height before the frame reports one, and its bounds, in CSS pixels. */
 /**
  * The preview's height before the frame reports one, and its bounds, in CSS pixels. It starts at
  * its least, which a button's preview fits in every look, so the first component's preview does not
- * move what is under it when it is drawn.
+ * move what is under it when it is drawn. Content that grows with the frame's height (a cover as
+ * tall as the screen) is held on a stage instead, at most `stage` tall and within the window, and
+ * scrolls inside it.
  */
-const FRAME_HEIGHT = { initial: 128, least: 128, most: 1600 } as const;
+const FRAME_HEIGHT = { initial: 128, least: 128, most: 1600, stage: 600 } as const;
+/** The part of the window's height a held stage takes at most, so the controls stay in reach. */
+const STAGE_SHARE = 0.75;
 /** The events the log keeps, the newest last. */
 const LOG_SIZE = 50;
 
@@ -101,10 +104,14 @@ export class SiteSandboxPage {
   private stopVariations: (() => void) | undefined;
   private nextEventId = 0;
 
+  /** The component an address that names none opens: the first component, or the catalogue's first. */
+  private firstEntry() {
+    return this.parsed && (entryOf(this.parsed, FIRST_COMPONENT) ?? this.parsed.components[0]);
+  }
+
   componentWillLoad() {
     this.parsed = readCatalogue(this.catalogue);
-    const first =
-      this.parsed && (entryOf(this.parsed, FIRST_COMPONENT) ?? this.parsed.components[0]);
+    const first = this.firstEntry();
     if (this.parsed === undefined || first === undefined) return;
     if (!Build.isBrowser) {
       this.state = startState(first);
@@ -183,6 +190,12 @@ export class SiteSandboxPage {
           Math.max(FRAME_HEIGHT.least, Math.ceil(message.height)),
         );
         break;
+      case "follows-height":
+        this.frameHeight = Math.max(
+          FRAME_HEIGHT.least,
+          Math.min(FRAME_HEIGHT.stage, Math.floor(window.innerHeight * STAGE_SHARE)),
+        );
+        break;
       case "event":
         this.log = [
           ...this.log.slice(1 - LOG_SIZE),
@@ -195,7 +208,7 @@ export class SiteSandboxPage {
   };
 
   private readonly addressChanged = () => {
-    const first = this.parsed && entryOf(this.parsed, FIRST_COMPONENT);
+    const first = this.firstEntry();
     if (this.parsed === undefined || first === undefined) return;
     const decoded = decodeState(window.location.hash, this.parsed, first);
     this.open(decoded.state, decoded.dropped);

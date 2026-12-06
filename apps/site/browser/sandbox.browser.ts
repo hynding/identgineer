@@ -48,6 +48,33 @@ function drawn(frame: Frame): Promise<string> {
 
 const AXES = ["theme", "design", "layout", "ux", "scheme"] as const;
 
+/** Records each new height the page gives its frame, in `window.frameHeights`. */
+async function recordFrameHeights(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const heights: number[] = [];
+    Object.assign(window, { frameHeights: heights });
+    new MutationObserver((records) => {
+      for (const record of records) {
+        const target = record.target as Element;
+        const height = target.getAttribute("height");
+        // Hydration writes the prerendered height again, which is no step.
+        if (target.matches(".sandbox-frame") && height !== record.oldValue) {
+          heights.push(Number(height));
+        }
+      }
+    }).observe(document, {
+      attributes: true,
+      attributeFilter: ["height"],
+      attributeOldValue: true,
+      subtree: true,
+    });
+  });
+}
+
+function frameHeights(page: Page): Promise<number[]> {
+  return page.evaluate(() => (window as unknown as { frameHeights: number[] }).frameHeights);
+}
+
 /** What the frame draws once it has stopped changing: two reads, a moment apart, that agree. */
 async function settledDrawing(frame: Frame): Promise<string> {
   let last = await drawn(frame);
@@ -330,7 +357,10 @@ test.describe("the sandbox", () => {
     await expect(page.locator(".sandbox-log")).toHaveText("No events yet.");
   });
 
-  test("sizes the frame to its content, within bounds, and settles", async ({ page }) => {
+  test("sizes the frame to its content, within bounds, in one step, and settles", async ({
+    page,
+  }) => {
+    await recordFrameHeights(page);
     const frame = await openSandbox(page, "/sandbox/#component=idg-card");
     // The browser does not lay out a frame of another origin while it is out of view, so the frame
     // reports its height once it is in view.
@@ -350,6 +380,36 @@ test.describe("the sandbox", () => {
     expect(Number(settled)).toBeGreaterThan(128);
     const box = await page.locator(".sandbox-frame").boundingBox();
     expect(box?.height).toBe(Number(settled));
+    expect(await frameHeights(page)).toEqual([Number(settled)]);
+  });
+
+  test("holds a preview that grows with the frame's height on a stage it scrolls in, settled after a change", async ({
+    page,
+  }) => {
+    await recordFrameHeights(page);
+    const frame = await openSandbox(
+      page,
+      "/sandbox/#v=1&component=idg-cover&prop.minHeight=screen",
+    );
+    await page.locator(".sandbox-frame").scrollIntoViewIfNeeded();
+    const stage = await page.evaluate(() =>
+      Math.max(128, Math.min(600, Math.floor(window.innerHeight * 0.75))),
+    );
+    // One step to the content's height, which grows with it, then the stage, and nothing more.
+    await expect.poll(async () => (await frameHeights(page)).at(-1)).toBe(stage);
+    await page.waitForTimeout(500);
+    const steps = await frameHeights(page);
+    expect(steps).toEqual([steps[0], stage]);
+    expect(steps[0]).toBeGreaterThan(128);
+    await page.getByRole("textbox", { name: "Default slot", exact: true }).fill("More");
+    await expect.poll(() => drawn(frame)).toContain("More");
+    await page.waitForTimeout(500);
+    expect(await frameHeights(page)).toEqual(steps);
+    expect(
+      await frame.evaluate(
+        () => document.documentElement.scrollHeight > document.documentElement.clientHeight,
+      ),
+    ).toBe(true);
   });
 
   test("keeps a link or a form in the preview from taking the frame off its page", async ({
