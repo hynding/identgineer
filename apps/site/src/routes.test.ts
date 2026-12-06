@@ -3,6 +3,8 @@ import {
   COMPONENTS_PATH,
   NOT_FOUND_PAGE,
   ROUTES,
+  SANDBOX_FRAME_PAGE,
+  footerRoutes,
   accountRoutes,
   componentPath,
   isAccountPath,
@@ -46,9 +48,10 @@ describe("the route table", () => {
     expect(route.description.length).toBeLessThanOrEqual(160);
   });
 
-  it("lists the pages later tasks add as coming, so nothing links to them yet", () => {
+  it("has no page coming now that the sandbox is live", () => {
     const coming = ROUTES.filter((route) => route.status === "coming").map((route) => route.path);
-    expect(coming).toEqual(["/sandbox/"]);
+    expect(coming).toEqual([]);
+    expect(live.find((route) => route.path === "/sandbox/")?.component).toBe("site-sandbox-page");
   });
 
   it("has the reading pages live, each drawn from the content page of its own slug", () => {
@@ -118,6 +121,16 @@ describe("the navigation", () => {
       "/components/",
       "/variations/",
       "/docs/",
+    ]);
+  });
+
+  it("lists the sandbox in the footer, after the bar's links, and not in the bar", () => {
+    expect(footerRoutes().map((route) => route.path)).toEqual([
+      ...navigationRoutes().map((route) => route.path),
+      "/sandbox/",
+    ]);
+    expect(ROUTES.filter((route) => route.topBar === false).map((route) => route.path)).toEqual([
+      "/sandbox/",
     ]);
   });
 
@@ -292,6 +305,7 @@ describe("the pages of the library's components", () => {
       ...live.map((route) => pageFile(route.path)),
       "components/idg-button/index.html",
       "components/idg-input/index.html",
+      "sandbox/frame/index.html",
       "404.html",
     ]);
     const page = prerenderedPages(generated).find((candidate) => candidate.file.includes("input"));
@@ -322,9 +336,26 @@ describe("the prerendered files", () => {
     expect(pageFile(path)).toBe(file);
   });
 
-  it("are every live route and the not found page, each with its own file", () => {
+  it("are every live route, the sandbox's preview frame and the not found page, each with its own file", () => {
     const files = prerenderedPages().map((page) => page.file);
-    expect(files).toEqual([...live.map((route) => pageFile(route.path)), "404.html"]);
+    expect(files).toEqual([
+      ...live.map((route) => pageFile(route.path)),
+      "sandbox/frame/index.html",
+      "404.html",
+    ]);
+  });
+
+  it("include the sandbox's preview frame, at an address no link, navigation or sitemap names", () => {
+    expect(prerenderedPages().find((page) => page.component === "site-sandbox-frame")).toEqual({
+      path: "/sandbox/frame/",
+      file: "sandbox/frame/index.html",
+      component: "site-sandbox-frame",
+      title: SANDBOX_FRAME_PAGE.title,
+      description: SANDBOX_FRAME_PAGE.description,
+    });
+    expect(livePaths().has(SANDBOX_FRAME_PAGE.path)).toBe(false);
+    expect(routeOfPath(SANDBOX_FRAME_PAGE.path)).toBeUndefined();
+    expect(pageFile(SANDBOX_FRAME_PAGE.path)).toBe(SANDBOX_FRAME_PAGE.file);
   });
 
   it("include the not found page, which has no address of its own", () => {

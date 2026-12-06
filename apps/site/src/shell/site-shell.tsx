@@ -5,7 +5,13 @@ import "@identgineer/components";
 import { pageBackend } from "../account/page-backend";
 import { pageTracker } from "../account/site-tracker";
 import { readNavigationLabels } from "../content/navigation";
-import { navigationRoutes, routeOfPath, type RoutePath } from "../routes";
+import {
+  footerRoutes,
+  navigationRoutes,
+  routeOfPath,
+  type LiveRoute,
+  type RoutePath,
+} from "../routes";
 import { BrandMark } from "./brand-mark";
 import { colophonText } from "./colophon";
 
@@ -71,11 +77,12 @@ function currentness(path: RoutePath, current: RoutePath | undefined): "page" | 
 }
 
 function PageLinks(
+  routes: readonly LiveRoute[],
   current: RoutePath | undefined,
   labels: Readonly<Record<string, string>>,
   slot?: string,
 ) {
-  return navigationRoutes().map((route) => (
+  return routes.map((route) => (
     <a slot={slot} href={route.path} aria-current={currentness(route.path, current)}>
       {labels[route.path] ?? route.label}
     </a>
@@ -104,7 +111,7 @@ export const SiteShell: FunctionalComponent<SiteShellProps> = (
         <BrandMark />
         <span class="brand-name">Identgineer</span>
       </a>
-      {PageLinks(current, labels.header, "navigation")}
+      {PageLinks(navigationRoutes(), current, labels.header, "navigation")}
       {/* The actions are drawn as their icons, their names out of sight: as words, the two of them
           take a row of links from a navigation that shares the bar with them, in some layouts at
           every width. A tooltip shows each name on hover and keyboard focus. */}
@@ -131,7 +138,7 @@ export const SiteShell: FunctionalComponent<SiteShellProps> = (
         </div>
         <nav class="site-footer-pages" aria-label="Site pages">
           <ul>
-            {PageLinks(current, labels.footer).map((link) => (
+            {PageLinks(footerRoutes(), current, labels.footer).map((link) => (
               <li>{link}</li>
             ))}
           </ul>
@@ -145,8 +152,8 @@ export const SiteShell: FunctionalComponent<SiteShellProps> = (
           </p>
         ) : null}
         <p class="script-note">
-          The appearance panel needs JavaScript. So do the account's pages; every other page reads
-          and works without it.
+          The appearance panel needs JavaScript. So do the account's pages and the sandbox's live
+          preview; every other page reads and works without it.
         </p>
         <p class="colophon">{colophonText(backend)}</p>
       </div>

@@ -77,3 +77,47 @@ export function renderDocument({
     "</html>",
   ].join("\n");
 }
+
+export interface FrameDocumentInput {
+  readonly title: string;
+  readonly description: string;
+  /** The frame component's attributes: the catalogue, as JSON. */
+  readonly attributes: Readonly<Record<string, string>>;
+  readonly assets: Omit<DocumentAssets, "bootstrap">;
+}
+
+/**
+ * The document of the sandbox's preview frame. It runs in an opaque origin, so everything it loads
+ * from the site is a cross-origin request: the stylesheets say `crossorigin`, which makes them CORS
+ * requests the site's response allows (a plain link would be refused by its
+ * `Cross-Origin-Resource-Policy`), and module scripts are CORS requests already. It has no head
+ * script: the frame cannot read the visitor's stored choice, and is given the variation by the page.
+ */
+export function renderFrameDocument({
+  title,
+  description,
+  attributes,
+  assets,
+}: FrameDocumentInput): string {
+  const head = [
+    '<meta charset="utf-8">',
+    '<meta name="viewport" content="width=device-width, initial-scale=1">',
+    `<title>${escape(title)}</title>`,
+    meta("name", "description", description),
+    meta("name", "robots", "noindex"),
+    `<link rel="icon" href="${escape(assets.icon)}" type="image/svg+xml">`,
+    ...assets.stylesheets.map(
+      (href) => `<link rel="stylesheet" href="${escape(href)}" crossorigin="anonymous">`,
+    ),
+    `<script type="module" src="${escape(assets.moduleScript)}"></script>`,
+  ];
+  return [
+    "<!doctype html>",
+    '<html lang="en">',
+    `<head>${head.join("")}</head>`,
+    `<body><site-sandbox-frame${Object.entries(attributes)
+      .map(([name, value]) => ` ${name}="${escape(value)}"`)
+      .join("")}></site-sandbox-frame></body>`,
+    "</html>",
+  ].join("\n");
+}
