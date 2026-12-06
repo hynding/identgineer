@@ -11,11 +11,22 @@ export const REFERENCE_LIMITS = {
   paragraphs: 6,
 } as const;
 
+/**
+ * One member of a property's type, as Stencil lists it: a literal (`type: "string"` with its
+ * `value`), a primitive (`string`, `number`, `boolean`, `undefined`), or the name of any other type.
+ */
+export interface TypeMemberDoc {
+  readonly type: string;
+  readonly value?: string;
+}
+
 export interface PropertyDoc {
   readonly name: string;
   /** The attribute that sets it; none for a property that can only be set from a script. */
   readonly attribute?: string;
   readonly type: string;
+  /** The members of its type, where the file lists them; the sandbox chooses a control by them. */
+  readonly values?: readonly TypeMemberDoc[];
   readonly default?: string;
   readonly description: string;
 }
@@ -88,13 +99,24 @@ function named(entry: Source, key: string, where: string): string {
   return name;
 }
 
+function member(entry: Source, where: string): TypeMemberDoc {
+  const type = named(entry, "type", where);
+  return typeof entry.value === "string"
+    ? { type, value: clipAtWord(withoutForbiddenText(entry.value), REFERENCE_LIMITS.text).head }
+    : { type };
+}
+
 function property(entry: Source, where: string): PropertyDoc {
   const attribute = plain(entry.attr, REFERENCE_LIMITS.name);
   const fallback = plain(entry.default, REFERENCE_LIMITS.text);
+  const values = list(entry.values, `${where}.values`).map((source, index) =>
+    member(source, `${where}.values[${String(index)}]`),
+  );
   return {
     name: named(entry, "name", where),
     ...(attribute === "" ? {} : { attribute }),
     type: plain(entry.type, REFERENCE_LIMITS.text),
+    ...(values.length === 0 ? {} : { values }),
     ...(fallback === "" ? {} : { default: fallback }),
     description: plain(entry.docs, REFERENCE_LIMITS.text),
   };
