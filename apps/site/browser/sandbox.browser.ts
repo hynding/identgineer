@@ -807,6 +807,27 @@ plain.describe("framing anything else", () => {
       expect(frameAddresses()).toEqual([`${origin}/identity/`, "chrome-error://chromewebdata/"]);
     },
   );
+  test("says so when the frame never answers, and still links each component's reference page", async ({
+    page,
+  }) => {
+    // A frame whose script never runs, as in an engine that will not run it in a sandboxed frame.
+    await page.route("**/sandbox/frame/", (route) =>
+      route.fulfill({ contentType: "text/html", body: "<!doctype html><title>Silent</title>" }),
+    );
+    await page.goto("/sandbox/");
+    await hydrated(page, "site-sandbox-page");
+    const note = page.locator(".sandbox-stage-note");
+    await expect(note).toHaveText("Loading the preview…");
+    await expect(note).toHaveText(
+      "The preview has not started: it needs a browser that runs scripts in a sandboxed frame. Each component's reference page shows it with an example.",
+      { timeout: 15_000 },
+    );
+    await expect(page.locator(".sandbox-stage")).not.toHaveClass(/is-shown/);
+    await expect(page.getByRole("link", { name: "idg-button", exact: true })).toHaveAttribute(
+      "href",
+      "/components/idg-button/",
+    );
+  });
 });
 
 test.describe("the sandbox's frame alone", () => {

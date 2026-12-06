@@ -403,7 +403,10 @@ missing from the catalogue, or a property of one has neither a control nor a rea
 The page draws the catalogue, each name a link to the component's reference page, and a workbench:
 a picker, the preview, the controls, a one-line field for the default slot's text and a log of the
 events the component fires (the last 50, the newest last). Named slots are left empty, and the page
-says so.
+says so. The controls show what the visitor set, not what the element made of it: an element that
+changes itself (a dialog closed from inside the preview takes its `open` off) is not read back, as
+the frame's messages carry nothing from the element but its events, which the log shows. Setting the
+control again (off, then on) draws the dialog open again.
 
 - **The preview runs in a frame of its own.** `/sandbox/frame/` is a page of the site loaded in an
   `<iframe sandbox="allow-scripts">`, without `allow-same-origin`, so the frame's document has an
@@ -420,8 +423,18 @@ says so.
   is checked whole against the catalogue (the component, each property's control, the bounds), or
   ignored.
 - **No flash of another look.** The frame is hidden until it says it has drawn what the page sent,
-  in the page's variation; until then, and if it never does, a note says the preview is loading or
-  could not draw the settings. It follows a change of the page's variation at once.
+  in the page's variation; until then a note says the preview is loading, or that it could not draw
+  the settings. A frame that says nothing at all for eight seconds after the page has hydrated (its
+  script never ran) leaves a note that the preview has not started, needs a browser that runs
+  scripts in a sandboxed frame, and that each component's reference page shows it; a message from
+  the frame later puts it right. It follows a change of the page's variation at once.
+- **Browsers.** The suite runs in Chromium only. Firefox and Safari are not run: what the sandbox
+  relies on there (a sandboxed frame with an opaque origin, `postMessage` with its `origin`, CORS
+  from `null`, `Cross-Origin-Resource-Policy`, and the frame's policy) they have had for years, but
+  that is not checked by a test. The fit sweep's engines without `calc-size()` and container style
+  queries stand for their CSS, as everywhere on the site (below). Trusted Types is a second guard
+  only: an engine without it ignores that part of the policy, and the frame parses no HTML string in
+  any browser.
 - **Its height is its content's**, reported by the frame once the element is ready and when it
   changes, and bounded by the page (128 to 1600px): one step for each state. Content can follow the
   frame's own height instead (a cover as tall as the screen, `min-height="screen"`), so each height
@@ -437,7 +450,13 @@ says so.
   (`src/sandbox/state.ts`). It is read as untrusted text: an unknown component opens the first one,
   and a property the component has not, a value its control refuses or a text over its bound is left
   out, and the page says how many settings it left out. `component=` alone opens that component as
-  its example starts. A link shares a state.
+  its example starts. A link shares a state. The fragment is read in the browser, so the page is
+  prerendered with the first component's workbench, and a link that names another component
+  replaces it as the page hydrates, which moves what is under it once (a layout shift of 0.011 to
+  0.038 at 320px and 0.002 to 0.026 at 1440px, measured with `idg-card`, `idg-accordion`,
+  `idg-input` and `idg-table` in the address; a link to another state of the first component moves
+  nothing, and Lighthouse measures the page without a fragment). Each component's controls take a
+  height of their own, so holding the tallest one's place would leave every other a gap.
 - **Addresses.** A property that is a link (`href`) takes `http:`, `https:` and relative addresses.
   Other schemes (`javascript:`, `data:`, `blob:`…), control-character tricks and `//host` are
   refused, in the controls, in the fragment and in the frame; text typed into a field is drawn only

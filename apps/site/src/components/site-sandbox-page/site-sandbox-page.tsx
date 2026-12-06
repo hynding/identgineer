@@ -29,6 +29,11 @@ const FIRST_COMPONENT = "idg-button";
 const FRAME_HEIGHT = { initial: 128, least: 128, most: 1600, stage: 600 } as const;
 /** The part of the window's height a held stage takes at most, so the controls stay in reach. */
 const STAGE_SHARE = 0.75;
+/**
+ * How long the page waits, once hydrated, to hear from its frame before it says the preview has not
+ * started (a frame whose script never runs); a message from the frame later puts it right.
+ */
+const FRAME_ANSWER_MS = 8_000;
 /** The events the log keeps, the newest last. */
 const LOG_SIZE = 50;
 
@@ -101,6 +106,8 @@ export class SiteSandboxPage {
   @State() drafts: Readonly<Record<string, string>> = {};
   @State() frameShown = false;
   @State() refused = false;
+  /** Whether the frame has said nothing since the page was hydrated, for longer than it should. */
+  @State() frameSilent = false;
   @State() frameHeight: number = FRAME_HEIGHT.initial;
   @State() log: readonly LoggedEvent[] = [];
 
@@ -109,6 +116,8 @@ export class SiteSandboxPage {
   private heading: HTMLElement | undefined;
   private stopVariations: (() => void) | undefined;
   private nextEventId = 0;
+  private heard = false;
+  private silenceTimer: ReturnType<typeof setTimeout> | undefined;
 
   /** The component an address that names none opens: the first component, or the catalogue's first. */
   private firstEntry() {
@@ -140,9 +149,13 @@ export class SiteSandboxPage {
   componentDidLoad() {
     // The frame may have loaded first and said it was ready before this page listened.
     this.send();
+    this.silenceTimer = setTimeout(() => {
+      if (!this.heard) this.frameSilent = true;
+    }, FRAME_ANSWER_MS);
   }
 
   disconnectedCallback() {
+    clearTimeout(this.silenceTimer);
     window.removeEventListener("message", this.received);
     window.removeEventListener("hashchange", this.addressChanged);
     this.stopVariations?.();
@@ -179,6 +192,10 @@ export class SiteSandboxPage {
       return;
     }
     const message = readFrameMessage(event.data, entry);
+    if (message !== undefined) {
+      this.heard = true;
+      this.frameSilent = false;
+    }
     switch (message?.type) {
       case "ready":
         this.send();
@@ -460,7 +477,11 @@ export class SiteSandboxPage {
             }}
           />
           <p class="sandbox-stage-note" aria-hidden={this.frameShown ? "true" : undefined}>
-            {this.refused ? "The preview could not draw these settings." : "Loading the preview…"}
+            {this.refused
+              ? "The preview could not draw these settings."
+              : this.frameSilent
+                ? "The preview has not started: it needs a browser that runs scripts in a sandboxed frame. Each component's reference page shows it with an example."
+                : "Loading the preview…"}
           </p>
         </div>
         <div class="sandbox-panels">
