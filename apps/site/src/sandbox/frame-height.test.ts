@@ -25,6 +25,7 @@ describe("the frame's bounds", () => {
     expect(FRAME_FLOOR).toBe(128);
     expect(frameBounds(900)).toEqual({ floor: 128, cap: 720 });
     expect(frameBounds(723)).toEqual({ floor: 128, cap: 578 });
+    expect(frameBounds(722)).toEqual({ floor: 128, cap: 577 });
     expect(frameBounds(500)).toEqual({ floor: 128, cap: 400 });
   });
 

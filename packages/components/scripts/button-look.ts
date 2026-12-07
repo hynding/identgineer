@@ -200,7 +200,10 @@ function lightSelector(selector: Selector, file: string, choice: LookChoice): st
   return mapped;
 }
 
-/** A text's whitespace outside quoted strings made one space a run; a string's is kept as it is. */
+/**
+ * A text's whitespace outside quoted strings made one space a run, but at its end, where it is
+ * dropped; a string's is kept as it is.
+ */
 function collapsedWhitespace(text: string): string {
   let out = "";
   let quote = "";
@@ -222,7 +225,7 @@ function collapsedWhitespace(text: string): string {
     else if (char === quote) quote = "";
     out += char;
   }
-  return space ? `${out} ` : out;
+  return out;
 }
 
 /**

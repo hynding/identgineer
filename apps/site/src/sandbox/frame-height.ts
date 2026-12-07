@@ -103,7 +103,7 @@ function withinBounds(height: number, bounds: FrameBounds): number {
 
 /** The height the page shows: the content's within the bounds, the least before any. */
 export function shownHeight(sizing: FrameSizing, bounds: FrameBounds): number {
-  return withinBounds(sizing.content ?? bounds.floor, bounds);
+  return sizing.content === undefined ? bounds.floor : withinBounds(sizing.content, bounds);
 }
 
 /** The height the frame is given: the one shown, or the most while measuring, shown cut to it. */
