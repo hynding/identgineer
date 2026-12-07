@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { SANDBOX_LIMITS, type Catalogue, type CatalogueEntry } from "./catalogue.ts";
-import { checkState, decodeState, encodeState, startState, type SandboxState } from "./state.ts";
+import {
+  checkState,
+  decodeState,
+  encodeState,
+  onlyTextChanged,
+  startState,
+  type SandboxState,
+} from "./state.ts";
 
 const BUTTON: CatalogueEntry = {
   tag: "idg-button",
@@ -192,5 +199,29 @@ describe("a state as untrusted data", () => {
     ],
   ])("is refused when %s", (_, input) => {
     expect(checkState(input, CATALOGUE)).toBeUndefined();
+  });
+});
+
+describe("what changed from one state to the next", () => {
+  const cover: SandboxState = { tag: "idg-cover", props: { minHeight: "screen" }, slot: "One" };
+
+  it("is the slot's text alone when the component and every property are the same", () => {
+    expect(onlyTextChanged(cover, { ...cover, slot: "One more" })).toBe(true);
+    expect(onlyTextChanged(cover, { ...cover, props: { minHeight: "screen" }, slot: "" })).toBe(
+      true,
+    );
+  });
+
+  it("is more when nothing came before, nothing changed, or the component, a property or the properties set differ", () => {
+    expect(onlyTextChanged(undefined, cover)).toBe(false);
+    expect(onlyTextChanged(cover, cover)).toBe(false);
+    expect(onlyTextChanged(cover, { ...cover, tag: "idg-card", slot: "Two" })).toBe(false);
+    expect(onlyTextChanged(cover, { ...cover, props: { minHeight: "2xl" }, slot: "Two" })).toBe(
+      false,
+    );
+    expect(onlyTextChanged(cover, { ...cover, props: {}, slot: "Two" })).toBe(false);
+    expect(
+      onlyTextChanged(cover, { ...cover, props: { minHeight: "screen", gap: "s" }, slot: "Two" }),
+    ).toBe(false);
   });
 });

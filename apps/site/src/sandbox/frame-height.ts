@@ -18,36 +18,44 @@ export type HeightReport =
  * Turns the frame's readings into what it reports. The frame reads when its preview's box changes
  * and when its own does, so the last reading always has the height the frame was given last.
  *
- * Content is reported at the first reading and whenever it changes. It follows the frame's height when the
- * frame's height changed and the content changed by exactly as much, so it stays the same amount
- * taller than the frame (its padding): a content that wraps differently at another width changes by
- * some other amount. That is said once; the page then holds the frame on a stage of its own and the
- * frame scrolls. The content stays held while it keeps that same excess over the frame, whatever the
- * frame's height (the stage follows the window), and in a new state drawn with it (a cover's text
- * typed in), so typing does not start the climb again at each key. Any other content, in a state
- * drawn anew or changed by itself, is reported, and the frame hugs it again.
+ * Content is reported at the first reading and whenever it changes. It follows the frame's height
+ * when the frame's height changed (to the height reported) and the content is still taller than the
+ * frame: content that takes the height it is given is then as tall as the frame, and a scrollbar
+ * that went with the frame's growth only makes it wider, so shorter. That is said once; the page
+ * then holds the frame on a stage of its own and the frame scrolls. While held, a change of the
+ * frame's height (the stage, the window) is the content following it and is not reported, nor is a
+ * change of the slot's text alone (a cover's text typed in, which may be taller than the stage), so
+ * neither starts the climb again. Any other change, by itself or in a state drawn anew (another
+ * component, another property), is reported, and the frame hugs the content again.
  */
 export class FrameHeight {
   private last: HeightReading | undefined;
-  /** How much taller than the frame content that follows its height is, while it is held. */
-  private excess: number | undefined;
+  private held = false;
+  private textOnly = false;
+
+  /** Says the frame drew a new state, and whether only the slot's text changed. */
+  drew(textOnly: boolean): void {
+    this.textOnly = textOnly;
+  }
 
   read(reading: HeightReading): HeightReport | undefined {
     const last = this.last;
+    const textOnly = this.textOnly;
     this.last = reading;
-    const excess = reading.content - reading.viewport;
-    if (this.excess !== undefined) return excess === this.excess ? undefined : this.size(reading);
+    this.textOnly = false;
     if (last === undefined) return this.size(reading);
     if (reading.content === last.content) return undefined;
-    if (excess === last.content - last.viewport) {
-      this.excess = excess;
+    const resized = reading.viewport !== last.viewport;
+    if (this.held) return resized || textOnly ? undefined : this.size(reading);
+    if (resized && reading.content > reading.viewport) {
+      this.held = true;
       return { type: "follows-height" };
     }
     return this.size(reading);
   }
 
   private size(reading: HeightReading): HeightReport {
-    this.excess = undefined;
+    this.held = false;
     return { type: "size", height: reading.content };
   }
 }

@@ -3,18 +3,31 @@ import { FrameHeight, type HeightReading } from "./frame-height.ts";
 
 // Every sequence below was recorded in Chromium with classic scrollbars shown (a scrollbar narrows
 // the frame's content while it is taller than the frame), on the built sandbox in a 1280 by 720
-// window: the readings the frame took, in order, as its preview's box and its own changed. Readings
-// taken while a newly chosen element was still rendering, which the frame does not measure, are
-// left out.
+// window unless it says otherwise: the readings the frame took, in order, as its preview's box and
+// its own changed, and where a new state was drawn. Readings taken while a newly chosen element was
+// still rendering, which the frame does not measure, are left out. The last test joins recorded
+// sequences.
 
 /** A reading: the content's height and the frame's. */
 function reading(content: number, viewport: number): HeightReading {
   return { content, viewport };
 }
 
-/** Gives each reading in turn to a frame's height, and what was reported for each. */
-function reports(readings: readonly HeightReading[], height = new FrameHeight()) {
-  return readings.map((each) => height.read(each));
+/** A new state drawn: with only the slot's text changed, or anything else. */
+const TEXT_DRAWN = { drawn: "text" } as const;
+const STATE_DRAWN = { drawn: "state" } as const;
+
+type Step = HeightReading | typeof TEXT_DRAWN | typeof STATE_DRAWN;
+
+/** Gives each step in turn to a frame's height, and what was reported for each reading. */
+function reports(steps: readonly Step[], height = new FrameHeight()) {
+  return steps.flatMap((step) => {
+    if ("drawn" in step) {
+      height.drew(step.drawn === "text");
+      return [];
+    }
+    return [height.read(step)];
+  });
 }
 
 const size = (height: number) => ({ type: "size", height });
@@ -190,5 +203,45 @@ describe("what the frame says of its height", () => {
       undefined,
       undefined,
     ]);
+  });
+  it("holds a cover whose text is taller than the stage, through its text typed in and the window's height, and lets it go for a fixed height, in a 360 by 500 window", () => {
+    expect(
+      reports([
+        reading(648, 128),
+        reading(696, 648),
+        reading(696, 648),
+        reading(648, 375),
+        reading(648, 375),
+        // " More" typed at the end of its text: one state drawn for each key, measured once drawn.
+        TEXT_DRAWN,
+        reading(668, 375),
+        // The window is 720px tall, then 500px again.
+        reading(668, 540),
+        reading(668, 375),
+        // Its least height set to `2xl`.
+        STATE_DRAWN,
+        reading(944, 375),
+        reading(944, 944),
+        reading(944, 944),
+      ]),
+    ).toEqual([
+      size(648),
+      FOLLOWS,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      size(944),
+      undefined,
+      undefined,
+    ]);
+  });
+
+  it("lets a held cover go when it changes by itself after its text was typed in without a change of its height", () => {
+    expect(
+      reports([...COVER_HELD, TEXT_DRAWN, reading(594, 540), reading(214, 540), reading(214, 214)]),
+    ).toEqual([...COVER_HELD_REPORTS, undefined, size(214), undefined]);
   });
 });

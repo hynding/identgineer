@@ -149,4 +149,24 @@ test.describe("the sandbox's frame with scrollbars shown", { tag: SANDBOX_SCROLL
     expect(heights).toEqual([form, heights[1], await stageHeight(page)]);
     expect(heights[1]).toBeGreaterThan(form);
   });
+  test("holds a cover whose text is taller than the stage, in a phone's window, in two steps, and keeps it held as its text is typed in", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 500 });
+    const text = "A cover's text that runs on and on, line after line. ".repeat(18);
+    const frame = await openInView(page, `${COVER}&slot=${encodeURIComponent(text)}`);
+    await held(page);
+    // Its text alone is taller than the stage, so it scrolls there.
+    expect(await contentHeight(frame)).toBeGreaterThan(await stageHeight(page));
+    const heights = await frameHeights(page);
+    expect(heights).toEqual([heights[0], await stageHeight(page)]);
+    const slot = page.getByRole("textbox", { name: "Default slot", exact: true });
+    await slot.press("End");
+    await page.keyboard.type(" More");
+    await expect.poll(() => drawn(frame)).toContain("More");
+    await page.locator(".sandbox-frame").scrollIntoViewIfNeeded();
+    await held(page);
+    expect(await frameHeights(page)).toEqual(heights);
+    expect(await frameHolds(page)).toBe(1);
+  });
 });

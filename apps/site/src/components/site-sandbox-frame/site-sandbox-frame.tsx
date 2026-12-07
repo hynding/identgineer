@@ -5,6 +5,7 @@ import { detailText } from "../../sandbox/detail-text";
 import { FrameHeight } from "../../sandbox/frame-height";
 import { drawPreview, type Preview } from "../../sandbox/frame-preview";
 import { readPageMessage, sandboxMessage, type FrameMessage } from "../../sandbox/protocol";
+import { onlyTextChanged } from "../../sandbox/state";
 import { showVariation } from "../../sandbox/variation-root";
 
 /** What the frame shows: a note until it has drawn a state the page sent, then the preview. */
@@ -138,6 +139,7 @@ export class SiteSandboxFrame {
     if (entry === undefined) return;
     showVariation(document.documentElement, { ...DEFAULT_VARIATION, ...message.variation });
     this.measuring = false;
+    const textOnly = onlyTextChanged(this.preview?.state, message.preview);
     this.preview = drawPreview(this.root, entry, message.preview, this.preview, (name, detail) => {
       this.post({ type: "event", tag: entry.tag, name, detail: detailText(detail) });
     });
@@ -154,6 +156,7 @@ export class SiteSandboxFrame {
       if (drawing !== this.drawing) return;
       this.status = "drawn";
       this.post({ type: "rendered", tag: entry.tag });
+      this.height.drew(textOnly);
       this.measuring = true;
       this.reportHeight();
     });
