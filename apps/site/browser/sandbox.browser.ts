@@ -200,6 +200,75 @@ test.describe("the sandbox", () => {
     await expect(slot).toHaveValue("<b>Delete</b> & more");
   });
 
+  test("keeps every edit made before the page has drawn the one before it, an address opened between them included", async ({
+    page,
+  }) => {
+    const frame = await openSandbox(page);
+    const slot = page.getByRole("textbox", { name: "Default slot", exact: true });
+    const href = control(page, "textbox", "href");
+    const inputs = [await href.elementHandle(), await slot.elementHandle()];
+    // Edits fired back to back in one task, before the page renders again: each must start from the
+    // last, not from the state the controls were last drawn with.
+    await page.evaluate(([hrefInput, slotInput]) => {
+      const type = (input: Element | null | undefined, value: string) =>
+        (input?.getRootNode() as ShadowRoot).host.dispatchEvent(
+          new CustomEvent("idgInput", { detail: { value } }),
+        );
+      type(hrefInput, "/identity/");
+      type(slotInput, "First");
+    }, inputs);
+    const first = '<idg-button variant="primary" size="md" href="/identity/">First</idg-button>';
+    await expect.poll(() => drawn(frame)).toBe(first);
+    expect(new URL(page.url()).hash).toBe(
+      "#v=1&component=idg-button&prop.href=%2Fidentity%2F&slot=First",
+    );
+    await expect(href).toHaveValue("/identity/");
+    await expect(slot).toHaveValue("First");
+    // An address opened, and an edit in the same task as its opening, before the page renders it:
+    // the edit is made to the state opened.
+    await page.evaluate((slotInput) => {
+      window.addEventListener(
+        "hashchange",
+        () => {
+          (slotInput?.getRootNode() as ShadowRoot).host.dispatchEvent(
+            new CustomEvent("idgInput", { detail: { value: "Last" } }),
+          );
+        },
+        { once: true },
+      );
+      window.location.hash = "v=1&component=idg-button&prop.variant=danger&slot=Other";
+    }, inputs[1]);
+    const last = '<idg-button variant="danger" size="md">Last</idg-button>';
+    await expect.poll(() => drawn(frame)).toBe(last);
+    expect(new URL(page.url()).hash).toBe(
+      "#v=1&component=idg-button&prop.variant=danger&slot=Last",
+    );
+    await expect(href).toHaveValue("");
+    await expect(slot).toHaveValue("Last");
+    // Another component chosen, and the last one's control edited in the same task: the edit is to
+    // a component no longer open, and is dropped.
+    const picker = await page
+      .getByRole("combobox", { name: "Component", exact: true })
+      .elementHandle();
+    await page.evaluate(
+      ([pickerSelect, hrefInput]) => {
+        const host = (element: Element | null | undefined) =>
+          (element?.getRootNode() as ShadowRoot).host;
+        host(pickerSelect).dispatchEvent(
+          new CustomEvent("idgChange", { detail: { value: "idg-link" } }),
+        );
+        host(hrefInput).dispatchEvent(
+          new CustomEvent("idgInput", { detail: { value: "/elsewhere/" } }),
+        );
+      },
+      [picker, inputs[0]],
+    );
+    await expect.poll(() => drawn(frame)).toContain("<idg-link");
+    expect(await drawn(frame)).not.toContain("/elsewhere/");
+    expect(new URL(page.url()).hash).not.toContain("elsewhere");
+    await expect(page.locator(".sandbox-stage-note")).not.toContainText("could not draw");
+  });
+
   test("unsets a property: draws the element anew without its attribute, and leaves it out of the address", async ({
     page,
   }) => {

@@ -1056,7 +1056,8 @@ keeps to the token and the page looks the same before and after hydration
 The sandbox's suite (`browser/sandbox.browser.ts`) draws every component of the catalogue in the
 frame, as its example starts and with every controlled property set to a value its control takes,
 with nothing logged in error; sets each kind of property through its control, unsets one, and
-reopens the address to the same state; shows each sample picture painted in each picture property
+reopens the address to the same state; keeps every edit fired before the page has drawn the one
+before it, an address opened between them, and drops an edit to a component no longer open; shows each sample picture painted in each picture property
 and a brand's logo drawn from data; logs events with their detail as text; sizes the frame to its
 content in one step and checks it settles, and holds a cover as tall as the screen on its stage
 after two steps, through a change. A second project shows scrollbars, as most desktops do, which

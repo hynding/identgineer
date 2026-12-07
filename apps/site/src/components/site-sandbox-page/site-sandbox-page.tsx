@@ -278,7 +278,8 @@ export class SiteSandboxPage {
   };
 
   private setProp(prop: ControlledProp, value: PropValue | undefined, draft?: string) {
-    if (this.state === undefined) return;
+    // A control of a component no longer open, edited before the page drew the one opened since.
+    if (this.state === undefined || this.entry()?.props.includes(prop) !== true) return;
     const props: Record<string, PropValue> = Object.create(null) as Record<string, PropValue>;
     for (const [name, current] of Object.entries(this.state.props)) {
       if (name !== prop.name) props[name] = current;
@@ -289,6 +290,15 @@ export class SiteSandboxPage {
     );
     this.drafts = draft === undefined ? drafts : { ...drafts, [prop.name]: draft };
     this.change({ ...this.state, props });
+  }
+
+  /**
+   * The slot's text typed, set on the state as it is now: an edit can come before the page has
+   * drawn the one before it, so the state the controls were last drawn with may be an older one.
+   */
+  private setSlot(text: string) {
+    if (this.state === undefined) return;
+    this.change({ ...this.state, slot: text.slice(0, SANDBOX_LIMITS.slot) });
   }
 
   /**
@@ -395,7 +405,7 @@ export class SiteSandboxPage {
           value={state.slot}
           maxlength={SANDBOX_LIMITS.slot}
           onIdgInput={(event: CustomEvent<{ readonly value: string }>) => {
-            this.change({ ...state, slot: event.detail.value.slice(0, SANDBOX_LIMITS.slot) });
+            this.setSlot(event.detail.value);
           }}
         />
       </idg-field>,
