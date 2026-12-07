@@ -102,7 +102,9 @@ function selectorList(sheet: Stripped, start: number, end: number): Selector[] {
   });
 }
 
-/** The rules of a stylesheet without its comments, until the end or the brace that closes a group. */
+/**
+ * The rules of a stylesheet without its comments, until the end or the brace that closes a group.
+ */
 function parse(sheet: Stripped, file: string, start = 0): { nodes: Node[]; end: number } {
   const css = sheet.text;
   const nodes: Node[] = [];
@@ -272,7 +274,9 @@ function namedChoices(
   return named;
 }
 
-/** Refuses a choice that names a size or a variant the stylesheets have not, such as a misspelt one. */
+/**
+ * Refuses a choice that names a size or a variant the stylesheets have not, such as a misspelt one.
+ */
 function checkChoice(nodes: readonly Node[], choice: LookChoice): void {
   const named = namedChoices(nodes);
   for (const [kind, kept] of [

@@ -65,7 +65,9 @@ export const ROWS_SWEEP_TAG = "@rows-sweep";
 /** The tag of the sandbox's sweep of every look at a phone's width and with enlarged text: a part of its own with the next. */
 export const SANDBOX_FIT_TAG = "@sandbox-fit";
 
-/** The tag of the sandbox frame's heights, with scrollbars hidden and shown, in the sandbox's part too. */
+/**
+ * The tag of the sandbox frame's heights, scrollbars hidden and shown, in the sandbox's part too.
+ */
 export const SANDBOX_HEIGHT_TAG = "@sandbox-height";
 
 /**

@@ -26,7 +26,7 @@ const COVER = "v=1&component=idg-cover&prop.minHeight=screen";
 /** The prerendered frame's height, the least. */
 const FLOOR = 128;
 
-/** Opens the sandbox in a window of a size with the frame in view, where the browser lays it out. */
+/** Opens the sandbox in a window of a size, the frame in view, where the browser lays it out. */
 async function openInView(
   page: Page,
   address: string,

@@ -15,7 +15,7 @@ import {
 /** The bounds of a 1280 by 900 window: four fifths of 900. */
 const BOUNDS = { floor: 128, cap: 720 } as const;
 
-/** A report from the frame: the height its preview needs, the frame's height, and the draw it is of. */
+/** A report from the frame: the height its preview needs, the frame's height, the draw it is of. */
 function report(height: number, viewport: number, draw: number) {
   return { height, viewport, draw };
 }

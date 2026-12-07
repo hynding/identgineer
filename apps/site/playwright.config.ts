@@ -9,7 +9,7 @@ const executablePath =
   process.env.IDG_CHROMIUM_PATH ?? (existsSync(LOCAL_CHROMIUM) ? LOCAL_CHROMIUM : undefined);
 
 const launchOptions = executablePath === undefined ? {} : { executablePath };
-/** The frame's heights, which a scrollbar changes: run with scrollbars hidden and with them shown. */
+/** The frame's heights, which a scrollbar changes: run with scrollbars hidden and shown. */
 const HEIGHT_FILE = "**/sandbox-height.browser.ts";
 
 export default defineConfig({

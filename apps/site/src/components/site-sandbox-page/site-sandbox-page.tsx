@@ -115,7 +115,7 @@ export class SiteSandboxPage {
   @State() refused = false;
   /** Whether the frame has said nothing since the page was hydrated, for longer than it should. */
   @State() frameSilent = false;
-  /** The frame's height: see `frame-height.ts`. It starts at the least, which the page is prerendered with. */
+  /** The frame's height (`frame-height.ts`), from the least, which the page is prerendered with. */
   @State() sizing: FrameSizing = FIRST_SIZING;
   @State() bounds: FrameBounds = { floor: FRAME_FLOOR, cap: FRAME_FLOOR };
   @State() log: readonly LoggedEvent[] = [];
@@ -128,7 +128,9 @@ export class SiteSandboxPage {
   private heard = false;
   private silenceTimer: ReturnType<typeof setTimeout> | undefined;
 
-  /** The component an address that names none opens: the first component, or the catalogue's first. */
+  /**
+   * The component an address that names none opens: the first component, or the catalogue's first.
+   */
   private firstEntry() {
     return this.parsed && (entryOf(this.parsed, FIRST_COMPONENT) ?? this.parsed.components[0]);
   }

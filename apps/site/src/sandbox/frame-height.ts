@@ -83,7 +83,9 @@ export function resized(sizing: FrameSizing, before: FrameBounds, after: FrameBo
   return before.cap === after.cap ? sizing : { ...sizing, measuring: true };
 }
 
-/** A report from the frame, taken if it is of the last state and, while measuring, made at the most. */
+/**
+ * A report from the frame, taken if it is of the last state and, while measuring, made at the most.
+ */
 export function reported(
   sizing: FrameSizing,
   report: HeightReport,
