@@ -450,7 +450,9 @@ control again (off, then on) draws the dialog open again.
   is a change of the slot's text alone (a cover's text typed in, one key at a time, which may be
   taller than the stage), so neither starts the climb again; any other change, by itself or in a new
   state (another component, or the cover's least height set to a fixed size), is reported and the
-  frame hugs the content again. A new component is drawn in the frame at the height it had, with no
+  frame hugs the content again. A change that leaves the content's height as it is says nothing,
+  so a held cover whose text is taller than the stage stays held when its least height is set to a
+  fixed one shorter than the text, and scrolls on the stage. A new component is drawn in the frame at the height it had, with no
   drop to the least height first, so such a preview takes two steps, to its content's height and
   then to the stage, and no more; content that wraps as the window narrows or widens takes one step
   each way, or two narrowing where a scrollbar shows while the frame is shorter than it, and is never

@@ -168,5 +168,14 @@ test.describe("the sandbox's frame with scrollbars shown", { tag: SANDBOX_SCROLL
     await held(page);
     expect(await frameHeights(page)).toEqual(heights);
     expect(await frameHolds(page)).toBe(1);
+    // Changed by itself afterwards, to a short text and a least height that no longer follows the
+    // frame's: let go.
+    await frame.evaluate(() => {
+      const cover = document.querySelector(".sandbox-frame-root > *");
+      cover?.setAttribute("min-height", "xs");
+      if (cover !== null) cover.textContent = "Short";
+    });
+    await expect(page.locator(".sandbox-frame")).not.toHaveClass(/is-held/);
+    await hugs(page, frame);
   });
 });
