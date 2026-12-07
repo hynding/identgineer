@@ -11,6 +11,7 @@ import {
   contentHeight,
   drawn,
   givenHeights,
+  measured,
   openSandbox,
   recordStageHeights,
   scrollsInside,
@@ -69,6 +70,44 @@ test.describe("the sandbox's frame height", { tag: SANDBOX_HEIGHT_TAG }, () => {
     expect(height).toBeGreaterThan(FLOOR);
     expect(await stageHeights(page)).toEqual([FLOOR, height]);
     expect(await scrollsInside(frame)).toBe(false);
+  });
+
+  test("marks the stage as measuring exactly while the frame is measured at the most", async ({
+    page,
+  }) => {
+    // Each state of the frame's height and the stage's mark the page renders, in order.
+    await page.addInitScript(() => {
+      if (window.parent !== window) return;
+      const states: string[] = [];
+      Object.assign(window, { measureStates: states });
+      const record = () => {
+        const stage = document.querySelector(".sandbox-stage");
+        const height = stage?.querySelector(".sandbox-frame")?.getAttribute("height") ?? "";
+        const mark = stage?.classList.contains("is-measuring") === true ? " measuring" : "";
+        if (height !== "" && states.at(-1) !== `${height}${mark}`) states.push(`${height}${mark}`);
+      };
+      new MutationObserver(record).observe(document, {
+        attributes: true,
+        attributeFilter: ["height", "class"],
+        childList: true,
+        subtree: true,
+      });
+    });
+    const frame = await openInView(page, "v=1&component=idg-checkbox");
+    await measured(page);
+    const states = () =>
+      page.evaluate(() => (window as unknown as { measureStates: string[] }).measureStates);
+    const cap = String(await capHeight(page));
+    expect(await states()).toEqual([String(FLOOR), `${cap} measuring`, String(FLOOR)]);
+    await goTo(page, frame, COVER, "idg-cover");
+    await measured(page);
+    expect(await states()).toEqual([
+      String(FLOOR),
+      `${cap} measuring`,
+      String(FLOOR),
+      `${cap} measuring`,
+      cap,
+    ]);
   });
 
   test("follows a card's text typed in key by key without measuring it from the most again", async ({

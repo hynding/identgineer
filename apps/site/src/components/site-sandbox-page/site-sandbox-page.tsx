@@ -506,7 +506,11 @@ export class SiteSandboxPage {
           </p>
         </div>
         <div
-          class={{ "sandbox-stage": true, "is-shown": this.frameShown }}
+          class={{
+            "sandbox-stage": true,
+            "is-shown": this.frameShown,
+            "is-measuring": this.sizing.measuring,
+          }}
           // While the frame is measured at its most, the stage keeps the height it showed.
           style={
             this.sizing.measuring

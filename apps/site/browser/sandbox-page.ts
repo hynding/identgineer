@@ -137,9 +137,27 @@ export function scrollsInside(frame: Frame): Promise<boolean> {
   );
 }
 
+/** Whether the page is measuring its frame at the most, which it marks on the stage. */
+function measuring(page: Page): Promise<boolean> {
+  return page.evaluate(
+    () => document.querySelector(".sandbox-stage")?.classList.contains("is-measuring") === true,
+  );
+}
+
 /**
- * Waits until the frame is shown at the height its preview needs within the bounds and the frame
- * has reported nothing for a whole second, and returns that height.
+ * Brings the frame into view and waits until the page has measured it. The browser may put off
+ * laying out a frame of another origin while it is out of view, and the measure ends only at a
+ * report the frame makes once laid out at the most: until then the frame is at the most, whatever
+ * height it ends at.
+ */
+export async function measured(page: Page): Promise<void> {
+  await page.locator(".sandbox-stage").scrollIntoViewIfNeeded();
+  await expect(page.locator(".sandbox-stage")).not.toHaveClass(/is-measuring/);
+}
+
+/**
+ * Waits until the page has measured the frame, the frame is shown at the height its preview needs
+ * within the bounds, and the frame has reported nothing for a whole second; returns that height.
  */
 export async function settled(page: Page, frame: Frame): Promise<number> {
   const expected = async () =>
@@ -150,7 +168,9 @@ export async function settled(page: Page, frame: Frame): Promise<number> {
         const reports = await sizeReports(page);
         await page.waitForTimeout(1_000);
         return (
-          (await sizeReports(page)) === reports && (await shownHeight(page)) === (await expected())
+          (await sizeReports(page)) === reports &&
+          !(await measuring(page)) &&
+          (await shownHeight(page)) === (await expected())
         );
       },
       { intervals: [0], timeout: 10_000 },

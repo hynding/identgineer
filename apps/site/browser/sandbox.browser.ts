@@ -9,7 +9,7 @@ import { SANDBOX_PROTOCOL, SANDBOX_PROTOCOL_VERSION } from "../src/sandbox/proto
 import { expectNoAxeViolations } from "./accessibility";
 import { expect, test } from "./fixtures";
 import { LAYOUTS, hydrated, sidewaysScroll } from "./pages";
-import { FRAME_PATH, drawn, openSandbox, previewFrame } from "./sandbox-page";
+import { FRAME_PATH, drawn, measured, openSandbox, previewFrame } from "./sandbox-page";
 
 // The sandbox's page and its preview frame: the frame runs in an opaque origin under its own
 // policy, the two talk only by messages that each reads as untrusted, and the state lives in the
@@ -674,9 +674,22 @@ test.describe("the sandbox's isolation", () => {
   test("ignores hostile messages to the page, and shows markup in an event's detail as text", async ({
     page,
   }) => {
+    // In the frame: keep the draw of the page's last render, which a height report must name.
+    await page.addInitScript(() => {
+      if (window.parent === window) return;
+      window.addEventListener("message", (event) => {
+        const data = event.data as { type?: unknown; draw?: unknown };
+        if (data.type === "render") Object.assign(window, { lastDraw: data.draw });
+      });
+    });
     const frame = await openSandbox(page, "/sandbox/#component=idg-checkbox");
+    // Measured, so the frame has its height and a report naming its draw is refused for its height
+    // alone.
+    await measured(page);
     const envelope = { protocol: SANDBOX_PROTOCOL, version: SANDBOX_PROTOCOL_VERSION };
     const height = await page.locator(".sandbox-frame").getAttribute("height");
+    const draw = await frame.evaluate(() => (window as unknown as { lastDraw: number }).lastDraw);
+    const sized = { ...envelope, type: "size", viewport: Number(height), draw };
     // From the page itself, not the frame: ignored, however well formed.
     await page.evaluate(
       (message) => {
@@ -706,8 +719,8 @@ test.describe("the sandbox's isolation", () => {
           name: "idgChange",
           detail: "x".repeat(100_000),
         },
-        { ...envelope, type: "size", height: 1e9 },
-        { ...envelope, type: "size", height: "100" },
+        { ...sized, height: 1e9 },
+        { ...sized, height: "100" },
         {
           ...envelope,
           version: 0,

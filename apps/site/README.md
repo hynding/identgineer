@@ -442,22 +442,27 @@ control again (off, then on) draws the dialog open again.
   included; a preview taller than that scrolls inside the frame. The frame reports the height its
   preview needs once the element is ready and whenever it or the frame's own height changes: the
   preview's box and, below it, the sideways scrollbar of a preview wider than the frame (a word
-  longer than a line). The height shown is a function of the last report and the bounds alone,
-  with no state inferred from how reports follow each other, so content that grows or shrinks by
-  itself (a text area that grows as lines are typed, a transition, text added in steps) moves the
-  frame by as much and can hold it nowhere; there is no feedback to run away, since a preview that
-  takes the frame's height (a cover as tall as the screen, `idg-layout`) only reaches the most and
-  stops there. So that such a preview has one height however it was reached, the page measures
-  every new state (another component, a property, the variation, but not the slot's text alone)
-  and every change of the most from one known height: it gives the frame the most, keeps the
-  stage at the height it showed and cuts the frame to it, and takes the first report of that
-  render made at the most. A preview that takes the frame's height is then the most in one visible
-  step, from any height before, and the same at that state opened directly; text typed into it
-  moves nothing. Limits: a preview that takes a fraction of the frame's height less than all of it
-  (none in the catalogue does) shrinks towards a height its fraction and padding settle at, in
-  steps; the browser does not lay out a frame of another origin while it is out of view, so a
-  measure, and any change made then, is taken when the frame comes into view; and a menu or
-  tooltip opened near the bottom of a short preview has only the frame's height to open in.
+  longer than a line). The height shown is a function of the last report and the bounds alone, with
+  no state inferred from how reports follow each other, so content that grows or shrinks by itself
+  (a text area that grows as lines are typed, a transition, text added in steps) moves the frame by
+  as much and can hold it nowhere; there is no feedback to run away, since a preview that takes the
+  frame's height (a cover as tall as the screen, `idg-layout`) only reaches the most and stops
+  there. So that such a preview has one height however it was reached, the page measures every new
+  state (another component, a property, the variation, but not the slot's text alone) and every
+  change of the most from one known height: it gives the frame the most, keeps the stage at the
+  height it showed and cuts the frame to it, marks the stage as measuring (`is-measuring`), and
+  takes the first report of that render made at the most. A report the frame makes before it has
+  been given the most, as it can when it draws before its own resize, is not taken, so the measure
+  ends at the report its resize brings, which a slow or loaded machine may make some way after the
+  frame said it had drawn; a test that reads the frame's height brings it into view and waits for
+  that mark to go, not for the draw. A preview that takes the frame's height is then the most in one
+  visible step, from any height before, and the same at that state opened directly; text typed into
+  it moves nothing. Limits: a preview that takes a fraction of the frame's height less than all of
+  it (none in the catalogue does) shrinks towards a height its fraction and padding settle at, in
+  steps; the browser may put off laying out a frame of another origin while it is out of view
+  (Chromium does once the page has been laid out), so a measure, or any change made then, is taken
+  when the frame comes into view; and a menu or tooltip opened near the bottom of a short preview
+  has only the frame's height to open in.
 - **The state is in the address's fragment**:
   `#v=1&component=idg-button&prop.variant=danger&slot=Save` (`src/sandbox/state.ts`). It is read as
   untrusted text: an unknown component opens the first one, and a property the component has not, a
@@ -1065,30 +1070,31 @@ logo drawn from data; draws every Try button in the button's look, whose rules t
 the head of the sandbox's stylesheet; logs events with their detail as text. The frame's height has
 a file of its own, run twice, with scrollbars hidden as Playwright has them and shown as most
 desktops do (`browser/sandbox-height.browser.ts`, in the sandbox's part), which watches every height
-the visitor sees, not only the last: a card in one step from the least, its text typed key by key
-never giving the frame the most; no report said twice as the window's width changes; a card one each
-way as the window narrows to 360px and widens (two narrowing where a scrollbar goes); a cover as
-tall as the screen and `idg-layout` at the most in one step, a cover after a card too, unmoved as
-its text is typed; a report of a new state made before the frame had its most height, as a frame in
-a process of its own could send, and a late one of the state before, not taken; each least height of
-a cover the same opened directly and after one as tall as the screen, at 360 by 500 and 1280 by 900;
-a cover measured again as the window's height changes, a step each way; a growing text area with
-forty lines typed 20 to 33ms apart, a card whose padding grows through a transition, and text added
-in twenty steps a frame apart, each followed to its height or the most and back; a word wider than
-the frame drawn whole with its sideways scrollbar; and every component settled at its height within
-the bounds, with no report for a second, at 360 by 640 and 1280 by 900. It checks that the page
-loads the frame once, that a link in the preview leaves the frame on its page, and that Try brings
-the workbench's heading into view below the bar, focused. Against the isolation: the frame has the
-origin `null` and reading the site's storage, cookies or page throws; hostile messages to the frame
-(the wrong shape or version, a tag, attribute or address the catalogue refuses, an oversized text,
-an own `__proto__` property, a message from the frame itself) and to the page (from the page itself,
-undeclared events, the wrong component, heights out of bounds) are ignored, and markup in a valid
-one is drawn as text; a hostile fragment sets nothing it refuses and opens no dialog; the frame's
-and the assets' headers are the ones above, the sandbox page may frame only its own origin and no
-other page may frame the frame. Without JavaScript the page says the preview needs it and links
-every component; and the page with its preview drawn passes axe in each of the eight layouts, light
-and dark. The fixture fails any test on a console error, a policy violation or a request to another
-origin, from the page or the frame.
+the visitor sees, not only the last: a card in one step from the least; the stage marked as
+measuring exactly while the frame is measured; a card's text typed key by key never giving the frame
+the most; no report said twice as the window's width changes; a card one each way as the window
+narrows to 360px and widens (two narrowing where a scrollbar goes); a cover as tall as the screen
+and `idg-layout` at the most in one step, a cover after a card too, unmoved as its text is typed; a
+report of a new state made before the frame had its most height, as a frame in a process of its own
+could send, and a late one of the state before, not taken; each least height of a cover the same
+opened directly and after one as tall as the screen, at 360 by 500 and 1280 by 900; a cover measured
+again as the window's height changes, a step each way; a growing text area with forty lines typed 20
+to 33ms apart, a card whose padding grows through a transition, and text added in twenty steps a
+frame apart, each followed to its height or the most and back; a word wider than the frame drawn
+whole with its sideways scrollbar; and every component settled at its height within the bounds, with
+no report for a second, at 360 by 640 and 1280 by 900. It checks that the page loads the frame once,
+that a link in the preview leaves the frame on its page, and that Try brings the workbench's heading
+into view below the bar, focused. Against the isolation: the frame has the origin `null` and reading
+the site's storage, cookies or page throws; hostile messages to the frame (the wrong shape or
+version, a tag, attribute or address the catalogue refuses, an oversized text, an own `__proto__`
+property, a message from the frame itself) and to the page (from the page itself, undeclared events,
+the wrong component, heights out of bounds) are ignored, and markup in a valid one is drawn as text;
+a hostile fragment sets nothing it refuses and opens no dialog; the frame's and the assets' headers
+are the ones above, the sandbox page may frame only its own origin and no other page may frame the
+frame. Without JavaScript the page says the preview needs it and links every component; and the page
+with its preview drawn passes axe in each of the eight layouts, light and dark. The fixture fails
+any test on a console error, a policy violation or a request to another origin, from the page or the
+frame.
 
 The sandbox's sweep (`browser/sandbox-fit.browser.ts`) opens the sandbox on `idg-input`, the
 component with the most controls and the longest names, at 320px in every design with every layout
