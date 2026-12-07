@@ -57,14 +57,13 @@ export function checkState(input: unknown, catalogue: Catalogue): SandboxState |
 
 /** The version of the address's format, written first, so a later format can read this one. */
 const FORMAT = "1";
+
 /**
  * Whether a state differs from the one before it in the slot's text alone: the same component with
  * the same properties set to the same values.
  */
 export function onlyTextChanged(previous: SandboxState | undefined, next: SandboxState): boolean {
-  if (previous === undefined || previous.tag !== next.tag || previous.slot === next.slot) {
-    return false;
-  }
+  if (previous?.tag !== next.tag || previous.slot === next.slot) return false;
   const names = Object.keys(previous.props);
   return (
     names.length === Object.keys(next.props).length &&
