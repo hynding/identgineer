@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { BUTTON_LOOK_SOURCES, buttonLook } from "./button-look.ts";
+import { BUTTON_LOOK_SOURCES, buttonLook, withoutComments } from "./button-look.ts";
 
 const HEADER =
   "/* idg-button's look for a native <button> or <a> in the light DOM, made from the rules of its\n" +
@@ -211,5 +211,43 @@ describe("idg-button's look for a native element", () => {
       "styles/control.css",
       "components/button/button.css",
     ]);
+  });
+});
+
+describe("a stylesheet's comments", () => {
+  it("are taken out, each from its opening to the first closing after it, a second opening inside one included", () => {
+    expect(withoutComments("a /* one */ b /* two /* still two */ c */", "x.css")).toBe(
+      "a  b  c */",
+    );
+    expect(withoutComments("/**/a/***/b", "x.css")).toBe("ab");
+  });
+
+  it("are left in a quoted string, where they are text, an escaped quote included", () => {
+    expect(
+      withoutComments(
+        "a[title=\"/* not */\"] { content: 'it\\'s /* text */'; } /* gone */",
+        "x.css",
+      ),
+    ).toBe("a[title=\"/* not */\"] { content: 'it\\'s /* text */'; } ");
+  });
+
+  it("stop the build where one is not closed, naming the file and its line", () => {
+    expect(() => withoutComments("a {}\n.b { color: red; }\n/* open", "button.css")).toThrow(
+      "button.css:3: a comment that is never closed",
+    );
+    expect(() => withoutComments('a { content: "open }', "button.css")).toThrow(
+      "button.css:1: a string that is never closed",
+    );
+  });
+
+  it("are taken out in time linear in the text, even of one that opens again and again and never closes", () => {
+    const opened = `/*${"a/*".repeat(200_000)}`;
+    const start = performance.now();
+    expect(() => withoutComments(opened, "x.css")).toThrow(
+      "x.css:1: a comment that is never closed",
+    );
+    const closed = "a/**/".repeat(200_000);
+    expect(withoutComments(closed, "x.css")).toBe("a".repeat(200_000));
+    expect(performance.now() - start).toBeLessThan(1_000);
   });
 });

@@ -141,13 +141,52 @@ function serialised(nodes: readonly Node[], file: string, choice: LookChoice): s
   });
 }
 
+/** The line of a stylesheet a place in it is on, from 1, for an error that says where. */
+function lineAt(css: string, index: number): number {
+  let line = 1;
+  for (let at = css.indexOf("\n"); at !== -1 && at < index; at = css.indexOf("\n", at + 1)) line++;
+  return line;
+}
+
+/**
+ * A stylesheet without its comments, by one pass over it: each comment runs from its opening to the
+ * first closing after it, and a quoted string, where an opening is text, is kept whole. A comment or
+ * a string that is never closed stops the build, with the file and the line it opens on.
+ */
+export function withoutComments(css: string, file: string): string {
+  let kept = "";
+  let index = 0;
+  while (index < css.length) {
+    const char = css.charAt(index);
+    if (char === '"' || char === "'") {
+      let end = index + 1;
+      while (end < css.length && css.charAt(end) !== char) end += css.charAt(end) === "\\" ? 2 : 1;
+      if (end >= css.length) {
+        throw new Error(`${file}:${String(lineAt(css, index))}: a string that is never closed`);
+      }
+      kept += css.slice(index, end + 1);
+      index = end + 1;
+    } else if (char === "/" && css.charAt(index + 1) === "*") {
+      const close = css.indexOf("*/", index + 2);
+      if (close === -1) {
+        throw new Error(`${file}:${String(lineAt(css, index))}: a comment that is never closed`);
+      }
+      index = close + 2;
+    } else {
+      kept += char;
+      index++;
+    }
+  }
+  return kept;
+}
+
 /**
  * The look's stylesheet, one rule a line, from the component's stylesheets in the order its shadow
  * root has them, with every size and variant or only those chosen.
  */
 export function buttonLook(sources: readonly LookSource[], choice: LookChoice = {}): string {
   const rules = sources.flatMap(({ file, css }) =>
-    serialised(parse(css.replace(/\/\*[\s\S]*?\*\//g, "")).nodes, file, choice),
+    serialised(parse(withoutComments(css, file)).nodes, file, choice),
   );
   return `${HEADER}${rules.join("\n")}\n`;
 }
