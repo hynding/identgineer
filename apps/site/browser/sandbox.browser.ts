@@ -9,6 +9,15 @@ import { SANDBOX_PROTOCOL, SANDBOX_PROTOCOL_VERSION } from "../src/sandbox/proto
 import { expectNoAxeViolations } from "./accessibility";
 import { expect, test } from "./fixtures";
 import { LAYOUTS, hydrated, sidewaysScroll } from "./pages";
+import {
+  FRAME_PATH,
+  LONG_TEXT,
+  drawn,
+  frameHeights,
+  openSandbox,
+  previewFrame,
+  recordFrameHeights,
+} from "./sandbox-page";
 
 // The sandbox's page and its preview frame: the frame runs in an opaque origin under its own
 // policy, the two talk only by messages that each reads as untrusted, and the state lives in the
@@ -16,64 +25,7 @@ import { LAYOUTS, hydrated, sidewaysScroll } from "./pages";
 // origin, in the page or in the frame.
 
 const CATALOGUE = sandboxCatalogue(readDocsFile(), BUNDLES);
-const FRAME_PATH = "/sandbox/frame/";
-
-/** The preview frame of the page, once it is there. */
-async function previewFrame(page: Page): Promise<Frame> {
-  await expect
-    .poll(() => page.frames().some((frame) => frame.url().endsWith(FRAME_PATH)))
-    .toBe(true);
-  const frame = page.frames().find((candidate) => candidate.url().endsWith(FRAME_PATH));
-  if (frame === undefined) throw new Error("the page has no preview frame");
-  return frame;
-}
-
-/** Opens the sandbox at an address and waits until the frame has drawn what the page sent. */
-async function openSandbox(page: Page, address = "/sandbox/"): Promise<Frame> {
-  await page.goto(address);
-  await hydrated(page, "site-sandbox-page");
-  await expect(page.locator(".sandbox-stage")).toHaveClass(/is-shown/);
-  return previewFrame(page);
-}
-
-/** What the frame draws: the outer HTML of its preview's root, with the hydration class left out. */
-function drawn(frame: Frame): Promise<string> {
-  return frame.evaluate(() =>
-    (document.querySelector(".sandbox-frame-root")?.innerHTML ?? "").replace(
-      / class="hydrated"/g,
-      "",
-    ),
-  );
-}
-
 const AXES = ["theme", "design", "layout", "ux", "scheme"] as const;
-
-/** Records each new height the page gives its frame, in `window.frameHeights`. */
-async function recordFrameHeights(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    const heights: number[] = [];
-    Object.assign(window, { frameHeights: heights });
-    new MutationObserver((records) => {
-      for (const record of records) {
-        const target = record.target as Element;
-        const height = target.getAttribute("height");
-        // Hydration writes the prerendered height again, which is no step.
-        if (target.matches(".sandbox-frame") && height !== record.oldValue) {
-          heights.push(Number(height));
-        }
-      }
-    }).observe(document, {
-      attributes: true,
-      attributeFilter: ["height"],
-      attributeOldValue: true,
-      subtree: true,
-    });
-  });
-}
-
-function frameHeights(page: Page): Promise<number[]> {
-  return page.evaluate(() => (window as unknown as { frameHeights: number[] }).frameHeights);
-}
 
 /** What the frame draws once it has stopped changing: two reads, a moment apart, that agree. */
 async function settledDrawing(frame: Frame): Promise<string> {
@@ -88,12 +40,6 @@ async function settledDrawing(frame: Frame): Promise<string> {
     .toBe(true);
   return last;
 }
-
-/** A default slot's text long enough to wrap to more lines in a narrower frame. */
-const LONG_TEXT =
-  "A card's text that runs on for a while, so that it takes a few lines in a wide frame and more in a narrow one, as a paragraph of a real page would. ".repeat(
-    3,
-  );
 
 /** A value each kind of control takes, for a test that sets every property of a component. */
 function acceptedValue(control: Control): PropValue {

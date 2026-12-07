@@ -8,6 +8,9 @@ const LOCAL_CHROMIUM = "/opt/pw-browsers/chromium";
 const executablePath =
   process.env.IDG_CHROMIUM_PATH ?? (existsSync(LOCAL_CHROMIUM) ? LOCAL_CHROMIUM : undefined);
 
+const launchOptions = executablePath === undefined ? {} : { executablePath };
+const SCROLLBARS_FILE = "**/sandbox-scrollbars.browser.ts";
+
 export default defineConfig({
   testDir: "browser",
   testMatch: "**/*.browser.ts",
@@ -18,7 +21,18 @@ export default defineConfig({
   use: {
     baseURL: `http://127.0.0.1:${String(SITE_PORT)}`,
     trace: "off",
-    launchOptions: executablePath === undefined ? {} : { executablePath },
+    launchOptions,
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    { name: "chromium", use: { ...devices["Desktop Chrome"] }, testIgnore: SCROLLBARS_FILE },
+    // Playwright hides scrollbars, which most desktops show and which narrow what they scroll.
+    {
+      name: "scrollbars",
+      testMatch: SCROLLBARS_FILE,
+      use: {
+        ...devices["Desktop Chrome"],
+        launchOptions: { ...launchOptions, ignoreDefaultArgs: ["--hide-scrollbars"] },
+      },
+    },
+  ],
 });
