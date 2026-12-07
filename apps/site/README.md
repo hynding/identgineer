@@ -469,7 +469,10 @@ control again (off, then on) draws the dialog open again.
   0.038 at 320px and 0.002 to 0.026 at 1440px, measured with `idg-card`, `idg-accordion`,
   `idg-input` and `idg-table` in the address; a link to another state of the first component moves
   nothing, and Lighthouse measures the page without a fragment). Each component's controls take a
-  height of their own, so holding the tallest one's place would leave every other a gap.
+  height of their own, so holding the tallest one's place would leave every other a gap. Every edit
+  from a control names the component it belongs to and goes through one function (`editState`),
+  which drops an edit for a component no longer open and throws rather than make a state the
+  address would refuse, so a control drawn for the last component cannot write into the next.
 - **Addresses.** A property that is a link (`href`) takes `http:`, `https:` and relative addresses.
   Other schemes (`javascript:`, `data:`, `blob:`…), control-character tricks and `//host` are
   refused, in the controls, in the fragment and in the frame; text typed into a field is drawn only
@@ -1057,7 +1060,7 @@ The sandbox's suite (`browser/sandbox.browser.ts`) draws every component of the 
 frame, as its example starts and with every controlled property set to a value its control takes,
 with nothing logged in error; sets each kind of property through its control, unsets one, and
 reopens the address to the same state; keeps every edit fired before the page has drawn the one
-before it, an address opened between them, and drops an edit to a component no longer open; shows each sample picture painted in each picture property
+before it, an address opened between them, and drops an edit to a property or the slot of a component no longer open; shows each sample picture painted in each picture property
 and a brand's logo drawn from data; logs events with their detail as text; sizes the frame to its
 content in one step and checks it settles, and holds a cover as tall as the screen on its stage
 after two steps, through a change. A second project shows scrollbars, as most desktops do, which

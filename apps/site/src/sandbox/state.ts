@@ -55,6 +55,46 @@ export function checkState(input: unknown, catalogue: Catalogue): SandboxState |
   return { tag: entry.tag, props: checked, slot };
 }
 
+/** An edit from one of the page's controls, with the component whose control made it. */
+export type StateEdit =
+  | {
+      readonly tag: string;
+      readonly kind: "prop";
+      readonly name: string;
+      readonly value: PropValue | undefined;
+    }
+  | { readonly tag: string; readonly kind: "slot"; readonly text: string };
+
+/**
+ * The state after an edit from a control, or undefined when the edit is from a control of a
+ * component no longer open (fired before the page drew the one opened since) and is dropped. The
+ * controls take only values the catalogue does, so a state it refuses is a mistake in the page,
+ * and throws rather than reach the address or the frame.
+ */
+export function editState(
+  current: SandboxState | undefined,
+  edit: StateEdit,
+  catalogue: Catalogue,
+): SandboxState | undefined {
+  if (current?.tag !== edit.tag) return undefined;
+  let next: SandboxState;
+  if (edit.kind === "slot") {
+    next = { ...current, slot: edit.text.slice(0, SANDBOX_LIMITS.slot) };
+  } else {
+    const props = emptyProps();
+    for (const [name, value] of Object.entries(current.props)) {
+      if (name !== edit.name) props[name] = value;
+    }
+    if (edit.value !== undefined) props[edit.name] = edit.value;
+    next = { ...current, props };
+  }
+  const checked = checkState(next, catalogue);
+  if (checked === undefined || encodeState(checked) !== encodeState(next)) {
+    throw new Error(`An edit of ${edit.tag} made a state the catalogue refuses`);
+  }
+  return checked;
+}
+
 /** The version of the address's format, written first, so a later format can read this one. */
 const FORMAT = "1";
 

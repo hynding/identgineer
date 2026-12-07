@@ -4,7 +4,7 @@ import { BUNDLES } from "@identgineer/components/bundles";
 import { readDocsFile } from "../src/reference/docs-file";
 import { SAMPLE_PICTURES, type Control, type PropValue } from "../src/sandbox/catalogue";
 import { sandboxCatalogue } from "../src/sandbox/catalogue-build";
-import { encodeState } from "../src/sandbox/state";
+import { encodeState, startState } from "../src/sandbox/state";
 import { SANDBOX_PROTOCOL, SANDBOX_PROTOCOL_VERSION } from "../src/sandbox/protocol";
 import { expectNoAxeViolations } from "./accessibility";
 import { expect, test } from "./fixtures";
@@ -245,28 +245,41 @@ test.describe("the sandbox", () => {
     );
     await expect(href).toHaveValue("");
     await expect(slot).toHaveValue("Last");
-    // Another component chosen, and the last one's control edited in the same task: the edit is to
-    // a component no longer open, and is dropped.
-    const picker = await page
-      .getByRole("combobox", { name: "Component", exact: true })
-      .elementHandle();
-    await page.evaluate(
-      ([pickerSelect, hrefInput]) => {
-        const host = (element: Element | null | undefined) =>
-          (element?.getRootNode() as ShadowRoot).host;
-        host(pickerSelect).dispatchEvent(
-          new CustomEvent("idgChange", { detail: { value: "idg-link" } }),
-        );
-        host(hrefInput).dispatchEvent(
-          new CustomEvent("idgInput", { detail: { value: "/elsewhere/" } }),
-        );
-      },
-      [picker, inputs[0]],
-    );
-    await expect.poll(() => drawn(frame)).toContain("<idg-link");
-    expect(await drawn(frame)).not.toContain("/elsewhere/");
-    expect(new URL(page.url()).hash).not.toContain("elsewhere");
-    await expect(page.locator(".sandbox-stage-note")).not.toContainText("could not draw");
+    // Another component chosen, and the last one's controls edited in the same task: the edits are
+    // to a component no longer open, and are dropped, whether or not the one opened has a property
+    // of that name or a default slot.
+    for (const tag of ["idg-link", "idg-icon"]) {
+      await openSandbox(page, "/sandbox/#v=1&component=idg-button");
+      const handles = [
+        await page.getByRole("combobox", { name: "Component", exact: true }).elementHandle(),
+        await href.elementHandle(),
+        await slot.elementHandle(),
+      ];
+      await page.evaluate(
+        ([[pickerSelect, hrefInput, slotInput], opened]) => {
+          const host = (element: Element | null | undefined) =>
+            (element?.getRootNode() as ShadowRoot).host;
+          host(pickerSelect).dispatchEvent(
+            new CustomEvent("idgChange", { detail: { value: opened } }),
+          );
+          host(hrefInput).dispatchEvent(
+            new CustomEvent("idgInput", { detail: { value: "/elsewhere/" } }),
+          );
+          host(slotInput).dispatchEvent(
+            new CustomEvent("idgInput", { detail: { value: "Stale text" } }),
+          );
+        },
+        [handles, tag] as const,
+      );
+      const entry = CATALOGUE.components.find((candidate) => candidate.tag === tag);
+      if (entry === undefined) throw new Error(`no ${tag} in the catalogue`);
+      const reopened = await previewFrame(page);
+      await expect.poll(() => drawn(reopened)).toContain(`<${tag}`);
+      await page.waitForTimeout(300);
+      expect(await drawn(reopened)).not.toMatch(/elsewhere|Stale text/);
+      expect(new URL(page.url()).hash).toBe(`#${encodeState(startState(entry))}`);
+      await expect(page.locator(".sandbox-stage-note")).not.toContainText("could not draw");
+    }
   });
 
   test("unsets a property: draws the element anew without its attribute, and leaves it out of the address", async ({

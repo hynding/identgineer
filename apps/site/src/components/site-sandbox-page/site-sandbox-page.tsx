@@ -13,7 +13,14 @@ import {
   type UrlKind,
 } from "../../sandbox/catalogue";
 import { readFrameMessage, sandboxMessage } from "../../sandbox/protocol";
-import { decodeState, encodeState, startState, type SandboxState } from "../../sandbox/state";
+import {
+  decodeState,
+  editState,
+  encodeState,
+  startState,
+  type SandboxState,
+  type StateEdit,
+} from "../../sandbox/state";
 import { followVariation } from "../../sandbox/variation-root";
 import { SiteShell } from "../../shell/site-shell";
 
@@ -277,28 +284,27 @@ export class SiteSandboxPage {
     if (entry !== undefined && entry.tag !== this.state?.tag) this.open(startState(entry));
   };
 
-  private setProp(prop: ControlledProp, value: PropValue | undefined, draft?: string) {
-    // A control of a component no longer open, edited before the page drew the one opened since.
-    if (this.state === undefined || this.entry()?.props.includes(prop) !== true) return;
-    const props: Record<string, PropValue> = Object.create(null) as Record<string, PropValue>;
-    for (const [name, current] of Object.entries(this.state.props)) {
-      if (name !== prop.name) props[name] = current;
+  /**
+   * Makes an edit from a control, which names the component whose control made it: every edit goes
+   * through editState, which starts from the state as it is now (an edit can come before the page has
+   * drawn the one before it), drops one from a control of a component no longer open, and never
+   * makes a state the catalogue refuses. A text a property's control refuses is kept as a draft.
+   */
+  private edit(edit: StateEdit, draft?: string) {
+    if (this.parsed === undefined) return;
+    const next = editState(this.state, edit, this.parsed);
+    if (next === undefined) return;
+    if (edit.kind === "prop") {
+      const drafts = Object.fromEntries(
+        Object.entries(this.drafts).filter(([name]) => name !== edit.name),
+      );
+      this.drafts = draft === undefined ? drafts : { ...drafts, [edit.name]: draft };
     }
-    if (value !== undefined) props[prop.name] = value;
-    const drafts = Object.fromEntries(
-      Object.entries(this.drafts).filter(([name]) => name !== prop.name),
-    );
-    this.drafts = draft === undefined ? drafts : { ...drafts, [prop.name]: draft };
-    this.change({ ...this.state, props });
+    this.change(next);
   }
 
-  /**
-   * The slot's text typed, set on the state as it is now: an edit can come before the page has
-   * drawn the one before it, so the state the controls were last drawn with may be an older one.
-   */
-  private setSlot(text: string) {
-    if (this.state === undefined) return;
-    this.change({ ...this.state, slot: text.slice(0, SANDBOX_LIMITS.slot) });
+  private setProp(tag: string, prop: ControlledProp, value: PropValue | undefined, draft?: string) {
+    this.edit({ tag, kind: "prop", name: prop.name, value }, draft);
   }
 
   /**
@@ -306,11 +312,12 @@ export class SiteSandboxPage {
    * a refused text never leaves the part of it typed before it was refused (`javascript` before
    * `javascript:`) drawn.
    */
-  private typed(prop: ControlledProp, text: string) {
+  private typed(tag: string, prop: ControlledProp, text: string) {
     const value: unknown = prop.control.kind === "number" ? Number(text) : text;
-    if (text === "") this.setProp(prop, undefined);
-    else if (fitsControl(prop.control, value) && text.trim() !== "") this.setProp(prop, value);
-    else this.setProp(prop, undefined, text);
+    if (text === "") this.setProp(tag, prop, undefined);
+    else if (fitsControl(prop.control, value) && text.trim() !== "") {
+      this.setProp(tag, prop, value);
+    } else this.setProp(tag, prop, undefined, text);
   }
 
   private readonly reset = () => {
@@ -330,7 +337,7 @@ export class SiteSandboxPage {
             checked={value === true || (value === undefined && control.default === true)}
             accessible-description={hint}
             onIdgChange={(event: CustomEvent<{ readonly checked: boolean }>) => {
-              this.setProp(prop, event.detail.checked);
+              this.setProp(state.tag, prop, event.detail.checked);
             }}
           >
             {prop.name}
@@ -344,7 +351,7 @@ export class SiteSandboxPage {
               value={index < 0 ? UNSET : String(index)}
               onIdgChange={(event: CustomEvent<{ readonly value: string }>) => {
                 const chosen = control.options[Number(event.detail.value)];
-                this.setProp(prop, event.detail.value === UNSET ? undefined : chosen);
+                this.setProp(state.tag, prop, event.detail.value === UNSET ? undefined : chosen);
               }}
             >
               {index < 0 || control.optional ? (
@@ -378,7 +385,7 @@ export class SiteSandboxPage {
               maxlength={SANDBOX_LIMITS.text}
               invalid={draft !== undefined}
               onIdgInput={(event: CustomEvent<{ readonly value: string }>) => {
-                this.typed(prop, event.detail.value);
+                this.typed(state.tag, prop, event.detail.value);
               }}
             />
           </idg-field>
@@ -405,7 +412,7 @@ export class SiteSandboxPage {
           value={state.slot}
           maxlength={SANDBOX_LIMITS.slot}
           onIdgInput={(event: CustomEvent<{ readonly value: string }>) => {
-            this.setSlot(event.detail.value);
+            this.edit({ tag: state.tag, kind: "slot", text: event.detail.value });
           }}
         />
       </idg-field>,
