@@ -37,18 +37,32 @@ export function drawn(frame: Frame): Promise<string> {
 
 /**
  * Records each height the visitor sees the frame at, in `window.stageHeights` (the stage's, which
- * cuts the frame while it is measured), and counts the frame's height reports, in
- * `window.sizeReports`.
+ * cuts the frame while it is measured), and each the page gives the frame, in `window.givenHeights`,
+ * and counts the frame's height reports, in `window.sizeReports`.
  */
 export async function recordStageHeights(page: Page): Promise<void> {
   await page.addInitScript(() => {
     const heights: number[] = [];
-    let reports = 0;
-    Object.assign(window, { stageHeights: heights, sizeReports: () => reports });
+    const given: number[] = [];
+    const reports: string[] = [];
+    Object.assign(window, {
+      stageHeights: heights,
+      givenHeights: given,
+      sizeReports: () => reports.length,
+      repeatedReports: () =>
+        reports.filter((report, index) => report === reports[index - 1]).length,
+    });
     window.addEventListener(
       "message",
       (event) => {
-        if ((event.data as { type?: unknown } | null)?.type === "size") reports += 1;
+        const data = event.data as {
+          type?: unknown;
+          height?: unknown;
+          viewport?: unknown;
+          draw?: unknown;
+        };
+        if (data.type === "size")
+          reports.push(JSON.stringify([data.height, data.viewport, data.draw]));
       },
       true,
     );
@@ -62,6 +76,9 @@ export async function recordStageHeights(page: Page): Promise<void> {
         const height = Math.round(entry?.contentRect.height ?? 0);
         if (height !== heights.at(-1)) heights.push(height);
       }).observe(stage);
+      new MutationObserver(() => {
+        given.push(Number(stage.querySelector(".sandbox-frame")?.getAttribute("height")));
+      }).observe(stage, { attributes: true, attributeFilter: ["height"], subtree: true });
     };
     document.addEventListener("DOMContentLoaded", watch);
   });
@@ -70,6 +87,18 @@ export async function recordStageHeights(page: Page): Promise<void> {
 /** The heights the visitor has seen the frame at, the first the prerendered one. */
 export function stageHeights(page: Page): Promise<number[]> {
   return page.evaluate(() => (window as unknown as { stageHeights: number[] }).stageHeights);
+}
+
+/** Each height the page has given its frame, the most while it measures included. */
+export function givenHeights(page: Page): Promise<number[]> {
+  return page.evaluate(() => (window as unknown as { givenHeights: number[] }).givenHeights);
+}
+
+/** How many height reports the frame has sent that say the same as the one before. */
+export function repeatedReports(page: Page): Promise<number> {
+  return page.evaluate(() =>
+    (window as unknown as { repeatedReports: () => number }).repeatedReports(),
+  );
 }
 
 /** How many height reports the page has heard from its frame. */

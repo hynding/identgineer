@@ -10,10 +10,13 @@ import {
   capHeight,
   contentHeight,
   drawn,
+  givenHeights,
   openSandbox,
   recordStageHeights,
   scrollsInside,
+  repeatedReports,
   settled,
+  sizeReports,
   stageHeights,
 } from "./sandbox-page";
 
@@ -66,6 +69,38 @@ test.describe("the sandbox's frame height", { tag: SANDBOX_HEIGHT_TAG }, () => {
     expect(height).toBeGreaterThan(FLOOR);
     expect(await stageHeights(page)).toEqual([FLOOR, height]);
     expect(await scrollsInside(frame)).toBe(false);
+  });
+
+  test("follows a card's text typed in key by key without measuring it from the most again", async ({
+    page,
+  }) => {
+    const frame = await openInView(page, "v=1&component=idg-card&slot=Short");
+    await settled(page, frame);
+    const given = (await givenHeights(page)).length;
+    const slot = page.getByRole("textbox", { name: "Default slot", exact: true });
+    await slot.press("End");
+    await page.keyboard.type(` ${LONG_TEXT.slice(0, 160)}`, { delay: 15 });
+    await expect.poll(() => drawn(frame)).toContain(LONG_TEXT.slice(140, 160));
+    const height = await settled(page, frame);
+    const cap = await capHeight(page);
+    expect(height).toBeLessThan(cap);
+    const typed = (await givenHeights(page)).slice(given);
+    expect(typed.at(-1)).toBe(height);
+    expect(typed).not.toContain(cap);
+  });
+
+  test("never says the same twice, as the window's width changes by a little or its height not at all", async ({
+    page,
+  }) => {
+    const frame = await openInView(page, "v=1&component=idg-badge");
+    await settled(page, frame);
+    for (const width of [1200, 1195, 1190, 1185, 1180, 1280]) {
+      await page.setViewportSize({ width, height: 720 });
+      await page.waitForTimeout(200);
+    }
+    expect(await settled(page, frame)).toBe(FLOOR);
+    expect(await sizeReports(page)).toBeGreaterThan(1);
+    expect(await repeatedReports(page)).toBe(0);
   });
 
   test("shows a preview shorter than the least at the least", async ({ page }) => {
@@ -149,11 +184,24 @@ test.describe("the sandbox's frame height", { tag: SANDBOX_HEIGHT_TAG }, () => {
         if (window.parent === window) return;
         window.addEventListener("message", (event) => {
           const data = event.data as { type?: unknown; draw?: unknown };
-          const stale = (window as unknown as { staleOnce?: boolean }).staleOnce;
-          if (data.type !== "render" || stale !== true) return;
-          (window as unknown as { staleOnce: boolean }).staleOnce = false;
+          // The most height, which the test gives once it wants the next render answered.
+          const stale = (window as unknown as { staleOnce?: number }).staleOnce ?? 0;
+          if (data.type !== "render" || stale === 0) return;
+          (window as unknown as { staleOnce: number }).staleOnce = 0;
+          // Made before the frame was given the most, and made of the state before at the most.
           window.parent.postMessage(
             { protocol, version, type: "size", height: 999, viewport: 300, draw: data.draw },
+            "*",
+          );
+          window.parent.postMessage(
+            {
+              protocol,
+              version,
+              type: "size",
+              height: 999,
+              viewport: stale,
+              draw: Number(data.draw) - 1,
+            },
             "*",
           );
         });
@@ -166,14 +214,15 @@ test.describe("the sandbox's frame height", { tag: SANDBOX_HEIGHT_TAG }, () => {
     );
     const card = await settled(page, frame);
     const before = (await stageHeights(page)).length;
-    await frame.evaluate(() => {
-      (window as unknown as { staleOnce: boolean }).staleOnce = true;
-    });
+    const cap = await capHeight(page);
+    await frame.evaluate((most) => {
+      (window as unknown as { staleOnce: number }).staleOnce = most;
+    }, cap);
     await goTo(page, frame, "v=1&component=idg-badge", "idg-badge");
     expect(await settled(page, frame)).toBe(FLOOR);
-    expect(
-      await frame.evaluate(() => (window as unknown as { staleOnce: boolean }).staleOnce),
-    ).toBe(false);
+    expect(await frame.evaluate(() => (window as unknown as { staleOnce: number }).staleOnce)).toBe(
+      0,
+    );
     expect(card).toBeGreaterThan(FLOOR);
     expect(await seenSince(page, before)).toEqual([FLOOR]);
   });
