@@ -1060,8 +1060,10 @@ The sandbox's suite (`browser/sandbox.browser.ts`) draws every component of the 
 frame, as its example starts and with every controlled property set to a value its control takes,
 with nothing logged in error; sets each kind of property through its control, unsets one, and
 reopens the address to the same state; keeps every edit fired before the page has drawn the one
-before it, an address opened between them, and drops an edit to a property or the slot of a component no longer open; shows each sample picture painted in each picture property
-and a brand's logo drawn from data; logs events with their detail as text; sizes the frame to its
+before it, an address opened between them, and drops an edit to a property or the slot of a
+component no longer open; shows each sample picture painted in each picture property and a brand's
+logo drawn from data; draws every Try button in the button's look, whose rules the browser reads at
+the head of the sandbox's stylesheet; logs events with their detail as text; sizes the frame to its
 content in one step and checks it settles, and holds a cover as tall as the screen on its stage
 after two steps, through a change. A second project shows scrollbars, as most desktops do, which
 Playwright otherwise hides (`browser/sandbox-scrollbars.browser.ts`, in the sandbox's part): a card
@@ -1069,19 +1071,19 @@ that wraps is hugged as the window narrows to 360px and widens, never held; a he
 for a sign-in form, which is drawn at its own height, and for a fixed least height, and held again
 for `screen`; the held stage keeps to three quarters of the window as its height changes; a cover
 whose text is taller than the stage, in a phone's window, is held in two steps and stays held as its
-text is typed in; and a cover chosen after a form is held in two steps. It checks
-that the page loads the frame once, that a link in the preview leaves the frame on its page, and that
-Try brings the workbench's heading into view below the bar, focused. Against the isolation: the frame
-has the origin `null` and reading the site's storage, cookies or page throws; hostile messages to the
-frame (the wrong shape or version, a tag, attribute or address the catalogue refuses, an oversized
-text, an own `__proto__` property, a message from the frame itself) and to the page (from the page
-itself, undeclared events, the wrong component, heights out of bounds) are ignored, and markup in a
-valid one is drawn as text; a hostile fragment sets nothing it refuses and opens no dialog; the
-frame's and the assets' headers are the ones above, the sandbox page may frame only its own origin
-and no other page may frame the frame. Without JavaScript the page says the preview needs it and
-links every component; and the page with its preview drawn passes axe in each of the eight layouts,
-light and dark. The fixture fails any test on a console error, a policy violation or a request to
-another origin, from the page or the frame.
+text is typed in; and a cover chosen after a form is held in two steps. It checks that the page
+loads the frame once, that a link in the preview leaves the frame on its page, and that Try brings
+the workbench's heading into view below the bar, focused. Against the isolation: the frame has the
+origin `null` and reading the site's storage, cookies or page throws; hostile messages to the frame
+(the wrong shape or version, a tag, attribute or address the catalogue refuses, an oversized text,
+an own `__proto__` property, a message from the frame itself) and to the page (from the page itself,
+undeclared events, the wrong component, heights out of bounds) are ignored, and markup in a valid
+one is drawn as text; a hostile fragment sets nothing it refuses and opens no dialog; the frame's
+and the assets' headers are the ones above, the sandbox page may frame only its own origin and no
+other page may frame the frame. Without JavaScript the page says the preview needs it and links
+every component; and the page with its preview drawn passes axe in each of the eight layouts, light
+and dark. The fixture fails any test on a console error, a policy violation or a request to another
+origin, from the page or the frame.
 
 The sandbox's sweep (`browser/sandbox-fit.browser.ts`) opens the sandbox on `idg-input`, the
 component with the most controls and the longest names, at 320px in every design with every layout

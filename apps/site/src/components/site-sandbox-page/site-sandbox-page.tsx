@@ -576,8 +576,8 @@ export class SiteSandboxPage {
                       <code>{component.tag}</code>
                     </a>
                     <span class="sandbox-catalogue-summary">{component.summary}</span>
-                    {/* A native button in idg-button's small ghost look (button-look.css, made from
-                        its own rules): 62 components of a button would each hydrate as the page
+                    {/* A native button in idg-button's small ghost look (made from its own rules and
+                        written at the head of the sandbox's stylesheet): 62 components of a button would each hydrate as the page
                         loads, the most of its blocking time. */}
                     <button
                       type="button"

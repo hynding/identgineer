@@ -191,13 +191,84 @@ describe("idg-button's look for a native element", () => {
     );
   });
 
-  it("refuses a selector it has no light-DOM equivalent for, naming the file and the selector", () => {
+  it("refuses a selector it has no light-DOM equivalent for, naming the file, the line and the selector", () => {
     expect(() =>
-      buttonLook([{ file: "button.css", css: ".control .icon {\n  inline-size: 1em;\n}\n" }]),
-    ).toThrow('button.css: no light-DOM equivalent for the selector ".control .icon"');
+      buttonLook([
+        {
+          file: "button.css",
+          css: "/* Two\n   lines. */\n.label,\n.control .icon {\n  inline-size: 1em;\n}\n",
+        },
+      ]),
+    ).toThrow('button.css:4: no light-DOM equivalent for the selector ".control .icon"');
     expect(() =>
       buttonLook([{ file: "control.css", css: ":host(:focus-within) {\n  outline: none;\n}\n" }]),
-    ).toThrow('control.css: no light-DOM equivalent for the selector ":host(:focus-within)"');
+    ).toThrow('control.css:1: no light-DOM equivalent for the selector ":host(:focus-within)"');
+    expect(() =>
+      buttonLook([{ file: "button.css", css: ".control > .label {\n  x: y;\n}\n" }]),
+    ).toThrow('button.css:1: no light-DOM equivalent for the selector ".control > .label"');
+  });
+
+  it("refuses a selector that does not start from the look, which would reach every element of the page it names", () => {
+    for (const selector of ["slot", "button", "::slotted(svg)", "[part=x]", ":hover", "*:hover"]) {
+      expect(() =>
+        buttonLook([
+          {
+            file: "button.css",
+            css: `.control {\n  margin: 0;\n}\n${selector} {\n  color: red;\n}\n`,
+          },
+        ]),
+      ).toThrow(
+        `button.css:4: the selector "${selector}" does not start from .idg-button-look, so its rule would reach beyond the look`,
+      );
+    }
+  });
+
+  it("splits a list only at its own commas, not at those inside parentheses, brackets or strings", () => {
+    expect(
+      buttonLook([
+        {
+          file: "button.css",
+          css: [
+            '.control:not(:disabled, [aria-disabled="true"]):hover,',
+            '.control[data-x="a,b"],',
+            ".label:is(:hover, :focus-visible) {",
+            "  color: red;",
+            "}",
+          ].join("\n"),
+        },
+      ]),
+    ).toBe(
+      HEADER +
+        '.idg-button-look:not(:disabled, [aria-disabled="true"]):hover,.idg-button-look[data-x="a,b"],.idg-button-look-label:is(:hover, :focus-visible){color:red}\n',
+    );
+  });
+
+  it("refuses a size or a variant inside parentheses, which a choice could not keep or leave out on its own", () => {
+    const css =
+      ".control {\n  margin: 0;\n}\n.control:is(.size-sm, .size-md) {\n  gap: 0;\n}\n.size-sm {\n  --s: 0.8;\n}\n";
+    for (const choice of [{}, { sizes: ["sm"] }]) {
+      expect(() => buttonLook([{ file: "button.css", css }], choice)).toThrow(
+        'button.css:4: a size or variant inside parentheses in ".control:is(.size-sm, .size-md)", which a choice of sizes and variants could not keep or leave out',
+      );
+    }
+  });
+
+  it("refuses a choice of a size or a variant the stylesheets have not, such as a misspelt one", () => {
+    const sources = [
+      {
+        file: "button.css",
+        css: ".size-sm {\n  --s: 0.8;\n}\n.size-lg {\n  --s: 1.25;\n}\n@media (forced-colors: active) {\n  .variant-ghost {\n    outline: none;\n  }\n}\n",
+      },
+    ];
+    expect(() => buttonLook(sources, { variants: ["ghosty"] })).toThrow(
+      `no variant "ghosty" in idg-button's stylesheets, which have ghost`,
+    );
+    expect(() => buttonLook(sources, { sizes: ["sm", "md", "xl"] })).toThrow(
+      `no size "md", "xl" in idg-button's stylesheets, which have sm, lg`,
+    );
+    expect(buttonLook(sources, { sizes: ["lg"], variants: [] })).toBe(
+      `${HEADER}.idg-button-look-lg{--s:1.25}\n`,
+    );
   });
 
   it("is made from the stylesheets idg-button's shadow root is styled with, but the visually hidden text's, which the page has its own of", () => {
@@ -237,6 +308,34 @@ describe("a stylesheet's comments", () => {
     );
     expect(() => withoutComments('a { content: "open }', "button.css")).toThrow(
       "button.css:1: a string that is never closed",
+    );
+  });
+
+  it("keep an escaped character whole, a quote outside a string and a line break inside one included", () => {
+    expect(withoutComments('.a\\"b /* gone */ { content: "x\\\ny"; }', "x.css")).toBe(
+      '.a\\"b  { content: "x\\\ny"; }',
+    );
+  });
+
+  it("are left in a quoted url(), and an empty url() is read on", () => {
+    expect(
+      withoutComments("a { b: url(\"/*x*/\"); c: url( '/*y*/' ); d: url(); } /* z */", "x.css"),
+    ).toBe("a { b: url(\"/*x*/\"); c: url( '/*y*/' ); d: url(); } ");
+    expect(withoutComments("a { b: my-url(/* gone */); }", "x.css")).toBe("a { b: my-url(); }");
+  });
+
+  it("stop the build at what this pass does not read as CSS would: an unquoted url(), and a string with a raw line break, naming the file and its line", () => {
+    expect(() =>
+      withoutComments("/* one\ntwo */\na { b: url(/*x*/y.png); }", "button.css"),
+    ).toThrow("button.css:3: an unquoted url(), which is to be quoted");
+    expect(() => withoutComments("a { b: URL( y.png); }", "button.css")).toThrow(
+      "button.css:1: an unquoted url(), which is to be quoted",
+    );
+    expect(() => withoutComments('a {\n  content: "one\ntwo";\n}', "button.css")).toThrow(
+      "button.css:2: a string with a line break in it",
+    );
+    expect(() => withoutComments("a {\n  content: 'one\r\ntwo';\n}", "button.css")).toThrow(
+      "button.css:2: a string with a line break in it",
     );
   });
 

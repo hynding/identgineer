@@ -31,9 +31,14 @@ const LEFT_OUT = /:host\(\[full-width\]\)|\.spinner(?![\w-])|\.shortcut(?![\w-])
 /** Groups whose rules are kept, each mapped; any other at-rule (keyframes) is left out. */
 const GROUPS = /^@(supports|container|media)\b/;
 
+interface Selector {
+  readonly text: string;
+  readonly line: number;
+}
+
 interface StyleRule {
   readonly kind: "rule";
-  readonly selectors: readonly string[];
+  readonly selectors: readonly Selector[];
   readonly body: string;
 }
 
@@ -45,28 +50,77 @@ interface Group {
 
 type Node = StyleRule | Group | { readonly kind: "left-out" };
 
+/** A stylesheet without its comments, and the line of the source each of its characters is on. */
+interface Stripped {
+  readonly text: string;
+  readonly lines: readonly number[];
+}
+
+/**
+ * The text with what is inside parentheses, brackets and quoted strings made `_`, each character
+ * kept in its place, so a selector's own commas and whitespace can be told from its arguments'.
+ */
+function topLevel(text: string): string {
+  let out = "";
+  let depth = 0;
+  let quote = "";
+  for (let index = 0; index < text.length; index++) {
+    const char = text.charAt(index);
+    if (char === "\\") {
+      const escape = text.slice(index, index + 2);
+      out += depth > 0 || quote !== "" ? "_".repeat(escape.length) : escape;
+      index++;
+    } else if (quote !== "") {
+      if (char === quote) quote = "";
+      out += "_";
+    } else if (char === '"' || char === "'") {
+      quote = char;
+      out += "_";
+    } else {
+      if (char === ")" || char === "]") depth = Math.max(0, depth - 1);
+      out += depth > 0 ? "_" : char;
+      if (char === "(" || char === "[") depth++;
+    }
+  }
+  return out;
+}
+
+/** The selectors of a list, split only at its own commas, each with the line it starts on. */
+function selectorList(sheet: Stripped, start: number, end: number): Selector[] {
+  const prelude = sheet.text.slice(start, end);
+  const commas = [...topLevel(prelude).matchAll(/,/g)].map((comma) => comma.index);
+  return [0, ...commas.map((comma) => comma + 1)].map((from, at) => {
+    const raw = prelude.slice(from, commas[at] ?? prelude.length);
+    const leading = raw.length - raw.trimStart().length;
+    return { text: raw.trim(), line: sheet.lines[start + from + leading] ?? 0 };
+  });
+}
+
 /** The rules of a stylesheet without its comments, until the end or the brace that closes a group. */
-function parse(css: string, start = 0): { nodes: Node[]; end: number } {
+function parse(sheet: Stripped, file: string, start = 0): { nodes: Node[]; end: number } {
+  const css = sheet.text;
   const nodes: Node[] = [];
   let index = start;
   for (;;) {
     while (index < css.length && /\s/.test(css.charAt(index))) index++;
     if (index >= css.length || css.charAt(index) === "}") return { nodes, end: index + 1 };
     const open = css.indexOf("{", index);
-    if (open === -1) throw new Error(`a rule without a block at "${css.slice(index, index + 40)}"`);
+    if (open === -1) {
+      throw new Error(`${file}:${String(sheet.lines[index])}: a rule without a block`);
+    }
     const prelude = css.slice(index, open).trim();
     if (GROUPS.test(prelude)) {
-      const inner = parse(css, open + 1);
+      const inner = parse(sheet, file, open + 1);
       nodes.push({ kind: "group", prelude, rules: inner.nodes });
       index = inner.end;
     } else if (prelude.startsWith("@")) {
-      index = matchingBrace(css, open) + 1;
+      index = matchingBrace(sheet, file, open) + 1;
       nodes.push({ kind: "left-out" });
     } else {
-      const close = matchingBrace(css, open);
+      const close = matchingBrace(sheet, file, open);
       nodes.push({
         kind: "rule",
-        selectors: prelude.split(",").map((selector) => selector.trim()),
+        selectors: selectorList(sheet, index, open),
         body: css.slice(open + 1, close),
       });
       index = close + 1;
@@ -74,13 +128,13 @@ function parse(css: string, start = 0): { nodes: Node[]; end: number } {
   }
 }
 
-function matchingBrace(css: string, open: number): number {
+function matchingBrace(sheet: Stripped, file: string, open: number): number {
   let depth = 0;
-  for (let index = open; index < css.length; index++) {
-    if (css.charAt(index) === "{") depth++;
-    if (css.charAt(index) === "}" && --depth === 0) return index;
+  for (let index = open; index < sheet.text.length; index++) {
+    if (sheet.text.charAt(index) === "{") depth++;
+    if (sheet.text.charAt(index) === "}" && --depth === 0) return index;
   }
-  throw new Error(`an unclosed block at "${css.slice(open, open + 40)}"`);
+  throw new Error(`${file}:${String(sheet.lines[open])}: a block that is never closed`);
 }
 
 /** Which sizes and variants a page keeps, each of all of them where not given. */
@@ -89,26 +143,44 @@ export interface LookChoice {
   readonly variants?: readonly string[];
 }
 
+const CHOICE = /\.(size|variant)-([\w-]+)/g;
+
 /** Whether a selector names a size or a variant the choice leaves out. */
 function chosen(selector: string, choice: LookChoice): boolean {
-  return [...selector.matchAll(/\.(size|variant)-([\w-]+)/g)].every(([, kind, name = ""]) => {
+  return [...selector.matchAll(CHOICE)].every(([, kind, name = ""]) => {
     const kept = kind === "size" ? choice.sizes : choice.variants;
     return kept === undefined || kept.includes(name);
   });
 }
 
+/** `.idg-button-look`, alone or with a size, a variant or the label, at the head of a selector. */
+const FROM_LOOK = new RegExp(`^\\.${LOOK}(?:-[\\w-]+)?(?![\\w-])`);
+
 /** The light-DOM selector of a shadow root's, or undefined for one left out. */
-function lightSelector(selector: string, file: string, choice: LookChoice): string | undefined {
-  if (LEFT_OUT.test(selector) || !chosen(selector, choice)) return undefined;
-  const mapped = (selector === "*" ? `.${LOOK}` : selector)
+function lightSelector(selector: Selector, file: string, choice: LookChoice): string | undefined {
+  const where = `${file}:${String(selector.line)}`;
+  const { text } = selector;
+  if (LEFT_OUT.test(text)) return undefined;
+  if ([...topLevel(text).matchAll(CHOICE)].length !== [...text.matchAll(CHOICE)].length) {
+    throw new Error(
+      `${where}: a size or variant inside parentheses in "${text}", which a choice of sizes and variants could not keep or leave out`,
+    );
+  }
+  if (!chosen(text, choice)) return undefined;
+  const mapped = (text === "*" ? `.${LOOK}` : text)
     .replace(/:host\(\[hidden\]\)/g, `.${LOOK}[hidden]`)
     .replace(/:host(?![\w(-])/g, `.${LOOK}`)
     .replace(/\.control(?![\w-])/g, `.${LOOK}`)
     .replace(/\.(?:size|variant)-([\w-]+)/g, `.${LOOK}-$1`)
     .replace(/\.label(?![\w-])/g, `.${LOOK}-label`);
   const foreignClass = /\.([\w-]+)/.exec(mapped.replace(new RegExp(`\\.${LOOK}[\\w-]*`, "g"), ""));
-  if (mapped.includes(":host") || foreignClass !== null || /\s/.test(mapped)) {
-    throw new Error(`${file}: no light-DOM equivalent for the selector "${selector}"`);
+  if (mapped.includes(":host") || foreignClass !== null || /\s/.test(topLevel(mapped))) {
+    throw new Error(`${where}: no light-DOM equivalent for the selector "${text}"`);
+  }
+  if (!FROM_LOOK.test(mapped)) {
+    throw new Error(
+      `${where}: the selector "${text}" does not start from .${LOOK}, so its rule would reach beyond the look`,
+    );
   }
   return mapped;
 }
@@ -141,43 +213,102 @@ function serialised(nodes: readonly Node[], file: string, choice: LookChoice): s
   });
 }
 
-/** The line of a stylesheet a place in it is on, from 1, for an error that says where. */
-function lineAt(css: string, index: number): number {
-  let line = 1;
-  for (let at = css.indexOf("\n"); at !== -1 && at < index; at = css.indexOf("\n", at + 1)) line++;
-  return line;
+/** The sizes and the variants the rules name, each kind in the order first named. */
+function namedChoices(
+  nodes: readonly Node[],
+  named = { size: new Set<string>(), variant: new Set<string>() },
+) {
+  for (const node of nodes) {
+    if (node.kind === "group") namedChoices(node.rules, named);
+    if (node.kind !== "rule") continue;
+    for (const selector of node.selectors) {
+      for (const [, kind, name = ""] of selector.text.matchAll(CHOICE)) {
+        named[kind === "size" ? "size" : "variant"].add(name);
+      }
+    }
+  }
+  return named;
+}
+
+/** Refuses a choice that names a size or a variant the stylesheets have not, such as a misspelt one. */
+function checkChoice(nodes: readonly Node[], choice: LookChoice): void {
+  const named = namedChoices(nodes);
+  for (const [kind, kept] of [
+    ["size", choice.sizes],
+    ["variant", choice.variants],
+  ] as const) {
+    const unknown = (kept ?? []).filter((name) => !named[kind].has(name));
+    if (unknown.length > 0) {
+      throw new Error(
+        `no ${kind} ${unknown.map((name) => `"${name}"`).join(", ")} in idg-button's stylesheets, which have ${[...named[kind]].join(", ")}`,
+      );
+    }
+  }
+}
+
+const NEWLINE = /[\n\r\f]/;
+
+/** Whether an unquoted `url(` opens at a place: not the end of a longer name, nor `url("…")`. */
+function unquotedUrl(css: string, index: number): boolean {
+  if (css.slice(index, index + 4).toLowerCase() !== "url(" || /[\w-]/.test(css.charAt(index - 1))) {
+    return false;
+  }
+  let at = index + 4;
+  while (/\s/.test(css.charAt(at))) at++;
+  return !/^["')]?$/.test(css.charAt(at));
 }
 
 /**
  * A stylesheet without its comments, by one pass over it: each comment runs from its opening to the
- * first closing after it, and a quoted string, where an opening is text, is kept whole. A comment or
- * a string that is never closed stops the build, with the file and the line it opens on.
+ * first closing after it, and a quoted string, where an opening is text, is kept whole, as is an
+ * escaped character. A comment or a string that is never closed stops the build, with the file and
+ * the line it opens on, and so do two things this pass does not read as CSS would: a string with a
+ * raw line break in it, which CSS ends at the break, and an unquoted `url(`, in which an opening is
+ * text.
  */
-export function withoutComments(css: string, file: string): string {
-  let kept = "";
+function stripped(css: string, file: string): Stripped {
+  let text = "";
+  const lines: number[] = [];
+  let line = 1;
   let index = 0;
+  const keep = (end: number): void => {
+    for (; index < end && index < css.length; index++) {
+      text += css.charAt(index);
+      lines.push(line);
+      if (css.charAt(index) === "\n") line++;
+    }
+  };
+  const located = (problem: string): Error => new Error(`${file}:${String(line)}: ${problem}`);
   while (index < css.length) {
     const char = css.charAt(index);
-    if (char === '"' || char === "'") {
+    if (char === "\\") {
+      keep(index + 2);
+    } else if (char === '"' || char === "'") {
       let end = index + 1;
-      while (end < css.length && css.charAt(end) !== char) end += css.charAt(end) === "\\" ? 2 : 1;
-      if (end >= css.length) {
-        throw new Error(`${file}:${String(lineAt(css, index))}: a string that is never closed`);
+      for (;;) {
+        if (end >= css.length) throw located("a string that is never closed");
+        const inside = css.charAt(end);
+        if (NEWLINE.test(inside)) throw located("a string with a line break in it");
+        if (inside === char) break;
+        end += inside === "\\" ? 2 : 1;
       }
-      kept += css.slice(index, end + 1);
-      index = end + 1;
+      keep(end + 1);
     } else if (char === "/" && css.charAt(index + 1) === "*") {
       const close = css.indexOf("*/", index + 2);
-      if (close === -1) {
-        throw new Error(`${file}:${String(lineAt(css, index))}: a comment that is never closed`);
-      }
-      index = close + 2;
+      if (close === -1) throw located("a comment that is never closed");
+      for (; index < close + 2; index++) if (css.charAt(index) === "\n") line++;
+    } else if (unquotedUrl(css, index)) {
+      throw located("an unquoted url(), which is to be quoted");
     } else {
-      kept += char;
-      index++;
+      keep(index + 1);
     }
   }
-  return kept;
+  return { text, lines };
+}
+
+/** A stylesheet without its comments; see `stripped`. */
+export function withoutComments(css: string, file: string): string {
+  return stripped(css, file).text;
 }
 
 /**
@@ -185,9 +316,15 @@ export function withoutComments(css: string, file: string): string {
  * root has them, with every size and variant or only those chosen.
  */
 export function buttonLook(sources: readonly LookSource[], choice: LookChoice = {}): string {
-  const rules = sources.flatMap(({ file, css }) =>
-    serialised(parse(withoutComments(css, file)).nodes, file, choice),
+  const sheets = sources.map(({ file, css }) => ({
+    file,
+    nodes: parse(stripped(css, file), file).nodes,
+  }));
+  checkChoice(
+    sheets.flatMap((sheet) => sheet.nodes),
+    choice,
   );
+  const rules = sheets.flatMap(({ file, nodes }) => serialised(nodes, file, choice));
   return `${HEADER}${rules.join("\n")}\n`;
 }
 

@@ -621,6 +621,69 @@ test.describe("the sandbox", () => {
     });
     expect(headingTop).toBeGreaterThanOrEqual(barBottom);
   });
+
+  test("draws every Try button in idg-button's small ghost look, whose rules head the sandbox's stylesheet", async ({
+    page,
+  }) => {
+    await openSandbox(page);
+    const tries = page.locator(".sandbox-try");
+    await expect(tries).toHaveCount(CATALOGUE.components.length);
+    expect(
+      new Set(
+        await tries.evaluateAll((buttons) => buttons.map((button) => button.getAttribute("class"))),
+      ),
+    ).toEqual(
+      new Set([
+        "needs-script sandbox-try idg-button-look idg-button-look-sm idg-button-look-ghost",
+      ]),
+    );
+    expect(
+      new Set(
+        await tries.evaluateAll((buttons) =>
+          buttons.map((button) =>
+            [...button.children].map((child) => child.getAttribute("class")).join(" "),
+          ),
+        ),
+      ),
+    ).toEqual(new Set(["idg-button-look-label"]));
+    const lookRules = await page.evaluate(() => {
+      const sheet = [...document.styleSheets].find((each) =>
+        each.href?.endsWith("/assets/sandbox.css"),
+      );
+      const selectors = (rules: CSSRuleList): string[] =>
+        [...rules].flatMap((rule) =>
+          rule instanceof CSSStyleRule
+            ? [rule.selectorText]
+            : rule instanceof CSSGroupingRule
+              ? selectors(rule.cssRules)
+              : [],
+        );
+      return selectors(sheet?.cssRules ?? new CSSRuleList()).filter((selector) =>
+        selector.includes("idg-button-look"),
+      );
+    });
+    expect(lookRules).toEqual([
+      ".idg-button-look",
+      ".idg-button-look",
+      ".idg-button-look[hidden]",
+      ".idg-button-look",
+      ".idg-button-look:focus-visible",
+      '.idg-button-look:disabled, .idg-button-look[aria-disabled="true"]',
+      '.idg-button-look[aria-busy="true"]',
+      ".idg-button-look",
+      ".idg-button-look",
+      ".idg-button-look",
+      ".idg-button-look",
+      ".idg-button-look-sm",
+      ".idg-button-look-ghost",
+      '.idg-button-look:not(:disabled):not([aria-disabled="true"]):hover',
+      '.idg-button-look-ghost:not(:disabled):not([aria-disabled="true"]):hover',
+      '.idg-button-look:not(:disabled):not([aria-disabled="true"]):active',
+      '.idg-button-look:disabled, .idg-button-look[aria-disabled="true"]',
+      ".idg-button-look-label",
+    ]);
+    await expect(tries.first()).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  });
 });
 
 test.describe("the sandbox's isolation", () => {

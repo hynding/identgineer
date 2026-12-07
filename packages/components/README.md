@@ -216,8 +216,12 @@ native `<button>` or `<a>` the button's look instead: `@identgineer/components/b
 has (`src/styles/control.css` and `button.css`, by `scripts/button-look.ts`), so the two cannot drift
 apart: the host's rules and the inner control's go to the one element, and each size and variant is
 a class of its own, one class each as in the source, so the order of the rules decides between them
-as it does there, one rule a line. A selector the script has no equivalent for stops the build. A
-page that draws only some sizes and variants can make the look with those alone, at its own build,
+as it does there, one rule a line. The build stops, naming the file and the line, at a selector the
+script has no equivalent for, at one that would not start from `.idg-button-look` (an element, an
+attribute or `::slotted()` alone, which would reach the whole page), at a size or variant inside
+parentheses, which a choice could not keep or leave out on its own, and at a choice of a size or
+variant the stylesheets have not; it reads a list's commas only at its own level, not inside
+`:not()` or `:is()`. A page that draws only some sizes and variants can make the look with those alone, at its own build,
 with `buttonLookOfComponent({ sizes: ["sm"], variants: ["ghost"] })` from
 `@identgineer/components/button-look`, and write it into a stylesheet it already loads (the site's
 sandbox does, since each file it serves carries headers larger than the look).
@@ -235,6 +239,13 @@ sandbox does, since each file it serves carries headers larger than the look).
   span around the label, which keeps its longest word whole as the component's label does.
 - **States:** the element's own `disabled`, `aria-disabled="true"` and `aria-busy="true"`, hover,
   focus from the keyboard and press are drawn as the component draws them, through the same rules.
+- **Specificity:** each of the look's rules has one class, as in the shadow root, where nothing
+  from the page reaches. On a page, a rule of the page's own that weighs more wins wherever it
+  comes, and one that weighs the same wins coming later: `a:visited` and `a:hover` weigh a class and
+  an element, so a page's link colours and hover underline override a linked look's colour and
+  `text-decoration`. Keep such rules off the look with `:not(.idg-button-look)`
+  (`a:not(.idg-button-look):visited`) or scope them to the prose they are for (`.prose a`), rather
+  than raising the look's weight, which would upset the order its sizes and variants are decided by.
 - **Left out:** what needs the component's markup or properties: the spinner (`loading`), the
   shortcut hint and `full-width`. Nothing else of the component comes with the look: no form
   association, no `safeUrl` for a link's address, no blocked clicks. The page owns those.
