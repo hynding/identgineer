@@ -28,8 +28,14 @@ const HEADER =
   "   shadow root by the components package's scripts/button-look.ts. Do not edit. */\n";
 /** What only the component's markup or properties give a meaning to. */
 const LEFT_OUT = /:host\(\[full-width\]\)|\.spinner(?![\w-])|\.shortcut(?![\w-])/;
-/** Groups whose rules are kept, each mapped; any other at-rule (keyframes) is left out. */
+/** Groups whose rules are kept, each mapped. */
 const GROUPS = /^@(supports|container|media)\b/;
+/**
+ * At-rules left out whole: keyframes, which only the spinner's animation names. Any other at-rule
+ * (`@layer`, `@scope`, `@starting-style`, `@import`…) stops the build, so a new one is given a
+ * meaning here or left out on purpose rather than passed through or dropped unseen.
+ */
+const LEFT_OUT_AT_RULES = /^@keyframes\b/;
 
 interface Selector {
   readonly text: string;
@@ -113,16 +119,23 @@ function parse(sheet: Stripped, file: string, start = 0): { nodes: Node[]; end: 
       const inner = parse(sheet, file, open + 1);
       nodes.push({ kind: "group", prelude, rules: inner.nodes });
       index = inner.end;
-    } else if (prelude.startsWith("@")) {
+    } else if (LEFT_OUT_AT_RULES.test(prelude)) {
       index = matchingBrace(sheet, file, open) + 1;
       nodes.push({ kind: "left-out" });
+    } else if (prelude.startsWith("@")) {
+      throw new Error(
+        `${file}:${String(sheet.lines[index])}: the at-rule "${/^@[\w-]*/.exec(prelude)?.[0] ?? "@"}", which this generator does not read`,
+      );
     } else {
       const close = matchingBrace(sheet, file, open);
-      nodes.push({
-        kind: "rule",
-        selectors: selectorList(sheet, index, open),
-        body: css.slice(open + 1, close),
-      });
+      const body = css.slice(open + 1, close);
+      const nested = body.indexOf("{");
+      if (nested !== -1) {
+        throw new Error(
+          `${file}:${String(sheet.lines[open + 1 + nested])}: a rule nested in "${prelude}", which this generator does not read`,
+        );
+      }
+      nodes.push({ kind: "rule", selectors: selectorList(sheet, index, open), body });
       index = close + 1;
     }
   }
@@ -185,11 +198,40 @@ function lightSelector(selector: Selector, file: string, choice: LookChoice): st
   return mapped;
 }
 
-/** A block's declarations on one line, each `name:value`, whitespace in a value made one space. */
+/** A text's whitespace outside quoted strings made one space a run; a string's is kept as it is. */
+function collapsedWhitespace(text: string): string {
+  let out = "";
+  let quote = "";
+  let space = false;
+  for (let index = 0; index < text.length; index++) {
+    const char = text.charAt(index);
+    if (quote === "" && /\s/.test(char)) {
+      space = true;
+      continue;
+    }
+    if (space) out += " ";
+    space = false;
+    if (char === "\\") {
+      out += text.slice(index, index + 2);
+      index++;
+      continue;
+    }
+    if (quote === "" && (char === '"' || char === "'")) quote = char;
+    else if (char === quote) quote = "";
+    out += char;
+  }
+  return space ? `${out} ` : out;
+}
+
+/**
+ * A block's declarations on one line, each `name:value`, split at their own semicolons, not those
+ * in a string or a `url()`, and whitespace outside strings made one space.
+ */
 function declarations(body: string): string {
-  return body
-    .split(";")
-    .map((declaration) => declaration.replace(/\s+/g, " ").trim())
+  const semicolons = [...topLevel(body).matchAll(/;/g)].map((semicolon) => semicolon.index);
+  return [0, ...semicolons.map((semicolon) => semicolon + 1)]
+    .map((from, at) => body.slice(from, semicolons[at] ?? body.length))
+    .map((declaration) => collapsedWhitespace(declaration).trim())
     .filter((declaration) => declaration !== "")
     .map((declaration) => {
       const colon = declaration.indexOf(":");
@@ -262,9 +304,9 @@ function unquotedUrl(css: string, index: number): boolean {
  * A stylesheet without its comments, by one pass over it: each comment runs from its opening to the
  * first closing after it, and a quoted string, where an opening is text, is kept whole, as is an
  * escaped character. A comment or a string that is never closed stops the build, with the file and
- * the line it opens on, and so do two things this pass does not read as CSS would: a string with a
- * raw line break in it, which CSS ends at the break, and an unquoted `url(`, in which an opening is
- * text.
+ * the line it opens on, and so do three things the generator does not read as CSS would: a string
+ * with a raw line break in it, which CSS ends at the break; a brace in a string, which the blocks
+ * are not looked for around; and an unquoted `url(`, in which an opening is text.
  */
 function stripped(css: string, file: string): Stripped {
   let text = "";
@@ -289,6 +331,9 @@ function stripped(css: string, file: string): Stripped {
         if (end >= css.length) throw located("a string that is never closed");
         const inside = css.charAt(end);
         if (NEWLINE.test(inside)) throw located("a string with a line break in it");
+        if (inside === "{" || inside === "}") {
+          throw located("a brace inside a string, which this generator does not read");
+        }
         if (inside === char) break;
         end += inside === "\\" ? 2 : 1;
       }

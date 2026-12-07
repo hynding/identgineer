@@ -271,6 +271,71 @@ describe("idg-button's look for a native element", () => {
     );
   });
 
+  it("refuses a rule nested in another, naming the file and the line of the nested one", () => {
+    for (const [css, line, prelude] of [
+      [".control {\n  color: red;\n  & .spinner {\n    display: none;\n  }\n}\n", 3, ".control"],
+      [".control {\n  :host(.x) & {\n    color: red;\n  }\n}\n", 2, ".control"],
+      [
+        ".label {\n  margin: 0;\n}\n.control {\n  &.size-sm {\n    gap: 0;\n  }\n}\n",
+        5,
+        ".control",
+      ],
+      [
+        "@media (forced-colors: active) {\n  .control {\n    @media (hover) {\n      color: red;\n    }\n  }\n}\n",
+        3,
+        ".control",
+      ],
+    ] as const) {
+      expect(() => buttonLook([{ file: "button.css", css }])).toThrow(
+        `button.css:${String(line)}: a rule nested in "${prelude}", which this generator does not read`,
+      );
+    }
+  });
+
+  it("refuses an at-rule it does not read, and leaves out keyframes, which only the spinner names", () => {
+    for (const [css, name] of [
+      ["@layer base {\n  .control {\n    color: red;\n  }\n}\n", "@layer"],
+      ["@starting-style {\n  .control {\n    opacity: 0;\n  }\n}\n", "@starting-style"],
+      ["@scope (.control) {\n  .label {\n    color: red;\n  }\n}\n", "@scope"],
+      ['@import "other.css";\n.control {\n  color: red;\n}\n', "@import"],
+    ] as const) {
+      expect(() =>
+        buttonLook([{ file: "button.css", css: `.label {\n  margin: 0;\n}\n${css}` }]),
+      ).toThrow(`button.css:4: the at-rule "${name}", which this generator does not read`);
+    }
+    expect(
+      buttonLook([
+        {
+          file: "button.css",
+          css: "@keyframes idg-spin {\n  to {\n    transform: rotate(360deg);\n  }\n}\n.label {\n  margin: 0;\n}\n",
+        },
+      ]),
+    ).toBe(`${HEADER}.idg-button-look-label{margin:0}\n`);
+  });
+
+  it("splits declarations only at their own semicolons, and keeps a string's whitespace as it is", () => {
+    expect(
+      buttonLook([
+        {
+          file: "button.css",
+          css: [
+            ".control {",
+            '  --x: "a;b";',
+            '  background-image: url("a;b.png"),',
+            "    linear-gradient(",
+            "      red,",
+            "      blue",
+            "    );",
+            "  content:   'two  spaces\\';  ';",
+            "}",
+          ].join("\n"),
+        },
+      ]),
+    ).toBe(
+      `${HEADER}.idg-button-look{--x:"a;b";background-image:url("a;b.png"), linear-gradient( red, blue );content:'two  spaces\\';  '}\n`,
+    );
+  });
+
   it("is made from the stylesheets idg-button's shadow root is styled with, but the visually hidden text's, which the page has its own of", () => {
     const button = readFileSync(new URL("../src/components/button/button.tsx", import.meta.url), {
       encoding: "utf8",
@@ -306,7 +371,7 @@ describe("a stylesheet's comments", () => {
     expect(() => withoutComments("a {}\n.b { color: red; }\n/* open", "button.css")).toThrow(
       "button.css:3: a comment that is never closed",
     );
-    expect(() => withoutComments('a { content: "open }', "button.css")).toThrow(
+    expect(() => withoutComments('a { content: "open', "button.css")).toThrow(
       "button.css:1: a string that is never closed",
     );
   });
@@ -336,6 +401,15 @@ describe("a stylesheet's comments", () => {
     );
     expect(() => withoutComments("a {\n  content: 'one\r\ntwo';\n}", "button.css")).toThrow(
       "button.css:2: a string with a line break in it",
+    );
+  });
+
+  it("stop the build at a brace inside a string, naming the file and its line", () => {
+    expect(() => withoutComments('a {\n  content: "}";\n}', "button.css")).toThrow(
+      "button.css:2: a brace inside a string, which this generator does not read",
+    );
+    expect(() => withoutComments("a[title='{'] {\n}", "button.css")).toThrow(
+      "button.css:1: a brace inside a string, which this generator does not read",
     );
   });
 
