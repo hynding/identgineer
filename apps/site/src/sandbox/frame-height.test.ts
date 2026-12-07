@@ -244,4 +244,71 @@ describe("what the frame says of its height", () => {
       reports([...COVER_HELD, TEXT_DRAWN, reading(594, 540), reading(214, 540), reading(214, 214)]),
     ).toEqual([...COVER_HELD_REPORTS, undefined, size(214), undefined]);
   });
+
+  it("sizes a card whose text is typed so fast that the frame reads it with the height the page gave it, and never holds it, in a 360 by 2400 window", () => {
+    expect(
+      reports([
+        reading(303, 303),
+        // A key every 5ms in idg-card's slot: the state drawn for a key is measured once the frame
+        // has taken the height reported for the one before, and the text has grown past it.
+        TEXT_DRAWN,
+        reading(354, 303),
+        reading(354, 303),
+        TEXT_DRAWN,
+        reading(380, 354),
+        reading(380, 354),
+      ]),
+    ).toEqual([size(303), size(354), undefined, size(380), undefined]);
+  });
+
+  it("lets a hold go as soon as the content no longer fills the frame, after its text alone changed or the frame's height alone", () => {
+    // Readings of a card typed into fast, in a 360 by 2400 window, the one that held it taken as a
+    // state drawn anew: on the stage, the scrollbar it had goes and it is shorter than the frame.
+    expect(
+      reports([
+        reading(226, 201),
+        STATE_DRAWN,
+        reading(252, 226),
+        reading(252, 226),
+        TEXT_DRAWN,
+        reading(226, 600),
+        reading(226, 226),
+      ]),
+    ).toEqual([size(226), FOLLOWS, undefined, size(226), undefined]);
+    // The same card held on the stage with its long text, deleted back one word at a time: held
+    // while it fills the frame, let go once it does not.
+    expect(
+      reports([
+        reading(841, 128),
+        reading(866, 600),
+        TEXT_DRAWN,
+        reading(610, 600),
+        TEXT_DRAWN,
+        reading(508, 600),
+        reading(508, 508),
+      ]),
+    ).toEqual([size(841), FOLLOWS, undefined, size(508), undefined]);
+    // Held content that stays as it is while the stage grows taller than it (the window taller).
+    expect(reports([reading(500, 128), reading(520, 480), reading(520, 600)])).toEqual([
+      size(500),
+      FOLLOWS,
+      size(520),
+    ]);
+  });
+
+  it("keeps holding content exactly as tall as the frame, which fills it", () => {
+    expect(reports([...COVER_HELD, reading(600, 600), reading(540, 540)])).toEqual([
+      ...COVER_HELD_REPORTS,
+      undefined,
+      undefined,
+    ]);
+  });
+
+  it("reports content exactly as tall as the frame's new height, both changed in one reading, at its height and does not hold it", () => {
+    expect(reports([reading(585, 222), reading(560, 560), reading(560, 560)])).toEqual([
+      size(585),
+      size(560),
+      undefined,
+    ]);
+  });
 });

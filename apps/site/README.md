@@ -443,14 +443,18 @@ control again (off, then on) draws the dialog open again.
   always knows the height the page last gave it. Content that is still taller than the frame once the
   frame has taken the height it reported follows that height: content that takes the height it is
   given would be as tall as the frame, and a scrollbar that went as the frame grew only makes it
-  wider, so shorter. The frame says so once (`follows-height`). The page then holds the frame on a
+  wider, so shorter; but not in a reading of new text alone, which is text typed so fast that the
+  frame took one key's height before it measured the next. The frame says so once (`follows-height`). The page then holds the frame on a
   stage of 600px, or three quarters of the window's height if that is less, which the stylesheet
   keeps as the window changes (`75vh`), and the frame scrolls inside it. While it is held, a change
   of the frame's height (the stage, the window) is the content following it and is not reported, nor
   is a change of the slot's text alone (a cover's text typed in, one key at a time, which may be
   taller than the stage), so neither starts the climb again; any other change, by itself or in a new
   state (another component, or the cover's least height set to a fixed size), is reported and the
-  frame hugs the content again. A change that leaves the content's height as it is says nothing,
+  frame hugs the content again, and so does any reading in which the content no longer fills the
+  held frame, whatever changed, so a hold always ends once the frame would be empty below its
+  content (typing faster than 100 keys a second into a card with scrollbars shown can still hold it
+  once its text is taller than the stage; it is let go as the text is deleted). A change that leaves the content's height as it is says nothing,
   so a held cover whose text is taller than the stage stays held when its least height is set to a
   fixed one shorter than the text, and scrolls on the stage. A new component is drawn in the frame at the height it had, with no
   drop to the least height first, so such a preview takes two steps, to its content's height and

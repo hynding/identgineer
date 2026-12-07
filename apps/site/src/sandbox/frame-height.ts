@@ -20,13 +20,17 @@ export type HeightReport =
  *
  * Content is reported at the first reading and whenever it changes. It follows the frame's height
  * when the frame's height changed (to the height reported) and the content is still taller than the
- * frame: content that takes the height it is given is then as tall as the frame, and a scrollbar
+ * frame, in a reading that is not of a new text alone (typed so fast that the frame took the height
+ * of one key's text before it measured the next, which is text grown, not content following): content that takes the height it is given is then as tall as the frame, and a scrollbar
  * that went with the frame's growth only makes it wider, so shorter. That is said once; the page
  * then holds the frame on a stage of its own and the frame scrolls. While held, a change of the
  * frame's height (the stage, the window) is the content following it and is not reported, nor is a
  * change of the slot's text alone (a cover's text typed in, which may be taller than the stage), so
  * neither starts the climb again. Any other change, by itself or in a state drawn anew (another
- * component, another property), is reported, and the frame hugs the content again.
+ * component, another property), is reported, and the frame hugs the content again. So is any
+ * reading of a held frame whose content no longer fills it, whatever changed, so a hold always ends
+ * once it leaves the frame empty below the content: a frame shrinking to its content never starts a
+ * climb.
  */
 export class FrameHeight {
   private last: HeightReading | undefined;
@@ -44,10 +48,11 @@ export class FrameHeight {
     this.last = reading;
     this.textOnly = false;
     if (last === undefined) return this.size(reading);
+    if (this.held && reading.content < reading.viewport) return this.size(reading);
     if (reading.content === last.content) return undefined;
     const resized = reading.viewport !== last.viewport;
     if (this.held) return resized || textOnly ? undefined : this.size(reading);
-    if (resized && reading.content > reading.viewport) {
+    if (resized && !textOnly && reading.content > reading.viewport) {
       this.held = true;
       return { type: "follows-height" };
     }
