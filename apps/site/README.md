@@ -748,7 +748,7 @@ page that needs more is named in `PAGE_BUDGETS` with its reason, and may not be 
 | Total blocking time      | 300 ms | 207 ms at the slowest median (the home page in the bento layout); 251 ms in a run                           |
 | Cumulative layout shift  | 0.02   | 0 in every median; 0.043 in the worst of 1470 runs                                                          |
 | JavaScript               | 295 KB | 284 KB (the home page; the sandbox 281 KB; the brand components' pages: 307 to 343 KB, each its own budget) |
-| CSS                      | 40 KB  | 38.5 KB (the sandbox: 59 KB with its frame's, its own budget)                                               |
+| CSS                      | 40 KB  | 38.5 KB (the sandbox: 60 KB with its frame's, its own budget)                                               |
 | Fonts, images            | 0      | 0                                                                                                           |
 | Requests                 | 55     | 51 (the home page in every layout and two of the brand components' pages)                                   |
 
@@ -763,15 +763,19 @@ an exclusion of a page it does not belong to.
 The sandbox's page does less as it loads: its catalogue's 62 Try buttons are native buttons
 in a small ghost `idg-button`'s look, not components that each hydrate: the look is the components
 package's `button-look.css`, which its build makes from the component's own stylesheets and a test
-there holds equal to the component in every state and look, and the page loads it with its own, and it gives
+there holds equal to the component in every state and look, and the prerender writes its small
+ghost rules at the head of the page's own stylesheet, and it gives
 its preview frame its address once it has hydrated and is idle, not in the prerendered page, so the
 frame's document, script and first drawing come after the page's own work. In five local runs its
 median total blocking time went from 205 to 63ms and its performance from 96 to 99 (the Try buttons
-alone: 180ms and 97; the idle frame alone: about the same as before). It still counts the load of
+alone: 180ms and 97; the idle frame alone: about the same as before). With the look from the
+components package written at the head of the page's own stylesheet (a file of its own would carry
+the site's headers, which are larger than the look), five runs on a busier machine (its calibration
+page's work 634 to 1065ms) gave a median of 120ms and 98, and 60 KB of style. It still counts the load of
 the frame, a document of its own whose script and stylesheets are transferred again: the frame asks for them anonymously from its opaque origin, and
 the browser keeps what such a document loads apart from what the page loaded, from any host, cached
 or not:
-49 KB of script and 16 KB of style of the page's 281 KB and 59 KB. Its script is within the default
+49 KB of script and 16 KB of style of the page's 281 KB and 60 KB. Its script is within the default
 budget; its style has a budget of its own, 62 KB. The frame's page, measured alone, is within the
 default. The sandbox's two components show and follow the variation with the registry of
 `@identgineer/variations` alone (`src/sandbox/variation-root.ts`), and its summaries' wrap points

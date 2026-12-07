@@ -1,4 +1,4 @@
-import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { HydrateResults, SerializeDocumentOptions } from "@stencil/core/internal";
@@ -9,6 +9,7 @@ import { tableCardsCss } from "../src/content/table-cards.ts";
 import { NO_LABELS, type NavigationLabels } from "../src/content/navigation.ts";
 import { checkReference } from "../src/reference/component-pages.ts";
 import { BUNDLES } from "@identgineer/components/bundles";
+import { buttonLookOfComponent } from "@identgineer/components/button-look";
 import { readDocsFile } from "../src/reference/docs-file.ts";
 import { builtReference } from "../src/reference/generated-routes.ts";
 import {
@@ -62,17 +63,14 @@ const WWW = outputFolder(process.argv.slice(2));
 const MODULE_SCRIPT = "/build/site.esm.js";
 const ICON = "/assets/favicon.svg";
 const TOKENS = "/assets/tokens.css";
-/**
- * The sandbox page's own stylesheets, which no other page loads: idg-button's look for its native Try
- * buttons, from the components package, and its own.
- */
-const SANDBOX_STYLESHEETS = ["/assets/button-look.css", "/assets/sandbox.css"];
+/** The sandbox page's own stylesheet, which no other page loads. */
+const SANDBOX_STYLESHEET = "/assets/sandbox.css";
 /** The preview frame's stylesheets: the tokens and its own, nothing of the site's pages. */
 const FRAME_STYLESHEETS = [TOKENS, "/assets/sandbox-frame.css"];
 
 /**
  * The files a page loads; the head script is that of a build that tracks itself or not, and the
- * sandbox's page adds its own stylesheets.
+ * sandbox's page adds its own stylesheet.
  */
 function documentAssets(options: HeadScriptOptions, page: PrerenderedPage): DocumentAssets {
   return {
@@ -81,7 +79,7 @@ function documentAssets(options: HeadScriptOptions, page: PrerenderedPage): Docu
       TOKENS,
       "/assets/site.css",
       "/assets/table-cards.css",
-      ...(page.component === "site-sandbox-page" ? SANDBOX_STYLESHEETS : []),
+      ...(page.component === "site-sandbox-page" ? [SANDBOX_STYLESHEET] : []),
     ],
     moduleScript: MODULE_SCRIPT,
     icon: ICON,
@@ -165,6 +163,16 @@ async function render(hydrate: HydrateModule, input: PageInput): Promise<string>
  */
 const UNUSED_OUTPUT = ["host.config.json", "build/site.js", "build/index.esm.js"];
 
+/**
+ * The sandbox page's stylesheet: idg-button's small ghost look for its native Try buttons, made from
+ * the component's own rules by the components package, then the page's own rules. One file, since
+ * each response carries the site's headers, which are larger than the look.
+ */
+function sandboxStylesheet(): string {
+  const look = buttonLookOfComponent({ sizes: ["sm"], variants: ["ghost"] });
+  return `${look}\n${readFileSync(join(SITE, "src/styles/sandbox.css"), "utf8")}`;
+}
+
 function write(file: string, content: string): void {
   const path = join(WWW, file);
   mkdirSync(dirname(path), { recursive: true });
@@ -224,6 +232,7 @@ async function prerender(): Promise<void> {
   // The rules that draw a table as cards are written from the widths the content code names, so a
   // page carries them in its head, as a stylesheet, whichever of its blocks is a table.
   write("assets/table-cards.css", tableCardsCss());
+  write(SANDBOX_STYLESHEET.slice(1), sandboxStylesheet());
   write(HEAD_SCRIPT, headScript(headScriptOptions(backend)));
   write("sitemap.xml", sitemapXml(siteUrl, noIndex, generated));
   write("robots.txt", robotsTxt(siteUrl));
