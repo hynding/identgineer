@@ -67,7 +67,7 @@ export function onlyTextChanged(previous: SandboxState | undefined, next: Sandbo
   const names = Object.keys(previous.props);
   return (
     names.length === Object.keys(next.props).length &&
-    names.every((name) => name in next.props && previous.props[name] === next.props[name])
+    names.every((name) => previous.props[name] === next.props[name])
   );
 }
 
