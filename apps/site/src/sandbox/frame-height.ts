@@ -1,12 +1,10 @@
 /**
  * What the frame measures, each time its preview's box or its own changes: the preview's height and
- * width, and the frame's, which the page sets (its height) and the window gives (its width).
+ * the frame's, which the page sets.
  */
 export interface HeightReading {
   readonly content: number;
-  readonly contentWidth: number;
   readonly viewport: number;
-  readonly viewportWidth: number;
 }
 
 /**
@@ -18,65 +16,38 @@ export type HeightReport =
 
 /**
  * Turns the frame's readings into what it reports. The frame reads when its preview's box changes
- * and when its own does, so the last reading always has the height the page last gave it.
+ * and when its own does, so the last reading always has the height the frame was given last.
  *
- * Content is reported when drawn and whenever it changes. It follows the frame's height only when it
- * changed in answer to a height the page set after the last report, toward that report, with neither
- * its width nor the frame's changed: that is said once, the page then holds the frame at a height of
- * its own and the frame scrolls. The hold ends, and the content is reported again, when the content
- * changes by itself and no longer fills the frame, when a new state of the element does not fill it,
- * and when another element is drawn. A new state of the same element whose content still fills the
- * frame keeps it, so typing in a cover's text does not start the climb again at each key.
+ * Content is reported at the first reading and whenever it changes. It follows the frame's height when the
+ * frame's height changed and the content changed by exactly as much, so it stays the same amount
+ * taller than the frame (its padding): a content that wraps differently at another width changes by
+ * some other amount. That is said once; the page then holds the frame on a stage of its own and the
+ * frame scrolls. The content stays held while it keeps that same excess over the frame, whatever the
+ * frame's height (the stage follows the window), and in a new state drawn with it (a cover's text
+ * typed in), so typing does not start the climb again at each key. Any other content, in a state
+ * drawn anew or changed by itself, is reported, and the frame hugs it again.
  */
 export class FrameHeight {
-  private tag = "";
   private last: HeightReading | undefined;
-  private reported: number | undefined;
-  private follows = false;
-
-  /** A state of the tag was drawn: the next reading is reported. */
-  drawn(tag: string): void {
-    if (tag !== this.tag) this.follows = false;
-    this.tag = tag;
-    this.last = undefined;
-  }
+  /** How much taller than the frame content that follows its height is, while it is held. */
+  private excess: number | undefined;
 
   read(reading: HeightReading): HeightReport | undefined {
     const last = this.last;
     this.last = reading;
-    if (last === undefined) {
-      if (this.follows && reading.content > reading.viewport) return { type: "follows-height" };
-      return this.size(reading);
-    }
-    const contentChanged = reading.content !== last.content;
-    const heightSet = reading.viewport !== last.viewport;
-    if (this.follows) {
-      return !heightSet && contentChanged && reading.content <= reading.viewport
-        ? this.size(reading)
-        : undefined;
-    }
-    if (!contentChanged) return undefined;
-    if (heightSet && this.answers(last, reading)) {
-      this.follows = true;
+    const excess = reading.content - reading.viewport;
+    if (this.excess !== undefined) return excess === this.excess ? undefined : this.size(reading);
+    if (last === undefined) return this.size(reading);
+    if (reading.content === last.content) return undefined;
+    if (excess === last.content - last.viewport) {
+      this.excess = excess;
       return { type: "follows-height" };
     }
     return this.size(reading);
   }
 
   private size(reading: HeightReading): HeightReport {
-    this.follows = false;
-    this.reported = reading.content;
+    this.excess = undefined;
     return { type: "size", height: reading.content };
-  }
-
-  /** Whether the frame's new height is the page's answer to the last report, and nothing else moved. */
-  private answers(last: HeightReading, reading: HeightReading): boolean {
-    const reported = this.reported;
-    return (
-      reported !== undefined &&
-      reading.viewportWidth === last.viewportWidth &&
-      reading.contentWidth === last.contentWidth &&
-      Math.abs(reading.viewport - reported) < Math.abs(last.viewport - reported)
-    );
   }
 }

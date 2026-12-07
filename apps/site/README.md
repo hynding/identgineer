@@ -440,15 +440,20 @@ control again (off, then on) draws the dialog open again.
   frame's own height instead (a cover as tall as the screen, `min-height="screen"`), so each height
   the page gave it would make it taller again. The frame tells that apart (`src/sandbox/frame-height.ts`):
   it reads when its preview's box changes and when its own does (the window's `resize`), so it
-  always knows the height the page last gave it, and content that changed in answer to that height,
-  toward what the frame reported, with neither its width nor the frame's changed, follows it; the
-  frame says so once (`follows-height`). The page then holds the frame on a stage of 600px, or three
-  quarters of the window's height if that is less, and the frame scrolls inside it; for later states
-  of that element the frame stays on the stage while its content fills the frame. The hold ends when
-  the content no longer fills the frame, by itself or in a new state, and when another component is
-  opened. Such a preview takes two steps, to its content's height and then to the stage, and no
-  more; content that wraps as the window narrows or widens takes one step each way and is never
-  held, and content that grows by itself is followed up to 1600px. The unit tests replay readings
+  always knows the height the page last gave it, and content that changed by exactly as much as that
+  height follows it: it stays the same amount taller than the frame (its padding), where content
+  that wraps differently at another width, or as a scrollbar comes or goes, changes by some other
+  amount. The frame says so once (`follows-height`). The page then holds the frame on a stage of
+  600px, or three quarters of the window's height if that is less, which the stylesheet keeps as the
+  window changes (`75vh`), and the frame scrolls inside it. The content stays held while it keeps that
+  same excess over the frame, whatever the stage's height and through a state drawn with it (a
+  cover's text typed in, one key at a time); any other content, by itself or in a new state (another
+  component, or the cover's least height set to a fixed size), is reported and the frame hugs it
+  again. A new component is drawn in the frame at the height it had, with no drop to the least
+  height first, so such a preview takes two steps, to its content's height and then to the stage, and
+  no more; content that wraps as the window narrows or widens takes one step each way, or two
+  narrowing where a scrollbar shows while the frame is shorter than it, and is never held; and
+  content that grows by itself is followed up to 1600px. The unit tests replay readings
   recorded in Chromium. The browser
   does not lay out a frame of another origin while it is out of view, so a change made then is
   reported when the frame comes into view.
@@ -753,7 +758,7 @@ ms`. To change a budget, change it in `budgets.ts` with the measurement that jus
 tests refuse a score under 95, a layout shift over 0.02, a limit for a page that is not measured and
 an exclusion of a page it does not belong to.
 
-The sandbox's page does less as it loads: its catalogue's sixty-five Try buttons are native buttons
+The sandbox's page does less as it loads: its catalogue's 62 Try buttons are native buttons
 drawn as small ghost ones (`src/styles/sandbox.css`), not components that each hydrate, and it gives
 its preview frame its address once it has hydrated and is idle, not in the prerendered page, so the
 frame's document, script and first drawing come after the page's own work. In five local runs its
@@ -1046,7 +1051,12 @@ with nothing logged in error; sets each kind of property through its control, un
 reopens the address to the same state; shows each sample picture painted in each picture property
 and a brand's logo drawn from data; logs events with their detail as text; sizes the frame to its
 content in one step and checks it settles, and holds a cover as tall as the screen on its stage
-after two steps, through a change; checks
+after two steps, through a change. A second project shows scrollbars, as most desktops do, which
+Playwright otherwise hides (`browser/sandbox-scrollbars.browser.ts`, in the sandbox's part): a card
+that wraps is hugged as the window narrows to 360px and widens, never held; a held cover is let go
+for a sign-in form, which is drawn at its own height, and for a fixed least height, and held again
+for `screen`; the held stage keeps to three quarters of the window as its height changes; and a
+cover chosen after a form is held in two steps. It checks
 that the page loads the frame once, that a link in the preview leaves the frame on its page, and that
 Try brings the workbench's heading into view below the bar, focused. Against the isolation: the frame
 has the origin `null` and reading the site's storage, cookies or page throws; hostile messages to the

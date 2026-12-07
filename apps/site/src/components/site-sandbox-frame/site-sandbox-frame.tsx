@@ -102,12 +102,9 @@ export class SiteSandboxFrame {
 
   private reportHeight() {
     if (this.root === undefined || !this.measuring) return;
-    const box = this.root.getBoundingClientRect();
     const report = this.height.read({
-      content: Math.ceil(box.height),
-      contentWidth: Math.round(box.width),
+      content: Math.ceil(this.root.getBoundingClientRect().height),
       viewport: document.documentElement.clientHeight,
-      viewportWidth: document.documentElement.clientWidth,
     });
     if (report !== undefined) this.post(report);
   }
@@ -157,7 +154,6 @@ export class SiteSandboxFrame {
       if (drawing !== this.drawing) return;
       this.status = "drawn";
       this.post({ type: "rendered", tag: entry.tag });
-      this.height.drawn(entry.tag);
       this.measuring = true;
       this.reportHeight();
     });

@@ -91,6 +91,12 @@
   visibility: hidden;
 }
 
+/* A held stage: 600px at most and three quarters of the window's height, as the page first sets it
+   (site-sandbox-page), kept so as the window changes, a phone turned on its side included. */
+.sandbox-frame.is-held {
+  block-size: max(128px, min(600px, 75vh));
+}
+
 .sandbox-stage.is-shown .sandbox-frame {
   visibility: visible;
 }

@@ -106,6 +106,8 @@ export class SiteSandboxPage {
   /** Whether the frame has said nothing since the page was hydrated, for longer than it should. */
   @State() frameSilent = false;
   @State() frameHeight: number = FRAME_HEIGHT.initial;
+  /** Whether the frame holds content that follows its height on the stage. */
+  @State() held = false;
   @State() log: readonly LoggedEvent[] = [];
 
   private parsed: Catalogue | undefined;
@@ -219,12 +221,16 @@ export class SiteSandboxPage {
         this.refused = true;
         break;
       case "size":
+        this.held = false;
         this.frameHeight = Math.min(
           FRAME_HEIGHT.most,
           Math.max(FRAME_HEIGHT.least, Math.ceil(message.height)),
         );
         break;
       case "follows-height":
+        // The stylesheet keeps a held stage within the window as the window changes; the height
+        // written is the same, for a browser that has not laid the page out yet.
+        this.held = true;
         this.frameHeight = Math.max(
           FRAME_HEIGHT.least,
           Math.min(FRAME_HEIGHT.stage, Math.floor(window.innerHeight * STAGE_SHARE)),
@@ -251,10 +257,9 @@ export class SiteSandboxPage {
 
   /** Opens a state of another component, or the same one anew: nothing typed or logged is kept. */
   private open(state: SandboxState, dropped = 0) {
-    if (state.tag !== this.state?.tag) {
-      this.log = [];
-      this.frameHeight = FRAME_HEIGHT.initial;
-    }
+    // The frame keeps its height until it reports the new element's, so the stage does not drop to
+    // its least and climb again from there.
+    if (state.tag !== this.state?.tag) this.log = [];
     this.drafts = {};
     this.dropped = dropped;
     this.change(state);
@@ -476,7 +481,7 @@ export class SiteSandboxPage {
         </div>
         <div class={{ "sandbox-stage": true, "is-shown": this.frameShown }}>
           <iframe
-            class="sandbox-frame"
+            class={{ "sandbox-frame": true, "is-held": this.held }}
             // No address until the page is idle (loadFrameWhenIdle).
             sandbox="allow-scripts"
             title={`Preview of ${entry.tag}`}
@@ -554,7 +559,7 @@ export class SiteSandboxPage {
                       <code>{component.tag}</code>
                     </a>
                     <span class="sandbox-catalogue-summary">{component.summary}</span>
-                    {/* A native button drawn as a small ghost one: sixty-five components of a
+                    {/* A native button drawn as a small ghost one: 62 components of a
                         button would each hydrate as the page loads, the most of its blocking time. */}
                     <button
                       type="button"
