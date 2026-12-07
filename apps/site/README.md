@@ -1068,24 +1068,26 @@ desktops do (`browser/sandbox-height.browser.ts`, in the sandbox's part), which 
 the visitor sees, not only the last: a card in one step from the least, and one each way as the
 window narrows to 360px and widens (two narrowing where a scrollbar goes); a cover as tall as the
 screen and `idg-layout` at the most in one step, a cover after a card too, unmoved as its text is
-typed; each least height of a cover the same opened directly and after one as tall as the screen, at
-360 by 500 and 1280 by 900; a cover measured again as the window's height changes, a step each way;
-a growing text area with forty lines typed 20 to 33ms apart, a card whose padding grows through a
-transition, and text added in twenty steps a frame apart, each followed to its height or the most
-and back; a word wider than the frame drawn whole with its sideways scrollbar; and every component
-settled at its height within the bounds, with no report for a second, at 360 by 640 and 1280 by 900.
-It checks that the page loads the frame once, that a link in the preview leaves the frame on its
-page, and that Try brings the workbench's heading into view below the bar, focused. Against the
-isolation: the frame has the origin `null` and reading the site's storage, cookies or page throws;
-hostile messages to the frame (the wrong shape or version, a tag, attribute or address the catalogue
-refuses, an oversized text, an own `__proto__` property, a message from the frame itself) and to the
-page (from the page itself, undeclared events, the wrong component, heights out of bounds) are
-ignored, and markup in a valid one is drawn as text; a hostile fragment sets nothing it refuses and
-opens no dialog; the frame's and the assets' headers are the ones above, the sandbox page may frame
-only its own origin and no other page may frame the frame. Without JavaScript the page says the
-preview needs it and links every component; and the page with its preview drawn passes axe in each
-of the eight layouts, light and dark. The fixture fails any test on a console error, a policy
-violation or a request to another origin, from the page or the frame.
+typed; a report of a new state made before the frame had its most height, as a frame in a process of
+its own could send, not taken; each least height of a cover the same opened directly and after one
+as tall as the screen, at 360 by 500 and 1280 by 900; a cover measured again as the window's height
+changes, a step each way; a growing text area with forty lines typed 20 to 33ms apart, a card whose
+padding grows through a transition, and text added in twenty steps a frame apart, each followed to
+its height or the most and back; a word wider than the frame drawn whole with its sideways
+scrollbar; and every component settled at its height within the bounds, with no report for a second,
+at 360 by 640 and 1280 by 900. It checks that the page loads the frame once, that a link in the
+preview leaves the frame on its page, and that Try brings the workbench's heading into view below
+the bar, focused. Against the isolation: the frame has the origin `null` and reading the site's
+storage, cookies or page throws; hostile messages to the frame (the wrong shape or version, a tag,
+attribute or address the catalogue refuses, an oversized text, an own `__proto__` property, a
+message from the frame itself) and to the page (from the page itself, undeclared events, the wrong
+component, heights out of bounds) are ignored, and markup in a valid one is drawn as text; a hostile
+fragment sets nothing it refuses and opens no dialog; the frame's and the assets' headers are the
+ones above, the sandbox page may frame only its own origin and no other page may frame the frame.
+Without JavaScript the page says the preview needs it and links every component; and the page with
+its preview drawn passes axe in each of the eight layouts, light and dark. The fixture fails any
+test on a console error, a policy violation or a request to another origin, from the page or the
+frame.
 
 The sandbox's sweep (`browser/sandbox-fit.browser.ts`) opens the sandbox on `idg-input`, the
 component with the most controls and the longest names, at 320px in every design with every layout

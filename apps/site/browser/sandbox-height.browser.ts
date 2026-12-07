@@ -2,6 +2,7 @@ import type { Frame, Page } from "@playwright/test";
 import { BUNDLES } from "@identgineer/components/bundles";
 import { readDocsFile } from "../src/reference/docs-file";
 import { sandboxCatalogue } from "../src/sandbox/catalogue-build";
+import { SANDBOX_PROTOCOL, SANDBOX_PROTOCOL_VERSION } from "../src/sandbox/protocol";
 import { expect, test } from "./fixtures";
 import { SANDBOX_HEIGHT_TAG } from "./parts";
 import {
@@ -136,6 +137,45 @@ test.describe("the sandbox's frame height", { tag: SANDBOX_HEIGHT_TAG }, () => {
     const cap = await capHeight(page);
     expect(await settled(page, frame)).toBe(cap);
     expect(await stageHeights(page)).toEqual([FLOOR, card, cap]);
+  });
+
+  test("takes no report of a new state made before the frame had its most height, as a frame in a process of its own could send", async ({
+    page,
+  }) => {
+    // In the frame, before its own script: answer the next render at once with the height of a
+    // reading not made at the most, as a frame laid out after the page's message could.
+    await page.addInitScript(
+      ([protocol, version]) => {
+        if (window.parent === window) return;
+        window.addEventListener("message", (event) => {
+          const data = event.data as { type?: unknown; draw?: unknown };
+          const stale = (window as unknown as { staleOnce?: boolean }).staleOnce;
+          if (data.type !== "render" || stale !== true) return;
+          (window as unknown as { staleOnce: boolean }).staleOnce = false;
+          window.parent.postMessage(
+            { protocol, version, type: "size", height: 999, viewport: 300, draw: data.draw },
+            "*",
+          );
+        });
+      },
+      [SANDBOX_PROTOCOL, SANDBOX_PROTOCOL_VERSION] as const,
+    );
+    const frame = await openInView(
+      page,
+      `v=1&component=idg-card&slot=${encodeURIComponent(LONG_TEXT)}`,
+    );
+    const card = await settled(page, frame);
+    const before = (await stageHeights(page)).length;
+    await frame.evaluate(() => {
+      (window as unknown as { staleOnce: boolean }).staleOnce = true;
+    });
+    await goTo(page, frame, "v=1&component=idg-badge", "idg-badge");
+    expect(await settled(page, frame)).toBe(FLOOR);
+    expect(
+      await frame.evaluate(() => (window as unknown as { staleOnce: boolean }).staleOnce),
+    ).toBe(false);
+    expect(card).toBeGreaterThan(FLOOR);
+    expect(await seenSince(page, before)).toEqual([FLOOR]);
   });
 
   for (const size of [
