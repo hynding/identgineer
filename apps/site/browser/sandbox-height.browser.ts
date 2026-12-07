@@ -174,36 +174,41 @@ test.describe("the sandbox's frame height", { tag: SANDBOX_HEIGHT_TAG }, () => {
     expect(await stageHeights(page)).toEqual([FLOOR, card, cap]);
   });
 
-  test("takes no report of a new state made before the frame had its most height, as a frame in a process of its own could send", async ({
+  test("takes no report of a new state made before the frame had its most height, as a frame in a process of its own could send, nor a late one of the state before", async ({
     page,
   }) => {
-    // In the frame, before its own script: answer the next render at once with the height of a
-    // reading not made at the most, as a frame laid out after the page's message could.
+    // In the frame, before its own script: answer the next render at once with a reading not
+    // made at the most, as a frame laid out after the page's message could, and once the frame
+    // has settled with a late one of the state before made at the most.
     await page.addInitScript(
       ([protocol, version]) => {
         if (window.parent === window) return;
+        const sizing = window as unknown as { staleOnce?: number; staleSent?: boolean };
         window.addEventListener("message", (event) => {
           const data = event.data as { type?: unknown; draw?: unknown };
           // The most height, which the test gives once it wants the next render answered.
-          const stale = (window as unknown as { staleOnce?: number }).staleOnce ?? 0;
+          const stale = sizing.staleOnce ?? 0;
           if (data.type !== "render" || stale === 0) return;
-          (window as unknown as { staleOnce: number }).staleOnce = 0;
-          // Made before the frame was given the most, and made of the state before at the most.
+          sizing.staleOnce = 0;
+          // Heights within the bounds and the badge's neither, so taking either would show.
           window.parent.postMessage(
-            { protocol, version, type: "size", height: 999, viewport: 300, draw: data.draw },
+            { protocol, version, type: "size", height: 200, viewport: 300, draw: data.draw },
             "*",
           );
-          window.parent.postMessage(
-            {
-              protocol,
-              version,
-              type: "size",
-              height: 999,
-              viewport: stale,
-              draw: Number(data.draw) - 1,
-            },
-            "*",
-          );
+          setTimeout(() => {
+            window.parent.postMessage(
+              {
+                protocol,
+                version,
+                type: "size",
+                height: 300,
+                viewport: stale,
+                draw: Number(data.draw) - 1,
+              },
+              "*",
+            );
+            sizing.staleSent = true;
+          }, 500);
         });
       },
       [SANDBOX_PROTOCOL, SANDBOX_PROTOCOL_VERSION] as const,
@@ -214,17 +219,19 @@ test.describe("the sandbox's frame height", { tag: SANDBOX_HEIGHT_TAG }, () => {
     );
     const card = await settled(page, frame);
     const before = (await stageHeights(page)).length;
+    const given = (await givenHeights(page)).length;
     const cap = await capHeight(page);
     await frame.evaluate((most) => {
       (window as unknown as { staleOnce: number }).staleOnce = most;
     }, cap);
     await goTo(page, frame, "v=1&component=idg-badge", "idg-badge");
     expect(await settled(page, frame)).toBe(FLOOR);
-    expect(await frame.evaluate(() => (window as unknown as { staleOnce: number }).staleOnce)).toBe(
-      0,
-    );
+    expect(
+      await frame.evaluate(() => (window as unknown as { staleSent?: boolean }).staleSent),
+    ).toBe(true);
     expect(card).toBeGreaterThan(FLOOR);
     expect(await seenSince(page, before)).toEqual([FLOOR]);
+    expect((await givenHeights(page)).slice(given)).toEqual([cap, FLOOR]);
   });
 
   for (const size of [
