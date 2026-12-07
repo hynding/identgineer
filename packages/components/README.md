@@ -1122,9 +1122,9 @@ actions centred under it, until 56rem, and puts the actions at the strip's end f
 makes its header a row of three tiles (brand, navigation, actions) from 72rem, the brand's tile at
 most a fifth of the row but never narrower than its longest word (a mark and a name that may wrap
 stack, and a word breaks only where it fits nowhere), and the tiles a step less padded at the sides
-than above and below: with a third and the same padding all round, the site's eight links in a
-roomy UX mode would take a third row between the brand's tile and the actions' one up to about
-1216px.
+than above and below: with a third and the same padding all round, the site's eight links took a
+third row in the focus mode in `brutalist` and `pixel` at 1152 and 1168px, the only widths and looks
+of the rows' sweep (`browser/navigation-rows.browser.ts` in the site, every 16px) where they did.
 
 Where the navigation is a row (`top-bar`, `magazine`, `centered`, `bento`), its links wrap, balanced
 and centred, onto as many rows as they need: the stylesheet does not count them, and nothing turns
@@ -1132,7 +1132,8 @@ a crowded row into the menu. The site's eight links take at most two rows in eve
 and both fonts from 640 to 1920px (its `browser/navigation-rows.browser.ts`); ten links of the same
 length take three in the focus mode (`magazine` at 640 to 672px, `bento` at 1152 to about 1264px, in
 Inter), twelve take three in every row layout at some widths (in `centered`, whose navigation has
-a measure of its own, at every width), and twenty take several (`layout-top-bar-wrap`), none cut or
+a measure of its own, at every width in the spacious and focus modes, at 640px and from 1216px in
+the comfortable one and at none in the compact one), and twenty take several (`layout-top-bar-wrap`), none cut or
 alone on a row. A page with more links than its bar holds in two rows uses a layout whose
 navigation is a column or a menu: `side-rail`, `dashboard`, `split-hero` or `immersive`.
 
