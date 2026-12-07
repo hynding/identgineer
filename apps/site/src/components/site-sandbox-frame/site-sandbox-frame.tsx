@@ -2,10 +2,9 @@ import { Build, Component, Prop, State, h } from "@stencil/core";
 import { REGISTRY, type VariationState } from "@identgineer/variations";
 import { entryOf, readCatalogue, type Catalogue } from "../../sandbox/catalogue";
 import { detailText } from "../../sandbox/detail-text";
-import { FrameHeight, heightReading } from "../../sandbox/frame-height";
+import { heightReading, type HeightReport } from "../../sandbox/frame-height";
 import { drawPreview, type Preview } from "../../sandbox/frame-preview";
 import { readPageMessage, sandboxMessage, type FrameMessage } from "../../sandbox/protocol";
-import { onlyTextChanged } from "../../sandbox/state";
 import { showVariation } from "../../sandbox/variation-root";
 
 /** What the frame shows: a note until it has drawn a state the page sent, then the preview. */
@@ -51,7 +50,10 @@ export class SiteSandboxFrame {
   private root: HTMLElement | undefined;
   private preview: Preview | undefined;
   private resizes: ResizeObserver | undefined;
-  private readonly height = new FrameHeight();
+  /** The number of the last state the page sent, which the frame's reports carry. */
+  private draw = 0;
+  /** What the frame reported last, so it says nothing while nothing changes. */
+  private reported: HeightReport | undefined;
   /** How many states have been drawn, so only the last is reported once its element is ready. */
   private drawing = 0;
   /** Whether the last state drawn is ready, so its height is its own and not the one before it. */
@@ -103,14 +105,22 @@ export class SiteSandboxFrame {
 
   private reportHeight() {
     if (this.root === undefined || !this.measuring) return;
-    const report = this.height.read(
-      heightReading({
-        box: this.root.getBoundingClientRect().height,
-        frame: window.innerHeight,
-        visible: document.documentElement.clientHeight,
-      }),
-    );
-    if (report !== undefined) this.post(report);
+    const reading = heightReading({
+      box: this.root.getBoundingClientRect().height,
+      frame: window.innerHeight,
+      visible: document.documentElement.clientHeight,
+    });
+    const report = { height: reading.content, viewport: reading.viewport, draw: this.draw };
+    const last = this.reported;
+    if (
+      last?.height === report.height &&
+      last.viewport === report.viewport &&
+      last.draw === report.draw
+    ) {
+      return;
+    }
+    this.reported = report;
+    this.post({ type: "size", ...report });
   }
 
   private readonly resized = () => {
@@ -142,7 +152,7 @@ export class SiteSandboxFrame {
     if (entry === undefined) return;
     showVariation(document.documentElement, { ...DEFAULT_VARIATION, ...message.variation });
     this.measuring = false;
-    const textOnly = onlyTextChanged(this.preview?.state, message.preview);
+    this.draw = message.draw;
     this.preview = drawPreview(this.root, entry, message.preview, this.preview, (name, detail) => {
       this.post({ type: "event", tag: entry.tag, name, detail: detailText(detail) });
     });
@@ -159,7 +169,6 @@ export class SiteSandboxFrame {
       if (drawing !== this.drawing) return;
       this.status = "drawn";
       this.post({ type: "rendered", tag: entry.tag });
-      this.height.drew(textOnly);
       this.measuring = true;
       this.reportHeight();
     });

@@ -1,326 +1,159 @@
 import { describe, expect, it } from "vitest";
-import { FrameHeight, heightReading, type HeightReading } from "./frame-height.ts";
+import {
+  FIRST_SIZING,
+  FRAME_FLOOR,
+  drawn,
+  frameBounds,
+  frameHeight,
+  heightReading,
+  reported,
+  resized,
+  shownHeight,
+  type FrameSizing,
+} from "./frame-height.ts";
 
-// Every sequence below was recorded in Chromium with classic scrollbars shown (a scrollbar narrows
-// the frame's content while it is taller than the frame), on the built sandbox in a 1280 by 720
-// window unless it says otherwise: the readings the frame took, in order, as its preview's box and
-// its own changed, and where a new state was drawn. Readings taken while a newly chosen element was
-// still rendering, which the frame does not measure, are left out. The last test joins recorded
-// sequences.
+/** The bounds of a 1280 by 900 window: four fifths of 900. */
+const BOUNDS = { floor: 128, cap: 720 } as const;
 
-/** A reading: the content's height and the frame's. */
-function reading(content: number, viewport: number): HeightReading {
-  return { content, viewport };
+/** A report from the frame: the height its preview needs, the frame's height, and the draw it is of. */
+function report(height: number, viewport: number, draw: number) {
+  return { height, viewport, draw };
 }
 
-/** A new state drawn: with only the slot's text changed, or anything else. */
-const TEXT_DRAWN = { drawn: "text" } as const;
-const STATE_DRAWN = { drawn: "state" } as const;
-
-type Step = HeightReading | typeof TEXT_DRAWN | typeof STATE_DRAWN;
-
-/** Gives each step in turn to a frame's height, and what was reported for each reading. */
-function reports(steps: readonly Step[], height = new FrameHeight()) {
-  return steps.flatMap((step) => {
-    if ("drawn" in step) {
-      height.drew(step.drawn === "text");
-      return [];
-    }
-    return [height.read(step)];
-  });
-}
-
-const size = (height: number) => ({ type: "size", height });
-const FOLLOWS = { type: "follows-height" };
-
-/** A cover as tall as the frame and its padding, drawn: one step to its height, then held. */
-const COVER_HELD = [
-  reading(182, 128),
-  reading(236, 182),
-  reading(236, 182),
-  reading(594, 540),
-  reading(594, 540),
-];
-const COVER_HELD_REPORTS = [size(182), FOLLOWS, undefined, undefined, undefined];
-
-describe("what the frame says of its height", () => {
-  it("reports a card's height once drawn, again as the window narrows and widens, and never says it follows", () => {
-    expect(
-      reports([
-        reading(222, 128),
-        reading(222, 222),
-        reading(222, 222),
-        // The window narrows to 360px: the text takes more lines. Once the frame is as tall as its
-        // content its scrollbar goes, the content is wider, and so shorter.
-        reading(585, 222),
-        reading(585, 222),
-        reading(534, 585),
-        reading(534, 585),
-        reading(534, 534),
-        // The window widens to 1280px again.
-        reading(222, 534),
-        reading(222, 534),
-        reading(222, 222),
-      ]),
-    ).toEqual([
-      size(222),
-      undefined,
-      undefined,
-      size(585),
-      undefined,
-      size(534),
-      undefined,
-      undefined,
-      size(222),
-      undefined,
-      undefined,
-    ]);
+describe("the frame's bounds", () => {
+  it("are 128px at least and four fifths of the window's height at most, in whole pixels", () => {
+    expect(FRAME_FLOOR).toBe(128);
+    expect(frameBounds(900)).toEqual({ floor: 128, cap: 720 });
+    expect(frameBounds(723)).toEqual({ floor: 128, cap: 578 });
+    expect(frameBounds(500)).toEqual({ floor: 128, cap: 400 });
   });
 
-  it("reports a sign-in form that rearranges as the window narrows and widens", () => {
-    expect(
-      reports([
-        reading(303, 128),
-        reading(303, 303),
-        reading(303, 303),
-        reading(287, 303),
-        reading(287, 303),
-        reading(287, 287),
-        reading(303, 287),
-        reading(303, 287),
-        reading(303, 303),
-        reading(303, 303),
-      ]),
-    ).toEqual([
-      size(303),
-      undefined,
-      undefined,
-      size(287),
-      undefined,
-      undefined,
-      size(303),
-      undefined,
-      undefined,
-      undefined,
-    ]);
-  });
-
-  it("reports content that grows by itself past the stage's height, and again once its scrollbar goes", () => {
-    expect(
-      reports([
-        reading(222, 128),
-        reading(222, 222),
-        reading(222, 222),
-        reading(1186, 222),
-        reading(1158, 1186),
-        reading(1158, 1186),
-        reading(1158, 1158),
-      ]),
-    ).toEqual([size(222), undefined, undefined, size(1186), size(1158), undefined, undefined]);
-  });
-
-  it("holds a cover that grew by as much as the height the page gave it, through the window's height and its text, and lets it go for a fixed height", () => {
-    expect(
-      reports([
-        ...COVER_HELD,
-        // The window is 500px tall, and the stage three quarters of it; then 720px again.
-        reading(429, 375),
-        reading(429, 375),
-        reading(594, 540),
-        reading(594, 540),
-        // Its least height set to `2xl`, a fixed 950px: reported, as when opened so.
-        reading(950, 540),
-        reading(950, 950),
-        reading(950, 950),
-        // Back to `screen`: one step to its height, which it grows past by as much, then held.
-        reading(1004, 950),
-        reading(1058, 1004),
-        reading(1058, 1004),
-        reading(594, 540),
-        reading(594, 540),
-        // Its least height set to `xs`.
-        reading(214, 540),
-        reading(214, 214),
-      ]),
-    ).toEqual([
-      ...COVER_HELD_REPORTS,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      size(950),
-      undefined,
-      undefined,
-      size(1004),
-      FOLLOWS,
-      undefined,
-      undefined,
-      undefined,
-      size(214),
-      undefined,
-    ]);
-  });
-
-  it("lets a held cover go when it changes by itself and no longer fills the frame", () => {
-    expect(reports([...COVER_HELD, reading(214, 540), reading(214, 214)])).toEqual([
-      ...COVER_HELD_REPORTS,
-      size(214),
-      undefined,
-    ]);
-  });
-
-  it("reports a sign-in form chosen after a held cover, at its own height", () => {
-    expect(reports([...COVER_HELD, reading(303, 540), reading(303, 303)])).toEqual([
-      ...COVER_HELD_REPORTS,
-      size(303),
-      undefined,
-    ]);
-  });
-
-  it("holds a cover chosen after a tall card in two steps, from the card's height", () => {
-    expect(
-      reports([
-        reading(222, 222),
-        reading(222, 222),
-        reading(591, 222),
-        reading(591, 591),
-        reading(591, 591),
-        reading(645, 591),
-        reading(699, 645),
-        reading(699, 645),
-        reading(594, 540),
-        reading(594, 540),
-      ]),
-    ).toEqual([
-      size(222),
-      undefined,
-      size(591),
-      undefined,
-      undefined,
-      size(645),
-      FOLLOWS,
-      undefined,
-      undefined,
-      undefined,
-    ]);
-  });
-  it("holds a cover whose text is taller than the stage, through its text typed in and the window's height, and lets it go for a fixed height, in a 360 by 500 window", () => {
-    expect(
-      reports([
-        reading(648, 128),
-        reading(696, 648),
-        reading(696, 648),
-        reading(648, 375),
-        reading(648, 375),
-        // " More" typed at the end of its text: one state drawn for each key, measured once drawn.
-        TEXT_DRAWN,
-        reading(668, 375),
-        // The window is 720px tall, then 500px again.
-        reading(668, 540),
-        reading(668, 375),
-        // Its least height set to `2xl`.
-        STATE_DRAWN,
-        reading(944, 375),
-        reading(944, 944),
-        reading(944, 944),
-      ]),
-    ).toEqual([
-      size(648),
-      FOLLOWS,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      size(944),
-      undefined,
-      undefined,
-    ]);
-  });
-
-  it("lets a held cover go when it changes by itself after its text was typed in without a change of its height", () => {
-    expect(
-      reports([...COVER_HELD, TEXT_DRAWN, reading(594, 540), reading(214, 540), reading(214, 214)]),
-    ).toEqual([...COVER_HELD_REPORTS, undefined, size(214), undefined]);
-  });
-
-  it("sizes a card whose text is typed so fast that the frame reads it with the height the page gave it, and never holds it, in a 360 by 2400 window", () => {
-    expect(
-      reports([
-        reading(303, 303),
-        // A key every 5ms in idg-card's slot: the state drawn for a key is measured once the frame
-        // has taken the height reported for the one before, and the text has grown past it.
-        TEXT_DRAWN,
-        reading(354, 303),
-        reading(354, 303),
-        TEXT_DRAWN,
-        reading(380, 354),
-        reading(380, 354),
-      ]),
-    ).toEqual([size(303), size(354), undefined, size(380), undefined]);
-  });
-
-  it("lets a hold go as soon as the content no longer fills the frame, after its text alone changed or the frame's height alone", () => {
-    // Readings of a card typed into fast, in a 360 by 2400 window, the one that held it taken as a
-    // state drawn anew: on the stage, the scrollbar it had goes and it is shorter than the frame.
-    expect(
-      reports([
-        reading(226, 201),
-        STATE_DRAWN,
-        reading(252, 226),
-        reading(252, 226),
-        TEXT_DRAWN,
-        reading(226, 600),
-        reading(226, 226),
-      ]),
-    ).toEqual([size(226), FOLLOWS, undefined, size(226), undefined]);
-    // The same card held on the stage with its long text, deleted back one word at a time: held
-    // while it fills the frame, let go once it does not.
-    expect(
-      reports([
-        reading(841, 128),
-        reading(866, 600),
-        TEXT_DRAWN,
-        reading(610, 600),
-        TEXT_DRAWN,
-        reading(508, 600),
-        reading(508, 508),
-      ]),
-    ).toEqual([size(841), FOLLOWS, undefined, size(508), undefined]);
-    // Held content that stays as it is while the stage grows taller than it (the window taller).
-    expect(reports([reading(500, 128), reading(520, 480), reading(520, 600)])).toEqual([
-      size(500),
-      FOLLOWS,
-      size(520),
-    ]);
-  });
-
-  it("keeps holding content exactly as tall as the frame, which fills it", () => {
-    expect(reports([...COVER_HELD, reading(600, 600), reading(540, 540)])).toEqual([
-      ...COVER_HELD_REPORTS,
-      undefined,
-      undefined,
-    ]);
-  });
-
-  it("reports content exactly as tall as the frame's new height, both changed in one reading, at its height and does not hold it", () => {
-    expect(reports([reading(585, 222), reading(560, 560), reading(560, 560)])).toEqual([
-      size(585),
-      size(560),
-      undefined,
-    ]);
+  it("never put the most below the least, in a window too short for both", () => {
+    expect(frameBounds(150)).toEqual({ floor: 128, cap: 128 });
+    expect(frameBounds(0)).toEqual({ floor: 128, cap: 128 });
   });
 });
 
 describe("what the frame reads of its height", () => {
   it("is the preview's box, rounded up, and the frame's own height", () => {
-    expect(heightReading({ box: 221.3, frame: 600, visible: 600 })).toEqual(reading(222, 600));
+    expect(heightReading({ box: 221.3, frame: 600, visible: 600 })).toEqual({
+      content: 222,
+      viewport: 600,
+    });
   });
 
   it("holds a sideways scrollbar below a preview wider than the frame, against the frame's whole height", () => {
     // idg-button with a word longer than a line, 360px window: the frame is 312px tall, of which
     // the sideways scrollbar takes 15px.
-    expect(heightReading({ box: 296.6, frame: 312, visible: 297 })).toEqual(reading(312, 312));
+    expect(heightReading({ box: 296.6, frame: 312, visible: 297 })).toEqual({
+      content: 312,
+      viewport: 312,
+    });
+  });
+});
+
+describe("the height shown", () => {
+  it("is the least before the frame has said anything", () => {
+    expect(FIRST_SIZING).toEqual({ content: undefined, draw: 0, measuring: false });
+    expect(shownHeight(FIRST_SIZING, BOUNDS)).toBe(128);
+    expect(frameHeight(FIRST_SIZING, BOUNDS)).toBe(128);
+  });
+
+  it("is the content's height within the bounds: the least below it, the most above it", () => {
+    const shown = (content: number) => shownHeight({ content, draw: 1, measuring: false }, BOUNDS);
+    expect([0, 98, 127, 128, 129, 400, 719, 720, 721, 1235, 100_000].map(shown)).toEqual([
+      128, 128, 128, 128, 129, 400, 719, 720, 720, 720, 720,
+    ]);
+  });
+
+  it("is the height the frame is given too, but while it is measured at the most", () => {
+    const sizing = { content: 400, draw: 3, measuring: false };
+    expect(frameHeight(sizing, BOUNDS)).toBe(400);
+    expect(frameHeight({ ...sizing, measuring: true }, BOUNDS)).toBe(720);
+    expect(shownHeight({ ...sizing, measuring: true }, BOUNDS)).toBe(400);
+    expect(frameHeight({ ...sizing, content: 2000 }, BOUNDS)).toBe(720);
+  });
+});
+
+describe("the page's sizing of its frame", () => {
+  it("measures each new state but one of text alone, from the most, and keeps measuring through text typed meanwhile", () => {
+    const first = drawn(FIRST_SIZING, true);
+    expect(first).toEqual({ content: undefined, draw: 1, measuring: true });
+    const measured = reported(first, report(300, 720, 1), BOUNDS);
+    expect(measured).toEqual({ content: 300, draw: 1, measuring: false });
+    expect(drawn(measured, false)).toEqual({ content: 300, draw: 2, measuring: false });
+    expect(drawn(drawn(measured, true), false)).toEqual({
+      content: 300,
+      draw: 3,
+      measuring: true,
+    });
+  });
+
+  it("takes, while it measures, only a report of the last draw made at the most", () => {
+    const measuring: FrameSizing = { content: 300, draw: 4, measuring: true };
+    // Made before the frame was given the most, of an earlier draw, or both.
+    expect(reported(measuring, report(500, 300, 4), BOUNDS)).toBe(measuring);
+    expect(reported(measuring, report(500, 720, 3), BOUNDS)).toBe(measuring);
+    expect(reported(measuring, report(500, 721, 4), BOUNDS)).toBe(measuring);
+    expect(reported(measuring, report(500, 719, 4), BOUNDS)).toBe(measuring);
+    expect(reported(measuring, report(500, 720, 4), BOUNDS)).toEqual({
+      content: 500,
+      draw: 4,
+      measuring: false,
+    });
+  });
+
+  it("takes any report of the last draw once measured, whatever height the frame had, and none of an earlier draw", () => {
+    const measured: FrameSizing = { content: 300, draw: 4, measuring: false };
+    expect(reported(measured, report(1235, 300, 4), BOUNDS)).toEqual({
+      content: 720,
+      draw: 4,
+      measuring: false,
+    });
+    expect(reported(measured, report(90, 720, 4), BOUNDS)).toEqual({
+      content: 128,
+      draw: 4,
+      measuring: false,
+    });
+    expect(reported(measured, report(900, 300, 3), BOUNDS)).toBe(measured);
+    expect(reported(measured, report(900, 300, 5), BOUNDS)).toBe(measured);
+  });
+
+  it("keeps a height reported within the bounds it was reported in, so a taller most shows none it never allowed", () => {
+    const small = { floor: 128, cap: 480 };
+    const measured = reported(
+      { content: undefined, draw: 2, measuring: false },
+      report(534, 480, 2),
+      small,
+    );
+    expect(measured).toEqual({ content: 480, draw: 2, measuring: false });
+    const measuring = resized(measured, small, BOUNDS);
+    expect(shownHeight(measuring, BOUNDS)).toBe(480);
+    expect(frameHeight(measuring, BOUNDS)).toBe(720);
+    expect(shownHeight(measured, { floor: 128, cap: 300 })).toBe(300);
+  });
+
+  it("measures again from the most when the window changes it, and only then", () => {
+    const measured: FrameSizing = { content: 300, draw: 4, measuring: false };
+    expect(resized(measured, BOUNDS, { floor: 128, cap: 400 })).toEqual({
+      content: 300,
+      draw: 4,
+      measuring: true,
+    });
+    expect(resized(measured, BOUNDS, { floor: 128, cap: 720 })).toBe(measured);
+  });
+
+  it("settles a preview as tall as the frame and its padding at the most from any height it had, in one step", () => {
+    // A cover whose least height is the frame's: its content is the frame's height and 54px more.
+    const follows = (viewport: number, draw: number) => report(viewport + 54, viewport, draw);
+    for (const before of [128, 236, 423, 720]) {
+      const measuring = drawn({ content: before, draw: 1, measuring: false }, true);
+      expect(shownHeight(measuring, BOUNDS)).toBe(Math.min(before, 720));
+      expect(frameHeight(measuring, BOUNDS)).toBe(720);
+      const after = reported(measuring, follows(720, 2), BOUNDS);
+      expect(shownHeight(after, BOUNDS)).toBe(720);
+      expect(frameHeight(after, BOUNDS)).toBe(720);
+      expect(reported(after, follows(720, 2), BOUNDS)).toEqual(after);
+    }
   });
 });

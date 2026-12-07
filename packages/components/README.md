@@ -213,18 +213,18 @@ through a style query; in `forced-colors` the preferences layer restores a syste
 A page that draws many buttons, each of which would hydrate a component as it loads, can give a
 native `<button>` or `<a>` the button's look instead: `@identgineer/components/button-look.css`
 (`dist/button-look.css`). The build makes it from the very stylesheets the component's shadow root
-has (`src/styles/control.css` and `button.css`, by `scripts/button-look.ts`), so the two cannot drift
-apart: the host's rules and the inner control's go to the one element, and each size and variant is
-a class of its own, one class each as in the source, so the order of the rules decides between them
-as it does there, one rule a line. The build stops, naming the file and the line, at a selector the
-script has no equivalent for, at one that would not start from `.idg-button-look` (an element, an
-attribute or `::slotted()` alone, which would reach the whole page), at a size or variant inside
-parentheses, which a choice could not keep or leave out on its own, and at a choice of a size or
-variant the stylesheets have not; it reads a list's commas only at its own level, not inside
-`:not()` or `:is()`. A page that draws only some sizes and variants can make the look with those alone, at its own build,
-with `buttonLookOfComponent({ sizes: ["sm"], variants: ["ghost"] })` from
-`@identgineer/components/button-look`, and write it into a stylesheet it already loads (the site's
-sandbox does, since each file it serves carries headers larger than the look).
+has (`src/styles/control.css` and `button.css`, by `scripts/button-look.ts`), so the two cannot
+drift apart: the host's rules and the inner control's go to the one element, and each size and
+variant is a class of its own, one class each as in the source, so the order of the rules decides
+between them as it does there, one rule a line. The build stops, naming the file and the line, at a
+selector the script has no equivalent for, at one that would not start from `.idg-button-look` (an
+element, an attribute or `::slotted()` alone, which would reach the whole page), at a size or
+variant inside parentheses, which a choice could not keep or leave out on its own, and at a choice
+of a size or variant the stylesheets have not; it reads a list's commas only at its own level, not
+inside `:not()` or `:is()`. A page that draws only some sizes and variants can make the look with
+those alone, at its own build, with `buttonLookOfComponent({ sizes: ["sm"], variants: ["ghost"] })`
+from `@identgineer/components/button-look`, and write it into a stylesheet it already loads (the
+site's sandbox does, since each file it serves carries headers larger than the look).
 
 ```html
 <link rel="stylesheet" href="button-look.css" />
@@ -1162,11 +1162,11 @@ page's content keeps most of the width.
 `toggle`, `drawer`, `close`, `navigation`, `actions`, `hero`, `main`, `aside`, `footer`.
 
 The host is a size container: each layout picks its small (below 40rem), medium (from 40rem) and
-large (from 72rem) arrangement from the width of the shell, not of the viewport. Every threshold
-is a step of the size scale (`checks/layout-rules.test.ts` refuses any other): the arrangements
-change at the `xl` and `3xl` steps (`--idg-size-3xl` is 72rem, added for this), and the bar of
-`top-bar`, `split-hero` and `bento` joins the actions to the brand and the menu button on one row from
-the `2xl` step (56rem), not from 40rem. `magazine` gives its links the ruled strip's whole width, the
+large (from 72rem) arrangement from the width of the shell, not of the viewport. Every threshold is
+a step of the size scale (`checks/layout-rules.test.ts` refuses any other): the arrangements change
+at the `xl` and `3xl` steps (`--idg-size-3xl` is 72rem, added for this), and the bar of `top-bar`,
+`split-hero` and `bento` joins the actions to the brand and the menu button on one row from the
+`2xl` step (56rem), not from 40rem. `magazine` gives its links the ruled strip's whole width, the
 actions centred under it, until 56rem, and puts the actions at the strip's end from then. `bento`
 makes its header a row of three tiles (brand, navigation, actions) from 72rem, the brand's tile at
 most a fifth of the row but never narrower than its longest word (a mark and a name that may wrap
@@ -1176,15 +1176,15 @@ third row in the focus mode in `brutalist` and `pixel` at 1152 and 1168px, the o
 of the rows' sweep (`browser/navigation-rows.browser.ts` in the site, every 16px) where they did.
 
 Where the navigation is a row (`top-bar`, `magazine`, `centered`, `bento`), its links wrap, balanced
-and centred, onto as many rows as they need: the stylesheet does not count them, and nothing turns
-a crowded row into the menu. The site's eight links take at most two rows in every design, UX mode
-and both fonts from 640 to 1920px (its `browser/navigation-rows.browser.ts`); ten links of the same
+and centred, onto as many rows as they need: the stylesheet does not count them, and nothing turns a
+crowded row into the menu. The site's eight links take at most two rows in every design, UX mode and
+both fonts from 640 to 1920px (its `browser/navigation-rows.browser.ts`); ten links of the same
 length take three in the focus mode (`magazine` at 640 to 672px, `bento` at 1152 to about 1264px, in
-Inter), twelve take three in every row layout at some widths (in `centered`, whose navigation has
-a measure of its own, at every width in the spacious and focus modes, at 640px and from 1216px in
-the comfortable one and at none in the compact one), and twenty take several (`layout-top-bar-wrap`), none cut or
-alone on a row. A page with more links than its bar holds in two rows uses a layout whose
-navigation is a column or a menu: `side-rail`, `dashboard`, `split-hero` or `immersive`.
+Inter), twelve take three in every row layout at some widths (in `centered`, whose navigation has a
+measure of its own, at every width in the spacious and focus modes, at 640px and from 1216px in the
+comfortable one and at none in the compact one), and twenty take several (`layout-top-bar-wrap`),
+none cut or alone on a row. A page with more links than its bar holds in two rows uses a layout
+whose navigation is a column or a menu: `side-rail`, `dashboard`, `split-hero` or `immersive`.
 
 | Layout       | Arrangement                                                                       | Navigation small / medium / large |
 | ------------ | --------------------------------------------------------------------------------- | --------------------------------- |

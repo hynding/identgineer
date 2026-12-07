@@ -36,64 +36,100 @@ export function drawn(frame: Frame): Promise<string> {
 }
 
 /**
- * Records each new height the page gives its frame, in `window.frameHeights`, and each time it puts
- * the frame on a held stage, in `window.frameHolds`.
+ * Records each height the visitor sees the frame at, in `window.stageHeights` (the stage's, which
+ * cuts the frame while it is measured), and counts the frame's height reports, in
+ * `window.sizeReports`.
  */
-export async function recordFrameHeights(page: Page): Promise<void> {
+export async function recordStageHeights(page: Page): Promise<void> {
   await page.addInitScript(() => {
     const heights: number[] = [];
-    let holds = 0;
-    let wasHeld = false;
-    Object.assign(window, { frameHeights: heights, frameHolds: () => holds });
-    new MutationObserver((records) => {
-      for (const record of records) {
-        const target = record.target as Element;
-        if (!target.matches(".sandbox-frame")) continue;
-        if (record.attributeName === "class") {
-          // The class can be written more than once in a render, so a hold is counted as the frame
-          // goes from not held to held, as last seen.
-          const now = target.matches(".is-held");
-          if (now && !wasHeld) holds++;
-          wasHeld = now;
-          continue;
-        }
-        const height = target.getAttribute("height");
-        // Hydration writes the prerendered height again, which is no step.
-        if (height !== record.oldValue) heights.push(Number(height));
+    let reports = 0;
+    Object.assign(window, { stageHeights: heights, sizeReports: () => reports });
+    window.addEventListener(
+      "message",
+      (event) => {
+        if ((event.data as { type?: unknown } | null)?.type === "size") reports += 1;
+      },
+      true,
+    );
+    const watch = () => {
+      const stage = document.querySelector(".sandbox-stage");
+      if (stage === null) {
+        requestAnimationFrame(watch);
+        return;
       }
-    }).observe(document, {
-      attributes: true,
-      attributeFilter: ["height", "class"],
-      attributeOldValue: true,
-      subtree: true,
-    });
+      new ResizeObserver(([entry]) => {
+        const height = Math.round(entry?.contentRect.height ?? 0);
+        if (height !== heights.at(-1)) heights.push(height);
+      }).observe(stage);
+    };
+    document.addEventListener("DOMContentLoaded", watch);
   });
 }
 
-export function frameHeights(page: Page): Promise<number[]> {
-  return page.evaluate(() => (window as unknown as { frameHeights: number[] }).frameHeights);
+/** The heights the visitor has seen the frame at, the first the prerendered one. */
+export function stageHeights(page: Page): Promise<number[]> {
+  return page.evaluate(() => (window as unknown as { stageHeights: number[] }).stageHeights);
 }
 
-/** How many times the page has put its frame on a held stage. */
-export function frameHolds(page: Page): Promise<number> {
-  return page.evaluate(() => (window as unknown as { frameHolds: () => number }).frameHolds());
+/** How many height reports the page has heard from its frame. */
+export function sizeReports(page: Page): Promise<number> {
+  return page.evaluate(() => (window as unknown as { sizeReports: () => number }).sizeReports());
 }
 
-/** The height the frame's preview takes, as the frame measures it. */
+/** The height the frame's preview needs: its box, and a sideways scrollbar below it. */
 export function contentHeight(frame: Frame): Promise<number> {
-  return frame.evaluate(() =>
-    Math.ceil(document.querySelector(".sandbox-frame-root")?.getBoundingClientRect().height ?? 0),
+  return frame.evaluate(
+    () =>
+      Math.ceil(
+        document.querySelector(".sandbox-frame-root")?.getBoundingClientRect().height ?? 0,
+      ) +
+      window.innerHeight -
+      document.documentElement.clientHeight,
   );
 }
 
-/** The height the frame is drawn at on the page. */
-export async function drawnFrameHeight(page: Page): Promise<number> {
-  return (await page.locator(".sandbox-frame").boundingBox())?.height ?? 0;
+/** The height the visitor sees the frame at: the stage's, inside its border. */
+export function shownHeight(page: Page): Promise<number> {
+  return page.evaluate(() => document.querySelector(".sandbox-stage")?.clientHeight ?? 0);
 }
 
-/** The height of a held stage in the window as it now is: 600px at most, and three quarters of it. */
-export function stageHeight(page: Page): Promise<number> {
-  return page.evaluate(() => Math.max(128, Math.min(600, window.innerHeight * 0.75)));
+/** The frame's most height in the window as it now is: four fifths of it. */
+export function capHeight(page: Page): Promise<number> {
+  return page.evaluate(() =>
+    Math.max(128, Math.floor(document.documentElement.clientHeight * 0.8)),
+  );
+}
+
+/** Whether the frame's content scrolls inside it. */
+export function scrollsInside(frame: Frame): Promise<boolean> {
+  return frame.evaluate(
+    () => document.documentElement.scrollHeight > document.documentElement.clientHeight,
+  );
+}
+
+/**
+ * Waits until the frame is shown at the height its preview needs within the bounds and the frame
+ * has reported nothing for a whole second, and returns that height.
+ */
+export async function settled(page: Page, frame: Frame): Promise<number> {
+  const expected = async () =>
+    Math.min(await capHeight(page), Math.max(128, await contentHeight(frame)));
+  await expect
+    .poll(
+      async () => {
+        const reports = await sizeReports(page);
+        await page.waitForTimeout(1_000);
+        return (
+          (await sizeReports(page)) === reports && (await shownHeight(page)) === (await expected())
+        );
+      },
+      { intervals: [0], timeout: 10_000 },
+    )
+    .toBe(true);
+  const height = await expected();
+  expect(Number(await page.locator(".sandbox-frame").getAttribute("height"))).toBe(height);
+  return height;
 }
 
 /** A default slot's text long enough to wrap to more lines in a narrower frame. */

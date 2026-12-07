@@ -12,11 +12,24 @@ import {
   type PropValue,
   type UrlKind,
 } from "../../sandbox/catalogue";
+import {
+  FIRST_SIZING,
+  FRAME_FLOOR,
+  drawn,
+  frameBounds,
+  frameHeight,
+  reported,
+  resized,
+  shownHeight,
+  type FrameBounds,
+  type FrameSizing,
+} from "../../sandbox/frame-height";
 import { readFrameMessage, sandboxMessage } from "../../sandbox/protocol";
 import {
   decodeState,
   editState,
   encodeState,
+  onlyTextChanged,
   startState,
   type SandboxState,
   type StateEdit,
@@ -26,16 +39,6 @@ import { SiteShell } from "../../shell/site-shell";
 
 /** The component the sandbox opens with when the address names none. */
 const FIRST_COMPONENT = "idg-button";
-/**
- * The preview's height before the frame reports one, and its bounds, in CSS pixels. It starts at
- * its least, which a button's preview fits in every look, so the first component's preview does not
- * move what is under it when it is drawn. Content that grows with the frame's height (a cover as
- * tall as the screen) is held on a stage instead, at most `stage` tall and within the window, and
- * scrolls inside it.
- */
-const FRAME_HEIGHT = { initial: 128, least: 128, most: 1600, stage: 600 } as const;
-/** The part of the window's height a held stage takes at most, so the controls stay in reach. */
-const STAGE_SHARE = 0.75;
 /**
  * How long the page waits, once hydrated, to hear from its frame before it says the preview has not
  * started (a frame whose script never runs); a message from the frame later puts it right.
@@ -112,9 +115,9 @@ export class SiteSandboxPage {
   @State() refused = false;
   /** Whether the frame has said nothing since the page was hydrated, for longer than it should. */
   @State() frameSilent = false;
-  @State() frameHeight: number = FRAME_HEIGHT.initial;
-  /** Whether the frame holds content that follows its height on the stage. */
-  @State() held = false;
+  /** The frame's height: see `frame-height.ts`. It starts at the least, which the page is prerendered with. */
+  @State() sizing: FrameSizing = FIRST_SIZING;
+  @State() bounds: FrameBounds = { floor: FRAME_FLOOR, cap: FRAME_FLOOR };
   @State() log: readonly LoggedEvent[] = [];
 
   private parsed: Catalogue | undefined;
@@ -145,10 +148,12 @@ export class SiteSandboxPage {
 
   connectedCallback() {
     if (!Build.isBrowser) return;
+    this.bounds = frameBounds(document.documentElement.clientHeight);
     window.addEventListener("message", this.received);
     window.addEventListener("hashchange", this.addressChanged);
+    window.addEventListener("resize", this.windowResized);
     this.stopVariations = followVariation(document.documentElement, () => {
-      this.send();
+      this.send(true);
     });
   }
 
@@ -178,6 +183,7 @@ export class SiteSandboxPage {
     clearTimeout(this.silenceTimer);
     window.removeEventListener("message", this.received);
     window.removeEventListener("hashchange", this.addressChanged);
+    window.removeEventListener("resize", this.windowResized);
     this.stopVariations?.();
   }
 
@@ -185,20 +191,36 @@ export class SiteSandboxPage {
     return this.parsed && this.state && entryOf(this.parsed, this.state.tag);
   }
 
-  /** Sends the frame what to draw. Its origin is opaque, so no target origin can name it. */
-  private send() {
+  /**
+   * Sends the frame what to draw, numbered, and measured from the frame's most height unless only
+   * the slot's text changed. Its origin is opaque, so no target origin can name it.
+   */
+  private send(measure: boolean) {
     if (this.state === undefined) return;
+    this.sizing = drawn(this.sizing, measure);
     this.frame?.contentWindow?.postMessage(
-      sandboxMessage({ type: "render", variation: getVariations(), preview: this.state }),
+      sandboxMessage({
+        type: "render",
+        variation: getVariations(),
+        preview: this.state,
+        draw: this.sizing.draw,
+      }),
       "*",
     );
   }
 
+  private readonly windowResized = () => {
+    const bounds = frameBounds(document.documentElement.clientHeight);
+    this.sizing = resized(this.sizing, this.bounds, bounds);
+    this.bounds = bounds;
+  };
+
   /** Keeps a new state in the address, without a new entry in the history, and draws it. */
   private change(state: SandboxState) {
+    const measure = !onlyTextChanged(this.state, state);
     this.state = state;
     history.replaceState(history.state, "", `#${encodeState(state)}`);
-    this.send();
+    this.send(measure);
   }
 
   private readonly received = (event: MessageEvent) => {
@@ -218,7 +240,7 @@ export class SiteSandboxPage {
     }
     switch (message?.type) {
       case "ready":
-        this.send();
+        this.send(true);
         break;
       case "rendered":
         this.frameShown = true;
@@ -228,20 +250,7 @@ export class SiteSandboxPage {
         this.refused = true;
         break;
       case "size":
-        this.held = false;
-        this.frameHeight = Math.min(
-          FRAME_HEIGHT.most,
-          Math.max(FRAME_HEIGHT.least, Math.ceil(message.height)),
-        );
-        break;
-      case "follows-height":
-        // The stylesheet keeps a held stage within the window as the window changes; the height
-        // written is the same, for a browser that has not laid the page out yet.
-        this.held = true;
-        this.frameHeight = Math.max(
-          FRAME_HEIGHT.least,
-          Math.min(FRAME_HEIGHT.stage, Math.floor(window.innerHeight * STAGE_SHARE)),
-        );
+        this.sizing = reported(this.sizing, message, this.bounds);
         break;
       case "event":
         this.log = [
@@ -264,8 +273,6 @@ export class SiteSandboxPage {
 
   /** Opens a state of another component, or the same one anew: nothing typed or logged is kept. */
   private open(state: SandboxState, dropped = 0) {
-    // The frame keeps its height until it reports the new element's, so the stage does not drop to
-    // its least and climb again from there.
     if (state.tag !== this.state?.tag) this.log = [];
     this.drafts = {};
     this.dropped = dropped;
@@ -496,13 +503,21 @@ export class SiteSandboxPage {
               : `${plural(this.dropped, "setting")} in the address could not be used and ${this.dropped === 1 ? "was" : "were"} left out.`}
           </p>
         </div>
-        <div class={{ "sandbox-stage": true, "is-shown": this.frameShown }}>
+        <div
+          class={{ "sandbox-stage": true, "is-shown": this.frameShown }}
+          // While the frame is measured at its most, the stage keeps the height it showed.
+          style={
+            this.sizing.measuring
+              ? { blockSize: `${String(shownHeight(this.sizing, this.bounds))}px` }
+              : undefined
+          }
+        >
           <iframe
-            class={{ "sandbox-frame": true, "is-held": this.held }}
+            class="sandbox-frame"
             // No address until the page is idle (loadFrameWhenIdle).
             sandbox="allow-scripts"
             title={`Preview of ${entry.tag}`}
-            height={String(this.frameHeight)}
+            height={String(frameHeight(this.sizing, this.bounds))}
             ref={(element) => {
               this.frame = element;
             }}

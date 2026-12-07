@@ -41,11 +41,11 @@ home page's links and the build check all read it. A route marked `coming` is a 
 adds: the home page lists it as coming soon, without a link, and it is left out of the navigation
 until it is `live`. Each live route is written to `<path>index.html`, and links between pages are
 ordinary links with full page loads. The pages of the components reference are not in the table:
-they are made at build time, one for each component (see below), and join the prerendered files,
-the sitemap and the checks. No route is `coming` now; the field stays for the next page a task adds.
-The navigation, the footer and the 404 page's list are the same eight pages, the sandbox last. The
-account's pages (below) are live routes of the table too, left out of the navigation, the footer, the
-home page's list and the sitemap.
+they are made at build time, one for each component (see below), and join the prerendered files, the
+sitemap and the checks. No route is `coming` now; the field stays for the next page a task adds. The
+navigation, the footer and the 404 page's list are the same eight pages, the sandbox last. The
+account's pages (below) are live routes of the table too, left out of the navigation, the footer,
+the home page's list and the sitemap.
 
 An address the site does not have gets `404.html`, which the server sends with status 404. It has no
 canonical link and asks not to be indexed. The build writes `sitemap.xml`, every live route by its
@@ -416,12 +416,13 @@ control again (off, then on) draws the dialog open again.
   page.
 - **They talk by messages only**, a typed and versioned protocol (`src/sandbox/protocol.ts`,
   `idg-sandbox`, version 1). The page sends `render`: the page's variation (the four axes and the
-  scheme) and the preview as a tag, property values and the slot's text. The frame answers `ready`,
-  `rendered`, `size`, `follows-height`, `event` (the detail written out as bounded text, `src/sandbox/detail-text.ts`)
-  and `refused`. Each side reads the other's messages as untrusted: the page hears only its frame's
-  window from the origin `null`, the frame only its parent from the site's origin, and each message
-  is checked whole against the catalogue (the component, each property's control, the bounds), or
-  ignored.
+  scheme), the preview as a tag, property values and the slot's text, and the render's number. The
+  frame answers `ready`, `rendered`, `size` (the height its preview needs, its own height and the
+  number of the last render it drew), `event` (the detail written out as bounded text,
+  `src/sandbox/detail-text.ts`) and `refused`. Each side reads the other's messages as untrusted:
+  the page hears only its frame's window from the origin `null`, the frame only its parent from the
+  site's origin, and each message is checked whole against the catalogue (the component, each
+  property's control, the bounds), or ignored.
 - **No flash of another look.** The frame is hidden until it says it has drawn what the page sent,
   in the page's variation; until then a note says the preview is loading, or that it could not draw
   the settings. A frame that says nothing at all for eight seconds after the page has hydrated (its
@@ -435,51 +436,43 @@ control again (off, then on) draws the dialog open again.
   queries stand for their CSS, as everywhere on the site (below). Trusted Types is a second guard
   only: an engine without it ignores that part of the policy, and the frame parses no HTML string in
   any browser.
-- **Its height is its content's**, reported by the frame once the element is ready and when it
-  changes, and bounded by the page (128 to 1600px): one step for each state. Content can follow the
-  frame's own height instead (a cover as tall as the screen, `min-height="screen"`), so each height
-  the page gave it would make it taller again. The frame tells that apart (`src/sandbox/frame-height.ts`):
-  it reads when its preview's box changes and when its own does (the window's `resize`), so it
-  always knows the height the page last gave it. The content's height it reads is the one that shows
-  the preview whole: its box, and below it the sideways scrollbar of a preview wider than the frame
-  (a word longer than a line), which the frame must hold too, or the preview would scroll down as
-  well and the scrollbar that brings narrow it into more lines, a climb with no end. Content that is still taller than the frame once the
-  frame has taken the height it reported follows that height: content that takes the height it is
-  given would be as tall as the frame, and a scrollbar that went as the frame grew only makes it
-  wider, so shorter; but not in a reading of new text alone, which is text typed so fast that the
-  frame took one key's height before it measured the next. The frame says so once (`follows-height`). The page then holds the frame on a
-  stage of 600px, or three quarters of the window's height if that is less, which the stylesheet
-  keeps as the window changes (`75vh`), and the frame scrolls inside it. While it is held, a change
-  of the frame's height (the stage, the window) is the content following it and is not reported, nor
-  is a change of the slot's text alone (a cover's text typed in, one key at a time, which may be
-  taller than the stage), so neither starts the climb again; any other change, by itself or in a new
-  state (another component, or the cover's least height set to a fixed size), is reported and the
-  frame hugs the content again, and so does any reading in which the content no longer fills the
-  held frame, whatever changed, so a hold always ends once the frame would be empty below its
-  content (typing faster than 100 keys a second into a card with scrollbars shown can still hold it
-  once its text is taller than the stage; it is let go as the text is deleted). A change that leaves the content's height as it is says nothing,
-  so a held cover whose text is taller than the stage stays held when its least height is set to a
-  fixed one shorter than the text, and scrolls on the stage. A new component is drawn in the frame at the height it had, with no
-  drop to the least height first, so such a preview takes two steps, to its content's height and
-  then to the stage, and no more; content that wraps as the window narrows or widens takes one step
-  each way, or two narrowing where a scrollbar shows while the frame is shorter than it, and is never
-  held; and content that grows by itself is followed up to 1600px. The unit tests replay readings
-  recorded in Chromium with scrollbars shown. The browser does not lay out a frame of another origin
-  while it is out of view, so a change made then is reported when the frame comes into view.
-- **The state is in the address's fragment**: `#v=1&component=idg-button&prop.variant=danger&slot=Save`
-  (`src/sandbox/state.ts`). It is read as untrusted text: an unknown component opens the first one,
-  and a property the component has not, a value its control refuses or a text over its bound is left
-  out, and the page says how many settings it left out. `component=` alone opens that component as
-  its example starts. A link shares a state. The fragment is read in the browser, so the page is
-  prerendered with the first component's workbench, and a link that names another component
-  replaces it as the page hydrates, which moves what is under it once (a layout shift of 0.011 to
-  0.038 at 320px and 0.002 to 0.026 at 1440px, measured with `idg-card`, `idg-accordion`,
-  `idg-input` and `idg-table` in the address; a link to another state of the first component moves
-  nothing, and Lighthouse measures the page without a fragment). Each component's controls take a
-  height of their own, so holding the tallest one's place would leave every other a gap. Every edit
-  from a control names the component it belongs to and goes through one function (`editState`),
-  which drops an edit for a component no longer open and throws rather than make a state the
-  address would refuse, so a control drawn for the last component cannot write into the next.
+- **Its height is its content's, within two bounds** (`src/sandbox/frame-height.ts`): at least
+  128px, which a button's preview fits in every look, and at most four fifths of the window's
+  height, so the whole frame fits in the window with the site's bar above it, a phone on its side
+  included; a preview taller than that scrolls inside the frame. The frame reports the height its
+  preview needs once the element is ready and whenever it or the frame's own height changes: the
+  preview's box and, below it, the sideways scrollbar of a preview wider than the frame (a word
+  longer than a line). The height shown is a function of the last report and the bounds alone,
+  with no state inferred from how reports follow each other, so content that grows or shrinks by
+  itself (a text area that grows as lines are typed, a transition, text added in steps) moves the
+  frame by as much and can hold it nowhere; there is no feedback to run away, since a preview that
+  takes the frame's height (a cover as tall as the screen, `idg-layout`) only reaches the most and
+  stops there. So that such a preview has one height however it was reached, the page measures
+  every new state (another component, a property, the variation, but not the slot's text alone)
+  and every change of the most from one known height: it gives the frame the most, keeps the
+  stage at the height it showed and cuts the frame to it, and takes the first report of that
+  render made at the most. A preview that takes the frame's height is then the most in one visible
+  step, from any height before, and the same at that state opened directly; text typed into it
+  moves nothing. Limits: a preview that takes a fraction of the frame's height less than all of it
+  (none in the catalogue does) shrinks towards a height its fraction and padding settle at, in
+  steps; the browser does not lay out a frame of another origin while it is out of view, so a
+  measure, and any change made then, is taken when the frame comes into view; and a menu or
+  tooltip opened near the bottom of a short preview has only the frame's height to open in.
+- **The state is in the address's fragment**:
+  `#v=1&component=idg-button&prop.variant=danger&slot=Save` (`src/sandbox/state.ts`). It is read as
+  untrusted text: an unknown component opens the first one, and a property the component has not, a
+  value its control refuses or a text over its bound is left out, and the page says how many
+  settings it left out. `component=` alone opens that component as its example starts. A link shares
+  a state. The fragment is read in the browser, so the page is prerendered with the first
+  component's workbench, and a link that names another component replaces it as the page hydrates,
+  which moves what is under it once (a layout shift of 0.011 to 0.038 at 320px and 0.002 to 0.026 at
+  1440px, measured with `idg-card`, `idg-accordion`, `idg-input` and `idg-table` in the address; a
+  link to another state of the first component moves nothing, and Lighthouse measures the page
+  without a fragment). Each component's controls take a height of their own, so holding the tallest
+  one's place would leave every other a gap. Every edit from a control names the component it
+  belongs to and goes through one function (`editState`), which drops an edit for a component no
+  longer open and throws rather than make a state the address would refuse, so a control drawn for
+  the last component cannot write into the next.
 - **Addresses.** A property that is a link (`href`) takes `http:`, `https:` and relative addresses.
   Other schemes (`javascript:`, `data:`, `blob:`…), control-character tricks and `//host` are
   refused, in the controls, in the fragment and in the frame; text typed into a field is drawn only
@@ -496,8 +489,8 @@ control again (off, then on) draws the dialog open again.
 
 The frame's page is prerendered like the 404 page, outside the route table: it is not in the
 sitemap, asks not to be indexed, and opened on its own says what it is for. Its document has no head
-script and loads its stylesheets with `crossorigin`, as its opaque origin needs (below). The sandbox's
-code and stylesheet load on its two pages only.
+script and loads its stylesheets with `crossorigin`, as its opaque origin needs (below). The
+sandbox's code and stylesheet load on its two pages only.
 
 ## How it is built
 
@@ -604,13 +597,13 @@ the others still apply. The sandbox uses that:
 - `sandbox/index.html` has the site's policy with `frame-src 'self'`, so it may frame the site's own
   pages and no other origin's.
 - `sandbox/frame/index.html`, the preview frame, has a policy of its own: `default-src 'none';
-script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none';
-form-action 'none'; frame-ancestors 'self'; require-trusted-types-for 'script'; trusted-types
-'none'` (`style-src` would name the hash of an inline style, as the site's does; the frame's page
-  has none; `data:` images are allowed in the frame alone, for a brand's logo, which `idg-brand-logo`
-  takes as a sanitised data address, and a data image asks no origin and runs no script), with `X-Frame-Options: SAMEORIGIN` (only the site may frame it; every other page still
-  says `DENY` and `frame-ancestors 'none'`) and `X-Robots-Tag: noindex`. It has no `connect-src`,
-  and its forms post nowhere.
+script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none';
+frame-ancestors 'self'; require-trusted-types-for 'script'; trusted-types 'none'` (`style-src` would
+  name the hash of an inline style, as the site's does; the frame's page has none; `data:` images are
+  allowed in the frame alone, for a brand's logo, which `idg-brand-logo` takes as a sanitised data
+  address, and a data image asks no origin and runs no script), with `X-Frame-Options: SAMEORIGIN`
+  (only the site may frame it; every other page still says `DENY` and `frame-ancestors 'none'`) and
+  `X-Robots-Tag: noindex`. It has no `connect-src`, and its forms post nowhere.
 - Every file the frame loads (the client build's files in `build/`, `assets/tokens.css` and
   `assets/sandbox-frame.css`) has `Access-Control-Allow-Origin: *`. The frame's document has an
   opaque origin, so the browser asks for its module scripts and its stylesheets (linked with
@@ -770,28 +763,27 @@ ms`. To change a budget, change it in `budgets.ts` with the measurement that jus
 tests refuse a score under 95, a layout shift over 0.02, a limit for a page that is not measured and
 an exclusion of a page it does not belong to.
 
-The sandbox's page does less as it loads: its catalogue's 62 Try buttons are native buttons
-in a small ghost `idg-button`'s look, not components that each hydrate: the look is the components
+The sandbox's page does less as it loads: its catalogue's 62 Try buttons are native buttons in a
+small ghost `idg-button`'s look, not components that each hydrate: the look is the components
 package's `button-look.css`, which its build makes from the component's own stylesheets and a test
-there holds equal to the component in every state and look, and the prerender writes its small
-ghost rules at the head of the page's own stylesheet, and it gives
-its preview frame its address once it has hydrated and is idle, not in the prerendered page, so the
-frame's document, script and first drawing come after the page's own work. In five local runs its
-median total blocking time went from 205 to 63ms and its performance from 96 to 99 (the Try buttons
-alone: 180ms and 97; the idle frame alone: about the same as before). With the look from the
-components package written at the head of the page's own stylesheet (a file of its own would carry
-the site's headers, which are larger than the look), five runs on a busier machine (its calibration
-page's work 634 to 1065ms) gave a median of 120ms and 98, and 60 KB of style. It still counts the load of
-the frame, a document of its own whose script and stylesheets are transferred again: the frame asks for them anonymously from its opaque origin, and
-the browser keeps what such a document loads apart from what the page loaded, from any host, cached
-or not:
-49 KB of script and 16 KB of style of the page's 281 KB and 60 KB. Its script is within the default
-budget; its style has a budget of its own, 62 KB. The frame's page, measured alone, is within the
-default. The sandbox's two components show and follow the variation with the registry of
-`@identgineer/variations` alone (`src/sandbox/variation-root.ts`), and its summaries' wrap points
-are written at build time: a part of a shared package that the sandbox alone took would be split by
-the bundler into a chunk of its own on every page, each one a request with the site's headers
-(about 4 KB), as an earlier version of the sandbox did to the home page.
+there holds equal to the component in every state and look, and the prerender writes its small ghost
+rules at the head of the page's own stylesheet, and it gives its preview frame its address once it
+has hydrated and is idle, not in the prerendered page, so the frame's document, script and first
+drawing come after the page's own work. In five local runs its median total blocking time went from
+205 to 63ms and its performance from 96 to 99 (the Try buttons alone: 180ms and 97; the idle frame
+alone: about the same as before). With the look from the components package written at the head of
+the page's own stylesheet (a file of its own would carry the site's headers, which are larger than
+the look), five runs on a busier machine (its calibration page's work 634 to 1065ms) gave a median
+of 120ms and 98, and 60 KB of style. It still counts the load of the frame, a document of its own
+whose script and stylesheets are transferred again: the frame asks for them anonymously from its
+opaque origin, and the browser keeps what such a document loads apart from what the page loaded,
+from any host, cached or not: 49 KB of script and 16 KB of style of the page's 281 KB and 60 KB. Its
+script is within the default budget; its style has a budget of its own, 62 KB. The frame's page,
+measured alone, is within the default. The sandbox's two components show and follow the variation
+with the registry of `@identgineer/variations` alone (`src/sandbox/variation-root.ts`), and its
+summaries' wrap points are written at build time: a part of a shared package that the sandbox alone
+took would be split by the bundler into a chunk of its own on every page, each one a request with
+the site's headers (about 4 KB), as an earlier version of the sandbox did to the home page.
 
 **Excluded audits** are named per page in `budgets.ts`, each with its reason, and a test fails for
 one that excludes a page it should not; the run fails for one that excludes nothing (the audit
@@ -867,13 +859,13 @@ caches, so that a test reads the build it was given; a host does cache).
 
 The runs are one after another on one worker, so they do not disturb each other: a run takes about 7
 seconds here, a page about 35 seconds in its five runs, and the pages about an hour with the
-calibrations (57 to 59 minutes in the three runs above, of 98 pages). They are dealt to six shards of 17 or 16
-(`lighthouse/targets.ts`; the CI job's matrix is checked against the list), each about 10 minutes of
-measuring on a machine like this one after the install and the build (about 1 minute in CI), and
-the first shard runs `test:lighthouse` too (about two and a half minutes). The job's limit is 40
-minutes, room for a runner half as fast, or for a second measurement of every page of a shard.
-`lighthouse:check`, and a unit test, check that every page is in exactly one shard. A run that
-Lighthouse could not make, because the browser did not record the load (`NO_NAVSTART`), is made
+calibrations (57 to 59 minutes in the three runs above, of 98 pages). They are dealt to six shards
+of 17 or 16 (`lighthouse/targets.ts`; the CI job's matrix is checked against the list), each about
+10 minutes of measuring on a machine like this one after the install and the build (about 1 minute
+in CI), and the first shard runs `test:lighthouse` too (about two and a half minutes). The job's
+limit is 40 minutes, room for a runner half as fast, or for a second measurement of every page of a
+shard. `lighthouse:check`, and a unit test, check that every page is in exactly one shard. A run
+that Lighthouse could not make, because the browser did not record the load (`NO_NAVSTART`), is made
 again and says so.
 
 The CI job installs Playwright's Chromium without its system packages, which came from a mirror
@@ -1031,37 +1023,37 @@ eight layouts and each engine, in every UX mode, at sixteen widths from 320 to 2
 drawn, in the window and inside every box that clips or scrolls it, with the menu opened where the
 layout draws one; and the top bar is read at every 20px from 1000 to 2560px. The links are in the
 bar from 72rem, as a row where they fit and wrapped onto more rows, balanced and centred, where they
-do not, and behind the menu button below; a link any box cuts fails.
-The bar gives the links the room beside them before it wraps them (`browser/navigation-fit.browser.ts`):
-at the looks and widths at which the eight links fit the bar by 2px they are one row, and where they
-miss it by 2px they wrap without scrolling or leaving a link alone, in the wider font and the
-narrower one: on either side of every width from 1152 to 1920px at which a UX mode goes from two
-rows to one (in DejaVu Sans every mode but power; in Inter every mode but compact and power, which
-are one row from 1152px), measured with both actions in the bar, so a change to them
-of more than 2px either way fails one. And at every 16px from 1152 to 1920 in every UX mode the
-navigation neither scrolls nor leaves a link alone on a row. The navigation takes no more rows than
-recorded (`browser/navigation-rows.browser.ts`, against the rows of the eight links measured from a
-build of this site in four designs, every UX mode and both fonts at every 16px from 640 to 1920px,
-held in `browser/navigation-rows.ts`). An eighth link, the sandbox's, wraps the bar's links where
-seven fit: in the top bar it is two rows of four up to 1473px in Inter and 1547px in DejaVu Sans in
-the focus mode. The navigation never takes more than two rows: the record holds no third
+do not, and behind the menu button below; a link any box cuts fails. The bar gives the links the
+room beside them before it wraps them (`browser/navigation-fit.browser.ts`): at the looks and widths
+at which the eight links fit the bar by 2px they are one row, and where they miss it by 2px they
+wrap without scrolling or leaving a link alone, in the wider font and the narrower one: on either
+side of every width from 1152 to 1920px at which a UX mode goes from two rows to one (in DejaVu Sans
+every mode but power; in Inter every mode but compact and power, which are one row from 1152px),
+measured with both actions in the bar, so a change to them of more than 2px either way fails one.
+And at every 16px from 1152 to 1920 in every UX mode the navigation neither scrolls nor leaves a
+link alone on a row. The navigation takes no more rows than recorded
+(`browser/navigation-rows.browser.ts`, against the rows of the eight links measured from a build of
+this site in four designs, every UX mode and both fonts at every 16px from 640 to 1920px, held in
+`browser/navigation-rows.ts`). An eighth link, the sandbox's, wraps the bar's links where seven fit:
+in the top bar it is two rows of four up to 1473px in Inter and 1547px in DejaVu Sans in the focus
+mode. The navigation never takes more than two rows: the record holds no third
 (`browser/navigation-rows.test.ts`), and a sweep of every 16px from 640 to 1920px in every row
-layout, design of the four and UX mode fails on one (a part of its own in CI). The eighth link
-would have taken a third row in magazine from 640 to about 784px and in bento's focus mode from 1152
-to about 1216px, so magazine gives its links the strip's whole width below 56rem, and bento's brand
-tile takes at most a fifth of the header's row, not a third (the components' README). The components suite holds the rest
-(`layout-top-bar-wrap`, `layout-top-bar-gaps`, `layout-top-bar-clicks`): with 3, 7 and 20 links in
-every UX mode, direction and engine, no link is cut or under anything, the rows are centred, the bar
-stays pinned and every link takes a click, and the gaps are at their least before a second row begins.
-The page under a wrapped bar is held by `browser/navigation-pinned.browser.ts`: the card of "On this
-page" stays below the bar as drawn while the page scrolls, a section a link opens lands a space under
-the bar, and one the address opens lands as far under a bar of one row before a script has run as
-after, and the section an address opens under a bar that wraps on its own (the focus look at 1280px)
-is brought from under it once the layout has measured the bar. Until a script has run nothing can
-follow a bar that wraps: the card sits partly under it, and the section the address named under the
-room the token gives. A one-row bar measures within a few pixels of the token, so for it the card
-keeps to the token and the page looks the same before and after hydration
-(`browser/hydration.browser.ts`).
+layout, design of the four and UX mode fails on one (a part of its own in CI). The eighth link would
+have taken a third row in magazine from 640 to about 784px and in bento's focus mode from 1152 to
+about 1216px, so magazine gives its links the strip's whole width below 56rem, and bento's brand
+tile takes at most a fifth of the header's row, not a third (the components' README). The components
+suite holds the rest (`layout-top-bar-wrap`, `layout-top-bar-gaps`, `layout-top-bar-clicks`): with
+3, 7 and 20 links in every UX mode, direction and engine, no link is cut or under anything, the rows
+are centred, the bar stays pinned and every link takes a click, and the gaps are at their least
+before a second row begins. The page under a wrapped bar is held by
+`browser/navigation-pinned.browser.ts`: the card of "On this page" stays below the bar as drawn
+while the page scrolls, a section a link opens lands a space under the bar, and one the address
+opens lands as far under a bar of one row before a script has run as after, and the section an
+address opens under a bar that wraps on its own (the focus look at 1280px) is brought from under it
+once the layout has measured the bar. Until a script has run nothing can follow a bar that wraps:
+the card sits partly under it, and the section the address named under the room the token gives. A
+one-row bar measures within a few pixels of the token, so for it the card keeps to the token and the
+page looks the same before and after hydration (`browser/hydration.browser.ts`).
 
 The sandbox's suite (`browser/sandbox.browser.ts`) draws every component of the catalogue in the
 frame, as its example starts and with every controlled property set to a value its control takes,
@@ -1070,28 +1062,30 @@ reopens the address to the same state; keeps every edit fired before the page ha
 before it, an address opened between them, and drops an edit to a property or the slot of a
 component no longer open; shows each sample picture painted in each picture property and a brand's
 logo drawn from data; draws every Try button in the button's look, whose rules the browser reads at
-the head of the sandbox's stylesheet; logs events with their detail as text; sizes the frame to its
-content in one step and checks it settles, and holds a cover as tall as the screen on its stage
-after two steps, through a change. A second project shows scrollbars, as most desktops do, which
-Playwright otherwise hides (`browser/sandbox-scrollbars.browser.ts`, in the sandbox's part): a card
-that wraps is hugged as the window narrows to 360px and widens, never held; a button whose word is
-wider than the frame is drawn whole with its sideways scrollbar below it, never held; a held cover is let go
-for a sign-in form, which is drawn at its own height, and for a fixed least height, and held again
-for `screen`; the held stage keeps to three quarters of the window as its height changes; a cover
-whose text is taller than the stage, in a phone's window, is held in two steps and stays held as its
-text is typed in; and a cover chosen after a form is held in two steps. It checks that the page
-loads the frame once, that a link in the preview leaves the frame on its page, and that Try brings
-the workbench's heading into view below the bar, focused. Against the isolation: the frame has the
-origin `null` and reading the site's storage, cookies or page throws; hostile messages to the frame
-(the wrong shape or version, a tag, attribute or address the catalogue refuses, an oversized text,
-an own `__proto__` property, a message from the frame itself) and to the page (from the page itself,
-undeclared events, the wrong component, heights out of bounds) are ignored, and markup in a valid
-one is drawn as text; a hostile fragment sets nothing it refuses and opens no dialog; the frame's
-and the assets' headers are the ones above, the sandbox page may frame only its own origin and no
-other page may frame the frame. Without JavaScript the page says the preview needs it and links
-every component; and the page with its preview drawn passes axe in each of the eight layouts, light
-and dark. The fixture fails any test on a console error, a policy violation or a request to another
-origin, from the page or the frame.
+the head of the sandbox's stylesheet; logs events with their detail as text. The frame's height has
+a file of its own, run twice, with scrollbars hidden as Playwright has them and shown as most
+desktops do (`browser/sandbox-height.browser.ts`, in the sandbox's part), which watches every height
+the visitor sees, not only the last: a card in one step from the least, and one each way as the
+window narrows to 360px and widens (two narrowing where a scrollbar goes); a cover as tall as the
+screen and `idg-layout` at the most in one step, a cover after a card too, unmoved as its text is
+typed; each least height of a cover the same opened directly and after one as tall as the screen, at
+360 by 500 and 1280 by 900; a cover measured again as the window's height changes, a step each way;
+a growing text area with forty lines typed 20 to 33ms apart, a card whose padding grows through a
+transition, and text added in twenty steps a frame apart, each followed to its height or the most
+and back; a word wider than the frame drawn whole with its sideways scrollbar; and every component
+settled at its height within the bounds, with no report for a second, at 360 by 640 and 1280 by 900.
+It checks that the page loads the frame once, that a link in the preview leaves the frame on its
+page, and that Try brings the workbench's heading into view below the bar, focused. Against the
+isolation: the frame has the origin `null` and reading the site's storage, cookies or page throws;
+hostile messages to the frame (the wrong shape or version, a tag, attribute or address the catalogue
+refuses, an oversized text, an own `__proto__` property, a message from the frame itself) and to the
+page (from the page itself, undeclared events, the wrong component, heights out of bounds) are
+ignored, and markup in a valid one is drawn as text; a hostile fragment sets nothing it refuses and
+opens no dialog; the frame's and the assets' headers are the ones above, the sandbox page may frame
+only its own origin and no other page may frame the frame. Without JavaScript the page says the
+preview needs it and links every component; and the page with its preview drawn passes axe in each
+of the eight layouts, light and dark. The fixture fails any test on a console error, a policy
+violation or a request to another origin, from the page or the frame.
 
 The sandbox's sweep (`browser/sandbox-fit.browser.ts`) opens the sandbox on `idg-input`, the
 component with the most controls and the longest names, at 320px in every design with every layout
@@ -1110,32 +1104,33 @@ every value has a tile, a tile's link applies the choice both with and without s
 current value is marked with `aria-current` and visibly, the combinations and Surprise me work,
 and the page reads without scripting.
 
-CI runs the browser suite in forty-two parts (`browser/parts.ts`): each engine's fit sweep in eight (the
-home page and the identity page each alone, every other page, the components index, the page of
+CI runs the browser suite in forty-two parts (`browser/parts.ts`): each engine's fit sweep in eight
+(the home page and the identity page each alone, every other page, the components index, the page of
 `idg-input` and the variations gallery, each alone, then the account's pages as the build without a
 backend draws them, and their states in the build with one, signed out and signed in, against fakes
-of the CMS), each engine's narrow-window sweep of every component's
-example in two halves by page (at 320 and 390px, in every layout with every UX mode, with the page's
-own look and with a turning one, no word broken, nothing outside its stage and no sideways scroll),
-the sweep of every table of every page that has one (the components' pages, their index and the
-guides) in two halves in Chromium and in two without container style queries (in all eight UX modes,
-in the site's own look and in the terminal theme's monospace face with the pixel design, at six
-widths from 320 to 1920px, the index and the guides in every layout and each component page in one:
-whole or cards, no word broken inside a cell), the axe sweep of every page in every look in two
-halves, the account's flows, data, shell and axe sweep together, the sandbox's sweep (below), the
-navigation's rows at every 16px from 640 to 1920px (at most two), the layouts suite, chosen by a tag on each test or by its file, and every other test in two last parts.
-`pnpm --filter @identgineer/site test:browser:part <part>` runs one, and
-`test:browser:parts` checks that the parts hold every test exactly once, which CI does on every run.
-On two workers, with Inter, measured on a four-core machine with nothing else running, a part takes
-between one and a half and six minutes: the home page and the identity page's fit parts about three
-each, the other pages' five, the components index four and a half, a component's page four, the
-gallery's five and a half to six (the longest, the size at which another part would be added), the
-account's pages' one and a half and their signed-in states' two and a half; an examples part four; a
-tables part two and a half to three; the axe parts four and three and a half; the account's part one
-and a half; the sandbox's sweep three; the navigation's rows three; the layouts suite five and a half; the last two parts six and four and a half. A runner
-loaded by other work takes longer: a measurement with the components suite running beside it put
-the longest part, the gallery without `calc-size()`, at eight and a quarter minutes, and the rest
-under eight; the axe sweep was at ten minutes before it was split.
+of the CMS), each engine's narrow-window sweep of every component's example in two halves by page
+(at 320 and 390px, in every layout with every UX mode, with the page's own look and with a turning
+one, no word broken, nothing outside its stage and no sideways scroll), the sweep of every table of
+every page that has one (the components' pages, their index and the guides) in two halves in
+Chromium and in two without container style queries (in all eight UX modes, in the site's own look
+and in the terminal theme's monospace face with the pixel design, at six widths from 320 to 1920px,
+the index and the guides in every layout and each component page in one: whole or cards, no word
+broken inside a cell), the axe sweep of every page in every look in two halves, the account's flows,
+data, shell and axe sweep together, the sandbox's sweep (below), the navigation's rows at every 16px
+from 640 to 1920px (at most two), the layouts suite, chosen by a tag on each test or by its file,
+and every other test in two last parts. `pnpm --filter @identgineer/site test:browser:part <part>`
+runs one, and `test:browser:parts` checks that the parts hold every test exactly once, which CI does
+on every run. On two workers, with Inter, measured on a four-core machine with nothing else running,
+a part takes between one and a half and six minutes: the home page and the identity page's fit parts
+about three each, the other pages' five, the components index four and a half, a component's page
+four, the gallery's five and a half to six (the longest, the size at which another part would be
+added), the account's pages' one and a half and their signed-in states' two and a half; an examples
+part four; a tables part two and a half to three; the axe parts four and three and a half; the
+account's part one and a half; the sandbox's sweep three; the navigation's rows three; the layouts
+suite five and a half; the last two parts six and four and a half. A runner loaded by other work
+takes longer: a measurement with the components suite running beside it put the longest part, the
+gallery without `calc-size()`, at eight and a quarter minutes, and the rest under eight; the axe
+sweep was at ten minutes before it was split.
 
 `IDG_CPU_THROTTLE=6` runs the hydration tests with the page's CPU six times slower, as a slow CI
 runner is; add `--repeat-each=3` to repeat them.

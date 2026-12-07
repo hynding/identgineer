@@ -35,6 +35,7 @@ const render = (overrides: Record<string, unknown> = {}) => ({
   type: "render",
   variation: { theme: "ember", design: "glass", layout: "bento", ux: "focus", scheme: "dark" },
   preview: { tag: "idg-button", props: { variant: "ghost" }, slot: "Hi" },
+  draw: 3,
   ...overrides,
 });
 
@@ -48,6 +49,7 @@ describe("what the frame makes of the page's messages", () => {
         props: expect.objectContaining({ variant: "ghost" }) as unknown,
         slot: "Hi",
       },
+      draw: 3,
     });
   });
 
@@ -78,6 +80,11 @@ describe("what the frame makes of the page's messages", () => {
   it.each([
     ["no variation", render({ variation: undefined }), "malformed"],
     ["a variation that is a list", render({ variation: [] }), "malformed"],
+    ["no draw", render({ draw: undefined }), "malformed"],
+    ["a draw as text", render({ draw: "3" }), "malformed"],
+    ["a negative draw", render({ draw: -1 }), "malformed"],
+    ["a draw in parts", render({ draw: 1.5 }), "malformed"],
+    ["a draw past counting", render({ draw: Number.MAX_SAFE_INTEGER + 2 }), "malformed"],
     [
       "an unknown tag",
       render({ preview: { tag: "script", props: {}, slot: "" } }),
@@ -118,10 +125,13 @@ describe("what the page makes of the frame's messages", () => {
       { type: "rendered", tag: "idg-button" },
     ],
     [
-      { type: "size", height: 120.5 },
-      { type: "size", height: 120.5 },
+      { type: "size", height: 120.5, viewport: 600, draw: 3 },
+      { type: "size", height: 120.5, viewport: 600, draw: 3 },
     ],
-    [{ type: "follows-height", height: 1 }, { type: "follows-height" }],
+    [
+      { type: "size", height: 0, viewport: 0, draw: 0, extra: "x" },
+      { type: "size", height: 0, viewport: 0, draw: 0 },
+    ],
     [
       { type: "event", tag: "idg-button", name: "idgPick", detail: '{"value": "<b>x</b>"}' },
       { type: "event", tag: "idg-button", name: "idgPick", detail: '{"value": "<b>x</b>"}' },
@@ -138,10 +148,20 @@ describe("what the page makes of the frame's messages", () => {
     ["no envelope", { type: "ready" }],
     ["another version", { ...sandboxMessage({ type: "ready" }), version: 0 }],
     ["a drawn other component", from({ type: "rendered", tag: "idg-link" })],
-    ["a height as text", from({ type: "size", height: "100" })],
-    ["a negative height", from({ type: "size", height: -1 })],
-    ["an endless height", from({ type: "size", height: Number.POSITIVE_INFINITY })],
-    ["a height past reason", from({ type: "size", height: 1e9 })],
+    ["a height as text", from({ type: "size", height: "100", viewport: 600, draw: 3 })],
+    ["a negative height", from({ type: "size", height: -1, viewport: 600, draw: 3 })],
+    [
+      "an endless height",
+      from({ type: "size", height: Number.POSITIVE_INFINITY, viewport: 600, draw: 3 }),
+    ],
+    ["a height past reason", from({ type: "size", height: 1e9, viewport: 600, draw: 3 })],
+    ["no frame's height", from({ type: "size", height: 100, draw: 3 })],
+    ["a negative frame's height", from({ type: "size", height: 100, viewport: -1, draw: 3 })],
+    ["a frame's height past reason", from({ type: "size", height: 100, viewport: 1e9, draw: 3 })],
+    ["no draw", from({ type: "size", height: 100, viewport: 600 })],
+    ["a draw in parts", from({ type: "size", height: 100, viewport: 600, draw: 2.5 })],
+    ["a negative draw", from({ type: "size", height: 100, viewport: 600, draw: -1 })],
+    ["a height the frame follows, which is no more", from({ type: "follows-height" })],
     ["an undeclared event", from({ type: "event", tag: "idg-button", name: "click", detail: "" })],
     [
       "an event of another component",

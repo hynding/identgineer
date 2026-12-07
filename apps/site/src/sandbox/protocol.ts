@@ -1,5 +1,6 @@
 import { parseVariations, type VariationState } from "@identgineer/variations";
 import { SANDBOX_LIMITS, type Catalogue, type CatalogueEntry } from "./catalogue.ts";
+import type { HeightReport } from "./frame-height.ts";
 import { checkState, type SandboxState } from "./state.ts";
 
 /**
@@ -11,9 +12,10 @@ import { checkState, type SandboxState } from "./state.ts";
  *
  * The page sends one kind, `render`: the variation to draw in and the state of the preview, a
  * description of an element (its tag, the values of its properties, its slot's text) and never
- * markup. The frame sends `ready` once it listens, `rendered` once it has drawn a state, `size`
- * when its content's height changes, `follows-height` when its content grows with the frame's own
- * height, `event` for each event of the element and `refused` for a `render` it would not draw.
+ * markup, numbered (`draw`). The frame sends `ready` once it listens, `rendered` once it has drawn a
+ * state, `size` when the height its preview needs or its own height changes, with the number of the
+ * last state it drew (`frame-height.ts`), `event` for each event of the element and `refused` for a
+ * `render` it would not draw.
  */
 export const SANDBOX_PROTOCOL = "idg-sandbox";
 export const SANDBOX_PROTOCOL_VERSION = 1;
@@ -25,6 +27,7 @@ export interface RenderMessage {
   readonly type: "render";
   readonly variation: Partial<VariationState>;
   readonly preview: SandboxState;
+  readonly draw: number;
 }
 
 /** Why the frame did not draw a `render`: a fixed word, never text from the message. */
@@ -33,12 +36,26 @@ export type RefusalReason = "malformed" | "unknown-state";
 export type FrameMessage =
   | { readonly type: "ready" }
   | { readonly type: "rendered"; readonly tag: string }
-  | { readonly type: "size"; readonly height: number }
-  | { readonly type: "follows-height" }
+  | ({ readonly type: "size" } & HeightReport)
   | { readonly type: "event"; readonly tag: string; readonly name: string; readonly detail: string }
   | { readonly type: "refused"; readonly reason: RefusalReason };
 
 type Envelope = Record<string, unknown> & { readonly type: unknown };
+
+/** A height as the frame reports one: a finite number of CSS pixels within reason. */
+function isHeight(value: unknown): value is number {
+  return (
+    typeof value === "number" &&
+    Number.isFinite(value) &&
+    value >= 0 &&
+    value <= MAX_REPORTED_HEIGHT
+  );
+}
+
+/** A state's number: a whole number from 0, short of where counting loses its way. */
+function isDraw(value: unknown): value is number {
+  return Number.isSafeInteger(value) && (value as number) >= 0;
+}
 
 /** The message as a record of this protocol and version, or none. */
 function envelope(data: unknown): Envelope | undefined {
@@ -65,13 +82,18 @@ export function readPageMessage(
 ): RenderMessage | { readonly type: "refused"; readonly reason: RefusalReason } | undefined {
   const message = envelope(data);
   if (message?.type !== "render") return undefined;
-  const { variation, preview } = message;
-  if (typeof variation !== "object" || variation === null || Array.isArray(variation)) {
+  const { variation, preview, draw } = message;
+  if (
+    typeof variation !== "object" ||
+    variation === null ||
+    Array.isArray(variation) ||
+    !isDraw(draw)
+  ) {
     return { type: "refused", reason: "malformed" };
   }
   const state = checkState(preview, catalogue);
   if (state === undefined) return { type: "refused", reason: "unknown-state" };
-  return { type: "render", variation: parseVariations(variation), preview: state };
+  return { type: "render", variation: parseVariations(variation), preview: state, draw };
 }
 
 const REFUSALS: readonly RefusalReason[] = ["malformed", "unknown-state"];
@@ -79,7 +101,8 @@ const REFUSALS: readonly RefusalReason[] = ["malformed", "unknown-state"];
 /**
  * What the page makes of a message from the frame, given the component it last asked the frame to
  * draw: `rendered` and `event` only for that component, an event only of the names it declares and
- * with its detail as text within its bound, a height only as a finite number within reason.
+ * with its detail as text within its bound, heights only as finite numbers within reason and a
+ * state's number only as a whole one.
  */
 export function readFrameMessage(data: unknown, current: CatalogueEntry): FrameMessage | undefined {
   const message = envelope(data);
@@ -89,16 +112,11 @@ export function readFrameMessage(data: unknown, current: CatalogueEntry): FrameM
     case "rendered":
       return message.tag === current.tag ? { type: "rendered", tag: current.tag } : undefined;
     case "size": {
-      const { height } = message;
-      return typeof height === "number" &&
-        Number.isFinite(height) &&
-        height >= 0 &&
-        height <= MAX_REPORTED_HEIGHT
-        ? { type: "size", height }
+      const { height, viewport, draw } = message;
+      return isHeight(height) && isHeight(viewport) && isDraw(draw)
+        ? { type: "size", height, viewport, draw }
         : undefined;
     }
-    case "follows-height":
-      return { type: "follows-height" };
     case "event": {
       const { tag, name, detail } = message;
       const event = current.events.find((candidate) => candidate.name === name);

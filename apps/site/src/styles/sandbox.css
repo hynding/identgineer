@@ -69,10 +69,14 @@
 
 /* The preview and the note shown until it is drawn share one cell, so the place is the frame's
    from the first paint and nothing moves when the frame is shown. The frame is hidden until it has
-   drawn what the page sent, in the page's theme, so it never shows a flash of another one. */
+   drawn what the page sent, in the page's theme, so it never shows a flash of another one. While
+   the frame is measured at its most height, the page gives the stage the height it showed, and the
+   stage cuts the frame to it (src/sandbox/frame-height.ts). */
 .sandbox-stage {
   display: grid;
+  box-sizing: content-box;
   grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   border: var(--idg-border-width) var(--idg-border-style) var(--idg-color-border);
   border-radius: var(--idg-shape-radius-md);
   background: var(--idg-color-bg);
@@ -87,14 +91,9 @@
   display: block;
   box-sizing: border-box;
   inline-size: 100%;
+  align-self: start;
   border: 0;
   visibility: hidden;
-}
-
-/* A held stage: 600px at most and three quarters of the window's height, as the page first sets it
-   (site-sandbox-page), kept so as the window changes, a phone turned on its side included. */
-.sandbox-frame.is-held {
-  block-size: max(128px, min(600px, 75vh));
 }
 
 .sandbox-stage.is-shown .sandbox-frame {

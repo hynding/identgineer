@@ -9,7 +9,8 @@ const executablePath =
   process.env.IDG_CHROMIUM_PATH ?? (existsSync(LOCAL_CHROMIUM) ? LOCAL_CHROMIUM : undefined);
 
 const launchOptions = executablePath === undefined ? {} : { executablePath };
-const SCROLLBARS_FILE = "**/sandbox-scrollbars.browser.ts";
+/** The frame's heights, which a scrollbar changes: run with scrollbars hidden and with them shown. */
+const HEIGHT_FILE = "**/sandbox-height.browser.ts";
 
 export default defineConfig({
   testDir: "browser",
@@ -24,11 +25,11 @@ export default defineConfig({
     launchOptions,
   },
   projects: [
-    { name: "chromium", use: { ...devices["Desktop Chrome"] }, testIgnore: SCROLLBARS_FILE },
+    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
     // Playwright hides scrollbars, which most desktops show and which narrow what they scroll.
     {
       name: "scrollbars",
-      testMatch: SCROLLBARS_FILE,
+      testMatch: HEIGHT_FILE,
       use: {
         ...devices["Desktop Chrome"],
         launchOptions: { ...launchOptions, ignoreDefaultArgs: ["--hide-scrollbars"] },

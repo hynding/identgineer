@@ -1,7 +1,21 @@
 /**
- * What the frame measures, each time its preview's box or its own changes: the height the preview
- * needs, its box's and a sideways scrollbar's below it, and the frame's, which the page sets.
+ * The height of the sandbox's preview frame. The page shows the frame at the height its preview
+ * needs, within two bounds: at least `floor`, which a button's preview fits in every look, and at
+ * most `cap`, four fifths of the window's height, so the whole frame fits in the window with the
+ * site's bar above it, a phone on its side included; a preview taller than that scrolls inside the
+ * frame. That height is a function of the last height the frame reported and the bounds alone, so
+ * no ordering or timing of the frame's reports can hold it anywhere.
+ *
+ * A preview that takes its height from the frame's (a cover as tall as the screen, idg-layout)
+ * reports a height that depends on the one it was given. So that it has the same height however it
+ * was reached, the page measures every new state (but one of the slot's text alone) and every
+ * change of the bounds from one known height, the most: it gives the frame the most, keeps showing
+ * the height it had, and takes the first report of that state made at the most. Such a preview is
+ * then the most, and stays so. Each later report is shown as it comes, so text typed in, or a
+ * preview that changes by itself, moves the frame by as much as its content and no more.
  */
+
+/** What the frame reads, each time its preview's box or its own height changes. */
 export interface HeightReading {
   readonly content: number;
   readonly viewport: number;
@@ -24,60 +38,73 @@ export function heightReading(measures: {
   };
 }
 
-/**
- * What the frame tells the page of its height: its content's, or that its content follows the
- * frame's own height (a cover as tall as the screen), which no height the page gives settles.
- */
-export type HeightReport =
-  { readonly type: "size"; readonly height: number } | { readonly type: "follows-height" };
+/** The least and the most height the page gives its frame, in CSS pixels. */
+export interface FrameBounds {
+  readonly floor: number;
+  readonly cap: number;
+}
+
+export const FRAME_FLOOR = 128;
+/** The part of the window's height the frame takes at most. */
+const CAP_SHARE = 0.8;
+
+/** The bounds in a window of a height, the most never below the least. */
+export function frameBounds(windowHeight: number): FrameBounds {
+  return { floor: FRAME_FLOOR, cap: Math.max(FRAME_FLOOR, Math.floor(windowHeight * CAP_SHARE)) };
+}
 
 /**
- * Turns the frame's readings into what it reports. The frame reads when its preview's box changes
- * and when its own does, so the last reading always has the height the frame was given last.
- *
- * Content is reported at the first reading and whenever it changes. It follows the frame's height
- * when the frame's height changed (to the height reported) and the content is still taller than the
- * frame, in a reading that is not of a new text alone (typed so fast that the frame took the height
- * of one key's text before it measured the next, which is text grown, not content following): content that takes the height it is given is then as tall as the frame, and a scrollbar
- * that went with the frame's growth only makes it wider, so shorter. That is said once; the page
- * then holds the frame on a stage of its own and the frame scrolls. While held, a change of the
- * frame's height (the stage, the window) is the content following it and is not reported, nor is a
- * change of the slot's text alone (a cover's text typed in, which may be taller than the stage), so
- * neither starts the climb again. Any other change, by itself or in a state drawn anew (another
- * component, another property), is reported, and the frame hugs the content again. So is any
- * reading of a held frame whose content no longer fills it, whatever changed, so a hold always ends
- * once it leaves the frame empty below the content: a frame shrinking to its content never starts a
- * climb.
+ * The page's sizing of its frame: the last height the frame reported that it took, within the
+ * bounds it had then, so a measure after the bounds change shows no height they never allowed; the
+ * number of the last state it sent; and whether it is measuring that state from the most.
  */
-export class FrameHeight {
-  private last: HeightReading | undefined;
-  private held = false;
-  private textOnly = false;
+export interface FrameSizing {
+  readonly content: number | undefined;
+  readonly draw: number;
+  readonly measuring: boolean;
+}
 
-  /** Says the frame drew a new state, and whether only the slot's text changed. */
-  drew(textOnly: boolean): void {
-    this.textOnly = textOnly;
-  }
+export const FIRST_SIZING: FrameSizing = { content: undefined, draw: 0, measuring: false };
 
-  read(reading: HeightReading): HeightReport | undefined {
-    const last = this.last;
-    const textOnly = this.textOnly;
-    this.last = reading;
-    this.textOnly = false;
-    if (last === undefined) return this.size(reading);
-    if (this.held && reading.content < reading.viewport) return this.size(reading);
-    if (reading.content === last.content) return undefined;
-    const resized = reading.viewport !== last.viewport;
-    if (this.held) return resized || textOnly ? undefined : this.size(reading);
-    if (resized && !textOnly && reading.content > reading.viewport) {
-      this.held = true;
-      return { type: "follows-height" };
-    }
-    return this.size(reading);
-  }
+/** What the frame reports of its height: as `HeightReading`, and the state it drew last. */
+export interface HeightReport {
+  readonly height: number;
+  readonly viewport: number;
+  readonly draw: number;
+}
 
-  private size(reading: HeightReading): HeightReport {
-    this.held = false;
-    return { type: "size", height: reading.content };
+/** A new state sent to the frame: measured from the most, unless only its slot's text changed. */
+export function drawn(sizing: FrameSizing, measure: boolean): FrameSizing {
+  return { ...sizing, draw: sizing.draw + 1, measuring: sizing.measuring || measure };
+}
+
+/** New bounds: a new most is measured from. */
+export function resized(sizing: FrameSizing, before: FrameBounds, after: FrameBounds): FrameSizing {
+  return before.cap === after.cap ? sizing : { ...sizing, measuring: true };
+}
+
+/** A report from the frame, taken if it is of the last state and, while measuring, made at the most. */
+export function reported(
+  sizing: FrameSizing,
+  report: HeightReport,
+  bounds: FrameBounds,
+): FrameSizing {
+  if (report.draw !== sizing.draw || (sizing.measuring && report.viewport !== bounds.cap)) {
+    return sizing;
   }
+  return { ...sizing, content: withinBounds(report.height, bounds), measuring: false };
+}
+
+function withinBounds(height: number, bounds: FrameBounds): number {
+  return Math.min(bounds.cap, Math.max(bounds.floor, height));
+}
+
+/** The height the page shows: the content's within the bounds, the least before any. */
+export function shownHeight(sizing: FrameSizing, bounds: FrameBounds): number {
+  return withinBounds(sizing.content ?? bounds.floor, bounds);
+}
+
+/** The height the frame is given: the one shown, or the most while measuring, shown cut to it. */
+export function frameHeight(sizing: FrameSizing, bounds: FrameBounds): number {
+  return sizing.measuring ? bounds.cap : shownHeight(sizing, bounds);
 }
