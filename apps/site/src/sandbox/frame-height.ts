@@ -1,10 +1,27 @@
 /**
- * What the frame measures, each time its preview's box or its own changes: the preview's height and
- * the frame's, which the page sets.
+ * What the frame measures, each time its preview's box or its own changes: the height the preview
+ * needs, its box's and a sideways scrollbar's below it, and the frame's, which the page sets.
  */
 export interface HeightReading {
   readonly content: number;
   readonly viewport: number;
+}
+
+/**
+ * The reading of the frame's measures: its preview's box, the frame's height, which the page sets,
+ * and the part of it not under a sideways scrollbar. A preview wider than the frame (a word longer
+ * than a line) gives the frame that scrollbar below it, which the frame's height must hold too, or
+ * the preview would scroll down as well and the scrollbar that brings narrow it into more lines.
+ */
+export function heightReading(measures: {
+  readonly box: number;
+  readonly frame: number;
+  readonly visible: number;
+}): HeightReading {
+  return {
+    content: Math.ceil(measures.box) + measures.frame - measures.visible,
+    viewport: measures.frame,
+  };
 }
 
 /**

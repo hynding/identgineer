@@ -440,7 +440,10 @@ control again (off, then on) draws the dialog open again.
   frame's own height instead (a cover as tall as the screen, `min-height="screen"`), so each height
   the page gave it would make it taller again. The frame tells that apart (`src/sandbox/frame-height.ts`):
   it reads when its preview's box changes and when its own does (the window's `resize`), so it
-  always knows the height the page last gave it. Content that is still taller than the frame once the
+  always knows the height the page last gave it. The content's height it reads is the one that shows
+  the preview whole: its box, and below it the sideways scrollbar of a preview wider than the frame
+  (a word longer than a line), which the frame must hold too, or the preview would scroll down as
+  well and the scrollbar that brings narrow it into more lines, a climb with no end. Content that is still taller than the frame once the
   frame has taken the height it reported follows that height: content that takes the height it is
   given would be as tall as the frame, and a scrollbar that went as the frame grew only makes it
   wider, so shorter; but not in a reading of new text alone, which is text typed so fast that the
@@ -1071,7 +1074,8 @@ the head of the sandbox's stylesheet; logs events with their detail as text; siz
 content in one step and checks it settles, and holds a cover as tall as the screen on its stage
 after two steps, through a change. A second project shows scrollbars, as most desktops do, which
 Playwright otherwise hides (`browser/sandbox-scrollbars.browser.ts`, in the sandbox's part): a card
-that wraps is hugged as the window narrows to 360px and widens, never held; a held cover is let go
+that wraps is hugged as the window narrows to 360px and widens, never held; a button whose word is
+wider than the frame is drawn whole with its sideways scrollbar below it, never held; a held cover is let go
 for a sign-in form, which is drawn at its own height, and for a fixed least height, and held again
 for `screen`; the held stage keeps to three quarters of the window as its height changes; a cover
 whose text is taller than the stage, in a phone's window, is held in two steps and stays held as its

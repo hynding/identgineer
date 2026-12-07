@@ -2,7 +2,7 @@ import { Build, Component, Prop, State, h } from "@stencil/core";
 import { REGISTRY, type VariationState } from "@identgineer/variations";
 import { entryOf, readCatalogue, type Catalogue } from "../../sandbox/catalogue";
 import { detailText } from "../../sandbox/detail-text";
-import { FrameHeight } from "../../sandbox/frame-height";
+import { FrameHeight, heightReading } from "../../sandbox/frame-height";
 import { drawPreview, type Preview } from "../../sandbox/frame-preview";
 import { readPageMessage, sandboxMessage, type FrameMessage } from "../../sandbox/protocol";
 import { onlyTextChanged } from "../../sandbox/state";
@@ -103,10 +103,13 @@ export class SiteSandboxFrame {
 
   private reportHeight() {
     if (this.root === undefined || !this.measuring) return;
-    const report = this.height.read({
-      content: Math.ceil(this.root.getBoundingClientRect().height),
-      viewport: document.documentElement.clientHeight,
-    });
+    const report = this.height.read(
+      heightReading({
+        box: this.root.getBoundingClientRect().height,
+        frame: window.innerHeight,
+        visible: document.documentElement.clientHeight,
+      }),
+    );
     if (report !== undefined) this.post(report);
   }
 

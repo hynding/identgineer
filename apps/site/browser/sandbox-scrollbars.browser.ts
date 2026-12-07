@@ -81,6 +81,40 @@ test.describe("the sandbox's frame with scrollbars shown", { tag: SANDBOX_SCROLL
     expect(await frameHolds(page)).toBe(0);
   });
 
+  test("draws a button whose word is wider than the frame whole, its sideways scrollbar below it, and never holds it", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 720 });
+    const frame = await openInView(page, `v=1&component=idg-button&slot=${"W".repeat(150)}`);
+    /** The height that shows the preview whole: its box's and the sideways scrollbar's below it. */
+    const whole = () =>
+      frame.evaluate(
+        () =>
+          Math.ceil(
+            document.querySelector(".sandbox-frame-root")?.getBoundingClientRect().height ?? 0,
+          ) +
+          window.innerHeight -
+          document.documentElement.clientHeight,
+      );
+    await expect.poll(async () => (await drawnFrameHeight(page)) === (await whole())).toBe(true);
+    await page.waitForTimeout(500);
+    const height = await whole();
+    expect(await drawnFrameHeight(page)).toBe(height);
+    expect(
+      await frame.evaluate(() => ({
+        sideways: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+        bar: window.innerHeight > document.documentElement.clientHeight,
+      })),
+    ).toEqual({ sideways: true, bar: true });
+    expect(await scrollsInside(frame)).toBe(false);
+    // A step to the preview as wide as the frame less its scrollbar, and one more once the frame is
+    // as tall and that scrollbar goes, or the one step where both are the same.
+    const heights = await frameHeights(page);
+    expect(heights.at(-1)).toBe(height);
+    expect(heights.length === 1 || heights.length === 2).toBe(true);
+    expect(await frameHolds(page)).toBe(0);
+  });
+
   test("lets a held cover go for a sign-in form, drawn at its own height with no room left over", async ({
     page,
   }) => {

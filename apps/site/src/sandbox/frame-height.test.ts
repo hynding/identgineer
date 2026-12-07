@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FrameHeight, type HeightReading } from "./frame-height.ts";
+import { FrameHeight, heightReading, type HeightReading } from "./frame-height.ts";
 
 // Every sequence below was recorded in Chromium with classic scrollbars shown (a scrollbar narrows
 // the frame's content while it is taller than the frame), on the built sandbox in a 1280 by 720
@@ -310,5 +310,17 @@ describe("what the frame says of its height", () => {
       size(560),
       undefined,
     ]);
+  });
+});
+
+describe("what the frame reads of its height", () => {
+  it("is the preview's box, rounded up, and the frame's own height", () => {
+    expect(heightReading({ box: 221.3, frame: 600, visible: 600 })).toEqual(reading(222, 600));
+  });
+
+  it("holds a sideways scrollbar below a preview wider than the frame, against the frame's whole height", () => {
+    // idg-button with a word longer than a line, 360px window: the frame is 312px tall, of which
+    // the sideways scrollbar takes 15px.
+    expect(heightReading({ box: 296.6, frame: 312, visible: 297 })).toEqual(reading(312, 312));
   });
 });
