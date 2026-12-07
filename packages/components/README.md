@@ -216,7 +216,11 @@ native `<button>` or `<a>` the button's look instead: `@identgineer/components/b
 has (`src/styles/control.css` and `button.css`, by `scripts/button-look.ts`), so the two cannot drift
 apart: the host's rules and the inner control's go to the one element, and each size and variant is
 a class of its own, one class each as in the source, so the order of the rules decides between them
-as it does there. A selector the script has no equivalent for stops the build.
+as it does there, one rule a line. A selector the script has no equivalent for stops the build. A
+page that draws only some sizes and variants can make the look with those alone, at its own build,
+with `buttonLookOfComponent({ sizes: ["sm"], variants: ["ghost"] })` from
+`@identgineer/components/button-look`, and write it into a stylesheet it already loads (the site's
+sandbox does, since each file it serves carries headers larger than the look).
 
 ```html
 <link rel="stylesheet" href="button-look.css" />

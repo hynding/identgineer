@@ -4,7 +4,7 @@ import { BUTTON_LOOK_SOURCES, buttonLook } from "./button-look.ts";
 
 const HEADER =
   "/* idg-button's look for a native <button> or <a> in the light DOM, made from the rules of its\n" +
-  "   shadow root (scripts/button-look.ts) when the package is built. Do not edit. */\n";
+  "   shadow root by the components package's scripts/button-look.ts. Do not edit. */\n";
 
 describe("idg-button's look for a native element", () => {
   it("gives the host's rules and the control's to one element, and each size and variant a class of its own, in their order", () => {
@@ -81,67 +81,18 @@ describe("idg-button's look for a native element", () => {
     ).toBe(
       HEADER +
         [
-          "",
-          "/* control.css */",
-          "",
-          ".idg-button-look {",
-          "  scroll-margin-block-start: var(--m, 0px);",
-          "}",
-          "",
-          ".idg-button-look {",
-          "  display: inline-flex;",
-          "}",
-          "",
-          ".idg-button-look[hidden] {",
-          "  display: none;",
-          "}",
-          "",
-          ".idg-button-look {",
-          "  --_lift: calc(var(--lift) * var(--on));",
-          "  font-weight: 600;",
-          "}",
-          "",
-          ".idg-button-look:focus-visible {",
-          "  outline-width: 2px;",
-          "}",
-          "",
-          "/* button.css */",
-          "",
-          ".idg-button-look {",
-          "  min-block-size: max(",
-          "    var(--a),",
-          "    calc(var(--b) * var(--_height-scale))",
-          "  );",
-          "}",
-          "",
-          ".idg-button-look-sm {",
-          "  --_height-scale: 0.8;",
-          "}",
-          "",
-          ".idg-button-look-ghost {",
-          "  background: transparent;",
-          "}",
-          "",
-          '.idg-button-look-secondary:not(:disabled):not([aria-disabled="true"]):hover,',
-          '.idg-button-look-ghost:not(:disabled):not([aria-disabled="true"]):hover {',
-          "  color: red;",
-          "}",
-          "",
-          "@supports not (min-inline-size: calc-size(min-content, size)) {",
-          "  .idg-button-look {",
-          "    max-inline-size: 100%;",
-          "  }",
-          "}",
-          "",
-          "@container style(--idg-border-control-style: none) {",
-          "  .idg-button-look-secondary {",
-          "    box-shadow: none;",
-          "  }",
-          "}",
-          "",
-          ".idg-button-look-label {",
-          "  overflow-wrap: break-word;",
-          "}",
+          ".idg-button-look{scroll-margin-block-start:var(--m, 0px)}",
+          ".idg-button-look{display:inline-flex}",
+          ".idg-button-look[hidden]{display:none}",
+          ".idg-button-look{--_lift:calc(var(--lift) * var(--on));font-weight:600}",
+          ".idg-button-look:focus-visible{outline-width:2px}",
+          ".idg-button-look{min-block-size:max( var(--a), calc(var(--b) * var(--_height-scale)) )}",
+          ".idg-button-look-sm{--_height-scale:0.8}",
+          ".idg-button-look-ghost{background:transparent}",
+          '.idg-button-look-secondary:not(:disabled):not([aria-disabled="true"]):hover,.idg-button-look-ghost:not(:disabled):not([aria-disabled="true"]):hover{color:red}',
+          "@supports not (min-inline-size: calc-size(min-content, size)){.idg-button-look{max-inline-size:100%}}",
+          "@container style(--idg-border-control-style: none){.idg-button-look-secondary{box-shadow:none}}",
+          ".idg-button-look-label{overflow-wrap:break-word}",
           "",
         ].join("\n"),
     );
@@ -192,16 +143,49 @@ describe("idg-button's look for a native element", () => {
         },
       ]),
     ).toBe(
+      `${HEADER}@media (forced-colors: active){.idg-button-look-primary{outline-style:none}}\n`,
+    );
+  });
+
+  it("keeps only the sizes and variants a page chooses, and the selectors of a list that name them", () => {
+    expect(
+      buttonLook(
+        [
+          {
+            file: "button.css",
+            css: [
+              ".control {",
+              "  margin: 0;",
+              "}",
+              ".size-sm {",
+              "  --s: 0.8;",
+              "}",
+              ".size-lg {",
+              "  --s: 1.25;",
+              "}",
+              ".variant-primary {",
+              "  color: white;",
+              "}",
+              ".variant-secondary:hover,",
+              ".variant-ghost:hover {",
+              "  color: red;",
+              "}",
+              "@container style(--x: none) {",
+              "  .variant-secondary {",
+              "    box-shadow: none;",
+              "  }",
+              "}",
+            ].join("\n"),
+          },
+        ],
+        { sizes: ["sm"], variants: ["ghost"] },
+      ),
+    ).toBe(
       HEADER +
         [
-          "",
-          "/* button.css */",
-          "",
-          "@media (forced-colors: active) {",
-          "  .idg-button-look-primary {",
-          "    outline-style: none;",
-          "  }",
-          "}",
+          ".idg-button-look{margin:0}",
+          ".idg-button-look-sm{--s:0.8}",
+          ".idg-button-look-ghost:hover{color:red}",
           "",
         ].join("\n"),
     );

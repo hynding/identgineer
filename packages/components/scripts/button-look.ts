@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
  * source, so the order of the rules decides between them as it does there. What needs the
  * component's own markup or properties is left out: the busy spinner, the shortcut hint and the full
  * width. A selector it does not know stops the build, so a new rule is given an equivalent or left
- * out on purpose.
+ * out on purpose. A page may keep only the sizes and variants it draws.
  */
 export const BUTTON_LOOK_SOURCES = [
   new URL("../src/styles/control.css", import.meta.url),
@@ -25,7 +25,7 @@ export interface LookSource {
 const LOOK = "idg-button-look";
 const HEADER =
   "/* idg-button's look for a native <button> or <a> in the light DOM, made from the rules of its\n" +
-  "   shadow root (scripts/button-look.ts) when the package is built. Do not edit. */\n";
+  "   shadow root by the components package's scripts/button-look.ts. Do not edit. */\n";
 /** What only the component's markup or properties give a meaning to. */
 const LEFT_OUT = /:host\(\[full-width\]\)|\.spinner(?![\w-])|\.shortcut(?![\w-])/;
 /** Groups whose rules are kept, each mapped; any other at-rule (keyframes) is left out. */
@@ -83,65 +83,89 @@ function matchingBrace(css: string, open: number): number {
   throw new Error(`an unclosed block at "${css.slice(open, open + 40)}"`);
 }
 
+/** Which sizes and variants a page keeps, each of all of them where not given. */
+export interface LookChoice {
+  readonly sizes?: readonly string[];
+  readonly variants?: readonly string[];
+}
+
+/** Whether a selector names a size or a variant the choice leaves out. */
+function chosen(selector: string, choice: LookChoice): boolean {
+  return [...selector.matchAll(/\.(size|variant)-([\w-]+)/g)].every(([, kind, name = ""]) => {
+    const kept = kind === "size" ? choice.sizes : choice.variants;
+    return kept === undefined || kept.includes(name);
+  });
+}
+
 /** The light-DOM selector of a shadow root's, or undefined for one left out. */
-function lightSelector(selector: string, file: string): string | undefined {
-  if (LEFT_OUT.test(selector)) return undefined;
+function lightSelector(selector: string, file: string, choice: LookChoice): string | undefined {
+  if (LEFT_OUT.test(selector) || !chosen(selector, choice)) return undefined;
   const mapped = (selector === "*" ? `.${LOOK}` : selector)
     .replace(/:host\(\[hidden\]\)/g, `.${LOOK}[hidden]`)
     .replace(/:host(?![\w(-])/g, `.${LOOK}`)
     .replace(/\.control(?![\w-])/g, `.${LOOK}`)
     .replace(/\.(?:size|variant)-([\w-]+)/g, `.${LOOK}-$1`)
     .replace(/\.label(?![\w-])/g, `.${LOOK}-label`);
-  const foreignClass = /\.([\w-]+)/g.exec(mapped.replace(new RegExp(`\\.${LOOK}[\\w-]*`, "g"), ""));
+  const foreignClass = /\.([\w-]+)/.exec(mapped.replace(new RegExp(`\\.${LOOK}[\\w-]*`, "g"), ""));
   if (mapped.includes(":host") || foreignClass !== null || /\s/.test(mapped)) {
     throw new Error(`${file}: no light-DOM equivalent for the selector "${selector}"`);
   }
   return mapped;
 }
 
-/** A block's declarations at an indent, their own relative indents kept and blank lines dropped. */
-function indented(body: string, indent: string): string {
-  const lines = body.split("\n").filter((line) => line.trim() !== "");
-  const least = Math.min(...lines.map((line) => /^ */.exec(line)?.[0].length ?? 0));
-  return lines.map((line) => `${indent}${line.slice(least).trimEnd()}\n`).join("");
+/** A block's declarations on one line, each `name:value`, whitespace in a value made one space. */
+function declarations(body: string): string {
+  return body
+    .split(";")
+    .map((declaration) => declaration.replace(/\s+/g, " ").trim())
+    .filter((declaration) => declaration !== "")
+    .map((declaration) => {
+      const colon = declaration.indexOf(":");
+      return `${declaration.slice(0, colon).trim()}:${declaration.slice(colon + 1).trim()}`;
+    })
+    .join(";");
 }
 
-function serialised(nodes: readonly Node[], file: string, indent: string): string[] {
+function serialised(nodes: readonly Node[], file: string, choice: LookChoice): string[] {
   return nodes.flatMap((node): string[] => {
     if (node.kind === "left-out") return [];
     if (node.kind === "group") {
-      const inner = serialised(node.rules, file, `${indent}  `);
-      return inner.length === 0
-        ? []
-        : [`${indent}${node.prelude} {\n${inner.join("\n")}${indent}}\n`];
+      const inner = serialised(node.rules, file, choice);
+      return inner.length === 0 ? [] : [`${node.prelude}{${inner.join("")}}`];
     }
-    const selectors = node.selectors.map((selector) => lightSelector(selector, file));
-    if (selectors.every((selector) => selector === undefined)) return [];
-    if (selectors.includes(undefined)) {
-      throw new Error(`${file}: "${node.selectors.join(", ")}" mixes kept and left-out selectors`);
-    }
-    const head = selectors.map((selector) => `${indent}${String(selector)}`).join(",\n");
-    return [`${head} {\n${indented(node.body, `${indent}  `)}${indent}}\n`];
+    const selectors = node.selectors.flatMap((selector) => {
+      const light = lightSelector(selector, file, choice);
+      return light === undefined ? [] : [light];
+    });
+    return selectors.length === 0 ? [] : [`${selectors.join(",")}{${declarations(node.body)}}`];
   });
 }
 
-/** The look's stylesheet, from the component's stylesheets in the order its shadow root has them. */
-export function buttonLook(sources: readonly LookSource[]): string {
-  const sections = sources.map(({ file, css }) => {
-    const rules = serialised(parse(css.replace(/\/\*[\s\S]*?\*\//g, "")).nodes, file, "");
-    return [`/* ${file} */\n`, ...rules].join("\n");
-  });
-  return `${HEADER}\n${sections.join("\n")}`;
+/**
+ * The look's stylesheet, one rule a line, from the component's stylesheets in the order its shadow
+ * root has them, with every size and variant or only those chosen.
+ */
+export function buttonLook(sources: readonly LookSource[], choice: LookChoice = {}): string {
+  const rules = sources.flatMap(({ file, css }) =>
+    serialised(parse(css.replace(/\/\*[\s\S]*?\*\//g, "")).nodes, file, choice),
+  );
+  return `${HEADER}${rules.join("\n")}\n`;
 }
 
-/** Writes the look beside the package's build and into its test pages' folder. */
-function main(): void {
-  const css = buttonLook(
+/** The look made from the component's own stylesheets, as they are on disk. */
+export function buttonLookOfComponent(choice: LookChoice = {}): string {
+  return buttonLook(
     BUTTON_LOOK_SOURCES.map((source) => ({
       file: source.pathname.split("/").at(-1) ?? "",
       css: readFileSync(source, "utf8"),
     })),
+    choice,
   );
+}
+
+/** Writes the look, every size and variant, beside the package's build and into its test pages. */
+function main(): void {
+  const css = buttonLookOfComponent();
   for (const folder of ["../dist/", "../www/"]) {
     const target = new URL(folder, import.meta.url);
     mkdirSync(target, { recursive: true });
