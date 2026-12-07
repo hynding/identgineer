@@ -1,8 +1,9 @@
 /* The sandbox's preview frame. The page sets the variation on the frame's root, and the frame's
    content is drawn on the theme's background with its text colour, as a page would draw it. Its
-   height is its content's: the frame reports that height to the page, which sizes the frame to it,
-   so nothing here may depend on the frame's own height (a preview that does is held on a stage of
-   fixed height, and the frame scrolls). */
+   height is its content's: the frame reports that height to the page, which sizes the frame to it
+   within its bounds, so nothing here may depend on the frame's own height (a preview that does is
+   measured at the frame's most height and shown at it, and the frame scrolls;
+   src/sandbox/frame-height.ts). */
 
 html {
   background: var(--idg-color-bg);
