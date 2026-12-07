@@ -1,0 +1,231 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { BUTTON_LOOK_SOURCES, buttonLook } from "./button-look.ts";
+
+const HEADER =
+  "/* idg-button's look for a native <button> or <a> in the light DOM, made from the rules of its\n" +
+  "   shadow root (scripts/button-look.ts) when the package is built. Do not edit. */\n";
+
+describe("idg-button's look for a native element", () => {
+  it("gives the host's rules and the control's to one element, and each size and variant a class of its own, in their order", () => {
+    expect(
+      buttonLook([
+        {
+          file: "control.css",
+          css: [
+            "/* Shared. */",
+            "* {",
+            "  scroll-margin-block-start: var(--m, 0px);",
+            "}",
+            "",
+            ":host {",
+            "  display: inline-flex;",
+            "}",
+            "",
+            ":host([hidden]) {",
+            "  display: none;",
+            "}",
+            "",
+            ".control {",
+            "  /* Why. */",
+            "  --_lift: calc(var(--lift) * var(--on));",
+            "  font-weight: 600;",
+            "}",
+            "",
+            ".control:focus-visible {",
+            "  outline-width: 2px;",
+            "}",
+          ].join("\n"),
+        },
+        {
+          file: "button.css",
+          css: [
+            ".control {",
+            "  min-block-size: max(",
+            "    var(--a),",
+            "    calc(var(--b) * var(--_height-scale))",
+            "  );",
+            "}",
+            "",
+            ".size-sm {",
+            "  --_height-scale: 0.8;",
+            "}",
+            "",
+            ".variant-ghost {",
+            "  background: transparent;",
+            "}",
+            "",
+            '.variant-secondary:not(:disabled):not([aria-disabled="true"]):hover,',
+            '.variant-ghost:not(:disabled):not([aria-disabled="true"]):hover {',
+            "  color: red;",
+            "}",
+            "",
+            "@supports not (min-inline-size: calc-size(min-content, size)) {",
+            "  :host {",
+            "    max-inline-size: 100%;",
+            "  }",
+            "}",
+            "",
+            "@container style(--idg-border-control-style: none) {",
+            "  .variant-secondary {",
+            "    box-shadow: none;",
+            "  }",
+            "}",
+            "",
+            ".label {",
+            "  overflow-wrap: break-word;",
+            "}",
+          ].join("\n"),
+        },
+      ]),
+    ).toBe(
+      HEADER +
+        [
+          "",
+          "/* control.css */",
+          "",
+          ".idg-button-look {",
+          "  scroll-margin-block-start: var(--m, 0px);",
+          "}",
+          "",
+          ".idg-button-look {",
+          "  display: inline-flex;",
+          "}",
+          "",
+          ".idg-button-look[hidden] {",
+          "  display: none;",
+          "}",
+          "",
+          ".idg-button-look {",
+          "  --_lift: calc(var(--lift) * var(--on));",
+          "  font-weight: 600;",
+          "}",
+          "",
+          ".idg-button-look:focus-visible {",
+          "  outline-width: 2px;",
+          "}",
+          "",
+          "/* button.css */",
+          "",
+          ".idg-button-look {",
+          "  min-block-size: max(",
+          "    var(--a),",
+          "    calc(var(--b) * var(--_height-scale))",
+          "  );",
+          "}",
+          "",
+          ".idg-button-look-sm {",
+          "  --_height-scale: 0.8;",
+          "}",
+          "",
+          ".idg-button-look-ghost {",
+          "  background: transparent;",
+          "}",
+          "",
+          '.idg-button-look-secondary:not(:disabled):not([aria-disabled="true"]):hover,',
+          '.idg-button-look-ghost:not(:disabled):not([aria-disabled="true"]):hover {',
+          "  color: red;",
+          "}",
+          "",
+          "@supports not (min-inline-size: calc-size(min-content, size)) {",
+          "  .idg-button-look {",
+          "    max-inline-size: 100%;",
+          "  }",
+          "}",
+          "",
+          "@container style(--idg-border-control-style: none) {",
+          "  .idg-button-look-secondary {",
+          "    box-shadow: none;",
+          "  }",
+          "}",
+          "",
+          ".idg-button-look-label {",
+          "  overflow-wrap: break-word;",
+          "}",
+          "",
+        ].join("\n"),
+    );
+  });
+
+  it("leaves out what needs the component's own markup or properties: the spinner, the shortcut, the full width and their keyframes, and a group left empty", () => {
+    expect(
+      buttonLook([
+        {
+          file: "button.css",
+          css: [
+            ":host([full-width]) {",
+            "  display: flex;",
+            "}",
+            "",
+            ":host([full-width]) .control {",
+            "  inline-size: 100%;",
+            "}",
+            "",
+            ".spinner {",
+            "  animation: idg-spin 1s linear infinite;",
+            "}",
+            "",
+            "@media (prefers-reduced-motion: reduce) {",
+            "  .spinner {",
+            "    animation: none;",
+            "  }",
+            "}",
+            "",
+            "@keyframes idg-spin {",
+            "  to {",
+            "    transform: rotate(360deg);",
+            "  }",
+            "}",
+            "",
+            "@container style(--idg-ux-shortcuts: 1) {",
+            "  .shortcut {",
+            "    display: inline-block;",
+            "  }",
+            "}",
+            "",
+            "@media (forced-colors: active) {",
+            "  .variant-primary {",
+            "    outline-style: none;",
+            "  }",
+            "}",
+          ].join("\n"),
+        },
+      ]),
+    ).toBe(
+      HEADER +
+        [
+          "",
+          "/* button.css */",
+          "",
+          "@media (forced-colors: active) {",
+          "  .idg-button-look-primary {",
+          "    outline-style: none;",
+          "  }",
+          "}",
+          "",
+        ].join("\n"),
+    );
+  });
+
+  it("refuses a selector it has no light-DOM equivalent for, naming the file and the selector", () => {
+    expect(() =>
+      buttonLook([{ file: "button.css", css: ".control .icon {\n  inline-size: 1em;\n}\n" }]),
+    ).toThrow('button.css: no light-DOM equivalent for the selector ".control .icon"');
+    expect(() =>
+      buttonLook([{ file: "control.css", css: ":host(:focus-within) {\n  outline: none;\n}\n" }]),
+    ).toThrow('control.css: no light-DOM equivalent for the selector ":host(:focus-within)"');
+  });
+
+  it("is made from the stylesheets idg-button's shadow root is styled with, but the visually hidden text's, which the page has its own of", () => {
+    const button = readFileSync(new URL("../src/components/button/button.tsx", import.meta.url), {
+      encoding: "utf8",
+    });
+    expect(/styleUrls: \[([^\]]*)\]/.exec(button)?.[1]).toBe(
+      '"../../styles/control.css", "../../styles/visually-hidden.css", "button.css"',
+    );
+    expect(BUTTON_LOOK_SOURCES.map((source) => source.pathname.split("/src/")[1])).toEqual([
+      "styles/control.css",
+      "components/button/button.css",
+    ]);
+  });
+});

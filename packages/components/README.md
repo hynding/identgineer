@@ -208,6 +208,40 @@ Unknown `variant`, `size` and `type` values fall back to the defaults.
 Designs without control borders (`soft`, `elevated`) get a hairline around the secondary variant
 through a style query; in `forced-colors` the preferences layer restores a system-colour border.
 
+### The look on a native element
+
+A page that draws many buttons, each of which would hydrate a component as it loads, can give a
+native `<button>` or `<a>` the button's look instead: `@identgineer/components/button-look.css`
+(`dist/button-look.css`). The build makes it from the very stylesheets the component's shadow root
+has (`src/styles/control.css` and `button.css`, by `scripts/button-look.ts`), so the two cannot drift
+apart: the host's rules and the inner control's go to the one element, and each size and variant is
+a class of its own, one class each as in the source, so the order of the rules decides between them
+as it does there. A selector the script has no equivalent for stops the build.
+
+```html
+<link rel="stylesheet" href="button-look.css" />
+<button type="button" class="idg-button-look idg-button-look-sm idg-button-look-ghost">
+  <span class="idg-button-look-label">Try</span>
+</button>
+```
+
+- **Classes:** `idg-button-look` always; a size, `idg-button-look-sm`, `-md` or `-lg` (the
+  component's default is `md`, which only rounds the corners, so give it); a variant,
+  `idg-button-look-primary`, `-secondary`, `-ghost` or `-danger`; and `idg-button-look-label` on a
+  span around the label, which keeps its longest word whole as the component's label does.
+- **States:** the element's own `disabled`, `aria-disabled="true"` and `aria-busy="true"`, hover,
+  focus from the keyboard and press are drawn as the component draws them, through the same rules.
+- **Left out:** what needs the component's markup or properties: the spinner (`loading`), the
+  shortcut hint and `full-width`. Nothing else of the component comes with the look: no form
+  association, no `safeUrl` for a link's address, no blocked clicks. The page owns those.
+- **Held by a test:** `browser/button-look.browser.ts` compares every computed style of a native
+  small ghost button and link, and of its label, and its box, with an `idg-button`'s inner control
+  and label, at rest, hovered, focused from the keyboard, pressed and disabled, in every design,
+  light and dark, in every UX mode, at 320px with the text at 200% and in forced colours. Only the
+  host's display and vertical alignment are compared with the host's, since the native element is
+  the host and the control at once, and the drawn size of a pressed one is compared to a hundredth
+  of a pixel (a scaled box at another place on the page differs by less).
+
 ## Form controls
 
 `idg-field`, `idg-input`, `idg-textarea`, `idg-select`, `idg-checkbox`, `idg-radio`,
