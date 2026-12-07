@@ -7,7 +7,6 @@ import {
   frameHeight,
   heightReading,
   reported,
-  resized,
   shownHeight,
   type FrameSizing,
 } from "./frame-height.ts";
@@ -15,9 +14,12 @@ import {
 /** The bounds of a 1280 by 900 window: four fifths of 900. */
 const BOUNDS = { floor: 128, cap: 720 } as const;
 
-/** A report from the frame: the height its preview needs, the frame's height, the draw it is of. */
-function report(height: number, viewport: number, draw: number) {
-  return { height, viewport, draw };
+/**
+ * A report from the frame: the height its preview needs, the frame's height, the draw it is of, and
+ * its device pixels to a CSS pixel.
+ */
+function report(height: number, viewport: number, draw: number, scale = 1) {
+  return { height, viewport, scale, draw };
 }
 
 describe("the frame's bounds", () => {
@@ -95,13 +97,52 @@ describe("the page's sizing of its frame", () => {
     // Made before the frame was given the most, of an earlier draw, or both.
     expect(reported(measuring, report(500, 300, 4), BOUNDS)).toBe(measuring);
     expect(reported(measuring, report(500, 720, 3), BOUNDS)).toBe(measuring);
-    expect(reported(measuring, report(500, 721, 4), BOUNDS)).toBe(measuring);
-    expect(reported(measuring, report(500, 719, 4), BOUNDS)).toBe(measuring);
+    expect(reported(measuring, report(500, 722, 4), BOUNDS)).toBe(measuring);
+    expect(reported(measuring, report(500, 718, 4), BOUNDS)).toBe(measuring);
     expect(reported(measuring, report(500, 720, 4), BOUNDS)).toEqual({
       content: 500,
       draw: 4,
       measuring: false,
     });
+  });
+
+  it("takes a frame closer to the most than a device pixel and a CSS pixel together as at the most, as a zoomed page lays it out", () => {
+    const measuring: FrameSizing = { content: 300, draw: 4, measuring: true };
+    const taken = { content: 500, draw: 4, measuring: false };
+    for (const viewport of [719, 721]) {
+      expect(reported(measuring, report(500, viewport, 4), BOUNDS)).toEqual(taken);
+      expect(reported(measuring, report(500, viewport, 4, 2), BOUNDS)).toEqual(taken);
+    }
+    // At two device pixels to a CSS pixel, half a pixel more: 1.5 in all, so 719 to 721 again.
+    expect(reported(measuring, report(500, 718, 4, 2), BOUNDS)).toBe(measuring);
+    // At a third, a device pixel is three CSS pixels: four in all.
+    for (const viewport of [717, 723]) {
+      expect(reported(measuring, report(500, viewport, 4, 1 / 3), BOUNDS)).toEqual(taken);
+    }
+    expect(reported(measuring, report(500, 716, 4, 1 / 3), BOUNDS)).toBe(measuring);
+    expect(reported(measuring, report(500, 724, 4, 1 / 3), BOUNDS)).toBe(measuring);
+  });
+
+  it("ends every measure at the frame's first report of the draw once it is laid out at the most, whatever the zoom and screen", () => {
+    // The browser lays the frame given the most out in whole device pixels, by any rounding, and
+    // gives its height in whole CSS pixels, by any rounding again.
+    const measuring: FrameSizing = { content: 300, draw: 4, measuring: true };
+    const roundings = [Math.floor, Math.round, Math.ceil];
+    for (const cap of [128, 400, 577, 720, 1000]) {
+      for (let step = 1; step <= 600; step += 1) {
+        const scale = step / 100;
+        for (const toDevice of roundings) {
+          for (const toCss of roundings) {
+            const viewport = toCss(toDevice(cap * scale) / scale);
+            const after = reported(measuring, report(500, viewport, 4, scale), {
+              floor: 128,
+              cap,
+            });
+            expect(after.measuring, `${String(cap)}px at ${String(scale)}`).toBe(false);
+          }
+        }
+      }
+    }
   });
 
   it("takes any report of the last draw once measured, whatever height the frame had, and none of an earlier draw", () => {
@@ -128,20 +169,10 @@ describe("the page's sizing of its frame", () => {
       small,
     );
     expect(measured).toEqual({ content: 480, draw: 2, measuring: false });
-    const measuring = resized(measured, small, BOUNDS);
+    const measuring = drawn(measured, true);
     expect(shownHeight(measuring, BOUNDS)).toBe(480);
     expect(frameHeight(measuring, BOUNDS)).toBe(720);
     expect(shownHeight(measured, { floor: 128, cap: 300 })).toBe(300);
-  });
-
-  it("measures again from the most when the window changes it, and only then", () => {
-    const measured: FrameSizing = { content: 300, draw: 4, measuring: false };
-    expect(resized(measured, BOUNDS, { floor: 128, cap: 400 })).toEqual({
-      content: 300,
-      draw: 4,
-      measuring: true,
-    });
-    expect(resized(measured, BOUNDS, { floor: 128, cap: 720 })).toBe(measured);
   });
 
   it("settles a preview as tall as the frame and its padding at the most from any height it had, in one step", () => {

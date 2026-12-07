@@ -1,4 +1,4 @@
-import { Build, Component, Prop, State, h } from "@stencil/core";
+import { Build, Component, Prop, State, h, readTask, writeTask } from "@stencil/core";
 import { REGISTRY, type VariationState } from "@identgineer/variations";
 import { entryOf, readCatalogue, type Catalogue } from "../../sandbox/catalogue";
 import { detailText } from "../../sandbox/detail-text";
@@ -20,6 +20,22 @@ const NOTES: Readonly<Record<Exclude<Status, "drawn">, string>> = {
 
 /** The longest the frame waits for a drawn element to render before it says it has drawn it. */
 const READY_WAIT_MS = 3_000;
+
+/**
+ * Settles once every update the components have queued by now has rendered. An element already
+ * drawn is ready at once, and renders a changed property later, in the frame's next write of the
+ * components' task queue, as do the elements that update in turn; a read queued from a write of that
+ * queue comes only after all its writes, so the state read then is the one drawn.
+ */
+function rendered(): Promise<void> {
+  return new Promise((resolve) => {
+    writeTask(() => {
+      readTask(() => {
+        resolve();
+      });
+    });
+  });
+}
 
 /** Every axis at its default, which an axis the page did not send, or sent wrong, falls back to. */
 const DEFAULT_VARIATION: VariationState = {
@@ -110,11 +126,17 @@ export class SiteSandboxFrame {
       frame: window.innerHeight,
       visible: document.documentElement.clientHeight,
     });
-    const report = { height: reading.content, viewport: reading.viewport, draw: this.draw };
+    const report = {
+      height: reading.content,
+      viewport: reading.viewport,
+      scale: window.devicePixelRatio,
+      draw: this.draw,
+    };
     const last = this.reported;
     if (
       last?.height === report.height &&
       last.viewport === report.viewport &&
+      last.scale === report.scale &&
       last.draw === report.draw
     ) {
       return;
@@ -165,13 +187,21 @@ export class SiteSandboxFrame {
     void Promise.race([
       element.componentOnReady?.() ?? Promise.resolve(),
       new Promise((resolve) => setTimeout(resolve, READY_WAIT_MS)),
-    ]).then(() => {
-      if (drawing !== this.drawing) return;
-      this.status = "drawn";
-      this.post({ type: "rendered", tag: entry.tag });
-      this.measuring = true;
-      this.reportHeight();
-    });
+    ])
+      .then(() => {
+        if (drawing !== this.drawing) return undefined;
+        this.status = "drawn";
+        this.post({ type: "rendered", tag: entry.tag });
+        // An element drawn before is ready at once and renders the state later: its height is
+        // reported once it has, so no report of this state is of the one before it. While the frame
+        // is out of view the browser may render nothing, and the report waits until it does.
+        return rendered();
+      })
+      .then(() => {
+        if (drawing !== this.drawing) return;
+        this.measuring = true;
+        this.reportHeight();
+      });
   };
 
   render() {

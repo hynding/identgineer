@@ -689,7 +689,7 @@ test.describe("the sandbox's isolation", () => {
     const envelope = { protocol: SANDBOX_PROTOCOL, version: SANDBOX_PROTOCOL_VERSION };
     const height = await page.locator(".sandbox-frame").getAttribute("height");
     const draw = await frame.evaluate(() => (window as unknown as { lastDraw: number }).lastDraw);
-    const sized = { ...envelope, type: "size", viewport: Number(height), draw };
+    const sized = { ...envelope, type: "size", viewport: Number(height), scale: 1, draw };
     // From the page itself, not the frame: ignored, however well formed.
     await page.evaluate(
       (message) => {

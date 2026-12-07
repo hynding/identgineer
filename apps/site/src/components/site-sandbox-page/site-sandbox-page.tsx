@@ -19,7 +19,6 @@ import {
   frameBounds,
   frameHeight,
   reported,
-  resized,
   shownHeight,
   type FrameBounds,
   type FrameSizing,
@@ -211,10 +210,12 @@ export class SiteSandboxPage {
     );
   }
 
+  /** A new most is measured from: the state is sent again, so the frame reports it anew. */
   private readonly windowResized = () => {
     const bounds = frameBounds(document.documentElement.clientHeight);
-    this.sizing = resized(this.sizing, this.bounds, bounds);
+    const changed = bounds.cap !== this.bounds.cap;
     this.bounds = bounds;
+    if (changed) this.send(true);
   };
 
   /** Keeps a new state in the address, without a new entry in the history, and draws it. */

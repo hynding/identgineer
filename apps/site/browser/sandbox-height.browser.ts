@@ -213,6 +213,72 @@ test.describe("the sandbox's frame height", { tag: SANDBOX_HEIGHT_TAG }, () => {
     expect(await stageHeights(page)).toEqual([FLOOR, card, cap]);
   });
 
+  test("shows a cover made as tall as the screen by its property, out of view, at the most in one step once in view", async ({
+    page,
+  }) => {
+    // The same element drawn anew: its property changes, and the frame must report the height of
+    // the state it draws, not of the one before it, which it still shows until the element renders.
+    const frame = await openInView(page, "v=1&component=idg-cover&prop.minHeight=m", {
+      width: 390,
+      height: 844,
+    });
+    const before = await settled(page, frame);
+    const cap = await capHeight(page);
+    expect(before).toBeLessThan(cap);
+    const seen = (await stageHeights(page)).length;
+    // The control at the top of the window, as the visitor has it when choosing, the frame above.
+    await page.getByRole("combobox", { name: "minHeight", exact: true }).evaluate((select) => {
+      select.scrollIntoView({ block: "start" });
+    });
+    expect(
+      await page.evaluate(() => {
+        const box = document.querySelector(".sandbox-stage")?.getBoundingClientRect();
+        return box !== undefined && (box.bottom <= 0 || box.top >= innerHeight);
+      }),
+    ).toBe(true);
+    await page.getByRole("combobox", { name: "minHeight", exact: true }).selectOption("screen");
+    await expect.poll(() => drawn(frame)).toContain('min-height="screen"');
+    expect(
+      await page.evaluate(() => {
+        const box = document.querySelector(".sandbox-stage")?.getBoundingClientRect();
+        return box !== undefined && (box.bottom <= 0 || box.top >= innerHeight);
+      }),
+    ).toBe(true);
+    await measured(page);
+    expect(await settled(page, frame)).toBe(cap);
+    expect(await seenSince(page, seen)).toEqual([cap]);
+  });
+
+  for (const zoom of [0.67, 0.33]) {
+    test(`ends each measure on a page zoomed to ${String(zoom)}, where the frame given the most is laid out a pixel off it`, async ({
+      page,
+    }) => {
+      const frame = await openInView(page, "v=1&component=idg-cover&prop.minHeight=m", {
+        width: 1280,
+        height: 900,
+      });
+      await settled(page, frame);
+      await page.evaluate((factor) => {
+        document.documentElement.style.zoom = String(factor);
+      }, zoom);
+      const cap = await capHeight(page);
+      for (const step of ["screen", "m", "screen"]) {
+        await goTo(page, frame, `v=1&component=idg-cover&prop.minHeight=${step}`, "idg-cover");
+        await expect.poll(() => drawn(frame)).toContain(`min-height="${step}"`);
+        await measured(page);
+        const shown = await page.evaluate(() => {
+          const stage = document.querySelector(".sandbox-stage");
+          return [
+            stage?.clientHeight,
+            Number(stage?.querySelector("iframe")?.getAttribute("height")),
+          ];
+        });
+        if (step === "screen") expect(shown).toEqual([cap, cap]);
+        else expect(shown[0]).toBe(shown[1]);
+      }
+    });
+  }
+
   test("takes no report of a new state made before the frame had its most height, as a frame in a process of its own could send, nor a late one of the state before", async ({
     page,
   }) => {
@@ -231,7 +297,15 @@ test.describe("the sandbox's frame height", { tag: SANDBOX_HEIGHT_TAG }, () => {
           sizing.staleOnce = 0;
           // Heights within the bounds and the badge's neither, so taking either would show.
           window.parent.postMessage(
-            { protocol, version, type: "size", height: 200, viewport: 300, draw: data.draw },
+            {
+              protocol,
+              version,
+              type: "size",
+              height: 200,
+              viewport: 300,
+              scale: 1,
+              draw: data.draw,
+            },
             "*",
           );
           setTimeout(() => {
@@ -242,6 +316,7 @@ test.describe("the sandbox's frame height", { tag: SANDBOX_HEIGHT_TAG }, () => {
                 type: "size",
                 height: 300,
                 viewport: stale,
+                scale: 1,
                 draw: Number(data.draw) - 1,
               },
               "*",

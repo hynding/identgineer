@@ -8,11 +8,14 @@
  *
  * A preview that takes its height from the frame's (a cover as tall as the screen, idg-layout)
  * reports a height that depends on the one it was given. So that it has the same height however it
- * was reached, the page measures every new state (but one of the slot's text alone) and every
- * change of the bounds from one known height, the most: it gives the frame the most, keeps showing
- * the height it had, and takes the first report of that state made at the most. Such a preview is
- * then the most, and stays so. Each later report is shown as it comes, so text typed in, or a
- * preview that changes by itself, moves the frame by as much as its content and no more.
+ * was reached, the page measures every new state (but one of the slot's text alone), and sends the
+ * state again as a new one when the bounds change, from one known height, the most: it gives the
+ * frame the most, keeps showing the height it had, and takes the first report of that state made
+ * at the most. The frame reports a state only once it has rendered it, so that report is of the
+ * state; it may still be of a frame not yet given the most, which the page tells by the frame's
+ * height. Such a preview is then the most, and stays so. Each later report is shown as it comes, so
+ * text typed in, or a preview that changes by itself, moves the frame by as much as its content
+ * and no more.
  */
 
 /** What the frame reads, each time its preview's box or its own height changes. */
@@ -66,21 +69,20 @@ export interface FrameSizing {
 
 export const FIRST_SIZING: FrameSizing = { content: undefined, draw: 0, measuring: false };
 
-/** What the frame reports of its height: as `HeightReading`, and the state it drew last. */
+/**
+ * What the frame reports of its height: as `HeightReading`, its device pixels to a CSS pixel (its
+ * screen's and any zoom of the page's), and the state it drew last.
+ */
 export interface HeightReport {
   readonly height: number;
   readonly viewport: number;
+  readonly scale: number;
   readonly draw: number;
 }
 
 /** A new state sent to the frame: measured from the most, unless only its slot's text changed. */
 export function drawn(sizing: FrameSizing, measure: boolean): FrameSizing {
   return { ...sizing, draw: sizing.draw + 1, measuring: sizing.measuring || measure };
-}
-
-/** New bounds: a new most is measured from. */
-export function resized(sizing: FrameSizing, before: FrameBounds, after: FrameBounds): FrameSizing {
-  return before.cap === after.cap ? sizing : { ...sizing, measuring: true };
 }
 
 /**
@@ -91,10 +93,22 @@ export function reported(
   report: HeightReport,
   bounds: FrameBounds,
 ): FrameSizing {
-  if (report.draw !== sizing.draw || (sizing.measuring && report.viewport !== bounds.cap)) {
+  if (report.draw !== sizing.draw || (sizing.measuring && !atTheMost(report, bounds))) {
     return sizing;
   }
   return { ...sizing, content: withinBounds(report.height, bounds), measuring: false };
+}
+
+/**
+ * Whether the frame had the most height when it reported, to within the browser's rounding: it lays
+ * a frame out in whole device pixels, rounding by less than one, and gives its height in whole CSS
+ * pixels, rounding again by less than one, so on a zoomed page the frame given 720px can say 719px
+ * or 721px, and a change of the frame's height by less than a device pixel changes nothing in it and
+ * is never reported. Closer than those two roundings together, the frame is laid out at the most;
+ * further from it, it has not been given the most yet.
+ */
+function atTheMost(report: HeightReport, bounds: FrameBounds): boolean {
+  return Math.abs(report.viewport - bounds.cap) < 1 + 1 / report.scale;
 }
 
 function withinBounds(height: number, bounds: FrameBounds): number {

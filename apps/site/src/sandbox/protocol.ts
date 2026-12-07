@@ -13,8 +13,8 @@ import { checkState, type SandboxState } from "./state.ts";
  * The page sends one kind, `render`: the variation to draw in and the state of the preview, a
  * description of an element (its tag, the values of its properties, its slot's text) and never
  * markup, numbered (`draw`). The frame sends `ready` once it listens, `rendered` once it has drawn a
- * state, `size` when the height its preview needs or its own height changes, with the number of the
- * last state it drew (`frame-height.ts`), `event` for each event of the element and `refused` for a
+ * state, `size` when the height its preview needs or its own height changes, with its device pixels to
+ * a CSS pixel and the number of the last state it drew (`frame-height.ts`), `event` for each event of the element and `refused` for a
  * `render` it would not draw.
  */
 export const SANDBOX_PROTOCOL = "idg-sandbox";
@@ -22,6 +22,8 @@ export const SANDBOX_PROTOCOL_VERSION = 1;
 
 /** The tallest preview the frame reports, in CSS pixels: far past any page's sizing of it. */
 export const MAX_REPORTED_HEIGHT = 100_000;
+/** The most device pixels to a CSS pixel the frame reports: far past any screen and zoom. */
+export const MAX_SCALE = 1_000;
 
 export interface RenderMessage {
   readonly type: "render";
@@ -50,6 +52,11 @@ function isHeight(value: unknown): value is number {
     value >= 0 &&
     value <= MAX_REPORTED_HEIGHT
   );
+}
+
+/** Device pixels to a CSS pixel: a finite number above 0, within reason. */
+function isScale(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value > 0 && value <= MAX_SCALE;
 }
 
 /** A state's number: a whole number from 0, short of where counting loses its way. */
@@ -112,9 +119,9 @@ export function readFrameMessage(data: unknown, current: CatalogueEntry): FrameM
     case "rendered":
       return message.tag === current.tag ? { type: "rendered", tag: current.tag } : undefined;
     case "size": {
-      const { height, viewport, draw } = message;
-      return isHeight(height) && isHeight(viewport) && isDraw(draw)
-        ? { type: "size", height, viewport, draw }
+      const { height, viewport, scale, draw } = message;
+      return isHeight(height) && isHeight(viewport) && isScale(scale) && isDraw(draw)
+        ? { type: "size", height, viewport, scale, draw }
         : undefined;
     }
     case "event": {
