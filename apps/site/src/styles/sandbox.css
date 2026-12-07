@@ -74,9 +74,7 @@
    stage cuts the frame to it (src/sandbox/frame-height.ts). */
 .sandbox-stage {
   display: grid;
-  box-sizing: content-box;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
   border: var(--idg-border-width) var(--idg-border-style) var(--idg-color-border);
   border-radius: var(--idg-shape-radius-md);
   background: var(--idg-color-bg);
@@ -91,7 +89,6 @@
   display: block;
   box-sizing: border-box;
   inline-size: 100%;
-  align-self: start;
   border: 0;
   visibility: hidden;
 }

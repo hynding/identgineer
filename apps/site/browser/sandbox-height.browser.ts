@@ -1,4 +1,5 @@
 import type { Frame, Page } from "@playwright/test";
+import { REGISTRY } from "@identgineer/variations";
 import { BUNDLES } from "@identgineer/components/bundles";
 import { readDocsFile } from "../src/reference/docs-file";
 import { sandboxCatalogue } from "../src/sandbox/catalogue-build";
@@ -98,16 +99,23 @@ test.describe("the sandbox's frame height", { tag: SANDBOX_HEIGHT_TAG }, () => {
     const states = () =>
       page.evaluate(() => (window as unknown as { measureStates: string[] }).measureStates);
     const cap = String(await capHeight(page));
-    expect(await states()).toEqual([String(FLOOR), `${cap} measuring`, String(FLOOR)]);
+    const once = [String(FLOOR), `${cap} measuring`, String(FLOOR)];
+    expect(await states()).toEqual(once);
+    // Another variation is a new state, measured too.
+    const theme = REGISTRY.theme.variations.find(
+      (variation) => variation.id !== REGISTRY.theme.defaultId,
+    )?.id;
+    await page.evaluate((id) => {
+      document.documentElement.setAttribute("data-theme", id ?? "");
+    }, theme);
+    await expect
+      .poll(() => frame.evaluate(() => document.documentElement.dataset.theme))
+      .toBe(theme);
+    await measured(page);
+    expect(await states()).toEqual([...once, ...once.slice(1)]);
     await goTo(page, frame, COVER, "idg-cover");
     await measured(page);
-    expect(await states()).toEqual([
-      String(FLOOR),
-      `${cap} measuring`,
-      String(FLOOR),
-      `${cap} measuring`,
-      cap,
-    ]);
+    expect(await states()).toEqual([...once, ...once.slice(1), `${cap} measuring`, cap]);
   });
 
   test("follows a card's text typed in key by key without measuring it from the most again", async ({
