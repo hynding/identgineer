@@ -28,14 +28,14 @@ const HEADER =
   "   shadow root by the components package's scripts/button-look.ts. Do not edit. */\n";
 /** What only the component's markup or properties give a meaning to. */
 const LEFT_OUT = /:host\(\[full-width\]\)|\.spinner(?![\w-])|\.shortcut(?![\w-])/;
-/** Groups whose rules are kept, each mapped. */
-const GROUPS = /^@(supports|container|media)\b/;
+/** Groups whose rules are kept, each mapped: these names whole, not the start of a longer one. */
+const GROUPS = /^@(supports|container|media)(?![\w-])/;
 /**
  * At-rules left out whole: keyframes, which only the spinner's animation names. Any other at-rule
  * (`@layer`, `@scope`, `@starting-style`, `@import`…) stops the build, so a new one is given a
  * meaning here or left out on purpose rather than passed through or dropped unseen.
  */
-const LEFT_OUT_AT_RULES = /^@keyframes\b/;
+const LEFT_OUT_AT_RULES = /^@keyframes(?![\w-])/;
 
 interface Selector {
   readonly text: string;
@@ -63,8 +63,10 @@ interface Stripped {
 }
 
 /**
- * The text with what is inside parentheses, brackets and quoted strings made `_`, each character
- * kept in its place, so a selector's own commas and whitespace can be told from its arguments'.
+ * The text with what is inside parentheses, brackets and quoted strings made `_`, and each escaped
+ * character with its backslash, each character kept in its place, so a selector's own commas and
+ * whitespace, and a block's own semicolons and colons, can be told from its arguments' and from
+ * escaped ones.
  */
 function topLevel(text: string): string {
   let out = "";
@@ -73,8 +75,7 @@ function topLevel(text: string): string {
   for (let index = 0; index < text.length; index++) {
     const char = text.charAt(index);
     if (char === "\\") {
-      const escape = text.slice(index, index + 2);
-      out += depth > 0 || quote !== "" ? "_".repeat(escape.length) : escape;
+      out += "_".repeat(text.slice(index, index + 2).length);
       index++;
     } else if (quote !== "") {
       if (char === quote) quote = "";
@@ -105,20 +106,27 @@ function selectorList(sheet: Stripped, start: number, end: number): Selector[] {
 /**
  * The rules of a stylesheet without its comments, until the end or the brace that closes a group.
  */
-function parse(sheet: Stripped, file: string, start = 0): { nodes: Node[]; end: number } {
+function parse(sheet: Stripped, file: string, group?: number): { nodes: Node[]; end: number } {
   const css = sheet.text;
   const nodes: Node[] = [];
-  let index = start;
+  let index = group === undefined ? 0 : group + 1;
   for (;;) {
     while (index < css.length && /\s/.test(css.charAt(index))) index++;
-    if (index >= css.length || css.charAt(index) === "}") return { nodes, end: index + 1 };
+    if (index >= css.length) {
+      if (group === undefined) return { nodes, end: index };
+      throw new Error(`${file}:${String(sheet.lines[group])}: a block that is never closed`);
+    }
+    if (css.charAt(index) === "}") {
+      if (group !== undefined) return { nodes, end: index + 1 };
+      throw new Error(`${file}:${String(sheet.lines[index])}: a closing brace with no block open`);
+    }
     const open = css.indexOf("{", index);
     if (open === -1) {
       throw new Error(`${file}:${String(sheet.lines[index])}: a rule without a block`);
     }
     const prelude = css.slice(index, open).trim();
     if (GROUPS.test(prelude)) {
-      const inner = parse(sheet, file, open + 1);
+      const inner = parse(sheet, file, open);
       nodes.push({ kind: "group", prelude, rules: inner.nodes });
       index = inner.end;
     } else if (LEFT_OUT_AT_RULES.test(prelude)) {
@@ -137,8 +145,35 @@ function parse(sheet: Stripped, file: string, start = 0): { nodes: Node[]; end: 
           `${file}:${String(sheet.lines[open + 1 + nested])}: a rule nested in "${prelude}", which this generator does not read`,
         );
       }
+      checkDeclarations(sheet, file, open + 1, close);
       nodes.push({ kind: "rule", selectors: selectorList(sheet, index, open), body });
       index = close + 1;
+    }
+  }
+}
+
+/** The places of a block's own semicolons, from its start, not those in strings, `url()` or escaped. */
+function semicolons(body: string): number[] {
+  return [...topLevel(body).matchAll(/;/g)].map((semicolon) => semicolon.index);
+}
+
+/** A block's declarations, each as written, split at its own semicolons; see `semicolons`. */
+function split(body: string): { readonly from: number; readonly text: string }[] {
+  const at = semicolons(body);
+  return [0, ...at.map((semicolon) => semicolon + 1)].map((from, index) => ({
+    from,
+    text: body.slice(from, at[index] ?? body.length),
+  }));
+}
+
+/** Stops the build at a declaration with no colon of its own, naming the file and its line. */
+function checkDeclarations(sheet: Stripped, file: string, start: number, end: number): void {
+  for (const { from, text } of split(sheet.text.slice(start, end))) {
+    if (text.trim() !== "" && !topLevel(text).includes(":")) {
+      const leading = text.length - text.trimStart().length;
+      throw new Error(
+        `${file}:${String(sheet.lines[start + from + leading])}: the declaration "${text.trim()}", which has no colon`,
+      );
     }
   }
 }
@@ -233,13 +268,11 @@ function collapsedWhitespace(text: string): string {
  * in a string or a `url()`, and whitespace outside strings made one space.
  */
 function declarations(body: string): string {
-  const semicolons = [...topLevel(body).matchAll(/;/g)].map((semicolon) => semicolon.index);
-  return [0, ...semicolons.map((semicolon) => semicolon + 1)]
-    .map((from, at) => body.slice(from, semicolons[at] ?? body.length))
-    .map((declaration) => collapsedWhitespace(declaration).trim())
+  return split(body)
+    .map(({ text }) => collapsedWhitespace(text).trim())
     .filter((declaration) => declaration !== "")
     .map((declaration) => {
-      const colon = declaration.indexOf(":");
+      const colon = topLevel(declaration).indexOf(":");
       return `${declaration.slice(0, colon).trim()}:${declaration.slice(colon + 1).trim()}`;
     })
     .join(";");
@@ -296,6 +329,13 @@ function checkChoice(nodes: readonly Node[], choice: LookChoice): void {
 }
 
 const NEWLINE = /[\n\r\f]/;
+/** What separates tokens of itself: whitespace, a block's braces and punctuation, a comment. */
+const SEPARATOR = /^$|[\s{}();,:/]/;
+
+/** Whether text on both sides of a comment would run together once it is taken out. */
+function joins(before: string, after: string): boolean {
+  return !SEPARATOR.test(before) && !SEPARATOR.test(after);
+}
 
 /** Whether an unquoted `url(` opens at a place: not the end of a longer name, nor `url("…")`. */
 function unquotedUrl(css: string, index: number): boolean {
@@ -311,18 +351,23 @@ function unquotedUrl(css: string, index: number): boolean {
  * A stylesheet without its comments, by one pass over it: each comment runs from its opening to the
  * first closing after it, and a quoted string, where an opening is text, is kept whole, as is an
  * escaped character. A comment or a string that is never closed stops the build, with the file and
- * the line it opens on, and so do three things the generator does not read as CSS would: a string
- * with a raw line break in it, which CSS ends at the break; a brace in a string, which the blocks
- * are not looked for around; and an unquoted `url(`, in which an opening is text.
+ * the line it opens on, and so do five things the generator does not read as CSS would: a string
+ * with a raw line break in it, which CSS ends at the break; a brace in a string, or an escaped one,
+ * which the blocks are not looked for around; a comment between two characters of a value or a
+ * selector, which CSS reads as two tokens and taking it out would join into one (`0/**\/4px`); and
+ * an unquoted `url(`, in which an opening is text.
  */
 function stripped(css: string, file: string): Stripped {
   let text = "";
+  /** The last character kept, which a comment taken out must not join to the next. */
+  let last = "";
   const lines: number[] = [];
   let line = 1;
   let index = 0;
   const keep = (end: number): void => {
     for (; index < end && index < css.length; index++) {
-      text += css.charAt(index);
+      last = css.charAt(index);
+      text += last;
       lines.push(line);
       if (css.charAt(index) === "\n") line++;
     }
@@ -331,6 +376,9 @@ function stripped(css: string, file: string): Stripped {
   while (index < css.length) {
     const char = css.charAt(index);
     if (char === "\\") {
+      if (/[{}]/.test(css.charAt(index + 1))) {
+        throw located("an escaped brace, which this generator does not read");
+      }
       keep(index + 2);
     } else if (char === '"' || char === "'") {
       let end = index + 1;
@@ -348,6 +396,9 @@ function stripped(css: string, file: string): Stripped {
     } else if (char === "/" && css.charAt(index + 1) === "*") {
       const close = css.indexOf("*/", index + 2);
       if (close === -1) throw located("a comment that is never closed");
+      if (joins(last, css.charAt(close + 2))) {
+        throw located("a comment between two tokens, which taking it out would join");
+      }
       for (; index < close + 2; index++) if (css.charAt(index) === "\n") line++;
     } else if (unquotedUrl(css, index)) {
       throw located("an unquoted url(), which is to be quoted");

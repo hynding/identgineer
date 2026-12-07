@@ -222,11 +222,14 @@ element, an attribute or `::slotted()` alone, which would reach the whole page),
 variant inside parentheses, which a choice could not keep or leave out on its own, at a choice of a
 size or variant the stylesheets have not, at a rule nested in another, at an at-rule other than
 `@media`, `@supports` and `@container`, whose rules it maps, and `@keyframes`, which it leaves out
-(only the spinner names them), and at a brace in a string. It reads a list's commas only at its own
-level, not inside `:not()` or `:is()`, and a block's semicolons only outside strings and `url()`,
-whose whitespace it keeps. A page that draws only some sizes and variants can make the look with
-those alone, at its own build, with `buttonLookOfComponent({ sizes: ["sm"], variants: ["ghost"] })`
-from `@identgineer/components/button-look`, and write it into a stylesheet it already loads (the
+(only the spinner names them), at an at-rule whose name only starts like one of those (`@media-x`),
+at a brace in a string or an escaped one, at a closing brace with no block open and a block never
+closed, at a declaration with no colon of its own, and at a comment between two tokens, which taking
+it out would join (`0/**/4px`). It reads a list's commas only at its own level, not inside `:not()`
+or `:is()`, and a block's semicolons and colons only outside strings and `url()`, whose whitespace
+it keeps, and never an escaped one. A page that draws only some sizes and variants can make the look
+with those alone, at its own build, with `buttonLookOfComponent({ sizes: ["sm"], variants: ["ghost"]
+})` from `@identgineer/components/button-look`, and write it into a stylesheet it already loads (the
 site's sandbox does, since each file it serves carries headers larger than the look).
 
 ```html

@@ -336,6 +336,49 @@ describe("idg-button's look for a native element", () => {
     );
   });
 
+  it("keeps an escaped semicolon or colon in a declaration, which are not its own", () => {
+    expect(
+      buttonLook([{ file: "button.css", css: ":host {\n  --x: a\\;b;\n  --y\\:z: c;\n}" }]),
+    ).toBe(`${HEADER}.idg-button-look{--x:a\\;b;--y\\:z:c}\n`);
+  });
+
+  it("refuses a declaration with no colon of its own, naming the file and its line", () => {
+    for (const css of [".control {\n  color red;\n}", ".control {\n  margin: 0;\n  --x\\: y\n}"]) {
+      expect(() => buttonLook([{ file: "button.css", css }])).toThrow(
+        /^button\.css:[23]: the declaration "/,
+      );
+    }
+    expect(() => buttonLook([{ file: "button.css", css: ".control {\n  color red;\n}" }])).toThrow(
+      'button.css:2: the declaration "color red", which has no colon',
+    );
+  });
+
+  it("refuses a closing brace with no block open, which would end the stylesheet there, and a group never closed", () => {
+    expect(() =>
+      buttonLook([
+        {
+          file: "button.css",
+          css: ":host {\n  color: red;\n}\n}\n.control {\n  color: blue;\n}\n",
+        },
+      ]),
+    ).toThrow("button.css:4: a closing brace with no block open");
+    expect(() =>
+      buttonLook([
+        { file: "button.css", css: ".label {\n}\n@media (hover: hover) {\n  .control {\n  }\n" },
+      ]),
+    ).toThrow("button.css:3: a block that is never closed");
+  });
+
+  it("reads a group's name whole: one that only starts like a group it keeps is an at-rule it does not read", () => {
+    for (const name of ["@media-foo", "@supportsx", "@container_x", "@keyframes-x"]) {
+      expect(() =>
+        buttonLook([
+          { file: "button.css", css: `${name} {\n  .control {\n    color: red;\n  }\n}\n` },
+        ]),
+      ).toThrow(`button.css:1: the at-rule "${name}", which this generator does not read`);
+    }
+  });
+
   it("is made from the stylesheets idg-button's shadow root is styled with, but the visually hidden text's, which the page has its own of", () => {
     const button = readFileSync(new URL("../src/components/button/button.tsx", import.meta.url), {
       encoding: "utf8",
@@ -355,7 +398,20 @@ describe("a stylesheet's comments", () => {
     expect(withoutComments("a /* one */ b /* two /* still two */ c */", "x.css")).toBe(
       "a  b  c */",
     );
-    expect(withoutComments("/**/a/***/b", "x.css")).toBe("ab");
+    expect(withoutComments("/**/a/***/ b", "x.css")).toBe("a b");
+  });
+
+  it("stop the build at a comment between two tokens, which taking it out would join, naming the file and its line", () => {
+    for (const [css, line] of [
+      [":host {\n  margin: 0/**/4px;\n}", 3],
+      [":host {\n  font-family: a/* x */b;\n}", 3],
+      [".control/**/.size-sm {\n}", 2],
+    ] as const) {
+      expect(() => withoutComments(`a {}\n${css}`, "button.css")).toThrow(
+        `button.css:${String(line)}: a comment between two tokens, which taking it out would join`,
+      );
+    }
+    expect(withoutComments("a/**/{b:c/**/;d/**/:e/**/(f)/**/}", "x.css")).toBe("a{b:c;d:e(f)}");
   });
 
   it("are left in a quoted string, where they are text, an escaped quote included", () => {
@@ -404,6 +460,15 @@ describe("a stylesheet's comments", () => {
     );
   });
 
+  it("stop the build at an escaped brace, naming the file and its line", () => {
+    expect(() => withoutComments(":host {\n  --x: a\\}b;\n}", "button.css")).toThrow(
+      "button.css:2: an escaped brace, which this generator does not read",
+    );
+    expect(() => withoutComments(".control\\{x {\n}", "button.css")).toThrow(
+      "button.css:1: an escaped brace, which this generator does not read",
+    );
+  });
+
   it("stop the build at a brace inside a string, naming the file and its line", () => {
     expect(() => withoutComments('a {\n  content: "}";\n}', "button.css")).toThrow(
       "button.css:2: a brace inside a string, which this generator does not read",
@@ -419,8 +484,8 @@ describe("a stylesheet's comments", () => {
     expect(() => withoutComments(opened, "x.css")).toThrow(
       "x.css:1: a comment that is never closed",
     );
-    const closed = "a/**/".repeat(200_000);
-    expect(withoutComments(closed, "x.css")).toBe("a".repeat(200_000));
+    const closed = "a /**/".repeat(200_000);
+    expect(withoutComments(closed, "x.css")).toBe("a ".repeat(200_000));
     expect(performance.now() - start).toBeLessThan(1_000);
   });
 });
