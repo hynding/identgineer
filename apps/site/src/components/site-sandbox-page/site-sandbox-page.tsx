@@ -559,16 +559,19 @@ export class SiteSandboxPage {
                       <code>{component.tag}</code>
                     </a>
                     <span class="sandbox-catalogue-summary">{component.summary}</span>
-                    {/* A native button drawn as a small ghost one: 62 components of a
-                        button would each hydrate as the page loads, the most of its blocking time. */}
+                    {/* A native button in idg-button's small ghost look (button-look.css, made from
+                        its own rules): 62 components of a button would each hydrate as the page
+                        loads, the most of its blocking time. */}
                     <button
                       type="button"
-                      class="needs-script sandbox-try"
+                      class="needs-script sandbox-try idg-button-look idg-button-look-sm idg-button-look-ghost"
                       onClick={() => {
                         this.tryComponent(component);
                       }}
                     >
-                      Try<span class="visually-hidden"> {component.tag}</span>
+                      <span class="idg-button-look-label">
+                        Try<span class="visually-hidden"> {component.tag}</span>
+                      </span>
                     </button>
                   </li>
                 ))}

@@ -254,43 +254,6 @@
   min-inline-size: 0;
 }
 
-/* Drawn as idg-button's small ghost variant, from the same tokens. */
-.sandbox-try {
-  box-sizing: border-box;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-inline-size: var(--idg-density-target-size);
-  min-block-size: max(
-    var(--idg-density-target-size),
-    calc(var(--idg-density-control-height) * 0.8)
-  );
-  padding-block: var(--idg-density-control-padding-block);
-  padding-inline: calc(var(--idg-density-control-padding-inline) * 0.75);
-  border: var(--idg-border-control-width) solid transparent;
-  border-radius: var(--idg-shape-radius-sm);
-  background: transparent;
-  color: var(--idg-color-link);
-  font-family: var(--idg-font-family-body);
-  font-size: calc(var(--idg-font-size-step-neg1) * var(--idg-ux-type-scale));
-  font-weight: var(--idg-font-weight-semibold);
-  line-height: var(--idg-font-body-line-height);
-  letter-spacing: var(--idg-font-body-letter-spacing);
-  text-transform: var(--idg-ornament-control-transform);
-  cursor: pointer;
-}
-
-.sandbox-try:hover {
-  background: var(--idg-color-accent-subtle);
-  color: var(--idg-color-on-accent-subtle);
-}
-
-.sandbox-try:focus-visible {
-  outline: calc(var(--idg-focus-ring-width) * var(--idg-focus-emphasis)) var(--idg-focus-ring-style)
-    var(--idg-color-focus-ring);
-  outline-offset: var(--idg-focus-ring-offset);
-}
-
 .sandbox-catalogue-summary {
   flex-basis: 100%;
   order: 1;

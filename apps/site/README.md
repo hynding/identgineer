@@ -759,7 +759,9 @@ tests refuse a score under 95, a layout shift over 0.02, a limit for a page that
 an exclusion of a page it does not belong to.
 
 The sandbox's page does less as it loads: its catalogue's 62 Try buttons are native buttons
-drawn as small ghost ones (`src/styles/sandbox.css`), not components that each hydrate, and it gives
+in a small ghost `idg-button`'s look, not components that each hydrate: the look is the components
+package's `button-look.css`, which its build makes from the component's own stylesheets and a test
+there holds equal to the component in every state and look, and the page loads it with its own, and it gives
 its preview frame its address once it has hydrated and is idle, not in the prerendered page, so the
 frame's document, script and first drawing come after the page's own work. In five local runs its
 median total blocking time went from 205 to 63ms and its performance from 96 to 99 (the Try buttons

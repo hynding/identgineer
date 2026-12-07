@@ -62,14 +62,17 @@ const WWW = outputFolder(process.argv.slice(2));
 const MODULE_SCRIPT = "/build/site.esm.js";
 const ICON = "/assets/favicon.svg";
 const TOKENS = "/assets/tokens.css";
-/** The sandbox page's own stylesheet, which no other page loads. */
-const SANDBOX_STYLESHEET = "/assets/sandbox.css";
+/**
+ * The sandbox page's own stylesheets, which no other page loads: idg-button's look for its native Try
+ * buttons, from the components package, and its own.
+ */
+const SANDBOX_STYLESHEETS = ["/assets/button-look.css", "/assets/sandbox.css"];
 /** The preview frame's stylesheets: the tokens and its own, nothing of the site's pages. */
 const FRAME_STYLESHEETS = [TOKENS, "/assets/sandbox-frame.css"];
 
 /**
  * The files a page loads; the head script is that of a build that tracks itself or not, and the
- * sandbox's page adds its own stylesheet.
+ * sandbox's page adds its own stylesheets.
  */
 function documentAssets(options: HeadScriptOptions, page: PrerenderedPage): DocumentAssets {
   return {
@@ -78,7 +81,7 @@ function documentAssets(options: HeadScriptOptions, page: PrerenderedPage): Docu
       TOKENS,
       "/assets/site.css",
       "/assets/table-cards.css",
-      ...(page.component === "site-sandbox-page" ? [SANDBOX_STYLESHEET] : []),
+      ...(page.component === "site-sandbox-page" ? SANDBOX_STYLESHEETS : []),
     ],
     moduleScript: MODULE_SCRIPT,
     icon: ICON,

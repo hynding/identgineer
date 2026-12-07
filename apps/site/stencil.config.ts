@@ -24,6 +24,11 @@ export const config: Config = {
         // The sample pictures the sandbox's picture properties take (`SAMPLE_PICTURES`).
         { src: "sandbox/pictures", dest: "assets/sandbox" },
         { src: "../node_modules/@identgineer/tokens/dist/index.css", dest: "assets/tokens.css" },
+        // The sandbox's Try buttons are native buttons in idg-button's look, made from its own rules.
+        {
+          src: "../node_modules/@identgineer/components/dist/button-look.css",
+          dest: "assets/button-look.css",
+        },
       ],
     },
     { type: "dist-hydrate-script", dir: "hydrate" },
