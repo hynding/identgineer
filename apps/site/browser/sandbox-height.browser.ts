@@ -299,14 +299,15 @@ test.describe("the sandbox's frame height", { tag: SANDBOX_HEIGHT_TAG }, () => {
     await page.evaluate(() => {
       document.documentElement.style.zoom = "0.25";
     });
-    // Playwright's device keeps the page at one device pixel to a CSS pixel; the forced scale of the
-    // screen shows in the frame alone, which the zoom of the page leaves at half a device pixel.
+    // The screen's two device pixels reach the page and its frame, which the zoom of the page leaves
+    // at half a device pixel; in a browser where they reached the page alone, the frame would have
+    // a quarter of one, and the test would not be of a dense screen.
     await expect
       .poll(async () => [
         await page.evaluate(() => devicePixelRatio),
         await frame.evaluate(() => devicePixelRatio),
       ])
-      .toEqual([1, 0.5]);
+      .toEqual([2, 0.5]);
     const wrong: string[] = [];
     for (let height = 600; height <= 640; height += 1) {
       await page.setViewportSize({ width: 1280, height });

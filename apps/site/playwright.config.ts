@@ -39,12 +39,18 @@ export default defineConfig({
         launchOptions: { ...launchOptions, ignoreDefaultArgs: ["--hide-scrollbars"] },
       },
     },
+    // A screen of two device pixels to a CSS pixel, for the page and its frame alike. Each way of
+    // setting it reaches only one of them in one browser: Playwright's emulation reaches the frame,
+    // which runs in a process of its own, in Chromium's headless shell (as CI runs it) but not in
+    // the whole browser, and the forced scale of the screen reaches it in the whole browser but is
+    // ignored by the headless shell. Both together hold in either, as the test checks.
     {
       name: "dense-screen",
       testMatch: HEIGHT_FILE,
       grep: DENSE,
       use: {
         ...devices["Desktop Chrome"],
+        deviceScaleFactor: 2,
         launchOptions: { ...launchOptions, args: ["--force-device-scale-factor=2"] },
       },
     },
