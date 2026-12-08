@@ -159,6 +159,60 @@ describe("the page of one component", () => {
     });
   });
 
+  it("lists the accessibility notes under a heading after the example, each led by its topic", () => {
+    const page = componentPage(
+      {
+        ...SAMPLE,
+        accessibility: {
+          role: "A native `button`.",
+          keyboard: "Enter activates it.",
+          name: "Its text.",
+          author: "Give it text.",
+        },
+      },
+      EXAMPLES,
+    );
+    const at = page.body.findIndex((block) => block.type === "example");
+    expect(page.body.slice(at + 1, at + 3)).toEqual([
+      { type: "heading", level: 2, text: "Accessibility" },
+      {
+        type: "list",
+        style: "bulleted",
+        items: [
+          [
+            { type: "text", text: "Role and semantics. ", strong: true },
+            t("A native "),
+            code("button"),
+            t("."),
+          ],
+          [{ type: "text", text: "Keyboard. ", strong: true }, t("Enter activates it.")],
+          [{ type: "text", text: "Name. ", strong: true }, t("Its text.")],
+          [{ type: "text", text: "What you supply. ", strong: true }, t("Give it text.")],
+        ],
+      },
+    ]);
+    const result = validated({
+      ...page,
+      body: page.body.filter((block) => block.type !== "example"),
+    });
+    expect(result.ok ? "valid" : describeContentProblem(result.error)).toBe("valid");
+  });
+
+  it("leaves an empty note out of the list, and the section out when every note is empty", () => {
+    const only = (accessibility: ComponentDoc["accessibility"]) =>
+      componentPage({ ...EMPTY, ...(accessibility === undefined ? {} : { accessibility }) }, {})
+        .body;
+    expect(only({ role: "", keyboard: "Tab.", name: "", author: "" })).toEqual([
+      { type: "heading", level: 2, text: "Accessibility" },
+      {
+        type: "list",
+        style: "bulleted",
+        items: [[{ type: "text", text: "Keyboard. ", strong: true }, t("Tab.")]],
+      },
+    ]);
+    expect(only({ role: "", keyboard: "", name: "", author: "" })).toEqual([]);
+  });
+
   it("is valid content, so the one renderer draws it", () => {
     const result = validated(componentPage(SAMPLE, {}));
     expect(result.ok ? "valid" : describeContentProblem(result.error)).toBe("valid");
@@ -494,6 +548,19 @@ describe.skipIf(!existsSync(DOCS_JSON) && process.env.CI === undefined)(
         )
         .map(({ page }) => page.slug);
       expect(bare, "components with no description in their doc comment").toEqual([]);
+    });
+
+    it("gives every component its accessibility notes in its page, all four", () => {
+      const without = reference.components
+        .filter(({ page }) => {
+          const at = page.body.findIndex(
+            (block) => block.type === "heading" && block.text === "Accessibility",
+          );
+          const list = page.body[at + 1];
+          return at === -1 || list?.type !== "list" || list.items.length !== 4;
+        })
+        .map(({ page }) => page.slug);
+      expect(without).toEqual([]);
     });
 
     it("gives every component a live example in its page", () => {

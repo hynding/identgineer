@@ -220,6 +220,7 @@ function entryOf(doc: ComponentDoc, group: string, examples: Examples): Catalogu
     defaultSlot: doc.slots.some((slot) => slot.name === ""),
     namedSlots: doc.slots.flatMap((slot) => (slot.name === "" ? [] : [slot.name])),
     start: startOf(doc, props, examples),
+    ...(doc.accessibility === undefined ? {} : { accessibility: doc.accessibility }),
   };
 }
 
@@ -249,11 +250,13 @@ export function sandboxCatalogue(
 export function frameCatalogue(catalogue: Catalogue): Catalogue {
   return {
     components: catalogue.components.map((entry) => ({
-      ...entry,
+      tag: entry.tag,
       summary: "",
       group: "",
       props: entry.props.map((prop) => ({ ...prop, description: "" })),
       uncontrolled: [],
+      events: entry.events,
+      defaultSlot: entry.defaultSlot,
       namedSlots: [],
       start: { props: {}, slot: "" },
     })),

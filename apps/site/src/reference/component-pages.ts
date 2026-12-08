@@ -130,6 +130,27 @@ function introduction(doc: ComponentDoc, rest: string): Block[] {
   return paragraphs.map((paragraph): Block => ({ type: "paragraph", content: runs(paragraph) }));
 }
 
+/** The topics of the notes, in the order a reader needs them, each in the words that lead it. */
+const ACCESSIBILITY_TOPICS = [
+  ["role", "Role and semantics. "],
+  ["keyboard", "Keyboard. "],
+  ["name", "Name. "],
+  ["author", "What you supply. "],
+] as const;
+
+function accessibilityBlock(doc: ComponentDoc): Block[] {
+  const items = ACCESSIBILITY_TOPICS.flatMap(([topic, lead]): InlineContent[] => {
+    const note = doc.accessibility?.[topic] ?? "";
+    return note === "" ? [] : [[{ type: "text", text: lead, strong: true }, ...runs(note)]];
+  });
+  return items.length === 0
+    ? []
+    : [
+        { type: "heading", level: 2, text: "Accessibility" },
+        { type: "list", style: "bulleted", items },
+      ];
+}
+
 function exampleBlock(doc: ComponentDoc, examples: Examples): Block[] {
   const example = examples[doc.tag];
   if (example === undefined) return [];
@@ -158,6 +179,7 @@ export function componentPage(
     body: [
       ...introduction(doc, rest),
       ...exampleBlock(doc, examples),
+      ...accessibilityBlock(doc),
       ...section(
         "Properties",
         named("Properties"),

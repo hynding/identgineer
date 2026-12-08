@@ -74,6 +74,17 @@ export interface CatalogueEvent {
   readonly detail: string;
 }
 
+/**
+ * What a component's source says of its accessibility (role, keyboard, name, and what its author
+ * supplies): the text of the reference pages, shown beside the preview.
+ */
+export interface AccessibilityNotes {
+  readonly role: string;
+  readonly keyboard: string;
+  readonly name: string;
+  readonly author: string;
+}
+
 /** What the sandbox starts a component with: its example's settings, where it has one. */
 export interface StartState {
   readonly props: Readonly<Record<string, PropValue>>;
@@ -92,6 +103,8 @@ export interface CatalogueEntry {
   /** Its named slots, which a later task gives an editor. */
   readonly namedSlots: readonly string[];
   readonly start: StartState;
+  /** Left out of the frame's catalogue, which has none of the text only the page shows. */
+  readonly accessibility?: AccessibilityNotes;
 }
 
 export interface Catalogue {
@@ -269,6 +282,14 @@ function readStart(source: unknown, props: readonly ControlledProp[]): StartStat
   return { props: values, slot: source.slot };
 }
 
+function readAccessibility(source: unknown): AccessibilityNotes | undefined {
+  if (!isSource(source)) return undefined;
+  const { role, keyboard, name, author } = source;
+  return isText(role) && isText(keyboard) && isText(name) && isText(author)
+    ? { role, keyboard, name, author }
+    : undefined;
+}
+
 function readEntry(source: unknown): CatalogueEntry | undefined {
   if (!isSource(source) || !isTag(source.tag)) return undefined;
   const { summary, group, defaultSlot } = source;
@@ -307,6 +328,9 @@ function readEntry(source: unknown): CatalogueEntry | undefined {
   if (new Set(names).size !== names.length || props.length > SANDBOX_LIMITS.props) return undefined;
   const start = readStart(source.start, props);
   if (!start) return undefined;
+  const accessibility =
+    source.accessibility === undefined ? undefined : readAccessibility(source.accessibility);
+  if (source.accessibility !== undefined && accessibility === undefined) return undefined;
   return {
     tag: source.tag,
     summary,
@@ -317,6 +341,7 @@ function readEntry(source: unknown): CatalogueEntry | undefined {
     defaultSlot,
     namedSlots,
     start,
+    ...(accessibility === undefined ? {} : { accessibility }),
   };
 }
 

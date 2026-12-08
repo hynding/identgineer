@@ -71,6 +71,27 @@ describe("reading the catalogue a page was given", () => {
     expect(readCatalogue(JSON.stringify(CATALOGUE))).toEqual(CATALOGUE);
   });
 
+  it("reads an entry's accessibility notes, and refuses one that is not four texts", () => {
+    const notes = { role: "A button.", keyboard: "Enter.", name: "Its text.", author: "Text." };
+    const withNotes = JSON.stringify({
+      components: [{ ...CATALOGUE.components[0], accessibility: notes }],
+    });
+    expect(readCatalogue(withNotes)?.components[0]?.accessibility).toEqual(notes);
+    for (const bad of [
+      null,
+      "text",
+      { ...notes, role: 3 },
+      { role: "x", keyboard: "y", name: "z" },
+      { ...notes, author: "x".repeat(2_001) },
+    ]) {
+      expect(
+        readCatalogue(
+          JSON.stringify({ components: [{ ...CATALOGUE.components[0], accessibility: bad }] }),
+        ),
+      ).toBeUndefined();
+    }
+  });
+
   it("reads an attribute of 64 characters, the longest it takes", () => {
     const attribute = `a${"-b".repeat(31)}c`;
     expect(attribute).toHaveLength(64);

@@ -60,10 +60,28 @@ export interface CssPropertyDoc {
   readonly description: string;
 }
 
+/**
+ * What the author of a component's source says of its accessibility, in the custom tags of the
+ * class's doc comment (`a11yRole`, `a11yKeyboard`, `a11yName`, `a11yAuthor`); empty where a tag is
+ * missing. The reference pages and the sandbox show the same text.
+ */
+export interface AccessibilityDoc {
+  /** The role and semantics it exposes. */
+  readonly role: string;
+  /** What the keyboard does. */
+  readonly keyboard: string;
+  /** How it is named, and what is announced. */
+  readonly name: string;
+  /** What the author using it must supply. */
+  readonly author: string;
+}
+
 /** Everything the components package documents about one component, as plain text. */
 export interface ComponentDoc {
   readonly tag: string;
   readonly summary: readonly string[];
+  /** None for a component whose comment has no accessibility tag. */
+  readonly accessibility?: AccessibilityDoc;
   readonly properties: readonly PropertyDoc[];
   readonly events: readonly EventDoc[];
   readonly methods: readonly MethodDoc[];
@@ -131,6 +149,26 @@ function summaryOf(docs: unknown): readonly string[] {
     .slice(0, REFERENCE_LIMITS.paragraphs);
 }
 
+/** The text of a custom tag of the component's comment, which Stencil lists as `docsTags`. */
+function tagText(entry: Source, name: string): string | undefined {
+  const tags = list(entry.docsTags, "docsTags");
+  const found = tags.find((tag) => tag.name === name);
+  return found === undefined ? undefined : plain(found.text, REFERENCE_LIMITS.text);
+}
+
+function accessibilityOf(entry: Source): AccessibilityDoc | undefined {
+  const [role, keyboard, name, author] = ["a11yRole", "a11yKeyboard", "a11yName", "a11yAuthor"].map(
+    (tag) => tagText(entry, tag),
+  );
+  if ([role, keyboard, name, author].every((text) => text === undefined)) return undefined;
+  return {
+    role: role ?? "",
+    keyboard: keyboard ?? "",
+    name: name ?? "",
+    author: author ?? "",
+  };
+}
+
 function component(entry: Source, where: string): ComponentDoc {
   const tag = entry.tag;
   if (typeof tag !== "string" || !TAG.test(tag)) {
@@ -138,9 +176,11 @@ function component(entry: Source, where: string): ComponentDoc {
   }
   const at = (key: string) => `${where}.${key}`;
   const description = (source: Source) => plain(source.docs, REFERENCE_LIMITS.text);
+  const accessibility = accessibilityOf(entry);
   return {
     tag,
     summary: summaryOf(entry.docs),
+    ...(accessibility === undefined ? {} : { accessibility }),
     properties: list(entry.props, at("props")).map((source, index) =>
       property(source, `${at("props")}[${String(index)}]`),
     ),

@@ -139,6 +139,15 @@ export namespace Components {
     /**
      * A stack of idg-accordion-item, each a heading whose button shows or hides its panel. By default
      * one item is open at a time. Up and Down, Home and End move between the headers.
+     * @a11yRole No role of its own: it wraps its items, each a heading (level 3 unless `heading-level`
+     * is set) that holds a button with `aria-expanded` and `aria-controls`.
+     * @a11yKeyboard Tab reaches every header button, and Enter or Space opens or closes its panel. Up
+     * and Down move between headers, wrapping, and Home and End go to the first and last; disabled
+     * items are skipped. Keys pressed inside a panel are left to it.
+     * @a11yName Each button is named by the item's `heading` or its heading slot. An open panel is a
+     * `region` named by its button, but only where the accordion has six items or fewer.
+     * @a11yAuthor Give every item a heading, and set `heading-level` to follow the page's own headings.
+     * Keep panel content meaningful when read alone.
      */
     interface IdgAccordion {
         /**
@@ -161,6 +170,15 @@ export namespace Components {
      * One item of an idg-accordion: a heading holding the button that shows or hides the panel
      * beneath it. The button and the panel share a shadow root, so the button's `aria-controls` and
      * the panel's name are plain id references.
+     * @a11yRole A heading element (level set by the accordion) holding a native button with
+     * `aria-expanded` and `aria-controls`; its panel is a `region` while open when the accordion
+     * allows it.
+     * @a11yKeyboard Enter or Space on the button opens or closes the panel. The arrow keys, Home and
+     * End are handled by the parent idg-accordion. A disabled item's button cannot be used.
+     * @a11yName The button's name is `heading`, or the heading slot when given; the chevron is hidden
+     * from assistive technology. An open region is named by that button.
+     * @a11yAuthor Provide `heading` or the heading slot. Use it inside an idg-accordion, which sets the
+     * heading level.
      */
     interface IdgAccordionItem {
         /**
@@ -211,6 +229,16 @@ export namespace Components {
      * A message that stays on the page until it is read or dismissed. For a message that appears in
      * response to what the user did, render the alert at that moment: a live region announces what is
      * inserted, not what was already there.
+     * @a11yRole `role="status"` for info and success, `role="alert"` for warning and danger, so the
+     * second kind is announced at once. With `quiet` it has no role.
+     * @a11yKeyboard None of its own. The dismiss button, when `dismissible`, is a native button: Tab to
+     * it, Enter or Space activates.
+     * @a11yName Named by its content, which is read as it is inserted. The icon is hidden from
+     * assistive technology and each variant has its own icon, so colour is not the only cue. The
+     * dismiss button is named by `dismiss-label` ("Dismiss").
+     * @a11yAuthor Render the alert at the moment its message applies, since a live region announces
+     * what is inserted and not what was already there. Translate `dismiss-label`. Use `quiet` for
+     * text that changes while shown and announce it another way.
      */
     interface IdgAlert {
         /**
@@ -237,6 +265,14 @@ export namespace Components {
     /**
      * A person or account, as a picture or, when there is none or it fails to load, their initials on a
      * colour chosen from their name.
+     * @a11yRole A native `img` when a picture loads, otherwise a `span` with `role="img"` showing the
+     * initials or a user icon. The status dot is a second `role="img"`.
+     * @a11yKeyboard None: it is not focusable.
+     * @a11yName Named by `alt`, else `name`. An empty `alt` marks it as decoration and hides it. The
+     * initials are hidden from assistive technology so only the name is read. The status has its own
+     * name, `status-label`, in English by default.
+     * @a11yAuthor Give `name` or `alt`, or set `alt=""` when the name is written out beside it.
+     * Translate `status-label`.
      */
     interface IdgAvatar {
         /**
@@ -268,6 +304,13 @@ export namespace Components {
     /**
      * Overlaps a row of idg-avatar. It sets their size, and with `max` hides the ones past the limit
      * and shows how many there are.
+     * @a11yRole With `label` it is a `role="group"` of the avatars; without one it has no role. The
+     * overflow count is a `role="img"`.
+     * @a11yKeyboard None: it is not focusable.
+     * @a11yName The group is named by `label`. The count of hidden avatars is read as its number
+     * followed by `more-label` ("more").
+     * @a11yAuthor Set `label` to say whom the group shows, and give each idg-avatar its own name.
+     * Translate `more-label`.
      */
     interface IdgAvatarGroup {
         /**
@@ -291,6 +334,11 @@ export namespace Components {
     }
     /**
      * A short status or count label. Its meaning is in its text; the variant only adds emphasis.
+     * @a11yRole A `span` with no role; its meaning is its text.
+     * @a11yKeyboard None: it is not focusable.
+     * @a11yName Its text is its name. The dot is hidden from assistive technology.
+     * @a11yAuthor Write the status or count in words; the variant only adds emphasis and is not
+     * announced.
      */
     interface IdgBadge {
         /**
@@ -323,6 +371,17 @@ export namespace Components {
      * The preview is `idg-brand-guidelines` with the kit and the theme `generateBrandTheme` makes of
      * it, worked out once typing pauses, never on every keystroke. It is drawn in its own region and
      * styles nothing outside it.
+     * @a11yRole A native `form` (`novalidate`) named by `label`, with `fieldset` and `legend` groups
+     * for colours, style and images, an `idg-alert` for a failed save (`role="alert"`) and one for a
+     * saved kit, and a preview in a headed `section`.
+     * @a11yKeyboard All of it is native controls in document order: Tab and Shift+Tab move, Enter in a
+     * text field submits, and each colour field holds a native colour picker the same way. Nothing
+     * traps focus.
+     * @a11yName Each field has a visible label from `idg-field` and its error is tied to it; a colour
+     * picker is named "Pick the ... colour" from `labels`; each image upload is a `role="group"`
+     * named by its label. A hidden `role="status"` announces what a save did.
+     * @a11yAuthor Set `label` if the page has more than one form, and `heading-level` to follow the
+     * page's headings. Translate `labels`. Give it a `store` and `kit` as properties.
      */
     interface IdgBrandEditor {
         /**
@@ -370,6 +429,15 @@ export namespace Components {
      * letters, digits and hyphens from the brand's name, and revokes the object url afterwards. Neither
      * needs more of a Content-Security-Policy than a page with none of this already has. Whatever the
      * texts hold is drawn as text, never as markup.
+     * @a11yRole A `role="group"` named by `label`; each artefact is a `section` with a heading (level 2
+     * unless `heading-level`) and its text in a `role="region"` that holds `pre` and `code`.
+     * @a11yKeyboard Tab reaches each text region, which scrolls with the arrow keys, Page Up and Page
+     * Down, then the Copy and Download buttons, which Enter and Space activate.
+     * @a11yName A region is named by its heading. The buttons say "Copy" or "Download" and the
+     * artefact, from `labels`. The result of a copy or download is announced through a polite
+     * `role="status"`; a refused copy says so and selects the text instead.
+     * @a11yAuthor Set `label`, `heading-level` and `labels` to suit the page. Pass the `theme`, or
+     * `css` and `tokens`, as properties.
      */
     interface IdgBrandExport {
         /**
@@ -416,6 +484,15 @@ export namespace Components {
      * reaches the page as a custom property set through the style API, never as a style string or
      * markup. A part that is missing or malformed is left out. No font is ever loaded: the specimen
      * uses what the page has, and names the families as text.
+     * @a11yRole An `article` named by `label`, with a header and headed sections (a level from
+     * `heading-level`) and lists for colours, corner radii and notes. Each logo exhibit is a
+     * `role="group"` named by its caption.
+     * @a11yKeyboard None: it is not interactive and nothing in it takes focus.
+     * @a11yName The article is named by `label`, each section by its heading. Colours are always
+     * written as text beside their chips, which are hidden from assistive technology. A logo has its
+     * brand's name as its text alternative.
+     * @a11yAuthor Set `label` and `heading-level` to fit the page, translate `labels`, and pass `kit`
+     * and `theme` as properties.
      */
     interface IdgBrandGuidelines {
         /**
@@ -454,6 +531,13 @@ export namespace Components {
      * The page's Content-Security-Policy must allow `img-src data:` for the logo to load (the strict
      * policy the components are tested under, `default-src 'self'`, does not). Where the browser
      * refuses the image, or it cannot be decoded, the name is shown instead.
+     * @a11yRole A native `img` when a logo is drawn; otherwise the name as text (the wordmark) or, for
+     * the `mark` variant, a monogram with `role="img"`.
+     * @a11yKeyboard None: it is not focusable.
+     * @a11yName The image's text alternative is the brand's `name`, as is the monogram's label. With
+     * `decorative` it is empty and hidden from assistive technology.
+     * @a11yAuthor Give `name`. Set `decorative` where the name is already written beside the logo. The
+     * page's policy must allow `img-src data:` for the logo to load.
      */
     interface IdgBrandLogo {
         /**
@@ -488,6 +572,13 @@ export namespace Components {
      * It takes the data `generateBrandTheme` returns and works out nothing of its own but the contrast
      * ratios. A colour that is not in the package's format (`#rrggbb`, lower case) is left out, and
      * only validated values reach the page, as a custom property set through the style API.
+     * @a11yRole A `role="group"` named by `label`, holding a `role="group"` for each of the light and
+     * dark schemes, named by its heading, and a list of the colour roles.
+     * @a11yKeyboard None: it is not interactive.
+     * @a11yName The group is named by `label`. Each colour is written as its role, its value and, for a
+     * foreground colour, its contrast ratio and whether it meets its level, so colour is not the only
+     * carrier; the chips are hidden from assistive technology.
+     * @a11yAuthor Set `label` and translate `labels`. Pass `theme` as a property.
      */
     interface IdgBrandSwatches {
         /**
@@ -506,6 +597,14 @@ export namespace Components {
     /**
      * The trail of pages that led to this one, as a navigation landmark holding an ordered list of
      * idg-breadcrumb-item. The last item is the current page unless another item says it is.
+     * @a11yRole A `nav` landmark holding an ordered list (`role="list"` restated) of
+     * idg-breadcrumb-item.
+     * @a11yKeyboard Tab moves through the linked steps in order, and Enter follows one. There are no
+     * arrow-key shortcuts.
+     * @a11yName The landmark is named by `label` ("Breadcrumb"). The last step, or the one marked
+     * `current`, has `aria-current="page"`. The separators are hidden from assistive technology.
+     * @a11yAuthor Translate `label`. List the steps from the top of the site down, and give every step
+     * but the current one an `href`.
      */
     interface IdgBreadcrumb {
         /**
@@ -522,6 +621,13 @@ export namespace Components {
     /**
      * One step of an idg-breadcrumb. It is a list item whose link, or plain text for a step without
      * one, and separator are drawn in its own shadow root.
+     * @a11yRole A `listitem` holding a link, or a `span` when it has no safe `href`; the current step
+     * has `aria-current="page"`.
+     * @a11yKeyboard A linked step is in the tab order and Enter follows it; a step without an `href` is
+     * not focusable.
+     * @a11yName Its text is its name. The separator drawn after it is hidden from assistive technology.
+     * @a11yAuthor Use it inside an idg-breadcrumb, and write the page's name as its text. Only http,
+     * https, mailto, tel and relative addresses are kept as links.
      */
     interface IdgBreadcrumbItem {
         /**
@@ -552,6 +658,17 @@ export namespace Components {
     /**
      * A button, or a link drawn as one when it has an `href`. It is form associated, so a submit or
      * reset button acts on its form with no script in the page.
+     * @a11yRole A native `button`, or a native `a` when it has an `href` (a link drawn as a button).
+     * `loading` adds `aria-busy`; an `unavailable` or loading button has `aria-disabled`.
+     * @a11yKeyboard Tab focuses it; Enter and Space activate a button, and Enter follows a link.
+     * `disabled` takes it out of the tab order; `unavailable` and `loading` keep it focusable and
+     * make a press do nothing. A submit or reset button acts on its form.
+     * @a11yName Named by its default slot. The spinner and a `shortcut` hint are hidden from assistive
+     * technology, and `shortcut` is also given as `aria-keyshortcuts`. `accessible-description` is
+     * read as its description, not part of its name.
+     * @a11yAuthor Give every button text, or an accessible name where the slot holds only an icon. Use
+     * `href` for navigation and a button for an action. The `accessible-` properties are for overlays
+     * and tooltips to set.
      */
     interface IdgButton {
         /**
@@ -628,6 +745,15 @@ export namespace Components {
      * With `href` and a `heading`, the heading becomes the card's one link and covers the whole card, so
      * a click anywhere follows it while assistive technology still finds a single link. Anything in
      * the footer slot sits above the link and stays clickable.
+     * @a11yRole A plain surface: no role of its own. A `heading` is drawn as a heading element (level 3
+     * unless `heading-level`), and with an `href` the heading holds the card's one link.
+     * @a11yKeyboard A card with a link has a single tab stop, the heading's link, and Enter follows it;
+     * a click anywhere on the card follows it too. Controls in the footer slot keep their own tab
+     * stops.
+     * @a11yName The link is named by the `heading` text. Other content is read in source order.
+     * @a11yAuthor Set `heading` and a `heading-level` that follows the page's headings. Put actions in
+     * the footer slot rather than making the whole card a second link. Give images in the media slot
+     * an `alt`.
      */
     interface IdgCard {
         /**
@@ -670,6 +796,14 @@ export namespace Components {
     /**
      * A checkbox with its label, form associated: it takes part in `FormData`, `form.reset()` and
      * validation like a native one, and can be indeterminate.
+     * @a11yRole A native `input type="checkbox"` in a `label`; `indeterminate` is the native mixed
+     * state. It takes part in a form and its validation like a native one.
+     * @a11yKeyboard Tab focuses it and Space toggles it, as a native checkbox does.
+     * @a11yName Named by the default slot's text, or by `accessible-label` when given (idg-field sets
+     * it). `accessible-description` and an invalid state (`aria-invalid`, with a warning icon, so
+     * colour is not the only cue) are exposed.
+     * @a11yAuthor Give it a label as its slot text or inside an idg-field. Use `required` and `invalid`
+     * with a visible message that says what is wrong.
      */
     interface IdgCheckbox {
         /**
@@ -725,6 +859,11 @@ export namespace Components {
      * A group of items in a row that wraps onto further rows when it runs out of room, such as tags,
      * buttons or a toolbar. It only arranges, so it adds no role and the source order stays the
      * reading order.
+     * @a11yRole None: a layout element with no role; the source order is the reading order.
+     * @a11yKeyboard None: it is not interactive.
+     * @a11yName It has no name; its items keep their own.
+     * @a11yAuthor Put the items in the order they should be read: moving them with CSS does not change
+     * it.
      */
     interface IdgCluster {
         /**
@@ -758,6 +897,18 @@ export namespace Components {
      * element is scrolled clear of it. In a window too short for both, it joins the page's flow
      * instead and the page itself scrolls. `top` and `inline` are in the page's flow where the element
      * is: a bar at the top scrolls away with the page and never covers a header that sticks.
+     * @a11yRole A `role="region"` named "Analytics choice" (`regionName`); it is not a dialog and does
+     * not block the page. Its buttons are idg-button, Decline first, with the same look as Accept
+     * analytics.
+     * @a11yKeyboard Tab and Shift+Tab move through its buttons in order, and Enter or Space presses
+     * one. It takes no focus when it appears and has no key handling of its own: leaving it
+     * unanswered records no consent. After a choice, focus returns to what had it before, or to the
+     * main landmark.
+     * @a11yName The region is named by `labels.regionName`; each button by its text. A polite live
+     * region confirms the choice, and a note says when a browser privacy signal is respected
+     * (`announce-signal`).
+     * @a11yAuthor Give it the tracker's `consent` object, a privacy policy link in the policy slot, and
+     * translate `labels`. Do not place it where it covers content the visitor needs to read.
      */
     interface IdgConsentBanner {
         /**
@@ -798,6 +949,17 @@ export namespace Components {
      * It follows changes made elsewhere (another tab, the banner). If the stored state changes under
      * an unsaved edit, the edit is dropped and a note says so. With `modal` it is drawn inside an
      * `idg-dialog` that `open()` and `close()` control; the dialog holds and restores focus.
+     * @a11yRole A `section` named by its heading (level 2 or deeper, from `heading-level`); with
+     * `modal` it is drawn inside an `idg-dialog` that names it. The analytics choice is an idg-switch
+     * in a list of two rows.
+     * @a11yKeyboard Tab moves through the analytics switch and the buttons; Space toggles the switch
+     * and Enter or Space presses a button. In a modal, the dialog holds focus and Escape closes it.
+     * Erasing asks for a confirmation with its own two buttons.
+     * @a11yName The switch is named "Analytics" and described by its explanation, and by the privacy
+     * signal's note when one holds it off. Necessary storage is written as text, never as a control.
+     * A polite live region says what was saved or erased.
+     * @a11yAuthor Give it the tracker's `consent` object and translate `labels`. Open it with `open()`
+     * when `modal`. Keep its heading level in step with the page.
      */
     interface IdgConsentPreferences {
         /**
@@ -831,6 +993,11 @@ export namespace Components {
      * A block at least as tall as `min-height` that centres its content, with optional regions pinned
      * to its top and bottom, such as a hero, a splash or a sign-in screen. It only arranges, so it
      * adds no role and the source order stays the reading order.
+     * @a11yRole None: a layout element with no role; the source order is the reading order.
+     * @a11yKeyboard None: it is not interactive.
+     * @a11yName It has no name; its content keeps its own.
+     * @a11yAuthor Put the top, content and bottom regions in the order they should be read, since CSS
+     * does not change it. Give the hero's heading the right level.
      */
     interface IdgCover {
         /**
@@ -850,6 +1017,17 @@ export namespace Components {
      * opened it (or a sensible neighbour when that is gone), a scroll lock without layout shift,
      * backdrop dismissal, `<form method="dialog">` in slotted content, and events that say why it
      * closed.
+     * @a11yRole The native `dialog` opened as a modal: the page behind is inert and focus stays inside.
+     * With `alert` it is an `alertdialog` described by its body.
+     * @a11yKeyboard Focus moves in when it opens (to `autofocus`, else the first focusable element,
+     * else the dialog) and returns to what opened it when it closes. Tab stays inside. Escape and the
+     * close button dismiss it when `dismissible`; `idgCancel` can prevent that, though a second
+     * Escape closes it anyway.
+     * @a11yName Named by `heading`, or by the header slot when there is no heading. The close button is
+     * named by `close-label` ("Close").
+     * @a11yAuthor Always give a `heading` or a header slot. Translate `close-label`. Keep a way out:
+     * leave `dismissible` on, or provide a button in the footer. Use `alert` only for an urgent
+     * message that needs an answer.
      */
     interface IdgDialog {
         /**
@@ -906,6 +1084,12 @@ export namespace Components {
     }
     /**
      * A rule between groups of content, drawn in the design language's own border.
+     * @a11yRole A native `hr` (a separator), vertical when `orientation` says so; with `decorative` it
+     * has `role="presentation"`.
+     * @a11yKeyboard None: it is not interactive.
+     * @a11yName It has no name.
+     * @a11yAuthor Use `decorative` for a line that only adds space, so it is not announced; keep it a
+     * separator where it divides regions of meaning.
      */
     interface IdgDivider {
         /**
@@ -932,6 +1116,16 @@ export namespace Components {
      * one page the server answered with: the table draws it as it is and only reports `idgPageChange`
      * and `idgSort` for the page to fetch with. Either way it draws at most `pageSize` rows (to 100).
      * The state that matters is said politely: loading, an error, no events, and which events are shown.
+     * @a11yRole A `role="group"` named by `caption` holding an `idg-table` around a native table
+     * (caption, column and row headers), a polite `role="status"` line and, when there is more than
+     * one page, an idg-pagination.
+     * @a11yKeyboard Tab reaches the sortable headers, which are buttons (Enter or Space sorts), the
+     * scrolling region when the table is wider than the page, and the pagination controls.
+     * @a11yName The table is named by `caption`. A sorted header has `aria-sort` and the new order is
+     * announced. Event values are drawn as text, each in a `bdi`, and an empty cell says "none" to a
+     * screen reader. Loading is `aria-busy`.
+     * @a11yAuthor Set `caption`, and translate `labels`. Pass `events` as a property. Make the headers
+     * sortable only if the page can honour `idgSort`.
      */
     interface IdgEventTable {
         /**
@@ -994,6 +1188,14 @@ export namespace Components {
      * field protocol in `utils/field-control`). The label, hint and error are drawn here, but an id
      * reference cannot cross a shadow boundary, so their text is handed to the control as properties
      * and the control applies it to its own native element.
+     * @a11yRole No role: it draws a native `label` and a hint, and an error in a `role="alert"` region
+     * that exists before the error does, so inserting a message announces it.
+     * @a11yKeyboard None of its own. A click on the label focuses the control.
+     * @a11yName The label names the control: it is handed to it as its accessible name. The hint and
+     * error are handed over as its description, and the control is marked invalid when there is an
+     * error. A required star is hidden from assistive technology.
+     * @a11yAuthor Give every control a `label`, and set `required` where it is. Write an error that
+     * says what is wrong and how to put it right. Wrap one control only.
      */
     interface IdgField {
         /**
@@ -1022,6 +1224,11 @@ export namespace Components {
      * Items in as many equal columns as fit. Each column is at least `min` wide, and there are never
      * more columns than the layout allows, so the same markup has more or fewer columns under each
      * `data-layout`. It only arranges, so it adds no role and the source order stays the reading order.
+     * @a11yRole None: a layout element with no role; the source order is the reading order.
+     * @a11yKeyboard None: it is not interactive.
+     * @a11yName It has no name; its items keep their own.
+     * @a11yAuthor Put the items in the order they should be read: the number of columns changes with
+     * the layout, the order does not.
      */
     interface IdgGrid {
         /**
@@ -1035,6 +1242,12 @@ export namespace Components {
     }
     /**
      * A small built-in icon, drawn as inline svg paths and coloured by the text around it.
+     * @a11yRole Decorative by default: `aria-hidden="true"`. With `label` it is an `svg` with
+     * `role="img"`.
+     * @a11yKeyboard None: it is not focusable.
+     * @a11yName Named by `label`; without one it is hidden from assistive technology.
+     * @a11yAuthor Leave `label` off where text beside it says the same, and set it where the icon is
+     * the only carrier of a meaning.
      */
     interface IdgIcon {
         /**
@@ -1055,6 +1268,14 @@ export namespace Components {
      * A form-associated text field. Enter submits its form as a native input does (see the README):
      * a capture-phase `stopPropagation()` of the keypress at `window` or `document` prevents it, and
      * with an `idg-button` as the default button `SubmitEvent.submitter` is `null`.
+     * @a11yRole A native `input` of the given `type`, in a box; the invalid state is `aria-invalid`
+     * with a warning icon. Enter submits its form as a native input does.
+     * @a11yKeyboard As a native input: Tab focuses it and typing edits it. With `reveal`, a password
+     * field has a toggle button (`aria-pressed`) in the tab order that Enter or Space presses.
+     * @a11yName Named by `accessible-label` (idg-field sets it) and described by
+     * `accessible-description`. The reveal button is named by `reveal-label` ("Show password").
+     * @a11yAuthor Give it a label, usually by putting it in an idg-field. Set `autocomplete` and the
+     * right `type`. Translate `reveal-label`. Do not rely on `placeholder` as the label.
      */
     interface IdgInput {
         /**
@@ -1151,6 +1372,19 @@ export namespace Components {
      * A layout that gives the aside a column beside the content gives that column to the content when
      * nothing is slotted into the aside. `bento` pads its main tile as it pads the others below 40rem
      * of its own width, and twice that from there.
+     * @a11yRole The page shell: a `header` (banner), `nav` (named "Main navigation"), `main` (focusable
+     * with tabindex -1, the skip link's target), an `aside` (named "Related content") and a `footer`,
+     * in the same order in all eight layouts. Where the navigation collapses, it is a drawer opened
+     * by a toggle button with `aria-expanded`.
+     * @a11yKeyboard A skip link, "Skip to content", is the first control and moves focus to `main`. Tab
+     * order is the order of the markup in every layout. In a modal drawer the browser's close request
+     * (Escape) closes it and focus returns to the toggle; a non-modal drawer closes on Escape pressed
+     * inside it, and following a link in it closes it.
+     * @a11yName Landmarks are named by `navigation-label`, `aside-label`; the toggle by `menu-label`
+     * ("Menu") and the drawer's close button by `close-label` ("Close"); the skip link by
+     * `skip-label`.
+     * @a11yAuthor Put one `h1` in the page, content in the main slot and each region in its own slot.
+     * Translate the five labels. Keep the order of the markup the order it should be read.
      */
     interface IdgLayout {
         /**
@@ -1193,6 +1427,13 @@ export namespace Components {
      * An inline text link. It takes the same hardening as the button's link mode: the url goes
      * through `safeUrl` and a link that opens another browsing context always gets `noopener
      * noreferrer`.
+     * @a11yRole A native `a`; without a safe `href` it is `role="link"` with `aria-disabled="true"`.
+     * `external` adds an icon and opens a new tab with `rel="noopener noreferrer"`.
+     * @a11yKeyboard Tab focuses it and Enter follows it.
+     * @a11yName Named by its link text. The external icon is named by `external-label` ("External
+     * link"), so a screen reader says where it leads.
+     * @a11yAuthor Write link text that makes sense out of context. Translate `external-label`. Only
+     * http, https, mailto, tel and relative addresses are kept.
      */
     interface IdgLink {
         /**
@@ -1224,6 +1465,16 @@ export namespace Components {
      * and Space choose, Escape closes and returns to the trigger, and Tab closes and moves on.
      * The items sit in their own shadow roots, where `aria-activedescendant` cannot reach them, so
      * focus moves to the items themselves (roving focus). Each item carries its own role and state.
+     * @a11yRole The WAI-ARIA menu button pattern: a `role="menu"` in the top layer opened by the
+     * trigger, which is told it is expanded (`aria-expanded`), has a popup and what it controls.
+     * Items carry their own roles.
+     * @a11yKeyboard On the trigger, Enter or Space opens it at the first item, Down Arrow opens it at
+     * the first and Up Arrow at the last. In the menu, Up and Down move focus between items
+     * (wrapping), Home and End go to the first and last, typing a letter jumps to a matching item,
+     * Enter or Space chooses, Escape closes and returns to the trigger, and Tab closes and moves on.
+     * @a11yName Named by `label` where given, else by its trigger. Each item is named by its text.
+     * @a11yAuthor Give the trigger a clear name, and the menu a `label` where the trigger's text is not
+     * enough. Use only idg-menu-item, idg-menu-group and idg-menu-separator inside.
      */
     interface IdgMenu {
         /**
@@ -1257,6 +1508,11 @@ export namespace Components {
     /**
      * A labelled group of items in an idg-menu, such as the radio items of one choice. Radio items
      * uncheck each other within their group.
+     * @a11yRole A `role="group"` named by its visible `label`; the radio items inside it uncheck each
+     * other.
+     * @a11yKeyboard None of its own: the menu moves between items.
+     * @a11yName Named by `label`.
+     * @a11yAuthor Set `label` so the group is named. Put the items of one choice in one group.
      */
     interface IdgMenuGroup {
         /**
@@ -1268,6 +1524,13 @@ export namespace Components {
      * One choice in an idg-menu, which owns the keyboard, the focus and activation. Each item lives in
      * its own shadow root, so its role and state are set on the focusable element inside it, and the
      * host is a plain wrapper that assistive technology passes through.
+     * @a11yRole A `menuitem`, `menuitemcheckbox` or `menuitemradio` by `type`, with `aria-checked` for
+     * the checkable kinds and `aria-disabled` when disabled; with an `href` it is a link.
+     * @a11yKeyboard Focus is moved to the item by the menu (it is not in the tab order itself): Enter
+     * or Space chooses it, and Enter follows a link. A disabled item cannot be chosen.
+     * @a11yName Named by its text, which also drives typing to jump. The checkmark and icon are hidden
+     * from assistive technology; a `shortcut` is given as `aria-keyshortcuts` and drawn hidden.
+     * @a11yAuthor Write a short text for every item. Use it inside an idg-menu.
      */
     interface IdgMenuItem {
         /**
@@ -1321,6 +1584,10 @@ export namespace Components {
     }
     /**
      * A rule between groups of items in an idg-menu.
+     * @a11yRole A `role="separator"` between groups of items.
+     * @a11yKeyboard None: it is skipped by the menu's keys.
+     * @a11yName It has no name.
+     * @a11yAuthor Use it between groups of related items, not for spacing.
      */
     interface IdgMenuSeparator {
     }
@@ -1329,6 +1596,18 @@ export namespace Components {
      * neighbours, with the pages in between left out. The controls are links when `hrefTemplate` is
      * given, so each page is an address that can be opened, shared and followed without script, and
      * buttons that fire `idgPageChange` otherwise.
+     * @a11yRole A `nav` landmark holding a list of controls: native links when `href-template` is set,
+     * otherwise native buttons. The current page has `aria-current="page"`; the gaps between page
+     * numbers are hidden from assistive technology.
+     * @a11yKeyboard Tab moves between the controls and Enter (or Space on a button) chooses one. A
+     * previous or next control at the end of the range is disabled (a button) or marked
+     * `aria-disabled` (a link). Focus is kept on the control that was used when it is still there
+     * after a page change.
+     * @a11yName The landmark is named by `label` ("Pagination"). Each control has its own name:
+     * `previous-label`, `next-label`, and `page-label` ("Page {page}") for a number.
+     * @a11yAuthor Translate the four labels, name the landmark where a page has more than one, and give
+     * `hrefTemplate` where each page has an address. Say which page of the list is shown somewhere in
+     * text.
      */
     interface IdgPagination {
         /**
@@ -1382,6 +1661,16 @@ export namespace Components {
      * sets the new password with the emailed code, which the page reads from the link and passes in
      * `code`, and signs in. The passwords are read from their inputs when the form is sent and the
      * inputs are emptied after every attempt.
+     * @a11yRole A native `form` (in `request` mode asking for an email address; in `complete` mode
+     * taking the code, a new password and its confirmation), with an idg-alert (`role="alert"`) for a
+     * failed attempt and a success message in place of the form once sent.
+     * @a11yKeyboard Native controls in document order: Tab moves and Enter submits. After a failed send
+     * focus moves to the first invalid field; after a successful one it moves to the confirmation.
+     * @a11yName Each field has a visible label from idg-field, is marked required, and has its error
+     * tied to it. The one-time code and new password fields set `autocomplete` so a password manager
+     * can help.
+     * @a11yAuthor Give it a `client` and translate `labels`. In `complete` mode pass the `code` from
+     * the link, and give the `request` and `sign-in` slots links so no one is stranded.
      */
     interface IdgPasswordReset {
         /**
@@ -1411,6 +1700,15 @@ export namespace Components {
      * on Escape and on a click outside it (light dismiss), and gives focus back to the trigger. The
      * trigger is told it is expanded and what it controls. It is a disclosure, not a dialog: focus is
      * not contained, and Tab moves on from the content.
+     * @a11yRole A disclosure, not a dialog: the Popover API surface in the top layer. The trigger is
+     * told it is expanded and what it controls. Focus is not contained.
+     * @a11yKeyboard Enter or Space on the trigger opens it and focus moves into it (to `autofocus`,
+     * else the surface). Escape or a click outside closes it and returns focus to the trigger; Tab
+     * moves on from the content.
+     * @a11yName The surface has no role or name of its own; the content names itself. The trigger's own
+     * name is unchanged.
+     * @a11yAuthor Put a heading or label in the content, and keep it short. Use idg-dialog for anything
+     * that needs the page behind it to wait.
      */
     interface IdgPopover {
         /**
@@ -1450,6 +1748,16 @@ export namespace Components {
      * (display name, about, language, time zone and email preference), a password change, and the
      * sessions of the account with a button to sign each other one out and one to sign out everywhere.
      * Avatars are not uploaded here; the page can show the one it has with `avatar-src`.
+     * @a11yRole Three `section` landmarks, each named by its heading (level 2 or deeper, from
+     * `heading-level`): details, password and sessions. The details and password parts are native
+     * forms named by their headings; a signed-out visitor sees a note instead.
+     * @a11yKeyboard Native controls in document order: Tab moves and Enter submits a form. Each session
+     * has a button to sign it out, and there is one to sign out everywhere.
+     * @a11yName Each field has a visible label and its error tied to it; the current device is marked
+     * with a badge in text. A saved form, a failed attempt and a signed-out session are announced
+     * through an alert or a polite status.
+     * @a11yAuthor Give it a `client`, set `heading-level` to follow the page, and translate `labels`.
+     * Guard the page itself: the element is not access control.
      */
     interface IdgProfile {
         /**
@@ -1477,6 +1785,13 @@ export namespace Components {
     /**
      * How far along some work is. The bar is a native `<progress>`, so its value, maximum and name are
      * the browser's own. Without a value it is indeterminate.
+     * @a11yRole A native `progress` element, so its role, value and maximum are the browser's own;
+     * without a `value` it is indeterminate.
+     * @a11yKeyboard None: it is not interactive.
+     * @a11yName Named by `label`, which is also drawn above it. The percentage shown by `show-value` is
+     * hidden from assistive technology, as the element already reports its value.
+     * @a11yAuthor Always give a `label` that says what is progressing. Where a task finishes, say so in
+     * text too.
      */
     interface IdgProgress {
         /**
@@ -1516,6 +1831,13 @@ export namespace Components {
      * bidirectional characters replaced and long names cut. A `value` that is not one of the
      * properties selects nothing (the disabled prompt shows) and is left as it is, so it is chosen when the
      * property appears in the list later, and is never replaced by the first property.
+     * @a11yRole An idg-field around an idg-select, so a native `select` named by its label; while
+     * loading it is `aria-busy` and shows one option saying so.
+     * @a11yKeyboard As a native select: Tab focuses it, the arrow keys, Home, End and typing choose an
+     * option, and Enter or Space opens the list.
+     * @a11yName Named by `label`, else the translated default. A polite live region says the properties
+     * are loading. Property names are shown as text with control characters replaced.
+     * @a11yAuthor Set `label` and `name`, pass `properties` as a property, and translate `labels`.
      */
     interface IdgPropertyPicker {
         /**
@@ -1554,6 +1876,12 @@ export namespace Components {
      * Use inside idg-radio-group, which owns the value, the keyboard and the form. The props marked
      * as set by the group are how it passes state down, because radios in separate shadow roots are
      * not a native radio group.
+     * @a11yRole A native `input type="radio"` in a `label`, with `aria-posinset` and `aria-setsize`
+     * given by its group.
+     * @a11yKeyboard Handled by the group: one radio is the tab stop and the arrow keys choose. Space
+     * selects the focused one.
+     * @a11yName Named by its slot text, which is the visible label.
+     * @a11yAuthor Use it only inside an idg-radio-group, and give it a visible label as slot text.
      */
     interface IdgRadio {
         /**
@@ -1602,6 +1930,14 @@ export namespace Components {
      * Follows the WAI-ARIA radio group pattern: one tab stop (the checked radio, or the first),
      * arrow keys move focus and choose, wrapping around and skipping disabled radios. The group, not
      * its radios, is the form control.
+     * @a11yRole `role="radiogroup"` over its radios, with `aria-required`, `aria-invalid` and a
+     * description from the field. It is the form control, not its radios.
+     * @a11yKeyboard The checked radio (or the first) is the single tab stop. The arrow keys move focus
+     * and choose, wrapping and skipping disabled radios; Left and Right swap in right-to-left text.
+     * @a11yName Named by `accessible-label` (idg-field sets it) and described by
+     * `accessible-description`. Each radio is named by its text.
+     * @a11yAuthor Put it in an idg-field with a label that asks the question, or set
+     * `accessible-label`. Mark `required` and `invalid` with a visible message.
      */
     interface IdgRadioGroup {
         /**
@@ -1654,6 +1990,17 @@ export namespace Components {
      * a new address and one already registered get the same answer, so the form never tells whether
      * an account exists. The password is read from its input when the form is sent and the input is
      * emptied after every attempt.
+     * @a11yRole A native `form` with username, email and password fields and an idg-alert
+     * (`role="alert"`) for a failed attempt; once sent, a confirmation message takes the form's
+     * place.
+     * @a11yKeyboard Native controls in document order: Tab moves and Enter submits. When a field is
+     * left empty, focus moves to the first one in error; after a successful send it moves to the
+     * confirmation.
+     * @a11yName Each field has a visible label from idg-field, is marked required and has its error
+     * tied to it. `autocomplete` is set (username, email, new-password). The password's byte count
+     * and any wait before a retry are text.
+     * @a11yAuthor Give it a `client` and translate `labels`. Provide a link to sign in in the `sign-in`
+     * slot.
      */
     interface IdgRegister {
         /**
@@ -1673,6 +2020,15 @@ export namespace Components {
      * Options are written as children, exactly as for a native select, and copied into the native
      * select inside the component: the same markup works with or without a framework, and no option
      * data has to be serialised into an attribute.
+     * @a11yRole A native `select` in a box: the options are copied into it as written, so it keeps the
+     * native role and picker. The invalid state is `aria-invalid` with a warning icon.
+     * @a11yKeyboard As a native select: Tab focuses it; the arrow keys, Home, End and typing choose an
+     * option, and the list opens as the browser's own does.
+     * @a11yName Named by `accessible-label` (idg-field sets it) and described by
+     * `accessible-description`. Options are named by their text.
+     * @a11yAuthor Give it a label, usually by putting it in an idg-field. Write options as ordinary
+     * `option` and `optgroup` elements, with a first option that says what to do if none is chosen
+     * yet.
      */
     interface IdgSelect {
         /**
@@ -1732,6 +2088,16 @@ export namespace Components {
      * the content. A notice, when the guard shows one, is one block before the content.
      * This is a convenience for the interface, not access control: the content is still in the page
      * for anyone who reads its markup, and only the API decides what a request may read or change.
+     * @a11yRole No role of its own: it shows its default slot while signed in, the `fallback` slot
+     * while signed out, and the `pending` slot while it does not know yet. It is a convenience for
+     * the interface, not access control.
+     * @a11yKeyboard When a change takes away what had focus, focus moves to a hidden anchor placed
+     * before the content, whose text says what changed, and Tab goes on into the content. A notice
+     * that appears there takes focus; its "Try again" button is a native button.
+     * @a11yName The anchor's text ("signed in" or "signed out") and the notice are the only things it
+     * says itself, from `labels`. The notice for an unreachable server is an idg-alert.
+     * @a11yAuthor Give it a `client`, put a sign-in form or link in the `fallback` slot, a skeleton in
+     * `pending`, and translate `labels`. Enforce access on the server.
      */
     interface IdgSessionGuard {
         /**
@@ -1751,6 +2117,12 @@ export namespace Components {
      * reader and the Tab key meet first is also what is shown first, in either text direction. When
      * the regions stack, the side region is above the content when it is at the start and below it
      * when it is at the end.
+     * @a11yRole None: a layout element with no role. The side region is drawn first when at the start,
+     * so the order of reading and Tab matches what is shown.
+     * @a11yKeyboard None: it is not interactive.
+     * @a11yName It has no name; its two regions keep their own.
+     * @a11yAuthor Put the side and content in the order they should be read, and give the side region a
+     * landmark of your own (`nav` or `aside`) with a name.
      */
     interface IdgSidebar {
         /**
@@ -1771,6 +2143,16 @@ export namespace Components {
      * A sign-in form for the identity client it is given in `client`. It holds no token and keeps no
      * password: the password is read from its input when the form is sent and the input is emptied
      * after a sign-in, a refused one, or when the element leaves the page.
+     * @a11yRole A native `form` with an identifier and a password field, an idg-alert (`role="alert"`)
+     * for a failed attempt and, where there are providers, a `role="group"` of provider buttons named
+     * by its heading.
+     * @a11yKeyboard Native controls in document order: Tab moves and Enter submits; the provider
+     * buttons are buttons. When a field is left empty, focus moves to the first one in error.
+     * @a11yName Each field has a visible label from idg-field, is marked required and has its error
+     * tied to it. `autocomplete` is set (username, current-password) so a password manager can fill
+     * it. Any wait before a retry is written as text.
+     * @a11yAuthor Give it a `client`, translate `labels`, and put links to reset a password and to
+     * register in the `reset` and `register` slots.
      */
     interface IdgSignIn {
         /**
@@ -1800,6 +2182,13 @@ export namespace Components {
      * `aria-busy="true"` and give it a text status such as "Loading profile", then clear `aria-busy`
      * and replace the skeletons when the content arrives.
      * Size it with the page's own CSS on the element, for example `idg-skeleton { inline-size: 12rem }`.
+     * @a11yRole A placeholder drawn hidden from assistive technology (`aria-hidden="true"`): it
+     * announces nothing.
+     * @a11yKeyboard None: it is not focusable.
+     * @a11yName It has no name.
+     * @a11yAuthor Mark the region being loaded `aria-busy="true"` and add a text status such as
+     * "Loading profile" outside the skeleton. Replace the skeleton when the content arrives and clear
+     * `aria-busy`.
      */
     interface IdgSkeleton {
         /**
@@ -1822,6 +2211,13 @@ export namespace Components {
      * writing direction.
      * Anything in `values` that is not a finite number is left out, never drawn as zero. A series
      * longer than 120 points is thinned for drawing, keeping its first, last, lowest and highest.
+     * @a11yRole An `svg` with `role="img"`.
+     * @a11yKeyboard None: it is not focusable.
+     * @a11yName Named by `label` followed by a sentence with the first, last, lowest and highest value
+     * and which way the series went, in the page's language. Values that are not finite numbers are
+     * left out.
+     * @a11yAuthor Always give a `label` that says what the series is, and write the figure it sits
+     * beside as text. Translate `labels`.
      */
     interface IdgSparkline {
         /**
@@ -1845,6 +2241,10 @@ export namespace Components {
     /**
      * Vertical flow: children one under another with an even gap. It only arranges, so it adds no role
      * and the source order stays the reading order.
+     * @a11yRole None: a layout element with no role; the source order is the reading order.
+     * @a11yKeyboard None: it is not interactive.
+     * @a11yName It has no name; its children keep their own.
+     * @a11yAuthor Put the children in the order they should be read.
      */
     interface IdgStack {
         /**
@@ -1859,6 +2259,14 @@ export namespace Components {
     }
     /**
      * A figure with its label and, optionally, how it changed.
+     * @a11yRole No role: the label, the figure and the change are text in a plain block.
+     * @a11yKeyboard None: it is not interactive.
+     * @a11yName The label and the figure are read as written. A change is read out as "Increased by",
+     * "Decreased by" or "No change" with its amount and period; the arrow icon and the drawn copy of
+     * the change are hidden, so it is not read twice.
+     * @a11yAuthor Give `label` and `value`. Set `direction` for a change, since the sign alone is not
+     * enough, and translate `up-label`, `down-label` and `flat-label`. Colour does not carry the
+     * meaning: the arrow and the words do.
      */
     interface IdgStat {
         /**
@@ -1905,6 +2313,14 @@ export namespace Components {
     /**
      * An on and off switch with its label, form associated: it takes part in `FormData`,
      * `form.reset()` and validation like a native checkbox, and is read as a switch.
+     * @a11yRole A native checkbox input given `role="switch"`, in a `label`, so it is read as on or
+     * off. It is form associated and takes part in validation.
+     * @a11yKeyboard Tab focuses it and Space toggles it, as a native checkbox does.
+     * @a11yName Named by the default slot's text, or by `accessible-label` when given (idg-field sets
+     * it); `accessible-description` and an invalid state (`aria-invalid` with a warning icon) are
+     * exposed.
+     * @a11yAuthor Give it a label that names the setting, not the state: the switch itself says on or
+     * off. Write the label so it still makes sense turned on.
      */
     interface IdgSwitch {
         /**
@@ -1956,6 +2372,11 @@ export namespace Components {
      * Every item is as wide as the others in either arrangement. There is no breakpoint and no script,
      * so it follows the width of its container rather than the viewport. It only arranges, so it adds
      * no role and the source order stays the reading order.
+     * @a11yRole None: a layout element with no role; the source order is the reading order.
+     * @a11yKeyboard None: it is not interactive.
+     * @a11yName It has no name; its items keep their own.
+     * @a11yAuthor Put the items in the order they should be read: they sit in one row or one column and
+     * the order does not change.
      */
     interface IdgSwitcher {
         /**
@@ -1976,6 +2397,13 @@ export namespace Components {
      * One tab of an idg-tabs, which owns the keyboard, the selection and the link to its panel. The
      * host carries the tab role and state itself, so the relations to the panel, which sits beside it
      * in the page, can be made between the two hosts.
+     * @a11yRole `role="tab"` on the host with `aria-selected`, `aria-disabled` when disabled and
+     * `aria-controls` pointing at its panel.
+     * @a11yKeyboard Owned by the idg-tabs: the selected tab is the one tab stop (`tabindex` 0, others
+     * -1).
+     * @a11yName Named by its slot text. Its panel is labelled by it.
+     * @a11yAuthor Write a short, distinct label for every tab. Use it only inside an idg-tabs, with a
+     * panel of the same `value`.
      */
     interface IdgTab {
         /**
@@ -2008,6 +2436,12 @@ export namespace Components {
      * The content of one tab of an idg-tabs. The host carries the tabpanel role and is named by its
      * tab. It takes a tab stop of its own only when it holds nothing the keyboard can reach, so a
      * reader can still move into it.
+     * @a11yRole `role="tabpanel"` on the host, shown only while its tab is selected and labelled by
+     * that tab.
+     * @a11yKeyboard It takes a tab stop of its own only when it holds nothing the keyboard can reach,
+     * so a reader can still move into it.
+     * @a11yName Named by its tab (`aria-labelledby`).
+     * @a11yAuthor Give each panel the same `value` as its tab. Use it only inside an idg-tabs.
      */
     interface IdgTabPanel {
         /**
@@ -2033,6 +2467,17 @@ export namespace Components {
      * constructable stylesheets shows the table unstyled.
      * A header cell with `data-sortable` becomes a sort button. Its value is the column's key, or
      * empty to use the column's position. A cell sorts by its `data-sort-value`, or else its text.
+     * @a11yRole Wraps a native `table` you slot in, which keeps its own semantics (caption, header
+     * cells, scope). The scroll area is a `role="region"` only while the table is wider or taller
+     * than it.
+     * @a11yKeyboard While the table scrolls, the region is a tab stop (`tabindex` 0) that the arrow
+     * keys scroll. A header marked `data-sortable` gets a native sort button: Tab reaches it, Enter
+     * or Space sorts. While `busy` the sort buttons are `aria-disabled`.
+     * @a11yName The table is named by its `caption`, or by `label` when the region needs another name.
+     * A sorted header has `aria-sort`, and each sort is announced through a polite `role="status"`
+     * (`sort-status`, `sort-ascending-label`, `sort-descending-label`).
+     * @a11yAuthor Always give the table a `<caption>` and use `<th scope>`. Translate the three sort
+     * texts. Do not use a table for layout.
      */
     interface IdgTable {
         /**
@@ -2099,6 +2544,15 @@ export namespace Components {
      * of room, answers Left and Right as well as Up and Down), Home and End move between the enabled
      * tabs, and a panel is shown for the selected tab. Tabs and panels are paired by `value`; one
      * without a `value` takes its position among its own kind as its value.
+     * @a11yRole Follows the WAI-ARIA tabs pattern: `role="tablist"` with `aria-orientation`, idg-tab
+     * (`tab`) and idg-tab-panel (`tabpanel`) paired by `value`.
+     * @a11yKeyboard The selected tab is the one tab stop. The arrows along the list move to the next or
+     * previous enabled tab, wrapping (Left and Right swap in right-to-left text); Home and End go to
+     * the first and last. With `activation="automatic"` the tab is selected as it is reached; with
+     * `manual`, Enter or Space selects it. A vertical list also answers Left and Right.
+     * @a11yName The list is named by `label`. Each tab is named by its text and each panel by its tab.
+     * @a11yAuthor Set `label`, and pair every tab with a panel of the same `value`. Keep panels'
+     * content independent of the order the tabs were visited in.
      */
     interface IdgTabs {
         /**
@@ -2128,6 +2582,14 @@ export namespace Components {
     /**
      * A multi-line text input, form associated: it takes part in `FormData`, `form.reset()` and
      * validation like a native textarea, and can grow with its text and count its characters.
+     * @a11yRole A native `textarea`; the invalid state is `aria-invalid` with a warning icon.
+     * @a11yKeyboard As a native textarea: Tab focuses it, Enter makes a new line. It can grow with its
+     * text.
+     * @a11yName Named by `accessible-label` (idg-field sets it) and described by
+     * `accessible-description`. With `counter`, the drawn count is hidden from assistive technology
+     * and a polite `role="status"` announces the length against `maxlength` instead.
+     * @a11yAuthor Give it a label, usually by putting it in an idg-field. Say the limit in the hint
+     * when you set `maxlength`.
      */
     interface IdgTextarea {
         /**
@@ -2206,6 +2668,15 @@ export namespace Components {
      * It goes away after its duration, or by its close button, Escape from inside it, a sideways swipe,
      * its action, or `dismiss()`. A toast that offers an action stays until it is dismissed unless it
      * is given a duration, so nobody loses the chance to act on it.
+     * @a11yRole A `role="group"` named by its `heading`; the icon is hidden from assistive technology.
+     * Put it in an idg-toast-region, which announces it.
+     * @a11yKeyboard Escape from inside it dismisses it. Its action button (`action-label`) and its
+     * close button are native buttons. A toast with an action stays until dismissed unless given a
+     * `duration`.
+     * @a11yName Named by `heading`. The close button is named by `close-label` ("Dismiss"), the action
+     * by `action-label`.
+     * @a11yAuthor Keep it short and give it a `heading`. Do not use it for anything the visitor must
+     * act on soon, or must not miss: a toast can disappear. Translate `close-label`.
      */
     interface IdgToast {
         /**
@@ -2258,6 +2729,16 @@ export namespace Components {
      * prefers reduced motion, every toast stands still, so nothing disappears while it is being read
      * and nothing slides under the pointer.
      * Embedded, it stands in its host instead, which the page lays out and positions.
+     * @a11yRole A `section` landmark named by `label` ("Notifications"), in the top layer as a manual
+     * popover, with a polite and an assertive live region that announce each toast as it comes into
+     * view (danger at once).
+     * @a11yKeyboard F8 (`hotkey`) moves focus into the region from anywhere; Tab reaches the toasts'
+     * buttons; Escape from the region returns focus to where it was. Focus never moves on its own.
+     * Toasts stand still while the pointer or focus is inside, the window is in the background or
+     * reduced motion is set.
+     * @a11yName The landmark is named by `label` and advertises the key with `aria-keyshortcuts`.
+     * @a11yAuthor Add one region to the page and send toasts to it. Translate `label`, tell people
+     * about the hotkey, and keep every message available somewhere else too.
      */
     interface IdgToastRegion {
         /**
@@ -2296,6 +2777,14 @@ export namespace Components {
      * technology so it is not read twice. On a trigger whose name the text repeats, such as a button
      * drawn as its icon alone, set `repeats-name`: the trigger is then given no description, which
      * would only say its name again.
+     * @a11yRole A hint drawn hidden from assistive technology; its text is given to the trigger as its
+     * accessible description instead, so it is read on focus whether or not it is showing.
+     * @a11yKeyboard It shows on keyboard focus at once and on hover after a delay, stays while the
+     * pointer is over it, and hides on Escape, blur, leaving and scroll. Touch is ignored.
+     * @a11yName The trigger keeps its own name; the text becomes its description. With `repeats-name`
+     * no description is given, for a trigger whose name says the same.
+     * @a11yAuthor Use it for short supplementary text only: nothing interactive and nothing essential.
+     * Name the trigger yourself.
      */
     interface IdgTooltip {
         /**
@@ -2328,6 +2817,16 @@ export namespace Components {
      * user how the sign-out went: a server that could not be reached is said plainly, since the
      * session may live on there, and a sign-out another tab's newer sign-in superseded is no error.
      * It goes away when the client hears that another tab signed out.
+     * @a11yRole A menu button (an idg-menu) whose trigger is an avatar button; the menu holds a group
+     * "Signed in as ...", the page's own items and "Sign out". Signed out, it shows the `signed-out`
+     * slot.
+     * @a11yKeyboard As idg-menu: Enter or Space (or an arrow key) opens it, the arrows, Home, End and
+     * typing move, Enter or Space chooses, Escape closes and returns to the trigger. A notice that
+     * appears after a sign-out takes focus.
+     * @a11yName The trigger is named "Account menu for {name}" (the avatar is decorative); the group by
+     * the user's name. A sign-out that could not reach the server is said in an idg-alert.
+     * @a11yAuthor Give it a `client`, translate `labels`, and put a link to sign in in the `signed-out`
+     * slot. Put the page's own entries in the `items` slot.
      */
     interface IdgUserMenu {
         /**
@@ -2352,6 +2851,16 @@ export namespace Components {
      * always acts on the document's root element, through `@identgineer/variations`, so the page's own
      * attributes stay the single truth: a change made anywhere else (markup, a script, another
      * switcher) is shown here, and nothing here is announced for a change the visitor did not make.
+     * @a11yRole A `role="group"` named by `heading` (or "Appearance"), holding five idg-field controls:
+     * the theme and the colour scheme as radio groups and the other three as selects, with Shuffle,
+     * Reset and copy buttons and a polite `role="status"`.
+     * @a11yKeyboard Native controls in document order: Tab moves; each radio group is one tab stop and
+     * the arrow keys move within it; selects open as native ones do; the buttons take Enter or Space.
+     * @a11yName Each control has a visible label from idg-field and a hint. The result of Shuffle,
+     * Reset and copy is announced through the status; a change made elsewhere is shown here without
+     * being announced.
+     * @a11yAuthor Set `heading` where the page has a place for one, and keep the switcher where a
+     * visitor can find it. A visitor's choice should survive a reload.
      */
     interface IdgVariationSwitcher {
         /**
@@ -2498,6 +3007,15 @@ declare global {
     /**
      * A stack of idg-accordion-item, each a heading whose button shows or hides its panel. By default
      * one item is open at a time. Up and Down, Home and End move between the headers.
+     * @a11yRole No role of its own: it wraps its items, each a heading (level 3 unless `heading-level`
+     * is set) that holds a button with `aria-expanded` and `aria-controls`.
+     * @a11yKeyboard Tab reaches every header button, and Enter or Space opens or closes its panel. Up
+     * and Down move between headers, wrapping, and Home and End go to the first and last; disabled
+     * items are skipped. Keys pressed inside a panel are left to it.
+     * @a11yName Each button is named by the item's `heading` or its heading slot. An open panel is a
+     * `region` named by its button, but only where the accordion has six items or fewer.
+     * @a11yAuthor Give every item a heading, and set `heading-level` to follow the page's own headings.
+     * Keep panel content meaningful when read alone.
      */
     interface HTMLIdgAccordionElement extends Components.IdgAccordion, HTMLStencilElement {
     }
@@ -2512,6 +3030,15 @@ declare global {
      * One item of an idg-accordion: a heading holding the button that shows or hides the panel
      * beneath it. The button and the panel share a shadow root, so the button's `aria-controls` and
      * the panel's name are plain id references.
+     * @a11yRole A heading element (level set by the accordion) holding a native button with
+     * `aria-expanded` and `aria-controls`; its panel is a `region` while open when the accordion
+     * allows it.
+     * @a11yKeyboard Enter or Space on the button opens or closes the panel. The arrow keys, Home and
+     * End are handled by the parent idg-accordion. A disabled item's button cannot be used.
+     * @a11yName The button's name is `heading`, or the heading slot when given; the chevron is hidden
+     * from assistive technology. An open region is named by that button.
+     * @a11yAuthor Provide `heading` or the heading slot. Use it inside an idg-accordion, which sets the
+     * heading level.
      */
     interface HTMLIdgAccordionItemElement extends Components.IdgAccordionItem, HTMLStencilElement {
         addEventListener<K extends keyof HTMLIdgAccordionItemElementEventMap>(type: K, listener: (this: HTMLIdgAccordionItemElement, ev: IdgAccordionItemCustomEvent<HTMLIdgAccordionItemElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
@@ -2534,6 +3061,16 @@ declare global {
      * A message that stays on the page until it is read or dismissed. For a message that appears in
      * response to what the user did, render the alert at that moment: a live region announces what is
      * inserted, not what was already there.
+     * @a11yRole `role="status"` for info and success, `role="alert"` for warning and danger, so the
+     * second kind is announced at once. With `quiet` it has no role.
+     * @a11yKeyboard None of its own. The dismiss button, when `dismissible`, is a native button: Tab to
+     * it, Enter or Space activates.
+     * @a11yName Named by its content, which is read as it is inserted. The icon is hidden from
+     * assistive technology and each variant has its own icon, so colour is not the only cue. The
+     * dismiss button is named by `dismiss-label` ("Dismiss").
+     * @a11yAuthor Render the alert at the moment its message applies, since a live region announces
+     * what is inserted and not what was already there. Translate `dismiss-label`. Use `quiet` for
+     * text that changes while shown and announce it another way.
      */
     interface HTMLIdgAlertElement extends Components.IdgAlert, HTMLStencilElement {
         addEventListener<K extends keyof HTMLIdgAlertElementEventMap>(type: K, listener: (this: HTMLIdgAlertElement, ev: IdgAlertCustomEvent<HTMLIdgAlertElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
@@ -2552,6 +3089,14 @@ declare global {
     /**
      * A person or account, as a picture or, when there is none or it fails to load, their initials on a
      * colour chosen from their name.
+     * @a11yRole A native `img` when a picture loads, otherwise a `span` with `role="img"` showing the
+     * initials or a user icon. The status dot is a second `role="img"`.
+     * @a11yKeyboard None: it is not focusable.
+     * @a11yName Named by `alt`, else `name`. An empty `alt` marks it as decoration and hides it. The
+     * initials are hidden from assistive technology so only the name is read. The status has its own
+     * name, `status-label`, in English by default.
+     * @a11yAuthor Give `name` or `alt`, or set `alt=""` when the name is written out beside it.
+     * Translate `status-label`.
      */
     interface HTMLIdgAvatarElement extends Components.IdgAvatar, HTMLStencilElement {
     }
@@ -2562,6 +3107,13 @@ declare global {
     /**
      * Overlaps a row of idg-avatar. It sets their size, and with `max` hides the ones past the limit
      * and shows how many there are.
+     * @a11yRole With `label` it is a `role="group"` of the avatars; without one it has no role. The
+     * overflow count is a `role="img"`.
+     * @a11yKeyboard None: it is not focusable.
+     * @a11yName The group is named by `label`. The count of hidden avatars is read as its number
+     * followed by `more-label` ("more").
+     * @a11yAuthor Set `label` to say whom the group shows, and give each idg-avatar its own name.
+     * Translate `more-label`.
      */
     interface HTMLIdgAvatarGroupElement extends Components.IdgAvatarGroup, HTMLStencilElement {
     }
@@ -2571,6 +3123,11 @@ declare global {
     };
     /**
      * A short status or count label. Its meaning is in its text; the variant only adds emphasis.
+     * @a11yRole A `span` with no role; its meaning is its text.
+     * @a11yKeyboard None: it is not focusable.
+     * @a11yName Its text is its name. The dot is hidden from assistive technology.
+     * @a11yAuthor Write the status or count in words; the variant only adds emphasis and is not
+     * announced.
      */
     interface HTMLIdgBadgeElement extends Components.IdgBadge, HTMLStencilElement {
     }
@@ -2595,6 +3152,17 @@ declare global {
      * The preview is `idg-brand-guidelines` with the kit and the theme `generateBrandTheme` makes of
      * it, worked out once typing pauses, never on every keystroke. It is drawn in its own region and
      * styles nothing outside it.
+     * @a11yRole A native `form` (`novalidate`) named by `label`, with `fieldset` and `legend` groups
+     * for colours, style and images, an `idg-alert` for a failed save (`role="alert"`) and one for a
+     * saved kit, and a preview in a headed `section`.
+     * @a11yKeyboard All of it is native controls in document order: Tab and Shift+Tab move, Enter in a
+     * text field submits, and each colour field holds a native colour picker the same way. Nothing
+     * traps focus.
+     * @a11yName Each field has a visible label from `idg-field` and its error is tied to it; a colour
+     * picker is named "Pick the ... colour" from `labels`; each image upload is a `role="group"`
+     * named by its label. A hidden `role="status"` announces what a save did.
+     * @a11yAuthor Set `label` if the page has more than one form, and `heading-level` to follow the
+     * page's headings. Translate `labels`. Give it a `store` and `kit` as properties.
      */
     interface HTMLIdgBrandEditorElement extends Components.IdgBrandEditor, HTMLStencilElement {
         addEventListener<K extends keyof HTMLIdgBrandEditorElementEventMap>(type: K, listener: (this: HTMLIdgBrandEditorElement, ev: IdgBrandEditorCustomEvent<HTMLIdgBrandEditorElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
@@ -2624,6 +3192,15 @@ declare global {
      * letters, digits and hyphens from the brand's name, and revokes the object url afterwards. Neither
      * needs more of a Content-Security-Policy than a page with none of this already has. Whatever the
      * texts hold is drawn as text, never as markup.
+     * @a11yRole A `role="group"` named by `label`; each artefact is a `section` with a heading (level 2
+     * unless `heading-level`) and its text in a `role="region"` that holds `pre` and `code`.
+     * @a11yKeyboard Tab reaches each text region, which scrolls with the arrow keys, Page Up and Page
+     * Down, then the Copy and Download buttons, which Enter and Space activate.
+     * @a11yName A region is named by its heading. The buttons say "Copy" or "Download" and the
+     * artefact, from `labels`. The result of a copy or download is announced through a polite
+     * `role="status"`; a refused copy says so and selects the text instead.
+     * @a11yAuthor Set `label`, `heading-level` and `labels` to suit the page. Pass the `theme`, or
+     * `css` and `tokens`, as properties.
      */
     interface HTMLIdgBrandExportElement extends Components.IdgBrandExport, HTMLStencilElement {
         addEventListener<K extends keyof HTMLIdgBrandExportElementEventMap>(type: K, listener: (this: HTMLIdgBrandExportElement, ev: IdgBrandExportCustomEvent<HTMLIdgBrandExportElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
@@ -2649,6 +3226,15 @@ declare global {
      * reaches the page as a custom property set through the style API, never as a style string or
      * markup. A part that is missing or malformed is left out. No font is ever loaded: the specimen
      * uses what the page has, and names the families as text.
+     * @a11yRole An `article` named by `label`, with a header and headed sections (a level from
+     * `heading-level`) and lists for colours, corner radii and notes. Each logo exhibit is a
+     * `role="group"` named by its caption.
+     * @a11yKeyboard None: it is not interactive and nothing in it takes focus.
+     * @a11yName The article is named by `label`, each section by its heading. Colours are always
+     * written as text beside their chips, which are hidden from assistive technology. A logo has its
+     * brand's name as its text alternative.
+     * @a11yAuthor Set `label` and `heading-level` to fit the page, translate `labels`, and pass `kit`
+     * and `theme` as properties.
      */
     interface HTMLIdgBrandGuidelinesElement extends Components.IdgBrandGuidelines, HTMLStencilElement {
     }
@@ -2666,6 +3252,13 @@ declare global {
      * The page's Content-Security-Policy must allow `img-src data:` for the logo to load (the strict
      * policy the components are tested under, `default-src 'self'`, does not). Where the browser
      * refuses the image, or it cannot be decoded, the name is shown instead.
+     * @a11yRole A native `img` when a logo is drawn; otherwise the name as text (the wordmark) or, for
+     * the `mark` variant, a monogram with `role="img"`.
+     * @a11yKeyboard None: it is not focusable.
+     * @a11yName The image's text alternative is the brand's `name`, as is the monogram's label. With
+     * `decorative` it is empty and hidden from assistive technology.
+     * @a11yAuthor Give `name`. Set `decorative` where the name is already written beside the logo. The
+     * page's policy must allow `img-src data:` for the logo to load.
      */
     interface HTMLIdgBrandLogoElement extends Components.IdgBrandLogo, HTMLStencilElement {
     }
@@ -2681,6 +3274,13 @@ declare global {
      * It takes the data `generateBrandTheme` returns and works out nothing of its own but the contrast
      * ratios. A colour that is not in the package's format (`#rrggbb`, lower case) is left out, and
      * only validated values reach the page, as a custom property set through the style API.
+     * @a11yRole A `role="group"` named by `label`, holding a `role="group"` for each of the light and
+     * dark schemes, named by its heading, and a list of the colour roles.
+     * @a11yKeyboard None: it is not interactive.
+     * @a11yName The group is named by `label`. Each colour is written as its role, its value and, for a
+     * foreground colour, its contrast ratio and whether it meets its level, so colour is not the only
+     * carrier; the chips are hidden from assistive technology.
+     * @a11yAuthor Set `label` and translate `labels`. Pass `theme` as a property.
      */
     interface HTMLIdgBrandSwatchesElement extends Components.IdgBrandSwatches, HTMLStencilElement {
     }
@@ -2691,6 +3291,14 @@ declare global {
     /**
      * The trail of pages that led to this one, as a navigation landmark holding an ordered list of
      * idg-breadcrumb-item. The last item is the current page unless another item says it is.
+     * @a11yRole A `nav` landmark holding an ordered list (`role="list"` restated) of
+     * idg-breadcrumb-item.
+     * @a11yKeyboard Tab moves through the linked steps in order, and Enter follows one. There are no
+     * arrow-key shortcuts.
+     * @a11yName The landmark is named by `label` ("Breadcrumb"). The last step, or the one marked
+     * `current`, has `aria-current="page"`. The separators are hidden from assistive technology.
+     * @a11yAuthor Translate `label`. List the steps from the top of the site down, and give every step
+     * but the current one an `href`.
      */
     interface HTMLIdgBreadcrumbElement extends Components.IdgBreadcrumb, HTMLStencilElement {
     }
@@ -2701,6 +3309,13 @@ declare global {
     /**
      * One step of an idg-breadcrumb. It is a list item whose link, or plain text for a step without
      * one, and separator are drawn in its own shadow root.
+     * @a11yRole A `listitem` holding a link, or a `span` when it has no safe `href`; the current step
+     * has `aria-current="page"`.
+     * @a11yKeyboard A linked step is in the tab order and Enter follows it; a step without an `href` is
+     * not focusable.
+     * @a11yName Its text is its name. The separator drawn after it is hidden from assistive technology.
+     * @a11yAuthor Use it inside an idg-breadcrumb, and write the page's name as its text. Only http,
+     * https, mailto, tel and relative addresses are kept as links.
      */
     interface HTMLIdgBreadcrumbItemElement extends Components.IdgBreadcrumbItem, HTMLStencilElement {
     }
@@ -2711,6 +3326,17 @@ declare global {
     /**
      * A button, or a link drawn as one when it has an `href`. It is form associated, so a submit or
      * reset button acts on its form with no script in the page.
+     * @a11yRole A native `button`, or a native `a` when it has an `href` (a link drawn as a button).
+     * `loading` adds `aria-busy`; an `unavailable` or loading button has `aria-disabled`.
+     * @a11yKeyboard Tab focuses it; Enter and Space activate a button, and Enter follows a link.
+     * `disabled` takes it out of the tab order; `unavailable` and `loading` keep it focusable and
+     * make a press do nothing. A submit or reset button acts on its form.
+     * @a11yName Named by its default slot. The spinner and a `shortcut` hint are hidden from assistive
+     * technology, and `shortcut` is also given as `aria-keyshortcuts`. `accessible-description` is
+     * read as its description, not part of its name.
+     * @a11yAuthor Give every button text, or an accessible name where the slot holds only an icon. Use
+     * `href` for navigation and a button for an action. The `accessible-` properties are for overlays
+     * and tooltips to set.
      */
     interface HTMLIdgButtonElement extends Components.IdgButton, HTMLStencilElement {
     }
@@ -2724,6 +3350,15 @@ declare global {
      * With `href` and a `heading`, the heading becomes the card's one link and covers the whole card, so
      * a click anywhere follows it while assistive technology still finds a single link. Anything in
      * the footer slot sits above the link and stays clickable.
+     * @a11yRole A plain surface: no role of its own. A `heading` is drawn as a heading element (level 3
+     * unless `heading-level`), and with an `href` the heading holds the card's one link.
+     * @a11yKeyboard A card with a link has a single tab stop, the heading's link, and Enter follows it;
+     * a click anywhere on the card follows it too. Controls in the footer slot keep their own tab
+     * stops.
+     * @a11yName The link is named by the `heading` text. Other content is read in source order.
+     * @a11yAuthor Set `heading` and a `heading-level` that follows the page's headings. Put actions in
+     * the footer slot rather than making the whole card a second link. Give images in the media slot
+     * an `alt`.
      */
     interface HTMLIdgCardElement extends Components.IdgCard, HTMLStencilElement {
     }
@@ -2737,6 +3372,14 @@ declare global {
     /**
      * A checkbox with its label, form associated: it takes part in `FormData`, `form.reset()` and
      * validation like a native one, and can be indeterminate.
+     * @a11yRole A native `input type="checkbox"` in a `label`; `indeterminate` is the native mixed
+     * state. It takes part in a form and its validation like a native one.
+     * @a11yKeyboard Tab focuses it and Space toggles it, as a native checkbox does.
+     * @a11yName Named by the default slot's text, or by `accessible-label` when given (idg-field sets
+     * it). `accessible-description` and an invalid state (`aria-invalid`, with a warning icon, so
+     * colour is not the only cue) are exposed.
+     * @a11yAuthor Give it a label as its slot text or inside an idg-field. Use `required` and `invalid`
+     * with a visible message that says what is wrong.
      */
     interface HTMLIdgCheckboxElement extends Components.IdgCheckbox, HTMLStencilElement {
         addEventListener<K extends keyof HTMLIdgCheckboxElementEventMap>(type: K, listener: (this: HTMLIdgCheckboxElement, ev: IdgCheckboxCustomEvent<HTMLIdgCheckboxElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
@@ -2756,6 +3399,11 @@ declare global {
      * A group of items in a row that wraps onto further rows when it runs out of room, such as tags,
      * buttons or a toolbar. It only arranges, so it adds no role and the source order stays the
      * reading order.
+     * @a11yRole None: a layout element with no role; the source order is the reading order.
+     * @a11yKeyboard None: it is not interactive.
+     * @a11yName It has no name; its items keep their own.
+     * @a11yAuthor Put the items in the order they should be read: moving them with CSS does not change
+     * it.
      */
     interface HTMLIdgClusterElement extends Components.IdgCluster, HTMLStencilElement {
     }
@@ -2783,6 +3431,18 @@ declare global {
      * element is scrolled clear of it. In a window too short for both, it joins the page's flow
      * instead and the page itself scrolls. `top` and `inline` are in the page's flow where the element
      * is: a bar at the top scrolls away with the page and never covers a header that sticks.
+     * @a11yRole A `role="region"` named "Analytics choice" (`regionName`); it is not a dialog and does
+     * not block the page. Its buttons are idg-button, Decline first, with the same look as Accept
+     * analytics.
+     * @a11yKeyboard Tab and Shift+Tab move through its buttons in order, and Enter or Space presses
+     * one. It takes no focus when it appears and has no key handling of its own: leaving it
+     * unanswered records no consent. After a choice, focus returns to what had it before, or to the
+     * main landmark.
+     * @a11yName The region is named by `labels.regionName`; each button by its text. A polite live
+     * region confirms the choice, and a note says when a browser privacy signal is respected
+     * (`announce-signal`).
+     * @a11yAuthor Give it the tracker's `consent` object, a privacy policy link in the policy slot, and
+     * translate `labels`. Do not place it where it covers content the visitor needs to read.
      */
     interface HTMLIdgConsentBannerElement extends Components.IdgConsentBanner, HTMLStencilElement {
         addEventListener<K extends keyof HTMLIdgConsentBannerElementEventMap>(type: K, listener: (this: HTMLIdgConsentBannerElement, ev: IdgConsentBannerCustomEvent<HTMLIdgConsentBannerElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
@@ -2811,6 +3471,17 @@ declare global {
      * It follows changes made elsewhere (another tab, the banner). If the stored state changes under
      * an unsaved edit, the edit is dropped and a note says so. With `modal` it is drawn inside an
      * `idg-dialog` that `open()` and `close()` control; the dialog holds and restores focus.
+     * @a11yRole A `section` named by its heading (level 2 or deeper, from `heading-level`); with
+     * `modal` it is drawn inside an `idg-dialog` that names it. The analytics choice is an idg-switch
+     * in a list of two rows.
+     * @a11yKeyboard Tab moves through the analytics switch and the buttons; Space toggles the switch
+     * and Enter or Space presses a button. In a modal, the dialog holds focus and Escape closes it.
+     * Erasing asks for a confirmation with its own two buttons.
+     * @a11yName The switch is named "Analytics" and described by its explanation, and by the privacy
+     * signal's note when one holds it off. Necessary storage is written as text, never as a control.
+     * A polite live region says what was saved or erased.
+     * @a11yAuthor Give it the tracker's `consent` object and translate `labels`. Open it with `open()`
+     * when `modal`. Keep its heading level in step with the page.
      */
     interface HTMLIdgConsentPreferencesElement extends Components.IdgConsentPreferences, HTMLStencilElement {
         addEventListener<K extends keyof HTMLIdgConsentPreferencesElementEventMap>(type: K, listener: (this: HTMLIdgConsentPreferencesElement, ev: IdgConsentPreferencesCustomEvent<HTMLIdgConsentPreferencesElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
@@ -2830,6 +3501,11 @@ declare global {
      * A block at least as tall as `min-height` that centres its content, with optional regions pinned
      * to its top and bottom, such as a hero, a splash or a sign-in screen. It only arranges, so it
      * adds no role and the source order stays the reading order.
+     * @a11yRole None: a layout element with no role; the source order is the reading order.
+     * @a11yKeyboard None: it is not interactive.
+     * @a11yName It has no name; its content keeps its own.
+     * @a11yAuthor Put the top, content and bottom regions in the order they should be read, since CSS
+     * does not change it. Give the hero's heading the right level.
      */
     interface HTMLIdgCoverElement extends Components.IdgCover, HTMLStencilElement {
     }
@@ -2849,6 +3525,17 @@ declare global {
      * opened it (or a sensible neighbour when that is gone), a scroll lock without layout shift,
      * backdrop dismissal, `<form method="dialog">` in slotted content, and events that say why it
      * closed.
+     * @a11yRole The native `dialog` opened as a modal: the page behind is inert and focus stays inside.
+     * With `alert` it is an `alertdialog` described by its body.
+     * @a11yKeyboard Focus moves in when it opens (to `autofocus`, else the first focusable element,
+     * else the dialog) and returns to what opened it when it closes. Tab stays inside. Escape and the
+     * close button dismiss it when `dismissible`; `idgCancel` can prevent that, though a second
+     * Escape closes it anyway.
+     * @a11yName Named by `heading`, or by the header slot when there is no heading. The close button is
+     * named by `close-label` ("Close").
+     * @a11yAuthor Always give a `heading` or a header slot. Translate `close-label`. Keep a way out:
+     * leave `dismissible` on, or provide a button in the footer. Use `alert` only for an urgent
+     * message that needs an answer.
      */
     interface HTMLIdgDialogElement extends Components.IdgDialog, HTMLStencilElement {
         addEventListener<K extends keyof HTMLIdgDialogElementEventMap>(type: K, listener: (this: HTMLIdgDialogElement, ev: IdgDialogCustomEvent<HTMLIdgDialogElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
@@ -2866,6 +3553,12 @@ declare global {
     };
     /**
      * A rule between groups of content, drawn in the design language's own border.
+     * @a11yRole A native `hr` (a separator), vertical when `orientation` says so; with `decorative` it
+     * has `role="presentation"`.
+     * @a11yKeyboard None: it is not interactive.
+     * @a11yName It has no name.
+     * @a11yAuthor Use `decorative` for a line that only adds space, so it is not announced; keep it a
+     * separator where it divides regions of meaning.
      */
     interface HTMLIdgDividerElement extends Components.IdgDivider, HTMLStencilElement {
     }
@@ -2890,6 +3583,16 @@ declare global {
      * one page the server answered with: the table draws it as it is and only reports `idgPageChange`
      * and `idgSort` for the page to fetch with. Either way it draws at most `pageSize` rows (to 100).
      * The state that matters is said politely: loading, an error, no events, and which events are shown.
+     * @a11yRole A `role="group"` named by `caption` holding an `idg-table` around a native table
+     * (caption, column and row headers), a polite `role="status"` line and, when there is more than
+     * one page, an idg-pagination.
+     * @a11yKeyboard Tab reaches the sortable headers, which are buttons (Enter or Space sorts), the
+     * scrolling region when the table is wider than the page, and the pagination controls.
+     * @a11yName The table is named by `caption`. A sorted header has `aria-sort` and the new order is
+     * announced. Event values are drawn as text, each in a `bdi`, and an empty cell says "none" to a
+     * screen reader. Loading is `aria-busy`.
+     * @a11yAuthor Set `caption`, and translate `labels`. Pass `events` as a property. Make the headers
+     * sortable only if the page can honour `idgSort`.
      */
     interface HTMLIdgEventTableElement extends Components.IdgEventTable, HTMLStencilElement {
         addEventListener<K extends keyof HTMLIdgEventTableElementEventMap>(type: K, listener: (this: HTMLIdgEventTableElement, ev: IdgEventTableCustomEvent<HTMLIdgEventTableElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
@@ -2910,6 +3613,14 @@ declare global {
      * field protocol in `utils/field-control`). The label, hint and error are drawn here, but an id
      * reference cannot cross a shadow boundary, so their text is handed to the control as properties
      * and the control applies it to its own native element.
+     * @a11yRole No role: it draws a native `label` and a hint, and an error in a `role="alert"` region
+     * that exists before the error does, so inserting a message announces it.
+     * @a11yKeyboard None of its own. A click on the label focuses the control.
+     * @a11yName The label names the control: it is handed to it as its accessible name. The hint and
+     * error are handed over as its description, and the control is marked invalid when there is an
+     * error. A required star is hidden from assistive technology.
+     * @a11yAuthor Give every control a `label`, and set `required` where it is. Write an error that
+     * says what is wrong and how to put it right. Wrap one control only.
      */
     interface HTMLIdgFieldElement extends Components.IdgField, HTMLStencilElement {
     }
@@ -2921,6 +3632,11 @@ declare global {
      * Items in as many equal columns as fit. Each column is at least `min` wide, and there are never
      * more columns than the layout allows, so the same markup has more or fewer columns under each
      * `data-layout`. It only arranges, so it adds no role and the source order stays the reading order.
+     * @a11yRole None: a layout element with no role; the source order is the reading order.
+     * @a11yKeyboard None: it is not interactive.
+     * @a11yName It has no name; its items keep their own.
+     * @a11yAuthor Put the items in the order they should be read: the number of columns changes with
+     * the layout, the order does not.
      */
     interface HTMLIdgGridElement extends Components.IdgGrid, HTMLStencilElement {
     }
@@ -2930,6 +3646,12 @@ declare global {
     };
     /**
      * A small built-in icon, drawn as inline svg paths and coloured by the text around it.
+     * @a11yRole Decorative by default: `aria-hidden="true"`. With `label` it is an `svg` with
+     * `role="img"`.
+     * @a11yKeyboard None: it is not focusable.
+     * @a11yName Named by `label`; without one it is hidden from assistive technology.
+     * @a11yAuthor Leave `label` off where text beside it says the same, and set it where the icon is
+     * the only carrier of a meaning.
      */
     interface HTMLIdgIconElement extends Components.IdgIcon, HTMLStencilElement {
     }
@@ -2945,6 +3667,14 @@ declare global {
      * A form-associated text field. Enter submits its form as a native input does (see the README):
      * a capture-phase `stopPropagation()` of the keypress at `window` or `document` prevents it, and
      * with an `idg-button` as the default button `SubmitEvent.submitter` is `null`.
+     * @a11yRole A native `input` of the given `type`, in a box; the invalid state is `aria-invalid`
+     * with a warning icon. Enter submits its form as a native input does.
+     * @a11yKeyboard As a native input: Tab focuses it and typing edits it. With `reveal`, a password
+     * field has a toggle button (`aria-pressed`) in the tab order that Enter or Space presses.
+     * @a11yName Named by `accessible-label` (idg-field sets it) and described by
+     * `accessible-description`. The reveal button is named by `reveal-label` ("Show password").
+     * @a11yAuthor Give it a label, usually by putting it in an idg-field. Set `autocomplete` and the
+     * right `type`. Translate `reveal-label`. Do not rely on `placeholder` as the label.
      */
     interface HTMLIdgInputElement extends Components.IdgInput, HTMLStencilElement {
         addEventListener<K extends keyof HTMLIdgInputElementEventMap>(type: K, listener: (this: HTMLIdgInputElement, ev: IdgInputCustomEvent<HTMLIdgInputElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
@@ -2974,6 +3704,19 @@ declare global {
      * A layout that gives the aside a column beside the content gives that column to the content when
      * nothing is slotted into the aside. `bento` pads its main tile as it pads the others below 40rem
      * of its own width, and twice that from there.
+     * @a11yRole The page shell: a `header` (banner), `nav` (named "Main navigation"), `main` (focusable
+     * with tabindex -1, the skip link's target), an `aside` (named "Related content") and a `footer`,
+     * in the same order in all eight layouts. Where the navigation collapses, it is a drawer opened
+     * by a toggle button with `aria-expanded`.
+     * @a11yKeyboard A skip link, "Skip to content", is the first control and moves focus to `main`. Tab
+     * order is the order of the markup in every layout. In a modal drawer the browser's close request
+     * (Escape) closes it and focus returns to the toggle; a non-modal drawer closes on Escape pressed
+     * inside it, and following a link in it closes it.
+     * @a11yName Landmarks are named by `navigation-label`, `aside-label`; the toggle by `menu-label`
+     * ("Menu") and the drawer's close button by `close-label` ("Close"); the skip link by
+     * `skip-label`.
+     * @a11yAuthor Put one `h1` in the page, content in the main slot and each region in its own slot.
+     * Translate the five labels. Keep the order of the markup the order it should be read.
      */
     interface HTMLIdgLayoutElement extends Components.IdgLayout, HTMLStencilElement {
         addEventListener<K extends keyof HTMLIdgLayoutElementEventMap>(type: K, listener: (this: HTMLIdgLayoutElement, ev: IdgLayoutCustomEvent<HTMLIdgLayoutElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
@@ -2993,6 +3736,13 @@ declare global {
      * An inline text link. It takes the same hardening as the button's link mode: the url goes
      * through `safeUrl` and a link that opens another browsing context always gets `noopener
      * noreferrer`.
+     * @a11yRole A native `a`; without a safe `href` it is `role="link"` with `aria-disabled="true"`.
+     * `external` adds an icon and opens a new tab with `rel="noopener noreferrer"`.
+     * @a11yKeyboard Tab focuses it and Enter follows it.
+     * @a11yName Named by its link text. The external icon is named by `external-label` ("External
+     * link"), so a screen reader says where it leads.
+     * @a11yAuthor Write link text that makes sense out of context. Translate `external-label`. Only
+     * http, https, mailto, tel and relative addresses are kept.
      */
     interface HTMLIdgLinkElement extends Components.IdgLink, HTMLStencilElement {
     }
@@ -3011,6 +3761,16 @@ declare global {
      * and Space choose, Escape closes and returns to the trigger, and Tab closes and moves on.
      * The items sit in their own shadow roots, where `aria-activedescendant` cannot reach them, so
      * focus moves to the items themselves (roving focus). Each item carries its own role and state.
+     * @a11yRole The WAI-ARIA menu button pattern: a `role="menu"` in the top layer opened by the
+     * trigger, which is told it is expanded (`aria-expanded`), has a popup and what it controls.
+     * Items carry their own roles.
+     * @a11yKeyboard On the trigger, Enter or Space opens it at the first item, Down Arrow opens it at
+     * the first and Up Arrow at the last. In the menu, Up and Down move focus between items
+     * (wrapping), Home and End go to the first and last, typing a letter jumps to a matching item,
+     * Enter or Space chooses, Escape closes and returns to the trigger, and Tab closes and moves on.
+     * @a11yName Named by `label` where given, else by its trigger. Each item is named by its text.
+     * @a11yAuthor Give the trigger a clear name, and the menu a `label` where the trigger's text is not
+     * enough. Use only idg-menu-item, idg-menu-group and idg-menu-separator inside.
      */
     interface HTMLIdgMenuElement extends Components.IdgMenu, HTMLStencilElement {
         addEventListener<K extends keyof HTMLIdgMenuElementEventMap>(type: K, listener: (this: HTMLIdgMenuElement, ev: IdgMenuCustomEvent<HTMLIdgMenuElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
@@ -3029,6 +3789,11 @@ declare global {
     /**
      * A labelled group of items in an idg-menu, such as the radio items of one choice. Radio items
      * uncheck each other within their group.
+     * @a11yRole A `role="group"` named by its visible `label`; the radio items inside it uncheck each
+     * other.
+     * @a11yKeyboard None of its own: the menu moves between items.
+     * @a11yName Named by `label`.
+     * @a11yAuthor Set `label` so the group is named. Put the items of one choice in one group.
      */
     interface HTMLIdgMenuGroupElement extends Components.IdgMenuGroup, HTMLStencilElement {
     }
@@ -3040,6 +3805,13 @@ declare global {
      * One choice in an idg-menu, which owns the keyboard, the focus and activation. Each item lives in
      * its own shadow root, so its role and state are set on the focusable element inside it, and the
      * host is a plain wrapper that assistive technology passes through.
+     * @a11yRole A `menuitem`, `menuitemcheckbox` or `menuitemradio` by `type`, with `aria-checked` for
+     * the checkable kinds and `aria-disabled` when disabled; with an `href` it is a link.
+     * @a11yKeyboard Focus is moved to the item by the menu (it is not in the tab order itself): Enter
+     * or Space chooses it, and Enter follows a link. A disabled item cannot be chosen.
+     * @a11yName Named by its text, which also drives typing to jump. The checkmark and icon are hidden
+     * from assistive technology; a `shortcut` is given as `aria-keyshortcuts` and drawn hidden.
+     * @a11yAuthor Write a short text for every item. Use it inside an idg-menu.
      */
     interface HTMLIdgMenuItemElement extends Components.IdgMenuItem, HTMLStencilElement {
     }
@@ -3049,6 +3821,10 @@ declare global {
     };
     /**
      * A rule between groups of items in an idg-menu.
+     * @a11yRole A `role="separator"` between groups of items.
+     * @a11yKeyboard None: it is skipped by the menu's keys.
+     * @a11yName It has no name.
+     * @a11yAuthor Use it between groups of related items, not for spacing.
      */
     interface HTMLIdgMenuSeparatorElement extends Components.IdgMenuSeparator, HTMLStencilElement {
     }
@@ -3064,6 +3840,18 @@ declare global {
      * neighbours, with the pages in between left out. The controls are links when `hrefTemplate` is
      * given, so each page is an address that can be opened, shared and followed without script, and
      * buttons that fire `idgPageChange` otherwise.
+     * @a11yRole A `nav` landmark holding a list of controls: native links when `href-template` is set,
+     * otherwise native buttons. The current page has `aria-current="page"`; the gaps between page
+     * numbers are hidden from assistive technology.
+     * @a11yKeyboard Tab moves between the controls and Enter (or Space on a button) chooses one. A
+     * previous or next control at the end of the range is disabled (a button) or marked
+     * `aria-disabled` (a link). Focus is kept on the control that was used when it is still there
+     * after a page change.
+     * @a11yName The landmark is named by `label` ("Pagination"). Each control has its own name:
+     * `previous-label`, `next-label`, and `page-label` ("Page {page}") for a number.
+     * @a11yAuthor Translate the four labels, name the landmark where a page has more than one, and give
+     * `hrefTemplate` where each page has an address. Say which page of the list is shown somewhere in
+     * text.
      */
     interface HTMLIdgPaginationElement extends Components.IdgPagination, HTMLStencilElement {
         addEventListener<K extends keyof HTMLIdgPaginationElementEventMap>(type: K, listener: (this: HTMLIdgPaginationElement, ev: IdgPaginationCustomEvent<HTMLIdgPaginationElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
@@ -3089,6 +3877,16 @@ declare global {
      * sets the new password with the emailed code, which the page reads from the link and passes in
      * `code`, and signs in. The passwords are read from their inputs when the form is sent and the
      * inputs are emptied after every attempt.
+     * @a11yRole A native `form` (in `request` mode asking for an email address; in `complete` mode
+     * taking the code, a new password and its confirmation), with an idg-alert (`role="alert"`) for a
+     * failed attempt and a success message in place of the form once sent.
+     * @a11yKeyboard Native controls in document order: Tab moves and Enter submits. After a failed send
+     * focus moves to the first invalid field; after a successful one it moves to the confirmation.
+     * @a11yName Each field has a visible label from idg-field, is marked required, and has its error
+     * tied to it. The one-time code and new password fields set `autocomplete` so a password manager
+     * can help.
+     * @a11yAuthor Give it a `client` and translate `labels`. In `complete` mode pass the `code` from
+     * the link, and give the `request` and `sign-in` slots links so no one is stranded.
      */
     interface HTMLIdgPasswordResetElement extends Components.IdgPasswordReset, HTMLStencilElement {
         addEventListener<K extends keyof HTMLIdgPasswordResetElementEventMap>(type: K, listener: (this: HTMLIdgPasswordResetElement, ev: IdgPasswordResetCustomEvent<HTMLIdgPasswordResetElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
@@ -3113,6 +3911,15 @@ declare global {
      * on Escape and on a click outside it (light dismiss), and gives focus back to the trigger. The
      * trigger is told it is expanded and what it controls. It is a disclosure, not a dialog: focus is
      * not contained, and Tab moves on from the content.
+     * @a11yRole A disclosure, not a dialog: the Popover API surface in the top layer. The trigger is
+     * told it is expanded and what it controls. Focus is not contained.
+     * @a11yKeyboard Enter or Space on the trigger opens it and focus moves into it (to `autofocus`,
+     * else the surface). Escape or a click outside closes it and returns focus to the trigger; Tab
+     * moves on from the content.
+     * @a11yName The surface has no role or name of its own; the content names itself. The trigger's own
+     * name is unchanged.
+     * @a11yAuthor Put a heading or label in the content, and keep it short. Use idg-dialog for anything
+     * that needs the page behind it to wait.
      */
     interface HTMLIdgPopoverElement extends Components.IdgPopover, HTMLStencilElement {
         addEventListener<K extends keyof HTMLIdgPopoverElementEventMap>(type: K, listener: (this: HTMLIdgPopoverElement, ev: IdgPopoverCustomEvent<HTMLIdgPopoverElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
@@ -3139,6 +3946,16 @@ declare global {
      * (display name, about, language, time zone and email preference), a password change, and the
      * sessions of the account with a button to sign each other one out and one to sign out everywhere.
      * Avatars are not uploaded here; the page can show the one it has with `avatar-src`.
+     * @a11yRole Three `section` landmarks, each named by its heading (level 2 or deeper, from
+     * `heading-level`): details, password and sessions. The details and password parts are native
+     * forms named by their headings; a signed-out visitor sees a note instead.
+     * @a11yKeyboard Native controls in document order: Tab moves and Enter submits a form. Each session
+     * has a button to sign it out, and there is one to sign out everywhere.
+     * @a11yName Each field has a visible label and its error tied to it; the current device is marked
+     * with a badge in text. A saved form, a failed attempt and a signed-out session are announced
+     * through an alert or a polite status.
+     * @a11yAuthor Give it a `client`, set `heading-level` to follow the page, and translate `labels`.
+     * Guard the page itself: the element is not access control.
      */
     interface HTMLIdgProfileElement extends Components.IdgProfile, HTMLStencilElement {
         addEventListener<K extends keyof HTMLIdgProfileElementEventMap>(type: K, listener: (this: HTMLIdgProfileElement, ev: IdgProfileCustomEvent<HTMLIdgProfileElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
@@ -3157,6 +3974,13 @@ declare global {
     /**
      * How far along some work is. The bar is a native `<progress>`, so its value, maximum and name are
      * the browser's own. Without a value it is indeterminate.
+     * @a11yRole A native `progress` element, so its role, value and maximum are the browser's own;
+     * without a `value` it is indeterminate.
+     * @a11yKeyboard None: it is not interactive.
+     * @a11yName Named by `label`, which is also drawn above it. The percentage shown by `show-value` is
+     * hidden from assistive technology, as the element already reports its value.
+     * @a11yAuthor Always give a `label` that says what is progressing. Where a task finishes, say so in
+     * text too.
      */
     interface HTMLIdgProgressElement extends Components.IdgProgress, HTMLStencilElement {
     }
@@ -3175,6 +3999,13 @@ declare global {
      * bidirectional characters replaced and long names cut. A `value` that is not one of the
      * properties selects nothing (the disabled prompt shows) and is left as it is, so it is chosen when the
      * property appears in the list later, and is never replaced by the first property.
+     * @a11yRole An idg-field around an idg-select, so a native `select` named by its label; while
+     * loading it is `aria-busy` and shows one option saying so.
+     * @a11yKeyboard As a native select: Tab focuses it, the arrow keys, Home, End and typing choose an
+     * option, and Enter or Space opens the list.
+     * @a11yName Named by `label`, else the translated default. A polite live region says the properties
+     * are loading. Property names are shown as text with control characters replaced.
+     * @a11yAuthor Set `label` and `name`, pass `properties` as a property, and translate `labels`.
      */
     interface HTMLIdgPropertyPickerElement extends Components.IdgPropertyPicker, HTMLStencilElement {
         addEventListener<K extends keyof HTMLIdgPropertyPickerElementEventMap>(type: K, listener: (this: HTMLIdgPropertyPickerElement, ev: IdgPropertyPickerCustomEvent<HTMLIdgPropertyPickerElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
@@ -3197,6 +4028,12 @@ declare global {
      * Use inside idg-radio-group, which owns the value, the keyboard and the form. The props marked
      * as set by the group are how it passes state down, because radios in separate shadow roots are
      * not a native radio group.
+     * @a11yRole A native `input type="radio"` in a `label`, with `aria-posinset` and `aria-setsize`
+     * given by its group.
+     * @a11yKeyboard Handled by the group: one radio is the tab stop and the arrow keys choose. Space
+     * selects the focused one.
+     * @a11yName Named by its slot text, which is the visible label.
+     * @a11yAuthor Use it only inside an idg-radio-group, and give it a visible label as slot text.
      */
     interface HTMLIdgRadioElement extends Components.IdgRadio, HTMLStencilElement {
         addEventListener<K extends keyof HTMLIdgRadioElementEventMap>(type: K, listener: (this: HTMLIdgRadioElement, ev: IdgRadioCustomEvent<HTMLIdgRadioElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
@@ -3219,6 +4056,14 @@ declare global {
      * Follows the WAI-ARIA radio group pattern: one tab stop (the checked radio, or the first),
      * arrow keys move focus and choose, wrapping around and skipping disabled radios. The group, not
      * its radios, is the form control.
+     * @a11yRole `role="radiogroup"` over its radios, with `aria-required`, `aria-invalid` and a
+     * description from the field. It is the form control, not its radios.
+     * @a11yKeyboard The checked radio (or the first) is the single tab stop. The arrow keys move focus
+     * and choose, wrapping and skipping disabled radios; Left and Right swap in right-to-left text.
+     * @a11yName Named by `accessible-label` (idg-field sets it) and described by
+     * `accessible-description`. Each radio is named by its text.
+     * @a11yAuthor Put it in an idg-field with a label that asks the question, or set
+     * `accessible-label`. Mark `required` and `invalid` with a visible message.
      */
     interface HTMLIdgRadioGroupElement extends Components.IdgRadioGroup, HTMLStencilElement {
         addEventListener<K extends keyof HTMLIdgRadioGroupElementEventMap>(type: K, listener: (this: HTMLIdgRadioGroupElement, ev: IdgRadioGroupCustomEvent<HTMLIdgRadioGroupElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
@@ -3242,6 +4087,17 @@ declare global {
      * a new address and one already registered get the same answer, so the form never tells whether
      * an account exists. The password is read from its input when the form is sent and the input is
      * emptied after every attempt.
+     * @a11yRole A native `form` with username, email and password fields and an idg-alert
+     * (`role="alert"`) for a failed attempt; once sent, a confirmation message takes the form's
+     * place.
+     * @a11yKeyboard Native controls in document order: Tab moves and Enter submits. When a field is
+     * left empty, focus moves to the first one in error; after a successful send it moves to the
+     * confirmation.
+     * @a11yName Each field has a visible label from idg-field, is marked required and has its error
+     * tied to it. `autocomplete` is set (username, email, new-password). The password's byte count
+     * and any wait before a retry are text.
+     * @a11yAuthor Give it a `client` and translate `labels`. Provide a link to sign in in the `sign-in`
+     * slot.
      */
     interface HTMLIdgRegisterElement extends Components.IdgRegister, HTMLStencilElement {
         addEventListener<K extends keyof HTMLIdgRegisterElementEventMap>(type: K, listener: (this: HTMLIdgRegisterElement, ev: IdgRegisterCustomEvent<HTMLIdgRegisterElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
@@ -3265,6 +4121,15 @@ declare global {
      * Options are written as children, exactly as for a native select, and copied into the native
      * select inside the component: the same markup works with or without a framework, and no option
      * data has to be serialised into an attribute.
+     * @a11yRole A native `select` in a box: the options are copied into it as written, so it keeps the
+     * native role and picker. The invalid state is `aria-invalid` with a warning icon.
+     * @a11yKeyboard As a native select: Tab focuses it; the arrow keys, Home, End and typing choose an
+     * option, and the list opens as the browser's own does.
+     * @a11yName Named by `accessible-label` (idg-field sets it) and described by
+     * `accessible-description`. Options are named by their text.
+     * @a11yAuthor Give it a label, usually by putting it in an idg-field. Write options as ordinary
+     * `option` and `optgroup` elements, with a first option that says what to do if none is chosen
+     * yet.
      */
     interface HTMLIdgSelectElement extends Components.IdgSelect, HTMLStencilElement {
         addEventListener<K extends keyof HTMLIdgSelectElementEventMap>(type: K, listener: (this: HTMLIdgSelectElement, ev: IdgSelectCustomEvent<HTMLIdgSelectElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
@@ -3296,6 +4161,16 @@ declare global {
      * the content. A notice, when the guard shows one, is one block before the content.
      * This is a convenience for the interface, not access control: the content is still in the page
      * for anyone who reads its markup, and only the API decides what a request may read or change.
+     * @a11yRole No role of its own: it shows its default slot while signed in, the `fallback` slot
+     * while signed out, and the `pending` slot while it does not know yet. It is a convenience for
+     * the interface, not access control.
+     * @a11yKeyboard When a change takes away what had focus, focus moves to a hidden anchor placed
+     * before the content, whose text says what changed, and Tab goes on into the content. A notice
+     * that appears there takes focus; its "Try again" button is a native button.
+     * @a11yName The anchor's text ("signed in" or "signed out") and the notice are the only things it
+     * says itself, from `labels`. The notice for an unreachable server is an idg-alert.
+     * @a11yAuthor Give it a `client`, put a sign-in form or link in the `fallback` slot, a skeleton in
+     * `pending`, and translate `labels`. Enforce access on the server.
      */
     interface HTMLIdgSessionGuardElement extends Components.IdgSessionGuard, HTMLStencilElement {
         addEventListener<K extends keyof HTMLIdgSessionGuardElementEventMap>(type: K, listener: (this: HTMLIdgSessionGuardElement, ev: IdgSessionGuardCustomEvent<HTMLIdgSessionGuardElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
@@ -3319,6 +4194,12 @@ declare global {
      * reader and the Tab key meet first is also what is shown first, in either text direction. When
      * the regions stack, the side region is above the content when it is at the start and below it
      * when it is at the end.
+     * @a11yRole None: a layout element with no role. The side region is drawn first when at the start,
+     * so the order of reading and Tab matches what is shown.
+     * @a11yKeyboard None: it is not interactive.
+     * @a11yName It has no name; its two regions keep their own.
+     * @a11yAuthor Put the side and content in the order they should be read, and give the side region a
+     * landmark of your own (`nav` or `aside`) with a name.
      */
     interface HTMLIdgSidebarElement extends Components.IdgSidebar, HTMLStencilElement {
     }
@@ -3334,6 +4215,16 @@ declare global {
      * A sign-in form for the identity client it is given in `client`. It holds no token and keeps no
      * password: the password is read from its input when the form is sent and the input is emptied
      * after a sign-in, a refused one, or when the element leaves the page.
+     * @a11yRole A native `form` with an identifier and a password field, an idg-alert (`role="alert"`)
+     * for a failed attempt and, where there are providers, a `role="group"` of provider buttons named
+     * by its heading.
+     * @a11yKeyboard Native controls in document order: Tab moves and Enter submits; the provider
+     * buttons are buttons. When a field is left empty, focus moves to the first one in error.
+     * @a11yName Each field has a visible label from idg-field, is marked required and has its error
+     * tied to it. `autocomplete` is set (username, current-password) so a password manager can fill
+     * it. Any wait before a retry is written as text.
+     * @a11yAuthor Give it a `client`, translate `labels`, and put links to reset a password and to
+     * register in the `reset` and `register` slots.
      */
     interface HTMLIdgSignInElement extends Components.IdgSignIn, HTMLStencilElement {
         addEventListener<K extends keyof HTMLIdgSignInElementEventMap>(type: K, listener: (this: HTMLIdgSignInElement, ev: IdgSignInCustomEvent<HTMLIdgSignInElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
@@ -3355,6 +4246,13 @@ declare global {
      * `aria-busy="true"` and give it a text status such as "Loading profile", then clear `aria-busy`
      * and replace the skeletons when the content arrives.
      * Size it with the page's own CSS on the element, for example `idg-skeleton { inline-size: 12rem }`.
+     * @a11yRole A placeholder drawn hidden from assistive technology (`aria-hidden="true"`): it
+     * announces nothing.
+     * @a11yKeyboard None: it is not focusable.
+     * @a11yName It has no name.
+     * @a11yAuthor Mark the region being loaded `aria-busy="true"` and add a text status such as
+     * "Loading profile" outside the skeleton. Replace the skeleton when the content arrives and clear
+     * `aria-busy`.
      */
     interface HTMLIdgSkeletonElement extends Components.IdgSkeleton, HTMLStencilElement {
     }
@@ -3371,6 +4269,13 @@ declare global {
      * writing direction.
      * Anything in `values` that is not a finite number is left out, never drawn as zero. A series
      * longer than 120 points is thinned for drawing, keeping its first, last, lowest and highest.
+     * @a11yRole An `svg` with `role="img"`.
+     * @a11yKeyboard None: it is not focusable.
+     * @a11yName Named by `label` followed by a sentence with the first, last, lowest and highest value
+     * and which way the series went, in the page's language. Values that are not finite numbers are
+     * left out.
+     * @a11yAuthor Always give a `label` that says what the series is, and write the figure it sits
+     * beside as text. Translate `labels`.
      */
     interface HTMLIdgSparklineElement extends Components.IdgSparkline, HTMLStencilElement {
     }
@@ -3381,6 +4286,10 @@ declare global {
     /**
      * Vertical flow: children one under another with an even gap. It only arranges, so it adds no role
      * and the source order stays the reading order.
+     * @a11yRole None: a layout element with no role; the source order is the reading order.
+     * @a11yKeyboard None: it is not interactive.
+     * @a11yName It has no name; its children keep their own.
+     * @a11yAuthor Put the children in the order they should be read.
      */
     interface HTMLIdgStackElement extends Components.IdgStack, HTMLStencilElement {
     }
@@ -3390,6 +4299,14 @@ declare global {
     };
     /**
      * A figure with its label and, optionally, how it changed.
+     * @a11yRole No role: the label, the figure and the change are text in a plain block.
+     * @a11yKeyboard None: it is not interactive.
+     * @a11yName The label and the figure are read as written. A change is read out as "Increased by",
+     * "Decreased by" or "No change" with its amount and period; the arrow icon and the drawn copy of
+     * the change are hidden, so it is not read twice.
+     * @a11yAuthor Give `label` and `value`. Set `direction` for a change, since the sign alone is not
+     * enough, and translate `up-label`, `down-label` and `flat-label`. Colour does not carry the
+     * meaning: the arrow and the words do.
      */
     interface HTMLIdgStatElement extends Components.IdgStat, HTMLStencilElement {
     }
@@ -3403,6 +4320,14 @@ declare global {
     /**
      * An on and off switch with its label, form associated: it takes part in `FormData`,
      * `form.reset()` and validation like a native checkbox, and is read as a switch.
+     * @a11yRole A native checkbox input given `role="switch"`, in a `label`, so it is read as on or
+     * off. It is form associated and takes part in validation.
+     * @a11yKeyboard Tab focuses it and Space toggles it, as a native checkbox does.
+     * @a11yName Named by the default slot's text, or by `accessible-label` when given (idg-field sets
+     * it); `accessible-description` and an invalid state (`aria-invalid` with a warning icon) are
+     * exposed.
+     * @a11yAuthor Give it a label that names the setting, not the state: the switch itself says on or
+     * off. Write the label so it still makes sense turned on.
      */
     interface HTMLIdgSwitchElement extends Components.IdgSwitch, HTMLStencilElement {
         addEventListener<K extends keyof HTMLIdgSwitchElementEventMap>(type: K, listener: (this: HTMLIdgSwitchElement, ev: IdgSwitchCustomEvent<HTMLIdgSwitchElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
@@ -3423,6 +4348,11 @@ declare global {
      * Every item is as wide as the others in either arrangement. There is no breakpoint and no script,
      * so it follows the width of its container rather than the viewport. It only arranges, so it adds
      * no role and the source order stays the reading order.
+     * @a11yRole None: a layout element with no role; the source order is the reading order.
+     * @a11yKeyboard None: it is not interactive.
+     * @a11yName It has no name; its items keep their own.
+     * @a11yAuthor Put the items in the order they should be read: they sit in one row or one column and
+     * the order does not change.
      */
     interface HTMLIdgSwitcherElement extends Components.IdgSwitcher, HTMLStencilElement {
     }
@@ -3434,6 +4364,13 @@ declare global {
      * One tab of an idg-tabs, which owns the keyboard, the selection and the link to its panel. The
      * host carries the tab role and state itself, so the relations to the panel, which sits beside it
      * in the page, can be made between the two hosts.
+     * @a11yRole `role="tab"` on the host with `aria-selected`, `aria-disabled` when disabled and
+     * `aria-controls` pointing at its panel.
+     * @a11yKeyboard Owned by the idg-tabs: the selected tab is the one tab stop (`tabindex` 0, others
+     * -1).
+     * @a11yName Named by its slot text. Its panel is labelled by it.
+     * @a11yAuthor Write a short, distinct label for every tab. Use it only inside an idg-tabs, with a
+     * panel of the same `value`.
      */
     interface HTMLIdgTabElement extends Components.IdgTab, HTMLStencilElement {
     }
@@ -3445,6 +4382,12 @@ declare global {
      * The content of one tab of an idg-tabs. The host carries the tabpanel role and is named by its
      * tab. It takes a tab stop of its own only when it holds nothing the keyboard can reach, so a
      * reader can still move into it.
+     * @a11yRole `role="tabpanel"` on the host, shown only while its tab is selected and labelled by
+     * that tab.
+     * @a11yKeyboard It takes a tab stop of its own only when it holds nothing the keyboard can reach,
+     * so a reader can still move into it.
+     * @a11yName Named by its tab (`aria-labelledby`).
+     * @a11yAuthor Give each panel the same `value` as its tab. Use it only inside an idg-tabs.
      */
     interface HTMLIdgTabPanelElement extends Components.IdgTabPanel, HTMLStencilElement {
     }
@@ -3467,6 +4410,17 @@ declare global {
      * constructable stylesheets shows the table unstyled.
      * A header cell with `data-sortable` becomes a sort button. Its value is the column's key, or
      * empty to use the column's position. A cell sorts by its `data-sort-value`, or else its text.
+     * @a11yRole Wraps a native `table` you slot in, which keeps its own semantics (caption, header
+     * cells, scope). The scroll area is a `role="region"` only while the table is wider or taller
+     * than it.
+     * @a11yKeyboard While the table scrolls, the region is a tab stop (`tabindex` 0) that the arrow
+     * keys scroll. A header marked `data-sortable` gets a native sort button: Tab reaches it, Enter
+     * or Space sorts. While `busy` the sort buttons are `aria-disabled`.
+     * @a11yName The table is named by its `caption`, or by `label` when the region needs another name.
+     * A sorted header has `aria-sort`, and each sort is announced through a polite `role="status"`
+     * (`sort-status`, `sort-ascending-label`, `sort-descending-label`).
+     * @a11yAuthor Always give the table a `<caption>` and use `<th scope>`. Translate the three sort
+     * texts. Do not use a table for layout.
      */
     interface HTMLIdgTableElement extends Components.IdgTable, HTMLStencilElement {
         addEventListener<K extends keyof HTMLIdgTableElementEventMap>(type: K, listener: (this: HTMLIdgTableElement, ev: IdgTableCustomEvent<HTMLIdgTableElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
@@ -3491,6 +4445,15 @@ declare global {
      * of room, answers Left and Right as well as Up and Down), Home and End move between the enabled
      * tabs, and a panel is shown for the selected tab. Tabs and panels are paired by `value`; one
      * without a `value` takes its position among its own kind as its value.
+     * @a11yRole Follows the WAI-ARIA tabs pattern: `role="tablist"` with `aria-orientation`, idg-tab
+     * (`tab`) and idg-tab-panel (`tabpanel`) paired by `value`.
+     * @a11yKeyboard The selected tab is the one tab stop. The arrows along the list move to the next or
+     * previous enabled tab, wrapping (Left and Right swap in right-to-left text); Home and End go to
+     * the first and last. With `activation="automatic"` the tab is selected as it is reached; with
+     * `manual`, Enter or Space selects it. A vertical list also answers Left and Right.
+     * @a11yName The list is named by `label`. Each tab is named by its text and each panel by its tab.
+     * @a11yAuthor Set `label`, and pair every tab with a panel of the same `value`. Keep panels'
+     * content independent of the order the tabs were visited in.
      */
     interface HTMLIdgTabsElement extends Components.IdgTabs, HTMLStencilElement {
         addEventListener<K extends keyof HTMLIdgTabsElementEventMap>(type: K, listener: (this: HTMLIdgTabsElement, ev: IdgTabsCustomEvent<HTMLIdgTabsElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
@@ -3513,6 +4476,14 @@ declare global {
     /**
      * A multi-line text input, form associated: it takes part in `FormData`, `form.reset()` and
      * validation like a native textarea, and can grow with its text and count its characters.
+     * @a11yRole A native `textarea`; the invalid state is `aria-invalid` with a warning icon.
+     * @a11yKeyboard As a native textarea: Tab focuses it, Enter makes a new line. It can grow with its
+     * text.
+     * @a11yName Named by `accessible-label` (idg-field sets it) and described by
+     * `accessible-description`. With `counter`, the drawn count is hidden from assistive technology
+     * and a polite `role="status"` announces the length against `maxlength` instead.
+     * @a11yAuthor Give it a label, usually by putting it in an idg-field. Say the limit in the hint
+     * when you set `maxlength`.
      */
     interface HTMLIdgTextareaElement extends Components.IdgTextarea, HTMLStencilElement {
         addEventListener<K extends keyof HTMLIdgTextareaElementEventMap>(type: K, listener: (this: HTMLIdgTextareaElement, ev: IdgTextareaCustomEvent<HTMLIdgTextareaElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
@@ -3539,6 +4510,15 @@ declare global {
      * It goes away after its duration, or by its close button, Escape from inside it, a sideways swipe,
      * its action, or `dismiss()`. A toast that offers an action stays until it is dismissed unless it
      * is given a duration, so nobody loses the chance to act on it.
+     * @a11yRole A `role="group"` named by its `heading`; the icon is hidden from assistive technology.
+     * Put it in an idg-toast-region, which announces it.
+     * @a11yKeyboard Escape from inside it dismisses it. Its action button (`action-label`) and its
+     * close button are native buttons. A toast with an action stays until dismissed unless given a
+     * `duration`.
+     * @a11yName Named by `heading`. The close button is named by `close-label` ("Dismiss"), the action
+     * by `action-label`.
+     * @a11yAuthor Keep it short and give it a `heading`. Do not use it for anything the visitor must
+     * act on soon, or must not miss: a toast can disappear. Translate `close-label`.
      */
     interface HTMLIdgToastElement extends Components.IdgToast, HTMLStencilElement {
         addEventListener<K extends keyof HTMLIdgToastElementEventMap>(type: K, listener: (this: HTMLIdgToastElement, ev: IdgToastCustomEvent<HTMLIdgToastElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
@@ -3563,6 +4543,16 @@ declare global {
      * prefers reduced motion, every toast stands still, so nothing disappears while it is being read
      * and nothing slides under the pointer.
      * Embedded, it stands in its host instead, which the page lays out and positions.
+     * @a11yRole A `section` landmark named by `label` ("Notifications"), in the top layer as a manual
+     * popover, with a polite and an assertive live region that announce each toast as it comes into
+     * view (danger at once).
+     * @a11yKeyboard F8 (`hotkey`) moves focus into the region from anywhere; Tab reaches the toasts'
+     * buttons; Escape from the region returns focus to where it was. Focus never moves on its own.
+     * Toasts stand still while the pointer or focus is inside, the window is in the background or
+     * reduced motion is set.
+     * @a11yName The landmark is named by `label` and advertises the key with `aria-keyshortcuts`.
+     * @a11yAuthor Add one region to the page and send toasts to it. Translate `label`, tell people
+     * about the hotkey, and keep every message available somewhere else too.
      */
     interface HTMLIdgToastRegionElement extends Components.IdgToastRegion, HTMLStencilElement {
     }
@@ -3580,6 +4570,14 @@ declare global {
      * technology so it is not read twice. On a trigger whose name the text repeats, such as a button
      * drawn as its icon alone, set `repeats-name`: the trigger is then given no description, which
      * would only say its name again.
+     * @a11yRole A hint drawn hidden from assistive technology; its text is given to the trigger as its
+     * accessible description instead, so it is read on focus whether or not it is showing.
+     * @a11yKeyboard It shows on keyboard focus at once and on hover after a delay, stays while the
+     * pointer is over it, and hides on Escape, blur, leaving and scroll. Touch is ignored.
+     * @a11yName The trigger keeps its own name; the text becomes its description. With `repeats-name`
+     * no description is given, for a trigger whose name says the same.
+     * @a11yAuthor Use it for short supplementary text only: nothing interactive and nothing essential.
+     * Name the trigger yourself.
      */
     interface HTMLIdgTooltipElement extends Components.IdgTooltip, HTMLStencilElement {
     }
@@ -3596,6 +4594,16 @@ declare global {
      * user how the sign-out went: a server that could not be reached is said plainly, since the
      * session may live on there, and a sign-out another tab's newer sign-in superseded is no error.
      * It goes away when the client hears that another tab signed out.
+     * @a11yRole A menu button (an idg-menu) whose trigger is an avatar button; the menu holds a group
+     * "Signed in as ...", the page's own items and "Sign out". Signed out, it shows the `signed-out`
+     * slot.
+     * @a11yKeyboard As idg-menu: Enter or Space (or an arrow key) opens it, the arrows, Home, End and
+     * typing move, Enter or Space chooses, Escape closes and returns to the trigger. A notice that
+     * appears after a sign-out takes focus.
+     * @a11yName The trigger is named "Account menu for {name}" (the avatar is decorative); the group by
+     * the user's name. A sign-out that could not reach the server is said in an idg-alert.
+     * @a11yAuthor Give it a `client`, translate `labels`, and put a link to sign in in the `signed-out`
+     * slot. Put the page's own entries in the `items` slot.
      */
     interface HTMLIdgUserMenuElement extends Components.IdgUserMenu, HTMLStencilElement {
         addEventListener<K extends keyof HTMLIdgUserMenuElementEventMap>(type: K, listener: (this: HTMLIdgUserMenuElement, ev: IdgUserMenuCustomEvent<HTMLIdgUserMenuElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
@@ -3619,6 +4627,16 @@ declare global {
      * always acts on the document's root element, through `@identgineer/variations`, so the page's own
      * attributes stay the single truth: a change made anywhere else (markup, a script, another
      * switcher) is shown here, and nothing here is announced for a change the visitor did not make.
+     * @a11yRole A `role="group"` named by `heading` (or "Appearance"), holding five idg-field controls:
+     * the theme and the colour scheme as radio groups and the other three as selects, with Shuffle,
+     * Reset and copy buttons and a polite `role="status"`.
+     * @a11yKeyboard Native controls in document order: Tab moves; each radio group is one tab stop and
+     * the arrow keys move within it; selects open as native ones do; the buttons take Enter or Space.
+     * @a11yName Each control has a visible label from idg-field and a hint. The result of Shuffle,
+     * Reset and copy is announced through the status; a change made elsewhere is shown here without
+     * being announced.
+     * @a11yAuthor Set `heading` where the page has a place for one, and keep the switcher where a
+     * visitor can find it. A visitor's choice should survive a reload.
      */
     interface HTMLIdgVariationSwitcherElement extends Components.IdgVariationSwitcher, HTMLStencilElement {
         addEventListener<K extends keyof HTMLIdgVariationSwitcherElementEventMap>(type: K, listener: (this: HTMLIdgVariationSwitcherElement, ev: IdgVariationSwitcherCustomEvent<HTMLIdgVariationSwitcherElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
@@ -3703,6 +4721,15 @@ declare namespace LocalJSX {
     /**
      * A stack of idg-accordion-item, each a heading whose button shows or hides its panel. By default
      * one item is open at a time. Up and Down, Home and End move between the headers.
+     * @a11yRole No role of its own: it wraps its items, each a heading (level 3 unless `heading-level`
+     * is set) that holds a button with `aria-expanded` and `aria-controls`.
+     * @a11yKeyboard Tab reaches every header button, and Enter or Space opens or closes its panel. Up
+     * and Down move between headers, wrapping, and Home and End go to the first and last; disabled
+     * items are skipped. Keys pressed inside a panel are left to it.
+     * @a11yName Each button is named by the item's `heading` or its heading slot. An open panel is a
+     * `region` named by its button, but only where the accordion has six items or fewer.
+     * @a11yAuthor Give every item a heading, and set `heading-level` to follow the page's own headings.
+     * Keep panel content meaningful when read alone.
      */
     interface IdgAccordion {
         /**
@@ -3725,6 +4752,15 @@ declare namespace LocalJSX {
      * One item of an idg-accordion: a heading holding the button that shows or hides the panel
      * beneath it. The button and the panel share a shadow root, so the button's `aria-controls` and
      * the panel's name are plain id references.
+     * @a11yRole A heading element (level set by the accordion) holding a native button with
+     * `aria-expanded` and `aria-controls`; its panel is a `region` while open when the accordion
+     * allows it.
+     * @a11yKeyboard Enter or Space on the button opens or closes the panel. The arrow keys, Home and
+     * End are handled by the parent idg-accordion. A disabled item's button cannot be used.
+     * @a11yName The button's name is `heading`, or the heading slot when given; the chevron is hidden
+     * from assistive technology. An open region is named by that button.
+     * @a11yAuthor Provide `heading` or the heading slot. Use it inside an idg-accordion, which sets the
+     * heading level.
      */
     interface IdgAccordionItem {
         /**
@@ -3775,6 +4811,16 @@ declare namespace LocalJSX {
      * A message that stays on the page until it is read or dismissed. For a message that appears in
      * response to what the user did, render the alert at that moment: a live region announces what is
      * inserted, not what was already there.
+     * @a11yRole `role="status"` for info and success, `role="alert"` for warning and danger, so the
+     * second kind is announced at once. With `quiet` it has no role.
+     * @a11yKeyboard None of its own. The dismiss button, when `dismissible`, is a native button: Tab to
+     * it, Enter or Space activates.
+     * @a11yName Named by its content, which is read as it is inserted. The icon is hidden from
+     * assistive technology and each variant has its own icon, so colour is not the only cue. The
+     * dismiss button is named by `dismiss-label` ("Dismiss").
+     * @a11yAuthor Render the alert at the moment its message applies, since a live region announces
+     * what is inserted and not what was already there. Translate `dismiss-label`. Use `quiet` for
+     * text that changes while shown and announce it another way.
      */
     interface IdgAlert {
         /**
@@ -3805,6 +4851,14 @@ declare namespace LocalJSX {
     /**
      * A person or account, as a picture or, when there is none or it fails to load, their initials on a
      * colour chosen from their name.
+     * @a11yRole A native `img` when a picture loads, otherwise a `span` with `role="img"` showing the
+     * initials or a user icon. The status dot is a second `role="img"`.
+     * @a11yKeyboard None: it is not focusable.
+     * @a11yName Named by `alt`, else `name`. An empty `alt` marks it as decoration and hides it. The
+     * initials are hidden from assistive technology so only the name is read. The status has its own
+     * name, `status-label`, in English by default.
+     * @a11yAuthor Give `name` or `alt`, or set `alt=""` when the name is written out beside it.
+     * Translate `status-label`.
      */
     interface IdgAvatar {
         /**
@@ -3836,6 +4890,13 @@ declare namespace LocalJSX {
     /**
      * Overlaps a row of idg-avatar. It sets their size, and with `max` hides the ones past the limit
      * and shows how many there are.
+     * @a11yRole With `label` it is a `role="group"` of the avatars; without one it has no role. The
+     * overflow count is a `role="img"`.
+     * @a11yKeyboard None: it is not focusable.
+     * @a11yName The group is named by `label`. The count of hidden avatars is read as its number
+     * followed by `more-label` ("more").
+     * @a11yAuthor Set `label` to say whom the group shows, and give each idg-avatar its own name.
+     * Translate `more-label`.
      */
     interface IdgAvatarGroup {
         /**
@@ -3859,6 +4920,11 @@ declare namespace LocalJSX {
     }
     /**
      * A short status or count label. Its meaning is in its text; the variant only adds emphasis.
+     * @a11yRole A `span` with no role; its meaning is its text.
+     * @a11yKeyboard None: it is not focusable.
+     * @a11yName Its text is its name. The dot is hidden from assistive technology.
+     * @a11yAuthor Write the status or count in words; the variant only adds emphasis and is not
+     * announced.
      */
     interface IdgBadge {
         /**
@@ -3891,6 +4957,17 @@ declare namespace LocalJSX {
      * The preview is `idg-brand-guidelines` with the kit and the theme `generateBrandTheme` makes of
      * it, worked out once typing pauses, never on every keystroke. It is drawn in its own region and
      * styles nothing outside it.
+     * @a11yRole A native `form` (`novalidate`) named by `label`, with `fieldset` and `legend` groups
+     * for colours, style and images, an `idg-alert` for a failed save (`role="alert"`) and one for a
+     * saved kit, and a preview in a headed `section`.
+     * @a11yKeyboard All of it is native controls in document order: Tab and Shift+Tab move, Enter in a
+     * text field submits, and each colour field holds a native colour picker the same way. Nothing
+     * traps focus.
+     * @a11yName Each field has a visible label from `idg-field` and its error is tied to it; a colour
+     * picker is named "Pick the ... colour" from `labels`; each image upload is a `role="group"`
+     * named by its label. A hidden `role="status"` announces what a save did.
+     * @a11yAuthor Set `label` if the page has more than one form, and `heading-level` to follow the
+     * page's headings. Translate `labels`. Give it a `store` and `kit` as properties.
      */
     interface IdgBrandEditor {
         /**
@@ -3942,6 +5019,15 @@ declare namespace LocalJSX {
      * letters, digits and hyphens from the brand's name, and revokes the object url afterwards. Neither
      * needs more of a Content-Security-Policy than a page with none of this already has. Whatever the
      * texts hold is drawn as text, never as markup.
+     * @a11yRole A `role="group"` named by `label`; each artefact is a `section` with a heading (level 2
+     * unless `heading-level`) and its text in a `role="region"` that holds `pre` and `code`.
+     * @a11yKeyboard Tab reaches each text region, which scrolls with the arrow keys, Page Up and Page
+     * Down, then the Copy and Download buttons, which Enter and Space activate.
+     * @a11yName A region is named by its heading. The buttons say "Copy" or "Download" and the
+     * artefact, from `labels`. The result of a copy or download is announced through a polite
+     * `role="status"`; a refused copy says so and selects the text instead.
+     * @a11yAuthor Set `label`, `heading-level` and `labels` to suit the page. Pass the `theme`, or
+     * `css` and `tokens`, as properties.
      */
     interface IdgBrandExport {
         /**
@@ -3996,6 +5082,15 @@ declare namespace LocalJSX {
      * reaches the page as a custom property set through the style API, never as a style string or
      * markup. A part that is missing or malformed is left out. No font is ever loaded: the specimen
      * uses what the page has, and names the families as text.
+     * @a11yRole An `article` named by `label`, with a header and headed sections (a level from
+     * `heading-level`) and lists for colours, corner radii and notes. Each logo exhibit is a
+     * `role="group"` named by its caption.
+     * @a11yKeyboard None: it is not interactive and nothing in it takes focus.
+     * @a11yName The article is named by `label`, each section by its heading. Colours are always
+     * written as text beside their chips, which are hidden from assistive technology. A logo has its
+     * brand's name as its text alternative.
+     * @a11yAuthor Set `label` and `heading-level` to fit the page, translate `labels`, and pass `kit`
+     * and `theme` as properties.
      */
     interface IdgBrandGuidelines {
         /**
@@ -4034,6 +5129,13 @@ declare namespace LocalJSX {
      * The page's Content-Security-Policy must allow `img-src data:` for the logo to load (the strict
      * policy the components are tested under, `default-src 'self'`, does not). Where the browser
      * refuses the image, or it cannot be decoded, the name is shown instead.
+     * @a11yRole A native `img` when a logo is drawn; otherwise the name as text (the wordmark) or, for
+     * the `mark` variant, a monogram with `role="img"`.
+     * @a11yKeyboard None: it is not focusable.
+     * @a11yName The image's text alternative is the brand's `name`, as is the monogram's label. With
+     * `decorative` it is empty and hidden from assistive technology.
+     * @a11yAuthor Give `name`. Set `decorative` where the name is already written beside the logo. The
+     * page's policy must allow `img-src data:` for the logo to load.
      */
     interface IdgBrandLogo {
         /**
@@ -4068,6 +5170,13 @@ declare namespace LocalJSX {
      * It takes the data `generateBrandTheme` returns and works out nothing of its own but the contrast
      * ratios. A colour that is not in the package's format (`#rrggbb`, lower case) is left out, and
      * only validated values reach the page, as a custom property set through the style API.
+     * @a11yRole A `role="group"` named by `label`, holding a `role="group"` for each of the light and
+     * dark schemes, named by its heading, and a list of the colour roles.
+     * @a11yKeyboard None: it is not interactive.
+     * @a11yName The group is named by `label`. Each colour is written as its role, its value and, for a
+     * foreground colour, its contrast ratio and whether it meets its level, so colour is not the only
+     * carrier; the chips are hidden from assistive technology.
+     * @a11yAuthor Set `label` and translate `labels`. Pass `theme` as a property.
      */
     interface IdgBrandSwatches {
         /**
@@ -4086,6 +5195,14 @@ declare namespace LocalJSX {
     /**
      * The trail of pages that led to this one, as a navigation landmark holding an ordered list of
      * idg-breadcrumb-item. The last item is the current page unless another item says it is.
+     * @a11yRole A `nav` landmark holding an ordered list (`role="list"` restated) of
+     * idg-breadcrumb-item.
+     * @a11yKeyboard Tab moves through the linked steps in order, and Enter follows one. There are no
+     * arrow-key shortcuts.
+     * @a11yName The landmark is named by `label` ("Breadcrumb"). The last step, or the one marked
+     * `current`, has `aria-current="page"`. The separators are hidden from assistive technology.
+     * @a11yAuthor Translate `label`. List the steps from the top of the site down, and give every step
+     * but the current one an `href`.
      */
     interface IdgBreadcrumb {
         /**
@@ -4102,6 +5219,13 @@ declare namespace LocalJSX {
     /**
      * One step of an idg-breadcrumb. It is a list item whose link, or plain text for a step without
      * one, and separator are drawn in its own shadow root.
+     * @a11yRole A `listitem` holding a link, or a `span` when it has no safe `href`; the current step
+     * has `aria-current="page"`.
+     * @a11yKeyboard A linked step is in the tab order and Enter follows it; a step without an `href` is
+     * not focusable.
+     * @a11yName Its text is its name. The separator drawn after it is hidden from assistive technology.
+     * @a11yAuthor Use it inside an idg-breadcrumb, and write the page's name as its text. Only http,
+     * https, mailto, tel and relative addresses are kept as links.
      */
     interface IdgBreadcrumbItem {
         /**
@@ -4132,6 +5256,17 @@ declare namespace LocalJSX {
     /**
      * A button, or a link drawn as one when it has an `href`. It is form associated, so a submit or
      * reset button acts on its form with no script in the page.
+     * @a11yRole A native `button`, or a native `a` when it has an `href` (a link drawn as a button).
+     * `loading` adds `aria-busy`; an `unavailable` or loading button has `aria-disabled`.
+     * @a11yKeyboard Tab focuses it; Enter and Space activate a button, and Enter follows a link.
+     * `disabled` takes it out of the tab order; `unavailable` and `loading` keep it focusable and
+     * make a press do nothing. A submit or reset button acts on its form.
+     * @a11yName Named by its default slot. The spinner and a `shortcut` hint are hidden from assistive
+     * technology, and `shortcut` is also given as `aria-keyshortcuts`. `accessible-description` is
+     * read as its description, not part of its name.
+     * @a11yAuthor Give every button text, or an accessible name where the slot holds only an icon. Use
+     * `href` for navigation and a button for an action. The `accessible-` properties are for overlays
+     * and tooltips to set.
      */
     interface IdgButton {
         /**
@@ -4216,6 +5351,15 @@ declare namespace LocalJSX {
      * With `href` and a `heading`, the heading becomes the card's one link and covers the whole card, so
      * a click anywhere follows it while assistive technology still finds a single link. Anything in
      * the footer slot sits above the link and stays clickable.
+     * @a11yRole A plain surface: no role of its own. A `heading` is drawn as a heading element (level 3
+     * unless `heading-level`), and with an `href` the heading holds the card's one link.
+     * @a11yKeyboard A card with a link has a single tab stop, the heading's link, and Enter follows it;
+     * a click anywhere on the card follows it too. Controls in the footer slot keep their own tab
+     * stops.
+     * @a11yName The link is named by the `heading` text. Other content is read in source order.
+     * @a11yAuthor Set `heading` and a `heading-level` that follows the page's headings. Put actions in
+     * the footer slot rather than making the whole card a second link. Give images in the media slot
+     * an `alt`.
      */
     interface IdgCard {
         /**
@@ -4258,6 +5402,14 @@ declare namespace LocalJSX {
     /**
      * A checkbox with its label, form associated: it takes part in `FormData`, `form.reset()` and
      * validation like a native one, and can be indeterminate.
+     * @a11yRole A native `input type="checkbox"` in a `label`; `indeterminate` is the native mixed
+     * state. It takes part in a form and its validation like a native one.
+     * @a11yKeyboard Tab focuses it and Space toggles it, as a native checkbox does.
+     * @a11yName Named by the default slot's text, or by `accessible-label` when given (idg-field sets
+     * it). `accessible-description` and an invalid state (`aria-invalid`, with a warning icon, so
+     * colour is not the only cue) are exposed.
+     * @a11yAuthor Give it a label as its slot text or inside an idg-field. Use `required` and `invalid`
+     * with a visible message that says what is wrong.
      */
     interface IdgCheckbox {
         /**
@@ -4309,6 +5461,11 @@ declare namespace LocalJSX {
      * A group of items in a row that wraps onto further rows when it runs out of room, such as tags,
      * buttons or a toolbar. It only arranges, so it adds no role and the source order stays the
      * reading order.
+     * @a11yRole None: a layout element with no role; the source order is the reading order.
+     * @a11yKeyboard None: it is not interactive.
+     * @a11yName It has no name; its items keep their own.
+     * @a11yAuthor Put the items in the order they should be read: moving them with CSS does not change
+     * it.
      */
     interface IdgCluster {
         /**
@@ -4342,6 +5499,18 @@ declare namespace LocalJSX {
      * element is scrolled clear of it. In a window too short for both, it joins the page's flow
      * instead and the page itself scrolls. `top` and `inline` are in the page's flow where the element
      * is: a bar at the top scrolls away with the page and never covers a header that sticks.
+     * @a11yRole A `role="region"` named "Analytics choice" (`regionName`); it is not a dialog and does
+     * not block the page. Its buttons are idg-button, Decline first, with the same look as Accept
+     * analytics.
+     * @a11yKeyboard Tab and Shift+Tab move through its buttons in order, and Enter or Space presses
+     * one. It takes no focus when it appears and has no key handling of its own: leaving it
+     * unanswered records no consent. After a choice, focus returns to what had it before, or to the
+     * main landmark.
+     * @a11yName The region is named by `labels.regionName`; each button by its text. A polite live
+     * region confirms the choice, and a note says when a browser privacy signal is respected
+     * (`announce-signal`).
+     * @a11yAuthor Give it the tracker's `consent` object, a privacy policy link in the policy slot, and
+     * translate `labels`. Do not place it where it covers content the visitor needs to read.
      */
     interface IdgConsentBanner {
         /**
@@ -4390,6 +5559,17 @@ declare namespace LocalJSX {
      * It follows changes made elsewhere (another tab, the banner). If the stored state changes under
      * an unsaved edit, the edit is dropped and a note says so. With `modal` it is drawn inside an
      * `idg-dialog` that `open()` and `close()` control; the dialog holds and restores focus.
+     * @a11yRole A `section` named by its heading (level 2 or deeper, from `heading-level`); with
+     * `modal` it is drawn inside an `idg-dialog` that names it. The analytics choice is an idg-switch
+     * in a list of two rows.
+     * @a11yKeyboard Tab moves through the analytics switch and the buttons; Space toggles the switch
+     * and Enter or Space presses a button. In a modal, the dialog holds focus and Escape closes it.
+     * Erasing asks for a confirmation with its own two buttons.
+     * @a11yName The switch is named "Analytics" and described by its explanation, and by the privacy
+     * signal's note when one holds it off. Necessary storage is written as text, never as a control.
+     * A polite live region says what was saved or erased.
+     * @a11yAuthor Give it the tracker's `consent` object and translate `labels`. Open it with `open()`
+     * when `modal`. Keep its heading level in step with the page.
      */
     interface IdgConsentPreferences {
         /**
@@ -4419,6 +5599,11 @@ declare namespace LocalJSX {
      * A block at least as tall as `min-height` that centres its content, with optional regions pinned
      * to its top and bottom, such as a hero, a splash or a sign-in screen. It only arranges, so it
      * adds no role and the source order stays the reading order.
+     * @a11yRole None: a layout element with no role; the source order is the reading order.
+     * @a11yKeyboard None: it is not interactive.
+     * @a11yName It has no name; its content keeps its own.
+     * @a11yAuthor Put the top, content and bottom regions in the order they should be read, since CSS
+     * does not change it. Give the hero's heading the right level.
      */
     interface IdgCover {
         /**
@@ -4438,6 +5623,17 @@ declare namespace LocalJSX {
      * opened it (or a sensible neighbour when that is gone), a scroll lock without layout shift,
      * backdrop dismissal, `<form method="dialog">` in slotted content, and events that say why it
      * closed.
+     * @a11yRole The native `dialog` opened as a modal: the page behind is inert and focus stays inside.
+     * With `alert` it is an `alertdialog` described by its body.
+     * @a11yKeyboard Focus moves in when it opens (to `autofocus`, else the first focusable element,
+     * else the dialog) and returns to what opened it when it closes. Tab stays inside. Escape and the
+     * close button dismiss it when `dismissible`; `idgCancel` can prevent that, though a second
+     * Escape closes it anyway.
+     * @a11yName Named by `heading`, or by the header slot when there is no heading. The close button is
+     * named by `close-label` ("Close").
+     * @a11yAuthor Always give a `heading` or a header slot. Translate `close-label`. Keep a way out:
+     * leave `dismissible` on, or provide a button in the footer. Use `alert` only for an urgent
+     * message that needs an answer.
      */
     interface IdgDialog {
         /**
@@ -4494,6 +5690,12 @@ declare namespace LocalJSX {
     }
     /**
      * A rule between groups of content, drawn in the design language's own border.
+     * @a11yRole A native `hr` (a separator), vertical when `orientation` says so; with `decorative` it
+     * has `role="presentation"`.
+     * @a11yKeyboard None: it is not interactive.
+     * @a11yName It has no name.
+     * @a11yAuthor Use `decorative` for a line that only adds space, so it is not announced; keep it a
+     * separator where it divides regions of meaning.
      */
     interface IdgDivider {
         /**
@@ -4520,6 +5722,16 @@ declare namespace LocalJSX {
      * one page the server answered with: the table draws it as it is and only reports `idgPageChange`
      * and `idgSort` for the page to fetch with. Either way it draws at most `pageSize` rows (to 100).
      * The state that matters is said politely: loading, an error, no events, and which events are shown.
+     * @a11yRole A `role="group"` named by `caption` holding an `idg-table` around a native table
+     * (caption, column and row headers), a polite `role="status"` line and, when there is more than
+     * one page, an idg-pagination.
+     * @a11yKeyboard Tab reaches the sortable headers, which are buttons (Enter or Space sorts), the
+     * scrolling region when the table is wider than the page, and the pagination controls.
+     * @a11yName The table is named by `caption`. A sorted header has `aria-sort` and the new order is
+     * announced. Event values are drawn as text, each in a `bdi`, and an empty cell says "none" to a
+     * screen reader. Loading is `aria-busy`.
+     * @a11yAuthor Set `caption`, and translate `labels`. Pass `events` as a property. Make the headers
+     * sortable only if the page can honour `idgSort`.
      */
     interface IdgEventTable {
         /**
@@ -4590,6 +5802,14 @@ declare namespace LocalJSX {
      * field protocol in `utils/field-control`). The label, hint and error are drawn here, but an id
      * reference cannot cross a shadow boundary, so their text is handed to the control as properties
      * and the control applies it to its own native element.
+     * @a11yRole No role: it draws a native `label` and a hint, and an error in a `role="alert"` region
+     * that exists before the error does, so inserting a message announces it.
+     * @a11yKeyboard None of its own. A click on the label focuses the control.
+     * @a11yName The label names the control: it is handed to it as its accessible name. The hint and
+     * error are handed over as its description, and the control is marked invalid when there is an
+     * error. A required star is hidden from assistive technology.
+     * @a11yAuthor Give every control a `label`, and set `required` where it is. Write an error that
+     * says what is wrong and how to put it right. Wrap one control only.
      */
     interface IdgField {
         /**
@@ -4618,6 +5838,11 @@ declare namespace LocalJSX {
      * Items in as many equal columns as fit. Each column is at least `min` wide, and there are never
      * more columns than the layout allows, so the same markup has more or fewer columns under each
      * `data-layout`. It only arranges, so it adds no role and the source order stays the reading order.
+     * @a11yRole None: a layout element with no role; the source order is the reading order.
+     * @a11yKeyboard None: it is not interactive.
+     * @a11yName It has no name; its items keep their own.
+     * @a11yAuthor Put the items in the order they should be read: the number of columns changes with
+     * the layout, the order does not.
      */
     interface IdgGrid {
         /**
@@ -4631,6 +5856,12 @@ declare namespace LocalJSX {
     }
     /**
      * A small built-in icon, drawn as inline svg paths and coloured by the text around it.
+     * @a11yRole Decorative by default: `aria-hidden="true"`. With `label` it is an `svg` with
+     * `role="img"`.
+     * @a11yKeyboard None: it is not focusable.
+     * @a11yName Named by `label`; without one it is hidden from assistive technology.
+     * @a11yAuthor Leave `label` off where text beside it says the same, and set it where the icon is
+     * the only carrier of a meaning.
      */
     interface IdgIcon {
         /**
@@ -4651,6 +5882,14 @@ declare namespace LocalJSX {
      * A form-associated text field. Enter submits its form as a native input does (see the README):
      * a capture-phase `stopPropagation()` of the keypress at `window` or `document` prevents it, and
      * with an `idg-button` as the default button `SubmitEvent.submitter` is `null`.
+     * @a11yRole A native `input` of the given `type`, in a box; the invalid state is `aria-invalid`
+     * with a warning icon. Enter submits its form as a native input does.
+     * @a11yKeyboard As a native input: Tab focuses it and typing edits it. With `reveal`, a password
+     * field has a toggle button (`aria-pressed`) in the tab order that Enter or Space presses.
+     * @a11yName Named by `accessible-label` (idg-field sets it) and described by
+     * `accessible-description`. The reveal button is named by `reveal-label` ("Show password").
+     * @a11yAuthor Give it a label, usually by putting it in an idg-field. Set `autocomplete` and the
+     * right `type`. Translate `reveal-label`. Do not rely on `placeholder` as the label.
      */
     interface IdgInput {
         /**
@@ -4743,6 +5982,19 @@ declare namespace LocalJSX {
      * A layout that gives the aside a column beside the content gives that column to the content when
      * nothing is slotted into the aside. `bento` pads its main tile as it pads the others below 40rem
      * of its own width, and twice that from there.
+     * @a11yRole The page shell: a `header` (banner), `nav` (named "Main navigation"), `main` (focusable
+     * with tabindex -1, the skip link's target), an `aside` (named "Related content") and a `footer`,
+     * in the same order in all eight layouts. Where the navigation collapses, it is a drawer opened
+     * by a toggle button with `aria-expanded`.
+     * @a11yKeyboard A skip link, "Skip to content", is the first control and moves focus to `main`. Tab
+     * order is the order of the markup in every layout. In a modal drawer the browser's close request
+     * (Escape) closes it and focus returns to the toggle; a non-modal drawer closes on Escape pressed
+     * inside it, and following a link in it closes it.
+     * @a11yName Landmarks are named by `navigation-label`, `aside-label`; the toggle by `menu-label`
+     * ("Menu") and the drawer's close button by `close-label` ("Close"); the skip link by
+     * `skip-label`.
+     * @a11yAuthor Put one `h1` in the page, content in the main slot and each region in its own slot.
+     * Translate the five labels. Keep the order of the markup the order it should be read.
      */
     interface IdgLayout {
         /**
@@ -4789,6 +6041,13 @@ declare namespace LocalJSX {
      * An inline text link. It takes the same hardening as the button's link mode: the url goes
      * through `safeUrl` and a link that opens another browsing context always gets `noopener
      * noreferrer`.
+     * @a11yRole A native `a`; without a safe `href` it is `role="link"` with `aria-disabled="true"`.
+     * `external` adds an icon and opens a new tab with `rel="noopener noreferrer"`.
+     * @a11yKeyboard Tab focuses it and Enter follows it.
+     * @a11yName Named by its link text. The external icon is named by `external-label` ("External
+     * link"), so a screen reader says where it leads.
+     * @a11yAuthor Write link text that makes sense out of context. Translate `external-label`. Only
+     * http, https, mailto, tel and relative addresses are kept.
      */
     interface IdgLink {
         /**
@@ -4820,6 +6079,16 @@ declare namespace LocalJSX {
      * and Space choose, Escape closes and returns to the trigger, and Tab closes and moves on.
      * The items sit in their own shadow roots, where `aria-activedescendant` cannot reach them, so
      * focus moves to the items themselves (roving focus). Each item carries its own role and state.
+     * @a11yRole The WAI-ARIA menu button pattern: a `role="menu"` in the top layer opened by the
+     * trigger, which is told it is expanded (`aria-expanded`), has a popup and what it controls.
+     * Items carry their own roles.
+     * @a11yKeyboard On the trigger, Enter or Space opens it at the first item, Down Arrow opens it at
+     * the first and Up Arrow at the last. In the menu, Up and Down move focus between items
+     * (wrapping), Home and End go to the first and last, typing a letter jumps to a matching item,
+     * Enter or Space chooses, Escape closes and returns to the trigger, and Tab closes and moves on.
+     * @a11yName Named by `label` where given, else by its trigger. Each item is named by its text.
+     * @a11yAuthor Give the trigger a clear name, and the menu a `label` where the trigger's text is not
+     * enough. Use only idg-menu-item, idg-menu-group and idg-menu-separator inside.
      */
     interface IdgMenu {
         /**
@@ -4857,6 +6126,11 @@ declare namespace LocalJSX {
     /**
      * A labelled group of items in an idg-menu, such as the radio items of one choice. Radio items
      * uncheck each other within their group.
+     * @a11yRole A `role="group"` named by its visible `label`; the radio items inside it uncheck each
+     * other.
+     * @a11yKeyboard None of its own: the menu moves between items.
+     * @a11yName Named by `label`.
+     * @a11yAuthor Set `label` so the group is named. Put the items of one choice in one group.
      */
     interface IdgMenuGroup {
         /**
@@ -4868,6 +6142,13 @@ declare namespace LocalJSX {
      * One choice in an idg-menu, which owns the keyboard, the focus and activation. Each item lives in
      * its own shadow root, so its role and state are set on the focusable element inside it, and the
      * host is a plain wrapper that assistive technology passes through.
+     * @a11yRole A `menuitem`, `menuitemcheckbox` or `menuitemradio` by `type`, with `aria-checked` for
+     * the checkable kinds and `aria-disabled` when disabled; with an `href` it is a link.
+     * @a11yKeyboard Focus is moved to the item by the menu (it is not in the tab order itself): Enter
+     * or Space chooses it, and Enter follows a link. A disabled item cannot be chosen.
+     * @a11yName Named by its text, which also drives typing to jump. The checkmark and icon are hidden
+     * from assistive technology; a `shortcut` is given as `aria-keyshortcuts` and drawn hidden.
+     * @a11yAuthor Write a short text for every item. Use it inside an idg-menu.
      */
     interface IdgMenuItem {
         /**
@@ -4913,6 +6194,10 @@ declare namespace LocalJSX {
     }
     /**
      * A rule between groups of items in an idg-menu.
+     * @a11yRole A `role="separator"` between groups of items.
+     * @a11yKeyboard None: it is skipped by the menu's keys.
+     * @a11yName It has no name.
+     * @a11yAuthor Use it between groups of related items, not for spacing.
      */
     interface IdgMenuSeparator {
     }
@@ -4921,6 +6206,18 @@ declare namespace LocalJSX {
      * neighbours, with the pages in between left out. The controls are links when `hrefTemplate` is
      * given, so each page is an address that can be opened, shared and followed without script, and
      * buttons that fire `idgPageChange` otherwise.
+     * @a11yRole A `nav` landmark holding a list of controls: native links when `href-template` is set,
+     * otherwise native buttons. The current page has `aria-current="page"`; the gaps between page
+     * numbers are hidden from assistive technology.
+     * @a11yKeyboard Tab moves between the controls and Enter (or Space on a button) chooses one. A
+     * previous or next control at the end of the range is disabled (a button) or marked
+     * `aria-disabled` (a link). Focus is kept on the control that was used when it is still there
+     * after a page change.
+     * @a11yName The landmark is named by `label` ("Pagination"). Each control has its own name:
+     * `previous-label`, `next-label`, and `page-label` ("Page {page}") for a number.
+     * @a11yAuthor Translate the four labels, name the landmark where a page has more than one, and give
+     * `hrefTemplate` where each page has an address. Say which page of the list is shown somewhere in
+     * text.
      */
     interface IdgPagination {
         /**
@@ -4978,6 +6275,16 @@ declare namespace LocalJSX {
      * sets the new password with the emailed code, which the page reads from the link and passes in
      * `code`, and signs in. The passwords are read from their inputs when the form is sent and the
      * inputs are emptied after every attempt.
+     * @a11yRole A native `form` (in `request` mode asking for an email address; in `complete` mode
+     * taking the code, a new password and its confirmation), with an idg-alert (`role="alert"`) for a
+     * failed attempt and a success message in place of the form once sent.
+     * @a11yKeyboard Native controls in document order: Tab moves and Enter submits. After a failed send
+     * focus moves to the first invalid field; after a successful one it moves to the confirmation.
+     * @a11yName Each field has a visible label from idg-field, is marked required, and has its error
+     * tied to it. The one-time code and new password fields set `autocomplete` so a password manager
+     * can help.
+     * @a11yAuthor Give it a `client` and translate `labels`. In `complete` mode pass the `code` from
+     * the link, and give the `request` and `sign-in` slots links so no one is stranded.
      */
     interface IdgPasswordReset {
         /**
@@ -5015,6 +6322,15 @@ declare namespace LocalJSX {
      * on Escape and on a click outside it (light dismiss), and gives focus back to the trigger. The
      * trigger is told it is expanded and what it controls. It is a disclosure, not a dialog: focus is
      * not contained, and Tab moves on from the content.
+     * @a11yRole A disclosure, not a dialog: the Popover API surface in the top layer. The trigger is
+     * told it is expanded and what it controls. Focus is not contained.
+     * @a11yKeyboard Enter or Space on the trigger opens it and focus moves into it (to `autofocus`,
+     * else the surface). Escape or a click outside closes it and returns focus to the trigger; Tab
+     * moves on from the content.
+     * @a11yName The surface has no role or name of its own; the content names itself. The trigger's own
+     * name is unchanged.
+     * @a11yAuthor Put a heading or label in the content, and keep it short. Use idg-dialog for anything
+     * that needs the page behind it to wait.
      */
     interface IdgPopover {
         /**
@@ -5050,6 +6366,16 @@ declare namespace LocalJSX {
      * (display name, about, language, time zone and email preference), a password change, and the
      * sessions of the account with a button to sign each other one out and one to sign out everywhere.
      * Avatars are not uploaded here; the page can show the one it has with `avatar-src`.
+     * @a11yRole Three `section` landmarks, each named by its heading (level 2 or deeper, from
+     * `heading-level`): details, password and sessions. The details and password parts are native
+     * forms named by their headings; a signed-out visitor sees a note instead.
+     * @a11yKeyboard Native controls in document order: Tab moves and Enter submits a form. Each session
+     * has a button to sign it out, and there is one to sign out everywhere.
+     * @a11yName Each field has a visible label and its error tied to it; the current device is marked
+     * with a badge in text. A saved form, a failed attempt and a signed-out session are announced
+     * through an alert or a polite status.
+     * @a11yAuthor Give it a `client`, set `heading-level` to follow the page, and translate `labels`.
+     * Guard the page itself: the element is not access control.
      */
     interface IdgProfile {
         /**
@@ -5093,6 +6419,13 @@ declare namespace LocalJSX {
     /**
      * How far along some work is. The bar is a native `<progress>`, so its value, maximum and name are
      * the browser's own. Without a value it is indeterminate.
+     * @a11yRole A native `progress` element, so its role, value and maximum are the browser's own;
+     * without a `value` it is indeterminate.
+     * @a11yKeyboard None: it is not interactive.
+     * @a11yName Named by `label`, which is also drawn above it. The percentage shown by `show-value` is
+     * hidden from assistive technology, as the element already reports its value.
+     * @a11yAuthor Always give a `label` that says what is progressing. Where a task finishes, say so in
+     * text too.
      */
     interface IdgProgress {
         /**
@@ -5132,6 +6465,13 @@ declare namespace LocalJSX {
      * bidirectional characters replaced and long names cut. A `value` that is not one of the
      * properties selects nothing (the disabled prompt shows) and is left as it is, so it is chosen when the
      * property appears in the list later, and is never replaced by the first property.
+     * @a11yRole An idg-field around an idg-select, so a native `select` named by its label; while
+     * loading it is `aria-busy` and shows one option saying so.
+     * @a11yKeyboard As a native select: Tab focuses it, the arrow keys, Home, End and typing choose an
+     * option, and Enter or Space opens the list.
+     * @a11yName Named by `label`, else the translated default. A polite live region says the properties
+     * are loading. Property names are shown as text with control characters replaced.
+     * @a11yAuthor Set `label` and `name`, pass `properties` as a property, and translate `labels`.
      */
     interface IdgPropertyPicker {
         /**
@@ -5174,6 +6514,12 @@ declare namespace LocalJSX {
      * Use inside idg-radio-group, which owns the value, the keyboard and the form. The props marked
      * as set by the group are how it passes state down, because radios in separate shadow roots are
      * not a native radio group.
+     * @a11yRole A native `input type="radio"` in a `label`, with `aria-posinset` and `aria-setsize`
+     * given by its group.
+     * @a11yKeyboard Handled by the group: one radio is the tab stop and the arrow keys choose. Space
+     * selects the focused one.
+     * @a11yName Named by its slot text, which is the visible label.
+     * @a11yAuthor Use it only inside an idg-radio-group, and give it a visible label as slot text.
      */
     interface IdgRadio {
         /**
@@ -5222,6 +6568,14 @@ declare namespace LocalJSX {
      * Follows the WAI-ARIA radio group pattern: one tab stop (the checked radio, or the first),
      * arrow keys move focus and choose, wrapping around and skipping disabled radios. The group, not
      * its radios, is the form control.
+     * @a11yRole `role="radiogroup"` over its radios, with `aria-required`, `aria-invalid` and a
+     * description from the field. It is the form control, not its radios.
+     * @a11yKeyboard The checked radio (or the first) is the single tab stop. The arrow keys move focus
+     * and choose, wrapping and skipping disabled radios; Left and Right swap in right-to-left text.
+     * @a11yName Named by `accessible-label` (idg-field sets it) and described by
+     * `accessible-description`. Each radio is named by its text.
+     * @a11yAuthor Put it in an idg-field with a label that asks the question, or set
+     * `accessible-label`. Mark `required` and `invalid` with a visible message.
      */
     interface IdgRadioGroup {
         /**
@@ -5270,6 +6624,17 @@ declare namespace LocalJSX {
      * a new address and one already registered get the same answer, so the form never tells whether
      * an account exists. The password is read from its input when the form is sent and the input is
      * emptied after every attempt.
+     * @a11yRole A native `form` with username, email and password fields and an idg-alert
+     * (`role="alert"`) for a failed attempt; once sent, a confirmation message takes the form's
+     * place.
+     * @a11yKeyboard Native controls in document order: Tab moves and Enter submits. When a field is
+     * left empty, focus moves to the first one in error; after a successful send it moves to the
+     * confirmation.
+     * @a11yName Each field has a visible label from idg-field, is marked required and has its error
+     * tied to it. `autocomplete` is set (username, email, new-password). The password's byte count
+     * and any wait before a retry are text.
+     * @a11yAuthor Give it a `client` and translate `labels`. Provide a link to sign in in the `sign-in`
+     * slot.
      */
     interface IdgRegister {
         /**
@@ -5293,6 +6658,15 @@ declare namespace LocalJSX {
      * Options are written as children, exactly as for a native select, and copied into the native
      * select inside the component: the same markup works with or without a framework, and no option
      * data has to be serialised into an attribute.
+     * @a11yRole A native `select` in a box: the options are copied into it as written, so it keeps the
+     * native role and picker. The invalid state is `aria-invalid` with a warning icon.
+     * @a11yKeyboard As a native select: Tab focuses it; the arrow keys, Home, End and typing choose an
+     * option, and the list opens as the browser's own does.
+     * @a11yName Named by `accessible-label` (idg-field sets it) and described by
+     * `accessible-description`. Options are named by their text.
+     * @a11yAuthor Give it a label, usually by putting it in an idg-field. Write options as ordinary
+     * `option` and `optgroup` elements, with a first option that says what to do if none is chosen
+     * yet.
      */
     interface IdgSelect {
         /**
@@ -5352,6 +6726,16 @@ declare namespace LocalJSX {
      * the content. A notice, when the guard shows one, is one block before the content.
      * This is a convenience for the interface, not access control: the content is still in the page
      * for anyone who reads its markup, and only the API decides what a request may read or change.
+     * @a11yRole No role of its own: it shows its default slot while signed in, the `fallback` slot
+     * while signed out, and the `pending` slot while it does not know yet. It is a convenience for
+     * the interface, not access control.
+     * @a11yKeyboard When a change takes away what had focus, focus moves to a hidden anchor placed
+     * before the content, whose text says what changed, and Tab goes on into the content. A notice
+     * that appears there takes focus; its "Try again" button is a native button.
+     * @a11yName The anchor's text ("signed in" or "signed out") and the notice are the only things it
+     * says itself, from `labels`. The notice for an unreachable server is an idg-alert.
+     * @a11yAuthor Give it a `client`, put a sign-in form or link in the `fallback` slot, a skeleton in
+     * `pending`, and translate `labels`. Enforce access on the server.
      */
     interface IdgSessionGuard {
         /**
@@ -5375,6 +6759,12 @@ declare namespace LocalJSX {
      * reader and the Tab key meet first is also what is shown first, in either text direction. When
      * the regions stack, the side region is above the content when it is at the start and below it
      * when it is at the end.
+     * @a11yRole None: a layout element with no role. The side region is drawn first when at the start,
+     * so the order of reading and Tab matches what is shown.
+     * @a11yKeyboard None: it is not interactive.
+     * @a11yName It has no name; its two regions keep their own.
+     * @a11yAuthor Put the side and content in the order they should be read, and give the side region a
+     * landmark of your own (`nav` or `aside`) with a name.
      */
     interface IdgSidebar {
         /**
@@ -5395,6 +6785,16 @@ declare namespace LocalJSX {
      * A sign-in form for the identity client it is given in `client`. It holds no token and keeps no
      * password: the password is read from its input when the form is sent and the input is emptied
      * after a sign-in, a refused one, or when the element leaves the page.
+     * @a11yRole A native `form` with an identifier and a password field, an idg-alert (`role="alert"`)
+     * for a failed attempt and, where there are providers, a `role="group"` of provider buttons named
+     * by its heading.
+     * @a11yKeyboard Native controls in document order: Tab moves and Enter submits; the provider
+     * buttons are buttons. When a field is left empty, focus moves to the first one in error.
+     * @a11yName Each field has a visible label from idg-field, is marked required and has its error
+     * tied to it. `autocomplete` is set (username, current-password) so a password manager can fill
+     * it. Any wait before a retry is written as text.
+     * @a11yAuthor Give it a `client`, translate `labels`, and put links to reset a password and to
+     * register in the `reset` and `register` slots.
      */
     interface IdgSignIn {
         /**
@@ -5432,6 +6832,13 @@ declare namespace LocalJSX {
      * `aria-busy="true"` and give it a text status such as "Loading profile", then clear `aria-busy`
      * and replace the skeletons when the content arrives.
      * Size it with the page's own CSS on the element, for example `idg-skeleton { inline-size: 12rem }`.
+     * @a11yRole A placeholder drawn hidden from assistive technology (`aria-hidden="true"`): it
+     * announces nothing.
+     * @a11yKeyboard None: it is not focusable.
+     * @a11yName It has no name.
+     * @a11yAuthor Mark the region being loaded `aria-busy="true"` and add a text status such as
+     * "Loading profile" outside the skeleton. Replace the skeleton when the content arrives and clear
+     * `aria-busy`.
      */
     interface IdgSkeleton {
         /**
@@ -5454,6 +6861,13 @@ declare namespace LocalJSX {
      * writing direction.
      * Anything in `values` that is not a finite number is left out, never drawn as zero. A series
      * longer than 120 points is thinned for drawing, keeping its first, last, lowest and highest.
+     * @a11yRole An `svg` with `role="img"`.
+     * @a11yKeyboard None: it is not focusable.
+     * @a11yName Named by `label` followed by a sentence with the first, last, lowest and highest value
+     * and which way the series went, in the page's language. Values that are not finite numbers are
+     * left out.
+     * @a11yAuthor Always give a `label` that says what the series is, and write the figure it sits
+     * beside as text. Translate `labels`.
      */
     interface IdgSparkline {
         /**
@@ -5477,6 +6891,10 @@ declare namespace LocalJSX {
     /**
      * Vertical flow: children one under another with an even gap. It only arranges, so it adds no role
      * and the source order stays the reading order.
+     * @a11yRole None: a layout element with no role; the source order is the reading order.
+     * @a11yKeyboard None: it is not interactive.
+     * @a11yName It has no name; its children keep their own.
+     * @a11yAuthor Put the children in the order they should be read.
      */
     interface IdgStack {
         /**
@@ -5491,6 +6909,14 @@ declare namespace LocalJSX {
     }
     /**
      * A figure with its label and, optionally, how it changed.
+     * @a11yRole No role: the label, the figure and the change are text in a plain block.
+     * @a11yKeyboard None: it is not interactive.
+     * @a11yName The label and the figure are read as written. A change is read out as "Increased by",
+     * "Decreased by" or "No change" with its amount and period; the arrow icon and the drawn copy of
+     * the change are hidden, so it is not read twice.
+     * @a11yAuthor Give `label` and `value`. Set `direction` for a change, since the sign alone is not
+     * enough, and translate `up-label`, `down-label` and `flat-label`. Colour does not carry the
+     * meaning: the arrow and the words do.
      */
     interface IdgStat {
         /**
@@ -5537,6 +6963,14 @@ declare namespace LocalJSX {
     /**
      * An on and off switch with its label, form associated: it takes part in `FormData`,
      * `form.reset()` and validation like a native checkbox, and is read as a switch.
+     * @a11yRole A native checkbox input given `role="switch"`, in a `label`, so it is read as on or
+     * off. It is form associated and takes part in validation.
+     * @a11yKeyboard Tab focuses it and Space toggles it, as a native checkbox does.
+     * @a11yName Named by the default slot's text, or by `accessible-label` when given (idg-field sets
+     * it); `accessible-description` and an invalid state (`aria-invalid` with a warning icon) are
+     * exposed.
+     * @a11yAuthor Give it a label that names the setting, not the state: the switch itself says on or
+     * off. Write the label so it still makes sense turned on.
      */
     interface IdgSwitch {
         /**
@@ -5584,6 +7018,11 @@ declare namespace LocalJSX {
      * Every item is as wide as the others in either arrangement. There is no breakpoint and no script,
      * so it follows the width of its container rather than the viewport. It only arranges, so it adds
      * no role and the source order stays the reading order.
+     * @a11yRole None: a layout element with no role; the source order is the reading order.
+     * @a11yKeyboard None: it is not interactive.
+     * @a11yName It has no name; its items keep their own.
+     * @a11yAuthor Put the items in the order they should be read: they sit in one row or one column and
+     * the order does not change.
      */
     interface IdgSwitcher {
         /**
@@ -5604,6 +7043,13 @@ declare namespace LocalJSX {
      * One tab of an idg-tabs, which owns the keyboard, the selection and the link to its panel. The
      * host carries the tab role and state itself, so the relations to the panel, which sits beside it
      * in the page, can be made between the two hosts.
+     * @a11yRole `role="tab"` on the host with `aria-selected`, `aria-disabled` when disabled and
+     * `aria-controls` pointing at its panel.
+     * @a11yKeyboard Owned by the idg-tabs: the selected tab is the one tab stop (`tabindex` 0, others
+     * -1).
+     * @a11yName Named by its slot text. Its panel is labelled by it.
+     * @a11yAuthor Write a short, distinct label for every tab. Use it only inside an idg-tabs, with a
+     * panel of the same `value`.
      */
     interface IdgTab {
         /**
@@ -5636,6 +7082,12 @@ declare namespace LocalJSX {
      * The content of one tab of an idg-tabs. The host carries the tabpanel role and is named by its
      * tab. It takes a tab stop of its own only when it holds nothing the keyboard can reach, so a
      * reader can still move into it.
+     * @a11yRole `role="tabpanel"` on the host, shown only while its tab is selected and labelled by
+     * that tab.
+     * @a11yKeyboard It takes a tab stop of its own only when it holds nothing the keyboard can reach,
+     * so a reader can still move into it.
+     * @a11yName Named by its tab (`aria-labelledby`).
+     * @a11yAuthor Give each panel the same `value` as its tab. Use it only inside an idg-tabs.
      */
     interface IdgTabPanel {
         /**
@@ -5661,6 +7113,17 @@ declare namespace LocalJSX {
      * constructable stylesheets shows the table unstyled.
      * A header cell with `data-sortable` becomes a sort button. Its value is the column's key, or
      * empty to use the column's position. A cell sorts by its `data-sort-value`, or else its text.
+     * @a11yRole Wraps a native `table` you slot in, which keeps its own semantics (caption, header
+     * cells, scope). The scroll area is a `role="region"` only while the table is wider or taller
+     * than it.
+     * @a11yKeyboard While the table scrolls, the region is a tab stop (`tabindex` 0) that the arrow
+     * keys scroll. A header marked `data-sortable` gets a native sort button: Tab reaches it, Enter
+     * or Space sorts. While `busy` the sort buttons are `aria-disabled`.
+     * @a11yName The table is named by its `caption`, or by `label` when the region needs another name.
+     * A sorted header has `aria-sort`, and each sort is announced through a polite `role="status"`
+     * (`sort-status`, `sort-ascending-label`, `sort-descending-label`).
+     * @a11yAuthor Always give the table a `<caption>` and use `<th scope>`. Translate the three sort
+     * texts. Do not use a table for layout.
      */
     interface IdgTable {
         /**
@@ -5731,6 +7194,15 @@ declare namespace LocalJSX {
      * of room, answers Left and Right as well as Up and Down), Home and End move between the enabled
      * tabs, and a panel is shown for the selected tab. Tabs and panels are paired by `value`; one
      * without a `value` takes its position among its own kind as its value.
+     * @a11yRole Follows the WAI-ARIA tabs pattern: `role="tablist"` with `aria-orientation`, idg-tab
+     * (`tab`) and idg-tab-panel (`tabpanel`) paired by `value`.
+     * @a11yKeyboard The selected tab is the one tab stop. The arrows along the list move to the next or
+     * previous enabled tab, wrapping (Left and Right swap in right-to-left text); Home and End go to
+     * the first and last. With `activation="automatic"` the tab is selected as it is reached; with
+     * `manual`, Enter or Space selects it. A vertical list also answers Left and Right.
+     * @a11yName The list is named by `label`. Each tab is named by its text and each panel by its tab.
+     * @a11yAuthor Set `label`, and pair every tab with a panel of the same `value`. Keep panels'
+     * content independent of the order the tabs were visited in.
      */
     interface IdgTabs {
         /**
@@ -5760,6 +7232,14 @@ declare namespace LocalJSX {
     /**
      * A multi-line text input, form associated: it takes part in `FormData`, `form.reset()` and
      * validation like a native textarea, and can grow with its text and count its characters.
+     * @a11yRole A native `textarea`; the invalid state is `aria-invalid` with a warning icon.
+     * @a11yKeyboard As a native textarea: Tab focuses it, Enter makes a new line. It can grow with its
+     * text.
+     * @a11yName Named by `accessible-label` (idg-field sets it) and described by
+     * `accessible-description`. With `counter`, the drawn count is hidden from assistive technology
+     * and a polite `role="status"` announces the length against `maxlength` instead.
+     * @a11yAuthor Give it a label, usually by putting it in an idg-field. Say the limit in the hint
+     * when you set `maxlength`.
      */
     interface IdgTextarea {
         /**
@@ -5838,6 +7318,15 @@ declare namespace LocalJSX {
      * It goes away after its duration, or by its close button, Escape from inside it, a sideways swipe,
      * its action, or `dismiss()`. A toast that offers an action stays until it is dismissed unless it
      * is given a duration, so nobody loses the chance to act on it.
+     * @a11yRole A `role="group"` named by its `heading`; the icon is hidden from assistive technology.
+     * Put it in an idg-toast-region, which announces it.
+     * @a11yKeyboard Escape from inside it dismisses it. Its action button (`action-label`) and its
+     * close button are native buttons. A toast with an action stays until dismissed unless given a
+     * `duration`.
+     * @a11yName Named by `heading`. The close button is named by `close-label` ("Dismiss"), the action
+     * by `action-label`.
+     * @a11yAuthor Keep it short and give it a `heading`. Do not use it for anything the visitor must
+     * act on soon, or must not miss: a toast can disappear. Translate `close-label`.
      */
     interface IdgToast {
         /**
@@ -5894,6 +7383,16 @@ declare namespace LocalJSX {
      * prefers reduced motion, every toast stands still, so nothing disappears while it is being read
      * and nothing slides under the pointer.
      * Embedded, it stands in its host instead, which the page lays out and positions.
+     * @a11yRole A `section` landmark named by `label` ("Notifications"), in the top layer as a manual
+     * popover, with a polite and an assertive live region that announce each toast as it comes into
+     * view (danger at once).
+     * @a11yKeyboard F8 (`hotkey`) moves focus into the region from anywhere; Tab reaches the toasts'
+     * buttons; Escape from the region returns focus to where it was. Focus never moves on its own.
+     * Toasts stand still while the pointer or focus is inside, the window is in the background or
+     * reduced motion is set.
+     * @a11yName The landmark is named by `label` and advertises the key with `aria-keyshortcuts`.
+     * @a11yAuthor Add one region to the page and send toasts to it. Translate `label`, tell people
+     * about the hotkey, and keep every message available somewhere else too.
      */
     interface IdgToastRegion {
         /**
@@ -5932,6 +7431,14 @@ declare namespace LocalJSX {
      * technology so it is not read twice. On a trigger whose name the text repeats, such as a button
      * drawn as its icon alone, set `repeats-name`: the trigger is then given no description, which
      * would only say its name again.
+     * @a11yRole A hint drawn hidden from assistive technology; its text is given to the trigger as its
+     * accessible description instead, so it is read on focus whether or not it is showing.
+     * @a11yKeyboard It shows on keyboard focus at once and on hover after a delay, stays while the
+     * pointer is over it, and hides on Escape, blur, leaving and scroll. Touch is ignored.
+     * @a11yName The trigger keeps its own name; the text becomes its description. With `repeats-name`
+     * no description is given, for a trigger whose name says the same.
+     * @a11yAuthor Use it for short supplementary text only: nothing interactive and nothing essential.
+     * Name the trigger yourself.
      */
     interface IdgTooltip {
         /**
@@ -5964,6 +7471,16 @@ declare namespace LocalJSX {
      * user how the sign-out went: a server that could not be reached is said plainly, since the
      * session may live on there, and a sign-out another tab's newer sign-in superseded is no error.
      * It goes away when the client hears that another tab signed out.
+     * @a11yRole A menu button (an idg-menu) whose trigger is an avatar button; the menu holds a group
+     * "Signed in as ...", the page's own items and "Sign out". Signed out, it shows the `signed-out`
+     * slot.
+     * @a11yKeyboard As idg-menu: Enter or Space (or an arrow key) opens it, the arrows, Home, End and
+     * typing move, Enter or Space chooses, Escape closes and returns to the trigger. A notice that
+     * appears after a sign-out takes focus.
+     * @a11yName The trigger is named "Account menu for {name}" (the avatar is decorative); the group by
+     * the user's name. A sign-out that could not reach the server is said in an idg-alert.
+     * @a11yAuthor Give it a `client`, translate `labels`, and put a link to sign in in the `signed-out`
+     * slot. Put the page's own entries in the `items` slot.
      */
     interface IdgUserMenu {
         /**
@@ -5992,6 +7509,16 @@ declare namespace LocalJSX {
      * always acts on the document's root element, through `@identgineer/variations`, so the page's own
      * attributes stay the single truth: a change made anywhere else (markup, a script, another
      * switcher) is shown here, and nothing here is announced for a change the visitor did not make.
+     * @a11yRole A `role="group"` named by `heading` (or "Appearance"), holding five idg-field controls:
+     * the theme and the colour scheme as radio groups and the other three as selects, with Shuffle,
+     * Reset and copy buttons and a polite `role="status"`.
+     * @a11yKeyboard Native controls in document order: Tab moves; each radio group is one tab stop and
+     * the arrow keys move within it; selects open as native ones do; the buttons take Enter or Space.
+     * @a11yName Each control has a visible label from idg-field and a hint. The result of Shuffle,
+     * Reset and copy is announced through the status; a change made elsewhere is shown here without
+     * being announced.
+     * @a11yAuthor Set `heading` where the page has a place for one, and keep the switcher where a
+     * visitor can find it. A visitor's choice should survive a reload.
      */
     interface IdgVariationSwitcher {
         /**
@@ -6532,32 +8059,80 @@ declare module "@stencil/core" {
             /**
              * A stack of idg-accordion-item, each a heading whose button shows or hides its panel. By default
              * one item is open at a time. Up and Down, Home and End move between the headers.
+             * @a11yRole No role of its own: it wraps its items, each a heading (level 3 unless `heading-level`
+             * is set) that holds a button with `aria-expanded` and `aria-controls`.
+             * @a11yKeyboard Tab reaches every header button, and Enter or Space opens or closes its panel. Up
+             * and Down move between headers, wrapping, and Home and End go to the first and last; disabled
+             * items are skipped. Keys pressed inside a panel are left to it.
+             * @a11yName Each button is named by the item's `heading` or its heading slot. An open panel is a
+             * `region` named by its button, but only where the accordion has six items or fewer.
+             * @a11yAuthor Give every item a heading, and set `heading-level` to follow the page's own headings.
+             * Keep panel content meaningful when read alone.
              */
             "idg-accordion": LocalJSX.IntrinsicElements["idg-accordion"] & JSXBase.HTMLAttributes<HTMLIdgAccordionElement>;
             /**
              * One item of an idg-accordion: a heading holding the button that shows or hides the panel
              * beneath it. The button and the panel share a shadow root, so the button's `aria-controls` and
              * the panel's name are plain id references.
+             * @a11yRole A heading element (level set by the accordion) holding a native button with
+             * `aria-expanded` and `aria-controls`; its panel is a `region` while open when the accordion
+             * allows it.
+             * @a11yKeyboard Enter or Space on the button opens or closes the panel. The arrow keys, Home and
+             * End are handled by the parent idg-accordion. A disabled item's button cannot be used.
+             * @a11yName The button's name is `heading`, or the heading slot when given; the chevron is hidden
+             * from assistive technology. An open region is named by that button.
+             * @a11yAuthor Provide `heading` or the heading slot. Use it inside an idg-accordion, which sets the
+             * heading level.
              */
             "idg-accordion-item": LocalJSX.IntrinsicElements["idg-accordion-item"] & JSXBase.HTMLAttributes<HTMLIdgAccordionItemElement>;
             /**
              * A message that stays on the page until it is read or dismissed. For a message that appears in
              * response to what the user did, render the alert at that moment: a live region announces what is
              * inserted, not what was already there.
+             * @a11yRole `role="status"` for info and success, `role="alert"` for warning and danger, so the
+             * second kind is announced at once. With `quiet` it has no role.
+             * @a11yKeyboard None of its own. The dismiss button, when `dismissible`, is a native button: Tab to
+             * it, Enter or Space activates.
+             * @a11yName Named by its content, which is read as it is inserted. The icon is hidden from
+             * assistive technology and each variant has its own icon, so colour is not the only cue. The
+             * dismiss button is named by `dismiss-label` ("Dismiss").
+             * @a11yAuthor Render the alert at the moment its message applies, since a live region announces
+             * what is inserted and not what was already there. Translate `dismiss-label`. Use `quiet` for
+             * text that changes while shown and announce it another way.
              */
             "idg-alert": LocalJSX.IntrinsicElements["idg-alert"] & JSXBase.HTMLAttributes<HTMLIdgAlertElement>;
             /**
              * A person or account, as a picture or, when there is none or it fails to load, their initials on a
              * colour chosen from their name.
+             * @a11yRole A native `img` when a picture loads, otherwise a `span` with `role="img"` showing the
+             * initials or a user icon. The status dot is a second `role="img"`.
+             * @a11yKeyboard None: it is not focusable.
+             * @a11yName Named by `alt`, else `name`. An empty `alt` marks it as decoration and hides it. The
+             * initials are hidden from assistive technology so only the name is read. The status has its own
+             * name, `status-label`, in English by default.
+             * @a11yAuthor Give `name` or `alt`, or set `alt=""` when the name is written out beside it.
+             * Translate `status-label`.
              */
             "idg-avatar": LocalJSX.IntrinsicElements["idg-avatar"] & JSXBase.HTMLAttributes<HTMLIdgAvatarElement>;
             /**
              * Overlaps a row of idg-avatar. It sets their size, and with `max` hides the ones past the limit
              * and shows how many there are.
+             * @a11yRole With `label` it is a `role="group"` of the avatars; without one it has no role. The
+             * overflow count is a `role="img"`.
+             * @a11yKeyboard None: it is not focusable.
+             * @a11yName The group is named by `label`. The count of hidden avatars is read as its number
+             * followed by `more-label` ("more").
+             * @a11yAuthor Set `label` to say whom the group shows, and give each idg-avatar its own name.
+             * Translate `more-label`.
              */
             "idg-avatar-group": LocalJSX.IntrinsicElements["idg-avatar-group"] & JSXBase.HTMLAttributes<HTMLIdgAvatarGroupElement>;
             /**
              * A short status or count label. Its meaning is in its text; the variant only adds emphasis.
+             * @a11yRole A `span` with no role; its meaning is its text.
+             * @a11yKeyboard None: it is not focusable.
+             * @a11yName Its text is its name. The dot is hidden from assistive technology.
+             * @a11yAuthor Write the status or count in words; the variant only adds emphasis and is not
+             * announced.
              */
             "idg-badge": LocalJSX.IntrinsicElements["idg-badge"] & JSXBase.HTMLAttributes<HTMLIdgBadgeElement>;
             /**
@@ -6574,6 +8149,17 @@ declare module "@stencil/core" {
              * The preview is `idg-brand-guidelines` with the kit and the theme `generateBrandTheme` makes of
              * it, worked out once typing pauses, never on every keystroke. It is drawn in its own region and
              * styles nothing outside it.
+             * @a11yRole A native `form` (`novalidate`) named by `label`, with `fieldset` and `legend` groups
+             * for colours, style and images, an `idg-alert` for a failed save (`role="alert"`) and one for a
+             * saved kit, and a preview in a headed `section`.
+             * @a11yKeyboard All of it is native controls in document order: Tab and Shift+Tab move, Enter in a
+             * text field submits, and each colour field holds a native colour picker the same way. Nothing
+             * traps focus.
+             * @a11yName Each field has a visible label from `idg-field` and its error is tied to it; a colour
+             * picker is named "Pick the ... colour" from `labels`; each image upload is a `role="group"`
+             * named by its label. A hidden `role="status"` announces what a save did.
+             * @a11yAuthor Set `label` if the page has more than one form, and `heading-level` to follow the
+             * page's headings. Translate `labels`. Give it a `store` and `kit` as properties.
              */
             "idg-brand-editor": LocalJSX.IntrinsicElements["idg-brand-editor"] & JSXBase.HTMLAttributes<HTMLIdgBrandEditorElement>;
             /**
@@ -6586,6 +8172,15 @@ declare module "@stencil/core" {
              * letters, digits and hyphens from the brand's name, and revokes the object url afterwards. Neither
              * needs more of a Content-Security-Policy than a page with none of this already has. Whatever the
              * texts hold is drawn as text, never as markup.
+             * @a11yRole A `role="group"` named by `label`; each artefact is a `section` with a heading (level 2
+             * unless `heading-level`) and its text in a `role="region"` that holds `pre` and `code`.
+             * @a11yKeyboard Tab reaches each text region, which scrolls with the arrow keys, Page Up and Page
+             * Down, then the Copy and Download buttons, which Enter and Space activate.
+             * @a11yName A region is named by its heading. The buttons say "Copy" or "Download" and the
+             * artefact, from `labels`. The result of a copy or download is announced through a polite
+             * `role="status"`; a refused copy says so and selects the text instead.
+             * @a11yAuthor Set `label`, `heading-level` and `labels` to suit the page. Pass the `theme`, or
+             * `css` and `tokens`, as properties.
              */
             "idg-brand-export": LocalJSX.IntrinsicElements["idg-brand-export"] & JSXBase.HTMLAttributes<HTMLIdgBrandExportElement>;
             /**
@@ -6598,6 +8193,15 @@ declare module "@stencil/core" {
              * reaches the page as a custom property set through the style API, never as a style string or
              * markup. A part that is missing or malformed is left out. No font is ever loaded: the specimen
              * uses what the page has, and names the families as text.
+             * @a11yRole An `article` named by `label`, with a header and headed sections (a level from
+             * `heading-level`) and lists for colours, corner radii and notes. Each logo exhibit is a
+             * `role="group"` named by its caption.
+             * @a11yKeyboard None: it is not interactive and nothing in it takes focus.
+             * @a11yName The article is named by `label`, each section by its heading. Colours are always
+             * written as text beside their chips, which are hidden from assistive technology. A logo has its
+             * brand's name as its text alternative.
+             * @a11yAuthor Set `label` and `heading-level` to fit the page, translate `labels`, and pass `kit`
+             * and `theme` as properties.
              */
             "idg-brand-guidelines": LocalJSX.IntrinsicElements["idg-brand-guidelines"] & JSXBase.HTMLAttributes<HTMLIdgBrandGuidelinesElement>;
             /**
@@ -6610,6 +8214,13 @@ declare module "@stencil/core" {
              * The page's Content-Security-Policy must allow `img-src data:` for the logo to load (the strict
              * policy the components are tested under, `default-src 'self'`, does not). Where the browser
              * refuses the image, or it cannot be decoded, the name is shown instead.
+             * @a11yRole A native `img` when a logo is drawn; otherwise the name as text (the wordmark) or, for
+             * the `mark` variant, a monogram with `role="img"`.
+             * @a11yKeyboard None: it is not focusable.
+             * @a11yName The image's text alternative is the brand's `name`, as is the monogram's label. With
+             * `decorative` it is empty and hidden from assistive technology.
+             * @a11yAuthor Give `name`. Set `decorative` where the name is already written beside the logo. The
+             * page's policy must allow `img-src data:` for the logo to load.
              */
             "idg-brand-logo": LocalJSX.IntrinsicElements["idg-brand-logo"] & JSXBase.HTMLAttributes<HTMLIdgBrandLogoElement>;
             /**
@@ -6620,21 +8231,54 @@ declare module "@stencil/core" {
              * It takes the data `generateBrandTheme` returns and works out nothing of its own but the contrast
              * ratios. A colour that is not in the package's format (`#rrggbb`, lower case) is left out, and
              * only validated values reach the page, as a custom property set through the style API.
+             * @a11yRole A `role="group"` named by `label`, holding a `role="group"` for each of the light and
+             * dark schemes, named by its heading, and a list of the colour roles.
+             * @a11yKeyboard None: it is not interactive.
+             * @a11yName The group is named by `label`. Each colour is written as its role, its value and, for a
+             * foreground colour, its contrast ratio and whether it meets its level, so colour is not the only
+             * carrier; the chips are hidden from assistive technology.
+             * @a11yAuthor Set `label` and translate `labels`. Pass `theme` as a property.
              */
             "idg-brand-swatches": LocalJSX.IntrinsicElements["idg-brand-swatches"] & JSXBase.HTMLAttributes<HTMLIdgBrandSwatchesElement>;
             /**
              * The trail of pages that led to this one, as a navigation landmark holding an ordered list of
              * idg-breadcrumb-item. The last item is the current page unless another item says it is.
+             * @a11yRole A `nav` landmark holding an ordered list (`role="list"` restated) of
+             * idg-breadcrumb-item.
+             * @a11yKeyboard Tab moves through the linked steps in order, and Enter follows one. There are no
+             * arrow-key shortcuts.
+             * @a11yName The landmark is named by `label` ("Breadcrumb"). The last step, or the one marked
+             * `current`, has `aria-current="page"`. The separators are hidden from assistive technology.
+             * @a11yAuthor Translate `label`. List the steps from the top of the site down, and give every step
+             * but the current one an `href`.
              */
             "idg-breadcrumb": LocalJSX.IntrinsicElements["idg-breadcrumb"] & JSXBase.HTMLAttributes<HTMLIdgBreadcrumbElement>;
             /**
              * One step of an idg-breadcrumb. It is a list item whose link, or plain text for a step without
              * one, and separator are drawn in its own shadow root.
+             * @a11yRole A `listitem` holding a link, or a `span` when it has no safe `href`; the current step
+             * has `aria-current="page"`.
+             * @a11yKeyboard A linked step is in the tab order and Enter follows it; a step without an `href` is
+             * not focusable.
+             * @a11yName Its text is its name. The separator drawn after it is hidden from assistive technology.
+             * @a11yAuthor Use it inside an idg-breadcrumb, and write the page's name as its text. Only http,
+             * https, mailto, tel and relative addresses are kept as links.
              */
             "idg-breadcrumb-item": LocalJSX.IntrinsicElements["idg-breadcrumb-item"] & JSXBase.HTMLAttributes<HTMLIdgBreadcrumbItemElement>;
             /**
              * A button, or a link drawn as one when it has an `href`. It is form associated, so a submit or
              * reset button acts on its form with no script in the page.
+             * @a11yRole A native `button`, or a native `a` when it has an `href` (a link drawn as a button).
+             * `loading` adds `aria-busy`; an `unavailable` or loading button has `aria-disabled`.
+             * @a11yKeyboard Tab focuses it; Enter and Space activate a button, and Enter follows a link.
+             * `disabled` takes it out of the tab order; `unavailable` and `loading` keep it focusable and
+             * make a press do nothing. A submit or reset button acts on its form.
+             * @a11yName Named by its default slot. The spinner and a `shortcut` hint are hidden from assistive
+             * technology, and `shortcut` is also given as `aria-keyshortcuts`. `accessible-description` is
+             * read as its description, not part of its name.
+             * @a11yAuthor Give every button text, or an accessible name where the slot holds only an icon. Use
+             * `href` for navigation and a button for an action. The `accessible-` properties are for overlays
+             * and tooltips to set.
              */
             "idg-button": LocalJSX.IntrinsicElements["idg-button"] & JSXBase.HTMLAttributes<HTMLIdgButtonElement>;
             /**
@@ -6643,17 +8287,39 @@ declare module "@stencil/core" {
              * With `href` and a `heading`, the heading becomes the card's one link and covers the whole card, so
              * a click anywhere follows it while assistive technology still finds a single link. Anything in
              * the footer slot sits above the link and stays clickable.
+             * @a11yRole A plain surface: no role of its own. A `heading` is drawn as a heading element (level 3
+             * unless `heading-level`), and with an `href` the heading holds the card's one link.
+             * @a11yKeyboard A card with a link has a single tab stop, the heading's link, and Enter follows it;
+             * a click anywhere on the card follows it too. Controls in the footer slot keep their own tab
+             * stops.
+             * @a11yName The link is named by the `heading` text. Other content is read in source order.
+             * @a11yAuthor Set `heading` and a `heading-level` that follows the page's headings. Put actions in
+             * the footer slot rather than making the whole card a second link. Give images in the media slot
+             * an `alt`.
              */
             "idg-card": LocalJSX.IntrinsicElements["idg-card"] & JSXBase.HTMLAttributes<HTMLIdgCardElement>;
             /**
              * A checkbox with its label, form associated: it takes part in `FormData`, `form.reset()` and
              * validation like a native one, and can be indeterminate.
+             * @a11yRole A native `input type="checkbox"` in a `label`; `indeterminate` is the native mixed
+             * state. It takes part in a form and its validation like a native one.
+             * @a11yKeyboard Tab focuses it and Space toggles it, as a native checkbox does.
+             * @a11yName Named by the default slot's text, or by `accessible-label` when given (idg-field sets
+             * it). `accessible-description` and an invalid state (`aria-invalid`, with a warning icon, so
+             * colour is not the only cue) are exposed.
+             * @a11yAuthor Give it a label as its slot text or inside an idg-field. Use `required` and `invalid`
+             * with a visible message that says what is wrong.
              */
             "idg-checkbox": LocalJSX.IntrinsicElements["idg-checkbox"] & JSXBase.HTMLAttributes<HTMLIdgCheckboxElement>;
             /**
              * A group of items in a row that wraps onto further rows when it runs out of room, such as tags,
              * buttons or a toolbar. It only arranges, so it adds no role and the source order stays the
              * reading order.
+             * @a11yRole None: a layout element with no role; the source order is the reading order.
+             * @a11yKeyboard None: it is not interactive.
+             * @a11yName It has no name; its items keep their own.
+             * @a11yAuthor Put the items in the order they should be read: moving them with CSS does not change
+             * it.
              */
             "idg-cluster": LocalJSX.IntrinsicElements["idg-cluster"] & JSXBase.HTMLAttributes<HTMLIdgClusterElement>;
             /**
@@ -6672,6 +8338,18 @@ declare module "@stencil/core" {
              * element is scrolled clear of it. In a window too short for both, it joins the page's flow
              * instead and the page itself scrolls. `top` and `inline` are in the page's flow where the element
              * is: a bar at the top scrolls away with the page and never covers a header that sticks.
+             * @a11yRole A `role="region"` named "Analytics choice" (`regionName`); it is not a dialog and does
+             * not block the page. Its buttons are idg-button, Decline first, with the same look as Accept
+             * analytics.
+             * @a11yKeyboard Tab and Shift+Tab move through its buttons in order, and Enter or Space presses
+             * one. It takes no focus when it appears and has no key handling of its own: leaving it
+             * unanswered records no consent. After a choice, focus returns to what had it before, or to the
+             * main landmark.
+             * @a11yName The region is named by `labels.regionName`; each button by its text. A polite live
+             * region confirms the choice, and a note says when a browser privacy signal is respected
+             * (`announce-signal`).
+             * @a11yAuthor Give it the tracker's `consent` object, a privacy policy link in the policy slot, and
+             * translate `labels`. Do not place it where it covers content the visitor needs to read.
              */
             "idg-consent-banner": LocalJSX.IntrinsicElements["idg-consent-banner"] & JSXBase.HTMLAttributes<HTMLIdgConsentBannerElement>;
             /**
@@ -6684,12 +8362,28 @@ declare module "@stencil/core" {
              * It follows changes made elsewhere (another tab, the banner). If the stored state changes under
              * an unsaved edit, the edit is dropped and a note says so. With `modal` it is drawn inside an
              * `idg-dialog` that `open()` and `close()` control; the dialog holds and restores focus.
+             * @a11yRole A `section` named by its heading (level 2 or deeper, from `heading-level`); with
+             * `modal` it is drawn inside an `idg-dialog` that names it. The analytics choice is an idg-switch
+             * in a list of two rows.
+             * @a11yKeyboard Tab moves through the analytics switch and the buttons; Space toggles the switch
+             * and Enter or Space presses a button. In a modal, the dialog holds focus and Escape closes it.
+             * Erasing asks for a confirmation with its own two buttons.
+             * @a11yName The switch is named "Analytics" and described by its explanation, and by the privacy
+             * signal's note when one holds it off. Necessary storage is written as text, never as a control.
+             * A polite live region says what was saved or erased.
+             * @a11yAuthor Give it the tracker's `consent` object and translate `labels`. Open it with `open()`
+             * when `modal`. Keep its heading level in step with the page.
              */
             "idg-consent-preferences": LocalJSX.IntrinsicElements["idg-consent-preferences"] & JSXBase.HTMLAttributes<HTMLIdgConsentPreferencesElement>;
             /**
              * A block at least as tall as `min-height` that centres its content, with optional regions pinned
              * to its top and bottom, such as a hero, a splash or a sign-in screen. It only arranges, so it
              * adds no role and the source order stays the reading order.
+             * @a11yRole None: a layout element with no role; the source order is the reading order.
+             * @a11yKeyboard None: it is not interactive.
+             * @a11yName It has no name; its content keeps its own.
+             * @a11yAuthor Put the top, content and bottom regions in the order they should be read, since CSS
+             * does not change it. Give the hero's heading the right level.
              */
             "idg-cover": LocalJSX.IntrinsicElements["idg-cover"] & JSXBase.HTMLAttributes<HTMLIdgCoverElement>;
             /**
@@ -6699,10 +8393,27 @@ declare module "@stencil/core" {
              * opened it (or a sensible neighbour when that is gone), a scroll lock without layout shift,
              * backdrop dismissal, `<form method="dialog">` in slotted content, and events that say why it
              * closed.
+             * @a11yRole The native `dialog` opened as a modal: the page behind is inert and focus stays inside.
+             * With `alert` it is an `alertdialog` described by its body.
+             * @a11yKeyboard Focus moves in when it opens (to `autofocus`, else the first focusable element,
+             * else the dialog) and returns to what opened it when it closes. Tab stays inside. Escape and the
+             * close button dismiss it when `dismissible`; `idgCancel` can prevent that, though a second
+             * Escape closes it anyway.
+             * @a11yName Named by `heading`, or by the header slot when there is no heading. The close button is
+             * named by `close-label` ("Close").
+             * @a11yAuthor Always give a `heading` or a header slot. Translate `close-label`. Keep a way out:
+             * leave `dismissible` on, or provide a button in the footer. Use `alert` only for an urgent
+             * message that needs an answer.
              */
             "idg-dialog": LocalJSX.IntrinsicElements["idg-dialog"] & JSXBase.HTMLAttributes<HTMLIdgDialogElement>;
             /**
              * A rule between groups of content, drawn in the design language's own border.
+             * @a11yRole A native `hr` (a separator), vertical when `orientation` says so; with `decorative` it
+             * has `role="presentation"`.
+             * @a11yKeyboard None: it is not interactive.
+             * @a11yName It has no name.
+             * @a11yAuthor Use `decorative` for a line that only adds space, so it is not announced; keep it a
+             * separator where it divides regions of meaning.
              */
             "idg-divider": LocalJSX.IntrinsicElements["idg-divider"] & JSXBase.HTMLAttributes<HTMLIdgDividerElement>;
             /**
@@ -6718,6 +8429,16 @@ declare module "@stencil/core" {
              * one page the server answered with: the table draws it as it is and only reports `idgPageChange`
              * and `idgSort` for the page to fetch with. Either way it draws at most `pageSize` rows (to 100).
              * The state that matters is said politely: loading, an error, no events, and which events are shown.
+             * @a11yRole A `role="group"` named by `caption` holding an `idg-table` around a native table
+             * (caption, column and row headers), a polite `role="status"` line and, when there is more than
+             * one page, an idg-pagination.
+             * @a11yKeyboard Tab reaches the sortable headers, which are buttons (Enter or Space sorts), the
+             * scrolling region when the table is wider than the page, and the pagination controls.
+             * @a11yName The table is named by `caption`. A sorted header has `aria-sort` and the new order is
+             * announced. Event values are drawn as text, each in a `bdi`, and an empty cell says "none" to a
+             * screen reader. Loading is `aria-busy`.
+             * @a11yAuthor Set `caption`, and translate `labels`. Pass `events` as a property. Make the headers
+             * sortable only if the page can honour `idgSort`.
              */
             "idg-event-table": LocalJSX.IntrinsicElements["idg-event-table"] & JSXBase.HTMLAttributes<HTMLIdgEventTableElement>;
             /**
@@ -6725,22 +8446,49 @@ declare module "@stencil/core" {
              * field protocol in `utils/field-control`). The label, hint and error are drawn here, but an id
              * reference cannot cross a shadow boundary, so their text is handed to the control as properties
              * and the control applies it to its own native element.
+             * @a11yRole No role: it draws a native `label` and a hint, and an error in a `role="alert"` region
+             * that exists before the error does, so inserting a message announces it.
+             * @a11yKeyboard None of its own. A click on the label focuses the control.
+             * @a11yName The label names the control: it is handed to it as its accessible name. The hint and
+             * error are handed over as its description, and the control is marked invalid when there is an
+             * error. A required star is hidden from assistive technology.
+             * @a11yAuthor Give every control a `label`, and set `required` where it is. Write an error that
+             * says what is wrong and how to put it right. Wrap one control only.
              */
             "idg-field": LocalJSX.IntrinsicElements["idg-field"] & JSXBase.HTMLAttributes<HTMLIdgFieldElement>;
             /**
              * Items in as many equal columns as fit. Each column is at least `min` wide, and there are never
              * more columns than the layout allows, so the same markup has more or fewer columns under each
              * `data-layout`. It only arranges, so it adds no role and the source order stays the reading order.
+             * @a11yRole None: a layout element with no role; the source order is the reading order.
+             * @a11yKeyboard None: it is not interactive.
+             * @a11yName It has no name; its items keep their own.
+             * @a11yAuthor Put the items in the order they should be read: the number of columns changes with
+             * the layout, the order does not.
              */
             "idg-grid": LocalJSX.IntrinsicElements["idg-grid"] & JSXBase.HTMLAttributes<HTMLIdgGridElement>;
             /**
              * A small built-in icon, drawn as inline svg paths and coloured by the text around it.
+             * @a11yRole Decorative by default: `aria-hidden="true"`. With `label` it is an `svg` with
+             * `role="img"`.
+             * @a11yKeyboard None: it is not focusable.
+             * @a11yName Named by `label`; without one it is hidden from assistive technology.
+             * @a11yAuthor Leave `label` off where text beside it says the same, and set it where the icon is
+             * the only carrier of a meaning.
              */
             "idg-icon": LocalJSX.IntrinsicElements["idg-icon"] & JSXBase.HTMLAttributes<HTMLIdgIconElement>;
             /**
              * A form-associated text field. Enter submits its form as a native input does (see the README):
              * a capture-phase `stopPropagation()` of the keypress at `window` or `document` prevents it, and
              * with an `idg-button` as the default button `SubmitEvent.submitter` is `null`.
+             * @a11yRole A native `input` of the given `type`, in a box; the invalid state is `aria-invalid`
+             * with a warning icon. Enter submits its form as a native input does.
+             * @a11yKeyboard As a native input: Tab focuses it and typing edits it. With `reveal`, a password
+             * field has a toggle button (`aria-pressed`) in the tab order that Enter or Space presses.
+             * @a11yName Named by `accessible-label` (idg-field sets it) and described by
+             * `accessible-description`. The reveal button is named by `reveal-label` ("Show password").
+             * @a11yAuthor Give it a label, usually by putting it in an idg-field. Set `autocomplete` and the
+             * right `type`. Translate `reveal-label`. Do not rely on `placeholder` as the label.
              */
             "idg-input": LocalJSX.IntrinsicElements["idg-input"] & JSXBase.HTMLAttributes<HTMLIdgInputElement>;
             /**
@@ -6754,12 +8502,32 @@ declare module "@stencil/core" {
              * A layout that gives the aside a column beside the content gives that column to the content when
              * nothing is slotted into the aside. `bento` pads its main tile as it pads the others below 40rem
              * of its own width, and twice that from there.
+             * @a11yRole The page shell: a `header` (banner), `nav` (named "Main navigation"), `main` (focusable
+             * with tabindex -1, the skip link's target), an `aside` (named "Related content") and a `footer`,
+             * in the same order in all eight layouts. Where the navigation collapses, it is a drawer opened
+             * by a toggle button with `aria-expanded`.
+             * @a11yKeyboard A skip link, "Skip to content", is the first control and moves focus to `main`. Tab
+             * order is the order of the markup in every layout. In a modal drawer the browser's close request
+             * (Escape) closes it and focus returns to the toggle; a non-modal drawer closes on Escape pressed
+             * inside it, and following a link in it closes it.
+             * @a11yName Landmarks are named by `navigation-label`, `aside-label`; the toggle by `menu-label`
+             * ("Menu") and the drawer's close button by `close-label` ("Close"); the skip link by
+             * `skip-label`.
+             * @a11yAuthor Put one `h1` in the page, content in the main slot and each region in its own slot.
+             * Translate the five labels. Keep the order of the markup the order it should be read.
              */
             "idg-layout": LocalJSX.IntrinsicElements["idg-layout"] & JSXBase.HTMLAttributes<HTMLIdgLayoutElement>;
             /**
              * An inline text link. It takes the same hardening as the button's link mode: the url goes
              * through `safeUrl` and a link that opens another browsing context always gets `noopener
              * noreferrer`.
+             * @a11yRole A native `a`; without a safe `href` it is `role="link"` with `aria-disabled="true"`.
+             * `external` adds an icon and opens a new tab with `rel="noopener noreferrer"`.
+             * @a11yKeyboard Tab focuses it and Enter follows it.
+             * @a11yName Named by its link text. The external icon is named by `external-label` ("External
+             * link"), so a screen reader says where it leads.
+             * @a11yAuthor Write link text that makes sense out of context. Translate `external-label`. Only
+             * http, https, mailto, tel and relative addresses are kept.
              */
             "idg-link": LocalJSX.IntrinsicElements["idg-link"] & JSXBase.HTMLAttributes<HTMLIdgLinkElement>;
             /**
@@ -6768,21 +8536,47 @@ declare module "@stencil/core" {
              * and Space choose, Escape closes and returns to the trigger, and Tab closes and moves on.
              * The items sit in their own shadow roots, where `aria-activedescendant` cannot reach them, so
              * focus moves to the items themselves (roving focus). Each item carries its own role and state.
+             * @a11yRole The WAI-ARIA menu button pattern: a `role="menu"` in the top layer opened by the
+             * trigger, which is told it is expanded (`aria-expanded`), has a popup and what it controls.
+             * Items carry their own roles.
+             * @a11yKeyboard On the trigger, Enter or Space opens it at the first item, Down Arrow opens it at
+             * the first and Up Arrow at the last. In the menu, Up and Down move focus between items
+             * (wrapping), Home and End go to the first and last, typing a letter jumps to a matching item,
+             * Enter or Space chooses, Escape closes and returns to the trigger, and Tab closes and moves on.
+             * @a11yName Named by `label` where given, else by its trigger. Each item is named by its text.
+             * @a11yAuthor Give the trigger a clear name, and the menu a `label` where the trigger's text is not
+             * enough. Use only idg-menu-item, idg-menu-group and idg-menu-separator inside.
              */
             "idg-menu": LocalJSX.IntrinsicElements["idg-menu"] & JSXBase.HTMLAttributes<HTMLIdgMenuElement>;
             /**
              * A labelled group of items in an idg-menu, such as the radio items of one choice. Radio items
              * uncheck each other within their group.
+             * @a11yRole A `role="group"` named by its visible `label`; the radio items inside it uncheck each
+             * other.
+             * @a11yKeyboard None of its own: the menu moves between items.
+             * @a11yName Named by `label`.
+             * @a11yAuthor Set `label` so the group is named. Put the items of one choice in one group.
              */
             "idg-menu-group": LocalJSX.IntrinsicElements["idg-menu-group"] & JSXBase.HTMLAttributes<HTMLIdgMenuGroupElement>;
             /**
              * One choice in an idg-menu, which owns the keyboard, the focus and activation. Each item lives in
              * its own shadow root, so its role and state are set on the focusable element inside it, and the
              * host is a plain wrapper that assistive technology passes through.
+             * @a11yRole A `menuitem`, `menuitemcheckbox` or `menuitemradio` by `type`, with `aria-checked` for
+             * the checkable kinds and `aria-disabled` when disabled; with an `href` it is a link.
+             * @a11yKeyboard Focus is moved to the item by the menu (it is not in the tab order itself): Enter
+             * or Space chooses it, and Enter follows a link. A disabled item cannot be chosen.
+             * @a11yName Named by its text, which also drives typing to jump. The checkmark and icon are hidden
+             * from assistive technology; a `shortcut` is given as `aria-keyshortcuts` and drawn hidden.
+             * @a11yAuthor Write a short text for every item. Use it inside an idg-menu.
              */
             "idg-menu-item": LocalJSX.IntrinsicElements["idg-menu-item"] & JSXBase.HTMLAttributes<HTMLIdgMenuItemElement>;
             /**
              * A rule between groups of items in an idg-menu.
+             * @a11yRole A `role="separator"` between groups of items.
+             * @a11yKeyboard None: it is skipped by the menu's keys.
+             * @a11yName It has no name.
+             * @a11yAuthor Use it between groups of related items, not for spacing.
              */
             "idg-menu-separator": LocalJSX.IntrinsicElements["idg-menu-separator"] & JSXBase.HTMLAttributes<HTMLIdgMenuSeparatorElement>;
             /**
@@ -6790,6 +8584,18 @@ declare module "@stencil/core" {
              * neighbours, with the pages in between left out. The controls are links when `hrefTemplate` is
              * given, so each page is an address that can be opened, shared and followed without script, and
              * buttons that fire `idgPageChange` otherwise.
+             * @a11yRole A `nav` landmark holding a list of controls: native links when `href-template` is set,
+             * otherwise native buttons. The current page has `aria-current="page"`; the gaps between page
+             * numbers are hidden from assistive technology.
+             * @a11yKeyboard Tab moves between the controls and Enter (or Space on a button) chooses one. A
+             * previous or next control at the end of the range is disabled (a button) or marked
+             * `aria-disabled` (a link). Focus is kept on the control that was used when it is still there
+             * after a page change.
+             * @a11yName The landmark is named by `label` ("Pagination"). Each control has its own name:
+             * `previous-label`, `next-label`, and `page-label` ("Page {page}") for a number.
+             * @a11yAuthor Translate the four labels, name the landmark where a page has more than one, and give
+             * `hrefTemplate` where each page has an address. Say which page of the list is shown somewhere in
+             * text.
              */
             "idg-pagination": LocalJSX.IntrinsicElements["idg-pagination"] & JSXBase.HTMLAttributes<HTMLIdgPaginationElement>;
             /**
@@ -6798,6 +8604,16 @@ declare module "@stencil/core" {
              * sets the new password with the emailed code, which the page reads from the link and passes in
              * `code`, and signs in. The passwords are read from their inputs when the form is sent and the
              * inputs are emptied after every attempt.
+             * @a11yRole A native `form` (in `request` mode asking for an email address; in `complete` mode
+             * taking the code, a new password and its confirmation), with an idg-alert (`role="alert"`) for a
+             * failed attempt and a success message in place of the form once sent.
+             * @a11yKeyboard Native controls in document order: Tab moves and Enter submits. After a failed send
+             * focus moves to the first invalid field; after a successful one it moves to the confirmation.
+             * @a11yName Each field has a visible label from idg-field, is marked required, and has its error
+             * tied to it. The one-time code and new password fields set `autocomplete` so a password manager
+             * can help.
+             * @a11yAuthor Give it a `client` and translate `labels`. In `complete` mode pass the `code` from
+             * the link, and give the `request` and `sign-in` slots links so no one is stranded.
              */
             "idg-password-reset": LocalJSX.IntrinsicElements["idg-password-reset"] & JSXBase.HTMLAttributes<HTMLIdgPasswordResetElement>;
             /**
@@ -6805,6 +8621,15 @@ declare module "@stencil/core" {
              * on Escape and on a click outside it (light dismiss), and gives focus back to the trigger. The
              * trigger is told it is expanded and what it controls. It is a disclosure, not a dialog: focus is
              * not contained, and Tab moves on from the content.
+             * @a11yRole A disclosure, not a dialog: the Popover API surface in the top layer. The trigger is
+             * told it is expanded and what it controls. Focus is not contained.
+             * @a11yKeyboard Enter or Space on the trigger opens it and focus moves into it (to `autofocus`,
+             * else the surface). Escape or a click outside closes it and returns focus to the trigger; Tab
+             * moves on from the content.
+             * @a11yName The surface has no role or name of its own; the content names itself. The trigger's own
+             * name is unchanged.
+             * @a11yAuthor Put a heading or label in the content, and keep it short. Use idg-dialog for anything
+             * that needs the page behind it to wait.
              */
             "idg-popover": LocalJSX.IntrinsicElements["idg-popover"] & JSXBase.HTMLAttributes<HTMLIdgPopoverElement>;
             /**
@@ -6812,11 +8637,28 @@ declare module "@stencil/core" {
              * (display name, about, language, time zone and email preference), a password change, and the
              * sessions of the account with a button to sign each other one out and one to sign out everywhere.
              * Avatars are not uploaded here; the page can show the one it has with `avatar-src`.
+             * @a11yRole Three `section` landmarks, each named by its heading (level 2 or deeper, from
+             * `heading-level`): details, password and sessions. The details and password parts are native
+             * forms named by their headings; a signed-out visitor sees a note instead.
+             * @a11yKeyboard Native controls in document order: Tab moves and Enter submits a form. Each session
+             * has a button to sign it out, and there is one to sign out everywhere.
+             * @a11yName Each field has a visible label and its error tied to it; the current device is marked
+             * with a badge in text. A saved form, a failed attempt and a signed-out session are announced
+             * through an alert or a polite status.
+             * @a11yAuthor Give it a `client`, set `heading-level` to follow the page, and translate `labels`.
+             * Guard the page itself: the element is not access control.
              */
             "idg-profile": LocalJSX.IntrinsicElements["idg-profile"] & JSXBase.HTMLAttributes<HTMLIdgProfileElement>;
             /**
              * How far along some work is. The bar is a native `<progress>`, so its value, maximum and name are
              * the browser's own. Without a value it is indeterminate.
+             * @a11yRole A native `progress` element, so its role, value and maximum are the browser's own;
+             * without a `value` it is indeterminate.
+             * @a11yKeyboard None: it is not interactive.
+             * @a11yName Named by `label`, which is also drawn above it. The percentage shown by `show-value` is
+             * hidden from assistive technology, as the element already reports its value.
+             * @a11yAuthor Always give a `label` that says what is progressing. Where a task finishes, say so in
+             * text too.
              */
             "idg-progress": LocalJSX.IntrinsicElements["idg-progress"] & JSXBase.HTMLAttributes<HTMLIdgProgressElement>;
             /**
@@ -6827,18 +8669,39 @@ declare module "@stencil/core" {
              * bidirectional characters replaced and long names cut. A `value` that is not one of the
              * properties selects nothing (the disabled prompt shows) and is left as it is, so it is chosen when the
              * property appears in the list later, and is never replaced by the first property.
+             * @a11yRole An idg-field around an idg-select, so a native `select` named by its label; while
+             * loading it is `aria-busy` and shows one option saying so.
+             * @a11yKeyboard As a native select: Tab focuses it, the arrow keys, Home, End and typing choose an
+             * option, and Enter or Space opens the list.
+             * @a11yName Named by `label`, else the translated default. A polite live region says the properties
+             * are loading. Property names are shown as text with control characters replaced.
+             * @a11yAuthor Set `label` and `name`, pass `properties` as a property, and translate `labels`.
              */
             "idg-property-picker": LocalJSX.IntrinsicElements["idg-property-picker"] & JSXBase.HTMLAttributes<HTMLIdgPropertyPickerElement>;
             /**
              * Use inside idg-radio-group, which owns the value, the keyboard and the form. The props marked
              * as set by the group are how it passes state down, because radios in separate shadow roots are
              * not a native radio group.
+             * @a11yRole A native `input type="radio"` in a `label`, with `aria-posinset` and `aria-setsize`
+             * given by its group.
+             * @a11yKeyboard Handled by the group: one radio is the tab stop and the arrow keys choose. Space
+             * selects the focused one.
+             * @a11yName Named by its slot text, which is the visible label.
+             * @a11yAuthor Use it only inside an idg-radio-group, and give it a visible label as slot text.
              */
             "idg-radio": LocalJSX.IntrinsicElements["idg-radio"] & JSXBase.HTMLAttributes<HTMLIdgRadioElement>;
             /**
              * Follows the WAI-ARIA radio group pattern: one tab stop (the checked radio, or the first),
              * arrow keys move focus and choose, wrapping around and skipping disabled radios. The group, not
              * its radios, is the form control.
+             * @a11yRole `role="radiogroup"` over its radios, with `aria-required`, `aria-invalid` and a
+             * description from the field. It is the form control, not its radios.
+             * @a11yKeyboard The checked radio (or the first) is the single tab stop. The arrow keys move focus
+             * and choose, wrapping and skipping disabled radios; Left and Right swap in right-to-left text.
+             * @a11yName Named by `accessible-label` (idg-field sets it) and described by
+             * `accessible-description`. Each radio is named by its text.
+             * @a11yAuthor Put it in an idg-field with a label that asks the question, or set
+             * `accessible-label`. Mark `required` and `invalid` with a visible message.
              */
             "idg-radio-group": LocalJSX.IntrinsicElements["idg-radio-group"] & JSXBase.HTMLAttributes<HTMLIdgRadioGroupElement>;
             /**
@@ -6846,12 +8709,32 @@ declare module "@stencil/core" {
              * a new address and one already registered get the same answer, so the form never tells whether
              * an account exists. The password is read from its input when the form is sent and the input is
              * emptied after every attempt.
+             * @a11yRole A native `form` with username, email and password fields and an idg-alert
+             * (`role="alert"`) for a failed attempt; once sent, a confirmation message takes the form's
+             * place.
+             * @a11yKeyboard Native controls in document order: Tab moves and Enter submits. When a field is
+             * left empty, focus moves to the first one in error; after a successful send it moves to the
+             * confirmation.
+             * @a11yName Each field has a visible label from idg-field, is marked required and has its error
+             * tied to it. `autocomplete` is set (username, email, new-password). The password's byte count
+             * and any wait before a retry are text.
+             * @a11yAuthor Give it a `client` and translate `labels`. Provide a link to sign in in the `sign-in`
+             * slot.
              */
             "idg-register": LocalJSX.IntrinsicElements["idg-register"] & JSXBase.HTMLAttributes<HTMLIdgRegisterElement>;
             /**
              * Options are written as children, exactly as for a native select, and copied into the native
              * select inside the component: the same markup works with or without a framework, and no option
              * data has to be serialised into an attribute.
+             * @a11yRole A native `select` in a box: the options are copied into it as written, so it keeps the
+             * native role and picker. The invalid state is `aria-invalid` with a warning icon.
+             * @a11yKeyboard As a native select: Tab focuses it; the arrow keys, Home, End and typing choose an
+             * option, and the list opens as the browser's own does.
+             * @a11yName Named by `accessible-label` (idg-field sets it) and described by
+             * `accessible-description`. Options are named by their text.
+             * @a11yAuthor Give it a label, usually by putting it in an idg-field. Write options as ordinary
+             * `option` and `optgroup` elements, with a first option that says what to do if none is chosen
+             * yet.
              */
             "idg-select": LocalJSX.IntrinsicElements["idg-select"] & JSXBase.HTMLAttributes<HTMLIdgSelectElement>;
             /**
@@ -6867,6 +8750,16 @@ declare module "@stencil/core" {
              * the content. A notice, when the guard shows one, is one block before the content.
              * This is a convenience for the interface, not access control: the content is still in the page
              * for anyone who reads its markup, and only the API decides what a request may read or change.
+             * @a11yRole No role of its own: it shows its default slot while signed in, the `fallback` slot
+             * while signed out, and the `pending` slot while it does not know yet. It is a convenience for
+             * the interface, not access control.
+             * @a11yKeyboard When a change takes away what had focus, focus moves to a hidden anchor placed
+             * before the content, whose text says what changed, and Tab goes on into the content. A notice
+             * that appears there takes focus; its "Try again" button is a native button.
+             * @a11yName The anchor's text ("signed in" or "signed out") and the notice are the only things it
+             * says itself, from `labels`. The notice for an unreachable server is an idg-alert.
+             * @a11yAuthor Give it a `client`, put a sign-in form or link in the `fallback` slot, a skeleton in
+             * `pending`, and translate `labels`. Enforce access on the server.
              */
             "idg-session-guard": LocalJSX.IntrinsicElements["idg-session-guard"] & JSXBase.HTMLAttributes<HTMLIdgSessionGuardElement>;
             /**
@@ -6877,12 +8770,28 @@ declare module "@stencil/core" {
              * reader and the Tab key meet first is also what is shown first, in either text direction. When
              * the regions stack, the side region is above the content when it is at the start and below it
              * when it is at the end.
+             * @a11yRole None: a layout element with no role. The side region is drawn first when at the start,
+             * so the order of reading and Tab matches what is shown.
+             * @a11yKeyboard None: it is not interactive.
+             * @a11yName It has no name; its two regions keep their own.
+             * @a11yAuthor Put the side and content in the order they should be read, and give the side region a
+             * landmark of your own (`nav` or `aside`) with a name.
              */
             "idg-sidebar": LocalJSX.IntrinsicElements["idg-sidebar"] & JSXBase.HTMLAttributes<HTMLIdgSidebarElement>;
             /**
              * A sign-in form for the identity client it is given in `client`. It holds no token and keeps no
              * password: the password is read from its input when the form is sent and the input is emptied
              * after a sign-in, a refused one, or when the element leaves the page.
+             * @a11yRole A native `form` with an identifier and a password field, an idg-alert (`role="alert"`)
+             * for a failed attempt and, where there are providers, a `role="group"` of provider buttons named
+             * by its heading.
+             * @a11yKeyboard Native controls in document order: Tab moves and Enter submits; the provider
+             * buttons are buttons. When a field is left empty, focus moves to the first one in error.
+             * @a11yName Each field has a visible label from idg-field, is marked required and has its error
+             * tied to it. `autocomplete` is set (username, current-password) so a password manager can fill
+             * it. Any wait before a retry is written as text.
+             * @a11yAuthor Give it a `client`, translate `labels`, and put links to reset a password and to
+             * register in the `reset` and `register` slots.
              */
             "idg-sign-in": LocalJSX.IntrinsicElements["idg-sign-in"] & JSXBase.HTMLAttributes<HTMLIdgSignInElement>;
             /**
@@ -6891,6 +8800,13 @@ declare module "@stencil/core" {
              * `aria-busy="true"` and give it a text status such as "Loading profile", then clear `aria-busy`
              * and replace the skeletons when the content arrives.
              * Size it with the page's own CSS on the element, for example `idg-skeleton { inline-size: 12rem }`.
+             * @a11yRole A placeholder drawn hidden from assistive technology (`aria-hidden="true"`): it
+             * announces nothing.
+             * @a11yKeyboard None: it is not focusable.
+             * @a11yName It has no name.
+             * @a11yAuthor Mark the region being loaded `aria-busy="true"` and add a text status such as
+             * "Loading profile" outside the skeleton. Replace the skeleton when the content arrives and clear
+             * `aria-busy`.
              */
             "idg-skeleton": LocalJSX.IntrinsicElements["idg-skeleton"] & JSXBase.HTMLAttributes<HTMLIdgSkeletonElement>;
             /**
@@ -6902,20 +8818,47 @@ declare module "@stencil/core" {
              * writing direction.
              * Anything in `values` that is not a finite number is left out, never drawn as zero. A series
              * longer than 120 points is thinned for drawing, keeping its first, last, lowest and highest.
+             * @a11yRole An `svg` with `role="img"`.
+             * @a11yKeyboard None: it is not focusable.
+             * @a11yName Named by `label` followed by a sentence with the first, last, lowest and highest value
+             * and which way the series went, in the page's language. Values that are not finite numbers are
+             * left out.
+             * @a11yAuthor Always give a `label` that says what the series is, and write the figure it sits
+             * beside as text. Translate `labels`.
              */
             "idg-sparkline": LocalJSX.IntrinsicElements["idg-sparkline"] & JSXBase.HTMLAttributes<HTMLIdgSparklineElement>;
             /**
              * Vertical flow: children one under another with an even gap. It only arranges, so it adds no role
              * and the source order stays the reading order.
+             * @a11yRole None: a layout element with no role; the source order is the reading order.
+             * @a11yKeyboard None: it is not interactive.
+             * @a11yName It has no name; its children keep their own.
+             * @a11yAuthor Put the children in the order they should be read.
              */
             "idg-stack": LocalJSX.IntrinsicElements["idg-stack"] & JSXBase.HTMLAttributes<HTMLIdgStackElement>;
             /**
              * A figure with its label and, optionally, how it changed.
+             * @a11yRole No role: the label, the figure and the change are text in a plain block.
+             * @a11yKeyboard None: it is not interactive.
+             * @a11yName The label and the figure are read as written. A change is read out as "Increased by",
+             * "Decreased by" or "No change" with its amount and period; the arrow icon and the drawn copy of
+             * the change are hidden, so it is not read twice.
+             * @a11yAuthor Give `label` and `value`. Set `direction` for a change, since the sign alone is not
+             * enough, and translate `up-label`, `down-label` and `flat-label`. Colour does not carry the
+             * meaning: the arrow and the words do.
              */
             "idg-stat": LocalJSX.IntrinsicElements["idg-stat"] & JSXBase.HTMLAttributes<HTMLIdgStatElement>;
             /**
              * An on and off switch with its label, form associated: it takes part in `FormData`,
              * `form.reset()` and validation like a native checkbox, and is read as a switch.
+             * @a11yRole A native checkbox input given `role="switch"`, in a `label`, so it is read as on or
+             * off. It is form associated and takes part in validation.
+             * @a11yKeyboard Tab focuses it and Space toggles it, as a native checkbox does.
+             * @a11yName Named by the default slot's text, or by `accessible-label` when given (idg-field sets
+             * it); `accessible-description` and an invalid state (`aria-invalid` with a warning icon) are
+             * exposed.
+             * @a11yAuthor Give it a label that names the setting, not the state: the switch itself says on or
+             * off. Write the label so it still makes sense turned on.
              */
             "idg-switch": LocalJSX.IntrinsicElements["idg-switch"] & JSXBase.HTMLAttributes<HTMLIdgSwitchElement>;
             /**
@@ -6923,18 +8866,36 @@ declare module "@stencil/core" {
              * Every item is as wide as the others in either arrangement. There is no breakpoint and no script,
              * so it follows the width of its container rather than the viewport. It only arranges, so it adds
              * no role and the source order stays the reading order.
+             * @a11yRole None: a layout element with no role; the source order is the reading order.
+             * @a11yKeyboard None: it is not interactive.
+             * @a11yName It has no name; its items keep their own.
+             * @a11yAuthor Put the items in the order they should be read: they sit in one row or one column and
+             * the order does not change.
              */
             "idg-switcher": LocalJSX.IntrinsicElements["idg-switcher"] & JSXBase.HTMLAttributes<HTMLIdgSwitcherElement>;
             /**
              * One tab of an idg-tabs, which owns the keyboard, the selection and the link to its panel. The
              * host carries the tab role and state itself, so the relations to the panel, which sits beside it
              * in the page, can be made between the two hosts.
+             * @a11yRole `role="tab"` on the host with `aria-selected`, `aria-disabled` when disabled and
+             * `aria-controls` pointing at its panel.
+             * @a11yKeyboard Owned by the idg-tabs: the selected tab is the one tab stop (`tabindex` 0, others
+             * -1).
+             * @a11yName Named by its slot text. Its panel is labelled by it.
+             * @a11yAuthor Write a short, distinct label for every tab. Use it only inside an idg-tabs, with a
+             * panel of the same `value`.
              */
             "idg-tab": LocalJSX.IntrinsicElements["idg-tab"] & JSXBase.HTMLAttributes<HTMLIdgTabElement>;
             /**
              * The content of one tab of an idg-tabs. The host carries the tabpanel role and is named by its
              * tab. It takes a tab stop of its own only when it holds nothing the keyboard can reach, so a
              * reader can still move into it.
+             * @a11yRole `role="tabpanel"` on the host, shown only while its tab is selected and labelled by
+             * that tab.
+             * @a11yKeyboard It takes a tab stop of its own only when it holds nothing the keyboard can reach,
+             * so a reader can still move into it.
+             * @a11yName Named by its tab (`aria-labelledby`).
+             * @a11yAuthor Give each panel the same `value` as its tab. Use it only inside an idg-tabs.
              */
             "idg-tab-panel": LocalJSX.IntrinsicElements["idg-tab-panel"] & JSXBase.HTMLAttributes<HTMLIdgTabPanelElement>;
             /**
@@ -6949,6 +8910,17 @@ declare module "@stencil/core" {
              * constructable stylesheets shows the table unstyled.
              * A header cell with `data-sortable` becomes a sort button. Its value is the column's key, or
              * empty to use the column's position. A cell sorts by its `data-sort-value`, or else its text.
+             * @a11yRole Wraps a native `table` you slot in, which keeps its own semantics (caption, header
+             * cells, scope). The scroll area is a `role="region"` only while the table is wider or taller
+             * than it.
+             * @a11yKeyboard While the table scrolls, the region is a tab stop (`tabindex` 0) that the arrow
+             * keys scroll. A header marked `data-sortable` gets a native sort button: Tab reaches it, Enter
+             * or Space sorts. While `busy` the sort buttons are `aria-disabled`.
+             * @a11yName The table is named by its `caption`, or by `label` when the region needs another name.
+             * A sorted header has `aria-sort`, and each sort is announced through a polite `role="status"`
+             * (`sort-status`, `sort-ascending-label`, `sort-descending-label`).
+             * @a11yAuthor Always give the table a `<caption>` and use `<th scope>`. Translate the three sort
+             * texts. Do not use a table for layout.
              */
             "idg-table": LocalJSX.IntrinsicElements["idg-table"] & JSXBase.HTMLAttributes<HTMLIdgTableElement>;
             /**
@@ -6957,11 +8929,28 @@ declare module "@stencil/core" {
              * of room, answers Left and Right as well as Up and Down), Home and End move between the enabled
              * tabs, and a panel is shown for the selected tab. Tabs and panels are paired by `value`; one
              * without a `value` takes its position among its own kind as its value.
+             * @a11yRole Follows the WAI-ARIA tabs pattern: `role="tablist"` with `aria-orientation`, idg-tab
+             * (`tab`) and idg-tab-panel (`tabpanel`) paired by `value`.
+             * @a11yKeyboard The selected tab is the one tab stop. The arrows along the list move to the next or
+             * previous enabled tab, wrapping (Left and Right swap in right-to-left text); Home and End go to
+             * the first and last. With `activation="automatic"` the tab is selected as it is reached; with
+             * `manual`, Enter or Space selects it. A vertical list also answers Left and Right.
+             * @a11yName The list is named by `label`. Each tab is named by its text and each panel by its tab.
+             * @a11yAuthor Set `label`, and pair every tab with a panel of the same `value`. Keep panels'
+             * content independent of the order the tabs were visited in.
              */
             "idg-tabs": LocalJSX.IntrinsicElements["idg-tabs"] & JSXBase.HTMLAttributes<HTMLIdgTabsElement>;
             /**
              * A multi-line text input, form associated: it takes part in `FormData`, `form.reset()` and
              * validation like a native textarea, and can grow with its text and count its characters.
+             * @a11yRole A native `textarea`; the invalid state is `aria-invalid` with a warning icon.
+             * @a11yKeyboard As a native textarea: Tab focuses it, Enter makes a new line. It can grow with its
+             * text.
+             * @a11yName Named by `accessible-label` (idg-field sets it) and described by
+             * `accessible-description`. With `counter`, the drawn count is hidden from assistive technology
+             * and a polite `role="status"` announces the length against `maxlength` instead.
+             * @a11yAuthor Give it a label, usually by putting it in an idg-field. Say the limit in the hint
+             * when you set `maxlength`.
              */
             "idg-textarea": LocalJSX.IntrinsicElements["idg-textarea"] & JSXBase.HTMLAttributes<HTMLIdgTextareaElement>;
             /**
@@ -6971,6 +8960,15 @@ declare module "@stencil/core" {
              * It goes away after its duration, or by its close button, Escape from inside it, a sideways swipe,
              * its action, or `dismiss()`. A toast that offers an action stays until it is dismissed unless it
              * is given a duration, so nobody loses the chance to act on it.
+             * @a11yRole A `role="group"` named by its `heading`; the icon is hidden from assistive technology.
+             * Put it in an idg-toast-region, which announces it.
+             * @a11yKeyboard Escape from inside it dismisses it. Its action button (`action-label`) and its
+             * close button are native buttons. A toast with an action stays until dismissed unless given a
+             * `duration`.
+             * @a11yName Named by `heading`. The close button is named by `close-label` ("Dismiss"), the action
+             * by `action-label`.
+             * @a11yAuthor Keep it short and give it a `heading`. Do not use it for anything the visitor must
+             * act on soon, or must not miss: a toast can disappear. Translate `close-label`.
              */
             "idg-toast": LocalJSX.IntrinsicElements["idg-toast"] & JSXBase.HTMLAttributes<HTMLIdgToastElement>;
             /**
@@ -6982,6 +8980,16 @@ declare module "@stencil/core" {
              * prefers reduced motion, every toast stands still, so nothing disappears while it is being read
              * and nothing slides under the pointer.
              * Embedded, it stands in its host instead, which the page lays out and positions.
+             * @a11yRole A `section` landmark named by `label` ("Notifications"), in the top layer as a manual
+             * popover, with a polite and an assertive live region that announce each toast as it comes into
+             * view (danger at once).
+             * @a11yKeyboard F8 (`hotkey`) moves focus into the region from anywhere; Tab reaches the toasts'
+             * buttons; Escape from the region returns focus to where it was. Focus never moves on its own.
+             * Toasts stand still while the pointer or focus is inside, the window is in the background or
+             * reduced motion is set.
+             * @a11yName The landmark is named by `label` and advertises the key with `aria-keyshortcuts`.
+             * @a11yAuthor Add one region to the page and send toasts to it. Translate `label`, tell people
+             * about the hotkey, and keep every message available somewhere else too.
              */
             "idg-toast-region": LocalJSX.IntrinsicElements["idg-toast-region"] & JSXBase.HTMLAttributes<HTMLIdgToastRegionElement>;
             /**
@@ -6994,6 +9002,14 @@ declare module "@stencil/core" {
              * technology so it is not read twice. On a trigger whose name the text repeats, such as a button
              * drawn as its icon alone, set `repeats-name`: the trigger is then given no description, which
              * would only say its name again.
+             * @a11yRole A hint drawn hidden from assistive technology; its text is given to the trigger as its
+             * accessible description instead, so it is read on focus whether or not it is showing.
+             * @a11yKeyboard It shows on keyboard focus at once and on hover after a delay, stays while the
+             * pointer is over it, and hides on Escape, blur, leaving and scroll. Touch is ignored.
+             * @a11yName The trigger keeps its own name; the text becomes its description. With `repeats-name`
+             * no description is given, for a trigger whose name says the same.
+             * @a11yAuthor Use it for short supplementary text only: nothing interactive and nothing essential.
+             * Name the trigger yourself.
              */
             "idg-tooltip": LocalJSX.IntrinsicElements["idg-tooltip"] & JSXBase.HTMLAttributes<HTMLIdgTooltipElement>;
             /**
@@ -7002,6 +9018,16 @@ declare module "@stencil/core" {
              * user how the sign-out went: a server that could not be reached is said plainly, since the
              * session may live on there, and a sign-out another tab's newer sign-in superseded is no error.
              * It goes away when the client hears that another tab signed out.
+             * @a11yRole A menu button (an idg-menu) whose trigger is an avatar button; the menu holds a group
+             * "Signed in as ...", the page's own items and "Sign out". Signed out, it shows the `signed-out`
+             * slot.
+             * @a11yKeyboard As idg-menu: Enter or Space (or an arrow key) opens it, the arrows, Home, End and
+             * typing move, Enter or Space chooses, Escape closes and returns to the trigger. A notice that
+             * appears after a sign-out takes focus.
+             * @a11yName The trigger is named "Account menu for {name}" (the avatar is decorative); the group by
+             * the user's name. A sign-out that could not reach the server is said in an idg-alert.
+             * @a11yAuthor Give it a `client`, translate `labels`, and put a link to sign in in the `signed-out`
+             * slot. Put the page's own entries in the `items` slot.
              */
             "idg-user-menu": LocalJSX.IntrinsicElements["idg-user-menu"] & JSXBase.HTMLAttributes<HTMLIdgUserMenuElement>;
             /**
@@ -7009,6 +9035,16 @@ declare module "@stencil/core" {
              * always acts on the document's root element, through `@identgineer/variations`, so the page's own
              * attributes stay the single truth: a change made anywhere else (markup, a script, another
              * switcher) is shown here, and nothing here is announced for a change the visitor did not make.
+             * @a11yRole A `role="group"` named by `heading` (or "Appearance"), holding five idg-field controls:
+             * the theme and the colour scheme as radio groups and the other three as selects, with Shuffle,
+             * Reset and copy buttons and a polite `role="status"`.
+             * @a11yKeyboard Native controls in document order: Tab moves; each radio group is one tab stop and
+             * the arrow keys move within it; selects open as native ones do; the buttons take Enter or Space.
+             * @a11yName Each control has a visible label from idg-field and a hint. The result of Shuffle,
+             * Reset and copy is announced through the status; a change made elsewhere is shown here without
+             * being announced.
+             * @a11yAuthor Set `heading` where the page has a place for one, and keep the switcher where a
+             * visitor can find it. A visitor's choice should survive a reload.
              */
             "idg-variation-switcher": LocalJSX.IntrinsicElements["idg-variation-switcher"] & JSXBase.HTMLAttributes<HTMLIdgVariationSwitcherElement>;
         }

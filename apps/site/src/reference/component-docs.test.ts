@@ -276,4 +276,55 @@ describe("text in docs.json, which is only ever text", () => {
     expect(record?.summary).toHaveLength(REFERENCE_LIMITS.paragraphs);
     expect(record?.summary[0]).toBe("Paragraph 0.");
   });
+
+  it("reads the four accessibility notes from the component's custom tags, each on one line", () => {
+    const [record] = readComponentDocs(
+      docs(
+        component({
+          docsTags: [
+            { name: "slot", text: "- The label." },
+            { name: "a11yRole", text: "A native button." },
+            { name: "a11yKeyboard", text: "Tab focuses it,\n  Enter activates it." },
+            { name: "a11yName", text: "Its text." },
+            { name: "a11yAuthor", text: "Give it text." },
+          ],
+        }),
+      ),
+    );
+    expect(record?.accessibility).toEqual({
+      role: "A native button.",
+      keyboard: "Tab focuses it, Enter activates it.",
+      name: "Its text.",
+      author: "Give it text.",
+    });
+  });
+
+  it("has no accessibility notes for a component whose comment has none, and an empty one for a tag it lacks", () => {
+    const [none] = readComponentDocs(docs(component()));
+    expect(none).not.toHaveProperty("accessibility");
+    const [some] = readComponentDocs(
+      docs(component({ docsTags: [{ name: "a11yRole", text: "A native button." }] })),
+    );
+    expect(some?.accessibility).toEqual({
+      role: "A native button.",
+      keyboard: "",
+      name: "",
+      author: "",
+    });
+  });
+
+  it("cleans a note as it cleans every text, and bounds it", () => {
+    const [record] = readComponentDocs(
+      docs(
+        component({
+          docsTags: [
+            { name: "a11yRole", text: "A \u202Ereversed\u202C role." },
+            { name: "a11yAuthor", text: "x".repeat(REFERENCE_LIMITS.text + 50) },
+          ],
+        }),
+      ),
+    );
+    expect(record?.accessibility?.role).toBe("A reversed role.");
+    expect(record?.accessibility?.author.length).toBeLessThanOrEqual(REFERENCE_LIMITS.text);
+  });
 });
