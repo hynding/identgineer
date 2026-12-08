@@ -443,7 +443,9 @@ events, which the log shows. Setting the control again (off, then on) draws the 
   editor says why: a native `<option>` or table, the paired slots of `idg-tabs`, a form control,
   media, a chart, the toasts or consent panel the element draws, and the slots shown only to someone
   signed in or signed out, as the frame gives no client. The frame builds the tree with
-  `createElement` and assigns each named slot's top-level nodes to it itself (text in a `<span>`).
+  `createElement` and assigns each named slot's top-level nodes to it itself (text in a `<span>`,
+  hidden while the text is empty, so a named slot whose text is typed away draws nothing, and the
+  slot is left out of the address).
   On an update (not `fresh`) it replaces only the slots that changed, and changes the text of a slot
   whose blocks kept their shape in place, so what the visitor did in the rest of the preview stays.
 - **The editor** shows a slot's top-level nodes as blocks, each with its text (a list's items one
@@ -451,7 +453,13 @@ events, which the log shows. Setting the control again (off, then on) draws the 
   remove it, named with the block and slot; a choice and an Add button add a block of any kind the
   slot takes. An empty slot that takes text shows an empty text block, so typing a button's label is
   as it always was. A move or removal is announced and keeps the focus on the moved block, or the
-  next one. An edit past the bounds is not made, and each text field takes no more than is left.
+  next one, in words that name the block, its kind and what is left, and are announced again when
+  the same words come twice. An edit that would pass a bound (the tree's, or an address longer than
+  the 8,000 characters of a fragment that are read, which multibyte text reaches first) is refused
+  whole, never cut: the field goes back to the value the state holds, and a message beside it,
+  announced, names the bound. A field sets no length of its own, as a cut text would be one the
+  visitor did not type. A kind of block there is no room for, with the text it is added to hold, is
+  not offered: its Add button is unavailable, and says why.
   Each block has a key of its own, which every edit names, so a control fired before the editor is
   drawn again (a key typed just after Add, a button pressed twice quickly) edits the block it was
   drawn for wherever it is now, or none once it is gone, never the block now in its place.
@@ -534,9 +542,12 @@ events, which the log shows. Setting the control again (off, then on) draws the 
   link to another state of the first component moves nothing, and Lighthouse measures the page
   without a fragment). Each component's controls take a height of their own, so holding the tallest
   one's place would leave every other a gap. Every edit from a control names the component it
-  belongs to and goes through one function (`editState`), which drops an edit for a component no
-  longer open and throws rather than make a state the address would refuse, so a control drawn for
-  the last component cannot write into the next.
+  belongs to and goes through one function (`tryEdit`), which drops an edit for a component no
+  longer open, refuses one past a bound or whose address would be longer than is read, and says
+  which, and throws rather than make a state the address would refuse, so a control drawn for the
+  last component cannot write into the next and every state the editor makes opens from its link
+  (a property-based test of random edits at the bounds, with multibyte text, `"` and `\`, holds
+  each address within the bound and reads it back exactly).
 - **Addresses.** A property that is a link (`href`) takes `http:`, `https:` and relative addresses.
   Other schemes (`javascript:`, `data:`, `blob:`…), control-character tricks and `//host` are
   refused, in the controls, in the fragment and in the frame; text typed into a field is drawn only
@@ -814,8 +825,8 @@ page that needs more is named in `PAGE_BUDGETS` with its reason, and may not be 
 | Largest contentful paint | 2.5 s  | 1356 ms at the slowest median; a single run up to 3.5 s                                                     |
 | Total blocking time      | 300 ms | 207 ms at the slowest median (the home page in the bento layout); 251 ms in a run                           |
 | Cumulative layout shift  | 0.02   | 0 in every median; 0.043 in the worst of 1470 runs                                                          |
-| JavaScript               | 295 KB | 284 KB (the home page; the sandbox 281 KB; the brand components' pages: 307 to 343 KB, each its own budget) |
-| CSS                      | 40 KB  | 38.5 KB (the sandbox: 61 KB with its frame's, its own budget)                                               |
+| JavaScript               | 295 KB | 290 KB (the sandbox; the home page 280 KB; the brand components' pages: 307 to 343 KB, each its own budget) |
+| CSS                      | 40 KB  | 38.5 KB (the sandbox: 62 KB with its frame's, its own budget)                                               |
 | Fonts, images            | 0      | 0                                                                                                           |
 | Requests                 | 55     | 51 (the home page in every layout and two of the brand components' pages)                                   |
 
@@ -841,8 +852,9 @@ the look), five runs on a busier machine (its calibration page's work 634 to 106
 of 120ms and 98, and 60 KB of style. It still counts the load of the frame, a document of its own
 whose script and stylesheets are transferred again: the frame asks for them anonymously from its
 opaque origin, and the browser keeps what such a document loads apart from what the page loaded,
-from any host, cached or not: 49 KB of script and 16 KB of style of the page's 281 KB and 60 KB. Its
-script is within the default budget; its style has a budget of its own, 62.5 KB: the slot editor's
+from any host, cached or not: 49 KB of script and 16 KB of style of the page's 290 KB and 62 KB. Its
+script is within the default budget, and the most of any page held to it (289,507 bytes: the slot
+editor took it from 282,857); its style has a budget of its own, 62.5 KB: the slot editor's
 rules added 0.2 KB as sent to the 61,947 bytes it had of 62,000, for 62,142. The frame's page,
 measured alone, is within the default. The sandbox's two components show and follow the variation
 with the registry of `@identgineer/variations` alone (`src/sandbox/variation-root.ts`), and its
@@ -1180,8 +1192,11 @@ sandbox's part) edits a card's slots and an `idg-button`'s icon through the edit
 removes blocks by keyboard with the announcement and the focus, sends edits from controls not yet
 drawn again (a block moved, then its old field typed into; two keys in an empty slot's field; a
 block removed and another added, then the removed one's field typed into) to the block each was
-made in or to none, keeps a closed accordion item and an
-unticked box through slot edits and measures a structural edit but not a text edit, restores the
+made in or to none, refuses a property's value and a text past a bound whole with the reason
+beside the field (the address's bound with Russian text, whose link opens the state it holds),
+offers no block there is no room for, announces each move and removal once, the same words too,
+draws nothing for a named slot whose text is typed away, keeps a block's open properties with it as
+it moves, keeps a closed accordion item and an unticked box through slot edits and measures a structural edit but not a text edit, restores the
 example's content with "Start again", draws every slot editor's content in its slot in the frame,
 sets nothing from a hostile fragment and draws nothing from a hostile message, and passes axe and
 fits at 320px, its text at 100% and 200%, in each of the eight layouts, light and dark.
