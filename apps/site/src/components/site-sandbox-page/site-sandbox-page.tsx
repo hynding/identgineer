@@ -668,7 +668,7 @@ export class SiteSandboxPage {
           role="group"
           aria-label={`${slotLabel(slot)}, block ${String(index + 1)} of ${String(nodes.length)}: ${name}`}
         >
-          <p class="sandbox-block-kind" aria-hidden="true">
+          <p class="sandbox-note" aria-hidden="true">
             {String(index + 1)}. {view.kind === "text" ? "Text" : <code>{view.tag}</code>}
           </p>
           {this.renderBlockText(tag, slot, index, view, room, unsaved)}

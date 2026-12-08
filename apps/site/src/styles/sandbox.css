@@ -57,7 +57,8 @@
   scroll-margin-block-start: calc(var(--_early-inset) + var(--idg-space-m));
 }
 
-.sandbox-head h2:focus-visible {
+.sandbox-head h2:focus-visible,
+.sandbox-block-props summary:focus-visible {
   outline: calc(var(--idg-focus-ring-width) * var(--idg-focus-emphasis)) var(--idg-focus-ring-style)
     var(--idg-color-focus-ring);
   outline-offset: var(--idg-focus-ring-offset);
@@ -152,7 +153,8 @@
   justify-self: stretch;
 }
 
-.sandbox-uncontrolled h4 {
+.sandbox-uncontrolled h4,
+.sandbox-slot h4 {
   margin: 0;
   font-size: calc(var(--idg-font-size-step-0) * var(--idg-ux-type-scale));
 }
@@ -170,8 +172,7 @@
   overflow-wrap: anywhere;
 }
 
-/* A slot's editor: its blocks in a list, each in a box of its own with its text, its properties
-   folded away and its buttons, which wrap onto more lines where one cannot hold them. */
+/* A slot's blocks, each in a box with its text, its folded properties and its buttons. */
 .sandbox-slot,
 .sandbox-blocks,
 .sandbox-block-body,
@@ -188,10 +189,6 @@
 .sandbox-block-body > * {
   max-inline-size: 100%;
   margin: 0;
-}
-
-.sandbox-slot h4 {
-  font-size: calc(var(--idg-font-size-step-0) * var(--idg-ux-type-scale));
 }
 
 .sandbox-blocks {
@@ -214,18 +211,8 @@
   justify-self: stretch;
 }
 
-.sandbox-block-kind {
-  color: var(--idg-color-text-muted);
-}
-
 .sandbox-block-props summary {
   cursor: pointer;
-}
-
-.sandbox-block-props summary:focus-visible {
-  outline: calc(var(--idg-focus-ring-width) * var(--idg-focus-emphasis)) var(--idg-focus-ring-style)
-    var(--idg-color-focus-ring);
-  outline-offset: var(--idg-focus-ring-offset);
 }
 
 .sandbox-block-controls {

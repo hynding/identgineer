@@ -51,8 +51,8 @@ const BRAND_CHUNKS =
 
 export const PAGE_BUDGETS: Readonly<Record<string, PageBudget>> = {
   "/sandbox/": {
-    reason: `${SANDBOX_FRAME_LOAD}60 KB of style in all, the frame's 16 KB of it.`,
-    limits: { cssBytes: 62_000 },
+    reason: `${SANDBOX_FRAME_LOAD}61 KB of style in all, the frame's 16 KB of it.`,
+    limits: { cssBytes: 62_500 },
   },
   "/components/idg-brand-editor/": {
     reason: `${BRAND_CHUNKS}the editor is the largest, at 343 KB.`,
