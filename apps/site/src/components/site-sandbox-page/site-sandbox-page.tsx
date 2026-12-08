@@ -25,7 +25,13 @@ import {
   type FrameSizing,
 } from "../../sandbox/frame-height";
 import { readFrameMessage, sandboxMessage } from "../../sandbox/protocol";
-import { blockOf, newBlock, type BlockEdit, type BlockView } from "../../sandbox/slot-blocks";
+import {
+  blockOf,
+  newBlock,
+  nodesToFill,
+  type BlockEdit,
+  type BlockView,
+} from "../../sandbox/slot-blocks";
 import {
   CONTENT_LIMITS,
   SLOT_CONTENT,
@@ -36,10 +42,11 @@ import {
 } from "../../sandbox/slot-content";
 import {
   decodeState,
-  editState,
   encodeState,
   onlyTextChanged,
   startState,
+  tryEdit,
+  type EditRefusal,
   type SandboxState,
   type StateEdit,
 } from "../../sandbox/state";
@@ -72,6 +79,18 @@ const INVALID: Readonly<Record<"number" | UrlKind, string>> = {
   number: `A number from -${String(SANDBOX_LIMITS.number)} to ${String(SANDBOX_LIMITS.number)}.`,
   link: "An http or https address, or one relative to the site. Other schemes are not taken.",
 };
+
+/** Why an edit was not made, or a block cannot be added, by the bound it would pass. */
+const REFUSED: Readonly<Record<Exclude<EditRefusal, "gone">, string>> = {
+  nodes: `The slots hold at most ${String(CONTENT_LIMITS.nodes)} blocks and pieces of text, all of them together.`,
+  text: `A text holds at most ${String(CONTENT_LIMITS.text)} characters.`,
+  characters: `The slots hold at most ${String(CONTENT_LIMITS.characters)} characters of text and properties, all of them together.`,
+  depth: `Elements go at most ${String(CONTENT_LIMITS.depth)} deep.`,
+  address: `The address of this state would be longer than the ${String(SANDBOX_LIMITS.fragment)} characters a link keeps; letters outside a to z and other symbols take more of it.`,
+};
+
+/** A field's element, whose shown value the page puts back when an edit typed into it is not made. */
+type FieldElement = EventTarget & { value: string };
 
 /** What a choice's option is called: a sample picture by its name, empty text said as such. */
 function optionLabel(option: string | number, pictures: boolean): string {
@@ -182,8 +201,16 @@ export class SiteSandboxPage {
   @State() blockDrafts: Readonly<Record<string, string>> = {};
   /** The kind of block each slot's editor would add next, by slot. */
   @State() addChoices: Readonly<Record<string, string>> = {};
-  /** What the last change of a slot's blocks did, said in the Content panel's live region. */
-  @State() announcement = "";
+  /**
+   * What the last change of a slot's blocks did, or why an edit was not made, said in the Content
+   * panel's live region; its number is new with each, so the same words said again are said again.
+   */
+  @State() announcement: { readonly text: string; readonly id: number } = { text: "", id: 0 };
+  /**
+   * The last edit not made, by the control it came from, and why: the control shows its value as
+   * the state holds it, and the reason beside it, until an edit is made.
+   */
+  @State() refusal: { readonly control: string; readonly text: string } | undefined;
 
   private parsed: Catalogue | undefined;
   private frame: HTMLIFrameElement | undefined;
@@ -377,7 +404,8 @@ export class SiteSandboxPage {
     this.blockDrafts = {};
     this.blockKeys.clear();
     this.emptyKeys.clear();
-    this.announcement = "";
+    this.refusal = undefined;
+    this.announce("");
     this.dropped = dropped;
     this.change(state, true);
   }
@@ -394,27 +422,51 @@ export class SiteSandboxPage {
     if (entry !== undefined && entry.tag !== this.state?.tag) this.open(startState(entry));
   };
 
+  private announce(text: string) {
+    this.announcement = { text, id: this.announcement.id + 1 };
+  }
+
   /**
-   * Makes an edit from a control, which names the component whose control made it: every edit goes
-   * through editState, which starts from the state as it is now (an edit can come before the page has
-   * drawn the one before it), drops one from a control of a component no longer open, and never
-   * makes a state the catalogue refuses. A text a property's control refuses is kept as a draft.
+   * Makes an edit from a control, which names the component whose control made it, and whether it
+   * was made: every edit goes through `tryEdit`, which starts from the state as it is now (an edit
+   * can come before the page has drawn the one before it), drops one from a control of a component
+   * or a block no longer there, refuses one past a bound, and never makes a state the catalogue
+   * refuses. An edit past a bound is not made in part: the control (`control`, its name for the
+   * refusal) is told why, and shows the value the state holds again. A text a property's control
+   * refuses is kept as a draft.
    */
-  private edit(edit: StateEdit, draft?: string) {
-    if (this.parsed === undefined) return;
-    const next = editState(this.state, edit, this.parsed);
-    if (next === undefined) return;
+  private edit(edit: StateEdit, control: string, draft?: string): boolean {
+    if (this.parsed === undefined) return false;
+    const outcome = tryEdit(this.state, edit, this.parsed);
+    if (!("state" in outcome)) {
+      if (outcome.refused !== "gone") {
+        this.refusal = { control, text: `Not made. ${REFUSED[outcome.refused]}` };
+      }
+      return false;
+    }
+    this.refusal = undefined;
     if (edit.kind === "prop") {
       const drafts = Object.fromEntries(
         Object.entries(this.drafts).filter(([name]) => name !== edit.name),
       );
       this.drafts = draft === undefined ? drafts : { ...drafts, [edit.name]: draft };
     }
-    this.change(next);
+    this.change(outcome.state);
+    return true;
   }
 
-  private setProp(tag: string, prop: ControlledProp, value: PropValue | undefined, draft?: string) {
-    this.edit({ tag, kind: "prop", name: prop.name, value }, draft);
+  /** The refusal to show at a control, if the last edit not made came from it. */
+  private refusalAt(control: string): string | undefined {
+    return this.refusal?.control === control ? this.refusal.text : undefined;
+  }
+
+  private setProp(
+    tag: string,
+    prop: ControlledProp,
+    value: PropValue | undefined,
+    draft?: string,
+  ): boolean {
+    return this.edit({ tag, kind: "prop", name: prop.name, value }, `prop/${prop.name}`, draft);
   }
 
   /**
@@ -422,10 +474,12 @@ export class SiteSandboxPage {
    * a refused text never leaves the part of it typed before it was refused (`javascript` before
    * `javascript:`) drawn.
    */
-  private typed(tag: string, prop: ControlledProp, text: string) {
+  private typed(tag: string, prop: ControlledProp, text: string): boolean {
+    let made = false;
     typedValue(prop, text, (value, draft) => {
-      this.setProp(tag, prop, value, draft);
+      made = this.setProp(tag, prop, value, draft);
     });
+    return made;
   }
 
   private readonly reset = () => {
@@ -438,52 +492,71 @@ export class SiteSandboxPage {
       prop,
       state.props[prop.name],
       this.drafts[prop.name],
-      (value) => {
-        this.setProp(state.tag, prop, value);
-      },
-      (text) => {
-        this.typed(state.tag, prop, text);
-      },
+      `prop/${prop.name}`,
+      () => ({ value: this.state?.props[prop.name], draft: this.drafts[prop.name] }),
+      (value) => this.setProp(state.tag, prop, value),
+      (text) => this.typed(state.tag, prop, text),
     );
   }
 
   /**
    * A property's control: a choice, a switch, or a field for text or a number, which shows the text
    * typed (`draft`) while its control does not take it. Used for the component's own properties and
-   * for those of a component in its slots.
+   * for those of a component in its slots. Each change says whether it was made (`set`, `type`);
+   * one not made puts the control back to what the state holds (`now`), with the reason beside it.
    */
   private renderPropControl(
     prop: ControlledProp,
     value: PropValue | undefined,
     draft: string | undefined,
-    set: (value: PropValue | undefined) => void,
-    type: (text: string) => void,
+    name: string,
+    now: () => { readonly value: PropValue | undefined; readonly draft: string | undefined },
+    set: (value: PropValue | undefined) => boolean,
+    type: (text: string) => boolean,
   ) {
     const { control } = prop;
     const hint = defaultHint(prop);
+    const refused = this.refusalAt(name);
+    const isChecked = (current: PropValue | undefined) =>
+      current === true || (current === undefined && control.default === true);
+    const position = (current: PropValue | undefined) => {
+      const index = control.kind === "choice" ? control.options.indexOf(current as never) : -1;
+      return index < 0 ? UNSET : String(index);
+    };
     switch (control.kind) {
       case "boolean":
-        return (
+        return [
           <idg-checkbox
             class="sandbox-control"
-            checked={value === true || (value === undefined && control.default === true)}
-            accessible-description={hint}
+            checked={isChecked(value)}
+            invalid={refused !== undefined}
+            accessible-description={refused === undefined ? hint : `${hint} ${refused}`}
             onIdgChange={(event: CustomEvent<{ readonly checked: boolean }>) => {
-              set(event.detail.checked);
+              if (set(event.detail.checked)) return;
+              (event.target as EventTarget & { checked: boolean }).checked = isChecked(now().value);
+              // A checkbox has no field to say it: the panel's live region does.
+              if (this.refusal !== undefined) this.announce(this.refusal.text);
             }}
           >
             {prop.name}
-          </idg-checkbox>
-        );
+          </idg-checkbox>,
+          refused === undefined ? null : <p class="sandbox-note">{refused}</p>,
+        ];
       case "choice": {
         const index = control.options.findIndex((option) => option === value);
         return (
-          <idg-field class="sandbox-control" label={prop.name} hint={hint}>
+          <idg-field
+            class="sandbox-control"
+            label={prop.name}
+            hint={hint}
+            {...(refused === undefined ? {} : { error: refused })}
+          >
             <idg-select
               value={index < 0 ? UNSET : String(index)}
               onIdgChange={(event: CustomEvent<{ readonly value: string }>) => {
                 const chosen = control.options[Number(event.detail.value)];
-                set(event.detail.value === UNSET ? undefined : chosen);
+                if (set(event.detail.value === UNSET ? undefined : chosen)) return;
+                (event.target as FieldElement).value = position(now().value);
               }}
             >
               {index < 0 || control.optional ? (
@@ -503,12 +576,14 @@ export class SiteSandboxPage {
       case "number":
       case "text": {
         const kind = control.kind === "number" ? "number" : control.url;
+        const error =
+          refused ?? (draft !== undefined && kind !== undefined ? INVALID[kind] : undefined);
         return (
           <idg-field
             class="sandbox-control"
             label={prop.name}
             hint={hint}
-            {...(draft !== undefined && kind !== undefined ? { error: INVALID[kind] } : {})}
+            {...(error === undefined ? {} : { error })}
           >
             <idg-input
               type={control.kind === "number" ? "number" : "text"}
@@ -516,7 +591,9 @@ export class SiteSandboxPage {
               maxlength={SANDBOX_LIMITS.text}
               invalid={draft !== undefined}
               onIdgInput={(event: CustomEvent<{ readonly value: string }>) => {
-                type(event.detail.value);
+                if (type(event.detail.value)) return;
+                const current = now();
+                (event.target as FieldElement).value = current.draft ?? shown(current.value);
               }}
             />
           </idg-field>
@@ -555,31 +632,47 @@ export class SiteSandboxPage {
     return index < 0 ? undefined : { index, count };
   }
 
-  /** Makes an edit of a slot's blocks, which `editState` checks whole like any other. */
-  private editBlocks(tag: string, slot: string, edit: BlockEdit) {
-    this.edit({ tag, kind: "content", slot, edit });
+  /** The node of the block of a key as the state holds it now, or undefined once it is gone. */
+  private blockNode(slot: string, key: number): SlotNode | undefined {
+    const at = this.blockAt(slot, key);
+    return at === undefined ? undefined : this.state?.slots[slot]?.[at.index];
+  }
+
+  /** The text a block's field shows for the block of a key as the state holds it now. */
+  private blockText(slot: string, key: number): string {
+    const node = this.blockNode(slot, key);
+    const view = node === undefined ? undefined : blockOf(node);
+    return view === undefined || view.kind === "nested" ? "" : (view.text ?? "");
+  }
+
+  /** Makes an edit of a slot's blocks, which `tryEdit` checks whole like any other. */
+  private editBlocks(tag: string, slot: string, edit: BlockEdit, control: string): boolean {
+    return this.edit({ tag, kind: "content", slot, edit }, control);
   }
 
   /**
    * Makes an edit that adds, moves or removes a block: says what it did in the panel's live region,
-   * and puts focus where the visitor's next step is, once the blocks are drawn again. A draft of a
-   * block's property is of a block at a place that has changed, so none is kept.
+   * and puts focus where the visitor's next step is, once the blocks are drawn again. The blocks'
+   * keys follow it, and with them each block's open properties and drafts.
    */
   private restructure(
     tag: string,
     slot: CatalogueSlot,
     edit: BlockEdit,
-    said: string,
+    said: (count: number) => string,
     focus: { readonly index: number; readonly action: string } | undefined,
     rekey: (keys: readonly number[]) => readonly number[],
   ) {
     const keys = this.keysOf(slot.name, (this.state?.slots[slot.name] ?? []).length);
-    const before = this.state;
-    this.editBlocks(tag, slot.name, edit);
-    if (this.state === before) return;
+    const control = `add/${slot.name}`;
+    if (!this.editBlocks(tag, slot.name, edit, control)) {
+      // Only an addition can pass a bound; the Add button has no field to say it, the region does.
+      const refused = this.refusalAt(control);
+      if (refused !== undefined) this.announce(refused);
+      return;
+    }
     this.blockKeys.set(slot.name, rekey(keys));
-    this.blockDrafts = {};
-    this.announcement = said;
+    this.announce(said((this.state?.slots[slot.name] ?? []).length));
     this.focusNext = { slot: slot.name, ...(focus ?? { index: -1, action: "add" }) };
   }
 
@@ -606,7 +699,6 @@ export class SiteSandboxPage {
     key: number,
     index: number,
     view: BlockView,
-    room: number,
     unsaved: boolean,
   ) {
     if (view.kind === "nested") {
@@ -620,42 +712,52 @@ export class SiteSandboxPage {
     if (view.kind === "element" && view.text === undefined) return null;
     const text = view.text ?? "";
     const label = index === 0 ? slotLabel(slot) : `${slotLabel(slot)}, block ${String(index + 1)}`;
-    const maxlength = Math.min(CONTENT_LIMITS.text, text.length + room);
+    const control = `block/${slot.name}/${String(key)}`;
+    const refused = this.refusalAt(control);
+    // No length is set on the field: a text past a bound is refused whole, and said so, rather
+    // than cut by the field to a text the visitor did not type.
     const typed = (event: CustomEvent<{ readonly value: string }>) => {
       const text = event.detail.value;
+      const field = event.target as FieldElement;
       const at = this.blockAt(slot.name, key);
       if (at !== undefined) {
-        this.editBlocks(tag, slot.name, { op: "text", index: at.index, text });
+        if (!this.editBlocks(tag, slot.name, { op: "text", index: at.index, text }, control)) {
+          field.value = this.blockText(slot.name, key);
+        } else if (this.state?.slots[slot.name] === undefined) {
+          // Its text typed away, the slot is empty again, and its unsaved block is this one.
+          this.emptyKeys.set(slot.name, key);
+        }
         return;
       }
       // The unsaved block is added by the first key typed into it, and keeps its key, so the keys
       // typed before the editor is drawn again reach it too; once the slot holds another block, a
       // key typed into a field drawn for it as empty reaches nothing.
       if (!unsaved || (this.state?.slots[slot.name] ?? []).length > 0) return;
-      const before = this.state;
-      this.editBlocks(tag, slot.name, { op: "add", node: text });
-      if (this.state === before) return;
+      if (!this.editBlocks(tag, slot.name, { op: "add", node: text }, control)) {
+        field.value = "";
+        return;
+      }
       this.blockKeys.set(slot.name, [key]);
       this.emptyKeys.delete(slot.name);
     };
+    const error = refused === undefined ? {} : { error: refused };
     if (view.kind === "list") {
       return (
-        <idg-field class="sandbox-control" label={label} hint="One item on each line.">
-          <idg-textarea
-            data-action="text"
-            value={text}
-            rows={3}
-            maxlength={maxlength}
-            onIdgInput={typed}
-          />
+        <idg-field class="sandbox-control" label={label} hint="One item on each line." {...error}>
+          <idg-textarea data-action="text" value={text} rows={3} onIdgInput={typed} />
         </idg-field>
       );
     }
     return (
-      <idg-field class="sandbox-control" label={label} hint="Set as text, never as markup.">
+      <idg-field
+        class="sandbox-control"
+        label={label}
+        hint="Set as text, never as markup."
+        {...error}
+      >
         {/* One line, as the slot's text is drawn; and a prerendered input shows its value, which a
             prerendered idg-textarea does not until it has run. */}
-        <idg-input data-action="text" value={text} maxlength={maxlength} onIdgInput={typed} />
+        <idg-input data-action="text" value={text} onIdgInput={typed} />
       </idg-field>
     );
   }
@@ -674,29 +776,36 @@ export class SiteSandboxPage {
         <div class="sandbox-block-controls">
           {props.map((prop) => {
             const draftKey = `${slot.name}/${String(key)}/${prop.name}`;
-            const change = (value: PropValue | undefined, draft?: string) => {
+            const change = (value: PropValue | undefined, draft?: string): boolean => {
               const at = this.blockAt(slot.name, key);
-              if (at === undefined) return;
+              if (at === undefined) return false;
+              const edit: BlockEdit = { op: "prop", index: at.index, name: prop.name, value };
+              if (!this.editBlocks(tag, slot.name, edit, `block/${draftKey}`)) return false;
               const drafts = Object.fromEntries(
                 Object.entries(this.blockDrafts).filter(([name]) => name !== draftKey),
               );
               this.blockDrafts = draft === undefined ? drafts : { ...drafts, [draftKey]: draft };
-              this.editBlocks(tag, slot.name, {
-                op: "prop",
-                index: at.index,
-                name: prop.name,
-                value,
-              });
+              return true;
             };
             return this.renderPropControl(
               prop,
               node.props[prop.name],
               this.blockDrafts[draftKey],
-              (value) => {
-                change(value);
+              `block/${draftKey}`,
+              () => {
+                const current = this.blockNode(slot.name, key);
+                return {
+                  value: typeof current === "string" ? undefined : current?.props[prop.name],
+                  draft: this.blockDrafts[draftKey],
+                };
               },
+              (value) => change(value),
               (text) => {
-                typedValue(prop, text, change);
+                let made = false;
+                typedValue(prop, text, (value, draft) => {
+                  made = change(value, draft);
+                });
+                return made;
               },
             );
           })}
@@ -717,7 +826,6 @@ export class SiteSandboxPage {
     nodes: readonly SlotNode[],
     keys: readonly number[],
     index: number,
-    room: number,
     unsaved: boolean,
   ) {
     const node = nodes[index];
@@ -746,7 +854,7 @@ export class SiteSandboxPage {
           <p class="sandbox-note" aria-hidden="true">
             {String(index + 1)}. {view.kind === "text" ? "Text" : <code>{view.tag}</code>}
           </p>
-          {this.renderBlockText(tag, slot, key, index, view, room, unsaved)}
+          {this.renderBlockText(tag, slot, key, index, view, unsaved)}
           {this.renderBlockProps(tag, slot, key, node)}
           <div class="sandbox-block-actions">
             <idg-button
@@ -761,7 +869,7 @@ export class SiteSandboxPage {
                   tag,
                   slot,
                   { op: "move", index: at.index, by: -1 },
-                  `Moved ${whereAt(at.index)} up: it is block ${String(at.index)} now.`,
+                  () => `Moved ${whereAt(at.index)} up: it is block ${String(at.index)} now.`,
                   { index: at.index - 1, action: "up" },
                   swap(at.index, -1),
                 );
@@ -781,7 +889,7 @@ export class SiteSandboxPage {
                   tag,
                   slot,
                   { op: "move", index: at.index, by: 1 },
-                  `Moved ${whereAt(at.index)} down: it is block ${String(at.index + 2)} now.`,
+                  () => `Moved ${whereAt(at.index)} down: it is block ${String(at.index + 2)} now.`,
                   { index: at.index + 1, action: "down" },
                   swap(at.index, 1),
                 );
@@ -802,7 +910,8 @@ export class SiteSandboxPage {
                   tag,
                   slot,
                   { op: "remove", index: at.index },
-                  `Removed ${whereAt(at.index)}, ${name}.`,
+                  (count) =>
+                    `Removed ${whereAt(at.index)}, ${name}: ${count === 0 ? "the slot is empty" : `${plural(count, "block")} left`}.`,
                   next < 0 ? undefined : { index: next, action: "remove" },
                   (current) => current.filter((_key, place) => place !== at.index),
                 );
@@ -816,22 +925,49 @@ export class SiteSandboxPage {
     );
   }
 
+  /**
+   * Why a block of a kind cannot be added to a slot now, or undefined when it can: the slots have no
+   * room for it and the text it is added to hold, or adding it would pass another bound.
+   */
+  private addBlocked(tag: string, slot: CatalogueSlot, kind: string): string | undefined {
+    const state = this.state;
+    if (state === undefined || this.parsed === undefined) return undefined;
+    const what = kind === TEXT ? "text" : kind;
+    const left = CONTENT_LIMITS.nodes - contentSize(state.slots).nodes;
+    const needs = nodesToFill(kind);
+    if (needs > left) {
+      return `No room to add ${what}: with its text it takes ${String(needs)} of the ${String(CONTENT_LIMITS.nodes)} blocks and pieces of text the slots hold, and ${String(left)} ${left === 1 ? "is" : "are"} left.`;
+    }
+    const edit: StateEdit = {
+      tag,
+      kind: "content",
+      slot: slot.name,
+      edit: { op: "add", node: newBlock(kind) },
+    };
+    const outcome = tryEdit(state, edit, this.parsed);
+    return "refused" in outcome && outcome.refused !== "gone"
+      ? `No room to add ${what}. ${REFUSED[outcome.refused]}`
+      : undefined;
+  }
+
   /** The control that adds a block: a choice of what the slot takes, unless it takes one thing. */
-  private renderAdd(tag: string, slot: CatalogueSlot, takes: readonly string[], full: boolean) {
+  private renderAdd(tag: string, slot: CatalogueSlot, takes: readonly string[]) {
     // Read when the button is pressed, so a choice made just before is the one added.
     const choice = () =>
       takes.find((candidate) => candidate === this.addChoices[slot.name]) ?? takes[0];
     const chosen = choice();
     if (chosen === undefined) return null;
+    const blocked = this.addBlocked(tag, slot, chosen);
     const add = () => {
       const adding = choice();
-      if (full || adding === undefined) return;
+      if (adding === undefined || this.addBlocked(tag, slot, adding) !== undefined) return;
       const count = (this.state?.slots[slot.name] ?? []).length;
       this.restructure(
         tag,
         slot,
         { op: "add", node: newBlock(adding) },
-        `Added block ${String(count + 1)} to the ${slotLabel(slot, false)}: ${adding === TEXT ? "text" : adding}.`,
+        () =>
+          `Added block ${String(count + 1)} to the ${slotLabel(slot, false)}: ${adding === TEXT ? "text" : adding}.`,
         { index: count, action: "text" },
         (current) => [...current, this.newKey()],
       );
@@ -854,7 +990,13 @@ export class SiteSandboxPage {
             </idg-select>
           </idg-field>
         )}
-        <idg-button variant="secondary" size="sm" unavailable={full} onClick={add}>
+        <idg-button
+          variant="secondary"
+          size="sm"
+          unavailable={blocked !== undefined}
+          {...(blocked === undefined ? {} : { "accessible-description": blocked })}
+          onClick={add}
+        >
           {takes.length === 1 ? (
             <span>
               Add <code>{chosen}</code>
@@ -864,6 +1006,7 @@ export class SiteSandboxPage {
           )}
           <span class="visually-hidden"> to the {slotLabel(slot, false)}</span>
         </idg-button>
+        {blocked === undefined ? null : <p class="sandbox-note">{blocked}</p>}
       </div>
     );
   }
@@ -873,10 +1016,13 @@ export class SiteSandboxPage {
    * its properties, which the visitor adds, changes, moves and removes, or the reason it has none.
    */
   private renderSlots(entry: CatalogueEntry, state: SandboxState) {
-    if (entry.slots.length === 0) return <p class="sandbox-note">It has no slots.</p>;
-    const size = contentSize(state.slots);
-    const room = Math.max(0, CONTENT_LIMITS.characters - size.characters);
-    const full = size.nodes >= CONTENT_LIMITS.nodes;
+    const status = (
+      <p class="visually-hidden" role="status">
+        <span key={this.announcement.id}>{this.announcement.text}</span>
+      </p>
+    );
+    if (entry.slots.length === 0) return [<p class="sandbox-note">It has no slots.</p>, status];
+    const full = contentSize(state.slots).nodes >= CONTENT_LIMITS.nodes;
     return [
       ...entry.slots.map((slot) => {
         const saved = state.slots[slot.name] ?? [];
@@ -900,11 +1046,11 @@ export class SiteSandboxPage {
                 ) : (
                   <ol class="sandbox-blocks">
                     {nodes.map((_node, index) =>
-                      this.renderBlock(state.tag, slot, nodes, keys, index, room, unsaved),
+                      this.renderBlock(state.tag, slot, nodes, keys, index, unsaved),
                     )}
                   </ol>
                 ),
-                this.renderAdd(state.tag, slot, SLOT_CONTENT[slot.content], full),
+                this.renderAdd(state.tag, slot, SLOT_CONTENT[slot.content]),
               ]
             )}
           </section>
@@ -916,9 +1062,7 @@ export class SiteSandboxPage {
           take.
         </p>
       ) : null,
-      <p class="visually-hidden" role="status">
-        {this.announcement}
-      </p>,
+      status,
     ];
   }
 
