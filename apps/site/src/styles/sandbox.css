@@ -170,6 +170,82 @@
   overflow-wrap: anywhere;
 }
 
+/* A slot's editor: its blocks in a list, each in a box of its own with its text, its properties
+   folded away and its buttons, which wrap onto more lines where one cannot hold them. */
+.sandbox-slot,
+.sandbox-blocks,
+.sandbox-block-body,
+.sandbox-block-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(var(--idg-space-s) * var(--idg-density-gap-scale));
+  justify-self: stretch;
+  justify-items: start;
+  min-inline-size: 0;
+}
+
+.sandbox-slot > *,
+.sandbox-block-body > * {
+  max-inline-size: 100%;
+  margin: 0;
+}
+
+.sandbox-slot h4 {
+  font-size: calc(var(--idg-font-size-step-0) * var(--idg-ux-type-scale));
+}
+
+.sandbox-blocks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sandbox-block-body {
+  padding: var(--idg-space-s);
+  border: var(--idg-border-width) var(--idg-border-style) var(--idg-color-border);
+  border-radius: var(--idg-shape-radius-sm);
+  background: var(--idg-color-bg-subtle);
+}
+
+.sandbox-block-body > .sandbox-control,
+.sandbox-block-props,
+.sandbox-blocks,
+.sandbox-block-controls > * {
+  justify-self: stretch;
+}
+
+.sandbox-block-kind {
+  color: var(--idg-color-text-muted);
+}
+
+.sandbox-block-props summary {
+  cursor: pointer;
+}
+
+.sandbox-block-props summary:focus-visible {
+  outline: calc(var(--idg-focus-ring-width) * var(--idg-focus-emphasis)) var(--idg-focus-ring-style)
+    var(--idg-color-focus-ring);
+  outline-offset: var(--idg-focus-ring-offset);
+}
+
+.sandbox-block-controls {
+  padding-block-start: var(--idg-space-s);
+}
+
+.sandbox-block-actions,
+.sandbox-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--idg-space-xs);
+  max-inline-size: 100%;
+}
+
+.sandbox-add > idg-field {
+  flex: 1 1 var(--idg-size-xs);
+  min-inline-size: 0;
+}
+
 /* The event log keeps the last events, the newest last, and scrolls along itself past a few. */
 .sandbox-log {
   box-sizing: border-box;

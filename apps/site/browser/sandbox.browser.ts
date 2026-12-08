@@ -469,7 +469,7 @@ test.describe("the sandbox", () => {
       for (const prop of entry.props) props[prop.name] = acceptedValue(prop.control);
       const frame = await openSandbox(
         page,
-        `/sandbox/#${encodeState({ tag: entry.tag, props, slot: entry.defaultSlot ? "Text" : "" })}`,
+        `/sandbox/#${encodeState({ tag: entry.tag, props, slots: entry.start.slots })}`,
       );
       await expect(page.locator(".sandbox-address-note")).toBeHidden();
       // Every property is drawn as its attribute, and the element has rendered.
@@ -507,7 +507,7 @@ test.describe("the sandbox", () => {
       for (const picture of SAMPLE_PICTURES) {
         const frame = await openSandbox(
           page,
-          `/sandbox/#${encodeState({ tag, props: { ...start, [prop]: picture }, slot: "" })}`,
+          `/sandbox/#${encodeState({ tag, props: { ...start, [prop]: picture }, slots: {} })}`,
         );
         await page.locator(".sandbox-frame").scrollIntoViewIfNeeded();
         await expect
@@ -517,7 +517,7 @@ test.describe("the sandbox", () => {
     }
     const frame = await openSandbox(
       page,
-      `/sandbox/#${encodeState({ tag: "idg-brand-logo", props: { name: "Acme", logo: SAMPLE_LOGO }, slot: "" })}`,
+      `/sandbox/#${encodeState({ tag: "idg-brand-logo", props: { name: "Acme", logo: SAMPLE_LOGO }, slots: {} })}`,
     );
     await page.locator(".sandbox-frame").scrollIntoViewIfNeeded();
     await expect.poll(() => paintedImages(frame)).toEqual(["data:image/svg+xml"]);

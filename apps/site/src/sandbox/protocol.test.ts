@@ -24,8 +24,11 @@ const BUTTON: CatalogueEntry = {
   uncontrolled: [],
   events: [{ name: "idgPick", detail: "PickDetail" }],
   defaultSlot: true,
-  namedSlots: [],
-  start: { props: {}, slot: "" },
+  slots: [
+    { name: "", description: "", content: "label" },
+    { name: "start", description: "", content: "icon" },
+  ],
+  start: { props: {}, slots: {} },
 };
 const CATALOGUE: Catalogue = { components: [BUTTON] };
 
@@ -34,7 +37,11 @@ const render = (overrides: Record<string, unknown> = {}) => ({
   version: SANDBOX_PROTOCOL_VERSION,
   type: "render",
   variation: { theme: "ember", design: "glass", layout: "bento", ux: "focus", scheme: "dark" },
-  preview: { tag: "idg-button", props: { variant: "ghost" }, slot: "Hi" },
+  preview: {
+    tag: "idg-button",
+    props: { variant: "ghost" },
+    slots: { "": ["Hi ", { tag: "strong", props: {}, children: ["there"] }] },
+  },
   draw: 3,
   fresh: false,
   ...overrides,
@@ -48,7 +55,7 @@ describe("what the frame makes of the page's messages", () => {
       preview: {
         tag: "idg-button",
         props: expect.objectContaining({ variant: "ghost" }) as unknown,
-        slot: "Hi",
+        slots: { "": ["Hi ", { tag: "strong", props: {}, children: ["there"] }] },
       },
       draw: 3,
       fresh: false,
@@ -86,7 +93,7 @@ describe("what the frame makes of the page's messages", () => {
       "a draw past counting",
       sandboxMessage({ type: "measure", draw: Number.MAX_SAFE_INTEGER + 2 }),
     ],
-    ["another version", { ...sandboxMessage({ type: "measure", draw: 7 }), version: 2 }],
+    ["another version", { ...sandboxMessage({ type: "measure", draw: 7 }), version: 3 }],
   ])("ignores a request for the height again with %s", (_, data) => {
     expect(readPageMessage(data, CATALOGUE)).toBeUndefined();
   });
@@ -96,8 +103,9 @@ describe("what the frame makes of the page's messages", () => {
     ["null", null],
     ["a list", [render()]],
     ["another protocol", render({ protocol: "other" })],
-    ["another version", render({ version: 2 })],
-    ["a version as text", render({ version: "1" })],
+    ["another version", render({ version: 3 })],
+    ["a version as text", render({ version: "2" })],
+    ["the first version", render({ version: 1 })],
     ["another type", render({ type: "eval" })],
     [
       "a message the frame sends",
@@ -120,27 +128,61 @@ describe("what the frame makes of the page's messages", () => {
     ["a draw past counting", render({ draw: Number.MAX_SAFE_INTEGER + 2 }), "malformed"],
     [
       "an unknown tag",
-      render({ preview: { tag: "script", props: {}, slot: "" } }),
+      render({ preview: { tag: "script", props: {}, slots: {} } }),
       "unknown-state",
     ],
     [
       "an unknown property",
-      render({ preview: { tag: "idg-button", props: { onclick: "x" }, slot: "" } }),
+      render({ preview: { tag: "idg-button", props: { onclick: "x" }, slots: {} } }),
       "unknown-state",
     ],
     [
       "a value outside its choice",
-      render({ preview: { tag: "idg-button", props: { variant: "<b>" }, slot: "" } }),
+      render({ preview: { tag: "idg-button", props: { variant: "<b>" }, slots: {} } }),
       "unknown-state",
     ],
     [
       "a huge slot",
-      render({ preview: { tag: "idg-button", props: {}, slot: "x".repeat(10_000_000) } }),
+      render({
+        preview: { tag: "idg-button", props: {}, slots: { "": ["x".repeat(10_000_000)] } },
+      }),
+      "unknown-state",
+    ],
+    [
+      "the first version's text in place of slots",
+      render({ preview: { tag: "idg-button", props: {}, slot: "Hi" } }),
+      "unknown-state",
+    ],
+    [
+      "markup in a slot",
+      render({
+        preview: {
+          tag: "idg-button",
+          props: {},
+          slots: { "": [{ tag: "img", props: { src: "x", onerror: "alert(1)" }, children: [] }] },
+        },
+      }),
+      "unknown-state",
+    ],
+    [
+      "a slot attribute on a slot's element",
+      render({
+        preview: {
+          tag: "idg-button",
+          props: {},
+          slots: { "": [{ tag: "span", props: { slot: "start" }, children: ["x"] }] },
+        },
+      }),
+      "unknown-state",
+    ],
+    [
+      "content for a slot the component has not",
+      render({ preview: { tag: "idg-button", props: {}, slots: { end: ["x"] } } }),
       "unknown-state",
     ],
     [
       "markup as an object",
-      render({ preview: { tag: "idg-button", props: { variant: { html: "<b>" } }, slot: "" } }),
+      render({ preview: { tag: "idg-button", props: { variant: { html: "<b>" } }, slots: {} } }),
       "unknown-state",
     ],
   ])("refuses a render with %s, by a fixed word", (_, data, reason) => {

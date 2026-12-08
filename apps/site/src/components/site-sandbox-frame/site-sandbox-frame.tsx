@@ -179,9 +179,16 @@ export class SiteSandboxFrame {
     if (entry === undefined) return;
     showVariation(document.documentElement, { ...DEFAULT_VARIATION, ...message.variation });
     const previous = message.fresh ? undefined : this.preview;
-    this.preview = drawPreview(this.root, entry, message.preview, previous, (name, detail) => {
-      this.post({ type: "event", tag: entry.tag, name, detail: detailText(detail) });
-    });
+    this.preview = drawPreview(
+      this.root,
+      entry,
+      message.preview,
+      previous,
+      (name, detail) => {
+        this.post({ type: "event", tag: entry.tag, name, detail: detailText(detail) });
+      },
+      catalogue,
+    );
     // Said once the element has rendered, so the page never shows a preview the component has not
     // drawn yet; a state sent meanwhile replaces this one, and only the last is said to be drawn.
     const drawing = (this.drawing += 1);

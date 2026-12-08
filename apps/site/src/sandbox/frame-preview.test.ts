@@ -1,8 +1,10 @@
 import { Window } from "happy-dom";
 import { describe, expect, it } from "vitest";
-import type { CatalogueEntry, PropValue } from "./catalogue.ts";
+import type { Catalogue, CatalogueEntry, PropValue } from "./catalogue.ts";
 import { drawPreview, type Preview } from "./frame-preview.ts";
+import type { SlotContent, SlotNode } from "./slot-content.ts";
 import type { SandboxState } from "./state.ts";
+import { CATALOGUE as COMPONENTS } from "./test-catalogue.ts";
 
 const ENTRY: CatalogueEntry = {
   tag: "idg-sample",
@@ -22,9 +24,22 @@ const ENTRY: CatalogueEntry = {
   uncontrolled: [],
   events: [{ name: "idgPick", detail: "PickDetail" }],
   defaultSlot: true,
-  namedSlots: [],
-  start: { props: {}, slot: "" },
+  slots: [
+    { name: "", description: "", content: "flow" },
+    { name: "footer", description: "", content: "actions" },
+    { name: "header", description: "", content: "flow" },
+    { name: "media", description: "", reason: "None." },
+  ],
+  start: { props: {}, slots: {} },
 };
+
+/** The sample's catalogue, with the components its slots take. */
+const CATALOGUE: Catalogue = {
+  components: [ENTRY, { ...ENTRY, tag: "idg-other" }, ...COMPONENTS.components],
+};
+
+const element = (tag: string, props: Record<string, PropValue> = {}, ...children: SlotNode[]) =>
+  ({ tag, props, children }) as SlotNode;
 
 function root(): HTMLElement {
   const window = new Window({ url: "https://example.test/" });
@@ -33,8 +48,12 @@ function root(): HTMLElement {
   return element as unknown as HTMLElement;
 }
 
-function state(props: Record<string, PropValue>, slot = "", tag = ENTRY.tag): SandboxState {
-  return { tag, props, slot };
+function state(
+  props: Record<string, PropValue>,
+  slots: SlotContent | string = {},
+  tag = ENTRY.tag,
+): SandboxState {
+  return { tag, props, slots: typeof slots === "string" ? { "": [slots] } : slots };
 }
 
 /** Draws the states one after another, as the frame does, and gives each preview and the root. */
@@ -43,9 +62,16 @@ function drawAll(states: readonly SandboxState[], events: [string, unknown][] = 
   const previews: Preview[] = [];
   for (const next of states) {
     previews.push(
-      drawPreview(target, ENTRY, next, previews.at(-1), (name, detail) => {
-        events.push([name, detail]);
-      }),
+      drawPreview(
+        target,
+        ENTRY,
+        next,
+        previews.at(-1),
+        (name, detail) => {
+          events.push([name, detail]);
+        },
+        CATALOGUE,
+      ),
     );
   }
   return { target, previews };
@@ -87,6 +113,7 @@ describe("drawing the sandbox's preview", () => {
       state({ open: false, variant: "ghost" }),
       undefined,
       () => undefined,
+      CATALOGUE,
     );
     // The visitor opens it, and the component writes so to its attribute.
     first.element.setAttribute("open", "");
@@ -102,6 +129,7 @@ describe("drawing the sandbox's preview", () => {
       state({ open: false, variant: "primary" }),
       first,
       () => undefined,
+      CATALOGUE,
     );
     expect(target.innerHTML).toBe('<idg-sample variant="primary" open=""></idg-sample>');
     // Its own property set as it already reads, which the component hears, and the state before
@@ -112,8 +140,16 @@ describe("drawing the sandbox's preview", () => {
       state({ open: true, variant: "primary" }),
       second,
       () => undefined,
+      CATALOGUE,
     );
-    drawPreview(target, ENTRY, state({ open: true, variant: "primary" }), third, () => undefined);
+    drawPreview(
+      target,
+      ENTRY,
+      state({ open: true, variant: "primary" }),
+      third,
+      () => undefined,
+      CATALOGUE,
+    );
     expect(set).toEqual([
       ["variant", "primary"],
       ["open", ""],
@@ -134,7 +170,7 @@ describe("drawing the sandbox's preview", () => {
   it("replaces the slot's text, and empties it", () => {
     const { target } = drawAll([state({}, "One"), state({}, "Two")]);
     expect(target.innerHTML).toBe("<idg-sample>Two</idg-sample>");
-    const emptied = drawAll([state({}, "One"), state({}, "")]);
+    const emptied = drawAll([state({}, "One"), state({})]);
     expect(emptied.target.innerHTML).toBe("<idg-sample></idg-sample>");
   });
 
@@ -162,5 +198,167 @@ describe("drawing the sandbox's preview", () => {
       ["idgPick", { id: 1 }],
       ["idgPick", { id: 1 }],
     ]);
+  });
+});
+
+describe("drawing the slots' content", () => {
+  const card: SlotContent = {
+    "": [
+      "Hello <b>",
+      element("strong", {}, "bold ", element("em", {}, "and leaning")),
+      element("br"),
+      element("ul", {}, element("li", {}, "One"), element("li", {})),
+      element(
+        "idg-accordion-item",
+        { heading: "Shipping", open: false },
+        element("p", {}, "Fast ", element("idg-link", { href: "/a/?b=1&c" }, "more")),
+      ),
+    ],
+    footer: [element("idg-button", { variant: "ghost", disabled: true }, "Buy")],
+    header: ["New", element("idg-badge", { variant: "success" }, "Hot")],
+  };
+
+  it("draws each slot's tree with its elements, their properties as attributes and its text as text, and gives each node of a named slot its slot", () => {
+    const { target } = drawAll([state({ variant: "ghost" }, card)]);
+    expect(target.innerHTML).toBe(
+      [
+        '<idg-sample variant="ghost">',
+        "Hello &lt;b&gt;",
+        "<strong>bold <em>and leaning</em></strong>",
+        "<br>",
+        "<ul><li>One</li><li></li></ul>",
+        '<idg-accordion-item heading="Shipping" open="false"><p>Fast <idg-link href="/a/?b=1&amp;c">more</idg-link></p></idg-accordion-item>',
+        '<idg-button variant="ghost" disabled="" slot="footer">Buy</idg-button>',
+        '<span slot="header">New</span>',
+        '<idg-badge variant="success" slot="header">Hot</idg-badge>',
+        "</idg-sample>",
+      ].join(""),
+    );
+    expect(target.querySelectorAll("b, script, img")).toHaveLength(0);
+  });
+
+  it("changes a slot's text in place, keeping every element of it and of the other slots", () => {
+    const after: SlotContent = {
+      ...card,
+      "": [
+        "Goodbye",
+        element("strong", {}, "bold ", element("em", {}, "and upright")),
+        element("br"),
+        element("ul", {}, element("li", {}, "Uno"), element("li", {})),
+        element(
+          "idg-accordion-item",
+          { heading: "Shipping", open: false },
+          element("p", {}, "Slow ", element("idg-link", { href: "/a/?b=1&c" }, "less")),
+        ),
+      ],
+    };
+    const target = root();
+    const first = drawPreview(
+      target,
+      ENTRY,
+      state({}, card),
+      undefined,
+      () => undefined,
+      CATALOGUE,
+    );
+    const kept = [...first.element.querySelectorAll("*")];
+    const texts = [...first.element.childNodes].filter((node) => node.nodeType === 3);
+    // The visitor closes the accordion's item, which writes so to its attribute.
+    first.element.querySelector("idg-accordion-item")?.setAttribute("open", "");
+    drawPreview(target, ENTRY, state({}, after), first, () => undefined, CATALOGUE);
+    // The same nodes, not equal ones.
+    const now = [...first.element.querySelectorAll("*")];
+    expect(now.length).toBe(kept.length);
+    expect(now.every((node, index) => node === kept[index])).toBe(true);
+    const textsNow = [...first.element.childNodes].filter((node) => node.nodeType === 3);
+    expect(textsNow.every((node, index) => node === texts[index])).toBe(true);
+    expect(target.innerHTML).toContain("Goodbye<strong>bold <em>and upright</em></strong>");
+    expect(target.innerHTML).toContain('<idg-accordion-item heading="Shipping" open="">');
+    expect(target.innerHTML).toContain("<ul><li>Uno</li><li></li></ul>");
+    expect(target.innerHTML).toContain("<p>Slow <idg-link");
+  });
+
+  it("replaces only the slot whose tree changed, where its nodes were, and keeps the element and the other slots' nodes", () => {
+    const target = root();
+    const first = drawPreview(
+      target,
+      ENTRY,
+      state({ open: true }, card),
+      undefined,
+      () => undefined,
+      CATALOGUE,
+    );
+    first.element.setAttribute("open", "false");
+    const footer = first.element.querySelector("idg-button");
+    const header = first.element.querySelector("idg-badge");
+    const body = first.element.querySelector("idg-accordion-item");
+    const second = drawPreview(
+      target,
+      ENTRY,
+      state({ open: true }, { ...card, footer: [element("idg-link", { href: "/b/" }, "Or this")] }),
+      first,
+      () => undefined,
+      CATALOGUE,
+    );
+    expect(second.element).toBe(first.element);
+    expect(first.element.getAttribute("open")).toBe("false");
+    expect(first.element.querySelector("idg-button")).toBeNull();
+    expect(first.element.querySelector("idg-badge")).toBe(header);
+    expect(first.element.querySelector("idg-accordion-item")).toBe(body);
+    expect(footer?.isConnected).toBe(false);
+    expect(
+      [...first.element.children].map((child) => `${child.localName}:${child.slot}`).slice(-3),
+    ).toEqual(["idg-link:footer", "span:header", "idg-badge:header"]);
+    // Emptied, given content again, and a block moved: each where it belongs, the rest kept.
+    const third = drawPreview(
+      target,
+      ENTRY,
+      state({ open: true }, { "": card[""] ?? [], header: card.header ?? [] }),
+      second,
+      () => undefined,
+      CATALOGUE,
+    );
+    const fourth = drawPreview(
+      target,
+      ENTRY,
+      state(
+        { open: true },
+        { ...card, header: [...(card.header ?? [])].reverse(), footer: ["x"] as SlotNode[] },
+      ),
+      third,
+      () => undefined,
+      CATALOGUE,
+    );
+    expect(fourth.element).toBe(first.element);
+    expect(first.element.querySelector("idg-accordion-item")).toBe(body);
+    expect(
+      [...first.element.childNodes].slice(-3).map((node) => (node as Element).outerHTML),
+    ).toEqual([
+      '<span slot="footer">x</span>',
+      '<idg-badge variant="success" slot="header">Hot</idg-badge>',
+      '<span slot="header">New</span>',
+    ]);
+  });
+
+  it("draws everything anew for a new element, whatever was drawn before", () => {
+    const target = root();
+    const first = drawPreview(
+      target,
+      ENTRY,
+      state({}, card),
+      undefined,
+      () => undefined,
+      CATALOGUE,
+    );
+    const second = drawPreview(
+      target,
+      ENTRY,
+      state({}, card),
+      undefined,
+      () => undefined,
+      CATALOGUE,
+    );
+    expect(second.element).not.toBe(first.element);
+    expect(target.innerHTML).toBe(drawAll([state({}, card)]).target.innerHTML);
   });
 });

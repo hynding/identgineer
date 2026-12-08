@@ -6,6 +6,8 @@
  * one the catalogue allows.
  */
 
+import { checkSlots, type SlotContent } from "./slot-content.ts";
+
 /** What a control can set a property to. Text, a number, or on and off: never an object. */
 export type PropValue = string | number | boolean;
 
@@ -77,7 +79,46 @@ export interface CatalogueEvent {
 /** What the sandbox starts a component with: its example's settings, where it has one. */
 export interface StartState {
   readonly props: Readonly<Record<string, PropValue>>;
-  readonly slot: string;
+  readonly slots: SlotContent;
+}
+
+/** The kinds of content a slot's editor takes (`slot-content.ts` says which nodes each holds). */
+export type SlotContentKind =
+  | "label"
+  | "flow"
+  | "link"
+  | "actions"
+  | "icon"
+  | "trigger"
+  | "accordion-items"
+  | "menu-items"
+  | "radios"
+  | "breadcrumb-items"
+  | "avatars";
+
+const SLOT_CONTENT_KINDS: readonly SlotContentKind[] = [
+  "label",
+  "flow",
+  "link",
+  "actions",
+  "icon",
+  "trigger",
+  "accordion-items",
+  "menu-items",
+  "radios",
+  "breadcrumb-items",
+  "avatars",
+];
+
+/**
+ * A slot of a component (the default one's name is `""`): the kind of content its editor takes,
+ * or, for a slot the sandbox gives no editor, the reason why. It has exactly one of the two.
+ */
+export interface CatalogueSlot {
+  readonly name: string;
+  readonly description: string;
+  readonly content?: SlotContentKind;
+  readonly reason?: string;
 }
 
 export interface CatalogueEntry {
@@ -87,10 +128,10 @@ export interface CatalogueEntry {
   readonly props: readonly ControlledProp[];
   readonly uncontrolled: readonly UncontrolledProp[];
   readonly events: readonly CatalogueEvent[];
-  /** Whether it has a default slot, whose content the sandbox sets as text. */
+  /** Whether it has a default slot. */
   readonly defaultSlot: boolean;
-  /** Its named slots, which a later task gives an editor. */
-  readonly namedSlots: readonly string[];
+  /** Every slot, the default one included, each with an editor or the reason it has none. */
+  readonly slots: readonly CatalogueSlot[];
   readonly start: StartState;
 }
 
@@ -102,8 +143,6 @@ export interface Catalogue {
 export const SANDBOX_LIMITS = {
   /** Characters of a text property's value. */
   text: 500,
-  /** Characters of the default slot's text. */
-  slot: 1_000,
   /** The largest magnitude of a number property. */
   number: 1_000_000_000,
   /** Characters of an event's detail as the frame describes it. */
@@ -133,7 +172,8 @@ export function isSettableAttribute(value: unknown): value is string {
     !RESERVED_ATTRIBUTES.has(value)
   );
 }
-const SLOT_NAME = /^[a-z][a-z0-9-]{0,63}$/;
+/** A slot's name: the default slot's is empty. */
+const SLOT_NAME = /^(?:[a-z][a-z0-9-]{0,63})?$/;
 /** Text of the catalogue: descriptions and reasons, cut by the build to this length. */
 const TEXT_LIMIT = 2_000;
 
@@ -256,20 +296,42 @@ function readList<T>(value: unknown, read: (entry: unknown) => T | undefined): T
   return result;
 }
 
-function readStart(source: unknown, props: readonly ControlledProp[]): StartState | undefined {
-  if (!isSource(source) || !isSource(source.props) || !isText(source.slot, SANDBOX_LIMITS.slot)) {
-    return undefined;
-  }
+/** The start's properties; its slots are read once every component is (`readCatalogue`). */
+function readStartProps(
+  source: unknown,
+  props: readonly ControlledProp[],
+): Record<string, PropValue> | undefined {
+  if (!isSource(source) || !isSource(source.props)) return undefined;
   const values: Record<string, PropValue> = Object.create(null) as Record<string, PropValue>;
   for (const [name, value] of Object.entries(source.props)) {
     const prop = props.find((candidate) => candidate.name === name);
     if (prop === undefined || !fitsControl(prop.control, value)) return undefined;
     values[name] = value;
   }
-  return { props: values, slot: source.slot };
+  return values;
 }
 
-function readEntry(source: unknown): CatalogueEntry | undefined {
+function readSlot(entry: unknown): CatalogueSlot | undefined {
+  if (!isSource(entry) || typeof entry.name !== "string" || !SLOT_NAME.test(entry.name)) {
+    return undefined;
+  }
+  if (!isText(entry.description)) return undefined;
+  const { content, reason } = entry;
+  const kind = SLOT_CONTENT_KINDS.find((candidate) => candidate === content);
+  if (content !== undefined && kind === undefined) return undefined;
+  if ((kind === undefined) === (reason === undefined)) return undefined;
+  if (kind !== undefined)
+    return { name: entry.name, description: entry.description, content: kind };
+  return isText(reason) ? { name: entry.name, description: entry.description, reason } : undefined;
+}
+
+/** An entry as read alone, with its start's slots still to check against the whole catalogue. */
+interface ReadEntry {
+  readonly entry: CatalogueEntry;
+  readonly startSlots: unknown;
+}
+
+function readEntry(source: unknown): ReadEntry | undefined {
   if (!isSource(source) || !isTag(source.tag)) return undefined;
   const { summary, group, defaultSlot } = source;
   if (!isText(summary) || !isText(group) || typeof defaultSlot !== "boolean") return undefined;
@@ -299,24 +361,28 @@ function readEntry(source: unknown): CatalogueEntry | undefined {
       ? { name: entry.name, detail: entry.detail }
       : undefined,
   );
-  const namedSlots = readList(source.namedSlots, (entry) =>
-    typeof entry === "string" && SLOT_NAME.test(entry) ? entry : undefined,
-  );
-  if (!props || !uncontrolled || !events || !namedSlots) return undefined;
+  const slots = readList(source.slots, readSlot);
+  if (!props || !uncontrolled || !events || !slots) return undefined;
   const names = [...props, ...uncontrolled].map((prop) => prop.name);
   if (new Set(names).size !== names.length || props.length > SANDBOX_LIMITS.props) return undefined;
-  const start = readStart(source.start, props);
-  if (!start) return undefined;
+  const slotNames = slots.map((slot) => slot.name);
+  if (new Set(slotNames).size !== slotNames.length) return undefined;
+  if (defaultSlot !== slotNames.includes("")) return undefined;
+  const startProps = readStartProps(source.start, props);
+  if (!startProps || !isSource(source.start)) return undefined;
   return {
-    tag: source.tag,
-    summary,
-    group,
-    props,
-    uncontrolled,
-    events,
-    defaultSlot,
-    namedSlots,
-    start,
+    entry: {
+      tag: source.tag,
+      summary,
+      group,
+      props,
+      uncontrolled,
+      events,
+      defaultSlot,
+      slots,
+      start: { props: startProps, slots: {} },
+    },
+    startSlots: source.start.slots,
   };
 }
 
@@ -333,10 +399,19 @@ export function readCatalogue(json: string): Catalogue | undefined {
     return undefined;
   }
   if (!isSource(input)) return undefined;
-  const components = readList(input.components, readEntry);
-  if (!components || components.length === 0) return undefined;
-  const tags = new Set(components.map((entry) => entry.tag));
-  return tags.size === components.length ? { components } : undefined;
+  const read = readList(input.components, readEntry);
+  if (!read || read.length === 0) return undefined;
+  const tags = new Set(read.map(({ entry }) => entry.tag));
+  if (tags.size !== read.length) return undefined;
+  // A start's slots may hold other components of the catalogue, checked by their own controls.
+  const whole = { components: read.map(({ entry }) => entry) };
+  const components: CatalogueEntry[] = [];
+  for (const { entry, startSlots } of read) {
+    const slots = checkSlots(startSlots, entry, whole);
+    if (slots === undefined) return undefined;
+    components.push({ ...entry, start: { props: entry.start.props, slots } });
+  }
+  return { components };
 }
 
 /** The entry of a tag, if the catalogue has it. */

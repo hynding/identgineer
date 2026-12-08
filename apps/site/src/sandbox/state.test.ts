@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { SANDBOX_LIMITS, type Catalogue, type CatalogueEntry } from "./catalogue.ts";
+import { SANDBOX_LIMITS, type PropValue } from "./catalogue.ts";
+import type { BlockEdit } from "./slot-blocks.ts";
+import {
+  CONTENT_LIMITS,
+  ELEMENTS,
+  SLOT_CONTENT,
+  TEXT,
+  propsOfElement,
+  type SlotContent,
+  type SlotNode,
+} from "./slot-content.ts";
 import {
   checkState,
   decodeState,
@@ -9,66 +19,29 @@ import {
   startState,
   type SandboxState,
 } from "./state.ts";
+import { BUTTON, CATALOGUE, ICON } from "./test-catalogue.ts";
 
-const BUTTON: CatalogueEntry = {
-  tag: "idg-button",
-  summary: "A button.",
-  group: "Controls",
-  props: [
-    {
-      name: "variant",
-      attribute: "variant",
-      description: "",
-      control: {
-        kind: "choice",
-        options: ["primary", "ghost"],
-        optional: false,
-        default: "primary",
-      },
-    },
-    {
-      name: "size",
-      attribute: "size",
-      description: "",
-      control: { kind: "choice", options: [1, 2], optional: true },
-    },
-    { name: "href", attribute: "href", description: "", control: { kind: "text", url: "link" } },
-    { name: "label", attribute: "label", description: "", control: { kind: "text" } },
-    { name: "rows", attribute: "rows", description: "", control: { kind: "number" } },
-    {
-      name: "disabled",
-      attribute: "disabled",
-      description: "",
-      control: { kind: "boolean", default: false },
-    },
-  ],
-  uncontrolled: [{ name: "client", reason: "A script sets it." }],
-  events: [],
-  defaultSlot: true,
-  namedSlots: [],
-  start: { props: { variant: "ghost" }, slot: "Save" },
-};
-
-const ICON: CatalogueEntry = {
-  ...BUTTON,
-  tag: "idg-icon",
-  defaultSlot: false,
-  start: { props: {}, slot: "" },
-};
-
-const CATALOGUE: Catalogue = { components: [BUTTON, ICON] };
-
-const state = (props: SandboxState["props"], slot = "", tag = "idg-button"): SandboxState => ({
+const state = (
+  props: SandboxState["props"],
+  slots: SlotContent = {},
+  tag = "idg-button",
+): SandboxState => ({
   tag,
   props: Object.assign(Object.create(null) as object, props),
-  slot,
+  slots: Object.assign(Object.create(null) as object, slots),
 });
+
+const element = (tag: string, props: Record<string, unknown> = {}, ...children: SlotNode[]) =>
+  ({ tag, props, children }) as SlotNode;
 
 describe("the state in the address", () => {
   it("writes the version, the component, each property set and the text", () => {
     expect(
       encodeState(
-        state({ variant: "ghost", disabled: true, rows: 2.5, label: "a&b=c #d" }, "Hi there"),
+        state(
+          { variant: "ghost", disabled: true, rows: 2.5, label: "a&b=c #d" },
+          { "": ["Hi there"] },
+        ),
       ),
     ).toBe(
       "v=1&component=idg-button&prop.variant=ghost&prop.disabled=true&prop.rows=2.5&prop.label=a%26b%3Dc+%23d&slot=Hi+there",
@@ -78,7 +51,7 @@ describe("the state in the address", () => {
   it("reads back what it wrote, exactly, an unset property and an empty text included", () => {
     const shared = state(
       { size: 2, href: "/a?b=1", label: "<b>x</b>", disabled: false, rows: -3e2 },
-      "Ünïcødé ‮ <script>",
+      { "": ["Ünïcødé ‮ <script>"] },
     );
     expect(decodeState(`#${encodeState(shared)}`, CATALOGUE, ICON)).toEqual({
       state: shared,
@@ -145,9 +118,13 @@ describe("the state in the address", () => {
     expect(({} as Record<string, unknown>).x).toBeUndefined();
   });
 
-  it("leaves out text for a component without a default slot", () => {
+  it("leaves out text for a component without a default slot, or whose default slot takes none", () => {
     expect(decodeState("v=1&component=idg-icon&slot=x", CATALOGUE, BUTTON)).toEqual({
-      state: state({}, "", "idg-icon"),
+      state: state({}, {}, "idg-icon"),
+      dropped: 1,
+    });
+    expect(decodeState("v=1&component=idg-accordion&slot=x", CATALOGUE, BUTTON)).toEqual({
+      state: state({}, {}, "idg-accordion"),
       dropped: 1,
     });
   });
@@ -163,39 +140,51 @@ describe("a state as untrusted data", () => {
   it("is kept when every part is one the catalogue allows", () => {
     expect(
       checkState(
-        { tag: "idg-button", props: { variant: "primary", rows: 1 }, slot: "x" },
+        { tag: "idg-button", props: { variant: "primary", rows: 1 }, slots: { "": ["x"] } },
         CATALOGUE,
       ),
-    ).toEqual(state({ variant: "primary", rows: 1 }, "x"));
+    ).toEqual(state({ variant: "primary", rows: 1 }, { "": ["x"] }));
   });
 
   it.each([
     ["not an object", "idg-button"],
     ["null", null],
     ["a list", []],
-    ["an unknown component", { tag: "idg-nope", props: {}, slot: "" }],
-    ["a tag that is not text", { tag: ["idg-button"], props: {}, slot: "" }],
-    ["props that are a list", { tag: "idg-button", props: [], slot: "" }],
-    ["props that are null", { tag: "idg-button", props: null, slot: "" }],
-    ["an unknown property", { tag: "idg-button", props: { innerHTML: "<b>" }, slot: "" }],
+    ["an unknown component", { tag: "idg-nope", props: {}, slots: {} }],
+    ["a tag that is not text", { tag: ["idg-button"], props: {}, slots: {} }],
+    ["props that are a list", { tag: "idg-button", props: [], slots: {} }],
+    ["props that are null", { tag: "idg-button", props: null, slots: {} }],
+    ["an unknown property", { tag: "idg-button", props: { innerHTML: "<b>" }, slots: {} }],
     [
       "a prototype key",
-      { tag: "idg-button", props: JSON.parse('{"__proto__":{"x":1}}') as unknown, slot: "" },
+      { tag: "idg-button", props: JSON.parse('{"__proto__":{"x":1}}') as unknown, slots: {} },
     ],
-    ["a value of the wrong type", { tag: "idg-button", props: { rows: "3" }, slot: "" }],
-    ["an object value", { tag: "idg-button", props: { label: { toString: "x" } }, slot: "" }],
-    ["a slot that is not text", { tag: "idg-button", props: {}, slot: 3 }],
+    ["a value of the wrong type", { tag: "idg-button", props: { rows: "3" }, slots: {} }],
+    ["an object value", { tag: "idg-button", props: { label: { toString: "x" } }, slots: {} }],
+    ["the first format's text in place of slots", { tag: "idg-button", props: {}, slot: "x" }],
+    ["slots that are text", { tag: "idg-button", props: {}, slots: "<b>x</b>" }],
     [
       "a slot past its bound",
-      { tag: "idg-button", props: {}, slot: "x".repeat(SANDBOX_LIMITS.slot + 1) },
+      {
+        tag: "idg-button",
+        props: {},
+        slots: { "": ["x".repeat(CONTENT_LIMITS.text + 1)] },
+      },
     ],
-    ["text for a component without a default slot", { tag: "idg-icon", props: {}, slot: "x" }],
+    [
+      "markup as an element of a slot",
+      { tag: "idg-button", props: {}, slots: { "": [{ tag: "img", props: {}, children: [] }] } },
+    ],
+    [
+      "text for a component without a default slot",
+      { tag: "idg-icon", props: {}, slots: { "": ["x"] } },
+    ],
     [
       "more properties than any component has",
       {
         tag: "idg-button",
         props: Object.fromEntries(Array.from({ length: 65 }, (_, i) => [`p${String(i)}`, 1])),
-        slot: "",
+        slots: {},
       },
     ],
   ])("is refused when %s", (_, input) => {
@@ -204,86 +193,352 @@ describe("a state as untrusted data", () => {
 });
 
 describe("what changed from one state to the next", () => {
-  const cover: SandboxState = { tag: "idg-cover", props: { minHeight: "screen" }, slot: "One" };
+  const body = (...nodes: SlotNode[]): SlotContent => ({ "": nodes });
+  const cover: SandboxState = {
+    tag: "idg-cover",
+    props: { minHeight: "screen" },
+    slots: body("One", element("strong", {}, "Two")),
+  };
 
-  it("is the slot's text alone when the component and every property are the same", () => {
-    expect(onlyTextChanged(cover, { ...cover, slot: "One more" })).toBe(true);
-    expect(onlyTextChanged(cover, { ...cover, props: { minHeight: "screen" }, slot: "" })).toBe(
-      true,
-    );
+  it("is the slots' text alone when the component, every property and each slot's tree are the same", () => {
+    expect(
+      onlyTextChanged(cover, { ...cover, slots: body("One more", element("strong", {}, "Two")) }),
+    ).toBe(true);
+    expect(
+      onlyTextChanged(cover, {
+        ...cover,
+        props: { minHeight: "screen" },
+        slots: body("", element("strong", {}, "")),
+      }),
+    ).toBe(true);
   });
 
-  it("is more when nothing came before, nothing changed, or the component, a property or the properties set differ", () => {
+  it("is more when nothing came before, nothing changed, or the component, a property, the properties set or a slot's tree differ", () => {
     expect(onlyTextChanged(undefined, cover)).toBe(false);
     expect(onlyTextChanged(cover, cover)).toBe(false);
-    expect(onlyTextChanged(cover, { ...cover, tag: "idg-card", slot: "Two" })).toBe(false);
-    expect(onlyTextChanged(cover, { ...cover, props: { minHeight: "2xl" }, slot: "Two" })).toBe(
+    expect(
+      onlyTextChanged(cover, { ...cover, slots: body("One", element("strong", {}, "Two")) }),
+    ).toBe(false);
+    expect(onlyTextChanged(cover, { ...cover, tag: "idg-card", slots: body("Two") })).toBe(false);
+    const twice = body("Two", element("strong", {}, "Three"));
+    expect(onlyTextChanged(cover, { ...cover, props: { minHeight: "2xl" }, slots: twice })).toBe(
       false,
     );
-    expect(onlyTextChanged(cover, { ...cover, props: {}, slot: "Two" })).toBe(false);
-    const two: SandboxState = {
-      tag: "idg-cover",
-      props: { minHeight: "screen", gap: "s" },
-      slot: "A",
-    };
+    expect(onlyTextChanged(cover, { ...cover, props: {}, slots: twice })).toBe(false);
     expect(
-      onlyTextChanged(two, { ...two, props: { minHeight: "screen", gap: "m" }, slot: "B" }),
+      onlyTextChanged(cover, { ...cover, props: { minHeight: "screen", gap: "s" }, slots: twice }),
     ).toBe(false);
-    expect(
-      onlyTextChanged(cover, { ...cover, props: { minHeight: "screen", gap: "s" }, slot: "Two" }),
-    ).toBe(false);
+    // A block added, removed, moved or made another element, or another slot given content.
+    for (const slots of [
+      body("One", element("strong", {}, "Two"), "Three"),
+      body("One"),
+      body(element("strong", {}, "Two"), "One"),
+      body("One", element("em", {}, "Two")),
+      { ...cover.slots, top: ["Top"] },
+      {},
+    ]) {
+      expect(onlyTextChanged(cover, { ...cover, slots }), JSON.stringify(slots)).toBe(false);
+    }
   });
 });
 
 describe("an edit from a control", () => {
   const open = startState(BUTTON);
+  const content = (tag: string, slot: string, edit: BlockEdit) =>
+    ({ tag, kind: "content", slot, edit }) as const;
 
-  it("sets or unsets a property, or the slot's text, of the component open", () => {
+  it("sets or unsets a property, or changes the slots' content, of the component open", () => {
     expect(
       editState(open, { tag: "idg-button", kind: "prop", name: "href", value: "/a/" }, CATALOGUE),
-    ).toEqual(state({ variant: "ghost", href: "/a/" }, "Save"));
+    ).toEqual(state({ variant: "ghost", href: "/a/" }, { "": ["Save"] }));
     expect(
       editState(
         open,
         { tag: "idg-button", kind: "prop", name: "variant", value: undefined },
         CATALOGUE,
       ),
-    ).toEqual(state({}, "Save"));
-    expect(editState(open, { tag: "idg-button", kind: "slot", text: "Go" }, CATALOGUE)).toEqual(
-      state({ variant: "ghost" }, "Go"),
-    );
+    ).toEqual(state({}, { "": ["Save"] }));
+    expect(
+      editState(open, content("idg-button", "", { op: "text", index: 0, text: "Go" }), CATALOGUE),
+    ).toEqual(state({ variant: "ghost" }, { "": ["Go"] }));
     expect(
       editState(
         open,
-        { tag: "idg-button", kind: "slot", text: "x".repeat(SANDBOX_LIMITS.slot + 5) },
+        content("idg-button", "start", { op: "add", node: element("idg-icon") }),
         CATALOGUE,
-      )?.slot,
-    ).toBe("x".repeat(SANDBOX_LIMITS.slot));
+      ),
+    ).toEqual(state({ variant: "ghost" }, { "": ["Save"], start: [element("idg-icon")] }));
+  });
+
+  it("keeps the slots in the catalogue's order whatever order they were given content in, and leaves an emptied one out", () => {
+    let card: SandboxState | undefined = state({}, {}, "idg-card");
+    for (const slot of ["header", "footer", ""]) {
+      card = editState(
+        card,
+        content("idg-card", slot, {
+          op: "add",
+          node: slot === "footer" ? element("idg-button", {}, "Go") : "x",
+        }),
+        CATALOGUE,
+      );
+    }
+    expect(Object.keys(card?.slots ?? {})).toEqual(["", "footer", "header"]);
+    card = editState(card, content("idg-card", "footer", { op: "remove", index: 0 }), CATALOGUE);
+    expect(Object.keys(card?.slots ?? {})).toEqual(["", "header"]);
   });
 
   it("is dropped when it is from a control of a component no longer open, or before one is", () => {
     const icon = startState(ICON);
-    expect(editState(icon, { tag: "idg-button", kind: "slot", text: "Stale" }, CATALOGUE)).toBe(
-      undefined,
-    );
+    const text = content("idg-button", "", { op: "text", index: 0, text: "Stale" });
+    expect(editState(icon, text, CATALOGUE)).toBe(undefined);
     expect(
       editState(icon, { tag: "idg-button", kind: "prop", name: "href", value: "/a/" }, CATALOGUE),
     ).toBe(undefined);
-    expect(editState(undefined, { tag: "idg-button", kind: "slot", text: "A" }, CATALOGUE)).toBe(
+    expect(editState(undefined, text, CATALOGUE)).toBe(undefined);
+  });
+
+  it("is dropped when the block it edits is no longer there, or it would take the content past its bounds", () => {
+    expect(
+      editState(open, content("idg-button", "", { op: "text", index: 3, text: "x" }), CATALOGUE),
+    ).toBe(undefined);
+    expect(
+      editState(open, content("idg-button", "", { op: "move", index: 0, by: -1 }), CATALOGUE),
+    ).toBe(undefined);
+    expect(
+      editState(
+        open,
+        content("idg-button", "", {
+          op: "text",
+          index: 0,
+          text: "x".repeat(CONTENT_LIMITS.text + 1),
+        }),
+        CATALOGUE,
+      ),
+    ).toBe(undefined);
+    const full = state({}, { "": Array.from({ length: CONTENT_LIMITS.nodes }, () => "a") });
+    expect(editState(full, content("idg-button", "", { op: "add", node: "b" }), CATALOGUE)).toBe(
       undefined,
     );
   });
 
-  it("never makes a state the catalogue refuses: such an edit is a mistake in the page, and throws", () => {
+  it("never makes a state the catalogue refuses otherwise: such an edit is a mistake in the page, and throws", () => {
     const icon = startState(ICON);
     expect(() =>
-      editState(icon, { tag: "idg-icon", kind: "slot", text: "Text" }, CATALOGUE),
+      editState(icon, content("idg-icon", "", { op: "add", node: "Text" }), CATALOGUE),
     ).toThrow("An edit of idg-icon made a state the catalogue refuses");
+    expect(() =>
+      editState(
+        open,
+        content("idg-button", "", { op: "add", node: element("script", {}, "alert(1)") }),
+        CATALOGUE,
+      ),
+    ).toThrow("An edit of idg-button made a state the catalogue refuses");
+    expect(() =>
+      editState(
+        open,
+        content("idg-button", "start", { op: "add", node: element("idg-icon", { onclick: "x" }) }),
+        CATALOGUE,
+      ),
+    ).toThrow("An edit of idg-button made a state the catalogue refuses");
     expect(() =>
       editState(open, { tag: "idg-button", kind: "prop", name: "rows", value: "many" }, CATALOGUE),
     ).toThrow("An edit of idg-button made a state the catalogue refuses");
     expect(() =>
       editState(open, { tag: "idg-button", kind: "prop", name: "client", value: "x" }, CATALOGUE),
     ).toThrow("An edit of idg-button made a state the catalogue refuses");
+  });
+});
+
+describe("slots' content in the address", () => {
+  const card = state(
+    { heading: "Plans" },
+    {
+      "": ["Pick ", element("strong", {}, "one"), element("ul", {}, element("li", {}, "A"))],
+      footer: [element("idg-button", { variant: "ghost" }, "Buy")],
+      header: ["New"],
+    },
+    "idg-card",
+  );
+
+  it("writes the default slot's text alone as it always has, and any other content as its compact tree", () => {
+    expect(encodeState(state({}, { "": ["Save"] }))).toBe("v=1&component=idg-button&slot=Save");
+    expect(encodeState(card)).toBe(
+      `v=1&component=idg-card&prop.heading=Plans&${new URLSearchParams([
+        ["content", '["Pick ",["strong","one"],["ul",["li","A"]]]'],
+        ["content.footer", '[["idg-button",{"variant":"ghost"},"Buy"]]'],
+        ["content.header", '["New"]'],
+      ]).toString()}`,
+    );
+  });
+
+  it("reads back what it wrote, exactly", () => {
+    expect(decodeState(encodeState(card), CATALOGUE, ICON)).toEqual({ state: card, dropped: 0 });
+  });
+
+  it("reads a link of the first format, whose slot= is the default slot's text", () => {
+    expect(
+      decodeState("v=1&component=idg-button&slot=%3Cb%3EHi%3C%2Fb%3E", CATALOGUE, ICON),
+    ).toEqual({
+      state: state({}, { "": ["<b>Hi</b>"] }),
+      dropped: 0,
+    });
+    expect(decodeState("v=1&component=idg-button&slot=", CATALOGUE, ICON)).toEqual({
+      state: state({}, { "": [""] }),
+      dropped: 0,
+    });
+  });
+
+  it.each([
+    ["text that is not the compact form", "content.header=%3Cb%3Ex"],
+    ["an unknown tag", `content.header=${encodeURIComponent('[["script","alert(1)"]]')}`],
+    [
+      "markup's attributes",
+      `content.header=${encodeURIComponent('[["span",{"onclick":"x"},"x"]]')}`,
+    ],
+    [
+      "a slot attribute",
+      `content.header=${encodeURIComponent('[["span",{"slot":"footer"},"x"]]')}`,
+    ],
+    ["a style attribute", `content.header=${encodeURIComponent('[["span",{"style":"x"},"x"]]')}`],
+    [
+      "a script address",
+      `content.header=${encodeURIComponent('[["idg-link",{"href":"javascript:alert(1)"},"x"]]')}`,
+    ],
+    ["an unknown slot", `content.aside=${encodeURIComponent('["x"]')}`],
+    ["a slot without an editor", `content.media=${encodeURIComponent('["x"]')}`],
+    ["an empty slot", `content.header=${encodeURIComponent("[]")}`],
+    [
+      "a slot given twice",
+      `content.header=${encodeURIComponent('["x"]')}&content.header=%5B%22y%22%5D`,
+    ],
+    ["the default slot's text and its tree both", `slot=x&content=${encodeURIComponent('["y"]')}`],
+    [
+      "nesting past the bound",
+      `content.header=${encodeURIComponent(`[${'["strong",'.repeat(6)}"x"${"]".repeat(6)}]`)}`,
+    ],
+    ["a text past its bound", `slot=${"x".repeat(CONTENT_LIMITS.text + 1)}`],
+    [
+      "a prototype key",
+      `content.header=${encodeURIComponent('[["idg-badge",{"__proto__":{"x":1}}]]')}`,
+    ],
+  ])("leaves out %s and counts it", (_, setting) => {
+    const decoded = decodeState(
+      `v=1&component=idg-card&content.footer=${encodeURIComponent('[["idg-link","Kept"]]')}&${setting}`,
+      CATALOGUE,
+      ICON,
+    );
+    const kept = { footer: [element("idg-link", {}, "Kept")] };
+    // What is left out of the default slot when both are given is the second of the two.
+    const first = setting.startsWith("slot=x&") ? { "": ["x"], ...kept } : kept;
+    expect(decoded.state).toEqual(state({}, first, "idg-card"));
+    expect(decoded.dropped).toBe(setting.startsWith("slot=x&") ? 1 : setting.split("&").length);
+    expect(({} as Record<string, unknown>).x).toBeUndefined();
+  });
+
+  it("leaves out a slot's content that would take the slots past their bounds, and keeps those before it", () => {
+    const words = (count: number) =>
+      encodeURIComponent(JSON.stringify(Array.from({ length: count }, () => "a")));
+    const half = CONTENT_LIMITS.nodes / 2;
+    const decoded = decodeState(
+      `v=1&component=idg-card&content=${words(half)}&content.header=${words(half + 1)}`,
+      CATALOGUE,
+      ICON,
+    );
+    expect(Object.keys(decoded.state.slots)).toEqual([""]);
+    expect(decoded.dropped).toBe(1);
+  });
+});
+
+/**
+ * A generator of numbers from a seed, so the round trip below meets the same states on every run,
+ * and a failure can be found again.
+ */
+function seeded(seed: number): () => number {
+  let current = seed;
+  return () => {
+    current = (current * 1_103_515_245 + 12_345) % 2_147_483_648;
+    return current / 2_147_483_648;
+  };
+}
+
+describe("a state's round trip through the address", () => {
+  const characters = [
+    "a",
+    "Z",
+    " ",
+    "&",
+    "=",
+    "+",
+    "#",
+    "%",
+    "<",
+    '"',
+    "\\",
+    "\n",
+    "é",
+    "😀",
+    "‮",
+    "[",
+  ];
+  const pick = <T>(random: () => number, list: readonly T[]): T =>
+    list[Math.floor(random() * list.length)] as T;
+  const randomText = (random: () => number) =>
+    Array.from({ length: Math.floor(random() * 6) }, () => pick(random, characters)).join("");
+
+  /** Random nodes a place takes, within a share of the bounds. */
+  const randomNodes = (random: () => number, takes: readonly string[], depth: number): SlotNode[] =>
+    Array.from({ length: Math.floor(random() * (depth === 0 ? 4 : 3)) }, (): SlotNode => {
+      const tag = pick(random, takes);
+      if (tag === TEXT) return randomText(random);
+      const props: Record<string, unknown> = {};
+      for (const prop of propsOfElement(tag, CATALOGUE)) {
+        if (random() < 0.5) continue;
+        const { control } = prop;
+        props[prop.name] =
+          control.kind === "choice"
+            ? pick(random, control.options)
+            : control.kind === "boolean"
+              ? random() < 0.5
+              : control.kind === "number"
+                ? Math.round((random() - 0.5) * 1e6) / 100
+                : control.url === "link"
+                  ? pick(random, ["/a/?b=1&c", "https://example.com/#x", "", "?q= +"])
+                  : randomText(random);
+      }
+      const children = ELEMENTS[tag] ?? [];
+      return {
+        tag,
+        props: props as Record<string, string>,
+        children:
+          depth >= 2 || children.length === 0 ? [] : randomNodes(random, children, depth + 1),
+      };
+    });
+
+  it("gives back every state it wrote, exactly, with nothing left out", () => {
+    const random = seeded(98);
+    for (let run = 0; run < 2_000; run += 1) {
+      const entry = pick(random, CATALOGUE.components);
+      const slots: Record<string, SlotNode[]> = {};
+      for (const slot of entry.slots) {
+        if (slot.content === undefined || random() < 0.4) continue;
+        const nodes = randomNodes(random, SLOT_CONTENT[slot.content], 0);
+        if (nodes.length > 0) slots[slot.name] = nodes;
+      }
+      const props: Record<string, PropValue> = {};
+      for (const prop of entry.props) {
+        if (random() < 0.5 && prop.control.kind === "choice")
+          props[prop.name] = pick(random, prop.control.options);
+      }
+      const checked = checkState({ tag: entry.tag, props, slots }, CATALOGUE);
+      if (checked === undefined)
+        throw new Error(`run ${String(run)} made a state the catalogue refuses`);
+      expect(
+        decodeState(`#${encodeState(checked)}`, CATALOGUE, ICON),
+        `run ${String(run)}`,
+      ).toEqual({
+        state: checked,
+        dropped: 0,
+      });
+    }
   });
 });

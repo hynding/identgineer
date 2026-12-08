@@ -11,8 +11,8 @@ import { checkState, type SandboxState } from "./state.ts";
  * expects (`event.source`). A message that fails any check is ignored as a whole.
  *
  * The page sends two kinds: `render`, the variation to draw in and the state of the preview, a
- * description of an element (its tag, the values of its properties, its slot's text) and never
- * markup, and whether to draw it as a new element (`fresh`) or update the one drawn; and
+ * description of an element (its tag, the values of its properties, its slots' content as a tree of
+ * data, `slot-content.ts`) and never markup, and whether to draw it as a new element (`fresh`) or update the one drawn; and
  * `measure`, which asks for the frame's height again and changes nothing in it. Each is numbered
  * (`draw`), from one count. The frame sends `ready` once it listens, `rendered` once it
  * has drawn a state, `size` when the height its preview needs or its own height changes, with the
@@ -20,7 +20,11 @@ import { checkState, type SandboxState } from "./state.ts";
  * and `refused` for a `render` it would not draw.
  */
 export const SANDBOX_PROTOCOL = "idg-sandbox";
-export const SANDBOX_PROTOCOL_VERSION = 1;
+/**
+ * Version 2: a render's preview carries every slot's content as a tree (`slots`), where version 1
+ * carried the default slot's text alone (`slot`). Each side refuses the other version whole.
+ */
+export const SANDBOX_PROTOCOL_VERSION = 2;
 
 /** The tallest preview the frame reports, in CSS pixels: far past any page's sizing of it. */
 export const MAX_REPORTED_HEIGHT = 100_000;

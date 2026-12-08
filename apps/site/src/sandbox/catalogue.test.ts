@@ -8,6 +8,7 @@ import {
   readCatalogue,
   type Catalogue,
 } from "./catalogue.ts";
+import { CONTENT_LIMITS } from "./slot-content.ts";
 
 const CATALOGUE: Catalogue = {
   components: [
@@ -49,8 +50,14 @@ const CATALOGUE: Catalogue = {
       uncontrolled: [{ name: "client", reason: "A script sets it." }],
       events: [{ name: "idgPick", detail: "PickDetail" }],
       defaultSlot: true,
-      namedSlots: ["start"],
-      start: { props: { variant: "ghost" }, slot: "Save" },
+      slots: [
+        { name: "", description: "The label.", content: "label" },
+        { name: "start", description: "Before the label.", reason: "It takes no content here." },
+      ],
+      start: {
+        props: { variant: "ghost" },
+        slots: { "": ["Save", { tag: "strong", props: {}, children: ["now"] }] },
+      },
     },
   ],
 };
@@ -114,18 +121,66 @@ describe("reading the catalogue a page was given", () => {
     ],
     [
       "a start value the control refuses",
-      changed((value) => (entry(value).start = { props: { rows: "3" }, slot: "" })),
+      changed((value) => (entry(value).start = { props: { rows: "3" }, slots: {} })),
     ],
     [
       "a start value for a property it has not",
-      changed((value) => (entry(value).start = { props: { onclick: "x" }, slot: "" })),
+      changed((value) => (entry(value).start = { props: { onclick: "x" }, slots: {} })),
     ],
     [
       "a start text over the bound",
       changed(
-        (value) => (entry(value).start = { props: {}, slot: "x".repeat(SANDBOX_LIMITS.slot + 1) }),
+        (value) =>
+          (entry(value).start = {
+            props: {},
+            slots: { "": ["x".repeat(CONTENT_LIMITS.text + 1)] },
+          }),
       ),
     ],
+    [
+      "start content its slot's editor does not take",
+      changed(
+        (value) =>
+          (entry(value).start = {
+            props: {},
+            slots: { "": [{ tag: "p", props: {}, children: [] }] },
+          }),
+      ),
+    ],
+    [
+      "start content for a slot without an editor",
+      changed((value) => (entry(value).start = { props: {}, slots: { start: ["x"] } })),
+    ],
+    [
+      "start content as markup",
+      changed((value) => (entry(value).start = { props: {}, slots: "<b>Save</b>" })),
+    ],
+    [
+      "a slot with an unknown kind of content",
+      changed((value) => (entry(value).slots = [{ name: "", description: "", content: "html" }])),
+    ],
+    [
+      "a slot with an editor and a reason",
+      changed(
+        (value) =>
+          (entry(value).slots = [{ name: "", description: "", content: "label", reason: "x" }]),
+      ),
+    ],
+    [
+      "a slot with neither an editor nor a reason",
+      changed((value) => (entry(value).slots = [{ name: "", description: "" }])),
+    ],
+    [
+      "a slot named twice",
+      changed(
+        (value) =>
+          (entry(value).slots = [
+            { name: "", description: "", content: "label" },
+            { name: "", description: "", content: "flow" },
+          ]),
+      ),
+    ],
+    ["a default slot it says it has not", changed((value) => (entry(value).defaultSlot = false))],
     [
       "an event handler as the attribute",
       changed((value) => (firstProp(value).attribute = "onclick")),
@@ -139,7 +194,7 @@ describe("reading the catalogue a page was given", () => {
           description: "",
           control: { kind: "boolean" },
         }));
-        entry(value).start = { props: {}, slot: "" };
+        entry(value).start = { props: {}, slots: {} };
       }),
     ],
     ["style as the attribute", changed((value) => (firstProp(value).attribute = "style"))],
@@ -152,7 +207,16 @@ describe("reading the catalogue a page was given", () => {
       "an event name with markup",
       changed((value) => (entry(value).events = [{ name: "<b>", detail: "" }])),
     ],
-    ["a slot name with markup", changed((value) => (entry(value).namedSlots = ["<b>"]))],
+    [
+      "a slot name with markup",
+      changed(
+        (value) =>
+          (entry(value).slots = [
+            { name: "", description: "", content: "label" },
+            { name: "<b>", description: "", reason: "x" },
+          ]),
+      ),
+    ],
     [
       "a URL default with a script scheme",
       changed(
@@ -179,7 +243,7 @@ describe("reading the catalogue a page was given", () => {
       readCatalogue(
         changed((value) => {
           firstProp(value).control = control;
-          entry(value).start = { props: {}, slot: "" };
+          entry(value).start = { props: {}, slots: {} };
         }),
       );
     expect(withControl(pictures)?.components[0]?.props[0]?.control).toEqual(pictures);
