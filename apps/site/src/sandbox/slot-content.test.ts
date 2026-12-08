@@ -110,6 +110,10 @@ describe("the content a slot takes", () => {
     ["text where the slot takes none", { footer: ["x"] }],
     ["a list item outside a list", { "": [element("li", {}, "x")] }],
     ["a paragraph inside a paragraph", { "": [element("p", {}, element("p"))] }],
+    [
+      "an accordion item inside an accordion item",
+      { "": [element("idg-accordion-item", {}, element("idg-accordion-item", {}, "x"))] },
+    ],
     ["children of a line break", { "": [element("br", {}, "x")] }],
     ["children of an icon", { "": [element("idg-icon", {}, "x")] }],
     ["text in a list", { "": [element("ul", {}, "x")] }],
@@ -323,10 +327,31 @@ describe("the size of slots' content", () => {
       ],
       [{ "": [nested(limits.depth)] }, { "": [nested(limits.depth + 1)] }],
     ];
-    for (const [at, past] of cases) {
-      expect(contentSize(at).within).toBe(true);
-      expect(contentSize(past).within).toBe(false);
-    }
+    const over = ["nodes", "text", "characters", "depth"];
+    cases.forEach(([at, past], index) => {
+      expect(contentSize(at)).toMatchObject({ within: true, over: undefined });
+      expect(contentSize(past)).toMatchObject({ within: false, over: over[index] });
+    });
+  });
+
+  it("are 4 elements deep, 64 nodes, 1000 characters in a text and 2000 in all", () => {
+    expect(CONTENT_LIMITS).toEqual({ depth: 4, nodes: 64, text: 1_000, characters: 2_000 });
+    const nested = (levels: number): SlotNode => {
+      let node: SlotNode = "deep";
+      for (let level = 0; level < levels; level += 1) {
+        node = { tag: "strong", props: {}, children: [node] };
+      }
+      return node;
+    };
+    const take = (slots: SlotContent) => checkSlots(slots, CARD, CATALOGUE) !== undefined;
+    expect([take({ "": [nested(4)] }), take({ "": [nested(5)] })]).toEqual([true, false]);
+    expect([take({ "": [text(1_000)] }), take({ "": [text(1_001)] })]).toEqual([true, false]);
+    expect([
+      take({ "": [text(1_000), text(1_000)] }),
+      take({ "": [text(1_000), text(1_000), "a"] }),
+    ]).toEqual([true, false]);
+    const words = (count: number) => Array.from({ length: count }, () => "a");
+    expect([take({ "": words(64) }), take({ "": words(65) })]).toEqual([true, false]);
   });
 });
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SANDBOX_LIMITS, type PropValue } from "./catalogue.ts";
-import type { BlockEdit } from "./slot-blocks.ts";
+import { blockOf, newBlock, type BlockEdit } from "./slot-blocks.ts";
 import {
   CONTENT_LIMITS,
   ELEMENTS,
@@ -17,7 +17,9 @@ import {
   encodeState,
   onlyTextChanged,
   startState,
+  tryEdit,
   type SandboxState,
+  type StateEdit,
 } from "./state.ts";
 import { BUTTON, CATALOGUE, ICON } from "./test-catalogue.ts";
 
@@ -235,6 +237,7 @@ describe("what changed from one state to the next", () => {
       body(element("strong", {}, "Two"), "One"),
       body("One", element("em", {}, "Two")),
       { ...cover.slots, top: ["Top"] },
+      { "": [cover.slots[""]?.[0] ?? "", element("strong", {}, "Three")], top: ["Top"] },
       {},
     ]) {
       expect(onlyTextChanged(cover, { ...cover, slots }), JSON.stringify(slots)).toBe(false);
@@ -319,6 +322,45 @@ describe("an edit from a control", () => {
     expect(editState(full, content("idg-button", "", { op: "add", node: "b" }), CATALOGUE)).toBe(
       undefined,
     );
+  });
+
+  it("leaves out a slot whose text is all emptied", () => {
+    expect(
+      editState(open, content("idg-button", "", { op: "text", index: 0, text: "" }), CATALOGUE),
+    ).toEqual(state({ variant: "ghost" }));
+    const both = state({}, { "": ["Save", element("strong", {}, "now")] });
+    expect(
+      editState(both, content("idg-button", "", { op: "text", index: 0, text: "" }), CATALOGUE),
+    ).toEqual(state({}, { "": ["", element("strong", {}, "now")] }));
+  });
+
+  it("says why it is not made: its block is gone, or which bound the state it makes would pass", () => {
+    const at = (current: SandboxState, edit: StateEdit) => tryEdit(current, edit, CATALOGUE);
+    const text = (index: number, value: string) =>
+      content("idg-button", "", { op: "text", index, text: value });
+    expect(at(open, text(3, "x"))).toEqual({ refused: "gone" });
+    expect(at(startState(ICON), text(0, "x"))).toEqual({ refused: "gone" });
+    expect(at(open, text(0, "x".repeat(1_000)))).toHaveProperty("state");
+    expect(at(open, text(0, "x".repeat(1_001)))).toEqual({ refused: "text" });
+    const two = state({}, { "": ["x".repeat(1_000), "x".repeat(999)] });
+    expect(at(two, text(1, "x".repeat(1_000)))).toHaveProperty("state");
+    const full = state({}, { "": ["x".repeat(1_000), "x".repeat(1_000)] });
+    expect(at(full, content("idg-button", "", { op: "add", node: "x" }))).toEqual({
+      refused: "characters",
+    });
+    const many = state({}, { "": Array.from({ length: 64 }, () => "a") });
+    expect(at(many, content("idg-button", "", { op: "add", node: "" }))).toEqual({
+      refused: "nodes",
+    });
+    // Text other than plain letters takes more of the address: a euro sign is nine characters.
+    const euros = (count: number) => text(0, "€".repeat(count));
+    const base = encodeState(state({ variant: "ghost" }, { "": [""] })).length;
+    const most = Math.floor((SANDBOX_LIMITS.fragment - base) / 9);
+    const made = at(open, euros(most));
+    expect(made).toHaveProperty("state");
+    if ("state" in made) expect(encodeState(made.state).length).toBeLessThanOrEqual(8_000);
+    expect(at(open, euros(most + 1))).toEqual({ refused: "address" });
+    expect(SANDBOX_LIMITS.fragment).toBe(8_000);
   });
 
   it("never makes a state the catalogue refuses otherwise: such an edit is a mistake in the page, and throws", () => {
@@ -540,5 +582,76 @@ describe("a state's round trip through the address", () => {
         dropped: 0,
       });
     }
+  });
+});
+
+describe("a state the editor makes, at its bounds, through the address", () => {
+  /** Text that the address writes long: other alphabets, emoji, and what JSON and a query escape. */
+  const characters = ["a", "ж", "語", "€", "😀", '"', "\\", "&", "=", "%", "+", " ", "\n", "é"];
+
+  it("is never more than the address keeps, and comes back exactly, whatever text it holds", () => {
+    const random = seeded(101);
+    const pick = <T>(list: readonly T[]): T => list[Math.floor(random() * list.length)] as T;
+    const write = () => {
+      const length = random() < 0.3 ? 900 + Math.floor(random() * 200) : Math.floor(random() * 40);
+      return Array.from({ length }, () => pick(characters)).join("");
+    };
+    let made = 0;
+    let refused = 0;
+    for (let walk = 0; walk < 60; walk += 1) {
+      const entry = pick(CATALOGUE.components);
+      let current = startState(entry);
+      for (let step = 0; step < 40; step += 1) {
+        const slot = pick(entry.slots);
+        if (slot.content === undefined) continue;
+        const nodes = current.slots[slot.name] ?? [];
+        const index = Math.floor(random() * (nodes.length + 1));
+        const takes = SLOT_CONTENT[slot.content];
+        const tag = pick(takes);
+        const node = nodes[index];
+        const view = node === undefined ? undefined : blockOf(node);
+        // A text edit only of a block that shows its text, as the editor makes them.
+        const shows =
+          view?.kind === "text" ||
+          view?.kind === "list" ||
+          (view?.kind === "element" && view.text !== undefined);
+        const edits: BlockEdit[] = [
+          { op: "add", node: tag === TEXT ? write() : newBlock(tag) },
+          ...(shows ? [{ op: "text", index, text: write() } as const] : []),
+          { op: "remove", index },
+          { op: "move", index, by: 1 },
+        ];
+        const textProps = entry.props.filter(
+          (prop) => prop.control.kind === "text" && prop.control.url === undefined,
+        );
+        const edit: StateEdit =
+          textProps.length > 0 && random() < 0.2
+            ? {
+                tag: entry.tag,
+                kind: "prop",
+                name: pick(textProps).name,
+                value: Array.from({ length: Math.floor(random() * 60) }, () =>
+                  pick(characters),
+                ).join(""),
+              }
+            : { tag: entry.tag, kind: "content", slot: slot.name, edit: pick(edits) };
+        const outcome = tryEdit(current, edit, CATALOGUE);
+        if (!("state" in outcome)) {
+          refused += 1;
+          continue;
+        }
+        made += 1;
+        current = outcome.state;
+        const fragment = encodeState(current);
+        expect(fragment.length).toBeLessThanOrEqual(SANDBOX_LIMITS.fragment);
+        expect(decodeState(`#${fragment}`, CATALOGUE, ICON)).toEqual({
+          state: current,
+          dropped: 0,
+        });
+      }
+    }
+    // The walks reach the bounds as well as stay within them.
+    expect(made).toBeGreaterThan(300);
+    expect(refused).toBeGreaterThan(30);
   });
 });

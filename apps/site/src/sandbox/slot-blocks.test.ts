@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyBlockEdit, blockOf, newBlock } from "./slot-blocks.ts";
+import { applyBlockEdit, blockOf, newBlock, nodesToFill } from "./slot-blocks.ts";
 import { TEXT, type SlotNode } from "./slot-content.ts";
 
 const element = (tag: string, props: Record<string, string> = {}, ...children: SlotNode[]) =>
@@ -82,9 +82,14 @@ describe("an edit of a slot's blocks", () => {
     expect(set?.[2]).toEqual(element("idg-badge", { variant: "success" }));
     const props = (set?.[2] as { props: object } | undefined)?.props;
     expect(Object.getPrototypeOf(props)).toBeNull();
-    expect(
-      applyBlockEdit(nodes, { op: "prop", index: 2, name: "variant", value: undefined })?.[2],
-    ).toEqual(element("idg-badge"));
+    const unset = applyBlockEdit(set ?? [], {
+      op: "prop",
+      index: 2,
+      name: "variant",
+      value: undefined,
+    })?.[2];
+    expect(unset).toEqual(element("idg-badge"));
+    expect(Object.keys((unset as { props: object } | undefined)?.props ?? { x: 1 })).toEqual([]);
   });
 
   it("moves a block up or down, and removes one", () => {
@@ -109,5 +114,17 @@ describe("an edit of a slot's blocks", () => {
     expect(applyBlockEdit(nodes, { op: "move", index: 2, by: 1 })).toBeUndefined();
     applyBlockEdit(nodes, { op: "remove", index: 0 });
     expect(nodes).toEqual(before);
+  });
+});
+
+describe("the room a new block needs", () => {
+  it("is the nodes it takes once it holds text: itself, its text, and a list's first item", () => {
+    expect(nodesToFill(TEXT)).toBe(1);
+    expect(nodesToFill("strong")).toBe(2);
+    expect(nodesToFill("idg-link")).toBe(2);
+    expect(nodesToFill("idg-accordion-item")).toBe(2);
+    expect(nodesToFill("ul")).toBe(3);
+    expect(nodesToFill("br")).toBe(1);
+    expect(nodesToFill("idg-icon")).toBe(1);
   });
 });

@@ -385,6 +385,57 @@ describe("drawing the slots' content", () => {
     ]);
   });
 
+  it("draws an empty text of a named slot as nothing, and shows it once it has text", () => {
+    const empty: SlotContent = { header: ["", element("idg-badge", {}, "Hot")] };
+    const { target, previews } = drawAll([state({}, empty)]);
+    expect(target.innerHTML).toBe(
+      '<idg-sample><span slot="header" hidden=""></span><idg-badge slot="header">Hot</idg-badge></idg-sample>',
+    );
+    const first = previews[0];
+    if (first === undefined) throw new Error("Nothing was drawn.");
+    drawPreview(
+      target,
+      ENTRY,
+      state({}, { header: ["New", element("idg-badge", {}, "Hot")] }),
+      first,
+      () => undefined,
+      CATALOGUE,
+    );
+    expect(target.innerHTML).toBe(
+      '<idg-sample><span slot="header">New</span><idg-badge slot="header">Hot</idg-badge></idg-sample>',
+    );
+  });
+
+  it("puts a slot drawn again before the next slot's nodes still in the element, when the element took one out", () => {
+    const target = root();
+    const first = drawPreview(
+      target,
+      ENTRY,
+      state({}, { "": ["Body"], footer: [element("idg-button", {}, "Go")], header: ["Top"] }),
+      undefined,
+      () => undefined,
+      CATALOGUE,
+    );
+    // An element may move what it was given; here it takes the footer's button out of itself.
+    first.element.querySelector("idg-button")?.remove();
+    drawPreview(
+      target,
+      ENTRY,
+      state(
+        {},
+        {
+          "": ["Body", element("em", {}, "more")],
+          footer: [element("idg-button", {}, "Go")],
+          header: ["Top"],
+        },
+      ),
+      first,
+      () => undefined,
+      CATALOGUE,
+    );
+    expect(first.element.innerHTML).toBe('Body<em>more</em><span slot="header">Top</span>');
+  });
+
   it("draws everything anew for a new element, whatever was drawn before", () => {
     const target = root();
     const first = drawPreview(
