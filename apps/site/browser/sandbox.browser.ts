@@ -800,28 +800,37 @@ test.describe("the sandbox's isolation", () => {
       "<img src=x onerror=alert(1)>",
       null,
       [envelope],
-      { ...envelope, version: 2, variation, preview: { tag: "idg-badge", props: {}, slot: "" } },
-      { ...envelope, variation, preview: { tag: "script", props: {}, slot: "alert(1)" } },
-      { ...envelope, variation, preview: { tag: "img", props: { onerror: "alert(1)" }, slot: "" } },
+      // The first version, refused whole even with a state this version takes.
+      { ...envelope, version: 1, variation, preview: { tag: "idg-badge", props: {}, slots: {} } },
       {
         ...envelope,
         variation,
-        preview: { tag: "idg-button", props: { onclick: "alert(1)" }, slot: "" },
+        preview: { tag: "script", props: {}, slots: { "": ["alert(1)"] } },
       },
       {
         ...envelope,
         variation,
-        preview: { tag: "idg-button", props: { href: "javascript:alert(1)" }, slot: "" },
+        preview: { tag: "img", props: { onerror: "alert(1)" }, slots: {} },
       },
       {
         ...envelope,
         variation,
-        preview: { tag: "idg-button", props: { variant: { toString: 1 } }, slot: "" },
+        preview: { tag: "idg-button", props: { onclick: "alert(1)" }, slots: {} },
       },
       {
         ...envelope,
         variation,
-        preview: { tag: "idg-button", props: {}, slot: "x".repeat(2_000_000) },
+        preview: { tag: "idg-button", props: { href: "javascript:alert(1)" }, slots: {} },
+      },
+      {
+        ...envelope,
+        variation,
+        preview: { tag: "idg-button", props: { variant: { toString: 1 } }, slots: {} },
+      },
+      {
+        ...envelope,
+        variation,
+        preview: { tag: "idg-button", props: {}, slots: { "": ["x".repeat(2_000_000)] } },
       },
     ];
     await page.evaluate(
@@ -830,7 +839,7 @@ test.describe("the sandbox's isolation", () => {
         for (const message of messages) target?.postMessage(message, "*");
         // Made here, so the property named __proto__ is the message's own and is posted as such.
         const polluting = JSON.parse(
-          '{"tag":"idg-button","props":{"__proto__":{"polluted":1}},"slot":""}',
+          '{"tag":"idg-button","props":{"__proto__":{"polluted":1}},"slots":{}}',
         ) as unknown;
         target?.postMessage({ ...base, preview: polluting }, "*");
       },
@@ -841,7 +850,13 @@ test.describe("the sandbox's isolation", () => {
       ([message]) => {
         window.postMessage(message, "*");
       },
-      [{ ...envelope, variation, preview: { tag: "idg-badge", props: {}, slot: "from myself" } }],
+      [
+        {
+          ...envelope,
+          variation,
+          preview: { tag: "idg-badge", props: {}, slots: { "": ["from myself"] } },
+        },
+      ],
     );
     await page.waitForTimeout(300);
     await expect.poll(() => drawn(frame)).toBe(before);
@@ -858,7 +873,7 @@ test.describe("the sandbox's isolation", () => {
         {
           ...envelope,
           variation,
-          preview: { tag: "idg-badge", props: {}, slot: "<img src=x onerror=alert(1)>" },
+          preview: { tag: "idg-badge", props: {}, slots: { "": ["<img src=x onerror=alert(1)>"] } },
         },
       ],
     );

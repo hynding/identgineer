@@ -1,0 +1,582 @@
+import type { Frame, Locator, Page } from "@playwright/test";
+import { BUNDLES } from "@identgineer/components/bundles";
+import { REGISTRY } from "@identgineer/variations";
+import { readDocsFile } from "../src/reference/docs-file";
+import { sandboxCatalogue } from "../src/sandbox/catalogue-build";
+import { SANDBOX_PROTOCOL, SANDBOX_PROTOCOL_VERSION } from "../src/sandbox/protocol";
+import { CONTENT_LIMITS, SLOT_CONTENT, TEXT, type SlotNode } from "../src/sandbox/slot-content";
+import { encodeState, startState } from "../src/sandbox/state";
+import { expectNoAxeViolations } from "./accessibility";
+import { expect, test } from "./fixtures";
+import { misfitsOf, settled as fitSettled } from "./misfits";
+import { LAYOUTS, hydrated, sidewaysScroll } from "./pages";
+import { SANDBOX_SLOTS_TAG } from "./parts";
+import {
+  capHeight,
+  drawn,
+  givenHeights,
+  measured,
+  openSandbox,
+  recordStageHeights,
+} from "./sandbox-page";
+
+// The sandbox's slot editor: each slot's content a list of blocks, each text or one allowlisted
+// element, drawn by the frame from a tree of data (src/sandbox/slot-content.ts). The fixture fails
+// any test on a console error, a policy violation or a request to another origin, in the page or in
+// the frame.
+
+const CATALOGUE = sandboxCatalogue(readDocsFile(), BUNDLES);
+const DESIGNS = REGISTRY.design.variations.map((variation) => variation.id);
+const TAG = { tag: SANDBOX_SLOTS_TAG };
+
+/** What the frame draws once it has stopped changing: two reads, a moment apart, that agree. */
+async function settledDrawing(frame: Frame): Promise<string> {
+  let last = await drawn(frame);
+  await expect
+    .poll(async () => {
+      const now = await drawn(frame);
+      const same = now === last;
+      last = now;
+      return same;
+    })
+    .toBe(true);
+  return last;
+}
+
+/** A slot's editor in the Content panel, by the slot's name (the default slot's is empty). */
+function slotEditor(page: Page, slot: string): Locator {
+  return page.locator(`.sandbox-slot[data-slot="${slot}"]`);
+}
+
+/** Adds a block of a kind to a slot, by its choice and its button, as a visitor does. */
+async function addBlock(page: Page, slot: string, label: string, kind?: string): Promise<void> {
+  const editor = slotEditor(page, slot);
+  if (kind !== undefined) {
+    await editor
+      .getByRole("combobox", { name: `Add to the ${label}`, exact: true })
+      .selectOption(kind);
+  }
+  await editor.getByRole("button", { name: new RegExp(`^Add.* to the ${label}$`) }).click();
+}
+
+/** A block of a slot's editor, counted from 1. */
+function block(page: Page, slot: string, position: number): Locator {
+  return slotEditor(page, slot)
+    .locator(".sandbox-block")
+    .nth(position - 1);
+}
+
+/** Opens a block's properties and gives one of its controls, by the control's role and name. */
+async function blockControl(
+  page: Page,
+  slot: string,
+  position: number,
+  role: "combobox" | "textbox" | "checkbox",
+  name: string,
+): Promise<Locator> {
+  const target = block(page, slot, position);
+  const details = target.locator("details");
+  if ((await details.getAttribute("open")) === null) await details.locator("summary").click();
+  return target.getByRole(role, { name, exact: true });
+}
+
+/**
+ * Records in the frame, in `window.pageMessages`, the type of each message the page sends it, before
+ * the frame's own script hears it.
+ */
+async function recordPageMessages(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    if (window.parent === window) return;
+    const types: unknown[] = [];
+    Object.assign(window, { pageMessages: types });
+    window.addEventListener(
+      "message",
+      (event) => {
+        types.push((event.data as { type?: unknown }).type);
+      },
+      true,
+    );
+  });
+}
+
+function pageMessages(frame: Frame): Promise<unknown[]> {
+  return frame.evaluate(() => (window as unknown as { pageMessages: unknown[] }).pageMessages);
+}
+
+test.describe("the sandbox's slot editor", () => {
+  test(
+    "edits a card's slots block by block, text and elements with their properties, and keeps them in the address",
+    TAG,
+    async ({ page }) => {
+      const frame = await openSandbox(page, "/sandbox/#v=1&component=idg-card&prop.heading=Plans");
+      // A slot that takes text starts with a field for it, as the default slot always had.
+      await page.getByRole("textbox", { name: "Default slot", exact: true }).fill("Pick one");
+      await addBlock(page, "", "default slot", "strong");
+      await expect(
+        page.getByRole("textbox", { name: "Default slot, block 2", exact: true }),
+      ).toBeFocused();
+      await page.keyboard.type("today");
+      await addBlock(page, "", "default slot", "ul");
+      await page
+        .getByRole("textbox", { name: "Default slot, block 3", exact: true })
+        .fill("Monthly\nYearly");
+      await addBlock(page, "header", "header slot", "idg-badge");
+      await page.getByRole("textbox", { name: "Header slot", exact: true }).fill("New");
+      await (
+        await blockControl(page, "header", 1, "combobox", "variant")
+      ).selectOption({
+        label: "success",
+      });
+      await addBlock(page, "footer", "footer slot", "idg-link");
+      await page.getByRole("textbox", { name: "Footer slot", exact: true }).fill("Compare");
+      await (await blockControl(page, "footer", 1, "textbox", "href")).fill("/components/");
+      const expected =
+        '<idg-card heading="Plans" variant="plain" padding="md">' +
+        "Pick one<strong>today</strong><ul><li>Monthly</li><li>Yearly</li></ul>" +
+        '<idg-link href="/components/" slot="footer">Compare</idg-link>' +
+        '<idg-badge variant="success" slot="header" size="md">New</idg-badge>' +
+        "</idg-card>";
+      await expect.poll(() => drawn(frame)).toBe(expected);
+      const address = new URL(page.url()).hash;
+      expect(Object.fromEntries(new URLSearchParams(address.slice(1)))).toEqual({
+        v: "1",
+        component: "idg-card",
+        "prop.heading": "Plans",
+        content: '["Pick one",["strong","today"],["ul",["li","Monthly"],["li","Yearly"]]]',
+        "content.footer": '[["idg-link",{"href":"/components/"},"Compare"]]',
+        "content.header": '[["idg-badge",{"variant":"success"},"New"]]',
+      });
+      // A link of this state, opened anew, is the same state, in the preview and in the editor.
+      const reopened = await openSandbox(page, `/sandbox/${address}`);
+      await expect.poll(() => drawn(reopened)).toBe(expected);
+      await expect(
+        page.getByRole("textbox", { name: "Default slot, block 3", exact: true }),
+      ).toHaveValue("Monthly\nYearly");
+      await expect(await blockControl(page, "footer", 1, "textbox", "href")).toHaveValue(
+        "/components/",
+      );
+    },
+  );
+
+  test(
+    "moves and removes blocks with buttons from the keyboard, saying what it did and keeping focus on the block",
+    TAG,
+    async ({ page }) => {
+      const frame = await openSandbox(
+        page,
+        `/sandbox/#v=1&component=idg-card&content=${encodeURIComponent('["One",["em","Two"],["code","Three"]]')}`,
+      );
+      const status = slotEditor(page, "").locator("xpath=..").getByRole("status");
+      const moveUp = page.getByRole("button", { name: "Move up block 3 of the default slot" });
+      await moveUp.focus();
+      await page.keyboard.press("Enter");
+      await expect.poll(() => drawn(frame)).toContain("One<code>Three</code><em>Two</em>");
+      await expect(status).toHaveText("Moved block 3 of the default slot up: it is block 2 now.");
+      await expect(
+        page.getByRole("button", { name: "Move up block 2 of the default slot" }),
+      ).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect.poll(() => drawn(frame)).toContain("<code>Three</code>One<em>Two</em>");
+      // At the top, the same button stays focused, unavailable.
+      const top = page.getByRole("button", { name: "Move up block 1 of the default slot" });
+      await expect(top).toBeFocused();
+      await expect(top).toHaveAttribute("aria-disabled", "true");
+      await page.keyboard.press("Enter");
+      await expect.poll(() => drawn(frame)).toContain("<code>Three</code>One<em>Two</em>");
+      await page
+        .getByRole("button", { name: "Move down block 1 of the default slot" })
+        .press("Space");
+      await expect.poll(() => drawn(frame)).toContain("One<code>Three</code><em>Two</em>");
+      await page.getByRole("button", { name: "Remove block 2 of the default slot" }).press("Enter");
+      await expect.poll(() => drawn(frame)).toContain("One<em>Two</em>");
+      await expect(status).toHaveText("Removed block 2 of the default slot, code.");
+      // Focus goes to the block now in its place.
+      await expect(
+        page.getByRole("button", { name: "Remove block 2 of the default slot" }),
+      ).toBeFocused();
+      await page.keyboard.press("Enter");
+      await page.getByRole("button", { name: "Remove block 1 of the default slot" }).press("Enter");
+      await expect
+        .poll(() => drawn(frame))
+        .toBe('<idg-card variant="plain" padding="md"></idg-card>');
+      // An empty slot that takes text shows a field for it again, and focus is on adding a block.
+      await expect(page.getByRole("textbox", { name: "Default slot", exact: true })).toHaveValue(
+        "",
+      );
+      await expect(
+        slotEditor(page, "").getByRole("button", { name: "Add to the default slot" }),
+      ).toBeFocused();
+      expect(new URL(page.url()).hash).toBe("#v=1&component=idg-card");
+    },
+  );
+
+  test(
+    "gives a named slot of a button an icon, whose slot the frame sets",
+    TAG,
+    async ({ page }) => {
+      const frame = await openSandbox(page);
+      // A slot that takes one kind of element has a button for it alone.
+      await slotEditor(page, "start")
+        .getByRole("button", { name: "Add idg-icon to the start slot", exact: true })
+        .click();
+      await (
+        await blockControl(page, "start", 1, "combobox", "name")
+      ).selectOption({ label: "check" });
+      await expect
+        .poll(() => drawn(frame))
+        .toBe(
+          '<idg-button variant="primary" size="md">Save<idg-icon name="check" slot="start" size="md"></idg-icon></idg-button>',
+        );
+      expect(new URL(page.url()).hash).toBe(
+        `#v=1&component=idg-button&slot=Save&content.start=${encodeURIComponent('[["idg-icon",{"name":"check"}]]')}`,
+      );
+    },
+  );
+
+  test(
+    "keeps what the visitor did in the preview through slot edits: a closed accordion item and an unticked checkbox",
+    TAG,
+    async ({ page }) => {
+      await recordPageMessages(page);
+      await recordStageHeights(page);
+      await page.setViewportSize({ width: 1280, height: 900 });
+      const frame = await openSandbox(page, "/sandbox/#component=idg-accordion");
+      await measured(page);
+      const firstItem = frame.locator("idg-accordion-item").first();
+      const openOf = (locator: Locator) =>
+        locator.evaluate((element) => (element as HTMLElement & { open: boolean }).open);
+      // The example starts with its first item open: the visitor closes it.
+      expect(await openOf(firstItem)).toBe(true);
+      await firstItem.getByRole("button").click();
+      await expect.poll(() => openOf(firstItem)).toBe(false);
+      const sent = (await pageMessages(frame)).length;
+      const given = (await givenHeights(page)).length;
+      // The second item's text: changed in place, and not measured from the most.
+      const second = page.getByRole("textbox", { name: "Default slot, block 2", exact: true });
+      await second.fill("Only to open, close and more.");
+      await expect
+        .poll(() => frame.locator("idg-accordion-item").nth(1).textContent())
+        .toBe("Only to open, close and more.");
+      await measured(page);
+      expect(await openOf(firstItem)).toBe(false);
+      expect((await pageMessages(frame)).slice(sent)).toEqual(["render"]);
+      expect((await givenHeights(page)).slice(given)).not.toContain(await capHeight(page));
+      // A block added to the accordion: its slot drawn again, measured, the accordion kept.
+      await frame.evaluate(() => {
+        Object.assign(document.querySelector("idg-accordion") ?? {}, { drawnBefore: true });
+      });
+      await addBlock(page, "", "default slot");
+      await expect(frame.locator("idg-accordion-item")).toHaveCount(3);
+      await measured(page);
+      expect(await givenHeights(page)).toContain(await capHeight(page));
+      expect(
+        await frame.evaluate(
+          () => "drawnBefore" in (document.querySelector("idg-accordion") ?? {}),
+        ),
+      ).toBe(true);
+
+      // A checkbox the visitor unticks stays unticked through a structural edit of its label.
+      const checkbox = await openSandbox(page, "/sandbox/#component=idg-checkbox");
+      await measured(page);
+      const checked = () =>
+        checkbox.evaluate(
+          () =>
+            (document.querySelector("idg-checkbox") as HTMLElement & { checked: boolean }).checked,
+        );
+      expect(await checked()).toBe(true);
+      await checkbox.locator("idg-checkbox").click();
+      await expect.poll(checked).toBe(false);
+      await addBlock(page, "", "default slot", "strong");
+      await page.keyboard.type("now");
+      await expect.poll(() => drawn(checkbox)).toContain("<strong>now</strong></idg-checkbox>");
+      expect(await checked()).toBe(false);
+    },
+  );
+
+  test(
+    "restores the example's slot content by Start again, undoing every edit",
+    TAG,
+    async ({ page }) => {
+      const frame = await openSandbox(page, "/sandbox/#component=idg-accordion");
+      const before = await settledDrawing(frame);
+      await page.getByRole("button", { name: "Remove block 1 of the default slot" }).click();
+      await addBlock(page, "", "default slot");
+      await page.getByRole("textbox", { name: "Default slot, block 2", exact: true }).fill("Added");
+      await expect.poll(() => drawn(frame)).not.toBe(before);
+      await page.getByRole("button", { name: "Start again" }).click();
+      await expect.poll(() => drawn(frame)).toBe(before);
+      await expect(slotEditor(page, "").locator(".sandbox-block")).toHaveCount(2);
+      await expect(page.getByRole("textbox", { name: "Default slot", exact: true })).toHaveValue(
+        "The components.",
+      );
+      const accordion = CATALOGUE.components.find((entry) => entry.tag === "idg-accordion");
+      if (accordion === undefined) throw new Error("no idg-accordion in the catalogue");
+      expect(new URL(page.url()).hash).toBe(`#${encodeState(startState(accordion))}`);
+    },
+  );
+
+  test(
+    "puts the content of every slot editor in its slot of the element",
+    TAG,
+    async ({ page }) => {
+      test.setTimeout(240_000);
+      // Shown only in a mode or a state a property sets.
+      const showing: Readonly<Record<string, Record<string, string | boolean>>> = {
+        "idg-consent-banner": { asking: true },
+        "idg-password-reset": { mode: "complete" },
+      };
+      const unassigned: string[] = [];
+      for (const entry of CATALOGUE.components) {
+        for (const slot of entry.slots) {
+          if (slot.content === undefined) continue;
+          const takes = SLOT_CONTENT[slot.content];
+          const tag = takes.find((candidate) => candidate !== TEXT);
+          const node: SlotNode = takes.includes(TEXT)
+            ? "Probe"
+            : { tag: tag ?? "", props: {}, children: [] };
+          const frame = await openSandbox(
+            page,
+            `/sandbox/#${encodeState({
+              tag: entry.tag,
+              props: { ...entry.start.props, ...showing[entry.tag] },
+              slots: { ...entry.start.slots, [slot.name]: [node] },
+            })}`,
+          );
+          const assigned = await frame.evaluate(
+            ([name, isText]) => {
+              const element = document.querySelector(".sandbox-frame-root > *");
+              const nodes = Array.from(element?.childNodes ?? []);
+              const probe = nodes.find((candidate) =>
+                name === ""
+                  ? candidate instanceof Text
+                    ? isText
+                    : candidate instanceof Element && !candidate.hasAttribute("slot")
+                  : candidate instanceof Element && candidate.getAttribute("slot") === name,
+              ) as Element | Text | undefined;
+              return probe?.assignedSlot?.getAttribute("name") ?? (probe?.assignedSlot ? "" : null);
+            },
+            [slot.name, takes.includes(TEXT)] as const,
+          );
+          if (assigned !== slot.name) unassigned.push(`${entry.tag} ${slot.name || "(default)"}`);
+        }
+      }
+      expect(unassigned).toEqual([]);
+    },
+  );
+});
+
+test.describe("the sandbox's slot content as untrusted data", () => {
+  /** Settings of an address, each a slot's content no editor takes. */
+  const HOSTILE: readonly [string, string][] = [
+    ["content.header", '[["script","alert(1)"]]'],
+    ["content.header", '[["img",{"src":"x","onerror":"alert(1)"}]]'],
+    ["content.header", '[["span",{"onclick":"alert(1)"},"x"]]'],
+    ["content.header", '[["span",{"style":"position:fixed;inset:0"},"x"]]'],
+    ["content.header", '[["span",{"slot":"media"},"x"]]'],
+    ["content.header", '[["span",{"class":"x","id":"y"},"x"]]'],
+    ["content.header", '[["iframe",{"srcdoc":"<script>alert(1)</script>"}]]'],
+    ["content.header", '[["idg-link",{"href":"javascript:alert(1)"},"x"]]'],
+    ["content.header", '[["idg-link",{"href":"data:text/html,<script>alert(1)</script>"},"x"]]'],
+    ["content.header", '[["idg-link",{"href":"//evil.example/"},"x"]]'],
+    ["content.header", '[["blink","x"]]'],
+    ["content.header", '[["svg",["script","alert(1)"]]]'],
+    ["content.header", `[${'["strong",'.repeat(40)}"deep"${"]".repeat(40)}]`],
+    ["content.header", JSON.stringify(["x".repeat(CONTENT_LIMITS.text + 1)])],
+    ["content.header", "<img src=x onerror=alert(1)>"],
+    ["content.media", '["x"]'],
+    ["content.nope", '["x"]'],
+  ];
+
+  test(
+    "reads a hostile address's slot content as data, draws none of it, and says how much it left out",
+    TAG,
+    async ({ page }) => {
+      let dialogs = 0;
+      page.on("dialog", (dialog) => {
+        dialogs += 1;
+        void dialog.dismiss();
+      });
+      for (const [key, value] of HOSTILE) {
+        const fragment = new URLSearchParams([
+          ["v", "1"],
+          ["component", "idg-card"],
+          ["content.footer", '[["idg-button","Kept"]]'],
+          [key, value],
+        ]).toString();
+        const frame = await openSandbox(page, `/sandbox/#${fragment}`);
+        await expect
+          .poll(() => drawn(frame), { message: value })
+          .toBe(
+            '<idg-card variant="plain" padding="md"><idg-button slot="footer" variant="primary" size="md">Kept</idg-button></idg-card>',
+          );
+        await expect(page.locator(".sandbox-address-note")).toHaveText(
+          "1 setting in the address could not be used and was left out.",
+        );
+        expect(
+          await frame.evaluate(
+            () =>
+              Array.from(
+                document.querySelectorAll("script, img, iframe, svg, blink, [onclick], [style]"),
+              ).filter((element) => element.closest(".sandbox-frame-root") !== null).length,
+          ),
+        ).toBe(0);
+      }
+      expect(dialogs).toBe(0);
+    },
+  );
+
+  test(
+    "ignores hostile messages to the frame that carry trees, and draws a valid one's text as text",
+    TAG,
+    async ({ page }) => {
+      let dialogs = 0;
+      page.on("dialog", (dialog) => {
+        dialogs += 1;
+        void dialog.dismiss();
+      });
+      const frame = await openSandbox(page, "/sandbox/#component=idg-card");
+      const before = await settledDrawing(frame);
+      const render = (slots: unknown, version = SANDBOX_PROTOCOL_VERSION) => ({
+        protocol: SANDBOX_PROTOCOL,
+        version,
+        type: "render",
+        draw: 1,
+        fresh: false,
+        variation: {},
+        preview: { tag: "idg-card", props: {}, slots },
+      });
+      const element = (
+        tag: string,
+        props: Record<string, unknown> = {},
+        ...children: unknown[]
+      ) => ({
+        tag,
+        props,
+        children,
+      });
+      let deep: unknown = "deep";
+      for (let level = 0; level < 40; level += 1) deep = element("strong", {}, deep);
+      const hostile = [
+        render({ "": [element("script", {}, "alert(1)")] }),
+        render({ "": [element("img", { src: "x", onerror: "alert(1)" })] }),
+        render({ "": [element("span", { onclick: "alert(1)" }, "x")] }),
+        render({ "": [element("span", { style: "position:fixed" }, "x")] }),
+        render({ "": [element("span", { slot: "media" }, "x")] }),
+        render({ "": [element("span", { is: "x-y" }, "x")] }),
+        render({ "": [element("p", { id: "x", class: "y" }, "x")] }),
+        render({ "": [element("iframe", { srcdoc: "<script>alert(1)</script>" })] }),
+        render({ "": [element("idg-link", { href: "javascript:alert(1)" }, "x")] }),
+        render({
+          "": [element("idg-link", { href: "data:text/html,<script>alert(1)</script>" }, "x")],
+        }),
+        render({ "": [element("blink", {}, "x")] }),
+        render({ "": [deep] }),
+        render({ "": ["x".repeat(2_000_000)] }),
+        render({ "": Array.from({ length: 100_000 }, () => "x") }),
+        render({ media: ["x"] }),
+        render({ "": "<img src=x onerror=alert(1)>" }),
+        render({ "": [{ ...element("strong", {}, "x"), html: "<b>x</b>" }] }),
+        render({ "": ["Old"] }, 1),
+        {
+          ...render({}),
+          preview: { tag: "idg-card", props: {}, slot: "<img src=x onerror=alert(1)>" },
+        },
+      ];
+      await page.evaluate((messages) => {
+        const target = document.querySelector("iframe")?.contentWindow;
+        for (const message of messages) target?.postMessage(message, "*");
+      }, hostile);
+      await page.waitForTimeout(300);
+      await expect.poll(() => drawn(frame)).toBe(before);
+      // Markup in a valid tree is text.
+      await page.evaluate(
+        (message) => {
+          document.querySelector("iframe")?.contentWindow?.postMessage(message, "*");
+        },
+        render({
+          "": ["<img src=x onerror=alert(1)>", element("strong", {}, "<script>alert(1)</script>")],
+        }),
+      );
+      await expect
+        .poll(() => drawn(frame))
+        .toBe(
+          '<idg-card variant="plain" padding="md">&lt;img src=x onerror=alert(1)&gt;<strong>&lt;script&gt;alert(1)&lt;/script&gt;</strong></idg-card>',
+        );
+      expect(await frame.locator("img, script:not([src])").count()).toBe(0);
+      expect(dialogs).toBe(0);
+    },
+  );
+});
+
+test.describe("the sandbox's slot editor in every layout", () => {
+  /** A card with a block of each kind in its slots, so every part of the editor is drawn. */
+  const FULL = `/sandbox/#v=1&component=idg-card&prop.heading=Plans&${new URLSearchParams([
+    ["content", '["Pick one",["strong","today"],["ul",["li","Monthly"],["li","Yearly"]]]'],
+    [
+      "content.footer",
+      '[["idg-button",{"variant":"ghost"},"Buy"],["idg-link",{"href":"/a/"},"Compare"]]',
+    ],
+    ["content.header", '[["idg-badge",{"variant":"success"},"New"],["p",["em","Nested"]]]'],
+  ]).toString()}`;
+
+  for (const [index, layout] of LAYOUTS.entries()) {
+    for (const scheme of ["light", "dark"] as const) {
+      test(`passes axe with every kind of block in ${layout}, ${scheme}`, TAG, async ({ page }) => {
+        test.setTimeout(60_000);
+        await openSandbox(page, FULL.replace("#", `?idg-layout=${layout}&idg-scheme=${scheme}#`));
+        for (const details of await page.locator(".sandbox-block-props").all()) {
+          await details.locator("summary").click();
+        }
+        await measured(page);
+        await expectNoAxeViolations(page);
+      });
+
+      test(
+        `fits at 320px with every kind of block, and with its text at 200%, in ${layout}, ${scheme}: no sideways scroll, nothing cut or spilled, no controls over each other`,
+        TAG,
+        async ({ page }) => {
+          test.setTimeout(90_000);
+          // A design of its own for each layout, so the sweep meets each design once.
+          const design = DESIGNS[index % DESIGNS.length];
+          await page.setViewportSize({ width: 320, height: 900 });
+          await page.goto(
+            FULL.replace(
+              "#",
+              `?idg-layout=${layout}&idg-scheme=${scheme}&idg-design=${design ?? "flat"}#`,
+            ),
+          );
+          await hydrated(page, "site-sandbox-page");
+          await expect(page.locator(".sandbox-stage")).toHaveClass(/is-shown/);
+          for (const details of await page.locator(".sandbox-block-props").all()) {
+            await details.locator("summary").click();
+          }
+          const problems: string[] = [];
+          for (const size of ["100%", "200%"]) {
+            await page.evaluate((fontSize) => {
+              document.documentElement.style.fontSize = fontSize;
+            }, size);
+            await fitSettled(page);
+            const enlarged = size !== "100%";
+            // As in the sandbox's own sweep (sandbox-fit.browser.ts): with the text enlarged only
+            // what the sandbox draws is held, and its words break where a phone's line cannot hold
+            // them.
+            if (!enlarged) {
+              const sideways = await sidewaysScroll(page);
+              if (sideways > 0) problems.push(`${size}: scrolls ${String(sideways)}px sideways`);
+            }
+            const { brokenWords, cut, spilled, overlapping } = await misfitsOf(
+              page,
+              enlarged ? ".sandbox-slot" : ".sandbox",
+            );
+            if (!enlarged)
+              for (const word of brokenWords) problems.push(`${size}: "${word}" broken`);
+            for (const what of cut) problems.push(`${size}: ${what} cut`);
+            for (const what of spilled) problems.push(`${size}: ${what} spilled`);
+            for (const pair of overlapping) problems.push(`${size}: ${pair} overlap`);
+          }
+          expect(problems).toEqual([]);
+        },
+      );
+    }
+  }
+});
