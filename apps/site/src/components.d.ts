@@ -159,6 +159,29 @@ export namespace Components {
           * What is set on it: the properties and the slot's text.
          */
         "state": SandboxState;
+        /**
+          * Whether the open tab takes the focus once the panel is there, for a visitor who asked for it.
+          * @default false
+         */
+        "takeFocus": boolean;
+    }
+    /**
+     * The heading and the note of the sandbox's snippet panel, and the panel itself once it is near.
+     * The snippet writers, the tabs and their styles are the larger part of what the sandbox loads, and
+     * a visitor who never scrolls to the panel does not need them: they are fetched when the panel nears
+     * the window, when a visitor asks for it with the button, or at once where the browser cannot tell
+     * what is near. The heading is always in the page, so a heading list and a link to it find the panel
+     * before it has mounted, and the placeholder keeps the panel's height so that mounting moves nothing.
+     */
+    interface SiteSandboxSnippetsGate {
+        /**
+          * The component open in the sandbox.
+         */
+        "entry": CatalogueEntry;
+        /**
+          * What is set on it: the properties and the slot's text.
+         */
+        "state": SandboxState;
     }
     /**
      * The variations gallery: every value of the four axes on a tile, drawn from the registries of
@@ -306,6 +329,20 @@ declare global {
         new (): HTMLSiteSandboxSnippetsElement;
     };
     /**
+     * The heading and the note of the sandbox's snippet panel, and the panel itself once it is near.
+     * The snippet writers, the tabs and their styles are the larger part of what the sandbox loads, and
+     * a visitor who never scrolls to the panel does not need them: they are fetched when the panel nears
+     * the window, when a visitor asks for it with the button, or at once where the browser cannot tell
+     * what is near. The heading is always in the page, so a heading list and a link to it find the panel
+     * before it has mounted, and the placeholder keeps the panel's height so that mounting moves nothing.
+     */
+    interface HTMLSiteSandboxSnippetsGateElement extends Components.SiteSandboxSnippetsGate, HTMLStencilElement {
+    }
+    var HTMLSiteSandboxSnippetsGateElement: {
+        prototype: HTMLSiteSandboxSnippetsGateElement;
+        new (): HTMLSiteSandboxSnippetsGateElement;
+    };
+    /**
      * The variations gallery: every value of the four axes on a tile, drawn from the registries of
      * `@identgineer/variations`, each tile a link that applies it. The page reads as links without a
      * script. With one, a tile applies its value in place, as the appearance panel does, and the
@@ -328,6 +365,7 @@ declare global {
         "site-sandbox-frame": HTMLSiteSandboxFrameElement;
         "site-sandbox-page": HTMLSiteSandboxPageElement;
         "site-sandbox-snippets": HTMLSiteSandboxSnippetsElement;
+        "site-sandbox-snippets-gate": HTMLSiteSandboxSnippetsGateElement;
         "site-variations": HTMLSiteVariationsElement;
     }
 }
@@ -477,6 +515,29 @@ declare namespace LocalJSX {
           * What is set on it: the properties and the slot's text.
          */
         "state": SandboxState;
+        /**
+          * Whether the open tab takes the focus once the panel is there, for a visitor who asked for it.
+          * @default false
+         */
+        "takeFocus"?: boolean;
+    }
+    /**
+     * The heading and the note of the sandbox's snippet panel, and the panel itself once it is near.
+     * The snippet writers, the tabs and their styles are the larger part of what the sandbox loads, and
+     * a visitor who never scrolls to the panel does not need them: they are fetched when the panel nears
+     * the window, when a visitor asks for it with the button, or at once where the browser cannot tell
+     * what is near. The heading is always in the page, so a heading list and a link to it find the panel
+     * before it has mounted, and the placeholder keeps the panel's height so that mounting moves nothing.
+     */
+    interface SiteSandboxSnippetsGate {
+        /**
+          * The component open in the sandbox.
+         */
+        "entry": CatalogueEntry;
+        /**
+          * What is set on it: the properties and the slot's text.
+         */
+        "state": SandboxState;
     }
     /**
      * The variations gallery: every value of the four axes on a tile, drawn from the registries of
@@ -513,6 +574,9 @@ declare namespace LocalJSX {
         "catalogue": string;
         "navigation": string;
     }
+    interface SiteSandboxSnippetsAttributes {
+        "takeFocus": boolean;
+    }
     interface SiteVariationsAttributes {
         "navigation": string;
     }
@@ -527,7 +591,8 @@ declare namespace LocalJSX {
         "site-properties-view": SitePropertiesView;
         "site-sandbox-frame": Omit<SiteSandboxFrame, keyof SiteSandboxFrameAttributes> & { [K in keyof SiteSandboxFrame & keyof SiteSandboxFrameAttributes]?: SiteSandboxFrame[K] } & { [K in keyof SiteSandboxFrame & keyof SiteSandboxFrameAttributes as `attr:${K}`]?: SiteSandboxFrameAttributes[K] } & { [K in keyof SiteSandboxFrame & keyof SiteSandboxFrameAttributes as `prop:${K}`]?: SiteSandboxFrame[K] };
         "site-sandbox-page": Omit<SiteSandboxPage, keyof SiteSandboxPageAttributes> & { [K in keyof SiteSandboxPage & keyof SiteSandboxPageAttributes]?: SiteSandboxPage[K] } & { [K in keyof SiteSandboxPage & keyof SiteSandboxPageAttributes as `attr:${K}`]?: SiteSandboxPageAttributes[K] } & { [K in keyof SiteSandboxPage & keyof SiteSandboxPageAttributes as `prop:${K}`]?: SiteSandboxPage[K] };
-        "site-sandbox-snippets": SiteSandboxSnippets;
+        "site-sandbox-snippets": Omit<SiteSandboxSnippets, keyof SiteSandboxSnippetsAttributes> & { [K in keyof SiteSandboxSnippets & keyof SiteSandboxSnippetsAttributes]?: SiteSandboxSnippets[K] } & { [K in keyof SiteSandboxSnippets & keyof SiteSandboxSnippetsAttributes as `attr:${K}`]?: SiteSandboxSnippetsAttributes[K] } & { [K in keyof SiteSandboxSnippets & keyof SiteSandboxSnippetsAttributes as `prop:${K}`]?: SiteSandboxSnippets[K] };
+        "site-sandbox-snippets-gate": SiteSandboxSnippetsGate;
         "site-variations": Omit<SiteVariations, keyof SiteVariationsAttributes> & { [K in keyof SiteVariations & keyof SiteVariationsAttributes]?: SiteVariations[K] } & { [K in keyof SiteVariations & keyof SiteVariationsAttributes as `attr:${K}`]?: SiteVariationsAttributes[K] } & { [K in keyof SiteVariations & keyof SiteVariationsAttributes as `prop:${K}`]?: SiteVariations[K] };
     }
 }
@@ -615,6 +680,15 @@ declare module "@stencil/core" {
              * browser and not in the address.
              */
             "site-sandbox-snippets": LocalJSX.IntrinsicElements["site-sandbox-snippets"] & JSXBase.HTMLAttributes<HTMLSiteSandboxSnippetsElement>;
+            /**
+             * The heading and the note of the sandbox's snippet panel, and the panel itself once it is near.
+             * The snippet writers, the tabs and their styles are the larger part of what the sandbox loads, and
+             * a visitor who never scrolls to the panel does not need them: they are fetched when the panel nears
+             * the window, when a visitor asks for it with the button, or at once where the browser cannot tell
+             * what is near. The heading is always in the page, so a heading list and a link to it find the panel
+             * before it has mounted, and the placeholder keeps the panel's height so that mounting moves nothing.
+             */
+            "site-sandbox-snippets-gate": LocalJSX.IntrinsicElements["site-sandbox-snippets-gate"] & JSXBase.HTMLAttributes<HTMLSiteSandboxSnippetsGateElement>;
             /**
              * The variations gallery: every value of the four axes on a tile, drawn from the registries of
              * `@identgineer/variations`, each tile a link that applies it. The page reads as links without a

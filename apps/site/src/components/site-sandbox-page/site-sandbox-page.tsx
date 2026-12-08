@@ -590,7 +590,7 @@ export class SiteSandboxPage {
           </section>
           <AccessibilityNotes entry={entry} />
         </div>
-        <site-sandbox-snippets entry={entry} state={state} />
+        <site-sandbox-snippets-gate entry={entry} state={state} />
       </section>
     );
   }

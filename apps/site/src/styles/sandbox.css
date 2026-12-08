@@ -337,3 +337,34 @@
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }
+
+/* The snippet panel is mounted when it nears the window (site-sandbox-snippets-gate), and until then
+   its place is held at about the height it will have, so mounting moves little below it. */
+.sandbox-snippets-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(var(--idg-space-m) * var(--idg-density-gap-scale));
+  min-inline-size: 0;
+}
+
+.sandbox-snippets-body > * {
+  min-inline-size: 0;
+}
+
+.sandbox-snippets-placeholder {
+  min-block-size: var(--sandbox-snippets-height, 18rem);
+}
+
+.sandbox-snippets-show {
+  min-block-size: 1.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--idg-color-link);
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: var(--idg-border-width);
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}

@@ -49,7 +49,13 @@ function written(framework: Framework, tag: string, props: SandboxState["props"]
 /** Opens a component in the sandbox, with the settings of an address, and waits for its snippet. */
 async function openComponent(page: Page, hash: string): Promise<void> {
   await openSandbox(page, `/sandbox/#v=1&component=${hash}`);
-  await expect(page.locator(".sandbox-snippets")).toBeVisible();
+  await reachSnippets(page);
+}
+
+/** Scrolls to the snippet panel, which is mounted when it nears the window, and waits for its tabs. */
+async function reachSnippets(page: Page): Promise<void> {
+  await page.locator(".sandbox-snippets").scrollIntoViewIfNeeded();
+  await expect(page.getByRole("tablist", { name: "Framework" })).toBeVisible();
 }
 
 test.describe("the sandbox's snippets", () => {
@@ -166,6 +172,39 @@ test.describe("the sandbox's snippets", () => {
   });
 
   test(
+    "announce every copy, also a second one while the first is still said",
+    TAG,
+    async ({ page, context }) => {
+      await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+      await openComponent(page, "idg-button&slot=Delete");
+      // A live region speaks what is added to it: the same words set again are not new to it, so each
+      // copy has to put a new node in the region.
+      await page.evaluate(() => {
+        const region = document.querySelector(".sandbox-snippet-status");
+        const added: string[] = [];
+        new MutationObserver((records) => {
+          for (const record of records) {
+            for (const node of record.addedNodes) added.push(node.textContent ?? "");
+          }
+        }).observe(region as Node, { childList: true, subtree: true, characterData: true });
+        Object.assign(window, { announced: added });
+      });
+      const announced = () =>
+        page.evaluate(() => (window as unknown as { announced: string[] }).announced);
+      const copy = page.getByRole("button", { name: "Copy snippet" });
+      await copy.click();
+      await expect
+        .poll(async () => (await announced()).filter((text) => text === "Copied").length)
+        .toBe(1);
+      await copy.click();
+      await expect
+        .poll(async () => (await announced()).filter((text) => text === "Copied").length)
+        .toBe(2);
+      await expect(page.locator(".sandbox-snippet-status")).toHaveText("Copied");
+    },
+  );
+
+  test(
     "select the snippet and say to copy it by hand where the clipboard is missing",
     TAG,
     async ({ page }) => {
@@ -250,11 +289,11 @@ test.describe("the sandbox's snippets", () => {
     TAG,
     async ({ page }) => {
       await page.setViewportSize({ width: 320, height: 900 });
+      const placeholder =
+        "A placeholder long enough to need more than the width of a phone as one line";
       await openComponent(
         page,
-        "idg-input&prop.label=" +
-          "A+label+that+is+long+enough+to+need+a+line+of+its+own".replaceAll(" ", "+") +
-          "&prop.placeholder=you%40example.com&prop.maxlength=80&prop.required=true",
+        `idg-input&prop.placeholder=${placeholder.replaceAll(" ", "+")}&prop.maxlength=80&prop.required=true`,
       );
       for (const size of ["100%", "200%"]) {
         await page.evaluate((fontSize) => {
@@ -266,11 +305,20 @@ test.describe("the sandbox's snippets", () => {
           await settled(page);
           const box = await page
             .locator(".sandbox-snippets .sandbox-snippet:visible")
-            .evaluate((element) => {
+            .evaluate((element, placeholderText) => {
               const { left, right } = element.getBoundingClientRect();
-              return { left, right, window: document.documentElement.clientWidth };
-            });
+              return {
+                left,
+                right,
+                window: document.documentElement.clientWidth,
+                scrolls: element.scrollWidth > element.clientWidth,
+                // The line is the placeholder's, so it is in every framework's snippet.
+                written: element.textContent.includes(placeholderText),
+              };
+            }, placeholder);
           const where = `${framework} at ${size}`;
+          expect(box.written, where).toBe(true);
+          expect(box.scrolls, `${where}: the long line scrolls inside its block`).toBe(true);
           expect(box.left, where).toBeGreaterThanOrEqual(0);
           expect(box.right, where).toBeLessThanOrEqual(box.window);
           if (size === "100%") expect(await sidewaysScroll(page), where).toBeLessThanOrEqual(0);
@@ -293,6 +341,108 @@ test.describe("the sandbox's snippets", () => {
       }
     },
   );
+});
+
+/** The scripts the page has fetched so far. */
+function scriptsFetched(page: Page): Promise<string[]> {
+  return page.evaluate(() =>
+    performance
+      .getEntriesByType("resource")
+      .map((entry) => new URL(entry.name).pathname)
+      .filter((path) => path.endsWith(".js")),
+  );
+}
+
+test.describe("the sandbox's snippet panel, which is mounted when it is near", () => {
+  // A window short enough, and a component with enough controls, that the panel is far below it.
+  const FAR = { width: 375, height: 300 };
+  const FAR_HASH = "idg-input";
+
+  async function openFar(page: Page): Promise<void> {
+    await page.setViewportSize(FAR);
+    await openSandbox(page, `/sandbox/#v=1&component=${FAR_HASH}`);
+    await expect(page.getByRole("heading", { name: "Snippets", exact: true })).toBeAttached();
+    const far = await page
+      .locator(".sandbox-snippets")
+      .evaluate((element) => element.getBoundingClientRect().top - window.innerHeight);
+    // The test is about a panel that is not near: where the page is shorter, it says so.
+    expect(far, "the panel is further below the window than its margin").toBeGreaterThan(1200);
+  }
+
+  test(
+    "is not mounted, nor its scripts fetched, while it is far below the window",
+    TAG,
+    async ({ page }) => {
+      await openFar(page);
+      await expect(page.locator("site-sandbox-snippets")).toHaveCount(0);
+      await expect(page.getByRole("tab")).toHaveCount(0);
+      // The heading and the note are there, with a way for a visitor to ask for the panel.
+      await expect(page.getByRole("heading", { name: "Snippets", exact: true })).toBeAttached();
+      await expect(page.locator(".sandbox-snippets > .sandbox-note")).toBeAttached();
+      await expect(page.getByRole("button", { name: "Show snippets" })).toBeAttached();
+    },
+  );
+
+  test("is mounted, with its scripts, once the visitor scrolls near it", TAG, async ({ page }) => {
+    await openFar(page);
+    const before = await scriptsFetched(page);
+    await page.getByRole("heading", { name: "Snippets", exact: true }).scrollIntoViewIfNeeded();
+    await expect(page.getByRole("tablist", { name: "Framework" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Show snippets" })).toHaveCount(0);
+    expect((await scriptsFetched(page)).length).toBeGreaterThan(before.length);
+    await expect.poll(() => shown(page)).toContain("<idg-input></idg-input>");
+  });
+
+  test(
+    "shifts nothing in view while the visitor scrolls down through where it mounts",
+    TAG,
+    async ({ page }) => {
+      await page.addInitScript(() => {
+        const shifts: number[] = [];
+        Object.assign(window, { shifts });
+        new PerformanceObserver((list) => {
+          for (const entry of list.getEntries()) {
+            const shift = entry as PerformanceEntry & { value: number; hadRecentInput: boolean };
+            if (!shift.hadRecentInput) shifts.push(shift.value);
+          }
+        }).observe({ type: "layout-shift", buffered: true });
+      });
+      await openFar(page);
+      await settled(page);
+      // Only what the page does as it is read counts: what it did as it loaded is the page's own.
+      await page.evaluate(() => {
+        (window as unknown as { shifts: number[] }).shifts.length = 0;
+      });
+      await page.mouse.move(100, 100);
+      for (let step = 0; step < 40; step += 1) {
+        await page.mouse.wheel(0, 150);
+        await page.waitForTimeout(40);
+      }
+      await expect(page.getByRole("tablist", { name: "Framework" })).toBeVisible();
+      const shifts = await page.evaluate(() =>
+        (window as unknown as { shifts: number[] }).shifts.reduce((sum, value) => sum + value, 0),
+      );
+      expect(shifts).toBe(0);
+    },
+  );
+
+  test("is mounted by the button, and the open tab has the focus", TAG, async ({ page }) => {
+    await openFar(page);
+    await page.getByRole("button", { name: "Show snippets" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(tab(page, "html")).toBeFocused();
+    await expect(tab(page, "html")).toHaveAttribute("aria-selected", "true");
+  });
+
+  test("is mounted at once where the browser cannot tell what is near", TAG, async ({ page }) => {
+    await page.addInitScript(() => {
+      Reflect.deleteProperty(window, "IntersectionObserver");
+    });
+    await page.setViewportSize(FAR);
+    await openSandbox(page, `/sandbox/#v=1&component=${FAR_HASH}`);
+    await expect(page.getByRole("tablist", { name: "Framework" })).toBeAttached();
+    await expect(page.getByRole("button", { name: "Show snippets" })).toHaveCount(0);
+  });
 });
 
 test.describe("the sandbox's accessibility notes", () => {
@@ -341,6 +491,7 @@ test.describe("the sandbox's snippets and notes, for accessibility", () => {
           `/sandbox/?idg-layout=${layout}&idg-scheme=${scheme}#component=idg-checkbox`,
         );
         await expect.poll(() => drawn(frame)).toContain("<idg-checkbox");
+        await reachSnippets(page);
         await tab(page, "vue").click();
         await page.getByRole("button", { name: "Copy snippet" }).click();
         await expect(page.locator(".sandbox-snippet-status")).toHaveText("Copied");

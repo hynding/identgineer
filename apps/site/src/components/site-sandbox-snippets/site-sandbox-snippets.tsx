@@ -1,4 +1,4 @@
-import { Build, Component, Prop, State, h } from "@stencil/core";
+import { Build, Component, Element, Host, Prop, State, h } from "@stencil/core";
 import type { CatalogueEntry } from "../../sandbox/catalogue";
 import type { SandboxState } from "../../sandbox/state";
 import {
@@ -37,19 +37,34 @@ export class SiteSandboxSnippets {
   @Prop() readonly entry!: CatalogueEntry;
   /** What is set on it: the properties and the slot's text. */
   @Prop() readonly state!: SandboxState;
+  /** Whether the open tab takes the focus once the panel is there, for a visitor who asked for it. */
+  @Prop() readonly takeFocus: boolean = false;
+
+  @Element() host!: HTMLElement;
 
   @State() framework: Framework = "html";
   /** What the visitor was last told of the copy; empty until they copy, and again after a while. */
   @State() status = "";
+  /** How many things have been said: each is a new node in the live region, which speaks again. */
+  @State() said = 0;
 
   private readonly codes: Partial<Record<Framework, HTMLElement>> = {};
   private statusTimer: ReturnType<typeof setTimeout> | undefined;
 
-  // After the first render and not before it: the page is prerendered with the HTML tab open, and a
-  // tab list that hydrates to a different tab than the one prerendered keeps the prerendered tab's
-  // `aria-selected`, so the choice is made as a later change, which the tabs follow as they do a click.
+  // After the first render and not before it: a tab list that is given a different tab than the first
+  // as it is drawn keeps the first tab's `aria-selected` (issue 103, found when hydrating a prerendered
+  // panel), so the choice is made as a later change, which the tabs follow as they do a click.
   componentDidLoad() {
     this.framework = readFrameworkPreference(pageStorage);
+    if (this.takeFocus) void this.focusOpenTab();
+  }
+
+  /** Waits for the tabs to be drawn: a tab that is not yet there cannot be focused. */
+  private async focusOpenTab() {
+    const tabs = Array.from(this.host.querySelectorAll<HTMLIdgTabElement>("idg-tab"));
+    await Promise.all(tabs.map((tab) => tab.componentOnReady()));
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    this.host.querySelector<HTMLElement>('idg-tab[aria-selected="true"]')?.focus();
   }
 
   disconnectedCallback() {
@@ -59,6 +74,7 @@ export class SiteSandboxSnippets {
   private say(status: string) {
     clearTimeout(this.statusTimer);
     this.status = status;
+    this.said += 1;
     if (status !== "") this.statusTimer = setTimeout(() => (this.status = ""), STATUS_MS);
   }
 
@@ -98,12 +114,7 @@ export class SiteSandboxSnippets {
 
   render() {
     return (
-      <section class="sandbox-snippets" aria-labelledby="sandbox-snippets-title">
-        <h3 id="sandbox-snippets-title">Snippets</h3>
-        <p class="sandbox-note">
-          The React, Vue and Angular snippets use the custom element directly: wrapper packages for
-          them are planned.
-        </p>
+      <Host class="sandbox-snippets-body">
         <idg-tabs label="Framework" value={this.framework} onIdgChange={this.choose}>
           {FRAMEWORKS.map((framework) => (
             <idg-tab value={framework}>{FRAMEWORK_LABELS[framework]}</idg-tab>
@@ -147,10 +158,10 @@ export class SiteSandboxSnippets {
             Copy snippet
           </idg-button>
           <p class="sandbox-snippet-status" role="status">
-            {this.status}
+            <span key={this.said}>{this.status}</span>
           </p>
         </div>
-      </section>
+      </Host>
     );
   }
 }
