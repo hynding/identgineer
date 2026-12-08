@@ -255,3 +255,85 @@
   order: 1;
   color: var(--idg-color-text-muted);
 }
+
+/* The accessibility notes and the snippets of the component that is open. The notes are a panel of
+   the grid above; the snippets are a block of their own under it, whose code scrolls along itself,
+   so a long line or a tall snippet never widens or lengthens the page. */
+
+.sandbox-accessibility dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--idg-space-2xs);
+  justify-self: stretch;
+  margin: 0;
+}
+
+.sandbox-accessibility dt {
+  font-weight: var(--idg-font-weight-semibold);
+}
+
+.sandbox-accessibility dd {
+  margin: 0 0 var(--idg-space-xs);
+  color: var(--idg-color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.sandbox-snippets {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(var(--idg-space-m) * var(--idg-density-gap-scale));
+  min-inline-size: 0;
+}
+
+.sandbox-snippets > * {
+  min-inline-size: 0;
+}
+
+.sandbox-snippet {
+  box-sizing: border-box;
+  max-block-size: calc(var(--idg-size-m) * 1.2);
+  margin-block: var(--idg-space-s);
+  padding: var(--idg-space-s) var(--idg-space-m);
+  overflow: auto;
+  border: var(--idg-border-width) var(--idg-border-style) var(--idg-color-border);
+  border-radius: var(--idg-shape-radius-sm);
+  background: var(--idg-color-bg-subtle);
+}
+
+.sandbox-snippet:focus-visible {
+  outline: calc(var(--idg-focus-ring-width) * var(--idg-focus-emphasis)) var(--idg-focus-ring-style)
+    var(--idg-color-focus-ring);
+  outline-offset: var(--idg-focus-ring-offset);
+}
+
+/* A line is as long as it is written: it scrolls in the block and is never broken. */
+.sandbox-snippet pre {
+  margin: 0;
+  inline-size: max-content;
+  min-inline-size: 100%;
+}
+
+.sandbox-snippet code {
+  font-size: 0.9em;
+  white-space: pre;
+}
+
+.sandbox-snippet-notes {
+  margin: 0;
+  padding-inline-start: var(--idg-space-l);
+  color: var(--idg-color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.sandbox-snippet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--idg-space-xs) var(--idg-space-m);
+}
+
+.sandbox-snippet-status {
+  margin: 0;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}

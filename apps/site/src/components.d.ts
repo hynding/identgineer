@@ -7,8 +7,12 @@
 import { HTMLStencilElement, JSXBase } from "@stencil/core/internal";
 import { DashboardSource } from "@identgineer/components";
 import { SiteBackend } from "./account/backend";
+import { CatalogueEntry } from "./sandbox/catalogue";
+import { SandboxState } from "./sandbox/state";
 export { DashboardSource } from "@identgineer/components";
 export { SiteBackend } from "./account/backend";
+export { CatalogueEntry } from "./sandbox/catalogue";
+export { SandboxState } from "./sandbox/state";
 export namespace Components {
     /**
      * The account's link in the shell's actions: named "Sign in" while nobody is known to be signed in,
@@ -137,6 +141,24 @@ export namespace Components {
           * @default ""
          */
         "navigation": string;
+    }
+    /**
+     * The snippet panel of the sandbox: the component and settings that are open, as a snippet for
+     * HTML, React, Vue and Angular (`src/sandbox/snippets`), in the tabs of idg-tabs, which follow the
+     * WAI-ARIA tabs pattern. A snippet is drawn as text in `pre` and `code`, never as markup, and
+     * copied with the asynchronous clipboard API; where that is missing or refused the snippet is
+     * selected and the status says so. The tab chosen is the visitor's own preference, kept in their
+     * browser and not in the address.
+     */
+    interface SiteSandboxSnippets {
+        /**
+          * The component open in the sandbox.
+         */
+        "entry": CatalogueEntry;
+        /**
+          * What is set on it: the properties and the slot's text.
+         */
+        "state": SandboxState;
     }
     /**
      * The variations gallery: every value of the four axes on a tile, drawn from the registries of
@@ -270,6 +292,20 @@ declare global {
         new (): HTMLSiteSandboxPageElement;
     };
     /**
+     * The snippet panel of the sandbox: the component and settings that are open, as a snippet for
+     * HTML, React, Vue and Angular (`src/sandbox/snippets`), in the tabs of idg-tabs, which follow the
+     * WAI-ARIA tabs pattern. A snippet is drawn as text in `pre` and `code`, never as markup, and
+     * copied with the asynchronous clipboard API; where that is missing or refused the snippet is
+     * selected and the status says so. The tab chosen is the visitor's own preference, kept in their
+     * browser and not in the address.
+     */
+    interface HTMLSiteSandboxSnippetsElement extends Components.SiteSandboxSnippets, HTMLStencilElement {
+    }
+    var HTMLSiteSandboxSnippetsElement: {
+        prototype: HTMLSiteSandboxSnippetsElement;
+        new (): HTMLSiteSandboxSnippetsElement;
+    };
+    /**
      * The variations gallery: every value of the four axes on a tile, drawn from the registries of
      * `@identgineer/variations`, each tile a link that applies it. The page reads as links without a
      * script. With one, a tile applies its value in place, as the appearance panel does, and the
@@ -291,6 +327,7 @@ declare global {
         "site-properties-view": HTMLSitePropertiesViewElement;
         "site-sandbox-frame": HTMLSiteSandboxFrameElement;
         "site-sandbox-page": HTMLSiteSandboxPageElement;
+        "site-sandbox-snippets": HTMLSiteSandboxSnippetsElement;
         "site-variations": HTMLSiteVariationsElement;
     }
 }
@@ -424,6 +461,24 @@ declare namespace LocalJSX {
         "navigation"?: string;
     }
     /**
+     * The snippet panel of the sandbox: the component and settings that are open, as a snippet for
+     * HTML, React, Vue and Angular (`src/sandbox/snippets`), in the tabs of idg-tabs, which follow the
+     * WAI-ARIA tabs pattern. A snippet is drawn as text in `pre` and `code`, never as markup, and
+     * copied with the asynchronous clipboard API; where that is missing or refused the snippet is
+     * selected and the status says so. The tab chosen is the visitor's own preference, kept in their
+     * browser and not in the address.
+     */
+    interface SiteSandboxSnippets {
+        /**
+          * The component open in the sandbox.
+         */
+        "entry": CatalogueEntry;
+        /**
+          * What is set on it: the properties and the slot's text.
+         */
+        "state": SandboxState;
+    }
+    /**
      * The variations gallery: every value of the four axes on a tile, drawn from the registries of
      * `@identgineer/variations`, each tile a link that applies it. The page reads as links without a
      * script. With one, a tile applies its value in place, as the appearance panel does, and the
@@ -472,6 +527,7 @@ declare namespace LocalJSX {
         "site-properties-view": SitePropertiesView;
         "site-sandbox-frame": Omit<SiteSandboxFrame, keyof SiteSandboxFrameAttributes> & { [K in keyof SiteSandboxFrame & keyof SiteSandboxFrameAttributes]?: SiteSandboxFrame[K] } & { [K in keyof SiteSandboxFrame & keyof SiteSandboxFrameAttributes as `attr:${K}`]?: SiteSandboxFrameAttributes[K] } & { [K in keyof SiteSandboxFrame & keyof SiteSandboxFrameAttributes as `prop:${K}`]?: SiteSandboxFrame[K] };
         "site-sandbox-page": Omit<SiteSandboxPage, keyof SiteSandboxPageAttributes> & { [K in keyof SiteSandboxPage & keyof SiteSandboxPageAttributes]?: SiteSandboxPage[K] } & { [K in keyof SiteSandboxPage & keyof SiteSandboxPageAttributes as `attr:${K}`]?: SiteSandboxPageAttributes[K] } & { [K in keyof SiteSandboxPage & keyof SiteSandboxPageAttributes as `prop:${K}`]?: SiteSandboxPage[K] };
+        "site-sandbox-snippets": SiteSandboxSnippets;
         "site-variations": Omit<SiteVariations, keyof SiteVariationsAttributes> & { [K in keyof SiteVariations & keyof SiteVariationsAttributes]?: SiteVariations[K] } & { [K in keyof SiteVariations & keyof SiteVariationsAttributes as `attr:${K}`]?: SiteVariationsAttributes[K] } & { [K in keyof SiteVariations & keyof SiteVariationsAttributes as `prop:${K}`]?: SiteVariations[K] };
     }
 }
@@ -550,6 +606,15 @@ declare module "@stencil/core" {
              * catalogue links to each component's reference page and says the preview needs JavaScript.
              */
             "site-sandbox-page": LocalJSX.IntrinsicElements["site-sandbox-page"] & JSXBase.HTMLAttributes<HTMLSiteSandboxPageElement>;
+            /**
+             * The snippet panel of the sandbox: the component and settings that are open, as a snippet for
+             * HTML, React, Vue and Angular (`src/sandbox/snippets`), in the tabs of idg-tabs, which follow the
+             * WAI-ARIA tabs pattern. A snippet is drawn as text in `pre` and `code`, never as markup, and
+             * copied with the asynchronous clipboard API; where that is missing or refused the snippet is
+             * selected and the status says so. The tab chosen is the visitor's own preference, kept in their
+             * browser and not in the address.
+             */
+            "site-sandbox-snippets": LocalJSX.IntrinsicElements["site-sandbox-snippets"] & JSXBase.HTMLAttributes<HTMLSiteSandboxSnippetsElement>;
             /**
              * The variations gallery: every value of the four axes on a tile, drawn from the registries of
              * `@identgineer/variations`, each tile a link that applies it. The page reads as links without a

@@ -1,0 +1,153 @@
+import { Build, Component, Prop, State, h } from "@stencil/core";
+import type { CatalogueEntry } from "../../sandbox/catalogue";
+import type { SandboxState } from "../../sandbox/state";
+import {
+  FRAMEWORKS,
+  FRAMEWORK_LABELS,
+  SNIPPET_WRITERS,
+  isFramework,
+  type Framework,
+} from "../../sandbox/snippets";
+import {
+  readFrameworkPreference,
+  saveFrameworkPreference,
+} from "../../sandbox/snippets/preference";
+
+/** How long "Copied" stays before the status is empty again. */
+const STATUS_MS = 5_000;
+const COPIED = "Copied";
+const UNAVAILABLE = "Copying is not available here, so the snippet is selected: copy it by hand.";
+
+/** Storage as the page may reach it, or none: the accessor itself throws where it is blocked. */
+function pageStorage(): Storage | null {
+  return Build.isBrowser ? window.localStorage : null;
+}
+
+/**
+ * The snippet panel of the sandbox: the component and settings that are open, as a snippet for
+ * HTML, React, Vue and Angular (`src/sandbox/snippets`), in the tabs of idg-tabs, which follow the
+ * WAI-ARIA tabs pattern. A snippet is drawn as text in `pre` and `code`, never as markup, and
+ * copied with the asynchronous clipboard API; where that is missing or refused the snippet is
+ * selected and the status says so. The tab chosen is the visitor's own preference, kept in their
+ * browser and not in the address.
+ */
+@Component({ tag: "site-sandbox-snippets" })
+export class SiteSandboxSnippets {
+  /** The component open in the sandbox. */
+  @Prop() readonly entry!: CatalogueEntry;
+  /** What is set on it: the properties and the slot's text. */
+  @Prop() readonly state!: SandboxState;
+
+  @State() framework: Framework = "html";
+  /** What the visitor was last told of the copy; empty until they copy, and again after a while. */
+  @State() status = "";
+
+  private readonly codes: Partial<Record<Framework, HTMLElement>> = {};
+  private statusTimer: ReturnType<typeof setTimeout> | undefined;
+
+  componentWillLoad() {
+    this.framework = readFrameworkPreference(pageStorage);
+  }
+
+  disconnectedCallback() {
+    clearTimeout(this.statusTimer);
+  }
+
+  private say(status: string) {
+    clearTimeout(this.statusTimer);
+    this.status = status;
+    if (status !== "") this.statusTimer = setTimeout(() => (this.status = ""), STATUS_MS);
+  }
+
+  private readonly choose = (event: CustomEvent<{ readonly value: string }>) => {
+    const { value } = event.detail;
+    if (!isFramework(value) || value === this.framework) return;
+    this.framework = value;
+    saveFrameworkPreference(pageStorage, value);
+    this.say("");
+  };
+
+  /** Selects the snippet shown, for a visitor whose browser would not copy it. */
+  private selectShown() {
+    const code = this.codes[this.framework];
+    if (code === undefined) return;
+    try {
+      window.getSelection()?.selectAllChildren(code);
+    } catch {
+      // Left as it is: the status already says to copy by hand.
+    }
+  }
+
+  private async write() {
+    const { code } = SNIPPET_WRITERS[this.framework](this.state, this.entry);
+    try {
+      await navigator.clipboard.writeText(code);
+      this.say(COPIED);
+    } catch {
+      this.selectShown();
+      this.say(UNAVAILABLE);
+    }
+  }
+
+  private readonly copy = () => {
+    void this.write();
+  };
+
+  render() {
+    return (
+      <section class="sandbox-snippets" aria-labelledby="sandbox-snippets-title">
+        <h3 id="sandbox-snippets-title">Snippets</h3>
+        <p class="sandbox-note">
+          The React, Vue and Angular snippets use the custom element directly: wrapper packages for
+          them are planned.
+        </p>
+        <idg-tabs label="Framework" value={this.framework} onIdgChange={this.choose}>
+          {FRAMEWORKS.map((framework) => (
+            <idg-tab value={framework}>{FRAMEWORK_LABELS[framework]}</idg-tab>
+          ))}
+          {FRAMEWORKS.map((framework) => {
+            const { code, notes } = SNIPPET_WRITERS[framework](this.state, this.entry);
+            return (
+              <idg-tab-panel value={framework}>
+                <div
+                  class="sandbox-snippet"
+                  role="region"
+                  tabindex={0}
+                  aria-label={`${FRAMEWORK_LABELS[framework]} snippet`}
+                >
+                  <pre>
+                    <code
+                      ref={(element) => {
+                        this.codes[framework] = element;
+                      }}
+                    >
+                      {code}
+                    </code>
+                  </pre>
+                </div>
+                {notes.length === 0 ? null : (
+                  <ul
+                    class="sandbox-snippet-notes"
+                    aria-label={`Notes on the ${FRAMEWORK_LABELS[framework]} snippet`}
+                  >
+                    {notes.map((note) => (
+                      <li>{note}</li>
+                    ))}
+                  </ul>
+                )}
+              </idg-tab-panel>
+            );
+          })}
+        </idg-tabs>
+        <div class="sandbox-snippet-actions">
+          <idg-button variant="secondary" size="sm" onClick={this.copy}>
+            Copy snippet
+          </idg-button>
+          <p class="sandbox-snippet-status" role="status">
+            {this.status}
+          </p>
+        </div>
+      </section>
+    );
+  }
+}

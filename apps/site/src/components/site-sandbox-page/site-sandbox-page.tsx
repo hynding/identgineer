@@ -35,6 +35,7 @@ import {
 } from "../../sandbox/state";
 import { followVariation } from "../../sandbox/variation-root";
 import { SiteShell } from "../../shell/site-shell";
+import { AccessibilityNotes } from "../site-sandbox-snippets/accessibility-notes";
 
 /** The component the sandbox opens with when the address names none. */
 const FIRST_COMPONENT = "idg-button";
@@ -587,7 +588,9 @@ export class SiteSandboxPage {
             <h3 id="sandbox-events">Events</h3>
             {this.renderEvents(entry)}
           </section>
+          <AccessibilityNotes entry={entry} />
         </div>
+        <site-sandbox-snippets entry={entry} state={state} />
       </section>
     );
   }
