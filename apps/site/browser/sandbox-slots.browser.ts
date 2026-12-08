@@ -202,7 +202,7 @@ test.describe("the sandbox's slot editor", () => {
       await expect.poll(() => drawn(frame)).toContain("One<code>Three</code><em>Two</em>");
       await page.getByRole("button", { name: "Remove block 2 of the default slot" }).press("Enter");
       await expect.poll(() => drawn(frame)).toContain("One<em>Two</em>");
-      await expect(status).toHaveText("Removed block 2 of the default slot, code.");
+      await expect(status).toHaveText("Removed block 2 of the default slot, code: 2 blocks left.");
       // Focus goes to the block now in its place.
       await expect(
         page.getByRole("button", { name: "Remove block 2 of the default slot" }),
@@ -441,6 +441,194 @@ test.describe("the sandbox's slot editor", () => {
       expect(unassigned).toEqual([]);
     },
   );
+});
+
+/** The address's settings of slot content, by key. */
+function addressContent(page: Page): Record<string, string> {
+  const fragment = new URLSearchParams(new URL(page.url()).hash.slice(1));
+  return Object.fromEntries(
+    [...fragment.entries()].filter(([key]) => key === "slot" || key.startsWith("content")),
+  );
+}
+
+test.describe("the sandbox's slot editor at its bounds", () => {
+  test(
+    "does not offer a block there is no room to give text, and says why",
+    TAG,
+    async ({ page }) => {
+      const words = JSON.stringify(Array.from({ length: CONTENT_LIMITS.nodes - 1 }, () => "a"));
+      const frame = await openSandbox(
+        page,
+        `/sandbox/#v=1&component=idg-card&content=${encodeURIComponent(words)}`,
+      );
+      const editor = slotEditor(page, "");
+      const add = editor.getByRole("button", { name: /^Add.* to the default slot$/ });
+      await editor
+        .getByRole("combobox", { name: "Add to the default slot", exact: true })
+        .selectOption("strong");
+      await expect(add).toHaveAttribute("aria-disabled", "true");
+      await expect(editor.locator(".sandbox-add")).toContainText(
+        "No room to add strong: with its text it takes 2 of the 64 blocks and pieces of text the slots hold, and 1 is left.",
+      );
+      const before = await drawn(frame);
+      await add.click({ force: true });
+      await expect(editor.locator(".sandbox-block")).toHaveCount(CONTENT_LIMITS.nodes - 1);
+      expect(await drawn(frame)).toBe(before);
+      // Text needs one: it is offered, and once added nothing more is.
+      await editor
+        .getByRole("combobox", { name: "Add to the default slot", exact: true })
+        .selectOption(TEXT);
+      await expect(add).not.toHaveAttribute("aria-disabled", "true");
+      await addBlock(page, "", "default slot");
+      await expect(add).toHaveAttribute("aria-disabled", "true");
+      await expect(editor.locator(".sandbox-add")).toContainText("No room to add text");
+    },
+  );
+
+  test(
+    "refuses a property's value past the characters' bound whole, shows the value the state holds, and says why",
+    TAG,
+    async ({ page }) => {
+      const body = JSON.stringify(["x".repeat(1_000), "y".repeat(985)]);
+      const footer = JSON.stringify([["idg-link", "go"]]);
+      const frame = await openSandbox(
+        page,
+        `/sandbox/#v=1&component=idg-card&content=${encodeURIComponent(body)}&content.footer=${encodeURIComponent(footer)}`,
+      );
+      const href = await blockControl(page, "footer", 1, "textbox", "href");
+      // Pasted whole, past the bound: nothing of it is taken.
+      await href.fill("/components/idg-button/");
+      const field = block(page, "footer", 1)
+        .locator("idg-field")
+        .filter({ has: page.getByRole("textbox", { name: "href", exact: true }) });
+      await expect(field).toContainText(
+        "Not made. The slots hold at most 2000 characters of text and properties, all of them together.",
+      );
+      await expect(href).toHaveValue("");
+      expect(await drawn(frame)).toContain('<idg-link slot="footer">go</idg-link>');
+      // Typed key by key: each key is taken while there is room, and the field shows what was.
+      await href.fill("");
+      await href.pressSequentially("/components/idg-button/");
+      await expect(href).toHaveValue("/components/i");
+      await expect
+        .poll(() => drawn(frame))
+        .toContain('<idg-link href="/components/i" slot="footer">go</idg-link>');
+      expect(addressContent(page)["content.footer"]).toBe(
+        '[["idg-link",{"href":"/components/i"},"go"]]',
+      );
+      await expect(field).toContainText("Not made.");
+      // An edit that is made takes the reason away.
+      await href.press("Backspace");
+      await expect(field).not.toContainText("Not made.");
+    },
+  );
+
+  test(
+    "refuses text whose address would be longer than a link keeps, so a link to any state it holds opens it",
+    TAG,
+    async ({ page }) => {
+      const russian = "Съешь же ещё этих мягких французских булок, да выпей чаю. ";
+      const text = (length: number) => russian.repeat(40).slice(0, length);
+      const body = JSON.stringify([["p", text(1_000)]]);
+      const frame = await openSandbox(
+        page,
+        `/sandbox/#v=1&component=idg-card&content=${encodeURIComponent(body)}`,
+      );
+      const header = page.getByRole("textbox", { name: "Header slot", exact: true });
+      await header.click();
+      await page.keyboard.insertText(text(990));
+      await expect(slotEditor(page, "header")).toContainText(
+        "Not made. The address of this state would be longer than the 8000 characters a link keeps",
+      );
+      await expect(header).toHaveValue("");
+      await page.keyboard.insertText(text(40));
+      await expect.poll(() => drawn(frame)).toContain('<span slot="header">');
+      const hash = new URL(page.url()).hash;
+      expect(hash.length).toBeLessThanOrEqual(8_001);
+      const before = await settledDrawing(frame);
+      const reopened = await openSandbox(page, `/sandbox/${hash}`);
+      await expect.poll(() => drawn(reopened)).toBe(before);
+      await expect(page.locator(".sandbox-address-note")).toBeHidden();
+    },
+  );
+
+  test("says each block moved or removed, even in words it said before", TAG, async ({ page }) => {
+    await openSandbox(
+      page,
+      `/sandbox/#v=1&component=idg-card&content=${encodeURIComponent('["a","b","c","d"]')}`,
+    );
+    const status = slotEditor(page, "").locator("xpath=..").getByRole("status");
+    await status.evaluate((region) => {
+      const said: string[] = [];
+      Object.assign(window, { said });
+      new MutationObserver(() => {
+        said.push(region.textContent);
+      }).observe(region, { childList: true, characterData: true, subtree: true });
+    });
+    const said = () => page.evaluate(() => (window as unknown as { said: string[] }).said);
+    const remove = page.getByRole("button", { name: "Remove block 1 of the default slot" });
+    for (const left of ["3 blocks left", "2 blocks left", "1 block left"]) {
+      await remove.press("Enter");
+      await expect(status).toHaveText(`Removed block 1 of the default slot, text: ${left}.`);
+    }
+    // A move said twice in the same words: two blocks of text, the second moved up, twice.
+    await openSandbox(
+      page,
+      `/sandbox/#v=1&component=idg-card&content=${encodeURIComponent('["a","b"]')}`,
+    );
+    await status.evaluate((region) => {
+      const said: string[] = [];
+      Object.assign(window, { said });
+      new MutationObserver(() => {
+        said.push(region.textContent);
+      }).observe(region, { childList: true, characterData: true, subtree: true });
+    });
+    const up = page.getByRole("button", { name: "Move up block 2 of the default slot" });
+    await up.press("Enter");
+    await expect.poll(said).toHaveLength(1);
+    await page.getByRole("button", { name: "Move up block 2 of the default slot" }).press("Enter");
+    await expect
+      .poll(said)
+      .toEqual([
+        "Moved block 2 of the default slot up: it is block 1 now.",
+        "Moved block 2 of the default slot up: it is block 1 now.",
+      ]);
+  });
+
+  test(
+    "draws nothing for a named slot whose text is typed away, and leaves it out of the address",
+    TAG,
+    async ({ page }) => {
+      const frame = await openSandbox(page, "/sandbox/#v=1&component=idg-card&prop.heading=Plans");
+      const before = await settledDrawing(frame);
+      const header = page.getByRole("textbox", { name: "Header slot", exact: true });
+      await header.click();
+      await page.keyboard.type("a");
+      await expect.poll(() => drawn(frame)).toContain('<span slot="header">a</span>');
+      await page.keyboard.press("Backspace");
+      await expect.poll(() => drawn(frame)).toBe(before);
+      expect(addressContent(page)).toEqual({});
+      await expect(header).toBeFocused();
+      await page.keyboard.type("b");
+      await expect.poll(() => drawn(frame)).toContain('<span slot="header">b</span>');
+    },
+  );
+
+  test("keeps a block's open properties with the block as it moves", TAG, async ({ page }) => {
+    const footer = JSON.stringify([
+      ["idg-button", "One"],
+      ["idg-link", "Two"],
+    ]);
+    await openSandbox(
+      page,
+      `/sandbox/#v=1&component=idg-card&content.footer=${encodeURIComponent(footer)}`,
+    );
+    await blockControl(page, "footer", 1, "combobox", "variant");
+    await page.getByRole("button", { name: "Move down block 1 of the footer slot" }).click();
+    await expect(block(page, "footer", 2).locator("summary")).toContainText("idg-button");
+    await expect(block(page, "footer", 2).locator("details")).toHaveAttribute("open", "");
+    await expect(block(page, "footer", 1).locator("details")).not.toHaveAttribute("open", "");
+  });
 });
 
 test.describe("the sandbox's slot content as untrusted data", () => {
