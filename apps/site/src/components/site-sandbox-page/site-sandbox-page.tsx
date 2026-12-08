@@ -559,6 +559,7 @@ export class SiteSandboxPage {
     index: number,
     view: BlockView,
     room: number,
+    unsaved: boolean,
   ) {
     if (view.kind === "nested") {
       return (
@@ -573,7 +574,12 @@ export class SiteSandboxPage {
     const label = index === 0 ? slotLabel(slot) : `${slotLabel(slot)}, block ${String(index + 1)}`;
     const maxlength = Math.min(CONTENT_LIMITS.text, text.length + room);
     const typed = (event: CustomEvent<{ readonly value: string }>) => {
-      this.editBlocks(tag, slot.name, { op: "text", index, text: event.detail.value });
+      const text = event.detail.value;
+      this.editBlocks(
+        tag,
+        slot.name,
+        unsaved ? { op: "add", node: text } : { op: "text", index, text },
+      );
     };
     if (view.kind === "list") {
       return (
@@ -635,12 +641,19 @@ export class SiteSandboxPage {
     );
   }
 
+  /**
+   * A block of a slot: its text, its properties and its buttons. An empty slot that takes text
+   * shows an empty text block that is not yet in the state (`unsaved`), so typing into a slot is as
+   * it always was; its first character adds it, in the same field, and it can be moved or removed
+   * from then on.
+   */
   private renderBlock(
     tag: string,
     slot: CatalogueSlot,
     nodes: readonly SlotNode[],
     index: number,
     room: number,
+    unsaved: boolean,
   ) {
     const node = nodes[index];
     if (node === undefined) return null;
@@ -658,7 +671,7 @@ export class SiteSandboxPage {
           <p class="sandbox-block-kind" aria-hidden="true">
             {String(index + 1)}. {view.kind === "text" ? "Text" : <code>{view.tag}</code>}
           </p>
-          {this.renderBlockText(tag, slot, index, view, room)}
+          {this.renderBlockText(tag, slot, index, view, room, unsaved)}
           {this.renderBlockProps(tag, slot, index, node)}
           <div class="sandbox-block-actions">
             <idg-button
@@ -703,7 +716,9 @@ export class SiteSandboxPage {
               data-action="remove"
               variant="secondary"
               size="sm"
+              unavailable={unsaved}
               onClick={() => {
+                if (unsaved) return;
                 const next = last ? index - 1 : index;
                 this.restructure(
                   tag,
@@ -780,7 +795,12 @@ export class SiteSandboxPage {
     const full = size.nodes >= CONTENT_LIMITS.nodes;
     return [
       ...entry.slots.map((slot) => {
-        const nodes = state.slots[slot.name] ?? [];
+        const saved = state.slots[slot.name] ?? [];
+        const unsaved =
+          saved.length === 0 &&
+          slot.content !== undefined &&
+          SLOT_CONTENT[slot.content].includes(TEXT);
+        const nodes: readonly SlotNode[] = unsaved ? [""] : saved;
         const heading = `${slot.name === "" ? "default" : slot.name}-slot-heading`;
         return (
           <section class="sandbox-slot" data-slot={slot.name} aria-labelledby={heading}>
@@ -795,7 +815,7 @@ export class SiteSandboxPage {
                 ) : (
                   <ol class="sandbox-blocks">
                     {nodes.map((_node, index) =>
-                      this.renderBlock(state.tag, slot, nodes, index, room),
+                      this.renderBlock(state.tag, slot, nodes, index, room, unsaved),
                     )}
                   </ol>
                 ),
