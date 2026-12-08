@@ -36,6 +36,7 @@ const render = (overrides: Record<string, unknown> = {}) => ({
   variation: { theme: "ember", design: "glass", layout: "bento", ux: "focus", scheme: "dark" },
   preview: { tag: "idg-button", props: { variant: "ghost" }, slot: "Hi" },
   draw: 3,
+  fresh: false,
   ...overrides,
 });
 
@@ -50,7 +51,13 @@ describe("what the frame makes of the page's messages", () => {
         slot: "Hi",
       },
       draw: 3,
+      fresh: false,
     });
+  });
+
+  it("reads whether a render is to draw a new element, whatever the one drawn before", () => {
+    const message = readPageMessage(render({ fresh: true }), CATALOGUE);
+    expect(message?.type === "render" ? message.fresh : undefined).toBe(true);
   });
 
   it("leaves an axis that is not one to its default", () => {
@@ -107,6 +114,9 @@ describe("what the frame makes of the page's messages", () => {
     ["a draw as text", render({ draw: "3" }), "malformed"],
     ["a negative draw", render({ draw: -1 }), "malformed"],
     ["a draw in parts", render({ draw: 1.5 }), "malformed"],
+    ["no word on a new element", render({ fresh: undefined }), "malformed"],
+    ["a new element asked as text", render({ fresh: "true" }), "malformed"],
+    ["a new element asked as a number", render({ fresh: 1 }), "malformed"],
     ["a draw past counting", render({ draw: Number.MAX_SAFE_INTEGER + 2 }), "malformed"],
     [
       "an unknown tag",

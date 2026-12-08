@@ -12,8 +12,9 @@ import { checkState, type SandboxState } from "./state.ts";
  *
  * The page sends two kinds: `render`, the variation to draw in and the state of the preview, a
  * description of an element (its tag, the values of its properties, its slot's text) and never
- * markup; and `measure`, which asks for the frame's height again and changes nothing in it. Each
- * is numbered (`draw`), from one count. The frame sends `ready` once it listens, `rendered` once it
+ * markup, and whether to draw it as a new element (`fresh`) or update the one drawn; and
+ * `measure`, which asks for the frame's height again and changes nothing in it. Each is numbered
+ * (`draw`), from one count. The frame sends `ready` once it listens, `rendered` once it
  * has drawn a state, `size` when the height its preview needs or its own height changes, with the
  * number of the last message it answers (`frame-height.ts`), `event` for each event of the element
  * and `refused` for a `render` it would not draw.
@@ -29,6 +30,8 @@ export interface RenderMessage {
   readonly variation: Partial<VariationState>;
   readonly preview: SandboxState;
   readonly draw: number;
+  /** Whether to draw a new element, as the example starts, rather than update the one drawn. */
+  readonly fresh: boolean;
 }
 
 /** A request for the frame's height again, numbered as a render is, which changes nothing in it. */
@@ -96,18 +99,19 @@ export function readPageMessage(
     return isDraw(message.draw) ? { type: "measure", draw: message.draw } : undefined;
   }
   if (message?.type !== "render") return undefined;
-  const { variation, preview, draw } = message;
+  const { variation, preview, draw, fresh } = message;
   if (
     typeof variation !== "object" ||
     variation === null ||
     Array.isArray(variation) ||
-    !isDraw(draw)
+    !isDraw(draw) ||
+    typeof fresh !== "boolean"
   ) {
     return { type: "refused", reason: "malformed" };
   }
   const state = checkState(preview, catalogue);
   if (state === undefined) return { type: "refused", reason: "unknown-state" };
-  return { type: "render", variation: parseVariations(variation), preview: state, draw };
+  return { type: "render", variation: parseVariations(variation), preview: state, draw, fresh };
 }
 
 const REFUSALS: readonly RefusalReason[] = ["malformed", "unknown-state"];

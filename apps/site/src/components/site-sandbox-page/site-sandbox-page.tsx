@@ -194,9 +194,11 @@ export class SiteSandboxPage {
 
   /**
    * Sends the frame what to draw, numbered, and measured from the frame's most height unless only
-   * the slot's text changed. Its origin is opaque, so no target origin can name it.
+   * the slot's text changed; as a new element when it is opened, so nothing the visitor did in the
+   * one drawn before stays, and otherwise as an update of it. Its origin is opaque, so no target
+   * origin can name it.
    */
-  private send(measure: boolean) {
+  private send(measure: boolean, fresh = false) {
     if (this.state === undefined) return;
     this.sizing = drawn(this.sizing, measure, this.bounds);
     this.frame?.contentWindow?.postMessage(
@@ -205,6 +207,7 @@ export class SiteSandboxPage {
         variation: getVariations(),
         preview: this.state,
         draw: this.sizing.draw,
+        fresh,
       }),
       "*",
     );
@@ -227,11 +230,11 @@ export class SiteSandboxPage {
   };
 
   /** Keeps a new state in the address, without a new entry in the history, and draws it. */
-  private change(state: SandboxState) {
-    const measure = !onlyTextChanged(this.state, state);
+  private change(state: SandboxState, fresh = false) {
+    const measure = fresh || !onlyTextChanged(this.state, state);
     this.state = state;
     history.replaceState(history.state, "", `#${encodeState(state)}`);
-    this.send(measure);
+    this.send(measure, fresh);
   }
 
   private readonly received = (event: MessageEvent) => {
@@ -282,12 +285,16 @@ export class SiteSandboxPage {
     this.heading?.focus();
   };
 
-  /** Opens a state of another component, or the same one anew: nothing typed or logged is kept. */
+  /**
+   * Opens a state of another component, or the same one anew, drawn as a new element: nothing typed
+   * or done in the preview is kept, even where the state is the one already open, and the log is
+   * kept only for the same component.
+   */
   private open(state: SandboxState, dropped = 0) {
     if (state.tag !== this.state?.tag) this.log = [];
     this.drafts = {};
     this.dropped = dropped;
-    this.change(state);
+    this.change(state, true);
   }
 
   /** Opens a component of the catalogue in the workbench, and takes the visitor there. */

@@ -178,7 +178,8 @@ export class SiteSandboxFrame {
     const entry = entryOf(catalogue, message.preview.tag);
     if (entry === undefined) return;
     showVariation(document.documentElement, { ...DEFAULT_VARIATION, ...message.variation });
-    this.preview = drawPreview(this.root, entry, message.preview, this.preview, (name, detail) => {
+    const previous = message.fresh ? undefined : this.preview;
+    this.preview = drawPreview(this.root, entry, message.preview, previous, (name, detail) => {
       this.post({ type: "event", tag: entry.tag, name, detail: detailText(detail) });
     });
     // Said once the element has rendered, so the page never shows a preview the component has not

@@ -416,14 +416,15 @@ control again (off, then on) draws the dialog open again.
   page.
 - **They talk by messages only**, a typed and versioned protocol (`src/sandbox/protocol.ts`,
   `idg-sandbox`, version 1). The page sends `render`: the page's variation (the four axes and the
-  scheme), the preview as a tag, property values and the slot's text, and the render's number; and
-  `measure`, a number alone, which asks for the frame's height again and changes nothing in it. The
-  frame answers `ready`, `rendered`, `size` (the height its preview needs, its own height and the
-  number of the last message it answers), `event` (the detail
-  written out as bounded text, `src/sandbox/detail-text.ts`) and `refused`. Each side reads the
-  other's messages as untrusted: the page hears only its frame's window from the origin `null`, the
-  frame only its parent from the site's origin, and each message is checked whole against the
-  catalogue (the component, each property's control, the bounds), or ignored.
+  scheme), the preview as a tag, property values and the slot's text, the render's number, and
+  whether to draw a new element (`fresh`) or update the one drawn; and `measure`, a number alone,
+  which asks for the frame's height again and changes nothing in it. The frame answers `ready`,
+  `rendered`, `size` (the height its preview needs, its own height and the number of the last
+  message it answers), `event` (the detail written out as bounded text,
+  `src/sandbox/detail-text.ts`) and `refused`. Each side reads the other's messages as untrusted:
+  the page hears only its frame's window from the origin `null`, the frame only its parent from the
+  site's origin, and each message is checked whole against the catalogue (the component, each
+  property's control, the bounds), or ignored.
 - **No flash of another look.** The frame is hidden until it says it has drawn what the page sent,
   in the page's variation; until then a note says the preview is loading, or that it could not draw
   the settings. The frame's own note goes in the same change that draws the preview, by its
@@ -448,40 +449,43 @@ control again (off, then on) draws the dialog open again.
   then are done; not for one queued later, as by a child whose code first loads after a change of
   the same element, by an asynchronous lifecycle hook, or by a render the components' queue puts off
   to a later frame when it runs out of time in one; the report that render's resize brings is then
-  taken as any later one) and
-  whenever it or the frame's own height changes: the preview's box and, below it, the sideways
-  scrollbar of a preview wider than the frame (a word longer than a line). The height shown is a
-  function of the last report and the bounds alone, with no state inferred from how reports follow
-  each other, so content that grows or shrinks by itself (a text area that grows as lines are typed,
-  a transition, text added in steps) moves the frame by as much and can hold it nowhere; there is no
-  feedback to run away, since a preview that takes the frame's height (a cover as tall as the
-  screen, `idg-layout`) only reaches the most and stops there. So that such a preview has one height
-  however it was reached, the page measures every new state (another component, a property, the
-  variation, but not the slot's text alone), and asks the frame for its height again (`measure`)
-  when the most changes, from one known height: it gives the frame the most, keeps the stage at the
-  height it showed and cuts the frame to it, marks the stage as measuring (`is-measuring`), and
-  takes the first report of that render or request made with the frame nearer the most than the
-  height it had before. A report made before the frame was given the most, as it can be when the
-  frame renders before its own resize, is not taken, so the measure ends at the report its resize
-  brings, which a slow or loaded machine may make some way after the frame said it had drawn; a test
-  that reads the frame's height brings it into view and waits for that mark to go, not for the draw.
-  Nearer, not at: the browser lays a frame out in whole device pixels and gives its height in whole
-  CSS pixels, so on a zoomed page or a dense screen the frame given the most says a few pixels off
-  it, and a change smaller than a device pixel is never reported. So a report within 8px of the most
-  always ends the measure, one within 8px of the height before never does while the two are more
-  than 16px apart, and while they are 16px apart or less, which no report can tell apart, the first
-  report ends it; no measure waits for a height the frame cannot say. A change of the most never
-  sends the state again, and a later state sets only the properties that differ from the one before,
-  so what the visitor did in the preview (an item opened, a box ticked, a dialog closed) stays
-  through both. A preview that takes the frame's height is then the most in one visible step, from
-  any height before at least 16px from it, and the same at that state opened directly; text typed
-  into it moves nothing. Limits: a preview that takes a fraction
-  of the frame's height less than all of it (none in the catalogue does) shrinks towards a height
-  its fraction and padding settle at, in steps; the browser may put off rendering a frame of another
-  origin while it is out of view (Chromium does once the page has been laid out), so a state drawn
-  then is rendered, reported and measured when the frame comes into view, in one step from the
-  height shown before; and a menu or tooltip opened near the bottom of a short preview has only the
-  frame's height to open in.
+  taken as any later one) and whenever it or the frame's own height changes: the preview's box and,
+  below it, the sideways scrollbar of a preview wider than the frame (a word longer than a line).
+  The height shown is a function of the last report and the bounds alone, with no state inferred
+  from how reports follow each other, so content that grows or shrinks by itself (a text area that
+  grows as lines are typed, a transition, text added in steps) moves the frame by as much and can
+  hold it nowhere; there is no feedback to run away, since a preview that takes the frame's height
+  (a cover as tall as the screen, `idg-layout`) only reaches the most and stops there. So that such
+  a preview has one height however it was reached, the page measures every new state (another
+  component, a property, the variation, but not the slot's text alone), and asks the frame for its
+  height again (`measure`) when the most changes, from one known height: it gives the frame the
+  most, keeps the stage at the height it showed and cuts the frame to it, marks the stage as
+  measuring (`is-measuring`), and takes the first report of that render or request made with the
+  frame nearer the most than the height it had before. A report made before the frame was given the
+  most, as it can be when the frame renders before its own resize, is not taken, so the measure ends
+  at the report its resize brings, which a slow or loaded machine may make some way after the frame
+  said it had drawn; a test that reads the frame's height brings it into view and waits for that
+  mark to go, not for the draw. Nearer, not at: the browser lays a frame out in whole device pixels
+  and gives its height in whole CSS pixels, so on a zoomed page or a dense screen the frame given
+  the most says a few pixels off it, and a change smaller than a device pixel is never reported. So
+  a report within 8px of the most always ends the measure, one within 8px of the height before never
+  does while the two are more than 16px apart, and while they are 16px apart or less, which no
+  report can tell apart, the first report ends it; no measure waits for a height the frame cannot
+  say. A change of the most never sends the state again, and a later state sets only the properties
+  that differ from the one before, so what the visitor did in the preview (an item opened, a box
+  ticked, a dialog closed) stays through both. So setting a control to the value it already has, a
+  text, a choice or a switch, does nothing, even where the visitor has changed that property inside
+  the preview. Opening a state ("Start again", Try on the component already open, or an address of
+  the same state) draws a new element instead (`fresh` in its `render`), so it restores the example
+  and undoes what the visitor did. A preview that takes the frame's height is then the most in one
+  visible step, from any height before at least 16px from it, and the same at that state opened
+  directly; text typed into it moves nothing. Limits: a preview that takes a fraction of the frame's
+  height less than all of it (none in the catalogue does) shrinks towards a height its fraction and
+  padding settle at, in steps; the browser may put off rendering a frame of another origin while it
+  is out of view (Chromium does once the page has been laid out), so a state drawn then is rendered,
+  reported and measured when the frame comes into view, in one step from the height shown before;
+  and a menu or tooltip opened near the bottom of a short preview has only the frame's height to
+  open in.
 - **The state is in the address's fragment**:
   `#v=1&component=idg-button&prop.variant=danger&slot=Save` (`src/sandbox/state.ts`). It is read as
   untrusted text: an unknown component opens the first one, and a property the component has not, a
@@ -1090,8 +1094,11 @@ the head of the sandbox's stylesheet; logs events with their detail as text; sho
 it stays from the moment it is shown, with no note of the frame's above it, out of view too; and
 keeps what the visitor did in `idg-accordion-item`, `idg-checkbox` and `idg-dialog` (an item closed,
 a box unticked, a dialog closed with Escape) through a window height change, which sends the frame
-`measure` alone, and through an edit of another property. The frame's height has a file of its own,
-run twice, with scrollbars hidden as Playwright has them and shown as most desktops do
+`measure` alone, and through an edit of another property; and draws `idg-accordion-item` and
+`idg-checkbox` as their example starts again, a new element, after the visitor changed them, by
+"Start again" (the visitor left on the button, the page unscrolled), by Try on the component open
+and by another address of the same state. The frame's height has a file of its own, run twice, with
+scrollbars hidden as Playwright has them and shown as most desktops do
 (`browser/sandbox-height.browser.ts`, in the sandbox's part), and one of its tests a third time on a
 screen of two device pixels to a CSS pixel, which watches every height the visitor sees, not only
 the last: a card in one step from the least; the stage marked as measuring exactly while the frame

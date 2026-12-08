@@ -554,6 +554,73 @@ test.describe("the sandbox", () => {
     });
   }
 
+  for (const { tag, address, act } of VISITOR_CHANGES.filter(({ tag }) =>
+    ["idg-accordion-item", "idg-checkbox"].includes(tag),
+  )) {
+    for (const [way, reopen] of [
+      [
+        "Start again",
+        async (page: Page) => {
+          const button = page.getByRole("button", { name: "Start again" });
+          await button.scrollIntoViewIfNeeded();
+          const before = await page.evaluate(() => scrollY);
+          await button.click();
+          // The visitor stays where they were, on the button they pressed.
+          await expect(page.getByRole("button", { name: "Start again" })).toBeFocused();
+          expect(await page.evaluate(() => scrollY)).toBe(before);
+        },
+      ],
+      [
+        "Try on the component open",
+        async (page: Page) => {
+          await page.getByRole("button", { name: `Try ${tag}`, exact: true }).click();
+          await expect(page.locator("#workbench-title")).toBeFocused();
+        },
+      ],
+      [
+        "another address of the same state",
+        async (page: Page) => {
+          // The address as written for a link, or the short one when that is the address now.
+          const entry = CATALOGUE.components.find((candidate) => candidate.tag === tag);
+          if (entry === undefined) throw new Error(`no ${tag} in the catalogue`);
+          const full = encodeState(startState(entry));
+          await page.evaluate(
+            ([short, long]) => {
+              location.hash = location.hash === `#${long}` ? short : long;
+            },
+            [address, full] as const,
+          );
+        },
+      ],
+    ] as const) {
+      test(`draws ${tag} as its example starts again, undoing what the visitor did in it, by ${way}`, async ({
+        page,
+      }) => {
+        await recordPageMessages(page);
+        const frame = await openSandbox(page, `/sandbox/#${address}`);
+        await measured(page);
+        const start = await visitorState(frame, tag);
+        await act(frame);
+        await expect.poll(() => visitorState(frame, tag)).not.toEqual(start);
+        await frame.evaluate((name) => {
+          Object.assign(document.querySelector(name) ?? {}, { drawnBefore: true });
+        }, tag);
+        const sent = (await pageMessages(frame)).length;
+        await reopen(page);
+        await expect.poll(() => visitorState(frame, tag)).toEqual(start);
+        expect((await pageMessages(frame)).slice(sent)).toEqual(["render"]);
+        expect(
+          await frame.evaluate(
+            (name) => "drawnBefore" in (document.querySelector(name) ?? {}),
+            tag,
+          ),
+        ).toBe(false);
+        await measured(page);
+        expect(await visitorState(frame, tag)).toEqual(start);
+      });
+    }
+  }
+
   test("logs each event the component fires, its detail as text", async ({ page }) => {
     const frame = await openSandbox(page, "/sandbox/#component=idg-checkbox");
     await measured(page);
@@ -720,6 +787,7 @@ test.describe("the sandbox's isolation", () => {
       version: SANDBOX_PROTOCOL_VERSION,
       type: "render",
       draw: 1,
+      fresh: false,
     };
     const variation = {
       theme: "aurora",
