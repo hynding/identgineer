@@ -51,7 +51,7 @@ describe("the accessibility notes a component's doc comment carries", () => {
   });
 
   it("reads only the comment of the component, not a note elsewhere in the file", () => {
-    const source = `${COMPLETE.replace(/ \* @a11y.*\n( \*   .*\n)?/g, "")}\n// @a11yRole elsewhere\n`;
+    const source = `${COMPLETE.replace(/ \* @a11y.*\n( \* {3}.*\n)?/g, "")}\n// @a11yRole elsewhere\n`;
     expect(missingAccessibilityNotes(source)).toEqual([...ACCESSIBILITY_TAGS]);
   });
 });
