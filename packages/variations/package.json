@@ -17,6 +17,6 @@
   "devDependencies": {
     "@identgineer/tokens": "workspace:*",
     "happy-dom": "21.0.4",
-    "prettier": "3.10.1"
+    "prettier": "3.10.2"
   }
 }
