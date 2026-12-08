@@ -282,11 +282,15 @@ export function sameNodes(before: readonly SlotNode[], after: readonly SlotNode[
   );
 }
 
-/** How big slots' content is, and whether it is within the bounds. */
+/** One of the bounds of slots' content (`CONTENT_LIMITS`). */
+export type ContentBound = keyof typeof CONTENT_LIMITS;
+
+/** How big slots' content is, whether it is within the bounds, and the first it passes if not. */
 export function contentSize(slots: SlotContent): {
   readonly nodes: number;
   readonly characters: number;
   readonly within: boolean;
+  readonly over: ContentBound | undefined;
 } {
   let nodes = 0;
   let characters = 0;
@@ -306,15 +310,17 @@ export function contentSize(slots: SlotContent): {
     }
   };
   for (const list of Object.values(slots)) visit(list, 0);
-  return {
-    nodes,
-    characters,
-    within:
-      nodes <= CONTENT_LIMITS.nodes &&
-      characters <= CONTENT_LIMITS.characters &&
-      longest <= CONTENT_LIMITS.text &&
-      deepest <= CONTENT_LIMITS.depth,
-  };
+  const over: ContentBound | undefined =
+    nodes > CONTENT_LIMITS.nodes
+      ? "nodes"
+      : longest > CONTENT_LIMITS.text
+        ? "text"
+        : characters > CONTENT_LIMITS.characters
+          ? "characters"
+          : deepest > CONTENT_LIMITS.depth
+            ? "depth"
+            : undefined;
+  return { nodes, characters, within: over === undefined, over };
 }
 
 /**

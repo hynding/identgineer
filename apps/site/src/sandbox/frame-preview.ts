@@ -50,6 +50,8 @@ function drawNodes(
       if (slot === undefined || slot === "") return { node: text, text, children: [] };
       const wrapper = document.createElement("span");
       wrapper.setAttribute("slot", slot);
+      // An empty text is hidden, so the slot it is in lays out as if it held nothing there.
+      wrapper.toggleAttribute("hidden", node === "");
       wrapper.append(text);
       return { node: wrapper, text, children: [] };
     }
@@ -76,7 +78,10 @@ function updateText(
     const at = drawn[index];
     if (at === undefined || was === undefined) return;
     if (typeof node === "string") {
-      if (at.text !== undefined && at.text.data !== node) at.text.data = node;
+      if (at.text !== undefined && at.text.data !== node) {
+        at.text.data = node;
+        if (at.node !== at.text) (at.node as Element).toggleAttribute("hidden", node === "");
+      }
     } else if (typeof was !== "string") {
       updateText(at.children, was.children, node.children);
     }

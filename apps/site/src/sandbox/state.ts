@@ -9,11 +9,10 @@ import {
 } from "./catalogue.ts";
 import { applyBlockEdit, type BlockEdit } from "./slot-blocks.ts";
 import {
-  SLOT_CONTENT,
-  TEXT,
   checkSlots,
   contentSize,
   readCompactNodes,
+  type ContentBound,
   sameNodes,
   sameShape,
   writeCompactNodes,
@@ -98,28 +97,42 @@ function withSlot(
 }
 
 /**
- * The state after an edit from a control, or undefined when the edit is from a control of a
- * component no longer open (fired before the page drew the one opened since), of a block no longer
- * there, or would take the slots' content past its bounds, and is dropped. The controls take only
- * values the catalogue does, so a state it refuses otherwise is a mistake in the page, and throws
- * rather than reach the address or the frame.
+ * Why an edit was not made: its block is gone (from a control drawn before the state changed), the
+ * state it makes would pass a bound of the slots' content, or its address would be longer than an
+ * address is read (`SANDBOX_LIMITS.fragment`).
  */
-export function editState(
+export type EditRefusal = "gone" | ContentBound | "address";
+
+export type EditOutcome = { readonly state: SandboxState } | { readonly refused: EditRefusal };
+
+/**
+ * The state after an edit from a control, or why it is not made: the edit is from a control of a
+ * component no longer open (fired before the page drew the one opened since), of a block no longer
+ * there, or would take the slots' content past its bounds or the address past its length, so that
+ * every state the page holds is one its address gives back. The controls take only values the
+ * catalogue does, so a state it refuses otherwise is a mistake in the page, and throws rather than
+ * reach the address or the frame.
+ */
+export function tryEdit(
   current: SandboxState | undefined,
   edit: StateEdit,
   catalogue: Catalogue,
-): SandboxState | undefined {
-  if (current?.tag !== edit.tag) return undefined;
+): EditOutcome {
+  if (current?.tag !== edit.tag) return { refused: "gone" };
   const entry = entryOf(catalogue, current.tag);
-  if (entry === undefined) return undefined;
+  if (entry === undefined) return { refused: "gone" };
   const refused = () => new Error(`An edit of ${edit.tag} made a state the catalogue refuses`);
   let next: SandboxState;
   if (edit.kind === "content") {
     if (!entry.slots.some((slot) => slot.name === edit.slot)) throw refused();
     const nodes = applyBlockEdit(current.slots[edit.slot] ?? [], edit.edit);
-    if (nodes === undefined) return undefined;
-    next = { ...current, slots: withSlot(entry, current.slots, edit.slot, nodes) };
-    if (!contentSize(next.slots).within) return undefined;
+    if (nodes === undefined) return { refused: "gone" };
+    // A slot whose text is all typed away is left out, as empty: it would draw nothing, and the
+    // address need not name it.
+    const emptied = edit.edit.op === "text" && nodes.every((node) => node === "");
+    next = { ...current, slots: withSlot(entry, current.slots, edit.slot, emptied ? [] : nodes) };
+    const { over } = contentSize(next.slots);
+    if (over !== undefined) return { refused: over };
   } else {
     const props = emptyProps();
     for (const [name, value] of Object.entries(current.props)) {
@@ -129,10 +142,20 @@ export function editState(
     next = { ...current, props };
   }
   const checked = checkState(next, catalogue);
-  if (checked === undefined || encodeState(checked) !== encodeState(next)) {
-    throw refused();
-  }
-  return checked;
+  const address = checked === undefined ? undefined : encodeState(checked);
+  if (checked === undefined || address !== encodeState(next)) throw refused();
+  if (address.length > SANDBOX_LIMITS.fragment) return { refused: "address" };
+  return { state: checked };
+}
+
+/** The state after an edit, or undefined when it is not made (`tryEdit`). */
+export function editState(
+  current: SandboxState | undefined,
+  edit: StateEdit,
+  catalogue: Catalogue,
+): SandboxState | undefined {
+  const outcome = tryEdit(current, edit, catalogue);
+  return "state" in outcome ? outcome.state : undefined;
 }
 
 /** The version of the address's format, written first, so a later format can read this one. */
@@ -267,19 +290,15 @@ export function decodeState(
 
 /**
  * A setting of the address that names a slot's content, read as its slot and its nodes, still to
- * be checked: the default slot's text (`slot=`), where its editor takes text, or a slot's tree.
+ * be checked: the default slot's text (`slot=`), or a slot's tree.
  */
 function readSlotSetting(
   entry: CatalogueEntry,
   key: string,
   value: string,
 ): { readonly slot: string; readonly nodes: unknown } | undefined {
-  if (key === SLOT_TEXT) {
-    const kind = entry.slots.find((slot) => slot.name === "")?.content;
-    return kind !== undefined && SLOT_CONTENT[kind].includes(TEXT)
-      ? { slot: "", nodes: [value] }
-      : undefined;
-  }
+  // Read as text whatever the default slot takes: `checkSlots` refuses it where that is not text.
+  if (key === SLOT_TEXT) return { slot: "", nodes: [value] };
   const slot = entry.slots.find((candidate) => contentKey(candidate.name) === key);
   return slot === undefined ? undefined : { slot: slot.name, nodes: readCompactNodes(value) };
 }

@@ -76,6 +76,17 @@ export function newBlock(tag: string): SlotNode {
   return tag === TEXT ? "" : { tag, props: {}, children: [] };
 }
 
+/**
+ * The nodes a new block of a tag takes once it holds text: itself, its text node, and a list's
+ * first item. The editor offers to add a block only where there is room for that much, so no block
+ * is added that could not then be given its text.
+ */
+export function nodesToFill(tag: string): number {
+  if (tag === TEXT) return 1;
+  if (LIST_TAGS.has(tag)) return 3;
+  return (ELEMENTS[tag] ?? []).includes(TEXT) ? 2 : 1;
+}
+
 /** The content a block's text gives it: its text, an element's one text node or a list's items. */
 function withText(node: SlotNode, text: string): SlotNode {
   if (typeof node === "string") return text;

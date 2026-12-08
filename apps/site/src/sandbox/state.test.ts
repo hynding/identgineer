@@ -597,9 +597,11 @@ describe("a state the editor makes, at its bounds, through the address", () => {
       return Array.from({ length }, () => pick(characters)).join("");
     };
     let made = 0;
-    let refused = 0;
+    const reasons = new Set<string>();
     for (let walk = 0; walk < 60; walk += 1) {
-      const entry = pick(CATALOGUE.components);
+      const entry = pick(
+        CATALOGUE.components.filter((candidate) => candidate.slots.some((slot) => slot.content)),
+      );
       let current = startState(entry);
       for (let step = 0; step < 40; step += 1) {
         const slot = pick(entry.slots);
@@ -637,7 +639,7 @@ describe("a state the editor makes, at its bounds, through the address", () => {
             : { tag: entry.tag, kind: "content", slot: slot.name, edit: pick(edits) };
         const outcome = tryEdit(current, edit, CATALOGUE);
         if (!("state" in outcome)) {
-          refused += 1;
+          reasons.add(outcome.refused);
           continue;
         }
         made += 1;
@@ -652,6 +654,6 @@ describe("a state the editor makes, at its bounds, through the address", () => {
     }
     // The walks reach the bounds as well as stay within them.
     expect(made).toBeGreaterThan(300);
-    expect(refused).toBeGreaterThan(30);
+    expect([...reasons]).toEqual(expect.arrayContaining(["address", "nodes", "text"]));
   });
 });
