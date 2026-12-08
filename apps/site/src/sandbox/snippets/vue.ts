@@ -53,7 +53,7 @@ function writeSlot(node: SlotNode): string {
 }
 
 const VUE_NOTES = [
-  'Tell the compiler the tags are custom elements, or Vue looks for components of that name: compilerOptions.isCustomElement: (tag) => tag.startsWith("idg-").',
+  'Tell the compiler the tags are custom elements, or Vue looks for components of that name: in the compiler options, set isCustomElement to (tag) => tag.startsWith("idg-").',
   "A binding sets a property where the element has one of that name and an attribute otherwise: the kebab-case names here are attributes, which the element reads, and work before it is defined.",
 ];
 const VUE_EVENT_NOTE =

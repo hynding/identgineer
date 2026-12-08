@@ -305,13 +305,13 @@ describe("the notes under a snippet", () => {
   it("give Vue's compiler option, and its event naming where the element has events", () => {
     expect(SNIPPET_WRITERS.vue(plain, BUTTON).notes).toMatchInlineSnapshot(`
       [
-        "Tell the compiler the tags are custom elements, or Vue looks for components of that name: compilerOptions.isCustomElement: (tag) => tag.startsWith("idg-").",
+        "Tell the compiler the tags are custom elements, or Vue looks for components of that name: in the compiler options, set isCustomElement to (tag) => tag.startsWith("idg-").",
         "A binding sets a property where the element has one of that name and an attribute otherwise: the kebab-case names here are attributes, which the element reads, and work before it is defined.",
       ]
     `);
     expect(SNIPPET_WRITERS.vue(listening, INPUT).notes).toMatchInlineSnapshot(`
       [
-        "Tell the compiler the tags are custom elements, or Vue looks for components of that name: compilerOptions.isCustomElement: (tag) => tag.startsWith("idg-").",
+        "Tell the compiler the tags are custom elements, or Vue looks for components of that name: in the compiler options, set isCustomElement to (tag) => tag.startsWith("idg-").",
         "A binding sets a property where the element has one of that name and an attribute otherwise: the kebab-case names here are attributes, which the element reads, and work before it is defined.",
         "With isCustomElement set, Vue keeps the case of a custom element's event name, so @idgChange listens for idgChange. If your Vue version does not, add the listener with a ref and addEventListener.",
       ]

@@ -45,7 +45,10 @@ export class SiteSandboxSnippets {
   private readonly codes: Partial<Record<Framework, HTMLElement>> = {};
   private statusTimer: ReturnType<typeof setTimeout> | undefined;
 
-  componentWillLoad() {
+  // After the first render and not before it: the page is prerendered with the HTML tab open, and a
+  // tab list that hydrates to a different tab than the one prerendered keeps the prerendered tab's
+  // `aria-selected`, so the choice is made as a later change, which the tabs follow as they do a click.
+  componentDidLoad() {
     this.framework = readFrameworkPreference(pageStorage);
   }
 
