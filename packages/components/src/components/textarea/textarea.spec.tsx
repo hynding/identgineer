@@ -137,6 +137,16 @@ describe("idg-textarea events and form", () => {
     expect(change.lastEvent?.detail).toEqual({ value: "Hi" });
   });
 
+  it("shows a value set back from outside while the user types, as the one it held", async () => {
+    const { root, waitForChanges } = await render(<idg-textarea value="Hi" />);
+    const host = root as unknown as { value: string };
+    root.addEventListener("idgInput", () => (host.value = "Hi"));
+    type(root, "Hi there");
+    await waitForChanges();
+    expect(host.value).toBe("Hi");
+    expect(native(root).value).toBe("Hi");
+  });
+
   it("reports no validity while the browser does not validate it, as a read-only textarea", async () => {
     const { internals, root, waitForChanges } = await renderWithInternals(
       <idg-textarea readonly required />,

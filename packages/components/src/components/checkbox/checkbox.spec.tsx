@@ -83,6 +83,16 @@ describe("idg-checkbox events and form", () => {
     expect(native(root).indeterminate).toBe(false);
   });
 
+  it("shows a state set back from outside when the user toggles it, as the one it held", async () => {
+    const { root, waitForChanges } = await render(<idg-checkbox>Agree</idg-checkbox>);
+    const host = root as unknown as { checked: boolean };
+    root.addEventListener("idgChange", () => (host.checked = false));
+    toggle(root, true);
+    await waitForChanges();
+    expect(host.checked).toBe(false);
+    expect(native(root).checked).toBe(false);
+  });
+
   it("submits its value when checked and nothing when not", async () => {
     const { internals, root, waitForChanges } = await renderWithInternals(
       <idg-checkbox name="a">A</idg-checkbox>,
