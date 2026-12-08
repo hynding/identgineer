@@ -462,7 +462,9 @@ events, which the log shows. Setting the control again (off, then on) draws the 
   not offered: its Add button is unavailable, and says why.
   Each block has a key of its own, which every edit names, so a control fired before the editor is
   drawn again (a key typed just after Add, a button pressed twice quickly) edits the block it was
-  drawn for wherever it is now, or none once it is gone, never the block now in its place.
+  drawn for wherever it is now, or none once it is gone, never the block now in its place. An address
+  opened for the same component keeps the keys of each slot that holds as many blocks as before, so
+  an edit made just after it, from a field drawn before, is made to the state opened.
 - **No flash of another look.** The frame is hidden until it says it has drawn what the page sent,
   in the page's variation; until then a note says the preview is loading, or that it could not draw
   the settings. The frame's own note goes in the same change that draws the preview, by its

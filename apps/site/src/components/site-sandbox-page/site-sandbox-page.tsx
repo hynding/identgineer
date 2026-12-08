@@ -399,11 +399,16 @@ export class SiteSandboxPage {
    * kept only for the same component.
    */
   private open(state: SandboxState, dropped = 0) {
-    if (state.tag !== this.state?.tag) this.log = [];
+    if (state.tag !== this.state?.tag) {
+      this.log = [];
+      this.blockKeys.clear();
+      this.emptyKeys.clear();
+    }
+    // The same component's blocks keep their keys where a slot holds as many as before, so an edit
+    // made just after an address opens, from a control drawn before, is made to the state opened;
+    // the drafts typed for those keys belong to the state before, and go.
     this.drafts = {};
     this.blockDrafts = {};
-    this.blockKeys.clear();
-    this.emptyKeys.clear();
     this.refusal = undefined;
     this.announce("");
     this.dropped = dropped;
