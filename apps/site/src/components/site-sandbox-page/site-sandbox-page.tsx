@@ -195,6 +195,18 @@ export class SiteSandboxPage {
   /** What to focus once the blocks are drawn again after a block was added, moved or removed. */
   private focusNext:
     { readonly slot: string; readonly index: number; readonly action: string } | undefined;
+  /**
+   * Each slot's blocks by a key of their own, in the order of the slot's nodes. An edit names the
+   * block it was made in by its key and reaches that block wherever it is now, or nothing once it
+   * is gone, even from a control fired before the editor was drawn again, whose place and kind of
+   * block may no longer be what it shows. The keys follow each block added, moved and removed; a
+   * slot whose blocks are no longer as many as its keys, as after another state was opened, gets
+   * new ones, which no control drawn before names.
+   */
+  private readonly blockKeys = new Map<string, readonly number[]>();
+  /** The key of each empty slot's unsaved text block, which the block keeps once typed into. */
+  private readonly emptyKeys = new Map<string, number>();
+  private lastKey = 0;
 
   /**
    * The component an address that names none opens: the first component, or the catalogue's first.
@@ -363,6 +375,8 @@ export class SiteSandboxPage {
     if (state.tag !== this.state?.tag) this.log = [];
     this.drafts = {};
     this.blockDrafts = {};
+    this.blockKeys.clear();
+    this.emptyKeys.clear();
     this.announcement = "";
     this.dropped = dropped;
     this.change(state, true);
@@ -511,6 +525,36 @@ export class SiteSandboxPage {
     }
   }
 
+  private newKey(): number {
+    this.lastKey += 1;
+    return this.lastKey;
+  }
+
+  /** The keys of a slot's blocks, new ones where the slot's blocks are not as many as its keys. */
+  private keysOf(slot: string, count: number): readonly number[] {
+    const known = this.blockKeys.get(slot);
+    if (known?.length === count) return known;
+    const fresh = Array.from({ length: count }, () => this.newKey());
+    this.blockKeys.set(slot, fresh);
+    return fresh;
+  }
+
+  private emptyKey(slot: string): number {
+    const key = this.emptyKeys.get(slot) ?? this.newKey();
+    this.emptyKeys.set(slot, key);
+    return key;
+  }
+
+  /** Where the block of a key is in its slot now, among how many, or undefined once it is gone. */
+  private blockAt(
+    slot: string,
+    key: number,
+  ): { readonly index: number; readonly count: number } | undefined {
+    const count = (this.state?.slots[slot] ?? []).length;
+    const index = this.keysOf(slot, count).indexOf(key);
+    return index < 0 ? undefined : { index, count };
+  }
+
   /** Makes an edit of a slot's blocks, which `editState` checks whole like any other. */
   private editBlocks(tag: string, slot: string, edit: BlockEdit) {
     this.edit({ tag, kind: "content", slot, edit });
@@ -527,10 +571,13 @@ export class SiteSandboxPage {
     edit: BlockEdit,
     said: string,
     focus: { readonly index: number; readonly action: string } | undefined,
+    rekey: (keys: readonly number[]) => readonly number[],
   ) {
+    const keys = this.keysOf(slot.name, (this.state?.slots[slot.name] ?? []).length);
     const before = this.state;
     this.editBlocks(tag, slot.name, edit);
     if (this.state === before) return;
+    this.blockKeys.set(slot.name, rekey(keys));
     this.blockDrafts = {};
     this.announcement = said;
     this.focusNext = { slot: slot.name, ...(focus ?? { index: -1, action: "add" }) };
@@ -556,6 +603,7 @@ export class SiteSandboxPage {
   private renderBlockText(
     tag: string,
     slot: CatalogueSlot,
+    key: number,
     index: number,
     view: BlockView,
     room: number,
@@ -575,11 +623,20 @@ export class SiteSandboxPage {
     const maxlength = Math.min(CONTENT_LIMITS.text, text.length + room);
     const typed = (event: CustomEvent<{ readonly value: string }>) => {
       const text = event.detail.value;
-      this.editBlocks(
-        tag,
-        slot.name,
-        unsaved ? { op: "add", node: text } : { op: "text", index, text },
-      );
+      const at = this.blockAt(slot.name, key);
+      if (at !== undefined) {
+        this.editBlocks(tag, slot.name, { op: "text", index: at.index, text });
+        return;
+      }
+      // The unsaved block is added by the first key typed into it, and keeps its key, so the keys
+      // typed before the editor is drawn again reach it too; once the slot holds another block, a
+      // key typed into a field drawn for it as empty reaches nothing.
+      if (!unsaved || (this.state?.slots[slot.name] ?? []).length > 0) return;
+      const before = this.state;
+      this.editBlocks(tag, slot.name, { op: "add", node: text });
+      if (this.state === before) return;
+      this.blockKeys.set(slot.name, [key]);
+      this.emptyKeys.delete(slot.name);
     };
     if (view.kind === "list") {
       return (
@@ -604,7 +661,7 @@ export class SiteSandboxPage {
   }
 
   /** The controls of a component's properties in a block, folded away until asked for. */
-  private renderBlockProps(tag: string, slot: CatalogueSlot, index: number, node: SlotNode) {
+  private renderBlockProps(tag: string, slot: CatalogueSlot, key: number, node: SlotNode) {
     if (typeof node === "string" || this.parsed === undefined) return null;
     const props = propsOfElement(node.tag, this.parsed);
     if (props.length === 0) return null;
@@ -616,18 +673,25 @@ export class SiteSandboxPage {
         </summary>
         <div class="sandbox-block-controls">
           {props.map((prop) => {
-            const key = `${slot.name}/${String(index)}/${prop.name}`;
+            const draftKey = `${slot.name}/${String(key)}/${prop.name}`;
             const change = (value: PropValue | undefined, draft?: string) => {
+              const at = this.blockAt(slot.name, key);
+              if (at === undefined) return;
               const drafts = Object.fromEntries(
-                Object.entries(this.blockDrafts).filter(([name]) => name !== key),
+                Object.entries(this.blockDrafts).filter(([name]) => name !== draftKey),
               );
-              this.blockDrafts = draft === undefined ? drafts : { ...drafts, [key]: draft };
-              this.editBlocks(tag, slot.name, { op: "prop", index, name: prop.name, value });
+              this.blockDrafts = draft === undefined ? drafts : { ...drafts, [draftKey]: draft };
+              this.editBlocks(tag, slot.name, {
+                op: "prop",
+                index: at.index,
+                name: prop.name,
+                value,
+              });
             };
             return this.renderPropControl(
               prop,
               node.props[prop.name],
-              this.blockDrafts[key],
+              this.blockDrafts[draftKey],
               (value) => {
                 change(value);
               },
@@ -651,18 +715,29 @@ export class SiteSandboxPage {
     tag: string,
     slot: CatalogueSlot,
     nodes: readonly SlotNode[],
+    keys: readonly number[],
     index: number,
     room: number,
     unsaved: boolean,
   ) {
     const node = nodes[index];
-    if (node === undefined) return null;
+    const key = keys[index];
+    if (node === undefined || key === undefined) return null;
     const view = blockOf(node);
     const name = view.kind === "text" ? "text" : view.tag;
-    const where = `block ${String(index + 1)} of the ${slotLabel(slot, false)}`;
+    const whereAt = (at: number) => `block ${String(at + 1)} of the ${slotLabel(slot, false)}`;
+    const where = whereAt(index);
     const last = index === nodes.length - 1;
+    // Each button acts on its block where the block is when it is pressed, not where it was drawn.
+    const swap =
+      (at: number, by: -1 | 1) =>
+      (current: readonly number[]): readonly number[] => {
+        const next = [...current];
+        next.splice(at + by, 0, ...next.splice(at, 1));
+        return next;
+      };
     return (
-      <li class="sandbox-block">
+      <li class="sandbox-block" key={key}>
         <div
           class="sandbox-block-body"
           role="group"
@@ -671,8 +746,8 @@ export class SiteSandboxPage {
           <p class="sandbox-note" aria-hidden="true">
             {String(index + 1)}. {view.kind === "text" ? "Text" : <code>{view.tag}</code>}
           </p>
-          {this.renderBlockText(tag, slot, index, view, room, unsaved)}
-          {this.renderBlockProps(tag, slot, index, node)}
+          {this.renderBlockText(tag, slot, key, index, view, room, unsaved)}
+          {this.renderBlockProps(tag, slot, key, node)}
           <div class="sandbox-block-actions">
             <idg-button
               data-action="up"
@@ -680,15 +755,16 @@ export class SiteSandboxPage {
               size="sm"
               unavailable={index === 0}
               onClick={() => {
-                if (index > 0) {
-                  this.restructure(
-                    tag,
-                    slot,
-                    { op: "move", index, by: -1 },
-                    `Moved ${where} up: it is block ${String(index)} now.`,
-                    { index: index - 1, action: "up" },
-                  );
-                }
+                const at = this.blockAt(slot.name, key);
+                if (at === undefined || at.index === 0) return;
+                this.restructure(
+                  tag,
+                  slot,
+                  { op: "move", index: at.index, by: -1 },
+                  `Moved ${whereAt(at.index)} up: it is block ${String(at.index)} now.`,
+                  { index: at.index - 1, action: "up" },
+                  swap(at.index, -1),
+                );
               }}
             >
               Move up<span class="visually-hidden"> {where}</span>
@@ -699,15 +775,16 @@ export class SiteSandboxPage {
               size="sm"
               unavailable={last}
               onClick={() => {
-                if (!last) {
-                  this.restructure(
-                    tag,
-                    slot,
-                    { op: "move", index, by: 1 },
-                    `Moved ${where} down: it is block ${String(index + 2)} now.`,
-                    { index: index + 1, action: "down" },
-                  );
-                }
+                const at = this.blockAt(slot.name, key);
+                if (at === undefined || at.index === at.count - 1) return;
+                this.restructure(
+                  tag,
+                  slot,
+                  { op: "move", index: at.index, by: 1 },
+                  `Moved ${whereAt(at.index)} down: it is block ${String(at.index + 2)} now.`,
+                  { index: at.index + 1, action: "down" },
+                  swap(at.index, 1),
+                );
               }}
             >
               Move down<span class="visually-hidden"> {where}</span>
@@ -718,14 +795,16 @@ export class SiteSandboxPage {
               size="sm"
               unavailable={unsaved}
               onClick={() => {
-                if (unsaved) return;
-                const next = last ? index - 1 : index;
+                const at = this.blockAt(slot.name, key);
+                if (unsaved || at === undefined) return;
+                const next = at.index === at.count - 1 ? at.index - 1 : at.index;
                 this.restructure(
                   tag,
                   slot,
-                  { op: "remove", index },
-                  `Removed ${where}, ${name}.`,
+                  { op: "remove", index: at.index },
+                  `Removed ${whereAt(at.index)}, ${name}.`,
                   next < 0 ? undefined : { index: next, action: "remove" },
+                  (current) => current.filter((_key, place) => place !== at.index),
                 );
               }}
             >
@@ -739,17 +818,22 @@ export class SiteSandboxPage {
 
   /** The control that adds a block: a choice of what the slot takes, unless it takes one thing. */
   private renderAdd(tag: string, slot: CatalogueSlot, takes: readonly string[], full: boolean) {
-    const chosen = takes.find((candidate) => candidate === this.addChoices[slot.name]) ?? takes[0];
+    // Read when the button is pressed, so a choice made just before is the one added.
+    const choice = () =>
+      takes.find((candidate) => candidate === this.addChoices[slot.name]) ?? takes[0];
+    const chosen = choice();
     if (chosen === undefined) return null;
     const add = () => {
-      if (full) return;
+      const adding = choice();
+      if (full || adding === undefined) return;
       const count = (this.state?.slots[slot.name] ?? []).length;
       this.restructure(
         tag,
         slot,
-        { op: "add", node: newBlock(chosen) },
-        `Added block ${String(count + 1)} to the ${slotLabel(slot, false)}: ${chosen === TEXT ? "text" : chosen}.`,
+        { op: "add", node: newBlock(adding) },
+        `Added block ${String(count + 1)} to the ${slotLabel(slot, false)}: ${adding === TEXT ? "text" : adding}.`,
         { index: count, action: "text" },
+        (current) => [...current, this.newKey()],
       );
     };
     return (
@@ -801,6 +885,7 @@ export class SiteSandboxPage {
           slot.content !== undefined &&
           SLOT_CONTENT[slot.content].includes(TEXT);
         const nodes: readonly SlotNode[] = unsaved ? [""] : saved;
+        const keys = unsaved ? [this.emptyKey(slot.name)] : this.keysOf(slot.name, saved.length);
         const heading = `${slot.name === "" ? "default" : slot.name}-slot-heading`;
         return (
           <section class="sandbox-slot" data-slot={slot.name} aria-labelledby={heading}>
@@ -815,7 +900,7 @@ export class SiteSandboxPage {
                 ) : (
                   <ol class="sandbox-blocks">
                     {nodes.map((_node, index) =>
-                      this.renderBlock(state.tag, slot, nodes, index, room, unsaved),
+                      this.renderBlock(state.tag, slot, nodes, keys, index, room, unsaved),
                     )}
                   </ol>
                 ),
