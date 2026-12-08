@@ -86,7 +86,16 @@ describe("whitespace a template would trim or condense", () => {
       "<template>\n  <idg-card>{{ ' two  spaces ' }}</idg-card>\n</template>",
     );
     expect(SNIPPET_WRITERS.angular(state, CARD).code.split("\n\n")[0]).toBe(
-      "<!-- example.component.html -->\n<idg-card>{{ ' two  spaces ' }}</idg-card>",
+      `<!-- example.component.html -->\n<idg-card>{{ ' two ${BACKSLASH_U}0020spaces ' }}</idg-card>`,
+    );
+  });
+});
+
+describe("a run of spaces in Angular's text", () => {
+  it("keeps all but the first of each as an escape of the string, as the compiler condenses a run of them even inside braces", () => {
+    const state = stateOf("idg-card", {}, "a    b {{ c }}   d");
+    expect(SNIPPET_WRITERS.angular(state, CARD).code.split("\n\n")[0]).toBe(
+      `<!-- example.component.html -->\n<idg-card>{{ 'a ${BACKSLASH_U}0020${BACKSLASH_U}0020${BACKSLASH_U}0020b ${BACKSLASH_U}007B${BACKSLASH_U}007B c ${BACKSLASH_U}007D${BACKSLASH_U}007D ${BACKSLASH_U}0020${BACKSLASH_U}0020d' }}</idg-card>`,
     );
   });
 });

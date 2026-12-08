@@ -33,7 +33,7 @@ export function htmlText(value: string): string {
     .replace(HTML_CONTROLS, characterReference);
 }
 
-function codeUnit(character: string): string {
+export function codeUnit(character: string): string {
   return `\\u${character.charCodeAt(0).toString(16).toUpperCase().padStart(4, "0")}`;
 }
 

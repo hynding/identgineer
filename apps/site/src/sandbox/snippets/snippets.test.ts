@@ -322,14 +322,14 @@ describe("the notes under a snippet", () => {
     expect(SNIPPET_WRITERS.angular(plain, BUTTON).notes).toMatchInlineSnapshot(`
       [
         "Angular rejects an element it does not know, and the bindings on it: CUSTOM_ELEMENTS_SCHEMA in the component (or its module) allows the idg- elements.",
-        "[name] binds the element's property, by its camelCase name; text is written as an attribute, which the element reads too.",
+        "[name] binds the element's property, by its camelCase name; text is written as an attribute, which the element reads too, and so is a flag or number whose name Angular maps to another property ([readonly] would set readOnly, which the element does not have).",
         "standalone: true needs Angular 14 or later and is the default from 19, where it may be left out. In a module, list the schema in that module's schemas.",
       ]
     `);
     expect(SNIPPET_WRITERS.angular(listening, INPUT).notes).toMatchInlineSnapshot(`
       [
         "Angular rejects an element it does not know, and the bindings on it: CUSTOM_ELEMENTS_SCHEMA in the component (or its module) allows the idg- elements.",
-        "[name] binds the element's property, by its camelCase name; text is written as an attribute, which the element reads too.",
+        "[name] binds the element's property, by its camelCase name; text is written as an attribute, which the element reads too, and so is a flag or number whose name Angular maps to another property ([readonly] would set readOnly, which the element does not have).",
         "standalone: true needs Angular 14 or later and is the default from 19, where it may be left out. In a module, list the schema in that module's schemas.",
         "(idgChange) listens for exactly that event name, and $event is the CustomEvent.",
       ]
