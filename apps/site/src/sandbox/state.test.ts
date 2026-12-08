@@ -13,7 +13,6 @@ import {
 import {
   checkState,
   decodeState,
-  editState,
   encodeState,
   onlyTextChanged,
   startState,
@@ -246,26 +245,31 @@ describe("what changed from one state to the next", () => {
 });
 
 describe("an edit from a control", () => {
+  // The state an edit makes, or undefined for one not made, whatever the reason.
+  const afterEdit = (...args: Parameters<typeof tryEdit>) => {
+    const outcome = tryEdit(...args);
+    return "state" in outcome ? outcome.state : undefined;
+  };
   const open = startState(BUTTON);
   const content = (tag: string, slot: string, edit: BlockEdit) =>
     ({ tag, kind: "content", slot, edit }) as const;
 
   it("sets or unsets a property, or changes the slots' content, of the component open", () => {
     expect(
-      editState(open, { tag: "idg-button", kind: "prop", name: "href", value: "/a/" }, CATALOGUE),
+      afterEdit(open, { tag: "idg-button", kind: "prop", name: "href", value: "/a/" }, CATALOGUE),
     ).toEqual(state({ variant: "ghost", href: "/a/" }, { "": ["Save"] }));
     expect(
-      editState(
+      afterEdit(
         open,
         { tag: "idg-button", kind: "prop", name: "variant", value: undefined },
         CATALOGUE,
       ),
     ).toEqual(state({}, { "": ["Save"] }));
     expect(
-      editState(open, content("idg-button", "", { op: "text", index: 0, text: "Go" }), CATALOGUE),
+      afterEdit(open, content("idg-button", "", { op: "text", index: 0, text: "Go" }), CATALOGUE),
     ).toEqual(state({ variant: "ghost" }, { "": ["Go"] }));
     expect(
-      editState(
+      afterEdit(
         open,
         content("idg-button", "start", { op: "add", node: element("idg-icon") }),
         CATALOGUE,
@@ -276,7 +280,7 @@ describe("an edit from a control", () => {
   it("keeps the slots in the catalogue's order whatever order they were given content in, and leaves an emptied one out", () => {
     let card: SandboxState | undefined = state({}, {}, "idg-card");
     for (const slot of ["header", "footer", ""]) {
-      card = editState(
+      card = afterEdit(
         card,
         content("idg-card", slot, {
           op: "add",
@@ -286,29 +290,29 @@ describe("an edit from a control", () => {
       );
     }
     expect(Object.keys(card?.slots ?? {})).toEqual(["", "footer", "header"]);
-    card = editState(card, content("idg-card", "footer", { op: "remove", index: 0 }), CATALOGUE);
+    card = afterEdit(card, content("idg-card", "footer", { op: "remove", index: 0 }), CATALOGUE);
     expect(Object.keys(card?.slots ?? {})).toEqual(["", "header"]);
   });
 
   it("is dropped when it is from a control of a component no longer open, or before one is", () => {
     const icon = startState(ICON);
     const text = content("idg-button", "", { op: "text", index: 0, text: "Stale" });
-    expect(editState(icon, text, CATALOGUE)).toBe(undefined);
+    expect(afterEdit(icon, text, CATALOGUE)).toBe(undefined);
     expect(
-      editState(icon, { tag: "idg-button", kind: "prop", name: "href", value: "/a/" }, CATALOGUE),
+      afterEdit(icon, { tag: "idg-button", kind: "prop", name: "href", value: "/a/" }, CATALOGUE),
     ).toBe(undefined);
-    expect(editState(undefined, text, CATALOGUE)).toBe(undefined);
+    expect(afterEdit(undefined, text, CATALOGUE)).toBe(undefined);
   });
 
   it("is dropped when the block it edits is no longer there, or it would take the content past its bounds", () => {
     expect(
-      editState(open, content("idg-button", "", { op: "text", index: 3, text: "x" }), CATALOGUE),
+      afterEdit(open, content("idg-button", "", { op: "text", index: 3, text: "x" }), CATALOGUE),
     ).toBe(undefined);
     expect(
-      editState(open, content("idg-button", "", { op: "move", index: 0, by: -1 }), CATALOGUE),
+      afterEdit(open, content("idg-button", "", { op: "move", index: 0, by: -1 }), CATALOGUE),
     ).toBe(undefined);
     expect(
-      editState(
+      afterEdit(
         open,
         content("idg-button", "", {
           op: "text",
@@ -319,18 +323,18 @@ describe("an edit from a control", () => {
       ),
     ).toBe(undefined);
     const full = state({}, { "": Array.from({ length: CONTENT_LIMITS.nodes }, () => "a") });
-    expect(editState(full, content("idg-button", "", { op: "add", node: "b" }), CATALOGUE)).toBe(
+    expect(afterEdit(full, content("idg-button", "", { op: "add", node: "b" }), CATALOGUE)).toBe(
       undefined,
     );
   });
 
   it("leaves out a slot whose text is all emptied", () => {
     expect(
-      editState(open, content("idg-button", "", { op: "text", index: 0, text: "" }), CATALOGUE),
+      afterEdit(open, content("idg-button", "", { op: "text", index: 0, text: "" }), CATALOGUE),
     ).toEqual(state({ variant: "ghost" }));
     const both = state({}, { "": ["Save", element("strong", {}, "now")] });
     expect(
-      editState(both, content("idg-button", "", { op: "text", index: 0, text: "" }), CATALOGUE),
+      afterEdit(both, content("idg-button", "", { op: "text", index: 0, text: "" }), CATALOGUE),
     ).toEqual(state({}, { "": ["", element("strong", {}, "now")] }));
   });
 
@@ -366,27 +370,27 @@ describe("an edit from a control", () => {
   it("never makes a state the catalogue refuses otherwise: such an edit is a mistake in the page, and throws", () => {
     const icon = startState(ICON);
     expect(() =>
-      editState(icon, content("idg-icon", "", { op: "add", node: "Text" }), CATALOGUE),
+      afterEdit(icon, content("idg-icon", "", { op: "add", node: "Text" }), CATALOGUE),
     ).toThrow("An edit of idg-icon made a state the catalogue refuses");
     expect(() =>
-      editState(
+      afterEdit(
         open,
         content("idg-button", "", { op: "add", node: element("script", {}, "alert(1)") }),
         CATALOGUE,
       ),
     ).toThrow("An edit of idg-button made a state the catalogue refuses");
     expect(() =>
-      editState(
+      afterEdit(
         open,
         content("idg-button", "start", { op: "add", node: element("idg-icon", { onclick: "x" }) }),
         CATALOGUE,
       ),
     ).toThrow("An edit of idg-button made a state the catalogue refuses");
     expect(() =>
-      editState(open, { tag: "idg-button", kind: "prop", name: "rows", value: "many" }, CATALOGUE),
+      afterEdit(open, { tag: "idg-button", kind: "prop", name: "rows", value: "many" }, CATALOGUE),
     ).toThrow("An edit of idg-button made a state the catalogue refuses");
     expect(() =>
-      editState(open, { tag: "idg-button", kind: "prop", name: "client", value: "x" }, CATALOGUE),
+      afterEdit(open, { tag: "idg-button", kind: "prop", name: "client", value: "x" }, CATALOGUE),
     ).toThrow("An edit of idg-button made a state the catalogue refuses");
   });
 });

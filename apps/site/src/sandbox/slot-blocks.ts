@@ -4,7 +4,7 @@ import { ELEMENTS, TEXT, type SlotElement, type SlotNode } from "./slot-content.
 /**
  * The page's editor of a slot shows its content as a list of blocks, each one node of the slot:
  * text, or one element with its text and its properties. These are the edits it makes to that
- * list. What an edit makes is checked whole afterwards (`editState`), so an edit here only says
+ * list. What an edit makes is checked whole afterwards (`tryEdit`), so an edit here only says
  * where it goes.
  */
 export type BlockEdit =

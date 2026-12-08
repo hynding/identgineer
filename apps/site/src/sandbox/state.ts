@@ -148,16 +148,6 @@ export function tryEdit(
   return { state: checked };
 }
 
-/** The state after an edit, or undefined when it is not made (`tryEdit`). */
-export function editState(
-  current: SandboxState | undefined,
-  edit: StateEdit,
-  catalogue: Catalogue,
-): SandboxState | undefined {
-  const outcome = tryEdit(current, edit, catalogue);
-  return "state" in outcome ? outcome.state : undefined;
-}
-
 /** The version of the address's format, written first, so a later format can read this one. */
 const FORMAT = "1";
 
