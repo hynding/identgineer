@@ -48,7 +48,12 @@ function slotEditor(page: Page, slot: string): Locator {
   return page.locator(`.sandbox-slot[data-slot="${slot}"]`);
 }
 
-/** Adds a block of a kind to a slot, by its choice and its button, as a visitor does. */
+/**
+ * Adds a block of a kind to a slot, by its choice and its button, as a visitor does, and waits
+ * until the editor has drawn it and moved the focus into it. A field found before then may be the
+ * one drawn for the slot as it was (an empty slot's text block has the label its first block has
+ * after), whose edits reach the block it was drawn for and not the new one.
+ */
 async function addBlock(page: Page, slot: string, label: string, kind?: string): Promise<void> {
   const editor = slotEditor(page, slot);
   if (kind !== undefined) {
@@ -57,6 +62,14 @@ async function addBlock(page: Page, slot: string, label: string, kind?: string):
       .selectOption(kind);
   }
   await editor.getByRole("button", { name: new RegExp(`^Add.* to the ${label}$`) }).click();
+  await expect
+    .poll(() =>
+      editor
+        .locator(".sandbox-block")
+        .last()
+        .evaluate((block) => block.matches(":focus-within")),
+    )
+    .toBe(true);
 }
 
 /** A block of a slot's editor, counted from 1. */
