@@ -148,6 +148,22 @@ describe("the content a slot takes", () => {
     },
   );
 
+  it("refuses a component of the allowlist that the catalogue has not", () => {
+    const without: Catalogue = {
+      components: CATALOGUE.components.filter((entry) => entry.tag !== BADGE.tag),
+    };
+    expect(checkSlots({ "": [element("idg-badge", {}, "New")] }, CARD, without)).toBeUndefined();
+  });
+
+  it("gives an element that is not a component no properties, even where a catalogue has an entry by its name", () => {
+    const strong: Catalogue = {
+      components: [...CATALOGUE.components, { ...BADGE, tag: "strong" }],
+    };
+    expect(
+      checkSlots({ "": [element("strong", { variant: "success" }, "x")] }, CARD, strong),
+    ).toBeUndefined();
+  });
+
   it.each(["slot", "style", "is", "id", "class", "srcdoc", "onclick", "onmouseover"])(
     "gives a component no %s attribute even where a catalogue lists a control for it",
     (attribute) => {
@@ -200,6 +216,14 @@ describe("the content a slot takes", () => {
       expect(checkSlots({ "": words(1_000_000) }, CARD, CATALOGUE)).toBeUndefined();
     });
 
+    it("counts the nodes inside an element with the ones after it", () => {
+      const inside = (count: number) =>
+        element("p", {}, ...Array.from({ length: count }, () => "a"));
+      const last = CONTENT_LIMITS.nodes - 3;
+      expect(checkSlots({ "": [inside(last), "a", "a"] }, CARD, CATALOGUE)).toBeDefined();
+      expect(checkSlots({ "": [inside(last + 1), "a", "a"] }, CARD, CATALOGUE)).toBeUndefined();
+    });
+
     it("takes a text node as long as its bound, and refuses one character more", () => {
       expect(checkSlots({ "": [text(CONTENT_LIMITS.text)] }, CARD, CATALOGUE)).toBeDefined();
       expect(checkSlots({ "": [text(CONTENT_LIMITS.text + 1)] }, CARD, CATALOGUE)).toBeUndefined();
@@ -223,6 +247,17 @@ describe("the content a slot takes", () => {
       ).toBeUndefined();
       expect(
         checkSlots({ "": [text(per)], header: [text(rest + 4)] }, CARD, CATALOGUE),
+      ).toBeUndefined();
+    });
+
+    it("counts a property's value against the characters' bound even with nothing after it", () => {
+      const before = CONTENT_LIMITS.characters - CONTENT_LIMITS.text - "success".length;
+      const badge = element("idg-badge", { variant: "success" });
+      expect(
+        checkSlots({ "": [text(CONTENT_LIMITS.text), text(before), badge] }, CARD, CATALOGUE),
+      ).toBeDefined();
+      expect(
+        checkSlots({ "": [text(CONTENT_LIMITS.text), text(before + 1), badge] }, CARD, CATALOGUE),
       ).toBeUndefined();
     });
   });
@@ -268,6 +303,31 @@ describe("the size of slots' content", () => {
       }),
     ).toEqual({ nodes: 4, characters: 12, within: true });
   });
+
+  it("is within the bounds up to each of them, and not one past any", () => {
+    const words = (count: number) => Array.from({ length: count }, () => "a");
+    const nested = (levels: number): SlotNode => {
+      let node: SlotNode = "deep";
+      for (let level = 0; level < levels; level += 1) {
+        node = { tag: "strong", props: {}, children: [node] };
+      }
+      return node;
+    };
+    const limits = CONTENT_LIMITS;
+    const cases: [SlotContent, SlotContent][] = [
+      [{ "": words(limits.nodes) }, { "": words(limits.nodes + 1) }],
+      [{ "": [text(limits.text)] }, { "": [text(limits.text + 1)] }],
+      [
+        { "": [text(limits.text), text(limits.characters - limits.text - 1), "a"] },
+        { "": [text(limits.text), text(limits.characters - limits.text - 1), "ab"] },
+      ],
+      [{ "": [nested(limits.depth)] }, { "": [nested(limits.depth + 1)] }],
+    ];
+    for (const [at, past] of cases) {
+      expect(contentSize(at).within).toBe(true);
+      expect(contentSize(past).within).toBe(false);
+    }
+  });
 });
 
 describe("the compact form of a slot's nodes", () => {
@@ -304,6 +364,19 @@ describe("the compact form of a slot's nodes", () => {
     ["a list past the bound", JSON.stringify(Array.from({ length: 1_000 }, () => "a"))],
   ])("refuses %s", (_, written) => {
     const read = readCompactNodes(written);
+    expect(checkSlots({ "": read }, CARD, CATALOGUE)).toBeUndefined();
+  });
+
+  it("refuses a list past the bound before walking it", () => {
+    const many = Array.from({ length: CONTENT_LIMITS.nodes + 1 }, () => "a");
+    expect(readCompactNodes(JSON.stringify(many))).toBeUndefined();
+    expect(readCompactNodes(JSON.stringify([["p", ...many]]))).toEqual([undefined]);
+  });
+
+  it("stops at the depth's bound, so elements nested far past it are not walked", () => {
+    const levels = 100_000;
+    const written = `${'["strong",'.repeat(levels)}"x"${"]".repeat(levels)}`;
+    const read = readCompactNodes(`[${written}]`);
     expect(checkSlots({ "": read }, CARD, CATALOGUE)).toBeUndefined();
   });
 });

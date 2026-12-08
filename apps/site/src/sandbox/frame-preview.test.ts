@@ -237,6 +237,21 @@ describe("drawing the slots' content", () => {
     expect(target.querySelectorAll("b, script, img")).toHaveLength(0);
   });
 
+  it("sets on an element only the properties its component's controls take, by their attributes, whatever the tree holds", () => {
+    const hostile = element("idg-badge", {
+      variant: "success",
+      onclick: "alert(1)",
+      slot: "media",
+      style: "position: fixed",
+    });
+    const { target } = drawAll([
+      state({}, { "": [element("strong", { onclick: "alert(1)", id: "x" }, "x"), hostile] }),
+    ]);
+    expect(target.innerHTML).toBe(
+      '<idg-sample><strong>x</strong><idg-badge variant="success"></idg-badge></idg-sample>',
+    );
+  });
+
   it("changes a slot's text in place, keeping every element of it and of the other slots", () => {
     const after: SlotContent = {
       ...card,
@@ -276,6 +291,36 @@ describe("drawing the slots' content", () => {
     expect(target.innerHTML).toContain('<idg-accordion-item heading="Shipping" open="">');
     expect(target.innerHTML).toContain("<ul><li>Uno</li><li></li></ul>");
     expect(target.innerHTML).toContain("<p>Slow <idg-link");
+  });
+
+  it("writes only the text that changed, so the rest of the preview sees no change", () => {
+    const target = root();
+    const first = drawPreview(
+      target,
+      ENTRY,
+      state({}, card),
+      undefined,
+      () => undefined,
+      CATALOGUE,
+    );
+    const changed: string[] = [];
+    const window = target.ownerDocument.defaultView;
+    if (window === null) throw new Error("The test's document has no window.");
+    const observer = new window.MutationObserver((records) => {
+      for (const record of records) changed.push(record.target.textContent ?? "");
+    });
+    observer.observe(target, { characterData: true, subtree: true, childList: true });
+    drawPreview(
+      target,
+      ENTRY,
+      state({}, { ...card, header: ["Old", element("idg-badge", { variant: "success" }, "Hot")] }),
+      first,
+      () => undefined,
+      CATALOGUE,
+    );
+    for (const record of observer.takeRecords()) changed.push(record.target.textContent ?? "");
+    observer.disconnect();
+    expect(changed).toEqual(["Old"]);
   });
 
   it("replaces only the slot whose tree changed, where its nodes were, and keeps the element and the other slots' nodes", () => {
