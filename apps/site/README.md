@@ -807,10 +807,18 @@ page that needs more is named in `PAGE_BUDGETS` with its reason, and may not be 
 | Largest contentful paint | 2.5 s  | 1356 ms at the slowest median; a single run up to 3.5 s                                                     |
 | Total blocking time      | 300 ms | 207 ms at the slowest median (the home page in the bento layout); 251 ms in a run                           |
 | Cumulative layout shift  | 0.02   | 0 in every median; 0.043 in the worst of 1470 runs                                                          |
-| JavaScript               | 295 KB | 284 KB (the home page; the sandbox 281 KB; the brand components' pages: 307 to 343 KB, each its own budget) |
-| CSS                      | 40 KB  | 38.5 KB (the sandbox: 60 KB with its frame's, its own budget)                                               |
+| JavaScript               | 295 KB | 284 KB (the home page; the sandbox 295 KB; the brand components' pages: 307 to 343 KB, each its own budget) |
+| CSS                      | 40 KB  | 38.5 KB (the sandbox: 61 KB with its frame's, its own budget)                                               |
 | Fonts, images            | 0      | 0                                                                                                           |
 | Requests                 | 55     | 51 (the home page in every layout and two of the brand components' pages)                                   |
+
+The sandbox's snippets and accessibility notes took its JavaScript from 281 KB to 294,706 bytes (the
+writers, the panel, and `idg-tabs` with its two elements) and its CSS from 60 KB to 60,527 bytes,
+measured with Lighthouse over five runs: within the default 295,000 by 294 bytes and within its own
+62,000 for CSS, so no budget was changed. A page with more code of its own on the sandbox's page
+needs its own limit, argued from a measurement, in `PAGE_BUDGETS`. A component's reference page,
+with its accessibility notes (words of its page, no code), measured the same: 215,880 bytes of
+JavaScript and 38,559 of CSS.
 
 Bytes are transferred bytes, as gzip compresses them, and the same in every run of a page. A page
 that breaks a budget fails with its name, the measurement, its value and the budget, and for what
