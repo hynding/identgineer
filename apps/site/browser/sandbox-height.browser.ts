@@ -438,6 +438,69 @@ test.describe("the sandbox's frame height", { tag: SANDBOX_HEIGHT_TAG }, () => {
     });
   }
 
+  test("takes no report of a new most made at the height the frame had before the window shrank, as a frame laid out late could send", async ({
+    page,
+  }) => {
+    // In the frame, before its own script: answer the next request for the height at once with a
+    // reading at the frame's height before, as a frame not yet given the new most could.
+    await page.addInitScript(
+      ([protocol, version]) => {
+        if (window.parent === window) return;
+        const sizing = window as unknown as { staleAt?: number; staleSent?: boolean };
+        window.addEventListener("message", (event) => {
+          const data = event.data as { type?: unknown; draw?: unknown };
+          const stale = sizing.staleAt ?? 0;
+          if (data.type !== "measure" || stale === 0) return;
+          sizing.staleAt = 0;
+          // A height within the new bounds that the cover never has, so taking it would show.
+          window.parent.postMessage(
+            { protocol, version, type: "size", height: 200, viewport: stale, draw: data.draw },
+            "*",
+          );
+          sizing.staleSent = true;
+        });
+      },
+      [SANDBOX_PROTOCOL, SANDBOX_PROTOCOL_VERSION] as const,
+    );
+    const frame = await openInView(page, COVER, { width: 1280, height: 900 });
+    expect(await settled(page, frame)).toBe(720);
+    await frame.evaluate(() => {
+      (window as unknown as { staleAt: number }).staleAt = 720;
+    });
+    const before = (await stageHeights(page)).length;
+    await page.setViewportSize({ width: 1280, height: 600 });
+    await page.locator(".sandbox-stage").scrollIntoViewIfNeeded();
+    expect(await settled(page, frame)).toBe(480);
+    expect(
+      await frame.evaluate(() => (window as unknown as { staleSent?: boolean }).staleSent),
+    ).toBe(true);
+    expect(await seenSince(page, before)).toEqual([480]);
+  });
+
+  test("answers a request for the height made while a new element's code still loads only once it has rendered", async ({
+    page,
+  }) => {
+    // The code of the components drawn next is held back a while, so the element is in the frame
+    // but not yet rendered when the window's height changes.
+    let holding = false;
+    await page.context().route(/\.entry\.js$/, async (route) => {
+      if (holding) await new Promise((resolve) => setTimeout(resolve, 1_500));
+      await route.continue();
+    });
+    const frame = await openInView(page, "v=1&component=idg-badge", { width: 1280, height: 900 });
+    await settled(page, frame);
+    holding = true;
+    const before = (await stageHeights(page)).length;
+    await page.evaluate((hash) => {
+      location.hash = hash;
+    }, COVER);
+    await expect.poll(() => drawn(frame)).toContain("<idg-cover");
+    await page.setViewportSize({ width: 1280, height: 600 });
+    await page.locator(".sandbox-stage").scrollIntoViewIfNeeded();
+    expect(await settled(page, frame)).toBe(480);
+    expect(await seenSince(page, before)).toEqual([480]);
+  });
+
   test("measures a cover again at the window's new most as the window's height changes, in one step each way", async ({
     page,
   }) => {
