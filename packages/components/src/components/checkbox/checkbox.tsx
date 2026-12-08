@@ -73,6 +73,9 @@ export class IdgCheckbox {
   componentDidRender(): void {
     // Indeterminate is a property of the native input with no attribute.
     if (this.native) this.native.indeterminate = this.indeterminate;
+    // A state set back from outside to the one last drawn leaves the drawing as it is, so the
+    // native checkbox would go on showing the user's toggle; it is set here to the state held.
+    if (this.native && this.native.checked !== this.checked) this.native.checked = this.checked;
     this.syncForm();
   }
 
