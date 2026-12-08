@@ -16,6 +16,13 @@ import { MENU_ITEM_ROLES, MENU_ITEM_TYPES, type MenuItemType } from "./menu-item
  * @part check - The mark of a checkable item.
  * @part label - The wrapper around the default slot.
  * @part shortcut - The shortcut hint.
+ * @a11yRole A `menuitem`, `menuitemcheckbox` or `menuitemradio` by `type`, with `aria-checked` for
+ *   the checkable kinds and `aria-disabled` when disabled; with an `href` it is a link.
+ * @a11yKeyboard Focus is moved to the item by the menu (it is not in the tab order itself): Enter
+ *   or Space chooses it, and Enter follows a link. A disabled item cannot be chosen.
+ * @a11yName Named by its text, which also drives typing to jump. The checkmark and icon are hidden
+ *   from assistive technology; a `shortcut` is given as `aria-keyshortcuts` and drawn hidden.
+ * @a11yAuthor Write a short text for every item. Use it inside an idg-menu.
  */
 @Component({
   tag: "idg-menu-item",

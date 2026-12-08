@@ -22,6 +22,15 @@ const PANEL_ID = "panel";
  * @part chevron - The chevron.
  * @part panel - The panel.
  * @part content - The wrapper around the panel's content.
+ * @a11yRole A heading element (level set by the accordion) holding a native button with
+ *   `aria-expanded` and `aria-controls`; its panel is a `region` while open when the accordion
+ *   allows it.
+ * @a11yKeyboard Enter or Space on the button opens or closes the panel. The arrow keys, Home and
+ *   End are handled by the parent idg-accordion. A disabled item's button cannot be used.
+ * @a11yName The button's name is `heading`, or the heading slot when given; the chevron is hidden
+ *   from assistive technology. An open region is named by that button.
+ * @a11yAuthor Provide `heading` or the heading slot. Use it inside an idg-accordion, which sets the
+ *   heading level.
  */
 @Component({
   tag: "idg-accordion-item",

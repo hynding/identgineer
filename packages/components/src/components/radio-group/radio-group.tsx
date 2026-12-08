@@ -25,6 +25,14 @@ const REQUIRED_MESSAGE = "Please select one of these options.";
  *
  * @slot - `idg-radio` elements.
  * @part group - The box that arranges the radios, for a page that lays them out itself.
+ * @a11yRole `role="radiogroup"` over its radios, with `aria-required`, `aria-invalid` and a
+ *   description from the field. It is the form control, not its radios.
+ * @a11yKeyboard The checked radio (or the first) is the single tab stop. The arrow keys move focus
+ *   and choose, wrapping and skipping disabled radios; Left and Right swap in right-to-left text.
+ * @a11yName Named by `accessible-label` (idg-field sets it) and described by
+ *   `accessible-description`. Each radio is named by its text.
+ * @a11yAuthor Put it in an idg-field with a label that asks the question, or set
+ *   `accessible-label`. Mark `required` and `invalid` with a visible message.
  */
 @Component({
   tag: "idg-radio-group",

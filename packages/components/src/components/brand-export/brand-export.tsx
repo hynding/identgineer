@@ -58,6 +58,15 @@ function artefactText(value: unknown): string | undefined {
  * @part status - The message that follows an action.
  * @part problem - The message shown when the theme could not be emitted.
  * @part empty - The message shown when there is nothing to export.
+ * @a11yRole A `role="group"` named by `label`; each artefact is a `section` with a heading (level 2
+ *   unless `heading-level`) and its text in a `role="region"` that holds `pre` and `code`.
+ * @a11yKeyboard Tab reaches each text region, which scrolls with the arrow keys, Page Up and Page
+ *   Down, then the Copy and Download buttons, which Enter and Space activate.
+ * @a11yName A region is named by its heading. The buttons say "Copy" or "Download" and the
+ *   artefact, from `labels`. The result of a copy or download is announced through a polite
+ *   `role="status"`; a refused copy says so and selects the text instead.
+ * @a11yAuthor Set `label`, `heading-level` and `labels` to suit the page. Pass the `theme`, or
+ *   `css` and `tokens`, as properties.
  */
 @Component({
   tag: "idg-brand-export",

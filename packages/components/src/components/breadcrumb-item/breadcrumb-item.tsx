@@ -10,6 +10,13 @@ import { BREADCRUMB_SEPARATORS, type BreadcrumbSeparator } from "../breadcrumb/b
  * @slot - The step's text.
  * @part link - The link, or the text when there is no link.
  * @part separator - The mark after the step.
+ * @a11yRole A `listitem` holding a link, or a `span` when it has no safe `href`; the current step
+ *   has `aria-current="page"`.
+ * @a11yKeyboard A linked step is in the tab order and Enter follows it; a step without an `href` is
+ *   not focusable.
+ * @a11yName Its text is its name. The separator drawn after it is hidden from assistive technology.
+ * @a11yAuthor Use it inside an idg-breadcrumb, and write the page's name as its text. Only http,
+ *   https, mailto, tel and relative addresses are kept as links.
  */
 @Component({
   tag: "idg-breadcrumb-item",

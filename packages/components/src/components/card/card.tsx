@@ -30,6 +30,15 @@ import { NO_SLOTS, readCardSlots, type CardSlots } from "./card-slots";
  * @part heading - The heading element.
  * @part body - The wrapper around the default slot.
  * @part footer - The wrapper around the footer slot.
+ * @a11yRole A plain surface: no role of its own. A `heading` is drawn as a heading element (level 3
+ *   unless `heading-level`), and with an `href` the heading holds the card's one link.
+ * @a11yKeyboard A card with a link has a single tab stop, the heading's link, and Enter follows it;
+ *   a click anywhere on the card follows it too. Controls in the footer slot keep their own tab
+ *   stops.
+ * @a11yName The link is named by the `heading` text. Other content is read in source order.
+ * @a11yAuthor Set `heading` and a `heading-level` that follows the page's headings. Put actions in
+ *   the footer slot rather than making the whole card a second link. Give images in the media slot
+ *   an `alt`.
  */
 @Component({
   tag: "idg-card",

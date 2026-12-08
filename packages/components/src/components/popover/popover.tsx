@@ -34,6 +34,15 @@ interface ToggleEventLike extends globalThis.Event {
  * @slot trigger - The element that opens the popover, usually an idg-button or a button.
  * @slot - The content.
  * @part surface - The popover surface.
+ * @a11yRole A disclosure, not a dialog: the Popover API surface in the top layer. The trigger is
+ *   told it is expanded and what it controls. Focus is not contained.
+ * @a11yKeyboard Enter or Space on the trigger opens it and focus moves into it (to `autofocus`,
+ *   else the surface). Escape or a click outside closes it and returns focus to the trigger; Tab
+ *   moves on from the content.
+ * @a11yName The surface has no role or name of its own; the content names itself. The trigger's own
+ *   name is unchanged.
+ * @a11yAuthor Put a heading or label in the content, and keep it short. Use idg-dialog for anything
+ *   that needs the page behind it to wait.
  */
 @Component({
   tag: "idg-popover",

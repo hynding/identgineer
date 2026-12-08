@@ -95,6 +95,19 @@ function isVisible(element: Element): boolean {
  * @part main - The main landmark.
  * @part aside - The complementary landmark.
  * @part footer - The footer landmark.
+ * @a11yRole The page shell: a `header` (banner), `nav` (named "Main navigation"), `main` (focusable
+ *   with tabindex -1, the skip link's target), an `aside` (named "Related content") and a `footer`,
+ *   in the same order in all eight layouts. Where the navigation collapses, it is a drawer opened
+ *   by a toggle button with `aria-expanded`.
+ * @a11yKeyboard A skip link, "Skip to content", is the first control and moves focus to `main`. Tab
+ *   order is the order of the markup in every layout. In a modal drawer the browser's close request
+ *   (Escape) closes it and focus returns to the toggle; a non-modal drawer closes on Escape pressed
+ *   inside it, and following a link in it closes it.
+ * @a11yName Landmarks are named by `navigation-label`, `aside-label`; the toggle by `menu-label`
+ *   ("Menu") and the drawer's close button by `close-label` ("Close"); the skip link by
+ *   `skip-label`.
+ * @a11yAuthor Put one `h1` in the page, content in the main slot and each region in its own slot.
+ *   Translate the five labels. Keep the order of the markup the order it should be read.
  */
 @Component({
   tag: "idg-layout",

@@ -19,6 +19,17 @@ import {
  * @part control - The native button or link.
  * @part label - The wrapper around the default slot.
  * @part spinner - The loading indicator.
+ * @a11yRole A native `button`, or a native `a` when it has an `href` (a link drawn as a button).
+ *   `loading` adds `aria-busy`; an `unavailable` or loading button has `aria-disabled`.
+ * @a11yKeyboard Tab focuses it; Enter and Space activate a button, and Enter follows a link.
+ *   `disabled` takes it out of the tab order; `unavailable` and `loading` keep it focusable and
+ *   make a press do nothing. A submit or reset button acts on its form.
+ * @a11yName Named by its default slot. The spinner and a `shortcut` hint are hidden from assistive
+ *   technology, and `shortcut` is also given as `aria-keyshortcuts`. `accessible-description` is
+ *   read as its description, not part of its name.
+ * @a11yAuthor Give every button text, or an accessible name where the slot holds only an icon. Use
+ *   `href` for navigation and a button for an action. The `accessible-` properties are for overlays
+ *   and tooltips to set.
  */
 @Component({
   tag: "idg-button",

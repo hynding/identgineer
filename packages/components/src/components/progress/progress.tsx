@@ -10,6 +10,13 @@ import { progressRange } from "./progress-range";
  * @part label - The visible label.
  * @part value - The percentage, when shown.
  * @part control - The native progress element.
+ * @a11yRole A native `progress` element, so its role, value and maximum are the browser's own;
+ *   without a `value` it is indeterminate.
+ * @a11yKeyboard None: it is not interactive.
+ * @a11yName Named by `label`, which is also drawn above it. The percentage shown by `show-value` is
+ *   hidden from assistive technology, as the element already reports its value.
+ * @a11yAuthor Always give a `label` that says what is progressing. Where a task finishes, say so in
+ *   text too.
  */
 @Component({
   tag: "idg-progress",

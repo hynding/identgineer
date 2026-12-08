@@ -40,6 +40,15 @@ function keyOf(item: { value: string }, index: number): string {
  * @part tabs - The wrapper around the tab list and the panels.
  * @part list - The tab list.
  * @part panels - The wrapper around the panels.
+ * @a11yRole Follows the WAI-ARIA tabs pattern: `role="tablist"` with `aria-orientation`, idg-tab
+ *   (`tab`) and idg-tab-panel (`tabpanel`) paired by `value`.
+ * @a11yKeyboard The selected tab is the one tab stop. The arrows along the list move to the next or
+ *   previous enabled tab, wrapping (Left and Right swap in right-to-left text); Home and End go to
+ *   the first and last. With `activation="automatic"` the tab is selected as it is reached; with
+ *   `manual`, Enter or Space selects it. A vertical list also answers Left and Right.
+ * @a11yName The list is named by `label`. Each tab is named by its text and each panel by its tab.
+ * @a11yAuthor Set `label`, and pair every tab with a panel of the same `value`. Keep panels'
+ *   content independent of the order the tabs were visited in.
  */
 @Component({
   tag: "idg-tabs",

@@ -14,6 +14,16 @@ import { ALERT_ICONS, ALERT_ROLES, ALERT_VARIANTS, type AlertVariant } from "./a
  * @part title - The wrapper around the title slot.
  * @part body - The wrapper around the default slot.
  * @part dismiss - The dismiss button.
+ * @a11yRole `role="status"` for info and success, `role="alert"` for warning and danger, so the
+ *   second kind is announced at once. With `quiet` it has no role.
+ * @a11yKeyboard None of its own. The dismiss button, when `dismissible`, is a native button: Tab to
+ *   it, Enter or Space activates.
+ * @a11yName Named by its content, which is read as it is inserted. The icon is hidden from
+ *   assistive technology and each variant has its own icon, so colour is not the only cue. The
+ *   dismiss button is named by `dismiss-label` ("Dismiss").
+ * @a11yAuthor Render the alert at the moment its message applies, since a live region announces
+ *   what is inserted and not what was already there. Translate `dismiss-label`. Use `quiet` for
+ *   text that changes while shown and announce it another way.
  */
 @Component({
   tag: "idg-alert",

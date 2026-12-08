@@ -40,6 +40,13 @@ function optionText(property: TrackedProperty): string {
  * @part field - The labelled field.
  * @part select - The select.
  * @part status - The out-of-sight live region that says the properties are loading.
+ * @a11yRole An idg-field around an idg-select, so a native `select` named by its label; while
+ *   loading it is `aria-busy` and shows one option saying so.
+ * @a11yKeyboard As a native select: Tab focuses it, the arrow keys, Home, End and typing choose an
+ *   option, and Enter or Space opens the list.
+ * @a11yName Named by `label`, else the translated default. A polite live region says the properties
+ *   are loading. Property names are shown as text with control characters replaced.
+ * @a11yAuthor Set `label` and `name`, pass `properties` as a property, and translate `labels`.
  */
 @Component({
   tag: "idg-property-picker",

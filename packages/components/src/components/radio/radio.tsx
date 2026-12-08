@@ -12,6 +12,12 @@ export interface RadioSelectDetail {
  * @slot - The label. It also names the radio.
  * @part control - The native radio.
  * @part label - The text beside the radio.
+ * @a11yRole A native `input type="radio"` in a `label`, with `aria-posinset` and `aria-setsize`
+ *   given by its group.
+ * @a11yKeyboard Handled by the group: one radio is the tab stop and the arrow keys choose. Space
+ *   selects the focused one.
+ * @a11yName Named by its slot text, which is the visible label.
+ * @a11yAuthor Use it only inside an idg-radio-group, and give it a visible label as slot text.
  */
 @Component({
   tag: "idg-radio",

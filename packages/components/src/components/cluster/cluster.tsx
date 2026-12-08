@@ -15,6 +15,11 @@ import {
  *
  * @slot - The items, in reading order.
  * @part cluster - The element that lays the items out.
+ * @a11yRole None: a layout element with no role; the source order is the reading order.
+ * @a11yKeyboard None: it is not interactive.
+ * @a11yName It has no name; its items keep their own.
+ * @a11yAuthor Put the items in the order they should be read: moving them with CSS does not change
+ *   it.
  */
 @Component({
   tag: "idg-cluster",

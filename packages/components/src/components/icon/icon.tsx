@@ -17,6 +17,12 @@ function warnOnce(name: string | undefined): void {
  * A small built-in icon, drawn as inline svg paths and coloured by the text around it.
  *
  * @part icon - The svg element.
+ * @a11yRole Decorative by default: `aria-hidden="true"`. With `label` it is an `svg` with
+ *   `role="img"`.
+ * @a11yKeyboard None: it is not focusable.
+ * @a11yName Named by `label`; without one it is hidden from assistive technology.
+ * @a11yAuthor Leave `label` off where text beside it says the same, and set it where the icon is
+ *   the only carrier of a meaning.
  */
 @Component({
   tag: "idg-icon",

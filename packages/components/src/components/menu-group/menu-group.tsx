@@ -6,6 +6,11 @@ import { Component, h, Prop } from "@stencil/core";
  *
  * @slot - `idg-menu-item` elements.
  * @part label - The visible label.
+ * @a11yRole A `role="group"` named by its visible `label`; the radio items inside it uncheck each
+ *   other.
+ * @a11yKeyboard None of its own: the menu moves between items.
+ * @a11yName Named by `label`.
+ * @a11yAuthor Set `label` so the group is named. Put the items of one choice in one group.
  */
 @Component({
   tag: "idg-menu-group",

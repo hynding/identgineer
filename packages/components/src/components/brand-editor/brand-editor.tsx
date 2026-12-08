@@ -172,6 +172,17 @@ function message(labels: BrandEditorLabels, prefix: string, code: string): strin
  * @part removals - What the sanitiser removed from an upload.
  * @part submit - The save button.
  * @part preview - The preview region.
+ * @a11yRole A native `form` (`novalidate`) named by `label`, with `fieldset` and `legend` groups
+ *   for colours, style and images, an `idg-alert` for a failed save (`role="alert"`) and one for a
+ *   saved kit, and a preview in a headed `section`.
+ * @a11yKeyboard All of it is native controls in document order: Tab and Shift+Tab move, Enter in a
+ *   text field submits, and each colour field holds a native colour picker the same way. Nothing
+ *   traps focus.
+ * @a11yName Each field has a visible label from `idg-field` and its error is tied to it; a colour
+ *   picker is named "Pick the ... colour" from `labels`; each image upload is a `role="group"`
+ *   named by its label. A hidden `role="status"` announces what a save did.
+ * @a11yAuthor Set `label` if the page has more than one form, and `heading-level` to follow the
+ *   page's headings. Translate `labels`. Give it a `store` and `kit` as properties.
  */
 @Component({
   tag: "idg-brand-editor",

@@ -59,6 +59,15 @@ type Format = (value: number) => string;
  * @part note - A sentence about the logo, or one note or adjustment of the generator.
  * @part tone - The kit's tone in words.
  * @part empty - The message shown when there is nothing to show.
+ * @a11yRole An `article` named by `label`, with a header and headed sections (a level from
+ *   `heading-level`) and lists for colours, corner radii and notes. Each logo exhibit is a
+ *   `role="group"` named by its caption.
+ * @a11yKeyboard None: it is not interactive and nothing in it takes focus.
+ * @a11yName The article is named by `label`, each section by its heading. Colours are always
+ *   written as text beside their chips, which are hidden from assistive technology. A logo has its
+ *   brand's name as its text alternative.
+ * @a11yAuthor Set `label` and `heading-level` to fit the page, translate `labels`, and pass `kit`
+ *   and `theme` as properties.
  */
 @Component({
   tag: "idg-brand-guidelines",

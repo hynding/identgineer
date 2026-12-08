@@ -39,6 +39,14 @@ function isFocusVisible(element: EventTarget | undefined): boolean {
  *
  * @slot - The trigger, usually an idg-button or a button.
  * @part tooltip - The drawn hint.
+ * @a11yRole A hint drawn hidden from assistive technology; its text is given to the trigger as its
+ *   accessible description instead, so it is read on focus whether or not it is showing.
+ * @a11yKeyboard It shows on keyboard focus at once and on hover after a delay, stays while the
+ *   pointer is over it, and hides on Escape, blur, leaving and scroll. Touch is ignored.
+ * @a11yName The trigger keeps its own name; the text becomes its description. With `repeats-name`
+ *   no description is given, for a trigger whose name says the same.
+ * @a11yAuthor Use it for short supplementary text only: nothing interactive and nothing essential.
+ *   Name the trigger yourself.
  */
 @Component({
   tag: "idg-tooltip",

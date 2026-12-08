@@ -9,6 +9,10 @@ import { STACK_ALIGNMENTS, type StackAlignment } from "./stack-options";
  *
  * @slot - The children, in reading order.
  * @part stack - The element that lays the children out.
+ * @a11yRole None: a layout element with no role; the source order is the reading order.
+ * @a11yKeyboard None: it is not interactive.
+ * @a11yName It has no name; its children keep their own.
+ * @a11yAuthor Put the children in the order they should be read.
  */
 @Component({
   tag: "idg-stack",

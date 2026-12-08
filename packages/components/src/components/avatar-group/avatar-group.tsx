@@ -13,6 +13,13 @@ interface GroupedAvatar extends HTMLElement {
  * @slot - The idg-avatar elements.
  * @part group - The row.
  * @part more - The count of hidden avatars.
+ * @a11yRole With `label` it is a `role="group"` of the avatars; without one it has no role. The
+ *   overflow count is a `role="img"`.
+ * @a11yKeyboard None: it is not focusable.
+ * @a11yName The group is named by `label`. The count of hidden avatars is read as its number
+ *   followed by `more-label` ("more").
+ * @a11yAuthor Set `label` to say whom the group shows, and give each idg-avatar its own name.
+ *   Translate `more-label`.
  */
 @Component({
   tag: "idg-avatar-group",

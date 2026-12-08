@@ -22,6 +22,15 @@ import { INPUT_SIZES, type InputSize } from "../input/input-options";
  *
  * @slot - `option` and `optgroup` elements.
  * @part control - The native select.
+ * @a11yRole A native `select` in a box: the options are copied into it as written, so it keeps the
+ *   native role and picker. The invalid state is `aria-invalid` with a warning icon.
+ * @a11yKeyboard As a native select: Tab focuses it; the arrow keys, Home, End and typing choose an
+ *   option, and the list opens as the browser's own does.
+ * @a11yName Named by `accessible-label` (idg-field sets it) and described by
+ *   `accessible-description`. Options are named by their text.
+ * @a11yAuthor Give it a label, usually by putting it in an idg-field. Write options as ordinary
+ *   `option` and `optgroup` elements, with a first option that says what to do if none is chosen
+ *   yet.
  */
 @Component({
   tag: "idg-select",

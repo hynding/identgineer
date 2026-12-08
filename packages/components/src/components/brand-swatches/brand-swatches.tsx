@@ -33,6 +33,13 @@ import type { BrandSwatchesTheme } from "./brand-swatches-types";
  * @part value - The colour as text.
  * @part pairs - The contrast of a foreground colour on its backgrounds.
  * @part empty - The message shown when there is no colour to show.
+ * @a11yRole A `role="group"` named by `label`, holding a `role="group"` for each of the light and
+ *   dark schemes, named by its heading, and a list of the colour roles.
+ * @a11yKeyboard None: it is not interactive.
+ * @a11yName The group is named by `label`. Each colour is written as its role, its value and, for a
+ *   foreground colour, its contrast ratio and whether it meets its level, so colour is not the only
+ *   carrier; the chips are hidden from assistive technology.
+ * @a11yAuthor Set `label` and translate `labels`. Pass `theme` as a property.
  */
 @Component({
   tag: "idg-brand-swatches",

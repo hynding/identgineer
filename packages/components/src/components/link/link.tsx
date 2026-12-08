@@ -8,6 +8,13 @@ import { linkRel, safeUrl } from "../../utils/controls-copies";
  *
  * @slot - The link text.
  * @part control - The native anchor.
+ * @a11yRole A native `a`; without a safe `href` it is `role="link"` with `aria-disabled="true"`.
+ *   `external` adds an icon and opens a new tab with `rel="noopener noreferrer"`.
+ * @a11yKeyboard Tab focuses it and Enter follows it.
+ * @a11yName Named by its link text. The external icon is named by `external-label` ("External
+ *   link"), so a screen reader says where it leads.
+ * @a11yAuthor Write link text that makes sense out of context. Translate `external-label`. Only
+ *   http, https, mailto, tel and relative addresses are kept.
  */
 @Component({
   tag: "idg-link",

@@ -50,6 +50,16 @@ interface Focusable {
  * @part controls - The area that holds the five controls.
  * @part actions - The row of buttons.
  * @part status - The message that follows an action.
+ * @a11yRole A `role="group"` named by `heading` (or "Appearance"), holding five idg-field controls:
+ *   the theme and the colour scheme as radio groups and the other three as selects, with Shuffle,
+ *   Reset and copy buttons and a polite `role="status"`.
+ * @a11yKeyboard Native controls in document order: Tab moves; each radio group is one tab stop and
+ *   the arrow keys move within it; selects open as native ones do; the buttons take Enter or Space.
+ * @a11yName Each control has a visible label from idg-field and a hint. The result of Shuffle,
+ *   Reset and copy is announced through the status; a change made elsewhere is shown here without
+ *   being announced.
+ * @a11yAuthor Set `heading` where the page has a place for one, and keep the switcher where a
+ *   visitor can find it. A visitor's choice should survive a reload.
  */
 @Component({
   tag: "idg-variation-switcher",

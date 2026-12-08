@@ -57,6 +57,17 @@ function readSlots(host: HTMLElement): Slots {
  * @part body - The wrapper around the default slot. It scrolls when the content is tall.
  * @part footer - The wrapper around the footer slot.
  * @part close - The close button.
+ * @a11yRole The native `dialog` opened as a modal: the page behind is inert and focus stays inside.
+ *   With `alert` it is an `alertdialog` described by its body.
+ * @a11yKeyboard Focus moves in when it opens (to `autofocus`, else the first focusable element,
+ *   else the dialog) and returns to what opened it when it closes. Tab stays inside. Escape and the
+ *   close button dismiss it when `dismissible`; `idgCancel` can prevent that, though a second
+ *   Escape closes it anyway.
+ * @a11yName Named by `heading`, or by the header slot when there is no heading. The close button is
+ *   named by `close-label` ("Close").
+ * @a11yAuthor Always give a `heading` or a header slot. Translate `close-label`. Keep a way out:
+ *   leave `dismissible` on, or provide a button in the footer. Use `alert` only for an urgent
+ *   message that needs an answer.
  */
 @Component({
   tag: "idg-dialog",

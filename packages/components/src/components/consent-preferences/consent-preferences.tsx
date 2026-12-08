@@ -60,6 +60,17 @@ type Failure = "save" | "erase";
  * @part erase - The "Withdraw consent and erase" button.
  * @part confirm - The question that precedes an erase, with its two buttons.
  * @part status - The out-of-sight live region that says what was saved or erased.
+ * @a11yRole A `section` named by its heading (level 2 or deeper, from `heading-level`); with
+ *   `modal` it is drawn inside an `idg-dialog` that names it. The analytics choice is an idg-switch
+ *   in a list of two rows.
+ * @a11yKeyboard Tab moves through the analytics switch and the buttons; Space toggles the switch
+ *   and Enter or Space presses a button. In a modal, the dialog holds focus and Escape closes it.
+ *   Erasing asks for a confirmation with its own two buttons.
+ * @a11yName The switch is named "Analytics" and described by its explanation, and by the privacy
+ *   signal's note when one holds it off. Necessary storage is written as text, never as a control.
+ *   A polite live region says what was saved or erased.
+ * @a11yAuthor Give it the tracker's `consent` object and translate `labels`. Open it with `open()`
+ *   when `modal`. Keep its heading level in step with the page.
  */
 @Component({
   tag: "idg-consent-preferences",

@@ -8,6 +8,13 @@ import type { TabsOrientation } from "../tabs/tabs-options";
  *
  * @slot - The tab's label.
  * @part tab - The drawn tab.
+ * @a11yRole `role="tab"` on the host with `aria-selected`, `aria-disabled` when disabled and
+ *   `aria-controls` pointing at its panel.
+ * @a11yKeyboard Owned by the idg-tabs: the selected tab is the one tab stop (`tabindex` 0, others
+ *   -1).
+ * @a11yName Named by its slot text. Its panel is labelled by it.
+ * @a11yAuthor Write a short, distinct label for every tab. Use it only inside an idg-tabs, with a
+ *   panel of the same `value`.
  */
 @Component({
   tag: "idg-tab",

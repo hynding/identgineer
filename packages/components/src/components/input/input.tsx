@@ -26,6 +26,14 @@ import { INPUT_SIZES, INPUT_TYPES, type InputSize, type InputType } from "./inpu
  * @slot end - Content inside the box after the text.
  * @part box - The box around the native input and its slots, which draws the control's edge.
  * @part control - The native input.
+ * @a11yRole A native `input` of the given `type`, in a box; the invalid state is `aria-invalid`
+ *   with a warning icon. Enter submits its form as a native input does.
+ * @a11yKeyboard As a native input: Tab focuses it and typing edits it. With `reveal`, a password
+ *   field has a toggle button (`aria-pressed`) in the tab order that Enter or Space presses.
+ * @a11yName Named by `accessible-label` (idg-field sets it) and described by
+ *   `accessible-description`. The reveal button is named by `reveal-label` ("Show password").
+ * @a11yAuthor Give it a label, usually by putting it in an idg-field. Set `autocomplete` and the
+ *   right `type`. Translate `reveal-label`. Do not rely on `placeholder` as the label.
  */
 @Component({
   tag: "idg-input",

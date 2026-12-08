@@ -19,6 +19,14 @@ import { validityFlags } from "../../utils/validity";
  * @slot - The label. It also names the checkbox.
  * @part control - The native checkbox.
  * @part label - The text beside the box.
+ * @a11yRole A native `input type="checkbox"` in a `label`; `indeterminate` is the native mixed
+ *   state. It takes part in a form and its validation like a native one.
+ * @a11yKeyboard Tab focuses it and Space toggles it, as a native checkbox does.
+ * @a11yName Named by the default slot's text, or by `accessible-label` when given (idg-field sets
+ *   it). `accessible-description` and an invalid state (`aria-invalid`, with a warning icon, so
+ *   colour is not the only cue) are exposed.
+ * @a11yAuthor Give it a label as its slot text or inside an idg-field. Use `required` and `invalid`
+ *   with a visible message that says what is wrong.
  */
 @Component({
   tag: "idg-checkbox",

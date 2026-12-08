@@ -47,6 +47,16 @@ function isSignInClient(value: unknown): value is SignInClient {
  * @part error - The summary of a failed attempt (`role="alert"`).
  * @part throttle - The countdown while attempts are refused.
  * @part providers - The provider buttons and their heading.
+ * @a11yRole A native `form` with an identifier and a password field, an idg-alert (`role="alert"`)
+ *   for a failed attempt and, where there are providers, a `role="group"` of provider buttons named
+ *   by its heading.
+ * @a11yKeyboard Native controls in document order: Tab moves and Enter submits; the provider
+ *   buttons are buttons. When a field is left empty, focus moves to the first one in error.
+ * @a11yName Each field has a visible label from idg-field, is marked required and has its error
+ *   tied to it. `autocomplete` is set (username, current-password) so a password manager can fill
+ *   it. Any wait before a retry is written as text.
+ * @a11yAuthor Give it a `client`, translate `labels`, and put links to reset a password and to
+ *   register in the `reset` and `register` slots.
  */
 @Component({
   tag: "idg-sign-in",

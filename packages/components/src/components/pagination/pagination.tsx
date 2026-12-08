@@ -22,6 +22,18 @@ type Direction = "previous" | "next";
  * @part page - The control of a page number.
  * @part previous - The previous control.
  * @part next - The next control.
+ * @a11yRole A `nav` landmark holding a list of controls: native links when `href-template` is set,
+ *   otherwise native buttons. The current page has `aria-current="page"`; the gaps between page
+ *   numbers are hidden from assistive technology.
+ * @a11yKeyboard Tab moves between the controls and Enter (or Space on a button) chooses one. A
+ *   previous or next control at the end of the range is disabled (a button) or marked
+ *   `aria-disabled` (a link). Focus is kept on the control that was used when it is still there
+ *   after a page change.
+ * @a11yName The landmark is named by `label` ("Pagination"). Each control has its own name:
+ *   `previous-label`, `next-label`, and `page-label` ("Page {page}") for a number.
+ * @a11yAuthor Translate the four labels, name the landmark where a page has more than one, and give
+ *   `hrefTemplate` where each page has an address. Say which page of the list is shown somewhere in
+ *   text.
  */
 @Component({
   tag: "idg-pagination",

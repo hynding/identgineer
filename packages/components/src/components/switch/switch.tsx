@@ -19,6 +19,14 @@ import { validityFlags } from "../../utils/controls-copies";
  * @slot - The label. It also names the switch.
  * @part control - The native input, given the switch role.
  * @part label - The text beside the box.
+ * @a11yRole A native checkbox input given `role="switch"`, in a `label`, so it is read as on or
+ *   off. It is form associated and takes part in validation.
+ * @a11yKeyboard Tab focuses it and Space toggles it, as a native checkbox does.
+ * @a11yName Named by the default slot's text, or by `accessible-label` when given (idg-field sets
+ *   it); `accessible-description` and an invalid state (`aria-invalid` with a warning icon) are
+ *   exposed.
+ * @a11yAuthor Give it a label that names the setting, not the state: the switch itself says on or
+ *   off. Write the label so it still makes sense turned on.
  */
 @Component({
   tag: "idg-switch",
