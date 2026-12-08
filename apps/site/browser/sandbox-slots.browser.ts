@@ -287,6 +287,11 @@ test.describe("the sandbox's slot editor", () => {
       await checkbox.locator("idg-checkbox").click();
       await expect.poll(checked).toBe(false);
       await addBlock(page, "", "default slot", "strong");
+      // The editor moves the focus to the new block once it has drawn it; typed before, the
+      // keys would go to the button that added it.
+      await expect(
+        page.getByRole("textbox", { name: "Default slot, block 2", exact: true }),
+      ).toBeFocused();
       await page.keyboard.type("now");
       await expect.poll(() => drawn(checkbox)).toContain("<strong>now</strong></idg-checkbox>");
       expect(await checked()).toBe(false);
