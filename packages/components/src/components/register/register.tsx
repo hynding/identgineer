@@ -46,8 +46,9 @@ function isRegisterClient(value: unknown): value is RegisterClient {
  *   (`role="alert"`) for a failed attempt; once sent, a confirmation message takes the form's
  *   place.
  * @a11yKeyboard Native controls in document order: Tab moves and Enter submits. When a field is
- *   left empty, focus moves to the first one in error; after a successful send it moves to the
- *   confirmation.
+ *   left empty, or the server refuses a named field, focus moves to the first field in error; after
+ *   a successful send it moves to the confirmation. After any other failure it stays where it was
+ *   and an alert says what happened.
  * @a11yName Each field has a visible label from idg-field, is marked required and has its error
  *   tied to it. `autocomplete` is set (username, email, new-password). The password's byte count
  *   and any wait before a retry are text.

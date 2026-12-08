@@ -34,11 +34,15 @@ interface ToggleEventLike extends globalThis.Event {
  * @slot trigger - The element that opens the popover, usually an idg-button or a button.
  * @slot - The content.
  * @part surface - The popover surface.
- * @a11yRole A disclosure, not a dialog: the Popover API surface in the top layer. The trigger is
- *   told it is expanded and what it controls. Focus is not contained.
- * @a11yKeyboard Enter or Space on the trigger opens it and focus moves into it (to `autofocus`,
- *   else the surface). Escape or a click outside closes it and returns focus to the trigger; Tab
- *   moves on from the content.
+ * @a11yRole A disclosure, not a dialog: a Popover API surface (`popover="auto"`) in the top layer.
+ *   The trigger is given `aria-expanded` and `aria-controls` for the surface. Focus is not
+ *   contained.
+ * @a11yKeyboard Activating the trigger (a click, so Enter or Space on a button) opens or closes it,
+ *   and focus moves into it (to the first `autofocus` element, else the surface itself), except
+ *   when `open` was already set in the page's markup, which moves nothing. Escape pressed inside
+ *   the popover, or a click outside it, closes it. On close, focus returns to the trigger only if
+ *   it was inside the popover or was lost to the page; after a click on another control it stays on
+ *   that control. Tab moves on from the content.
  * @a11yName The surface has no role or name of its own; the content names itself. The trigger's own
  *   name is unchanged.
  * @a11yAuthor Put a heading or label in the content, and keep it short. Use idg-dialog for anything

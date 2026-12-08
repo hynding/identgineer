@@ -38,8 +38,9 @@ type Notice = "signed-out" | "superseded" | "server-unreachable" | "error";
  * @a11yKeyboard As idg-menu: Enter or Space (or an arrow key) opens it, the arrows, Home, End and
  *   typing move, Enter or Space chooses, Escape closes and returns to the trigger. A notice that
  *   appears after a sign-out takes focus.
- * @a11yName The trigger is named "Account menu for {name}" (the avatar is decorative); the group by
- *   the user's name. A sign-out that could not reach the server is said in an idg-alert.
+ * @a11yName The trigger is named "Account menu for {name}" (the avatar is decorative), and the
+ *   menu's group "Signed in as {name}", where the name is `display-name` or else the username; both
+ *   texts are in `labels`. A sign-out that could not reach the server is said in an idg-alert.
  * @a11yAuthor Give it a `client`, translate `labels`, and put a link to sign in in the `signed-out`
  *   slot. Put the page's own entries in the `items` slot.
  */

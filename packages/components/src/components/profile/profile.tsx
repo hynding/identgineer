@@ -41,8 +41,11 @@ const MIN_HEADING_LEVEL = 2;
  * @a11yRole Three `section` landmarks, each named by its heading (level 2 or deeper, from
  *   `heading-level`): details, password and sessions. The details and password parts are native
  *   forms named by their headings; a signed-out visitor sees a note instead.
- * @a11yKeyboard Native controls in document order: Tab moves and Enter submits a form. Each session
- *   has a button to sign it out, and there is one to sign out everywhere.
+ * @a11yKeyboard Native controls in document order: Tab moves and Enter submits a form, and in
+ *   either form a field left empty or refused takes focus (the first one in error). Every session
+ *   but the current device's has a button to sign it out, named with the device's name for a screen
+ *   reader, and there is one to sign out everywhere. While signed out nothing here takes focus, and
+ *   while the client does not know yet a skeleton stands in.
  * @a11yName Each field has a visible label and its error tied to it; the current device is marked
  *   with a badge in text. A saved form, a failed attempt and a signed-out session are announced
  *   through an alert or a polite status.

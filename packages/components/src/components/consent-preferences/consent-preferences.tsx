@@ -62,10 +62,14 @@ type Failure = "save" | "erase";
  * @part status - The out-of-sight live region that says what was saved or erased.
  * @a11yRole A `section` named by its heading (level 2 or deeper, from `heading-level`); with
  *   `modal` it is drawn inside an `idg-dialog` that names it. The analytics choice is an idg-switch
- *   in a list of two rows.
- * @a11yKeyboard Tab moves through the analytics switch and the buttons; Space toggles the switch
- *   and Enter or Space presses a button. In a modal, the dialog holds focus and Escape closes it.
- *   Erasing asks for a confirmation with its own two buttons.
+ *   in a list of two rows, the other being necessary storage, written as text. While a privacy
+ *   signal (GPC or Do Not Track) holds analytics off, the switch is disabled and an info alert says
+ *   why.
+ * @a11yKeyboard Tab moves through the Analytics switch and the buttons; Space toggles the switch
+ *   and Enter or Space presses a button. Without `modal`, `open()` moves focus to the heading. In a
+ *   modal, the dialog holds focus, Escape closes it and drops an unsaved change, and Save or Erase
+ *   closes it and returns focus to what opened it. Erase asks for a confirmation with its own two
+ *   buttons: focus goes to the one that keeps the choice, and returns to Erase after either answer.
  * @a11yName The switch is named "Analytics" and described by its explanation, and by the privacy
  *   signal's note when one holds it off. Necessary storage is written as text, never as a control.
  *   A polite live region says what was saved or erased.

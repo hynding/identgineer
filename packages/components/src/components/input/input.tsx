@@ -28,8 +28,10 @@ import { INPUT_SIZES, INPUT_TYPES, type InputSize, type InputType } from "./inpu
  * @part control - The native input.
  * @a11yRole A native `input` of the given `type`, in a box; the invalid state is `aria-invalid`
  *   with a warning icon. Enter submits its form as a native input does.
- * @a11yKeyboard As a native input: Tab focuses it and typing edits it. With `reveal`, a password
- *   field has a toggle button (`aria-pressed`) in the tab order that Enter or Space presses.
+ * @a11yKeyboard As a native input: Tab focuses it and typing edits it. Enter submits its form, when
+ *   it has one, as a native input does, unless a listener cancels the keypress. With `reveal` on a
+ *   password field there is a toggle button (`aria-pressed`, disabled with the field) in the tab
+ *   order that Enter or Space presses; a shown password is hidden again when the form is submitted.
  * @a11yName Named by `accessible-label` (idg-field sets it) and described by
  *   `accessible-description`. The reveal button is named by `reveal-label` ("Show password").
  * @a11yAuthor Give it a label, usually by putting it in an idg-field. Set `autocomplete` and the

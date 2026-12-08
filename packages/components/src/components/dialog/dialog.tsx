@@ -57,14 +57,19 @@ function readSlots(host: HTMLElement): Slots {
  * @part body - The wrapper around the default slot. It scrolls when the content is tall.
  * @part footer - The wrapper around the footer slot.
  * @part close - The close button.
- * @a11yRole The native `dialog` opened as a modal: the page behind is inert and focus stays inside.
- *   With `alert` it is an `alertdialog` described by its body.
- * @a11yKeyboard Focus moves in when it opens (to `autofocus`, else the first focusable element,
- *   else the dialog) and returns to what opened it when it closes. Tab stays inside. Escape and the
- *   close button dismiss it when `dismissible`; `idgCancel` can prevent that, though a second
- *   Escape closes it anyway.
- * @a11yName Named by `heading`, or by the header slot when there is no heading. The close button is
- *   named by `close-label` ("Close").
+ * @a11yRole The native `dialog`. By default (`modal`, or `showModal()`) it opens as a modal: the
+ *   page behind is inert, Tab stays inside and the page's scroll is locked. With `modal` off, or
+ *   `show()`, it opens non-modal: the page behind stays usable, focus is not contained and the
+ *   scroll is not locked. With `alert` it is an `alertdialog` described by its body.
+ * @a11yKeyboard Focus moves in when it opens (to the first `autofocus` element, else the first
+ *   focusable element, else the dialog). When it closes, a modal dialog returns focus to what
+ *   opened it; a non-modal one only if focus was inside it. Where the opener is gone, focus goes to
+ *   the first focusable element of the nearest part of the page still there. Escape and the close
+ *   button dismiss it when `dismissible` (Escape does nothing otherwise); a click on the backdrop
+ *   dismisses a modal one when `close-on-backdrop` is also set. `idgCancel` can prevent any of
+ *   these dismissals, and its `reason` says which.
+ * @a11yName Named by `heading`, or by the header slot when there is no heading; with neither it has
+ *   no name. The close button, drawn only when `dismissible`, is named by `close-label` ("Close").
  * @a11yAuthor Always give a `heading` or a header slot. Translate `close-label`. Keep a way out:
  *   leave `dismissible` on, or provide a button in the footer. Use `alert` only for an urgent
  *   message that needs an answer.

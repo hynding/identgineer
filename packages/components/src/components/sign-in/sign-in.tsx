@@ -47,11 +47,14 @@ function isSignInClient(value: unknown): value is SignInClient {
  * @part error - The summary of a failed attempt (`role="alert"`).
  * @part throttle - The countdown while attempts are refused.
  * @part providers - The provider buttons and their heading.
- * @a11yRole A native `form` with an identifier and a password field, an idg-alert (`role="alert"`)
- *   for a failed attempt and, where there are providers, a `role="group"` of provider buttons named
- *   by its heading.
+ * @a11yRole A native `form` (browser validation off) with an identifier and a password field, a
+ *   danger idg-alert (`role="alert"`) for a failed attempt, a polite status line for what is said
+ *   once (such as the sign-in itself) and, where there are providers, a `role="group"` of provider
+ *   buttons named by its heading.
  * @a11yKeyboard Native controls in document order: Tab moves and Enter submits; the provider
- *   buttons are buttons. When a field is left empty, focus moves to the first one in error.
+ *   buttons and the "Try again" button shown after a network failure are buttons. The password has
+ *   a reveal button in the tab order. When a field is left empty, focus moves to the first one in
+ *   error; after a failed attempt focus stays where it was.
  * @a11yName Each field has a visible label from idg-field, is marked required and has its error
  *   tied to it. `autocomplete` is set (username, current-password) so a password manager can fill
  *   it. Any wait before a retry is written as text.

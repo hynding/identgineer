@@ -27,8 +27,9 @@ import { brandLogoSource, type BrandLogoSource } from "./brand-logo-source";
  * @part image - The logo, an `img`.
  * @part wordmark - The brand's name as text, in place of a logo.
  * @part monogram - The brand's first letters in a box, in place of a mark.
- * @a11yRole A native `img` when a logo is drawn; otherwise the name as text (the wordmark) or, for
- *   the `mark` variant, a monogram with `role="img"`.
+ * @a11yRole A native `img` when a logo is drawn; otherwise (also if the image fails to load) the
+ *   name as text (the wordmark) or, for the `mark` variant, a monogram with `role="img"`. With
+ *   neither a logo nor a name it draws nothing.
  * @a11yKeyboard None: it is not focusable.
  * @a11yName The image's text alternative is the brand's `name`, as is the monogram's label. With
  *   `decorative` it is empty and hidden from assistive technology.

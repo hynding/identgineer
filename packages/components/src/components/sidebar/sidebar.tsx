@@ -25,8 +25,9 @@ import { SIDEBAR_SIDES, type SidebarSide } from "./sidebar-options";
  * @part sidebar - The element that lays the regions out.
  * @part side - The wrapper around the side slot.
  * @part content - The wrapper around the default slot.
- * @a11yRole None: a layout element with no role. The side region is drawn first when at the start,
- *   so the order of reading and Tab matches what is shown.
+ * @a11yRole None: a layout element with no role. The side region comes first in the markup when
+ *   `side` is `start` and after the content when it is `end`, so the order of reading and Tab
+ *   matches what is shown.
  * @a11yKeyboard None: it is not interactive.
  * @a11yName It has no name; its two regions keep their own.
  * @a11yAuthor Put the side and content in the order they should be read, and give the side region a
