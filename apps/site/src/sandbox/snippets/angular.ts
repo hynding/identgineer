@@ -4,7 +4,6 @@ import { formatElement } from "./format.ts";
 import {
   hasEdgeOrRepeatedSpace,
   htmlAttributeValue,
-  htmlText,
   isPlainAngularAttribute,
   isPlainAngularText,
   jsStringLiteral,
@@ -42,8 +41,9 @@ function writeProp(prop: SnippetProp): string {
 
 /** The one place that says what an Angular template writes for a node of the default slot. */
 function writeSlot(node: SlotNode): string {
+  // Plain text holds nothing HTML would read as markup or as a reference, so it is written as it is.
   return isPlainAngularText(node.text) && !hasEdgeOrRepeatedSpace(node.text)
-    ? htmlText(node.text)
+    ? node.text
     : `{{ ${jsStringLiteral(node.text, "'", INTERPOLATED)} }}`;
 }
 

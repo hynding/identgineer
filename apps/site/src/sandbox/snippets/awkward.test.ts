@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SNIPPET_WRITERS } from "./index.ts";
-import { CARD, stateOf } from "./fixtures.ts";
+import { CARD, INPUT, stateOf } from "./fixtures.ts";
 
 // Text that means something in more than one syntax: quotes of each kind, angle brackets, an
 // ampersand and an entity, braces and a template's double braces, a backtick, a template literal's
@@ -96,6 +96,71 @@ describe("non-text values", () => {
     const state = stateOf("idg-card", { heading: "ok \u{1F600}" }, "\uD800");
     expect(SNIPPET_WRITERS.react(state, CARD).code).toBe(
       '<idg-card heading="ok \u{1F600}">{"\\uD800"}</idg-card>',
+    );
+  });
+});
+
+// What a value holds that the first text above does not reach: a template takes plain text as it
+// is, with its angle brackets and ampersand as entities; a quote together with a control in a
+// string bound in an attribute; the characters a template cannot carry raw; and the names the HTML
+// snippet's script writes into string literals.
+const BACKSLASH_U = "\\" + "u";
+// Each alone, as a pattern that lets one through is held only by a value that has the other not.
+const UNREPRESENTABLE = [
+  { name: "a lone surrogate", raw: `a${String.fromCharCode(0xd800)}b`, code: "D800" },
+  { name: "a line separator", raw: `a${String.fromCharCode(0x2028)}b`, code: "2028" },
+  { name: "a paragraph separator", raw: `a${String.fromCharCode(0x2029)}b`, code: "2029" },
+] as const;
+
+describe("text a template takes as it is", () => {
+  it("has its angle brackets and ampersand written as entities in Vue", () => {
+    const state = stateOf("idg-card", {}, "5 < 6 & 7 > 3");
+    expect(SNIPPET_WRITERS.vue(state, CARD).code).toBe(
+      "<template>\n  <idg-card>5 &lt; 6 &amp; 7 &gt; 3</idg-card>\n</template>",
+    );
+  });
+});
+
+describe("a quote with a control in an attribute", () => {
+  const state = stateOf("idg-card", { heading: 'say "x" & y\u0001' });
+
+  it("is a string whose quote and ampersand are entities, in Vue and Angular", () => {
+    expect(SNIPPET_WRITERS.vue(state, CARD).code).toBe(
+      `<template>\n  <idg-card :heading="'say &quot;x&quot; &amp; y${BACKSLASH_U}0001'" />\n</template>`,
+    );
+    expect(SNIPPET_WRITERS.angular(state, CARD).code.split("\n\n")[0]).toBe(
+      `<!-- example.component.html -->\n<idg-card [attr.heading]="'say &quot;x&quot; &amp; y${BACKSLASH_U}0001'"></idg-card>`,
+    );
+  });
+});
+
+describe.each(UNREPRESENTABLE)("$name", ({ raw, code }) => {
+  const state = stateOf("idg-card", { heading: raw }, raw);
+  const written = `a${BACKSLASH_U}${code}b`;
+
+  it("is a code unit of a string in Vue and in Angular, in an attribute and in text", () => {
+    expect(SNIPPET_WRITERS.vue(state, CARD).code).toBe(
+      `<template>\n  <idg-card :heading="'${written}'">{{ '${written}' }}</idg-card>\n</template>`,
+    );
+    expect(SNIPPET_WRITERS.angular(state, CARD).code.split("\n\n")[0]).toBe(
+      `<!-- example.component.html -->\n<idg-card [attr.heading]="'${written}'">{{ '${written}' }}</idg-card>`,
+    );
+  });
+});
+
+describe("the names the HTML snippet's script writes", () => {
+  it("are string literals, with their quotes escaped", () => {
+    const hostile = { ...INPUT, tag: 'idg-x"y', events: [{ name: 'idg"Change', detail: "void" }] };
+    const [, script] = SNIPPET_WRITERS.html(stateOf(hostile.tag), hostile).code.split("\n\n");
+    expect(script).toBe(
+      [
+        "<script>",
+        '  const element = document.querySelector("idg-x\\"y");',
+        '  element.addEventListener("idg\\"Change", (event) => {',
+        "    console.log(event);",
+        "  });",
+        "</script>",
+      ].join("\n"),
     );
   });
 });

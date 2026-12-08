@@ -29,6 +29,13 @@ describe("escaping for HTML", () => {
     expect(htmlAttributeValue(controls)).toBe("a&#13;b&#1;c&#127;d\te\nf");
   });
 
+  it("writes every control of the range as a reference: the first, the ends of the gap the tab and line feed leave, and the last", () => {
+    const controls = [0x00, 0x08, 0x0b, 0x0c, 0x0e, 0x1f].map((code) => String.fromCharCode(code));
+    const written = "&#0;&#8;&#11;&#12;&#14;&#31;";
+    expect(htmlText(controls.join(""))).toBe(written);
+    expect(htmlAttributeValue(controls.join(""))).toBe(written);
+  });
+
   it("escapes the ampersand first, so an escape it wrote is not escaped again", () => {
     expect(htmlText("&lt;")).toBe("&amp;lt;");
     expect(htmlAttributeValue("&quot;")).toBe("&amp;quot;");

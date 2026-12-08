@@ -514,6 +514,35 @@ control again (off, then on) draws the dialog open again.
   for someone its client has signed in, and the frame gives it no client.
 - **Without JavaScript** the workbench is not drawn: the page says the preview needs JavaScript, and
   the catalogue's links lead to each component's reference page, which shows it with an example.
+- **Snippets** (`src/sandbox/snippets/`, the panel in `src/components/site-sandbox-snippets/`). Under
+  the workbench, the component and settings that are open are written as HTML, React, Vue and
+  Angular, in the tabs of `idg-tabs`, with a Copy button. Each writer takes the state and the
+  catalogue's entry and returns the code and short notes on the framework's versions (React 19 sets
+  a prop of a custom element as a property where the element has one, earlier versions only set
+  attributes; Vue needs `isCustomElement`; Angular needs `CUSTOM_ELEMENTS_SCHEMA`). A note under the
+  tabs says that React, Vue and Angular use the custom element directly until the wrapper packages
+  exist. Every value is written by one of the functions of `escape.ts` for the syntax it lands in
+  (an HTML attribute, HTML text, a script's string literal, JSX, a Vue or Angular template, where
+  `{{ }}`, `{` and `@` are read before the text is), and a value the syntax takes as it is stays as
+  it is. The slot is text only; each writer has one `writeSlot` function where richer content would
+  go. The snippet is drawn as text in `pre`, never as markup, and copied with
+  `navigator.clipboard.writeText`; where that is missing or refused the snippet is selected and the
+  status says to copy by hand. The tab is the visitor's own preference, kept in `localStorage` and
+  not in the address (a link to a state does not choose a framework for whoever opens it); it is
+  read after the first render, since the page is prerendered with the HTML tab open and tabs that
+  hydrate to another one keep the prerendered tab's `aria-selected`. Its limits: a NUL character
+  cannot be written in HTML (a reference to it is read as U+FFFD), so the HTML snippet cannot carry
+  one; the framework facts are those of the versions named in the notes, and the snippets are
+  not compiled by those frameworks here.
+- **Accessibility notes.** Each component's source says, in four tags of its doc comment, its role
+  and semantics (`@a11yRole`), its keyboard use (`@a11yKeyboard`), how it is named (`@a11yName`) and
+  what its author supplies (`@a11yAuthor`). Stencil carries a custom tag of a component's comment
+  into `docs.json` as `docsTags`, with no step of ours; `readComponentDocs` reads them, the reference
+  page writes them under "Accessibility" after the example, and the catalogue carries them to the
+  sandbox, which shows them beside the controls (the frame's copy of the catalogue leaves them out).
+  `packages/components/checks/accessibility-notes.test.ts` fails a component without all four. The
+  text was written from reading each component's code, and a change to a component's behaviour is
+  a change to its notes.
 
 The frame's page is prerendered like the 404 page, outside the route table: it is not in the
 sitemap, asks not to be indexed, and opened on its own says what it is for. Its document has no head
@@ -1143,6 +1172,17 @@ each pair (each UX mode meeting each design and each layout at that size across 
 the text enlarged only what the sandbox draws is held, nothing of it past the window, and its words
 may break where a phone's line cannot hold them: the site's footer is wider than a phone in some
 looks at that size, on every page alike (a component's page scrolls sideways by the same amount).
+
+The snippets' suite (`browser/sandbox-snippets.browser.ts`, tagged `@sandbox-snippets`, in the
+sandbox's part) holds the whole snippet of a button in each framework against the writers and in
+HTML and React by the letter; the tabs by mouse and by the arrow keys, Home and End; the snippet
+following a property's, a flag's and the slot's edit with the page where it was (in a window tall
+enough that nothing scrolls it); Copy, with the clipboard's permission granted, giving the snippet
+shown, and the fallback where `navigator.clipboard` is missing or refuses; the tab kept across a
+reload, out of the address, and a page whose storage throws; markup, quotes and braces in the slot
+shown as text in all four tabs with no console error or policy violation; the panel at 320px with
+the text at 100% and 200%; the four notes of every component of the catalogue; and axe in every
+layout, light and dark, after a tab switch and a copy.
 
 The browser suite also visits every component's page (`browser/reference.browser.ts`): its
 example and snippet are there, it does not scroll sideways at 320 and 1440px and passes axe;
