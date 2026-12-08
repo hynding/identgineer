@@ -234,6 +234,58 @@ test.describe("the sandbox's slot editor", () => {
   );
 
   test(
+    "binds each edit to the block it was made in, even from a control the editor has not drawn again yet",
+    TAG,
+    async ({ page }) => {
+      const content = () => {
+        const fragment = new URLSearchParams(new URL(page.url()).hash.slice(1));
+        return [fragment.get("content"), fragment.get("content.footer")];
+      };
+      // Each step below runs in one task, before the page draws its editor again, so each event
+      // reaches the handler of the control as it was last drawn, as a fast visitor's or a loaded
+      // machine's can.
+      await openSandbox(
+        page,
+        `/sandbox/#v=1&component=idg-card&content=${encodeURIComponent('["A","B"]')}`,
+      );
+      // A block moved down, then its text typed in the field it had: the text is that block's.
+      await page.evaluate(() => {
+        const blocks = document.querySelectorAll('.sandbox-slot[data-slot=""] .sandbox-block');
+        const first = blocks.item(0);
+        first.querySelector<HTMLElement>('[data-action="down"]')?.click();
+        first
+          .querySelector('[data-action="text"]')
+          ?.dispatchEvent(new CustomEvent("idgInput", { detail: { value: "A2" } }));
+      });
+      await expect.poll(content).toEqual(['["B","A2"]', null]);
+      // Two keys typed into an empty slot's field: one block, with both.
+      await page.evaluate(() => {
+        const field = document.querySelector(
+          '.sandbox-slot[data-slot="footer"] .sandbox-block [data-action="text"]',
+        );
+        for (const value of ["C", "Co"]) {
+          field?.dispatchEvent(new CustomEvent("idgInput", { detail: { value } }));
+        }
+      });
+      await expect.poll(content).toEqual(['["B","A2"]', '["Co"]']);
+      // A kind chosen and added, then text typed into the field of the block that was removed:
+      // the block added is of the kind chosen, and the text goes nowhere.
+      await page.evaluate(() => {
+        const footer = document.querySelector('.sandbox-slot[data-slot="footer"]');
+        const field = footer?.querySelector('.sandbox-block [data-action="text"]');
+        footer?.querySelector<HTMLElement>('.sandbox-block [data-action="remove"]')?.click();
+        footer
+          ?.querySelector(".sandbox-add idg-select")
+          ?.dispatchEvent(new CustomEvent("idgChange", { detail: { value: "idg-link" } }));
+        footer?.querySelector<HTMLElement>(".sandbox-add idg-button")?.click();
+        field?.dispatchEvent(new CustomEvent("idgInput", { detail: { value: "Compare" } }));
+      });
+      await expect.poll(content).toEqual(['["B","A2"]', '[["idg-link"]]']);
+      await expect(page.getByRole("textbox", { name: "Footer slot", exact: true })).toHaveValue("");
+    },
+  );
+
+  test(
     "keeps what the visitor did in the preview through slot edits: a closed accordion item and an unticked checkbox",
     TAG,
     async ({ page }) => {
