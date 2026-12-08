@@ -1493,7 +1493,16 @@ figcaption {
 
   @container reading (min-inline-size: 46rem) {
     .reading-body {
-      grid-template-columns: minmax(var(--idg-size-xs), 1fr) minmax(0, 3fr);
+      /* The guide is a quarter of the row, and never narrower than nine of the contents' own text
+         size: its longest heading, "Accessibility", is 13 letters, which a wide monospaced face at
+         the focus mode's type size would otherwise break (a link breaks anywhere, so the guide's
+         own content cannot size it). */
+      grid-template-columns:
+        minmax(
+          max(var(--idg-size-xs), calc(var(--idg-font-size-step-0) * var(--idg-ux-type-scale) * 9)),
+          1fr
+        )
+        minmax(0, 3fr);
       grid-template-areas:
         "guide article"
         ". pager";
