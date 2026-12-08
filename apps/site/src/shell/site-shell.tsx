@@ -145,8 +145,8 @@ export const SiteShell: FunctionalComponent<SiteShellProps> = (
           </p>
         ) : null}
         <p class="script-note">
-          The appearance panel needs JavaScript. So do the account's pages; every other page reads
-          and works without it.
+          The appearance panel needs JavaScript. So do the account's pages and the sandbox's live
+          preview; every other page reads and works without it.
         </p>
         <p class="colophon">{colophonText(backend)}</p>
       </div>

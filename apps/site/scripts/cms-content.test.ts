@@ -408,11 +408,12 @@ describe("the site's content", () => {
             page([
               item({ label: "Sign-in", href: "/identity/" }),
               item({ label: "Guides", href: "/docs/", placement: "footer" }),
+              item({ label: "Playground", href: "/sandbox/" }),
             ]),
           ),
       });
       expect(labels).toEqual({
-        header: { "/identity/": "Sign-in" },
+        header: { "/identity/": "Sign-in", "/sandbox/": "Playground" },
         footer: { "/docs/": "Guides" },
       });
     });
@@ -424,7 +425,7 @@ describe("the site's content", () => {
             page([
               item({ label: "Elsewhere", href: "https://evil.example/" }),
               item({ label: "Script", href: "javascript:alert(1)" }),
-              item({ label: "Playground", href: "/sandbox/" }),
+              item({ label: "Preview", href: "/sandbox/frame/" }),
               item({ label: "Bad\u202eone", href: "/tracking/" }),
             ]),
           ),

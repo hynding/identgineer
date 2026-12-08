@@ -1,0 +1,257 @@
+/* The sandbox's page: a stylesheet of its own, linked by that page alone, so no other page loads
+   it. Every size is a token, as in site.css, and the blocks adapt to the room they have.
+
+   The workbench (the picker, the preview, the controls, the content and the events) comes first,
+   then the catalogue. Without a script the workbench is not drawn and a note says the preview needs
+   one; the catalogue's links lead to each component's reference page. */
+
+/* A word is broken only when it cannot fit on a line of its own: unlike anywhere, break-word
+   leaves a block its whole width, so the blocks around it make room for it first. With the text
+   enlarged on a phone a heading's word or a package's name can be wider than its column. */
+.sandbox {
+  container: sandbox / inline-size;
+  overflow-wrap: break-word;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--idg-layout-section-gap);
+  padding-block-end: var(--idg-layout-section-gap);
+}
+
+.sandbox code {
+  font-family: var(--idg-font-family-mono);
+  font-size: 0.9em;
+}
+
+.sandbox-script-note {
+  display: none;
+}
+
+@media (scripting: none) {
+  .sandbox-script-note {
+    display: block;
+  }
+}
+
+.sandbox-workbench {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(var(--idg-space-l) * var(--idg-density-gap-scale));
+}
+
+/* Each column below is one track no wider than the room: an implicit track is as wide as the
+   longest word in it, which with the text enlarged is wider than a phone. */
+.sandbox-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(var(--idg-space-s) * var(--idg-density-gap-scale));
+  justify-items: start;
+}
+
+.sandbox-head > * {
+  max-inline-size: 100%;
+}
+
+/* A component tried from the catalogue brings the workbench's heading into view, clear of a pinned
+   bar (site.css: the page's scroll padding, or the token until the layout has measured the bar). */
+.sandbox-head h2 {
+  scroll-margin-block-start: calc(var(--_early-inset) + var(--idg-space-m));
+}
+
+.sandbox-head h2:focus-visible {
+  outline: calc(var(--idg-focus-ring-width) * var(--idg-focus-emphasis)) var(--idg-focus-ring-style)
+    var(--idg-color-focus-ring);
+  outline-offset: var(--idg-focus-ring-offset);
+}
+
+.sandbox-picker {
+  inline-size: min(100%, var(--idg-size-m));
+}
+
+/* The preview and the note shown until it is drawn share one cell, so the place is the frame's
+   from the first paint and nothing moves when the frame is shown. The frame is hidden until it has
+   drawn what the page sent, in the page's theme, so it never shows a flash of another one. While
+   the frame is measured at its most height, the page gives the stage the height it showed, and the
+   stage cuts the frame to it (src/sandbox/frame-height.ts). */
+.sandbox-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  border: var(--idg-border-width) var(--idg-border-style) var(--idg-color-border);
+  border-radius: var(--idg-shape-radius-md);
+  background: var(--idg-color-bg);
+  overflow: hidden;
+}
+
+.sandbox-stage > * {
+  grid-area: 1 / 1;
+}
+
+.sandbox-frame {
+  display: block;
+  box-sizing: border-box;
+  inline-size: 100%;
+  border: 0;
+  visibility: hidden;
+}
+
+.sandbox-stage.is-shown .sandbox-frame {
+  visibility: visible;
+}
+
+.sandbox-stage-note {
+  align-self: center;
+  justify-self: center;
+  padding: var(--idg-space-m);
+  color: var(--idg-color-text-muted);
+}
+
+.sandbox-stage.is-shown .sandbox-stage-note {
+  visibility: hidden;
+}
+
+/* The controls, the content and the events: side by side where each has room for a column of
+   fields, one under another where not. */
+.sandbox-panels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--idg-size-m)), 1fr));
+  align-items: start;
+  gap: calc(var(--idg-space-l) * var(--idg-density-gap-scale));
+}
+
+.sandbox-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(var(--idg-space-m) * var(--idg-density-gap-scale));
+  justify-items: start;
+  min-inline-size: 0;
+}
+
+.sandbox-panel > *,
+.sandbox-controls > * {
+  max-inline-size: 100%;
+}
+
+.sandbox-controls,
+.sandbox-control {
+  justify-self: stretch;
+}
+
+.sandbox-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(var(--idg-space-m) * var(--idg-density-gap-scale));
+}
+
+.sandbox-note {
+  color: var(--idg-color-text-muted);
+}
+
+.sandbox-uncontrolled {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--idg-space-xs);
+  justify-self: stretch;
+}
+
+.sandbox-uncontrolled h4 {
+  margin: 0;
+  font-size: calc(var(--idg-font-size-step-0) * var(--idg-ux-type-scale));
+}
+
+.sandbox-uncontrolled dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--idg-space-2xs);
+  margin: 0;
+}
+
+.sandbox-uncontrolled dd {
+  margin: 0 0 var(--idg-space-xs);
+  color: var(--idg-color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+/* The event log keeps the last events, the newest last, and scrolls along itself past a few. */
+.sandbox-log {
+  box-sizing: border-box;
+  justify-self: stretch;
+  max-block-size: calc(var(--idg-size-xs) * 1.2);
+  margin: 0;
+  padding: var(--idg-space-xs) var(--idg-space-s);
+  overflow: auto;
+  border: var(--idg-border-width) var(--idg-border-style) var(--idg-color-border);
+  border-radius: var(--idg-shape-radius-sm);
+  background: var(--idg-color-bg-subtle);
+}
+
+.sandbox-log:focus-visible {
+  outline: calc(var(--idg-focus-ring-width) * var(--idg-focus-emphasis)) var(--idg-focus-ring-style)
+    var(--idg-color-focus-ring);
+  outline-offset: var(--idg-focus-ring-offset);
+}
+
+.sandbox-log ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sandbox-log li,
+.sandbox-log-empty {
+  margin: 0;
+  padding-block: var(--idg-space-2xs);
+  overflow-wrap: anywhere;
+}
+
+.sandbox-log-detail,
+.sandbox-log-empty {
+  color: var(--idg-color-text-muted);
+}
+
+/* The catalogue */
+
+.sandbox-catalogue {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(var(--idg-space-m) * var(--idg-density-gap-scale));
+}
+
+.sandbox-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(var(--idg-space-s) * var(--idg-density-gap-scale));
+}
+
+.sandbox-catalogue-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--idg-size-m)), 1fr));
+  gap: calc(var(--idg-space-s) * var(--idg-density-gap-scale));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A component's name with its Try button beside it, or under it where the two do not fit on a
+   line, and its summary under both. */
+.sandbox-catalogue-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  align-content: start;
+  justify-content: space-between;
+  gap: var(--idg-space-2xs) var(--idg-space-s);
+  padding: var(--idg-space-s);
+  border: var(--idg-border-width) var(--idg-border-style) var(--idg-color-border);
+  border-radius: var(--idg-shape-radius-md);
+  background: var(--idg-color-bg-subtle);
+}
+
+/* Each may be narrower than its longest word, which then breaks (see .sandbox above). */
+.sandbox-catalogue-list li > * {
+  min-inline-size: 0;
+}
+
+.sandbox-catalogue-summary {
+  flex-basis: 100%;
+  order: 1;
+  color: var(--idg-color-text-muted);
+}

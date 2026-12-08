@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { h } from "@stencil/vitest";
-import { renderControl as render, renderWithInternals } from "../../testing/form-internals";
+import {
+  barFromValidation,
+  renderControl as render,
+  renderWithInternals,
+} from "../../testing/form-internals";
 import "./switch";
 
 function native(root: HTMLElement): HTMLInputElement {
@@ -59,6 +63,18 @@ describe("idg-switch events and form", () => {
     await waitForChanges();
     expect(spy.lastEvent?.detail).toEqual({ checked: true, value: "yes" });
     expect(internals.setFormValue).toHaveBeenLastCalledWith("yes");
+  });
+
+  it("reports no validity while the browser does not validate it, as a disabled switch", async () => {
+    const { internals, root, waitForChanges } = await renderWithInternals(
+      <idg-switch required disabled>
+        N
+      </idg-switch>,
+    );
+    barFromValidation(native(root), { valueMissing: true });
+    toggle(root, false);
+    await waitForChanges();
+    expect(internals.setValidity).toHaveBeenLastCalledWith({});
   });
 
   it("resets, follows form disabling and restores saved state", async () => {

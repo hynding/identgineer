@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { h } from "@stencil/vitest";
 import {
+  barFromValidation,
   renderControl as render,
   renderWithInternals,
   stubValidity,
@@ -102,6 +103,18 @@ describe("idg-checkbox events and form", () => {
       </idg-checkbox>,
     );
     expect(internals.setFormValue).toHaveBeenLastCalledWith("on");
+  });
+
+  it("reports no validity while the browser does not validate it, as a disabled checkbox", async () => {
+    const { internals, root, waitForChanges } = await renderWithInternals(
+      <idg-checkbox required disabled>
+        A
+      </idg-checkbox>,
+    );
+    barFromValidation(native(root), { valueMissing: true });
+    toggle(root, false);
+    await waitForChanges();
+    expect(internals.setValidity).toHaveBeenLastCalledWith({});
   });
 
   it("mirrors the native validity, anchored on the input", async () => {

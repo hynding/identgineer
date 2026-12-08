@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en" data-theme="aurora" data-design="flat" data-ux="comfortable">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>idg-button's look on a native button fixture</title>
+    <link rel="stylesheet" href="/tokens/index.css" />
+    <link rel="stylesheet" href="/button-look.css" />
+    <script type="module" src="/build/identgineer.esm.js"></script>
+  </head>
+  <body>
+    <main>
+      <h1>idg-button's look on a native button</h1>
+      <!-- Each pair in a box of its own, alike, so what each is laid out in is the same. -->
+      <div class="pair">
+        <p><idg-button id="component" size="sm" variant="ghost">Try</idg-button></p>
+        <p>
+          <button
+            id="native"
+            type="button"
+            class="idg-button-look idg-button-look-sm idg-button-look-ghost"
+          >
+            <span class="idg-button-look-label">Try</span>
+          </button>
+        </p>
+      </div>
+      <div class="pair">
+        <p>
+          <idg-button id="component-disabled" size="sm" variant="ghost" disabled>Try</idg-button>
+        </p>
+        <p>
+          <button
+            id="native-disabled"
+            type="button"
+            class="idg-button-look idg-button-look-sm idg-button-look-ghost"
+            disabled
+          >
+            <span class="idg-button-look-label">Try</span>
+          </button>
+        </p>
+      </div>
+      <div class="pair">
+        <p>
+          <idg-button id="component-link" size="sm" variant="ghost" href="/fixtures/button.html">
+            Try
+          </idg-button>
+        </p>
+        <p>
+          <a
+            id="native-link"
+            class="idg-button-look idg-button-look-sm idg-button-look-ghost"
+            href="/fixtures/button.html"
+          >
+            <span class="idg-button-look-label">Try</span>
+          </a>
+        </p>
+      </div>
+    </main>
+  </body>
+</html>

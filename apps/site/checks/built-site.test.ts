@@ -9,7 +9,14 @@ import { BACKEND_META, TRACKING_KEY_META, siteBackendFrom } from "../src/account
 import { styleAttributesWrittenIn } from "./markup-style-attributes";
 import { tableCardsCss } from "../src/content/table-cards";
 import { generatedRoutes } from "../src/reference/generated-routes";
-import { isAccountPath, livePaths, pageFile, prerenderedPages } from "../src/routes";
+import { SAMPLE_PICTURES } from "../src/sandbox/catalogue";
+import {
+  SANDBOX_FRAME_PAGE,
+  isAccountPath,
+  livePaths,
+  pageFile,
+  prerenderedPages,
+} from "../src/routes";
 
 const WWW = fileURLToPath(new URL("../www", import.meta.url));
 
@@ -92,6 +99,9 @@ describe("the site's build output", () => {
 // build that is there; the rest is read before the tests run.
 describe.skipIf(!built)("the built site", () => {
   const htmlFiles = built ? filesIn(WWW).filter((file) => file.endsWith(".html")) : [];
+  // The pages with the site's shell and head: every page but the sandbox's preview frame, whose
+  // document is its own and is checked on its own below.
+  const shellFiles = htmlFiles.filter((file) => file !== SANDBOX_FRAME_PAGE.file);
   let styleSources = new Set<string>();
   let pages = new Map<string, BuiltPage>();
   let siteOrigin = "";
@@ -157,7 +167,7 @@ describe.skipIf(!built)("the built site", () => {
     }
   });
 
-  it.each(htmlFiles)(
+  it.each(shellFiles)(
     "%s runs the bootstrap script first in the head, blocking and checked by its integrity",
     (file) => {
       const elements = pages.get(file)?.elements ?? [];
@@ -196,11 +206,74 @@ describe.skipIf(!built)("the built site", () => {
     expect(styleAttributesWrittenIn(html)).toEqual([]);
   });
 
-  it.each(htmlFiles)("%s holds only inline styles the policy names by hash", (file) => {
+  it.each(htmlFiles)("%s holds only inline styles its policy names by hash", (file) => {
+    const own = headersFile.files[file]?.["Content-Security-Policy"];
+    const sources =
+      own === undefined
+        ? styleSources
+        : new Set(
+            own
+              .split("; ")
+              .find((directive) => directive.startsWith("style-src "))
+              ?.split(" ")
+              .slice(1),
+          );
     const styles = pages.get(file)?.elements.filter((element) => element.localName === "style");
     for (const style of styles ?? []) {
-      expect(styleSources).toContain(styleSource(style.textContent));
+      expect(sources).toContain(styleSource(style.textContent));
     }
+  });
+
+  it("gives the sandbox's preview frame a document of its own: no head script, the site's files by CORS, kept out of search", () => {
+    const elements = pages.get(SANDBOX_FRAME_PAGE.file)?.elements ?? [];
+    const loading = elements
+      .filter((element) => ["script", "link"].includes(element.localName))
+      .filter((element) => element.getAttribute("rel") !== "icon")
+      .map((element) => [
+        element.localName,
+        element.getAttribute("src") ?? element.getAttribute("href"),
+        element.getAttribute("type") ?? element.getAttribute("crossorigin"),
+      ]);
+    expect(loading).toEqual([
+      ["link", "/assets/tokens.css", "anonymous"],
+      ["link", "/assets/sandbox-frame.css", "anonymous"],
+      ["script", "/build/site.esm.js", "module"],
+    ]);
+    const robots = elements.find(
+      (element) => element.localName === "meta" && element.getAttribute("name") === "robots",
+    );
+    expect(robots?.getAttribute("content")).toBe("noindex");
+    expect(elements.some((element) => element.localName === "site-sandbox-frame")).toBe(true);
+    expect(elements.some((element) => element.localName === "idg-layout")).toBe(false);
+  });
+
+  it("serves the sandbox's page and preview frame with their own policies, and lets the frame's opaque origin read every file it loads, and only those", () => {
+    const { files } = headersFile;
+    const sitePolicy = policy;
+    expect(files["sandbox/index.html"]).toEqual({
+      "Content-Security-Policy": sitePolicy.replace("; base-uri", "; frame-src 'self'; base-uri"),
+    });
+    const frame = files[SANDBOX_FRAME_PAGE.file];
+    expect(frame?.["X-Frame-Options"]).toBe("SAMEORIGIN");
+    expect(frame?.["X-Robots-Tag"]).toBe("noindex");
+    expect(frame?.["Content-Security-Policy"]).toMatch(
+      /^default-src 'none'; script-src 'self'; style-src 'self'[^;]*; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; require-trusted-types-for 'script'; trusted-types 'none'$/,
+    );
+    const readable = Object.entries(files)
+      .filter(([, headers]) => headers["Access-Control-Allow-Origin"] !== undefined)
+      .map(([file, headers]) => {
+        expect(headers, file).toEqual({ "Access-Control-Allow-Origin": "*" });
+        return file;
+      });
+    expect(readable.sort()).toEqual(
+      [
+        ...filesIn(WWW).filter((file) => file.startsWith("build/")),
+        "assets/tokens.css",
+        "assets/sandbox-frame.css",
+      ].sort(),
+    );
+    expect(sitePolicy).toContain("frame-ancestors 'none'");
+    expect(sitePolicy).not.toContain("frame-src");
   });
 
   it.each(htmlFiles)("%s links and loads only what the site has", (file) => {
@@ -255,6 +328,11 @@ describe.skipIf(!built)("the built site", () => {
         }
       }
     }
+    // The sandbox's catalogue, written into its page, offers the sample pictures its frame loads.
+    const sandbox = readFileSync(join(WWW, "sandbox/index.html"), "utf8");
+    for (const picture of SAMPLE_PICTURES) {
+      if (sandbox.includes(JSON.stringify(picture).slice(1, -1))) needed.add(picture.slice(1));
+    }
     const chunks = filesIn(WWW).filter((file) => file.startsWith("build/"));
     // A lazy component is loaded by its bundle id, with ".entry.js" added at run time; any other
     // chunk is named whole.
@@ -283,7 +361,12 @@ describe.skipIf(!built)("the built site", () => {
     const accountPages = prerenderedPages(GENERATED).filter((page) => page.view !== undefined);
     const accountFiles = accountPages.map((page) => page.file);
     expect(accountFiles).toHaveLength(6);
-    expect(headersFile.files).toEqual(
+    const accountHeaders = Object.fromEntries(
+      Object.entries(headersFile.files).filter(
+        ([, headers]) => headers["Cache-Control"] !== undefined,
+      ),
+    );
+    expect(accountHeaders).toEqual(
       Object.fromEntries(
         accountPages.map((page) => [
           page.file,
@@ -365,9 +448,10 @@ describe.skipIf(!built)("the built site", () => {
 
   // The rules that draw a table as cards are the same for every page, so they are a stylesheet in
   // the head, not a style in the body of the pages that have a table.
-  it("holds the table cards' rules in a stylesheet that every page links, and in no style of a body", () => {
+  it("holds the table cards' rules in a stylesheet that every page with the shell links, and in no style of a body", () => {
     expect(readFileSync(join(WWW, "assets", "table-cards.css"), "utf8")).toBe(tableCardsCss());
     for (const [file, page] of pages) {
+      if (file === SANDBOX_FRAME_PAGE.file) continue;
       const links = page.elements
         .filter(
           (element) => element.localName === "link" && element.getAttribute("rel") === "stylesheet",

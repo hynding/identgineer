@@ -13,17 +13,25 @@ const CPU_THROTTLE = Number(process.env.IDG_CPU_THROTTLE ?? "1");
 /** How far down the page the second screen is taken: past a hero as tall as the window. */
 const SCROLLED = 700;
 
+/**
+ * What only a script draws, after hydration by design: the sandbox's preview, which its frame draws
+ * once the page has told it what to. It is masked in both screens, so its place is still compared:
+ * a mask that moved would change the screen as the element would.
+ */
+const DRAWN_BY_SCRIPT = ".sandbox-stage";
+
 /** The first screen, and the screen after scrolling down by SCROLLED. */
 async function screens(page: Page): Promise<[Buffer, Buffer]> {
+  const mask = [page.locator(DRAWN_BY_SCRIPT)];
   await page.evaluate(() => document.fonts.ready);
   await page.evaluate(() => {
     window.scrollTo(0, 0);
   });
-  const first = await page.screenshot({ animations: "disabled" });
+  const first = await page.screenshot({ animations: "disabled", mask });
   await page.evaluate((y) => {
     window.scrollTo(0, y);
   }, SCROLLED);
-  const scrolled = await page.screenshot({ animations: "disabled" });
+  const scrolled = await page.screenshot({ animations: "disabled", mask });
   return [first, scrolled];
 }
 

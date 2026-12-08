@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { renderDocument, type DocumentAssets } from "./document";
+import { renderDocument, renderFrameDocument, type DocumentAssets } from "./document";
 import type { PageMetadata } from "./metadata";
 
 const ASSETS: DocumentAssets = {
@@ -164,5 +164,40 @@ describe("the page's component", () => {
       '<body><site-content-page page="{&quot;title&quot;:&quot;\\&quot;&gt;&lt;script&gt;alert(&#39;x&#39;)&lt;/script&gt;&amp;&quot;}"></site-content-page></body>',
     );
     expect(rendered).not.toContain("<script>alert");
+  });
+});
+
+describe("the document of the sandbox's preview frame", () => {
+  it("loads only the stylesheets and the client build, each by CORS, with no head script, and asks not to be indexed", () => {
+    expect(
+      renderFrameDocument({
+        title: "Sandbox preview",
+        description: 'Draws "previews" & more.',
+        attributes: { catalogue: '{"a":"<b>"}' },
+        assets: {
+          stylesheets: ["/assets/tokens.css", "/assets/sandbox-frame.css"],
+          moduleScript: "/build/site.esm.js",
+          icon: "/assets/favicon.svg",
+        },
+      }),
+    ).toBe(
+      [
+        "<!doctype html>",
+        '<html lang="en">',
+        "<head>" +
+          '<meta charset="utf-8">' +
+          '<meta name="viewport" content="width=device-width, initial-scale=1">' +
+          "<title>Sandbox preview</title>" +
+          '<meta name="description" content="Draws &quot;previews&quot; &amp; more.">' +
+          '<meta name="robots" content="noindex">' +
+          '<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">' +
+          '<link rel="stylesheet" href="/assets/tokens.css" crossorigin="anonymous">' +
+          '<link rel="stylesheet" href="/assets/sandbox-frame.css" crossorigin="anonymous">' +
+          '<script type="module" src="/build/site.esm.js"></script>' +
+          "</head>",
+        '<body><site-sandbox-frame catalogue="{&quot;a&quot;:&quot;&lt;b&gt;&quot;}"></site-sandbox-frame></body>',
+        "</html>",
+      ].join("\n"),
+    );
   });
 });

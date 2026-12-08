@@ -94,3 +94,16 @@ export function stubValidity(
   });
   Object.defineProperty(native, "validationMessage", { value: message, configurable: true });
 }
+
+/**
+ * A browser bars a disabled or read-only control from validation, yet its validity can still say
+ * missing or mismatched with no message, a pair setValidity throws on. This gives a native element
+ * that state, which the mock DOM cannot reach on its own.
+ */
+export function barFromValidation(
+  native: HTMLElement,
+  flags: Partial<Record<keyof ValidityStateFlags, boolean>>,
+): void {
+  stubValidity(native, flags);
+  Object.defineProperty(native, "willValidate", { value: false, configurable: true });
+}

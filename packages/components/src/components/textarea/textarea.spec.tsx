@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { h } from "@stencil/vitest";
 import {
+  barFromValidation,
   renderControl as render,
   renderWithInternals,
   stubValidity,
@@ -134,6 +135,16 @@ describe("idg-textarea events and form", () => {
     native(root).dispatchEvent(new Event("change", { bubbles: true }));
     expect(input.lastEvent?.detail).toEqual({ value: "Hi" });
     expect(change.lastEvent?.detail).toEqual({ value: "Hi" });
+  });
+
+  it("reports no validity while the browser does not validate it, as a read-only textarea", async () => {
+    const { internals, root, waitForChanges } = await renderWithInternals(
+      <idg-textarea readonly required />,
+    );
+    barFromValidation(native(root), { valueMissing: true });
+    type(root, "");
+    await waitForChanges();
+    expect(internals.setValidity).toHaveBeenLastCalledWith({});
   });
 
   it("reports its value and validity, resets, and follows form disabling", async () => {

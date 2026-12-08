@@ -1,4 +1,4 @@
-import { accountRoutes } from "../src/routes.ts";
+import { SANDBOX_FRAME_PAGE, accountRoutes } from "../src/routes.ts";
 import type { Budget } from "./evaluate.ts";
 import { NOT_FOUND_REQUEST, NO_BACKEND } from "./targets.ts";
 
@@ -35,10 +35,25 @@ export interface PageBudget {
   readonly limits: Partial<Omit<Budget, "scores">>;
 }
 
+/**
+ * The sandbox's page holds its preview frame, a document of its own in an opaque origin, whose
+ * requests the page's load counts: the client build's entry and the sandbox's code again (49 KB,
+ * which the page's script is within the default with), and the tokens again with the frame's own
+ * stylesheet (16 KB). The frame asks for them anonymously, from its opaque origin, and the browser
+ * keeps what such a document loads apart from what the page loaded, so they are transferred again,
+ * from any host, cached or not.
+ */
+const SANDBOX_FRAME_LOAD =
+  "The page loads its preview frame, whose stylesheets are counted with the page's: ";
+
 const BRAND_CHUNKS =
   "The page's examples run the brand components, whose code is loaded for them: ";
 
 export const PAGE_BUDGETS: Readonly<Record<string, PageBudget>> = {
+  "/sandbox/": {
+    reason: `${SANDBOX_FRAME_LOAD}60 KB of style in all, the frame's 16 KB of it.`,
+    limits: { cssBytes: 62_000 },
+  },
   "/components/idg-brand-editor/": {
     reason: `${BRAND_CHUNKS}the editor is the largest, at 343 KB.`,
     limits: { javascriptBytes: 353_000 },
@@ -71,10 +86,14 @@ export interface Exclusion {
 /** The 404 page, in both builds. */
 const NOT_FOUND_PAGES = [NOT_FOUND_REQUEST, `${NO_BACKEND}${NOT_FOUND_REQUEST}`];
 
-/** The pages that ask not to be indexed: the account's, which are one visitor's, and the 404 page. */
+/**
+ * The pages that ask not to be indexed: the account's, which are one visitor's, the sandbox's
+ * preview frame, which is drawn inside the sandbox's page, and the 404 page.
+ */
 const NOINDEX_PAGES = [
   ...accountRoutes().map((route) => route.path as string),
   `${NO_BACKEND}/account/sign-in/`,
+  SANDBOX_FRAME_PAGE.path,
   ...NOT_FOUND_PAGES,
 ];
 
@@ -83,7 +102,7 @@ export const EXCLUSIONS: readonly Exclusion[] = [
     audit: "is-crawlable",
     pages: NOINDEX_PAGES,
     reason:
-      "These pages ask not to be indexed (noindex in the page, and X-Robots-Tag for the account's): they are one visitor's, or an error. The audit fails every page that asks that.",
+      "These pages ask not to be indexed (noindex in the page, and X-Robots-Tag for the account's): they are one visitor's, the frame the sandbox draws its previews in, or an error. The audit fails every page that asks that.",
   },
   {
     audit: "http-status-code",
