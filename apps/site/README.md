@@ -807,15 +807,22 @@ page that needs more is named in `PAGE_BUDGETS` with its reason, and may not be 
 | Largest contentful paint | 2.5 s  | 1356 ms at the slowest median; a single run up to 3.5 s                                                     |
 | Total blocking time      | 300 ms | 207 ms at the slowest median (the home page in the bento layout); 251 ms in a run                           |
 | Cumulative layout shift  | 0.02   | 0 in every median; 0.043 in the worst of 1470 runs                                                          |
-| JavaScript               | 295 KB | 284 KB (the home page; the sandbox 295 KB; the brand components' pages: 307 to 343 KB, each its own budget) |
+| JavaScript               | 295 KB | 284 KB (the home page; the sandbox 284 KB; the brand components' pages: 307 to 343 KB, each its own budget) |
 | CSS                      | 40 KB  | 38.5 KB (the sandbox: 61 KB with its frame's, its own budget)                                               |
 | Fonts, images            | 0      | 0                                                                                                           |
 | Requests                 | 55     | 51 (the home page in every layout and two of the brand components' pages)                                   |
 
 The sandbox's snippets and accessibility notes took its JavaScript from 281 KB to 294,706 bytes (the
 writers, the panel, and `idg-tabs` with its two elements) and its CSS from 60 KB to 60,527 bytes,
-measured with Lighthouse over five runs: within the default 295,000 by 294 bytes and within its own
-62,000 for CSS, so no budget was changed. A page with more code of its own on the sandbox's page
+measured with Lighthouse over five runs. The panel is now mounted only when it nears the window
+(`site-sandbox-snippets-gate`: the heading, the note and a placeholder of the panel's height, and a
+"Show snippets" button for a visitor who asks), or at once where the browser has no
+`IntersectionObserver`, so a visit that does not scroll down to it does not fetch its scripts: the
+sandbox's JavaScript is 283,911 bytes (10,795 fewer) and its CSS 60,885 (358 more, for the
+placeholder), within the default 295,000 and its own 62,000, so no budget was changed. The notes
+stay in the catalogue the page carries, since a page of this site may fetch nothing but its own
+scripts (the policy has `default-src 'none'` and no `connect-src`), and a find in the page does not
+find a snippet before the panel is mounted. A page with more code of its own on the sandbox's page
 needs its own limit, argued from a measurement, in `PAGE_BUDGETS`. A component's reference page,
 with its accessibility notes (words of its page, no code), measured the same: 215,880 bytes of
 JavaScript and 38,559 of CSS.
