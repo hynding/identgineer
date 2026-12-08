@@ -340,6 +340,23 @@ function joins(before: string, escaped: boolean, after: string): boolean {
   return (escaped || !SEPARATOR.test(before)) && !SEPARATOR.test(after);
 }
 
+/**
+ * Where an escape that starts at a place ends: after its character, or after up to six hex digits
+ * and the one whitespace that may close them, which is the escape's and separates nothing.
+ */
+function escapeEnd(css: string, index: number): number {
+  let end = index + 1;
+  while (end < index + 7 && /[0-9a-f]/i.test(css.charAt(end))) end++;
+  if (end === index + 1) return index + 2;
+  if (css.startsWith("\r\n", end)) return end + 2;
+  return /[\s]/.test(css.charAt(end)) ? end + 1 : end;
+}
+
+/** Whether a name before a comment would become a function's once the comment is taken out. */
+function makesFunction(before: string, escaped: boolean, after: string): boolean {
+  return after === "(" && (escaped || !SEPARATOR.test(before));
+}
+
 /** Whether an unquoted `url(` opens at a place: not the end of a longer name, nor `url("…")`. */
 function unquotedUrl(css: string, index: number): boolean {
   if (css.slice(index, index + 4).toLowerCase() !== "url(" || /[\w-]/.test(css.charAt(index - 1))) {
@@ -354,11 +371,13 @@ function unquotedUrl(css: string, index: number): boolean {
  * A stylesheet without its comments, by one pass over it: each comment runs from its opening to the
  * first closing after it, and a quoted string, where an opening is text, is kept whole, as is an
  * escaped character. A comment or a string that is never closed stops the build, with the file and
- * the line it opens on, and so do six things the generator does not read as CSS would: a string
+ * the line it opens on, and so do seven things the generator does not read as CSS would: a string
  * with a raw line break in it, which CSS ends at the break; a brace in a string, or an escaped one,
  * which the blocks are not looked for around; a comment between two characters of a value or a
  * selector, which CSS reads as two tokens and taking it out would join into one (`0/**\/4px`, an
- * escaped separator before it included, which is a character of a name); a comment between a slash
+ * escaped separator before it included, which is a character of a name, and the whitespace that
+ * ends a hex escape, which is the escape's); a comment between a name and a parenthesis, which
+ * taking it out would make a function's (`calc/**\/(`); a comment between a slash
  * and a star, which taking it out would make an opening; and an unquoted `url(`, in which an
  * opening is text.
  */
@@ -371,9 +390,10 @@ function stripped(css: string, file: string): Stripped {
   const lines: number[] = [];
   let line = 1;
   let index = 0;
-  const keep = (end: number): void => {
+  /** Keeps the text up to a place, the last character of it escaped or not. */
+  const keep = (end: number, escapedLast = false): void => {
+    escaped = escapedLast;
     for (; index < end && index < css.length; index++) {
-      escaped = last === "\\" && !escaped;
       last = css.charAt(index);
       text += last;
       lines.push(line);
@@ -387,7 +407,7 @@ function stripped(css: string, file: string): Stripped {
       if (/[{}]/.test(css.charAt(index + 1))) {
         throw located("an escaped brace, which this generator does not read");
       }
-      keep(index + 2);
+      keep(escapeEnd(css, index), true);
     } else if (char === '"' || char === "'") {
       let end = index + 1;
       for (;;) {
@@ -407,6 +427,11 @@ function stripped(css: string, file: string): Stripped {
       const after = css.charAt(close + 2);
       if (joins(last, escaped, after)) {
         throw located("a comment between two tokens, which taking it out would join");
+      }
+      if (makesFunction(last, escaped, after)) {
+        throw located(
+          "a comment between a name and a parenthesis, which taking it out would make a function",
+        );
       }
       if (last === "/" && after === "*") {
         throw located(

@@ -411,7 +411,7 @@ describe("a stylesheet's comments", () => {
         `button.css:${String(line)}: a comment between two tokens, which taking it out would join`,
       );
     }
-    expect(withoutComments("a/**/{b:c/**/;d/**/:e/**/(f)/**/}", "x.css")).toBe("a{b:c;d:e(f)}");
+    expect(withoutComments("a/**/{b:c/**/;d/**/:e /**/(f)/**/}", "x.css")).toBe("a{b:c;d:e (f)}");
     expect(withoutComments("a{b:f(c)/**/d,/**/e 0//**/4px}", "x.css")).toBe("a{b:f(c)d,e 0/4px}");
   });
 
@@ -424,6 +424,31 @@ describe("a stylesheet's comments", () => {
     expect(withoutComments("a\\:b/**/:c", "x.css")).toBe("a\\:b:c");
     // An escaped backslash escapes nothing after it.
     expect(withoutComments("a\\\\ /**/b", "x.css")).toBe("a\\\\ b");
+  });
+
+  it("stop the build at a comment right after the space that ends a hex escape, which is part of the escape", () => {
+    for (const css of [":host {\n  --\\31 /**/x: 0;\n}", ":host {\n  --\\00003a\t/**/x: 0;\n}"]) {
+      expect(() => withoutComments(`a {}\n${css}`, "button.css")).toThrow(
+        "button.css:3: a comment between two tokens, which taking it out would join",
+      );
+    }
+    // A second space is not the escape's, and separates.
+    expect(withoutComments("\\31  /**/x", "x.css")).toBe("\\31  x");
+    // Six hex digits end the escape, so the space after them is its own and the next one separates.
+    expect(withoutComments("\\0000311 /**/x", "x.css")).toBe("\\0000311 x");
+  });
+
+  it("stop the build at a comment between a name and a parenthesis, which taking it out would make a function", () => {
+    for (const css of [
+      ":host {\n  width: calc/**/(1px + 2px);\n}",
+      ':host {\n  background: url/**/("a.png");\n}',
+      ":host {\n  --a: b\\ /**/(c);\n}",
+    ]) {
+      expect(() => withoutComments(`a {}\n${css}`, "button.css")).toThrow(
+        "button.css:3: a comment between a name and a parenthesis, which taking it out would make a function",
+      );
+    }
+    expect(withoutComments("a: b /**/(c) f(d)/**/(e)", "x.css")).toBe("a: b (c) f(d)(e)");
   });
 
   it("stop the build at a comment between a slash and a star, which taking it out would open a comment", () => {
