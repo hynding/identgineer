@@ -79,6 +79,48 @@ describe("drawing the sandbox's preview", () => {
     expect(target.innerHTML).toBe('<idg-sample variant="primary" rows="2">One</idg-sample>');
   });
 
+  it("sets only the properties that changed from the state before, so what was done in the element stays", () => {
+    const target = root();
+    const first = drawPreview(
+      target,
+      ENTRY,
+      state({ open: false, variant: "ghost" }),
+      undefined,
+      () => undefined,
+    );
+    // The visitor opens it, and the component writes so to its attribute.
+    first.element.setAttribute("open", "");
+    const set: [string, string][] = [];
+    const setAttribute = first.element.setAttribute.bind(first.element);
+    first.element.setAttribute = (name: string, value: string) => {
+      set.push([name, value]);
+      setAttribute(name, value);
+    };
+    const second = drawPreview(
+      target,
+      ENTRY,
+      state({ open: false, variant: "primary" }),
+      first,
+      () => undefined,
+    );
+    expect(target.innerHTML).toBe('<idg-sample variant="primary" open=""></idg-sample>');
+    // Its own property set as it already reads, which the component hears, and the state before
+    // drawn again unchanged, which sets nothing.
+    const third = drawPreview(
+      target,
+      ENTRY,
+      state({ open: true, variant: "primary" }),
+      second,
+      () => undefined,
+    );
+    drawPreview(target, ENTRY, state({ open: true, variant: "primary" }), third, () => undefined);
+    expect(set).toEqual([
+      ["variant", "primary"],
+      ["open", ""],
+    ]);
+    expect(target.innerHTML).toBe('<idg-sample variant="primary" open=""></idg-sample>');
+  });
+
   it("draws a new element, without the attribute, when a property is unset", () => {
     const { target, previews } = drawAll([
       state({ variant: "ghost", open: true }),

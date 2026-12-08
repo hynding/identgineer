@@ -89,6 +89,81 @@ function control(page: Page, role: "combobox" | "textbox" | "checkbox", name: st
   return page.locator(".sandbox-controls").getByRole(role, { name, exact: true });
 }
 
+/**
+ * Records in the frame, in `window.pageMessages`, the type of each message the page sends it, before
+ * the frame's own script hears it.
+ */
+async function recordPageMessages(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    if (window.parent === window) return;
+    const types: unknown[] = [];
+    Object.assign(window, { pageMessages: types });
+    window.addEventListener(
+      "message",
+      (event) => {
+        types.push((event.data as { type?: unknown }).type);
+      },
+      true,
+    );
+  });
+}
+
+/** The types of the messages the page has sent the frame, in order. */
+function pageMessages(frame: Frame): Promise<unknown[]> {
+  return frame.evaluate(() => (window as unknown as { pageMessages: unknown[] }).pageMessages);
+}
+
+/** The height the visitor sees the frame at: the stage's, inside its border. */
+function shownHeightOf(page: Page): Promise<number> {
+  return page.evaluate(() => document.querySelector(".sandbox-stage")?.clientHeight ?? 0);
+}
+
+/**
+ * What a visitor can change in a preview's element by using it: whether it is open or checked, and
+ * whether the native dialog inside it is open.
+ */
+function visitorState(frame: Frame, tag: string) {
+  return frame.evaluate((name) => {
+    const element = document.querySelector<HTMLElement & { open?: boolean; checked?: boolean }>(
+      name,
+    );
+    return {
+      open: element?.open,
+      checked: element?.checked,
+      dialog: element?.shadowRoot?.querySelector("dialog")?.open,
+    };
+  }, tag);
+}
+
+/** Previews a visitor changes from inside the frame, and a property each has besides. */
+const VISITOR_CHANGES: readonly {
+  readonly tag: string;
+  readonly address: string;
+  readonly act: (frame: Frame) => Promise<void>;
+  readonly edit: { readonly name: string; readonly value: string };
+}[] = [
+  {
+    // The example starts open.
+    tag: "idg-accordion-item",
+    address: "component=idg-accordion-item",
+    act: (frame) => frame.locator("idg-accordion-item").getByRole("button").click(),
+    edit: { name: "heading", value: "Returns" },
+  },
+  {
+    // The example starts checked.
+    tag: "idg-checkbox",
+    address: "component=idg-checkbox",
+    act: (frame) => frame.locator("idg-checkbox").click(),
+    edit: { name: "name", value: "newsletter" },
+  },
+  {
+    tag: "idg-dialog",
+    address: "v=1&component=idg-dialog&prop.heading=Discard&prop.open=true&slot=Lost",
+    act: (frame) => frame.locator("idg-dialog").getByRole("button").first().press("Escape"),
+    edit: { name: "heading", value: "Keep" },
+  },
+];
+
 /** The index of an option among a choice property's options, which is the select's value. */
 function optionIndex(tag: string, prop: string, option: string): string {
   const entry = CATALOGUE.components.find((candidate) => candidate.tag === tag);
@@ -448,6 +523,37 @@ test.describe("the sandbox", () => {
     await expect.poll(() => paintedImages(frame)).toEqual(["data:image/svg+xml"]);
   });
 
+  for (const { tag, address, act, edit } of VISITOR_CHANGES) {
+    test(`keeps what the visitor did in ${tag} through a window height change and an edit of another property`, async ({
+      page,
+    }) => {
+      await recordPageMessages(page);
+      await page.setViewportSize({ width: 1280, height: 900 });
+      const frame = await openSandbox(page, `/sandbox/#${address}`);
+      await measured(page);
+      const start = await visitorState(frame, tag);
+      await act(frame);
+      await expect.poll(() => visitorState(frame, tag)).not.toEqual(start);
+      const done = await visitorState(frame, tag);
+      const sent = (await pageMessages(frame)).length;
+      // Taller by as much as a phone's address bar, which moves the most: the frame is measured
+      // again, and sent nothing that would draw.
+      await page.setViewportSize({ width: 1280, height: 956 });
+      await expect.poll(async () => (await pageMessages(frame)).slice(sent)).toEqual(["measure"]);
+      await measured(page);
+      await expect(page.locator(".sandbox-frame")).toHaveAttribute(
+        "height",
+        String(await shownHeightOf(page)),
+      );
+      expect(await visitorState(frame, tag)).toEqual(done);
+      await control(page, "textbox", edit.name).fill(edit.value);
+      await expect.poll(() => drawn(frame)).toContain(`="${edit.value}"`);
+      await measured(page);
+      expect((await pageMessages(frame)).slice(sent)).toEqual(["measure", "render"]);
+      expect(await visitorState(frame, tag)).toEqual(done);
+    });
+  }
+
   test("logs each event the component fires, its detail as text", async ({ page }) => {
     const frame = await openSandbox(page, "/sandbox/#component=idg-checkbox");
     await measured(page);
@@ -715,7 +821,7 @@ test.describe("the sandbox's isolation", () => {
     const envelope = { protocol: SANDBOX_PROTOCOL, version: SANDBOX_PROTOCOL_VERSION };
     const height = await page.locator(".sandbox-frame").getAttribute("height");
     const draw = await frame.evaluate(() => (window as unknown as { lastDraw: number }).lastDraw);
-    const sized = { ...envelope, type: "size", viewport: Number(height), scale: 1, draw };
+    const sized = { ...envelope, type: "size", viewport: Number(height), draw };
     // From the page itself, not the frame: ignored, however well formed.
     await page.evaluate(
       (message) => {

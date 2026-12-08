@@ -5,7 +5,7 @@ import { readDocsFile } from "../src/reference/docs-file";
 import { sandboxCatalogue } from "../src/sandbox/catalogue-build";
 import { SANDBOX_PROTOCOL, SANDBOX_PROTOCOL_VERSION } from "../src/sandbox/protocol";
 import { expect, test } from "./fixtures";
-import { SANDBOX_HEIGHT_TAG } from "./parts";
+import { DENSE_SCREEN, SANDBOX_HEIGHT_TAG } from "./parts";
 import {
   LONG_TEXT,
   capHeight,
@@ -15,6 +15,7 @@ import {
   measured,
   openSandbox,
   recordStageHeights,
+  reportList,
   scrollsInside,
   repeatedReports,
   settled,
@@ -257,8 +258,8 @@ test.describe("the sandbox's frame height", { tag: SANDBOX_HEIGHT_TAG }, () => {
     expect(await seenSince(page, seen)).toEqual([cap]);
   });
 
-  for (const zoom of [0.67, 0.33]) {
-    test(`ends each measure on a page zoomed to ${String(zoom)}, where the frame given the most is laid out a pixel off it`, async ({
+  for (const zoom of [0.67, 0.33, 0.25]) {
+    test(`ends each measure on a page zoomed to ${String(zoom)}, where the frame given the most is laid out a few pixels off it`, async ({
       page,
     }) => {
       const frame = await openInView(page, "v=1&component=idg-cover&prop.minHeight=m", {
@@ -287,6 +288,61 @@ test.describe("the sandbox's frame height", { tag: SANDBOX_HEIGHT_TAG }, () => {
     });
   }
 
+  test(`ends each measure ${DENSE_SCREEN}, at each window height from 600 to 640px`, async ({
+    page,
+  }) => {
+    const frame = await openInView(page, "v=1&component=idg-cover&prop.minHeight=m", {
+      width: 1280,
+      height: 600,
+    });
+    await settled(page, frame);
+    await page.evaluate(() => {
+      document.documentElement.style.zoom = "0.25";
+    });
+    const wrong: string[] = [];
+    for (let height = 600; height <= 640; height += 1) {
+      await page.setViewportSize({ width: 1280, height });
+      for (const step of ["screen", "m"]) {
+        await goTo(
+          page,
+          frame,
+          `v=1&component=idg-cover&prop.minHeight=${step}&slot=${String(height)}`,
+          "idg-cover",
+        );
+        await expect.poll(() => drawn(frame)).toContain(`min-height="${step}"`);
+        await measured(page);
+        const given = Number(await page.locator(".sandbox-frame").getAttribute("height"));
+        if (step === "screen" && given !== (await capHeight(page)))
+          wrong.push(`${String(height)}px`);
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  test("reports a state's height only once the element has rendered it, never the height of the state before, changed in the same element while the frame has the most", async ({
+    page,
+  }) => {
+    // A cover as tall as the frame is its frame's height and its padding; one of a fixed least
+    // height in a frame taller than it, the frame's height alone.
+    const frame = await openInView(page, "v=1&component=idg-cover&prop.minHeight=m", {
+      width: 1280,
+      height: 900,
+    });
+    const before = await settled(page, frame);
+    const minHeight = page.getByRole("combobox", { name: "minHeight", exact: true });
+    // The second change comes while the first is measured, the frame given the most.
+    await minHeight.selectOption("xl");
+    await minHeight.selectOption("screen");
+    await expect.poll(() => drawn(frame)).toContain('min-height="screen"');
+    expect(await settled(page, frame)).toBe(720);
+    const reports = await reportList(page);
+    const last = Math.max(...reports.map(([, , draw]) => draw));
+    const ofLast = reports.filter(([, , draw]) => draw === last);
+    expect(before).toBeLessThan(720);
+    expect(ofLast.length).toBeGreaterThan(0);
+    expect(ofLast.map(([height, viewport]) => height - viewport)).toEqual(ofLast.map(() => 54));
+  });
+
   test("takes no report of a new state made before the frame had its most height, as a frame in a process of its own could send, nor a late one of the state before", async ({
     page,
   }) => {
@@ -311,7 +367,6 @@ test.describe("the sandbox's frame height", { tag: SANDBOX_HEIGHT_TAG }, () => {
               type: "size",
               height: 200,
               viewport: 300,
-              scale: 1,
               draw: data.draw,
             },
             "*",
@@ -324,7 +379,6 @@ test.describe("the sandbox's frame height", { tag: SANDBOX_HEIGHT_TAG }, () => {
                 type: "size",
                 height: 300,
                 viewport: stale,
-                scale: 1,
                 draw: Number(data.draw) - 1,
               },
               "*",

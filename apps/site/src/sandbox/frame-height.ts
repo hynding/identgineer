@@ -8,14 +8,18 @@
  *
  * A preview that takes its height from the frame's (a cover as tall as the screen, idg-layout)
  * reports a height that depends on the one it was given. So that it has the same height however it
- * was reached, the page measures every new state (but one of the slot's text alone), and sends the
- * state again as a new one when the bounds change, from one known height, the most: it gives the
- * frame the most, keeps showing the height it had, and takes the first report of that state made
- * at the most. The frame reports a state only once it has rendered it, so that report is of the
- * state; it may still be of a frame not yet given the most, which the page tells by the frame's
- * height. Such a preview is then the most, and stays so. Each later report is shown as it comes, so
- * text typed in, or a preview that changes by itself, moves the frame by as much as its content
- * and no more.
+ * was reached, the page measures every new state (but one of the slot's text alone), and asks the
+ * frame for its height again when the most changes, from one known height, the most: it gives the
+ * frame the most, keeps showing the height it had, and takes the first report of that state or
+ * request made with the frame laid out nearer the most than the height it had before. The frame
+ * reports only once it has rendered, so that report is of the state; the browser lays a frame out
+ * in whole device pixels and gives its height in whole CSS pixels, so on a zoomed page or a dense
+ * screen the frame given the most can be a few pixels off it, and a change of less than a device
+ * pixel is never reported, which is why the page asks which height is nearer rather than for the
+ * most itself. When the most is within `NEAR` of the height before, no report can tell the two
+ * apart and the first one ends the measure. Such a preview is then the most, and stays so. Each
+ * later report is shown as it comes, so text typed in, or a preview that changes by itself, moves
+ * the frame by as much as its content and no more.
  */
 
 /** What the frame reads, each time its preview's box or its own height changes. */
@@ -59,56 +63,66 @@ export function frameBounds(windowHeight: number): FrameBounds {
 /**
  * The page's sizing of its frame: the last height the frame reported that it took, within the
  * bounds it had then, so a measure after the bounds change shows no height they never allowed; the
- * number of the last state it sent; and whether it is measuring that state from the most.
+ * number of the last message it sent; whether it is measuring from the most; and the height the
+ * frame had before the measure gave it the most.
  */
 export interface FrameSizing {
   readonly content: number | undefined;
   readonly draw: number;
   readonly measuring: boolean;
+  readonly from: number;
 }
 
-export const FIRST_SIZING: FrameSizing = { content: undefined, draw: 0, measuring: false };
+export const FIRST_SIZING: FrameSizing = {
+  content: undefined,
+  draw: 0,
+  measuring: false,
+  from: FRAME_FLOOR,
+};
 
-/**
- * What the frame reports of its height: as `HeightReading`, its device pixels to a CSS pixel (its
- * screen's and any zoom of the page's), and the state it drew last.
- */
+/** What the frame reports of its height: as `HeightReading`, and the message it answers last. */
 export interface HeightReport {
   readonly height: number;
   readonly viewport: number;
-  readonly scale: number;
   readonly draw: number;
 }
 
-/** A new state sent to the frame: measured from the most, unless only its slot's text changed. */
-export function drawn(sizing: FrameSizing, measure: boolean): FrameSizing {
-  return { ...sizing, draw: sizing.draw + 1, measuring: sizing.measuring || measure };
+/**
+ * The most's distance from the height before within which no report tells the two apart: far past
+ * the browser's roundings of a frame's height, a few pixels at the most.
+ */
+export const NEAR = 16;
+
+/**
+ * A new message to the frame, in the bounds the frame has until it is sent: a state, measured from
+ * the most unless only its slot's text changed, or a request for its height again, always measured.
+ * A measure begun keeps the height the frame had before it, which the frame may not have left yet.
+ */
+export function drawn(sizing: FrameSizing, measure: boolean, bounds: FrameBounds): FrameSizing {
+  const from = sizing.measuring ? sizing.from : frameHeight(sizing, bounds);
+  return { ...sizing, draw: sizing.draw + 1, measuring: sizing.measuring || measure, from };
 }
 
 /**
- * A report from the frame, taken if it is of the last state and, while measuring, made at the most.
+ * A report from the frame, taken if it answers the last message and, while measuring, was made with
+ * the frame at the most rather than at the height before.
  */
 export function reported(
   sizing: FrameSizing,
   report: HeightReport,
   bounds: FrameBounds,
 ): FrameSizing {
-  if (report.draw !== sizing.draw || (sizing.measuring && !atTheMost(report, bounds))) {
+  if (report.draw !== sizing.draw || (sizing.measuring && !nearerTheMost(report, sizing, bounds))) {
     return sizing;
   }
   return { ...sizing, content: withinBounds(report.height, bounds), measuring: false };
 }
 
-/**
- * Whether the frame had the most height when it reported, to within the browser's rounding: it lays
- * a frame out in whole device pixels, rounding by less than one, and gives its height in whole CSS
- * pixels, rounding again by less than one, so on a zoomed page the frame given 720px can say 719px
- * or 721px, and a change of the frame's height by less than a device pixel changes nothing in it and
- * is never reported. Closer than those two roundings together, the frame is laid out at the most;
- * further from it, it has not been given the most yet.
- */
-function atTheMost(report: HeightReport, bounds: FrameBounds): boolean {
-  return Math.abs(report.viewport - bounds.cap) < 1 + 1 / report.scale;
+function nearerTheMost(report: HeightReport, sizing: FrameSizing, bounds: FrameBounds): boolean {
+  return (
+    Math.abs(bounds.cap - sizing.from) <= NEAR ||
+    Math.abs(report.viewport - bounds.cap) < Math.abs(report.viewport - sizing.from)
+  );
 }
 
 function withinBounds(height: number, bounds: FrameBounds): number {

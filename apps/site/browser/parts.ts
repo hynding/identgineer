@@ -71,6 +71,12 @@ export const SANDBOX_FIT_TAG = "@sandbox-fit";
 export const SANDBOX_HEIGHT_TAG = "@sandbox-height";
 
 /**
+ * The title of the one test of the frame's heights run on a screen of two device pixels to a CSS
+ * pixel too, in a project of its own (playwright.config.ts), and only there.
+ */
+export const DENSE_SCREEN = "on a screen of two device pixels to a CSS pixel zoomed to 0.25";
+
+/**
  * The suite of every layout with every look, which is as long as the rest of the untagged suites
  * together, so it is a part of its own and the last part is every untagged suite but this one. A
  * file filter is a regular expression on the path, so the last part names it as a negative.

@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { defineConfig, devices } from "@playwright/test";
+import { DENSE_SCREEN } from "./browser/parts";
 import { SITE_PORT } from "./browser/port";
 
 // CI installs the browser Playwright pins. Locally a matching download may be absent, so a
@@ -11,6 +12,8 @@ const executablePath =
 const launchOptions = executablePath === undefined ? {} : { executablePath };
 /** The frame's heights, which a scrollbar changes: run with scrollbars hidden and shown. */
 const HEIGHT_FILE = "**/sandbox-height.browser.ts";
+/** The test of the frame's heights that a dense screen's rounding changes, run on one alone. */
+const DENSE = new RegExp(DENSE_SCREEN);
 
 export default defineConfig({
   testDir: "browser",
@@ -25,14 +28,24 @@ export default defineConfig({
     launchOptions,
   },
   projects: [
-    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    { name: "chromium", grepInvert: DENSE, use: { ...devices["Desktop Chrome"] } },
     // Playwright hides scrollbars, which most desktops show and which narrow what they scroll.
     {
       name: "scrollbars",
       testMatch: HEIGHT_FILE,
+      grepInvert: DENSE,
       use: {
         ...devices["Desktop Chrome"],
         launchOptions: { ...launchOptions, ignoreDefaultArgs: ["--hide-scrollbars"] },
+      },
+    },
+    {
+      name: "dense-screen",
+      testMatch: HEIGHT_FILE,
+      grep: DENSE,
+      use: {
+        ...devices["Desktop Chrome"],
+        launchOptions: { ...launchOptions, args: ["--force-device-scale-factor=2"] },
       },
     },
   ],

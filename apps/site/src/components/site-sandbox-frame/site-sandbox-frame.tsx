@@ -25,7 +25,10 @@ const READY_WAIT_MS = 3_000;
  * Settles once every update the components have queued by now has rendered. An element already
  * drawn is ready at once, and renders a changed property later, in the frame's next write of the
  * components' task queue, as do the elements that update in turn; a read queued from a write of that
- * queue comes only after all its writes, so the state read then is the one drawn.
+ * queue comes only after all its writes, so the state read then is the one drawn, unless the queue
+ * ran out of its time in that frame and put writes off to the next. The read is the promise's, after
+ * the frame's whole turn of the queue, so a read queued alone would come after its writes as well
+ * but for that same case, where it is not held behind the update at all.
  */
 function rendered(): Promise<void> {
   return new Promise((resolve) => {
@@ -66,13 +69,17 @@ export class SiteSandboxFrame {
   private root: HTMLElement | undefined;
   private preview: Preview | undefined;
   private resizes: ResizeObserver | undefined;
-  /** The number of the last state the page sent, which the frame's reports carry. */
+  /** The number of the last message the page sent, which the frame's reports carry. */
   private draw = 0;
   /** What the frame reported last, so it says nothing while nothing changes. */
   private reported: HeightReport | undefined;
-  /** How many states have been drawn, so only the last is reported once its element is ready. */
+  /** How many states have been drawn, so only the last is said to be drawn once it is ready. */
   private drawing = 0;
-  /** Whether the last state drawn is ready, so its height is its own and not the one before it. */
+  /** How many messages have been answered, so only the last is reported once it is rendered. */
+  private answering = 0;
+  /** Settles once the last state's element is ready, or has been waited for long enough. */
+  private ready: Promise<unknown> = Promise.resolve();
+  /** Whether the last message is rendered, so the height reported is its own. */
   private measuring = false;
   /** The site's origin, the origin of the frame's address, which its parent's messages come from. */
   private siteOrigin = "";
@@ -126,17 +133,11 @@ export class SiteSandboxFrame {
       frame: window.innerHeight,
       visible: document.documentElement.clientHeight,
     });
-    const report = {
-      height: reading.content,
-      viewport: reading.viewport,
-      scale: window.devicePixelRatio,
-      draw: this.draw,
-    };
+    const report = { height: reading.content, viewport: reading.viewport, draw: this.draw };
     const last = this.reported;
     if (
       last?.height === report.height &&
       last.viewport === report.viewport &&
-      last.scale === report.scale &&
       last.draw === report.draw
     ) {
       return;
@@ -170,11 +171,13 @@ export class SiteSandboxFrame {
       this.post(message);
       return;
     }
+    if (message.type === "measure") {
+      this.answer(message.draw);
+      return;
+    }
     const entry = entryOf(catalogue, message.preview.tag);
     if (entry === undefined) return;
     showVariation(document.documentElement, { ...DEFAULT_VARIATION, ...message.variation });
-    this.measuring = false;
-    this.draw = message.draw;
     this.preview = drawPreview(this.root, entry, message.preview, this.preview, (name, detail) => {
       this.post({ type: "event", tag: entry.tag, name, detail: detailText(detail) });
     });
@@ -184,25 +187,35 @@ export class SiteSandboxFrame {
     const element = this.preview.element as HTMLElement & {
       componentOnReady?: () => Promise<unknown>;
     };
-    void Promise.race([
+    this.ready = Promise.race([
       element.componentOnReady?.() ?? Promise.resolve(),
       new Promise((resolve) => setTimeout(resolve, READY_WAIT_MS)),
-    ])
-      .then(() => {
-        if (drawing !== this.drawing) return undefined;
-        this.status = "drawn";
-        this.post({ type: "rendered", tag: entry.tag });
-        // An element drawn before is ready at once and renders the state later: its height is
-        // reported once it has, so no report of this state is of the one before it. While the frame
-        // is out of view the browser may render nothing, and the report waits until it does.
-        return rendered();
-      })
-      .then(() => {
-        if (drawing !== this.drawing) return;
-        this.measuring = true;
-        this.reportHeight();
-      });
+    ]);
+    void this.ready.then(() => {
+      if (drawing !== this.drawing) return;
+      this.status = "drawn";
+      this.post({ type: "rendered", tag: entry.tag });
+    });
+    this.answer(message.draw);
   };
+
+  /**
+   * Reports the height for a message once the last state drawn has rendered, numbered as the
+   * message is, and from then on as it changes. An element drawn before is ready at once and
+   * renders the state later: its height is reported once it has, so no report of this state is of
+   * the one before it. While the frame is out of view the browser may render nothing, and the
+   * report waits until it does.
+   */
+  private answer(draw: number) {
+    this.measuring = false;
+    this.draw = draw;
+    const answering = (this.answering += 1);
+    void this.ready.then(rendered).then(() => {
+      if (answering !== this.answering) return;
+      this.measuring = true;
+      this.reportHeight();
+    });
+  }
 
   render() {
     const note = this.status === "drawn" ? undefined : NOTES[this.status];

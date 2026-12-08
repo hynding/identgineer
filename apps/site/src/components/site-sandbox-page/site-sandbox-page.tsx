@@ -198,7 +198,7 @@ export class SiteSandboxPage {
    */
   private send(measure: boolean) {
     if (this.state === undefined) return;
-    this.sizing = drawn(this.sizing, measure);
+    this.sizing = drawn(this.sizing, measure, this.bounds);
     this.frame?.contentWindow?.postMessage(
       sandboxMessage({
         type: "render",
@@ -210,12 +210,20 @@ export class SiteSandboxPage {
     );
   }
 
-  /** A new most is measured from: the state is sent again, so the frame reports it anew. */
+  /**
+   * A new most is measured from: the frame is asked for its height again, and never sent the state
+   * again, which would undo what the visitor did in the preview (an item opened, a box ticked, a
+   * dialog closed). Before the frame has had a state, it has nothing to measure.
+   */
   private readonly windowResized = () => {
-    const bounds = frameBounds(document.documentElement.clientHeight);
-    const changed = bounds.cap !== this.bounds.cap;
-    this.bounds = bounds;
-    if (changed) this.send(true);
+    const before = this.bounds;
+    this.bounds = frameBounds(document.documentElement.clientHeight);
+    if (this.bounds.cap === before.cap || this.sizing.draw === 0) return;
+    this.sizing = drawn(this.sizing, true, before);
+    this.frame?.contentWindow?.postMessage(
+      sandboxMessage({ type: "measure", draw: this.sizing.draw }),
+      "*",
+    );
   };
 
   /** Keeps a new state in the address, without a new entry in the history, and draws it. */

@@ -61,6 +61,29 @@ describe("what the frame makes of the page's messages", () => {
     expect(message?.type === "render" ? message.variation : undefined).toEqual({ design: "glass" });
   });
 
+  it("reads a request for the height again with its number alone", () => {
+    expect(
+      readPageMessage(
+        sandboxMessage({ type: "measure", draw: 7, preview: { tag: "x" } }),
+        CATALOGUE,
+      ),
+    ).toEqual({ type: "measure", draw: 7 });
+  });
+
+  it.each([
+    ["no draw", sandboxMessage({ type: "measure" })],
+    ["a draw in parts", sandboxMessage({ type: "measure", draw: 1.5 })],
+    ["a negative draw", sandboxMessage({ type: "measure", draw: -1 })],
+    ["a draw as text", sandboxMessage({ type: "measure", draw: "7" })],
+    [
+      "a draw past counting",
+      sandboxMessage({ type: "measure", draw: Number.MAX_SAFE_INTEGER + 2 }),
+    ],
+    ["another version", { ...sandboxMessage({ type: "measure", draw: 7 }), version: 2 }],
+  ])("ignores a request for the height again with %s", (_, data) => {
+    expect(readPageMessage(data, CATALOGUE)).toBeUndefined();
+  });
+
   it.each([
     ["a string", "render"],
     ["null", null],
@@ -125,12 +148,12 @@ describe("what the page makes of the frame's messages", () => {
       { type: "rendered", tag: "idg-button" },
     ],
     [
-      { type: "size", height: 120.5, viewport: 600, scale: 0.67, draw: 3 },
-      { type: "size", height: 120.5, viewport: 600, scale: 0.67, draw: 3 },
+      { type: "size", height: 120.5, viewport: 600, draw: 3 },
+      { type: "size", height: 120.5, viewport: 600, draw: 3 },
     ],
     [
-      { type: "size", height: 0, viewport: 0, scale: 1000, draw: 0, extra: "x" },
-      { type: "size", height: 0, viewport: 0, scale: 1000, draw: 0 },
+      { type: "size", height: 0, viewport: 0, draw: 0, extra: "x" },
+      { type: "size", height: 0, viewport: 0, draw: 0 },
     ],
     [
       { type: "event", tag: "idg-button", name: "idgPick", detail: '{"value": "<b>x</b>"}' },
@@ -148,33 +171,19 @@ describe("what the page makes of the frame's messages", () => {
     ["no envelope", { type: "ready" }],
     ["another version", { ...sandboxMessage({ type: "ready" }), version: 0 }],
     ["a drawn other component", from({ type: "rendered", tag: "idg-link" })],
-    ["a height as text", from({ type: "size", height: "100", viewport: 600, scale: 1, draw: 3 })],
-    ["a negative height", from({ type: "size", height: -1, viewport: 600, scale: 1, draw: 3 })],
+    ["a height as text", from({ type: "size", height: "100", viewport: 600, draw: 3 })],
+    ["a negative height", from({ type: "size", height: -1, viewport: 600, draw: 3 })],
     [
       "an endless height",
-      from({ type: "size", height: Number.POSITIVE_INFINITY, viewport: 600, scale: 1, draw: 3 }),
+      from({ type: "size", height: Number.POSITIVE_INFINITY, viewport: 600, draw: 3 }),
     ],
-    ["a height past reason", from({ type: "size", height: 1e9, viewport: 600, scale: 1, draw: 3 })],
-    ["no frame's height", from({ type: "size", height: 100, scale: 1, draw: 3 })],
-    [
-      "a negative frame's height",
-      from({ type: "size", height: 100, viewport: -1, scale: 1, draw: 3 }),
-    ],
-    [
-      "a frame's height past reason",
-      from({ type: "size", height: 100, viewport: 1e9, scale: 1, draw: 3 }),
-    ],
-    ["no draw", from({ type: "size", height: 100, viewport: 600, scale: 1 })],
-    ["no scale", from({ type: "size", height: 100, viewport: 600, draw: 3 })],
-    ["a scale of 0", from({ type: "size", height: 100, viewport: 600, scale: 0, draw: 3 })],
-    ["a negative scale", from({ type: "size", height: 100, viewport: 600, scale: -1, draw: 3 })],
-    ["a scale as text", from({ type: "size", height: 100, viewport: 600, scale: "1", draw: 3 })],
-    [
-      "a scale past reason",
-      from({ type: "size", height: 100, viewport: 600, scale: 1001, draw: 3 }),
-    ],
-    ["a draw in parts", from({ type: "size", height: 100, viewport: 600, scale: 1, draw: 2.5 })],
-    ["a negative draw", from({ type: "size", height: 100, viewport: 600, scale: 1, draw: -1 })],
+    ["a height past reason", from({ type: "size", height: 1e9, viewport: 600, draw: 3 })],
+    ["no frame's height", from({ type: "size", height: 100, draw: 3 })],
+    ["a negative frame's height", from({ type: "size", height: 100, viewport: -1, draw: 3 })],
+    ["a frame's height past reason", from({ type: "size", height: 100, viewport: 1e9, draw: 3 })],
+    ["no draw", from({ type: "size", height: 100, viewport: 600 })],
+    ["a draw in parts", from({ type: "size", height: 100, viewport: 600, draw: 2.5 })],
+    ["a negative draw", from({ type: "size", height: 100, viewport: 600, draw: -1 })],
     ["a height the frame follows, which is no more", from({ type: "follows-height" })],
     ["an undeclared event", from({ type: "event", tag: "idg-button", name: "click", detail: "" })],
     [

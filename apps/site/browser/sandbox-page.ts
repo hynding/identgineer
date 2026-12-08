@@ -38,7 +38,7 @@ export function drawn(frame: Frame): Promise<string> {
 /**
  * Records each height the visitor sees the frame at, in `window.stageHeights` (the stage's, which
  * cuts the frame while it is measured), and each the page gives the frame, in `window.givenHeights`,
- * and counts the frame's height reports, in `window.sizeReports`.
+ * and keeps the frame's height reports, in `window.reportList`.
  */
 export async function recordStageHeights(page: Page): Promise<void> {
   await page.addInitScript(() => {
@@ -49,6 +49,7 @@ export async function recordStageHeights(page: Page): Promise<void> {
       stageHeights: heights,
       givenHeights: given,
       sizeReports: () => reports.length,
+      reportList: () => reports.map((report) => JSON.parse(report) as unknown),
       repeatedReports: () =>
         reports.filter((report, index) => report === reports[index - 1]).length,
     });
@@ -98,6 +99,13 @@ export function givenHeights(page: Page): Promise<number[]> {
 export function repeatedReports(page: Page): Promise<number> {
   return page.evaluate(() =>
     (window as unknown as { repeatedReports: () => number }).repeatedReports(),
+  );
+}
+
+/** Each height report the page has heard from its frame: its height, the frame's and its number. */
+export function reportList(page: Page): Promise<[number, number, number][]> {
+  return page.evaluate(() =>
+    (window as unknown as { reportList: () => [number, number, number][] }).reportList(),
   );
 }
 

@@ -10,25 +10,30 @@ import { checkState, type SandboxState } from "./state.ts";
  * untrusted data with the functions below, after checking that the message came from the window it
  * expects (`event.source`). A message that fails any check is ignored as a whole.
  *
- * The page sends one kind, `render`: the variation to draw in and the state of the preview, a
+ * The page sends two kinds: `render`, the variation to draw in and the state of the preview, a
  * description of an element (its tag, the values of its properties, its slot's text) and never
- * markup, numbered (`draw`). The frame sends `ready` once it listens, `rendered` once it has drawn a
- * state, `size` when the height its preview needs or its own height changes, with its device pixels to
- * a CSS pixel and the number of the last state it drew (`frame-height.ts`), `event` for each event of the element and `refused` for a
- * `render` it would not draw.
+ * markup; and `measure`, which asks for the frame's height again and changes nothing in it. Each
+ * is numbered (`draw`), from one count. The frame sends `ready` once it listens, `rendered` once it
+ * has drawn a state, `size` when the height its preview needs or its own height changes, with the
+ * number of the last message it answers (`frame-height.ts`), `event` for each event of the element
+ * and `refused` for a `render` it would not draw.
  */
 export const SANDBOX_PROTOCOL = "idg-sandbox";
 export const SANDBOX_PROTOCOL_VERSION = 1;
 
 /** The tallest preview the frame reports, in CSS pixels: far past any page's sizing of it. */
 export const MAX_REPORTED_HEIGHT = 100_000;
-/** The most device pixels to a CSS pixel the frame reports: far past any screen and zoom. */
-export const MAX_SCALE = 1_000;
 
 export interface RenderMessage {
   readonly type: "render";
   readonly variation: Partial<VariationState>;
   readonly preview: SandboxState;
+  readonly draw: number;
+}
+
+/** A request for the frame's height again, numbered as a render is, which changes nothing in it. */
+export interface MeasureMessage {
+  readonly type: "measure";
   readonly draw: number;
 }
 
@@ -54,11 +59,6 @@ function isHeight(value: unknown): value is number {
   );
 }
 
-/** Device pixels to a CSS pixel: a finite number above 0, within reason. */
-function isScale(value: unknown): value is number {
-  return typeof value === "number" && Number.isFinite(value) && value > 0 && value <= MAX_SCALE;
-}
-
 /** A state's number: a whole number from 0, short of where counting loses its way. */
 function isDraw(value: unknown): value is number {
   return Number.isSafeInteger(value) && (value as number) >= 0;
@@ -81,13 +81,20 @@ export function sandboxMessage<T extends { readonly type: string }>(content: T) 
 /**
  * What the frame makes of a message from the page: a `render` whose preview the catalogue allows,
  * with the variation's valid axes (an axis that is not one is left to its default), or a refusal
- * when it is a `render` it cannot draw, or nothing for anything else.
+ * when it is a `render` it cannot draw; a `measure` with its number; or nothing for anything else.
  */
 export function readPageMessage(
   data: unknown,
   catalogue: Catalogue,
-): RenderMessage | { readonly type: "refused"; readonly reason: RefusalReason } | undefined {
+):
+  | RenderMessage
+  | MeasureMessage
+  | { readonly type: "refused"; readonly reason: RefusalReason }
+  | undefined {
   const message = envelope(data);
+  if (message?.type === "measure") {
+    return isDraw(message.draw) ? { type: "measure", draw: message.draw } : undefined;
+  }
   if (message?.type !== "render") return undefined;
   const { variation, preview, draw } = message;
   if (
@@ -119,9 +126,9 @@ export function readFrameMessage(data: unknown, current: CatalogueEntry): FrameM
     case "rendered":
       return message.tag === current.tag ? { type: "rendered", tag: current.tag } : undefined;
     case "size": {
-      const { height, viewport, scale, draw } = message;
-      return isHeight(height) && isHeight(viewport) && isScale(scale) && isDraw(draw)
-        ? { type: "size", height, viewport, scale, draw }
+      const { height, viewport, draw } = message;
+      return isHeight(height) && isHeight(viewport) && isDraw(draw)
+        ? { type: "size", height, viewport, draw }
         : undefined;
     }
     case "event": {
