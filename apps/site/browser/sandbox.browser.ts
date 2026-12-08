@@ -124,6 +124,30 @@ test.describe("the sandbox", () => {
     expect(frameLoads).toBe(1);
   });
 
+  test("shows the preview where it stays from the moment it is shown, with no note of the frame's above it, out of view too", async ({
+    page,
+  }) => {
+    // Out of view, the browser renders nothing of the frame, so a note taken out by a render
+    // would still be there once the frame came into view, and move the preview as it went.
+    await page.setViewportSize({ width: 1280, height: 400 });
+    const frame = await openSandbox(page, "/sandbox/#component=idg-checkbox");
+    const layout = () =>
+      frame.evaluate(() => {
+        const note = document.querySelector(".sandbox-frame-note");
+        return {
+          note: note !== null && note.getBoundingClientRect().height > 0,
+          preview: document.querySelector(".sandbox-frame-root")?.getBoundingClientRect().top,
+        };
+      });
+    const shown = await layout();
+    await measured(page);
+    await page.waitForTimeout(300);
+    expect([shown, await layout()]).toEqual([
+      { note: false, preview: 0 },
+      { note: false, preview: 0 },
+    ]);
+  });
+
   test("loads the frame once the page has hydrated, never from the prerendered page", async ({
     page,
   }) => {
@@ -426,6 +450,7 @@ test.describe("the sandbox", () => {
 
   test("logs each event the component fires, its detail as text", async ({ page }) => {
     const frame = await openSandbox(page, "/sandbox/#component=idg-checkbox");
+    await measured(page);
     await expect(page.locator(".sandbox-log")).toHaveText("No events yet.");
     // The example starts checked.
     await frame.locator("idg-checkbox").click();
@@ -448,6 +473,7 @@ test.describe("the sandbox", () => {
       page,
       "/sandbox/#v=1&component=idg-link&prop.href=https%3A%2F%2Fexample.com%2F&slot=Away",
     );
+    await measured(page);
     await frame.locator("idg-link").click();
     await frame.locator("idg-link").press("Enter");
     await page.waitForTimeout(300);
@@ -962,12 +988,9 @@ test.describe("the sandbox's accessibility", () => {
         const before = await settledDrawing(frame);
         await control(page, "checkbox", "required").check();
         await expect.poll(() => drawn(frame)).not.toBe(before);
-        // A click while the redrawn preview is still being laid out can miss, so it is tried
-        // again until the log has an event; only that the log shows one matters here.
-        await expect(async () => {
-          await frame.locator("idg-checkbox").click();
-          await expect(page.locator(".sandbox-log li")).not.toHaveCount(0, { timeout: 2_000 });
-        }).toPass();
+        await measured(page);
+        await frame.locator("idg-checkbox").click();
+        await expect(page.locator(".sandbox-log li")).toHaveCount(1);
         await expectNoAxeViolations(page);
       });
     }

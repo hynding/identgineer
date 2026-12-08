@@ -28,3 +28,9 @@ body {
   margin: 0;
   padding: var(--idg-space-m);
 }
+
+/* Gone as soon as a preview is drawn, not at the frame's next render, which the browser puts off
+   while the frame is out of view: the preview would be shown below it, then move up as it went. */
+main:has(> .sandbox-frame-root:not(:empty)) > .sandbox-frame-note {
+  display: none;
+}
