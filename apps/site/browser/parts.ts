@@ -71,10 +71,12 @@ export const SANDBOX_FIT_TAG = "@sandbox-fit";
 export const SANDBOX_HEIGHT_TAG = "@sandbox-height";
 
 /**
- * The title of the one test of the frame's heights run on a screen of two device pixels to a CSS
- * pixel too, in a project of its own (playwright.config.ts), and only there.
+ * The title of the one test of the frame's heights run with the screen's device scale forced to 2,
+ * in a project of its own (playwright.config.ts), and only there: the page stays at one device
+ * pixel to a CSS pixel, and its frame, zoomed to 0.25 with it, has half a device pixel to one.
  */
-export const DENSE_SCREEN = "on a screen of two device pixels to a CSS pixel zoomed to 0.25";
+export const DENSE_SCREEN =
+  "with the frame at half a device pixel to a CSS pixel, its page zoomed to 0.25 on a screen scaled 2";
 
 /**
  * The suite of every layout with every look, which is as long as the rest of the untagged suites

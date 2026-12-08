@@ -1099,30 +1099,32 @@ a box unticked, a dialog closed with Escape) through a window height change, whi
 "Start again" (the visitor left on the button, the page unscrolled), by Try on the component open
 and by another address of the same state. The frame's height has a file of its own, run twice, with
 scrollbars hidden as Playwright has them and shown as most desktops do
-(`browser/sandbox-height.browser.ts`, in the sandbox's part), and one of its tests a third time on a
-screen of two device pixels to a CSS pixel, which watches every height the visitor sees, not only
-the last: a card in one step from the least; the stage marked as measuring exactly while the frame
-is measured; a card's text typed key by key never giving the frame the most; no report said twice as
+(`browser/sandbox-height.browser.ts`, in the sandbox's part), and one of its tests a third time with
+the screen's device scale forced to 2, which watches every height the visitor sees, not only the
+last: a card in one step from the least; the stage marked as measuring exactly while the frame is
+measured; a card's text typed key by key never giving the frame the most; no report said twice as
 the window's width changes; a card one each way as the window narrows to 360px and widens (two
 narrowing where a scrollbar goes); a cover as tall as the screen and `idg-layout` at the most in one
 step, a cover after a card too, unmoved as its text is typed; a cover made as tall as the screen by
 its property while the frame is out of view, at the most in one step once in view; each measure
-ended on a page zoomed to 0.67, 0.33 and 0.25, and on the dense screen zoomed to 0.25 at each window
-height from 600 to 640px; every report of a state made after the element rendered it, changed in the
-same element while the frame had the most; a report of a new state made before the frame had its
-most height, as a frame in a process of its own could send, and a late one of the state before, not
-taken; each least height of a cover the same opened directly and after one as tall as the screen, at
-360 by 500 and 1280 by 900; a cover measured again as the window's height changes, a step each way;
-a report of a new most made at the frame's height before the window shrank not taken; a request for
-the height made while a new element's code still loads answered only once it has rendered; a growing
-text area with forty lines typed 20 to 33ms apart, a card whose padding grows through a transition,
-and text added in twenty steps a frame apart, each followed to its height or the most and back; a
-word wider than the frame drawn whole with its sideways scrollbar; and every component settled at
-its height within the bounds, with no report for a second, at 360 by 640 and 1280 by 900. It checks
-that the page loads the frame once, that a link in the preview leaves the frame on its page, and
-that Try brings the workbench's heading into view below the bar, focused. Against the isolation: the
-frame has the origin `null` and reading the site's storage, cookies or page throws; hostile messages
-to the frame (the wrong shape or version, a tag, attribute or address the catalogue refuses, an
+ended on a page zoomed to 0.67, 0.33 and 0.25, and with the frame at half a device pixel to a CSS
+pixel (its page zoomed to 0.25 under the forced scale, which Playwright's device leaves the page
+itself at one device pixel to a CSS pixel, as the test checks) at each window height from 600 to
+640px; every report of a state made after the element rendered it, changed in the same element while
+the frame had the most; a report of a new state made before the frame had its most height, as a
+frame in a process of its own could send, and a late one of the state before, not taken; each least
+height of a cover the same opened directly and after one as tall as the screen, at 360 by 500 and
+1280 by 900; a cover measured again as the window's height changes, a step each way; a report of a
+new most made at the frame's height before the window shrank not taken; a request for the height
+made while a new element's code still loads answered only once it has rendered; a growing text area
+with forty lines typed 20 to 33ms apart, a card whose padding grows through a transition, and text
+added in twenty steps a frame apart, each followed to its height or the most and back; a word wider
+than the frame drawn whole with its sideways scrollbar; and every component settled at its height
+within the bounds, with no report for a second, at 360 by 640 and 1280 by 900. It checks that the
+page loads the frame once, that a link in the preview leaves the frame on its page, and that Try
+brings the workbench's heading into view below the bar, focused. Against the isolation: the frame
+has the origin `null` and reading the site's storage, cookies or page throws; hostile messages to
+the frame (the wrong shape or version, a tag, attribute or address the catalogue refuses, an
 oversized text, an own `__proto__` property, a message from the frame itself) and to the page (from
 the page itself, undeclared events, the wrong component, heights out of bounds) are ignored, and
 markup in a valid one is drawn as text; a hostile fragment sets nothing it refuses and opens no

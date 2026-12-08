@@ -13,7 +13,7 @@ const launchOptions = executablePath === undefined ? {} : { executablePath };
 /** The frame's heights, which a scrollbar changes: run with scrollbars hidden and shown. */
 const HEIGHT_FILE = "**/sandbox-height.browser.ts";
 /** The test of the frame's heights that a dense screen's rounding changes, run on one alone. */
-const DENSE = new RegExp(DENSE_SCREEN);
+const DENSE = new RegExp(DENSE_SCREEN.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
 
 export default defineConfig({
   testDir: "browser",
