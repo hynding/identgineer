@@ -281,6 +281,10 @@ test.describe("the sandbox's slot editor", () => {
         }
       });
       await expect.poll(content).toEqual(['["B","A2"]', '["Co"]']);
+      // The block typed into is drawn as one the slot holds, so it can be removed.
+      await expect(
+        page.getByRole("button", { name: "Remove block 1 of the footer slot" }),
+      ).not.toHaveAttribute("aria-disabled", "true");
       // A kind chosen and added, then text typed into the field of the block that was removed:
       // the block added is of the kind chosen, and the text goes nowhere.
       await page.evaluate(() => {
@@ -629,6 +633,28 @@ test.describe("the sandbox's slot editor at its bounds", () => {
     await expect(block(page, "footer", 2).locator("details")).toHaveAttribute("open", "");
     await expect(block(page, "footer", 1).locator("details")).not.toHaveAttribute("open", "");
   });
+
+  test(
+    "shows the opened address's values, not a value typed before it that was not taken",
+    TAG,
+    async ({ page }) => {
+      const footer = (href?: string) =>
+        encodeURIComponent(
+          JSON.stringify([["idg-link", ...(href === undefined ? [] : [{ href }]), "go"]]),
+        );
+      await openSandbox(page, `/sandbox/#v=1&component=idg-card&content.footer=${footer()}`);
+      const href = await blockControl(page, "footer", 1, "textbox", "href");
+      await href.fill("javascript:alert(1)");
+      await expect(href).toHaveValue("javascript:alert(1)");
+      await page.evaluate(
+        (next) => {
+          window.location.hash = next;
+        },
+        `v=1&component=idg-card&content.footer=${footer("/a/")}`,
+      );
+      await expect(await blockControl(page, "footer", 1, "textbox", "href")).toHaveValue("/a/");
+    },
+  );
 });
 
 test.describe("the sandbox's slot content as untrusted data", () => {
