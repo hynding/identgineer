@@ -343,8 +343,16 @@ test.describe("the sandbox's slot editor", () => {
             })}`,
           );
           const assigned = await frame.evaluate(
-            ([name, isText]) => {
-              const element = document.querySelector(".sandbox-frame-root > *");
+            async ([name, isText]) => {
+              const element = document.querySelector<
+                Element & { componentOnReady?: () => Promise<unknown> }
+              >(".sandbox-frame-root > *");
+              // The frame says it has drawn once the element is in its document; an element whose
+              // code is still loading has no shadow root, and so no slot, until its first render.
+              if (element !== null) {
+                await customElements.whenDefined(element.localName);
+                await element.componentOnReady?.();
+              }
               const nodes = Array.from(element?.childNodes ?? []);
               const probe = nodes.find((candidate) =>
                 name === ""
