@@ -395,18 +395,19 @@ Both pages are in the navigation, the footer, the sitemap and the home page's li
 build time from `docs.json` (`src/sandbox/catalogue-build.ts`): for each component, its group, its
 summary, a control for each property by its type (a choice of its literal values, on or off, a
 number, or text, with a property that is an address checked as one), the default the documentation
-gives, the events it declares, whether it has a default slot, and the state its reference example
-starts in. A property no control can set (an object, a function, a type that mixes kinds) is listed
-with the reason, as is one without an attribute. A test fails if a component of `docs.json` is
-missing from the catalogue, or a property of one has neither a control nor a reason.
+gives, the events it declares, each of its slots with the content its editor takes or the reason
+it has none (`src/sandbox/slot-editors.ts`), and the state its reference example starts in, its
+slots' content included. A property no control can set (an object, a function, a type that mixes
+kinds) is listed with the reason, as is one without an attribute. A test fails if a component of
+`docs.json` is missing from the catalogue, a property of one has neither a control nor a reason, or
+a slot of one neither an editor nor a reason.
 
 The page draws the catalogue, each name a link to the component's reference page, and a workbench:
-a picker, the preview, the controls, a one-line field for the default slot's text and a log of the
-events the component fires (the last 50, the newest last). Named slots are left empty, and the page
-says so. The controls show what the visitor set, not what the element made of it: an element that
-changes itself (a dialog closed from inside the preview takes its `open` off) is not read back, as
-the frame's messages carry nothing from the element but its events, which the log shows. Setting the
-control again (off, then on) draws the dialog open again.
+a picker, the preview, the controls, an editor of each slot's content and a log of the events the
+component fires (the last 50, the newest last). The controls show what the visitor set, not what the
+element made of it: an element that changes itself (a dialog closed from inside the preview takes
+its `open` off) is not read back, as the frame's messages carry nothing from the element but its
+events, which the log shows. Setting the control again (off, then on) draws the dialog open again.
 
 - **The preview runs in a frame of its own.** `/sandbox/frame/` is a page of the site loaded in an
   `<iframe sandbox="allow-scripts">`, without `allow-same-origin`, so the frame's document has an
@@ -415,9 +416,10 @@ control again (off, then on) draws the dialog open again.
   string is parsed), and a link or form in the preview is not followed, so the frame stays on its
   page.
 - **They talk by messages only**, a typed and versioned protocol (`src/sandbox/protocol.ts`,
-  `idg-sandbox`, version 1). The page sends `render`: the page's variation (the four axes and the
-  scheme), the preview as a tag, property values and the slot's text, the render's number, and
-  whether to draw a new element (`fresh`) or update the one drawn; and `measure`, a number alone,
+  `idg-sandbox`, version 2). The page sends `render`: the page's variation (the four axes and the
+  scheme), the preview as a tag, property values and each slot's content (`slots`, below), the
+  render's number, and whether to draw a new element (`fresh`) or update the one drawn; and
+  `measure`, a number alone,
   which asks for the frame's height again and changes nothing in it. The frame answers `ready`,
   `rendered`, `size` (the height its preview needs, its own height and the number of the last
   message it answers), `event` (the detail written out as bounded text,
@@ -425,6 +427,31 @@ control again (off, then on) draws the dialog open again.
   the page hears only its frame's window from the origin `null`, the frame only its parent from the
   site's origin, and each message is checked whole against the catalogue (the component, each
   property's control, the bounds), or ignored.
+- **Slot content is a small tree of data, never markup** (`src/sandbox/slot-content.ts`). A node is
+  text or an element of an allowlist: `strong`, `em`, `code`, `span`, `br`, `p`, `ul`, `ol`, `li`
+  and a few of the library's components (`idg-icon`, `idg-badge`, `idg-button`, `idg-link`, and the
+  items a component holds: `idg-accordion-item`, `idg-menu-item`, `idg-radio`,
+  `idg-breadcrumb-item`, `idg-avatar`). Each slot takes a kind of content (a label takes text and
+  the inline elements, a card's body paragraphs, lists and a few components, an accordion its items
+  alone), and each element its own children. A component in the tree takes only the properties its
+  own controls take, by the same rules (an address as a link, a picture one of the samples); no
+  element is ever given `slot`, `style`, `is`, `id`, `class`, `srcdoc` or an `on…` attribute, or any
+  other, since only the listed properties are set. The tree is bounded, all the slots of a component
+  together: 4 elements deep, 64 nodes, 1000 characters in one text and 2000 in all. One function
+  (`checkSlots`) checks it against the catalogue in the catalogue, the fragment, the editor's every
+  edit and the frame, which refuses the whole message for a tree it does not take. A slot without an
+  editor says why: a native `<option>` or table, the paired slots of `idg-tabs`, a form control,
+  media, a chart, the toasts or consent panel the element draws, and the slots shown only to someone
+  signed in or signed out, as the frame gives no client. The frame builds the tree with
+  `createElement` and assigns each named slot's top-level nodes to it itself (text in a `<span>`).
+  On an update (not `fresh`) it replaces only the slots that changed, and changes the text of a slot
+  whose blocks kept their shape in place, so what the visitor did in the rest of the preview stays.
+- **The editor** shows a slot's top-level nodes as blocks, each with its text (a list's items one
+  per line), its properties folded away for a component, and buttons to move it up or down and
+  remove it, named with the block and slot; a choice and an Add button add a block of any kind the
+  slot takes. An empty slot that takes text shows an empty text block, so typing a button's label is
+  as it always was. A move or removal is announced and keeps the focus on the moved block, or the
+  next one. An edit past the bounds is not made, and each text field takes no more than is left.
 - **No flash of another look.** The frame is hidden until it says it has drawn what the page sent,
   in the page's variation; until then a note says the preview is loading, or that it could not draw
   the settings. The frame's own note goes in the same change that draws the preview, by its
@@ -457,7 +484,8 @@ control again (off, then on) draws the dialog open again.
   hold it nowhere; there is no feedback to run away, since a preview that takes the frame's height
   (a cover as tall as the screen, `idg-layout`) only reaches the most and stops there. So that such
   a preview has one height however it was reached, the page measures every new state (another
-  component, a property, the variation, but not the slot's text alone), and asks the frame for its
+  component, a property, the variation, a block added, moved or removed, but not a slot's text
+  alone), and asks the frame for its
   height again (`measure`) when the most changes, from one known height: it gives the frame the
   most, keeps the stage at the height it showed and cuts the frame to it, marks the stage as
   measuring (`is-measuring`), and takes the first report of that render or request made with the
@@ -487,10 +515,15 @@ control again (off, then on) draws the dialog open again.
   and a menu or tooltip opened near the bottom of a short preview has only the frame's height to
   open in.
 - **The state is in the address's fragment**:
-  `#v=1&component=idg-button&prop.variant=danger&slot=Save` (`src/sandbox/state.ts`). It is read as
-  untrusted text: an unknown component opens the first one, and a property the component has not, a
-  value its control refuses or a text over its bound is left out, and the page says how many
-  settings it left out. `component=` alone opens that component as its example starts. A link shares
+  `#v=1&component=idg-button&prop.variant=danger&slot=Save` (`src/sandbox/state.ts`). A default slot
+  of one text is `slot=`, as before slots held trees, so older links open as they did; any other
+  content is the slot's tree in a compact JSON form (an element is its tag, its properties if it
+  has any, then its children), in `content=` for the default slot and `content.<name>=` for a named
+  one: `content.header=[["strong","Hi"]]`. It is read as untrusted text: an unknown component opens
+  the first one, and a property the component has not, a value its control refuses, or a slot's
+  content it does not take or past the bounds is left out, and the page says how many settings it
+  left out. A property-based test writes and reads back 2000 random trees exactly. `component=`
+  alone opens that component as its example starts. A link shares
   a state. The fragment is read in the browser, so the page is prerendered with the first
   component's workbench, and a link that names another component replaces it as the page hydrates,
   which moves what is under it once (a layout shift of 0.011 to 0.038 at 320px and 0.002 to 0.026 at
@@ -779,7 +812,7 @@ page that needs more is named in `PAGE_BUDGETS` with its reason, and may not be 
 | Total blocking time      | 300 ms | 207 ms at the slowest median (the home page in the bento layout); 251 ms in a run                           |
 | Cumulative layout shift  | 0.02   | 0 in every median; 0.043 in the worst of 1470 runs                                                          |
 | JavaScript               | 295 KB | 284 KB (the home page; the sandbox 281 KB; the brand components' pages: 307 to 343 KB, each its own budget) |
-| CSS                      | 40 KB  | 38.5 KB (the sandbox: 60 KB with its frame's, its own budget)                                               |
+| CSS                      | 40 KB  | 38.5 KB (the sandbox: 61 KB with its frame's, its own budget)                                               |
 | Fonts, images            | 0      | 0                                                                                                           |
 | Requests                 | 55     | 51 (the home page in every layout and two of the brand components' pages)                                   |
 
@@ -806,7 +839,8 @@ of 120ms and 98, and 60 KB of style. It still counts the load of the frame, a do
 whose script and stylesheets are transferred again: the frame asks for them anonymously from its
 opaque origin, and the browser keeps what such a document loads apart from what the page loaded,
 from any host, cached or not: 49 KB of script and 16 KB of style of the page's 281 KB and 60 KB. Its
-script is within the default budget; its style has a budget of its own, 62 KB. The frame's page,
+script is within the default budget; its style has a budget of its own, 62.5 KB: the slot editor's
+rules added 0.2 KB as sent to the 61,947 bytes it had of 62,000, for 62,142. The frame's page,
 measured alone, is within the default. The sandbox's two components show and follow the variation
 with the registry of `@identgineer/variations` alone (`src/sandbox/variation-root.ts`), and its
 summaries' wrap points are written at build time: a part of a shared package that the sandbox alone
@@ -1127,7 +1161,9 @@ that a link in the preview leaves the frame on its page, and that Try brings the
 into view below the bar, focused. Against the isolation: the frame has the origin `null` and reading
 the site's storage, cookies or page throws; hostile messages to the frame (the wrong shape or
 version, a tag, attribute or address the catalogue refuses, an oversized text, an own `__proto__`
-property, a message from the frame itself) and to the page (from the page itself, undeclared events,
+property, a message from the frame itself, a slot tree with an element, an attribute or an address
+it refuses, a slot without an editor, or past a bound) and to the page (from the page itself,
+undeclared events,
 the wrong component, heights out of bounds) are ignored, and markup in a valid one is drawn as text;
 a hostile fragment sets nothing it refuses and opens no dialog; the frame's and the assets' headers
 are the ones above, the sandbox page may frame only its own origin and no other page may frame the
@@ -1135,6 +1171,14 @@ frame. Without JavaScript the page says the preview needs it and links every com
 with its preview drawn passes axe in each of the eight layouts, light and dark. The fixture fails
 any test on a console error, a policy violation or a request to another origin, from the page or the
 frame.
+
+The slot editor's suite (`browser/sandbox-slots.browser.ts`, tagged `@sandbox-slots`, in the
+sandbox's part) edits a card's slots and an `idg-button`'s icon through the editor, moves and
+removes blocks by keyboard with the announcement and the focus, keeps a closed accordion item and an
+unticked box through slot edits and measures a structural edit but not a text edit, restores the
+example's content with "Start again", draws every slot editor's content in its slot in the frame,
+sets nothing from a hostile fragment and draws nothing from a hostile message, and passes axe and
+fits at 320px, its text at 100% and 200%, in each of the eight layouts, light and dark.
 
 The sandbox's sweep (`browser/sandbox-fit.browser.ts`) opens the sandbox on `idg-input`, the
 component with the most controls and the longest names, at 320px in every design with every layout
