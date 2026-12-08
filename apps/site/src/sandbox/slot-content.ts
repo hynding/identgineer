@@ -197,8 +197,9 @@ function checkNodes(
   catalogue: Catalogue,
   budget: Budget,
 ): SlotNode[] | undefined {
-  // Bounded before it is walked, so a list of a million entries costs no more than one too many.
-  if (!Array.isArray(input) || input.length > budget.nodes) return undefined;
+  // Each entry spends the node budget as it is read, so a list of a million entries stops being
+  // walked at the first one too many.
+  if (!Array.isArray(input)) return undefined;
   const nodes: SlotNode[] = [];
   for (const entry of input as unknown[]) {
     const node = checkNode(entry, takes, depth, catalogue, budget);
