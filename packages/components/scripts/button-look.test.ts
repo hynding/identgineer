@@ -412,6 +412,26 @@ describe("a stylesheet's comments", () => {
       );
     }
     expect(withoutComments("a/**/{b:c/**/;d/**/:e/**/(f)/**/}", "x.css")).toBe("a{b:c;d:e(f)}");
+    expect(withoutComments("a{b:f(c)/**/d,/**/e 0//**/4px}", "x.css")).toBe("a{b:f(c)d,e 0/4px}");
+  });
+
+  it("stop the build at a comment after an escaped separator, which is a character of a name", () => {
+    for (const css of [":host {\n  a\\ /**/b: 0;\n}", ":host {\n  --a\\:/**/b: c;\n}"]) {
+      expect(() => withoutComments(`a {}\n${css}`, "button.css")).toThrow(
+        "button.css:3: a comment between two tokens, which taking it out would join",
+      );
+    }
+    expect(withoutComments("a\\:b/**/:c", "x.css")).toBe("a\\:b:c");
+    // An escaped backslash escapes nothing after it.
+    expect(withoutComments("a\\\\ /**/b", "x.css")).toBe("a\\\\ b");
+  });
+
+  it("stop the build at a comment between a slash and a star, which taking it out would open a comment", () => {
+    expect(() =>
+      withoutComments("a {}\n:host {\n  width: calc(10px //**/* 2);\n}", "button.css"),
+    ).toThrow(
+      "button.css:3: a comment between a slash and a star, which taking it out would open a comment",
+    );
   });
 
   it("are left in a quoted string, where they are text, an escaped quote included", () => {

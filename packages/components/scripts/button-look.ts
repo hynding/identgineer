@@ -332,9 +332,12 @@ const NEWLINE = /[\n\r\f]/;
 /** What separates tokens of itself: whitespace, a block's braces and punctuation, a comment. */
 const SEPARATOR = /^$|[\s{}();,:/]/;
 
-/** Whether text on both sides of a comment would run together once it is taken out. */
-function joins(before: string, after: string): boolean {
-  return !SEPARATOR.test(before) && !SEPARATOR.test(after);
+/**
+ * Whether text on both sides of a comment would run together once it is taken out: an escaped
+ * character before it is one of a name's, whatever it is.
+ */
+function joins(before: string, escaped: boolean, after: string): boolean {
+  return (escaped || !SEPARATOR.test(before)) && !SEPARATOR.test(after);
 }
 
 /** Whether an unquoted `url(` opens at a place: not the end of a longer name, nor `url("…")`. */
@@ -351,21 +354,26 @@ function unquotedUrl(css: string, index: number): boolean {
  * A stylesheet without its comments, by one pass over it: each comment runs from its opening to the
  * first closing after it, and a quoted string, where an opening is text, is kept whole, as is an
  * escaped character. A comment or a string that is never closed stops the build, with the file and
- * the line it opens on, and so do five things the generator does not read as CSS would: a string
+ * the line it opens on, and so do six things the generator does not read as CSS would: a string
  * with a raw line break in it, which CSS ends at the break; a brace in a string, or an escaped one,
  * which the blocks are not looked for around; a comment between two characters of a value or a
- * selector, which CSS reads as two tokens and taking it out would join into one (`0/**\/4px`); and
- * an unquoted `url(`, in which an opening is text.
+ * selector, which CSS reads as two tokens and taking it out would join into one (`0/**\/4px`, an
+ * escaped separator before it included, which is a character of a name); a comment between a slash
+ * and a star, which taking it out would make an opening; and an unquoted `url(`, in which an
+ * opening is text.
  */
 function stripped(css: string, file: string): Stripped {
   let text = "";
   /** The last character kept, which a comment taken out must not join to the next. */
   let last = "";
+  /** Whether that character was escaped. */
+  let escaped = false;
   const lines: number[] = [];
   let line = 1;
   let index = 0;
   const keep = (end: number): void => {
     for (; index < end && index < css.length; index++) {
+      escaped = last === "\\" && !escaped;
       last = css.charAt(index);
       text += last;
       lines.push(line);
@@ -396,8 +404,14 @@ function stripped(css: string, file: string): Stripped {
     } else if (char === "/" && css.charAt(index + 1) === "*") {
       const close = css.indexOf("*/", index + 2);
       if (close === -1) throw located("a comment that is never closed");
-      if (joins(last, css.charAt(close + 2))) {
+      const after = css.charAt(close + 2);
+      if (joins(last, escaped, after)) {
         throw located("a comment between two tokens, which taking it out would join");
+      }
+      if (last === "/" && after === "*") {
+        throw located(
+          "a comment between a slash and a star, which taking it out would open a comment",
+        );
       }
       for (; index < close + 2; index++) if (css.charAt(index) === "\n") line++;
     } else if (unquotedUrl(css, index)) {
