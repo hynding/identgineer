@@ -34,7 +34,7 @@ describe("registering", () => {
     for (const [username, email] of [
       ["someone", DEMO_ACCOUNT.email.toUpperCase()],
       [DEMO_ACCOUNT.username, "other@example.test"],
-      ["someone", DEMO_ACCOUNT.username],
+      [DEMO_ACCOUNT.email, DEMO_ACCOUNT.email],
     ] as const) {
       const reply = await post(REGISTER, { username, email, password: PASSWORD });
       expect(reply, `${username} ${email}`).toMatchObject({ status: 400, body: taken });
@@ -156,9 +156,9 @@ describe("registering", () => {
     });
   });
 
-  it("takes five registrations a minute", async () => {
+  it("takes ten registrations a minute", async () => {
     const { clock, post } = setupBackend();
-    for (let n = 0; n < 5; n += 1) {
+    for (let n = 0; n < 10; n += 1) {
       expect(
         (
           await post(REGISTER, {
@@ -169,11 +169,15 @@ describe("registering", () => {
         ).status,
       ).toBe(200);
     }
-    const sixth = await post(REGISTER, { username: "u5", email: "u5@b.test", password: PASSWORD });
-    expect(sixth.status).toBe(429);
+    const eleventh = await post(REGISTER, {
+      username: "u10",
+      email: "u10@b.test",
+      password: PASSWORD,
+    });
+    expect(eleventh.status).toBe(429);
     clock.advance(60_000);
     expect(
-      (await post(REGISTER, { username: "u5", email: "u5@b.test", password: PASSWORD })).status,
+      (await post(REGISTER, { username: "u10", email: "u10@b.test", password: PASSWORD })).status,
     ).toBe(200);
   });
 });
@@ -449,9 +453,9 @@ describe("resetting a password with the mailed code", () => {
     expect((await post(RESET, { ...body("x"), code: ["CODE0001"] })).status).toBe(400);
   });
 
-  it("takes five attempts a minute, wrong codes included", async () => {
+  it("takes ten attempts a minute, wrong codes included", async () => {
     const { post } = await mailed();
-    for (let n = 0; n < 5; n += 1) expect((await post(RESET, body("WRONG"))).status).toBe(400);
+    for (let n = 0; n < 10; n += 1) expect((await post(RESET, body("WRONG"))).status).toBe(400);
     expect((await post(RESET, body("CODE0001"))).status).toBe(429);
   });
 });
@@ -517,10 +521,10 @@ describe("changing the password", () => {
     );
   });
 
-  it("takes five attempts a minute", async () => {
+  it("takes ten attempts a minute", async () => {
     const { post, signInDemo } = setupBackend();
     const { token } = await signInDemo();
-    for (let n = 0; n < 5; n += 1) {
+    for (let n = 0; n < 10; n += 1) {
       expect((await post(CHANGE, { ...change, currentPassword: "wrong" }, { token })).status).toBe(
         400,
       );

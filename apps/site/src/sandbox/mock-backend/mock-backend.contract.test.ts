@@ -321,7 +321,7 @@ const scenario = async (driver: Driver): Promise<unknown[]> => {
     body: { data: { displayName: "Demo", bio: "Hi" } },
     token: owner,
   });
-  const key = String((created?.data as { documentId: string }).documentId);
+  const key = (created?.data as { documentId: string }).documentId;
   await run([
     [
       "profile duplicate",

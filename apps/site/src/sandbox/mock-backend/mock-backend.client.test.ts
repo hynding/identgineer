@@ -41,6 +41,14 @@ const setup = () => {
   return { clock, backend, client, makeClient };
 };
 
+/** Lets the clock's timers and the requests they start run, a step at a time, as a real clock does. */
+const elapse = async (clock: ReturnType<typeof createManualClock>, ms: number): Promise<void> => {
+  for (let left = ms; left > 0; left -= 30_000) {
+    clock.advance(Math.min(30_000, left));
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+};
+
 const failure = async (promise: Promise<unknown>): Promise<IdentityError> => {
   try {
     await promise;
@@ -101,9 +109,13 @@ describe("the identity client against the mock backend", () => {
     });
     expect(client.getState().status).toBe("signed-in");
     expect(await client.signOut({ everywhere: true })).toEqual({ outcome: "signed-out" });
+    // Registering, signing out, signing in, reading the account again, the password change's new
+    // session and signing out everywhere: the client tells each to its listeners.
     expect(states.map((state) => state.status)).toEqual([
       "signed-in",
       "signed-out",
+      "signed-in",
+      "signed-in",
       "signed-in",
       "signed-out",
     ]);
@@ -128,7 +140,7 @@ describe("the identity client against the mock backend", () => {
     });
   });
 
-  it("refuses an expired code as the client's validation failure", async () => {
+  it("refuses an expired code as the client refuses any code the server does not accept", async () => {
     const { clock, backend, client } = setup();
     await client.requestPasswordReset({ email: DEMO_ACCOUNT.email });
     const code = backend.outbox()[0]?.code ?? "";
@@ -140,7 +152,7 @@ describe("the identity client against the mock backend", () => {
         passwordConfirmation: "a new password",
       }),
     );
-    expect(error.code).toBe("validation");
+    expect(error.code).toBe("invalid-credentials");
   });
 
   it("resumes a session on a new client from the cookie the mock holds, as a reload does", async () => {
@@ -161,7 +173,7 @@ describe("the identity client against the mock backend", () => {
   it("refreshes the access token on its own when ten minutes have passed", async () => {
     const { clock, backend, client } = setup();
     await client.signIn({ identifier: DEMO_ACCOUNT.email, password: DEMO_ACCOUNT.password });
-    clock.advance(11 * 60_000);
+    await elapse(clock, 11 * 60_000);
     await expect(client.currentUser()).resolves.toMatchObject({ username: DEMO_ACCOUNT.username });
     expect(
       backend

@@ -75,7 +75,7 @@ describe("the request log", () => {
   it("is a copy: changing what is handed out changes nothing", async () => {
     const { backend, get } = setupBackend();
     await get("/api/nothing");
-    const handed = backend.requests() as { status: number }[];
+    const handed = backend.requests() as unknown as { status: number }[];
     expect(() => {
       handed[0] = { status: 0 };
     }).toThrow();
@@ -105,7 +105,7 @@ describe("the outbox", () => {
 });
 
 describe("hearing of changes", () => {
-  it("tells a listener after each request is answered, after each mail and on reset", async () => {
+  it("tells a listener after each request answered, after a device is added and on reset", async () => {
     const { backend, get, post } = setupBackend();
     const heard = vi.fn();
     const stop = backend.subscribe(heard);
@@ -113,11 +113,13 @@ describe("hearing of changes", () => {
     expect(heard).toHaveBeenCalledTimes(1);
     await post("/api/auth/forgot-password", { email: DEMO_ACCOUNT.email });
     expect(heard).toHaveBeenCalledTimes(2);
-    backend.reset();
+    backend.addDevice(1);
     expect(heard).toHaveBeenCalledTimes(3);
+    backend.reset();
+    expect(heard).toHaveBeenCalledTimes(4);
     stop();
     await get("/api/nothing");
-    expect(heard).toHaveBeenCalledTimes(3);
+    expect(heard).toHaveBeenCalledTimes(4);
   });
 
   it("is not stopped by a listener that throws", async () => {
