@@ -70,16 +70,38 @@ export class SiteSandboxSnippetsGate {
 
   private mount() {
     this.observer?.disconnect();
-    // A visitor who was on the button when the panel replaced it has not moved, and must not be
-    // left without a place in the page.
-    this.takeFocus = this.takeFocus || document.activeElement === this.button;
     this.mounted = true;
+  }
+
+  /**
+   * Where a visitor in the stand-in is to be when the panel takes its place: the panel's open tab
+   * for the button, the snippet's region for the region, and nowhere the page has not put them for
+   * a visitor who is elsewhere. It is decided as the stand-in goes, not as the panel is mounted,
+   * since the visitor may reach the stand-in while the panel's scripts are on their way.
+   */
+  private async handOver(panel: HTMLSiteSandboxSnippetsElement) {
+    const active = document.activeElement;
+    if (this.placeholder === undefined || active === null || !this.placeholder.contains(active)) {
+      return;
+    }
+    if (active === this.button) {
+      const tabs = Array.from(panel.querySelectorAll<HTMLIdgTabElement>("idg-tab"));
+      await Promise.all(tabs.map((tab) => tab.componentOnReady()));
+      panel.querySelector<HTMLElement>('idg-tab[aria-selected="true"]')?.focus();
+    } else {
+      panel
+        .querySelector<HTMLElement>("idg-tab-panel:not([hidden]) .sandbox-snippet-scroll")
+        ?.focus();
+    }
   }
 
   private readonly watch = (panel: HTMLSiteSandboxSnippetsElement | undefined) => {
     if (panel === undefined || this.waitingForPanel) return;
     this.waitingForPanel = true;
-    void panel.componentOnReady().then(() => (this.drawn = true));
+    void panel.componentOnReady().then(async () => {
+      await this.handOver(panel);
+      this.drawn = true;
+    });
   };
 
   private readonly ask = () => {
