@@ -935,7 +935,7 @@ snippets" button for a visitor who asks), or at once where the browser has no
 `IntersectionObserver`, and a visit that does not scroll down to it does not fetch its scripts.
 Measured with `node lighthouse/run.ts --only /sandbox/` on the merged head (bytes as gzip
 transfers them, the same in every run; the slot editor alone: 288,619 and 60,414), the sandbox's
-JavaScript is 290,111 bytes in 49 requests and its CSS 61,977, so no budget was changed (the
+JavaScript is 290,485 bytes in 49 requests and its CSS 61,977, so no budget was changed (the
 stand-in's list, which has the tabs' own measures, and the panel's fixed box are most of what the
 CSS gained). A panel built whole into the page, with the real `idg-tabs` and the Copy row there
 from the first paint, was measured first and cost 296,845 and then 296,739 bytes of JavaScript,
@@ -983,7 +983,7 @@ of 120ms and 98, and 60 KB of style. It still counts the load of the frame, a do
 whose script and stylesheets are transferred again: the frame asks for them anonymously from its
 opaque origin, and the browser keeps what such a document loads apart from what the page loaded,
 from any host, cached or not: 64 KB of script and 15 KB of style of the page's 290 KB and 62 KB. Its
-script is within the default budget, and the most of any page held to it (290,111 bytes with the
+script is within the default budget, and the most of any page held to it (290,485 bytes with the
 snippets; the slot editor alone took it from 282,857 to 288,619); its style has a budget of its own,
 62 KB, and is 61,977 bytes (60,414 with the slot editor alone, the snippets' stand-in and box the rest). The frame's page,
 measured alone, is within the default. The sandbox's two components show and follow the variation
