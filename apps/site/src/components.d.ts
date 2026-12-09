@@ -171,10 +171,16 @@ export namespace Components {
      * a visitor who never scrolls to the panel does not need them: they are fetched when the panel nears
      * the window, when a visitor asks for it with the button, or at once where the browser cannot tell
      * what is near. The heading is always in the page, so a heading list and a link to it find the panel
-     * before it has mounted. The placeholder and the mounted panel have one block size, whatever the
-     * panel holds (`--sandbox-snippets-height`, in sandbox.css): the snippet and its notes scroll inside
-     * it. The gate gives the panel's element that size as it mounts it, before the panel has drawn
-     * anything, so mounting changes the height of nothing outside the panel.
+     * before it has mounted.
+     * Until then the panel is drawn without the tabs' code: a list of four tab-shaped labels, which the
+     * stylesheet gives the tabs' own measures (`.skeleton-*`, in sandbox.css, held equal to the real
+     * list by a test over every design, layout, UX mode and text size), the box the snippet will fill,
+     * whose block size is fixed (`--sandbox-snippets-box`), and the Copy row, which is the real button,
+     * not yet to be used. What mounts replaces them with the same measures, so nothing outside the
+     * panel moves, however the design, layout, UX mode and text size size the tabs. The panel is
+     * fetched and drawn out of the flow, unseen, with those in place; only when it has drawn all of
+     * itself (the tabs too) do they give way to it (`.sandbox-snippets-stack`, in sandbox.css), so the
+     * page never holds a panel half drawn. The gate gives the panel's element its class as it mounts it.
      */
     interface SiteSandboxSnippetsGate {
         /**
@@ -337,10 +343,16 @@ declare global {
      * a visitor who never scrolls to the panel does not need them: they are fetched when the panel nears
      * the window, when a visitor asks for it with the button, or at once where the browser cannot tell
      * what is near. The heading is always in the page, so a heading list and a link to it find the panel
-     * before it has mounted. The placeholder and the mounted panel have one block size, whatever the
-     * panel holds (`--sandbox-snippets-height`, in sandbox.css): the snippet and its notes scroll inside
-     * it. The gate gives the panel's element that size as it mounts it, before the panel has drawn
-     * anything, so mounting changes the height of nothing outside the panel.
+     * before it has mounted.
+     * Until then the panel is drawn without the tabs' code: a list of four tab-shaped labels, which the
+     * stylesheet gives the tabs' own measures (`.skeleton-*`, in sandbox.css, held equal to the real
+     * list by a test over every design, layout, UX mode and text size), the box the snippet will fill,
+     * whose block size is fixed (`--sandbox-snippets-box`), and the Copy row, which is the real button,
+     * not yet to be used. What mounts replaces them with the same measures, so nothing outside the
+     * panel moves, however the design, layout, UX mode and text size size the tabs. The panel is
+     * fetched and drawn out of the flow, unseen, with those in place; only when it has drawn all of
+     * itself (the tabs too) do they give way to it (`.sandbox-snippets-stack`, in sandbox.css), so the
+     * page never holds a panel half drawn. The gate gives the panel's element its class as it mounts it.
      */
     interface HTMLSiteSandboxSnippetsGateElement extends Components.SiteSandboxSnippetsGate, HTMLStencilElement {
     }
@@ -533,10 +545,16 @@ declare namespace LocalJSX {
      * a visitor who never scrolls to the panel does not need them: they are fetched when the panel nears
      * the window, when a visitor asks for it with the button, or at once where the browser cannot tell
      * what is near. The heading is always in the page, so a heading list and a link to it find the panel
-     * before it has mounted. The placeholder and the mounted panel have one block size, whatever the
-     * panel holds (`--sandbox-snippets-height`, in sandbox.css): the snippet and its notes scroll inside
-     * it. The gate gives the panel's element that size as it mounts it, before the panel has drawn
-     * anything, so mounting changes the height of nothing outside the panel.
+     * before it has mounted.
+     * Until then the panel is drawn without the tabs' code: a list of four tab-shaped labels, which the
+     * stylesheet gives the tabs' own measures (`.skeleton-*`, in sandbox.css, held equal to the real
+     * list by a test over every design, layout, UX mode and text size), the box the snippet will fill,
+     * whose block size is fixed (`--sandbox-snippets-box`), and the Copy row, which is the real button,
+     * not yet to be used. What mounts replaces them with the same measures, so nothing outside the
+     * panel moves, however the design, layout, UX mode and text size size the tabs. The panel is
+     * fetched and drawn out of the flow, unseen, with those in place; only when it has drawn all of
+     * itself (the tabs too) do they give way to it (`.sandbox-snippets-stack`, in sandbox.css), so the
+     * page never holds a panel half drawn. The gate gives the panel's element its class as it mounts it.
      */
     interface SiteSandboxSnippetsGate {
         /**
@@ -695,10 +713,16 @@ declare module "@stencil/core" {
              * a visitor who never scrolls to the panel does not need them: they are fetched when the panel nears
              * the window, when a visitor asks for it with the button, or at once where the browser cannot tell
              * what is near. The heading is always in the page, so a heading list and a link to it find the panel
-             * before it has mounted. The placeholder and the mounted panel have one block size, whatever the
-             * panel holds (`--sandbox-snippets-height`, in sandbox.css): the snippet and its notes scroll inside
-             * it. The gate gives the panel's element that size as it mounts it, before the panel has drawn
-             * anything, so mounting changes the height of nothing outside the panel.
+             * before it has mounted.
+             * Until then the panel is drawn without the tabs' code: a list of four tab-shaped labels, which the
+             * stylesheet gives the tabs' own measures (`.skeleton-*`, in sandbox.css, held equal to the real
+             * list by a test over every design, layout, UX mode and text size), the box the snippet will fill,
+             * whose block size is fixed (`--sandbox-snippets-box`), and the Copy row, which is the real button,
+             * not yet to be used. What mounts replaces them with the same measures, so nothing outside the
+             * panel moves, however the design, layout, UX mode and text size size the tabs. The panel is
+             * fetched and drawn out of the flow, unseen, with those in place; only when it has drawn all of
+             * itself (the tabs too) do they give way to it (`.sandbox-snippets-stack`, in sandbox.css), so the
+             * page never holds a panel half drawn. The gate gives the panel's element its class as it mounts it.
              */
             "site-sandbox-snippets-gate": LocalJSX.IntrinsicElements["site-sandbox-snippets-gate"] & JSXBase.HTMLAttributes<HTMLSiteSandboxSnippetsGateElement>;
             /**

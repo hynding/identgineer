@@ -1,4 +1,4 @@
-import { isFramework, type Framework } from "./index.ts";
+import { isFramework, type Framework } from "./frameworks.ts";
 
 /**
  * The framework tab a visitor last chose is a preference of theirs, kept in their browser and not

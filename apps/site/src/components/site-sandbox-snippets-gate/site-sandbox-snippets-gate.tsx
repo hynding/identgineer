@@ -1,6 +1,7 @@
 import { Build, Component, Prop, State, h } from "@stencil/core";
 import type { CatalogueEntry } from "../../sandbox/catalogue";
 import type { SandboxState } from "../../sandbox/state";
+import { FRAMEWORKS, FRAMEWORK_LABELS } from "../../sandbox/snippets/frameworks";
 
 /**
  * How far below or above the window the placeholder is when the snippets mount. A page is read
@@ -15,10 +16,17 @@ const NEAR = "1200px 0px";
  * a visitor who never scrolls to the panel does not need them: they are fetched when the panel nears
  * the window, when a visitor asks for it with the button, or at once where the browser cannot tell
  * what is near. The heading is always in the page, so a heading list and a link to it find the panel
- * before it has mounted. The placeholder and the mounted panel have one block size, whatever the
- * panel holds (`--sandbox-snippets-height`, in sandbox.css): the snippet and its notes scroll inside
- * it. The gate gives the panel's element that size as it mounts it, before the panel has drawn
- * anything, so mounting changes the height of nothing outside the panel.
+ * before it has mounted.
+ *
+ * Until then the panel is drawn without the tabs' code: a list of four tab-shaped labels, which the
+ * stylesheet gives the tabs' own measures (`.skeleton-*`, in sandbox.css, held equal to the real
+ * list by a test over every design, layout, UX mode and text size), the box the snippet will fill,
+ * whose block size is fixed (`--sandbox-snippets-box`), and the Copy row, which is the real button,
+ * not yet to be used. What mounts replaces them with the same measures, so nothing outside the
+ * panel moves, however the design, layout, UX mode and text size size the tabs. The panel is
+ * fetched and drawn out of the flow, unseen, with those in place; only when it has drawn all of
+ * itself (the tabs too) do they give way to it (`.sandbox-snippets-stack`, in sandbox.css), so the
+ * page never holds a panel half drawn. The gate gives the panel's element its class as it mounts it.
  */
 @Component({ tag: "site-sandbox-snippets-gate" })
 export class SiteSandboxSnippetsGate {
@@ -30,10 +38,13 @@ export class SiteSandboxSnippetsGate {
   @State() mounted = false;
   /** Whether the visitor's focus is to move into the tabs once they are there. */
   @State() takeFocus = false;
+  /** Whether the panel has drawn all of itself, the tabs too, so what stood in for it can go. */
+  @State() drawn = false;
 
   private placeholder: HTMLElement | undefined;
   private button: HTMLButtonElement | undefined;
   private observer: IntersectionObserver | undefined;
+  private waitingForPanel = false;
 
   componentDidLoad() {
     // Never at prerender: the page is saved with the placeholder, which is what hydrates.
@@ -63,6 +74,12 @@ export class SiteSandboxSnippetsGate {
     this.mounted = true;
   }
 
+  private readonly watch = (panel: HTMLSiteSandboxSnippetsElement | undefined) => {
+    if (panel === undefined || this.waitingForPanel) return;
+    this.waitingForPanel = true;
+    void panel.componentOnReady().then(() => (this.drawn = true));
+  };
+
   private readonly ask = () => {
     this.takeFocus = true;
     this.mount();
@@ -76,25 +93,61 @@ export class SiteSandboxSnippetsGate {
           The React, Vue and Angular snippets use the custom element directly: wrapper packages for
           them are planned.
         </p>
-        {this.mounted ? (
-          <site-sandbox-snippets
-            class="sandbox-snippets-body"
-            entry={this.entry}
-            state={this.state}
-            takeFocus={this.takeFocus}
-          />
-        ) : (
-          <div class="sandbox-snippets-placeholder" ref={(element) => (this.placeholder = element)}>
-            <button
-              type="button"
-              class="sandbox-snippets-show"
-              ref={(element) => (this.button = element)}
-              onClick={this.ask}
+        <div class="sandbox-snippets-stack">
+          {this.mounted ? (
+            <site-sandbox-snippets
+              key="panel"
+              ref={this.watch}
+              class="sandbox-snippets-body"
+              entry={this.entry}
+              state={this.state}
+              takeFocus={this.takeFocus}
+            />
+          ) : null}
+          {this.drawn ? null : (
+            <div
+              key="standin"
+              class="sandbox-snippets-body sandbox-snippets-standin"
+              ref={(element) => (this.placeholder = element)}
             >
-              Show snippets
-            </button>
-          </div>
-        )}
+              <div class="sandbox-snippets-skeleton">
+                <div class="skeleton-list" aria-hidden="true">
+                  {FRAMEWORKS.map((framework) => (
+                    <span class="skeleton-tab">
+                      <span class="skeleton-face">{FRAMEWORK_LABELS[framework]}</span>
+                    </span>
+                  ))}
+                </div>
+                <div
+                  class="sandbox-snippet-scroll"
+                  role="region"
+                  tabindex={0}
+                  aria-label="Snippets"
+                >
+                  <button
+                    type="button"
+                    class="sandbox-snippets-show"
+                    ref={(element) => (this.button = element)}
+                    onClick={this.ask}
+                  >
+                    Show snippets
+                  </button>
+                </div>
+              </div>
+              <div class="sandbox-snippet-actions">
+                <idg-button
+                  variant="secondary"
+                  size="sm"
+                  disabled
+                  accessibleDescription="Available once the snippets are shown."
+                >
+                  Copy snippet
+                </idg-button>
+                <p class="sandbox-snippet-status" role="status" />
+              </div>
+            </div>
+          )}
+        </div>
       </section>
     );
   }

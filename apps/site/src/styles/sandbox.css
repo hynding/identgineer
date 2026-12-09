@@ -289,21 +289,117 @@
   min-inline-size: 0;
 }
 
-/* The snippet and its notes scroll down in a box of the panel's height, whatever they hold: the
-   box is a region the keyboard reaches, and the panel is as tall as its placeholder. A line of the
-   snippet scrolls sideways in its own box, inside this one. */
+.sandbox-snippets {
+  /* The box the snippet and its notes scroll in has this block size, with the snippet there or not,
+     whatever the snippet is: the tabs above it and the Copy row below it take what height they
+     take in the design, layout, UX mode and text size, and never any of the box's, so the box can
+     not be squeezed away and nothing moves when the writers fill it. At least 12rem, which is
+     about eight lines of the snippet at 100% text and grows with the text. */
+  --sandbox-snippets-box: max(12rem, calc(var(--idg-size-m) * 0.6));
+}
+
+/* The panel is drawn out of the flow, unseen, while it loads, and the stand-in holds its place:
+   Stencil marks the panel hydrated once it and the tabs in it are drawn, and then the stand-in goes. */
+.sandbox-snippets-stack {
+  position: relative;
+  min-inline-size: 0;
+}
+
+.sandbox-snippets-stack > site-sandbox-snippets:not(.hydrated) {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: 0;
+}
+
+.sandbox-snippets-stack > .hydrated ~ .sandbox-snippets-standin {
+  display: none;
+}
+
+/* The lazy panel and what stands in for it until it mounts are the same grid. */
+.sandbox-snippets-body {
+  display: grid;
+  gap: calc(var(--idg-space-m) * var(--idg-density-gap-scale));
+  min-inline-size: 0;
+}
+
+.sandbox-snippets-body > * {
+  min-inline-size: 0;
+}
+
+/* Until the tabs mount, four labels drawn with the measures of idg-tabs' list and of idg-tab, which
+   a test holds equal to the real list in every design, layout, UX mode and text size. */
+.sandbox-snippets-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--idg-space-s) * var(--idg-density-gap-scale));
+  min-inline-size: 0;
+}
+
+.skeleton-list {
+  /* The padding, which a tab may reach into at its end before its label wraps, as in the real list. */
+  --_list-pad: max(
+    calc(var(--idg-focus-ring-offset) + var(--idg-focus-ring-width) * var(--idg-focus-emphasis)),
+    var(--idg-space-xs)
+  );
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--idg-space-2xs) * var(--idg-density-gap-scale));
+  max-inline-size: 100%;
+  padding: var(--_list-pad);
+  border-block-end: var(--idg-border-width) var(--idg-border-style) var(--idg-border-color);
+}
+
+.skeleton-tab {
+  display: inline-flex;
+  flex: none;
+  max-inline-size: calc(100% + var(--_list-pad) + 1px);
+}
+
+.skeleton-face {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: var(--idg-density-target-size);
+  min-inline-size: var(--idg-density-target-size);
+  padding-block: var(--idg-density-control-padding-block);
+  padding-inline: clamp(
+    var(--idg-space-3xs),
+    calc(100vw - 12rem),
+    calc(var(--idg-space-m) * var(--idg-density-gap-scale))
+  );
+  /* In longhands: a design may give the width as two lengths, which the shorthand would drop. */
+  border-width: var(--idg-surface-border-width);
+  border-style: var(--idg-surface-border-style);
+  border-color: transparent;
+  color: var(--idg-color-text-muted);
+  font-family: var(--idg-font-family-body);
+  font-size: calc(var(--idg-font-size-step-0) * var(--idg-ux-type-scale));
+  font-weight: var(--idg-font-weight-semibold);
+  letter-spacing: var(--idg-font-body-letter-spacing);
+  line-height: var(--idg-font-body-line-height);
+  text-transform: var(--idg-ornament-control-transform);
+  inline-size: max-content;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+
+/* The snippet and its notes scroll down in a box of one block size, whatever they hold: the box is
+   a region the keyboard reaches. A line of the snippet scrolls sideways in its own box, inside this
+   one. */
 .sandbox-snippet-scroll {
   box-sizing: border-box;
-  block-size: 100%;
+  block-size: var(--sandbox-snippets-box);
   overflow-x: hidden;
   overflow-y: auto;
   padding-block: var(--idg-space-2xs);
 }
 
+/* The ring is drawn inside the box: this box clips what is drawn outside it, to the sides too. */
 .sandbox-snippet-scroll:focus-visible {
   outline: calc(var(--idg-focus-ring-width) * var(--idg-focus-emphasis)) var(--idg-focus-ring-style)
     var(--idg-color-focus-ring);
-  outline-offset: var(--idg-focus-ring-offset);
+  outline-offset: calc(var(--idg-focus-ring-width) * var(--idg-focus-emphasis) * -1);
 }
 
 .sandbox-snippet {
@@ -351,52 +447,6 @@
   margin: 0;
   min-inline-size: 0;
   overflow-wrap: anywhere;
-}
-
-/* The snippet panel is mounted when it nears the window (site-sandbox-snippets-gate), and until then
-   its place is held at about the height it will have, so mounting moves little below it. */
-.sandbox-snippets {
-  /* One block size for the placeholder and the mounted panel, so mounting moves nothing below it;
-     what the panel holds scrolls inside it, and its rows give way to each other, not to the page. */
-  --sandbox-snippets-height: calc(var(--idg-size-m) * 1.2);
-}
-
-.sandbox-snippets-body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) auto;
-  block-size: var(--sandbox-snippets-height);
-  gap: calc(var(--idg-space-m) * var(--idg-density-gap-scale));
-  min-inline-size: 0;
-}
-
-.sandbox-snippets-body > * {
-  min-inline-size: 0;
-}
-
-.sandbox-snippets-placeholder {
-  block-size: var(--sandbox-snippets-height);
-}
-
-.sandbox-snippets-body idg-tabs {
-  min-block-size: 0;
-}
-
-.sandbox-snippets-body idg-tabs::part(tabs) {
-  block-size: 100%;
-}
-
-.sandbox-snippets-body idg-tabs::part(panels) {
-  flex: 1 1 0;
-  min-block-size: 0;
-}
-
-.sandbox-snippets-body idg-tab-panel {
-  block-size: 100%;
-}
-
-.sandbox-snippets-body idg-tab-panel::part(panel) {
-  block-size: 100%;
 }
 
 .sandbox-snippets-show {
