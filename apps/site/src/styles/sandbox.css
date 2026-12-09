@@ -83,6 +83,12 @@
   overflow: auto hidden;
 }
 
+/* Its scrollbar is there from the first width chosen, wide enough to scroll or not, so that the
+   stage is as tall at every width and nothing below it moves when the width does. */
+.sandbox-stage.has-width {
+  overflow-x: scroll;
+}
+
 .sandbox-stage > * {
   grid-area: 1 / 1;
 }
@@ -468,7 +474,8 @@
 }
 
 /* The ring is drawn inside the box: this box clips what is drawn outside it, to the sides too. */
-.sandbox-snippet-scroll:focus-visible {
+.sandbox-snippet-scroll:focus-visible,
+.sandbox-stage:focus-visible {
   outline: calc(var(--idg-focus-ring-width) * var(--idg-focus-emphasis)) var(--idg-focus-ring-style)
     var(--idg-color-focus-ring);
   outline-offset: calc(var(--idg-focus-ring-width) * var(--idg-focus-emphasis) * -1);

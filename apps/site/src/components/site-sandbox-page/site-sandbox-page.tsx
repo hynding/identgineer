@@ -593,10 +593,16 @@ export class SiteSandboxPage {
   }
 
   /** Sets the preview's width, or fit with none, and takes back what was typed that was no width. */
-  private setWidth(tag: string, drawnIn: number, width: number | undefined, undo: () => void) {
+  private setWidth(
+    tag: string,
+    drawnIn: number,
+    width: number | undefined,
+    control: string,
+    undo: () => void,
+  ) {
     const said = width === undefined ? "fit to the stage" : `${String(width)} pixels`;
     const edit: StateEdit = { tag, drawnIn, kind: "width", value: width };
-    if (this.editLook(edit, "look/width", `Preview width: ${said}.`, undo)) {
+    if (this.editLook(edit, control, `Preview width: ${said}.`, undo)) {
       this.widthDraft = undefined;
     }
   }
@@ -610,11 +616,16 @@ export class SiteSandboxPage {
     const { tag, width } = state;
     const drawnIn = this.generation;
     const refused = this.refusalAt("look/width");
+    const refusedField = this.refusalAt("look/width-field");
     const preset = width === undefined || PRESET_WIDTHS.includes(width);
     const held = () => String(this.state?.width ?? "");
     const choice = width === undefined ? UNSET : preset ? String(width) : CUSTOM_WIDTH;
     return [
-      <idg-field class="sandbox-control" label="Preview width">
+      <idg-field
+        class="sandbox-control"
+        label="Preview width"
+        {...(refused === undefined ? {} : { error: refused })}
+      >
         <idg-select
           value={choice}
           onIdgChange={(event: CustomEvent<{ readonly value: string }>) => {
@@ -624,7 +635,7 @@ export class SiteSandboxPage {
             const unchanged = chosen !== UNSET && next === undefined;
             const select = event.target as FieldElement;
             if (unchanged) select.value = choice;
-            else this.setWidth(tag, drawnIn, next, () => (select.value = choice));
+            else this.setWidth(tag, drawnIn, next, "look/width", () => (select.value = choice));
           }}
         >
           <option value={UNSET} selected={width === undefined}>
@@ -646,18 +657,17 @@ export class SiteSandboxPage {
         class="sandbox-control"
         label="Preview width in CSS pixels"
         hint={`${String(WIDTH_MIN)} to ${String(WIDTH_MAX)}. Empty fits the stage.`}
-        {...(refused === undefined && this.widthDraft === undefined
+        {...(refusedField === undefined && this.widthDraft === undefined
           ? {}
           : {
               error:
-                refused ??
+                refusedField ??
                 `Not used: a whole number of pixels from ${String(WIDTH_MIN)} to ${String(WIDTH_MAX)}. The preview keeps the width it has.`,
             })}
       >
         <idg-input
           type="text"
           inputmode="numeric"
-          maxlength={String(WIDTH_MAX).length + 1}
           value={this.widthDraft ?? held()}
           invalid={this.widthDraft !== undefined}
           onIdgInput={(event: CustomEvent<{ readonly value: string }>) => {
@@ -668,7 +678,7 @@ export class SiteSandboxPage {
               this.widthDraft = event.detail.value;
               return;
             }
-            this.setWidth(tag, drawnIn, next, () => {
+            this.setWidth(tag, drawnIn, next, "look/width-field", () => {
               field.value = held();
             });
           }}
@@ -1394,7 +1404,12 @@ export class SiteSandboxPage {
             "sandbox-stage": true,
             "is-shown": this.frameShown,
             "is-measuring": this.sizing.measuring,
+            "has-width": state.width !== undefined,
           }}
+          // A stage that may scroll sideways is a region the keyboard reaches and names.
+          {...(state.width === undefined
+            ? {}
+            : { role: "region", tabindex: 0, "aria-label": "Preview stage" })}
           // While the frame is measured at its most, the stage keeps the height it showed.
           style={
             this.sizing.measuring
