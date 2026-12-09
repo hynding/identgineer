@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SANDBOX_LIMITS, type PropValue } from "./catalogue.ts";
-import { blockOf, newBlock, type BlockEdit } from "./slot-blocks.ts";
+import { blockOf, blockShape, newBlock, type BlockEdit } from "./slot-blocks.ts";
 import {
   CONTENT_LIMITS,
   ELEMENTS,
@@ -266,7 +266,11 @@ describe("an edit from a control", () => {
       ),
     ).toEqual(state({}, { "": ["Save"] }));
     expect(
-      afterEdit(open, content("idg-button", "", { op: "text", index: 0, text: "Go" }), CATALOGUE),
+      afterEdit(
+        open,
+        content("idg-button", "", { op: "text", index: 0, text: "Go", drawn: "text" }),
+        CATALOGUE,
+      ),
     ).toEqual(state({ variant: "ghost" }, { "": ["Go"] }));
     expect(
       afterEdit(
@@ -290,13 +294,17 @@ describe("an edit from a control", () => {
       );
     }
     expect(Object.keys(card?.slots ?? {})).toEqual(["", "footer", "header"]);
-    card = afterEdit(card, content("idg-card", "footer", { op: "remove", index: 0 }), CATALOGUE);
+    card = afterEdit(
+      card,
+      content("idg-card", "footer", { op: "remove", index: 0, drawn: "element idg-button" }),
+      CATALOGUE,
+    );
     expect(Object.keys(card?.slots ?? {})).toEqual(["", "header"]);
   });
 
   it("is dropped when it is from a control of a component no longer open, or before one is", () => {
     const icon = startState(ICON);
-    const text = content("idg-button", "", { op: "text", index: 0, text: "Stale" });
+    const text = content("idg-button", "", { op: "text", index: 0, text: "Stale", drawn: "text" });
     expect(afterEdit(icon, text, CATALOGUE)).toBe(undefined);
     expect(
       afterEdit(icon, { tag: "idg-button", kind: "prop", name: "href", value: "/a/" }, CATALOGUE),
@@ -306,10 +314,18 @@ describe("an edit from a control", () => {
 
   it("is dropped when the block it edits is no longer there, or it would take the content past its bounds", () => {
     expect(
-      afterEdit(open, content("idg-button", "", { op: "text", index: 3, text: "x" }), CATALOGUE),
+      afterEdit(
+        open,
+        content("idg-button", "", { op: "text", index: 3, text: "x", drawn: "text" }),
+        CATALOGUE,
+      ),
     ).toBe(undefined);
     expect(
-      afterEdit(open, content("idg-button", "", { op: "move", index: 0, by: -1 }), CATALOGUE),
+      afterEdit(
+        open,
+        content("idg-button", "", { op: "move", index: 0, by: -1, drawn: "text" }),
+        CATALOGUE,
+      ),
     ).toBe(undefined);
     expect(
       afterEdit(
@@ -318,6 +334,7 @@ describe("an edit from a control", () => {
           op: "text",
           index: 0,
           text: "x".repeat(CONTENT_LIMITS.text + 1),
+          drawn: "text",
         }),
         CATALOGUE,
       ),
@@ -328,20 +345,38 @@ describe("an edit from a control", () => {
     );
   });
 
-  it("leaves out a slot whose text is all emptied", () => {
+  it("leaves out a slot whose one block of text is emptied, and keeps every other block", () => {
     expect(
-      afterEdit(open, content("idg-button", "", { op: "text", index: 0, text: "" }), CATALOGUE),
+      afterEdit(
+        open,
+        content("idg-button", "", { op: "text", index: 0, text: "", drawn: "text" }),
+        CATALOGUE,
+      ),
     ).toEqual(state({ variant: "ghost" }));
+    // An empty block beside the one typed away stays, as the editor shows it: none is removed
+    // that the visitor did not remove.
+    const pair = state({}, { "": ["hello", ""] }, "idg-card");
+    expect(
+      afterEdit(
+        pair,
+        content("idg-card", "", { op: "text", index: 0, text: "", drawn: "text" }),
+        CATALOGUE,
+      ),
+    ).toEqual(state({}, { "": ["", ""] }, "idg-card"));
     const both = state({}, { "": ["Save", element("strong", {}, "now")] });
     expect(
-      afterEdit(both, content("idg-button", "", { op: "text", index: 0, text: "" }), CATALOGUE),
+      afterEdit(
+        both,
+        content("idg-button", "", { op: "text", index: 0, text: "", drawn: "text" }),
+        CATALOGUE,
+      ),
     ).toEqual(state({}, { "": ["", element("strong", {}, "now")] }));
   });
 
   it("says why it is not made: its block is gone, or which bound the state it makes would pass", () => {
     const at = (current: SandboxState, edit: StateEdit) => tryEdit(current, edit, CATALOGUE);
     const text = (index: number, value: string) =>
-      content("idg-button", "", { op: "text", index, text: value });
+      content("idg-button", "", { op: "text", index, text: value, drawn: "text" });
     expect(at(open, text(3, "x"))).toEqual({ refused: "gone" });
     expect(at(startState(ICON), text(0, "x"))).toEqual({ refused: "gone" });
     expect(at(open, text(0, "x".repeat(1_000)))).toHaveProperty("state");
@@ -365,6 +400,74 @@ describe("an edit from a control", () => {
     if ("state" in made) expect(encodeState(made.state).length).toBeLessThanOrEqual(8_000);
     expect(at(open, euros(most + 1))).toEqual({ refused: "address" });
     expect(SANDBOX_LIMITS.fragment).toBe(8_000);
+  });
+
+  it("is dropped as gone, and never throws, when the block in its place is not the one its control was drawn for", () => {
+    // A control drawn before an address of the same component opened, fired before the page draws
+    // again: the block now at its place is another kind, or holds more than the control showed.
+    const card = (nodes: SlotNode[], slot = "") => state({}, { [slot]: nodes }, "idg-card");
+    const typed = { op: "text", index: 0, text: "a2", drawn: "text" } as const;
+    expect(tryEdit(card([element("br")]), content("idg-card", "", typed), CATALOGUE)).toEqual({
+      refused: "gone",
+    });
+    const nested = card([element("p", {}, "x", element("strong", {}, "y"))]);
+    expect(tryEdit(nested, content("idg-card", "", typed), CATALOGUE)).toEqual({
+      refused: "gone",
+    });
+    const href = { op: "prop", index: 0, name: "href", value: "/x/", drawn: "element idg-link" };
+    expect(
+      tryEdit(
+        card([element("idg-button", {}, "go")], "footer"),
+        content("idg-card", "footer", href as BlockEdit),
+        CATALOGUE,
+      ),
+    ).toEqual({ refused: "gone" });
+    // The same kind of block is the one its control edits, as the state opened holds it.
+    expect(afterEdit(card(["b"]), content("idg-card", "", typed), CATALOGUE)).toEqual(card(["a2"]));
+  });
+
+  it("refuses text that holds half a character (a lone surrogate), which an address cannot keep", () => {
+    for (const text of ["a\uD800b", "\uDC00", "x\uD83D"]) {
+      expect(
+        tryEdit(
+          open,
+          content("idg-button", "", { op: "text", index: 0, text, drawn: "text" }),
+          CATALOGUE,
+        ),
+      ).toEqual({ refused: "unpaired" });
+      expect(
+        tryEdit(open, content("idg-button", "", { op: "add", node: text }), CATALOGUE),
+      ).toEqual({ refused: "unpaired" });
+      expect(
+        tryEdit(
+          open,
+          { tag: "idg-button", kind: "prop", name: "href", value: `/${text}` },
+          CATALOGUE,
+        ),
+      ).toEqual({ refused: "unpaired" });
+    }
+    // A whole character written as two halves is one character, and is kept.
+    expect(
+      afterEdit(
+        open,
+        content("idg-button", "", { op: "text", index: 0, text: "😀", drawn: "text" }),
+        CATALOGUE,
+      ),
+    ).toEqual(state({ variant: "ghost" }, { "": ["😀"] }));
+  });
+
+  it("is made at exactly the address's length, and refused one character past it", () => {
+    // Plain letters take one character of the address each, so the text can meet the bound exactly.
+    const text = (length: number) => "€".repeat(875) + "a".repeat(length);
+    const length = (letters: number) =>
+      encodeState(state({ variant: "ghost" }, { "": [text(letters)] })).length;
+    const letters = SANDBOX_LIMITS.fragment - length(0);
+    expect(length(letters)).toBe(8_000);
+    const edit = (count: number) =>
+      content("idg-button", "", { op: "text", index: 0, text: text(count), drawn: "text" });
+    const made = tryEdit(open, edit(letters), CATALOGUE);
+    expect("state" in made && encodeState(made.state).length).toBe(8_000);
+    expect(tryEdit(open, edit(letters + 1), CATALOGUE)).toEqual({ refused: "address" });
   });
 
   it("never makes a state the catalogue refuses otherwise: such an edit is a mistake in the page, and throws", () => {
@@ -405,6 +508,26 @@ describe("slots' content in the address", () => {
     },
     "idg-card",
   );
+
+  it("leaves out text that holds half a character (a lone surrogate), which no address could write back", () => {
+    for (const json of ['["\\ud800"]', '["a\\udc00"]', '[["strong","\\ud83d"]]']) {
+      expect(
+        decodeState(
+          `#v=1&component=idg-button&content=${encodeURIComponent(json)}`,
+          CATALOGUE,
+          ICON,
+        ),
+        json,
+      ).toEqual({ state: state({}), dropped: 1 });
+    }
+    expect(
+      decodeState(
+        `#v=1&component=idg-button&content=${encodeURIComponent('["\\ud83d\\ude00"]')}`,
+        CATALOGUE,
+        ICON,
+      ),
+    ).toEqual({ state: state({}, { "": ["😀"] }), dropped: 0 });
+  });
 
   it("writes the default slot's text alone as it always has, and any other content as its compact tree", () => {
     expect(encodeState(state({}, { "": ["Save"] }))).toBe("v=1&component=idg-button&slot=Save");
@@ -607,6 +730,9 @@ describe("a state the editor makes, at its bounds, through the address", () => {
         CATALOGUE.components.filter((candidate) => candidate.slots.some((slot) => slot.content)),
       );
       let current = startState(entry);
+      // Every state of the walk so far: a control drawn for one of them may fire on a later one, as
+      // one drawn before an address of the same component opened does.
+      const seen: SandboxState[] = [current];
       for (let step = 0; step < 40; step += 1) {
         const slot = pick(entry.slots);
         if (slot.content === undefined) continue;
@@ -615,17 +741,15 @@ describe("a state the editor makes, at its bounds, through the address", () => {
         const takes = SLOT_CONTENT[slot.content];
         const tag = pick(takes);
         const node = nodes[index];
-        const view = node === undefined ? undefined : blockOf(node);
-        // A text edit only of a block that shows its text, as the editor makes them.
-        const shows =
-          view?.kind === "text" ||
-          view?.kind === "list" ||
-          (view?.kind === "element" && view.text !== undefined);
+        // What the control was drawn for: mostly the block there now, else the block at that place
+        // in an earlier state, whatever it was.
+        const drawnFor = random() < 0.7 ? node : pick(seen).slots[slot.name]?.[index];
+        const drawn = drawnFor === undefined ? "text" : blockShape(drawnFor);
         const edits: BlockEdit[] = [
           { op: "add", node: tag === TEXT ? write() : newBlock(tag) },
-          ...(shows ? [{ op: "text", index, text: write() } as const] : []),
-          { op: "remove", index },
-          { op: "move", index, by: 1 },
+          { op: "text", index, text: write(), drawn },
+          { op: "remove", index, drawn },
+          { op: "move", index, by: 1, drawn },
         ];
         const textProps = entry.props.filter(
           (prop) => prop.control.kind === "text" && prop.control.url === undefined,
@@ -646,8 +770,19 @@ describe("a state the editor makes, at its bounds, through the address", () => {
           reasons.add(outcome.refused);
           continue;
         }
+        // An edit reaches only a block of the kind and tag it was drawn for, and text only one
+        // that shows its text.
+        if (edit.kind === "content" && edit.edit.op !== "add") {
+          const before = current.slots[edit.slot]?.[edit.edit.index];
+          expect(before === undefined ? undefined : blockShape(before)).toBe(edit.edit.drawn);
+          if (edit.edit.op === "text") {
+            const view = blockOf(before ?? "");
+            expect(view.kind !== "nested" && view.text !== undefined).toBe(true);
+          }
+        }
         made += 1;
         current = outcome.state;
+        seen.push(current);
         const fragment = encodeState(current);
         expect(fragment.length).toBeLessThanOrEqual(SANDBOX_LIMITS.fragment);
         expect(decodeState(`#${fragment}`, CATALOGUE, ICON)).toEqual({
@@ -658,6 +793,6 @@ describe("a state the editor makes, at its bounds, through the address", () => {
     }
     // The walks reach the bounds as well as stay within them.
     expect(made).toBeGreaterThan(300);
-    expect([...reasons]).toEqual(expect.arrayContaining(["address", "nodes", "text"]));
+    expect([...reasons]).toEqual(expect.arrayContaining(["address", "nodes", "text", "gone"]));
   });
 });
