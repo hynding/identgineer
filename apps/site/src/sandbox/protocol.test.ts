@@ -9,7 +9,7 @@ import {
   renderMessage,
   sandboxMessage,
 } from "./protocol.ts";
-import { checkState, startState, type SandboxState } from "./state.ts";
+import { checkState, startState } from "./state.ts";
 
 const BUTTON: CatalogueEntry = {
   tag: "idg-button",
