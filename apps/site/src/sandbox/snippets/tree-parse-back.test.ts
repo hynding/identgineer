@@ -363,25 +363,32 @@ const READERS: Readonly<Record<Framework, (code: string, entry: CatalogueEntry) 
 
 const HOSTS = [CARD, BUTTON, INPUT, DIALOG, ACCORDION, ACCORDION_ITEM];
 
+// The 600 states of a framework are four tests of 150, so that none of them is long enough for a
+// busy machine to hit the test timeout, and a failure names the part it is in.
+const PARTS = 4;
+const STATES_PER_PART = 150;
+
 describe("every snippet, read as its framework reads it, makes the tree the frame draws", () => {
   for (const framework of ["html", "react", "vue", "angular"] as const) {
-    it(`${framework}: for 600 states built at random from the catalogue`, () => {
-      const next = generator(framework.length * 7_919);
-      let checked = 0;
-      let nested = 0;
-      for (let iteration = 0; iteration < 600; iteration += 1) {
-        const entry = HOSTS[iteration % HOSTS.length] ?? CARD;
-        const state = randomState(entry, next);
-        if (state === undefined) continue;
-        checked += 1;
-        if (JSON.stringify(state.slots).includes('"children":[{')) nested += 1;
-        const { code } = SNIPPET_WRITERS[framework](state, entry, CATALOGUE);
-        const where = `iteration ${String(iteration)}: ${JSON.stringify(state)}\n${code}`;
-        expect(READERS[framework](code, entry), where).toBe(framesTree(state, entry));
-      }
-      // The test is about trees: it must have made them, and deep ones.
-      expect(checked).toBeGreaterThan(450);
-      expect(nested).toBeGreaterThan(40);
-    });
+    for (let part = 0; part < PARTS; part += 1) {
+      it(`${framework}: for ${String(STATES_PER_PART)} states built at random from the catalogue (part ${String(part + 1)} of ${String(PARTS)})`, () => {
+        const next = generator(framework.length * 7_919 + part * 104_729);
+        let checked = 0;
+        let nested = 0;
+        for (let iteration = 0; iteration < STATES_PER_PART; iteration += 1) {
+          const entry = HOSTS[(part * STATES_PER_PART + iteration) % HOSTS.length] ?? CARD;
+          const state = randomState(entry, next);
+          if (state === undefined) continue;
+          checked += 1;
+          if (JSON.stringify(state.slots).includes('"children":[{')) nested += 1;
+          const { code } = SNIPPET_WRITERS[framework](state, entry, CATALOGUE);
+          const where = `part ${String(part + 1)}, iteration ${String(iteration)}: ${JSON.stringify(state)}\n${code}`;
+          expect(READERS[framework](code, entry), where).toBe(framesTree(state, entry));
+        }
+        // The test is about trees: it must have made them, and deep ones.
+        expect(checked).toBeGreaterThan(110);
+        expect(nested).toBeGreaterThan(10);
+      });
+    }
   }
 });
