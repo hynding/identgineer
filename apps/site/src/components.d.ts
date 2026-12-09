@@ -171,7 +171,10 @@ export namespace Components {
      * a visitor who never scrolls to the panel does not need them: they are fetched when the panel nears
      * the window, when a visitor asks for it with the button, or at once where the browser cannot tell
      * what is near. The heading is always in the page, so a heading list and a link to it find the panel
-     * before it has mounted, and the placeholder keeps the panel's height so that mounting moves nothing.
+     * before it has mounted. The placeholder and the mounted panel have one block size, whatever the
+     * panel holds (`--sandbox-snippets-height`, in sandbox.css): the snippet and its notes scroll inside
+     * it. The gate gives the panel's element that size as it mounts it, before the panel has drawn
+     * anything, so mounting changes the height of nothing outside the panel.
      */
     interface SiteSandboxSnippetsGate {
         /**
@@ -334,7 +337,10 @@ declare global {
      * a visitor who never scrolls to the panel does not need them: they are fetched when the panel nears
      * the window, when a visitor asks for it with the button, or at once where the browser cannot tell
      * what is near. The heading is always in the page, so a heading list and a link to it find the panel
-     * before it has mounted, and the placeholder keeps the panel's height so that mounting moves nothing.
+     * before it has mounted. The placeholder and the mounted panel have one block size, whatever the
+     * panel holds (`--sandbox-snippets-height`, in sandbox.css): the snippet and its notes scroll inside
+     * it. The gate gives the panel's element that size as it mounts it, before the panel has drawn
+     * anything, so mounting changes the height of nothing outside the panel.
      */
     interface HTMLSiteSandboxSnippetsGateElement extends Components.SiteSandboxSnippetsGate, HTMLStencilElement {
     }
@@ -527,7 +533,10 @@ declare namespace LocalJSX {
      * a visitor who never scrolls to the panel does not need them: they are fetched when the panel nears
      * the window, when a visitor asks for it with the button, or at once where the browser cannot tell
      * what is near. The heading is always in the page, so a heading list and a link to it find the panel
-     * before it has mounted, and the placeholder keeps the panel's height so that mounting moves nothing.
+     * before it has mounted. The placeholder and the mounted panel have one block size, whatever the
+     * panel holds (`--sandbox-snippets-height`, in sandbox.css): the snippet and its notes scroll inside
+     * it. The gate gives the panel's element that size as it mounts it, before the panel has drawn
+     * anything, so mounting changes the height of nothing outside the panel.
      */
     interface SiteSandboxSnippetsGate {
         /**
@@ -686,7 +695,10 @@ declare module "@stencil/core" {
              * a visitor who never scrolls to the panel does not need them: they are fetched when the panel nears
              * the window, when a visitor asks for it with the button, or at once where the browser cannot tell
              * what is near. The heading is always in the page, so a heading list and a link to it find the panel
-             * before it has mounted, and the placeholder keeps the panel's height so that mounting moves nothing.
+             * before it has mounted. The placeholder and the mounted panel have one block size, whatever the
+             * panel holds (`--sandbox-snippets-height`, in sandbox.css): the snippet and its notes scroll inside
+             * it. The gate gives the panel's element that size as it mounts it, before the panel has drawn
+             * anything, so mounting changes the height of nothing outside the panel.
              */
             "site-sandbox-snippets-gate": LocalJSX.IntrinsicElements["site-sandbox-snippets-gate"] & JSXBase.HTMLAttributes<HTMLSiteSandboxSnippetsGateElement>;
             /**

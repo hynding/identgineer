@@ -4,8 +4,8 @@ import type { SandboxState } from "../../sandbox/state";
 
 /**
  * How far below or above the window the placeholder is when the snippets mount. A page is read
- * downwards, so the snippets are mounted well before a visitor scrolls to them; the margin is
- * what keeps the placeholder from ever being seen.
+ * downwards, so the snippets are mounted well before a visitor scrolls to them, and the placeholder
+ * is seen only where a page opens, or a visitor jumps, to the panel.
  */
 const NEAR = "1200px 0px";
 
@@ -15,7 +15,10 @@ const NEAR = "1200px 0px";
  * a visitor who never scrolls to the panel does not need them: they are fetched when the panel nears
  * the window, when a visitor asks for it with the button, or at once where the browser cannot tell
  * what is near. The heading is always in the page, so a heading list and a link to it find the panel
- * before it has mounted, and the placeholder keeps the panel's height so that mounting moves nothing.
+ * before it has mounted. The placeholder and the mounted panel have one block size, whatever the
+ * panel holds (`--sandbox-snippets-height`, in sandbox.css): the snippet and its notes scroll inside
+ * it. The gate gives the panel's element that size as it mounts it, before the panel has drawn
+ * anything, so mounting changes the height of nothing outside the panel.
  */
 @Component({ tag: "site-sandbox-snippets-gate" })
 export class SiteSandboxSnippetsGate {
@@ -74,7 +77,12 @@ export class SiteSandboxSnippetsGate {
           them are planned.
         </p>
         {this.mounted ? (
-          <site-sandbox-snippets entry={this.entry} state={this.state} takeFocus={this.takeFocus} />
+          <site-sandbox-snippets
+            class="sandbox-snippets-body"
+            entry={this.entry}
+            state={this.state}
+            takeFocus={this.takeFocus}
+          />
         ) : (
           <div class="sandbox-snippets-placeholder" ref={(element) => (this.placeholder = element)}>
             <button

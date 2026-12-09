@@ -124,31 +124,38 @@ export class SiteSandboxSnippets {
             return (
               <idg-tab-panel value={framework}>
                 <div
-                  class="sandbox-snippet"
+                  class="sandbox-snippet-scroll"
                   role="region"
                   tabindex={0}
-                  aria-label={`${FRAMEWORK_LABELS[framework]} snippet`}
+                  aria-label={`${FRAMEWORK_LABELS[framework]} snippet and notes`}
                 >
-                  <pre>
-                    <code
-                      ref={(element) => {
-                        this.codes[framework] = element;
-                      }}
-                    >
-                      {code}
-                    </code>
-                  </pre>
-                </div>
-                {notes.length === 0 ? null : (
-                  <ul
-                    class="sandbox-snippet-notes"
-                    aria-label={`Notes on the ${FRAMEWORK_LABELS[framework]} snippet`}
+                  <div
+                    class="sandbox-snippet"
+                    role="region"
+                    tabindex={0}
+                    aria-label={`${FRAMEWORK_LABELS[framework]} snippet`}
                   >
-                    {notes.map((note) => (
-                      <li>{note}</li>
-                    ))}
-                  </ul>
-                )}
+                    <pre>
+                      <code
+                        ref={(element) => {
+                          this.codes[framework] = element;
+                        }}
+                      >
+                        {code}
+                      </code>
+                    </pre>
+                  </div>
+                  {notes.length === 0 ? null : (
+                    <ul
+                      class="sandbox-snippet-notes"
+                      aria-label={`Notes on the ${FRAMEWORK_LABELS[framework]} snippet`}
+                    >
+                      {notes.map((note) => (
+                        <li>{note}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
               </idg-tab-panel>
             );
           })}

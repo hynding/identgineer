@@ -426,6 +426,87 @@ test.describe("the sandbox's snippet panel, which is mounted when it is near", (
     },
   );
 
+  // Mounting the panel moves nothing outside it, at every width, component, tab and text size: the
+  // panel's block size does not depend on what it holds, and is the placeholder's.
+  for (const width of [320, 768, 1920]) {
+    for (const hash of ["idg-button&slot=Save", "idg-input", "idg-dialog"]) {
+      for (const textSize of ["100%", "200%"]) {
+        test(
+          `keeps the page where it was: ${hash} at ${String(width)}px, text ${textSize}`,
+          TAG,
+          async ({ page }) => {
+            await page.setViewportSize({ width, height: 300 });
+            await openSandbox(page, `/sandbox/#v=1&component=${hash}`);
+            await page.evaluate((fontSize) => {
+              document.documentElement.style.fontSize = fontSize;
+            }, textSize);
+            await settled(page);
+            const height = () =>
+              page.evaluate(() => ({
+                page: document.documentElement.scrollHeight,
+                section: document.querySelector(".sandbox-snippets")?.getBoundingClientRect()
+                  .height,
+              }));
+            await expect(page.getByRole("button", { name: "Show snippets" })).toBeAttached();
+            const placeholder = await height();
+            await page.getByRole("button", { name: "Show snippets" }).click();
+            await expect(page.getByRole("tablist", { name: "Framework" })).toBeVisible();
+            for (const framework of FRAMEWORKS) {
+              await tab(page, framework).click();
+              await settled(page);
+              expect(await height(), framework).toEqual(placeholder);
+            }
+          },
+        );
+      }
+    }
+  }
+
+  test(
+    "shifts nothing where the panel mounts in view, as when a page is reloaded there",
+    TAG,
+    async ({ page }) => {
+      for (const [width, hash] of [
+        [320, "idg-dialog"],
+        [768, "idg-input"],
+        [1920, "idg-button&slot=Save"],
+      ] as const) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.addInitScript(() => {
+          const shifts: { value: number; at: number }[] = [];
+          let mounted = Infinity;
+          Object.assign(window, { shifts, mountedAt: () => mounted });
+          new MutationObserver(() => {
+            if (document.querySelector("site-sandbox-snippets") !== null && mounted === Infinity) {
+              mounted = performance.now();
+            }
+          }).observe(document, { childList: true, subtree: true });
+          new PerformanceObserver((list) => {
+            for (const entry of list.getEntries()) {
+              shifts.push({
+                value: (entry as PerformanceEntry & { value: number }).value,
+                at: entry.startTime,
+              });
+            }
+          }).observe({ type: "layout-shift", buffered: true });
+        });
+        await openSandbox(page, `/sandbox/#v=1&component=${hash}`);
+        await reachSnippets(page);
+        await page.reload();
+        await expect(page.getByRole("tablist", { name: "Framework" })).toBeVisible();
+        await settled(page);
+        const added = await page.evaluate(() => {
+          const mountedAt = (window as unknown as { mountedAt: () => number }).mountedAt();
+          const shifts = (window as unknown as { shifts: { value: number; at: number }[] }).shifts;
+          return shifts
+            .filter((shift) => shift.at >= mountedAt - 1)
+            .reduce((sum, shift) => sum + shift.value, 0);
+        });
+        expect(added, `${hash} at ${String(width)}px`).toBe(0);
+      }
+    },
+  );
+
   test("is mounted by the button, and the open tab has the focus", TAG, async ({ page }) => {
     await openFar(page);
     await page.getByRole("button", { name: "Show snippets" }).focus();
