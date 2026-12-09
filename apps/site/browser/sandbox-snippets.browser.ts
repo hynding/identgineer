@@ -592,7 +592,8 @@ test.describe("the sandbox's snippet panel, which is mounted when it is near", (
         (window as unknown as { fireNear: () => void }).fireNear();
       });
       await expect(page.getByRole("tablist", { name: "Framework" })).toBeVisible();
-      await expect(page.getByRole("tab")).not.toBeFocused();
+      // Given time to move it, were it going to.
+      await page.waitForTimeout(500);
       expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
     },
   );
