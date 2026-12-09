@@ -69,7 +69,9 @@ type Failure = "save" | "erase";
  *   and Enter or Space presses a button. Without `modal`, `open()` moves focus to the heading. In a
  *   modal, the dialog holds focus, Escape closes it and drops an unsaved change, and Save or Erase
  *   closes it and returns focus to what opened it. Erase asks for a confirmation with its own two
- *   buttons: focus goes to the one that keeps the choice, and returns to Erase after either answer.
+ *   buttons: focus goes to the one that keeps the choice, and keeping it returns focus to Erase. A
+ *   confirmed Erase returns focus to Erase when there is no modal; in a modal it closes the dialog,
+ *   as Save does, and focus goes to what opened it.
  * @a11yName The switch is named "Analytics" and described by its explanation, and by the privacy
  *   signal's note when one holds it off. Necessary storage is written as text, never as a control.
  *   A polite live region says what was saved or erased.

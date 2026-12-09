@@ -62,6 +62,21 @@ test.describe("idg-popover", () => {
       });
   });
 
+  test("Escape with the focus on the trigger closes it too, as the browser's light dismiss", async ({
+    page,
+  }) => {
+    await openOverlays(page);
+    await page.locator("#share-trigger").click();
+    await expect(surface(page, "share")).toBeVisible();
+    await page.locator("#share-trigger button").focus();
+    await page.keyboard.press("Escape");
+    await expect(surface(page, "share")).toBeHidden();
+    await expect(page.locator("#share-trigger button")).toBeFocused();
+    await expect
+      .poll(async () => (await accessibleNode(page, "share-trigger", "button")).properties)
+      .toMatchObject({ expanded: false });
+  });
+
   test("Tab moves through its content", async ({ page }) => {
     await openOverlays(page);
     await page.locator("#share-trigger").click();

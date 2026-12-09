@@ -963,7 +963,9 @@ export namespace Components {
      * and Enter or Space presses a button. Without `modal`, `open()` moves focus to the heading. In a
      * modal, the dialog holds focus, Escape closes it and drops an unsaved change, and Save or Erase
      * closes it and returns focus to what opened it. Erase asks for a confirmation with its own two
-     * buttons: focus goes to the one that keeps the choice, and returns to Erase after either answer.
+     * buttons: focus goes to the one that keeps the choice, and keeping it returns focus to Erase. A
+     * confirmed Erase returns focus to Erase when there is no modal; in a modal it closes the dialog,
+     * as Save does, and focus goes to what opened it.
      * @a11yName The switch is named "Analytics" and described by its explanation, and by the privacy
      * signal's note when one holds it off. Necessary storage is written as text, never as a control.
      * A polite live region says what was saved or erased.
@@ -1689,7 +1691,10 @@ export namespace Components {
      * @a11yRole A native `form` (browser validation off): in `request` mode asking for an email
      * address; in `complete` mode taking a new password and its confirmation, and the code too unless
      * a `code` was given. A danger idg-alert (`role="alert"`) says a failed attempt, and a success
-     * message takes the form's place once sent.
+     * message takes the form's place once sent. An attempt refused with a wait before the next is
+     * not that alert: the wait is said once in the polite status, now and again when it is over,
+     * and shown as a quiet warning idg-alert with no role, whose countdown changes every second
+     * unannounced.
      * @a11yKeyboard Native controls in document order: Tab moves and Enter submits. When a field is
      * left empty (or, in `request` mode, the server refuses the address), focus moves to the first
      * field in error; after a successful send it moves to the confirmation. After any other failure
@@ -1735,7 +1740,8 @@ export namespace Components {
      * @a11yKeyboard Activating the trigger (a click, so Enter or Space on a button) opens or closes it,
      * and focus moves into it (to the first `autofocus` element, else the surface itself), except
      * when `open` was already set in the page's markup, which moves nothing. Escape pressed inside
-     * the popover, or a click outside it, closes it. On close, focus returns to the trigger only if
+     * the popover closes it, and so does Escape with the focus on the trigger or anywhere else (the
+     * browser's light dismiss), as does a click outside it. On close, focus returns to the trigger only if
      * it was inside the popover or was lost to the page; after a click on another control it stays on
      * that control. Tab moves on from the content.
      * @a11yName The surface has no role or name of its own; the content names itself. The trigger's own
@@ -2029,9 +2035,11 @@ export namespace Components {
      * a new address and one already registered get the same answer, so the form never tells whether
      * an account exists. The password is read from its input when the form is sent and the input is
      * emptied after every attempt.
-     * @a11yRole A native `form` with username, email and password fields and an idg-alert
+     * @a11yRole A native `form` with username, email and password fields and a danger idg-alert
      * (`role="alert"`) for a failed attempt; once sent, a confirmation message takes the form's
-     * place.
+     * place. An attempt refused with a wait before the next is not that alert: the wait is said
+     * once in the polite status, now and again when it is over, and shown as a quiet warning
+     * idg-alert with no role, whose countdown changes every second unannounced.
      * @a11yKeyboard Native controls in document order: Tab moves and Enter submits. When a field is
      * left empty, or the server refuses a named field, focus moves to the first field in error; after
      * a successful send it moves to the confirmation. After any other failure it stays where it was
@@ -2187,7 +2195,9 @@ export namespace Components {
      * @a11yRole A native `form` (browser validation off) with an identifier and a password field, a
      * danger idg-alert (`role="alert"`) for a failed attempt, a polite status line for what is said
      * once (such as the sign-in itself) and, where there are providers, a `role="group"` of provider
-     * buttons named by its heading.
+     * buttons named by its heading. An attempt refused with a wait before the next is not that
+     * alert: the wait is said once in the polite status, now and again when it is over, and shown
+     * as a quiet warning idg-alert with no role, whose countdown changes every second unannounced.
      * @a11yKeyboard Native controls in document order: Tab moves and Enter submits; the provider
      * buttons and the "Try again" button shown after a network failure are buttons. The password has
      * a reveal button in the tab order. When a field is left empty, focus moves to the first one in
@@ -3539,7 +3549,9 @@ declare global {
      * and Enter or Space presses a button. Without `modal`, `open()` moves focus to the heading. In a
      * modal, the dialog holds focus, Escape closes it and drops an unsaved change, and Save or Erase
      * closes it and returns focus to what opened it. Erase asks for a confirmation with its own two
-     * buttons: focus goes to the one that keeps the choice, and returns to Erase after either answer.
+     * buttons: focus goes to the one that keeps the choice, and keeping it returns focus to Erase. A
+     * confirmed Erase returns focus to Erase when there is no modal; in a modal it closes the dialog,
+     * as Save does, and focus goes to what opened it.
      * @a11yName The switch is named "Analytics" and described by its explanation, and by the privacy
      * signal's note when one holds it off. Necessary storage is written as text, never as a control.
      * A polite live region says what was saved or erased.
@@ -3959,7 +3971,10 @@ declare global {
      * @a11yRole A native `form` (browser validation off): in `request` mode asking for an email
      * address; in `complete` mode taking a new password and its confirmation, and the code too unless
      * a `code` was given. A danger idg-alert (`role="alert"`) says a failed attempt, and a success
-     * message takes the form's place once sent.
+     * message takes the form's place once sent. An attempt refused with a wait before the next is
+     * not that alert: the wait is said once in the polite status, now and again when it is over,
+     * and shown as a quiet warning idg-alert with no role, whose countdown changes every second
+     * unannounced.
      * @a11yKeyboard Native controls in document order: Tab moves and Enter submits. When a field is
      * left empty (or, in `request` mode, the server refuses the address), focus moves to the first
      * field in error; after a successful send it moves to the confirmation. After any other failure
@@ -4000,7 +4015,8 @@ declare global {
      * @a11yKeyboard Activating the trigger (a click, so Enter or Space on a button) opens or closes it,
      * and focus moves into it (to the first `autofocus` element, else the surface itself), except
      * when `open` was already set in the page's markup, which moves nothing. Escape pressed inside
-     * the popover, or a click outside it, closes it. On close, focus returns to the trigger only if
+     * the popover closes it, and so does Escape with the focus on the trigger or anywhere else (the
+     * browser's light dismiss), as does a click outside it. On close, focus returns to the trigger only if
      * it was inside the popover or was lost to the page; after a click on another control it stays on
      * that control. Tab moves on from the content.
      * @a11yName The surface has no role or name of its own; the content names itself. The trigger's own
@@ -4180,9 +4196,11 @@ declare global {
      * a new address and one already registered get the same answer, so the form never tells whether
      * an account exists. The password is read from its input when the form is sent and the input is
      * emptied after every attempt.
-     * @a11yRole A native `form` with username, email and password fields and an idg-alert
+     * @a11yRole A native `form` with username, email and password fields and a danger idg-alert
      * (`role="alert"`) for a failed attempt; once sent, a confirmation message takes the form's
-     * place.
+     * place. An attempt refused with a wait before the next is not that alert: the wait is said
+     * once in the polite status, now and again when it is over, and shown as a quiet warning
+     * idg-alert with no role, whose countdown changes every second unannounced.
      * @a11yKeyboard Native controls in document order: Tab moves and Enter submits. When a field is
      * left empty, or the server refuses a named field, focus moves to the first field in error; after
      * a successful send it moves to the confirmation. After any other failure it stays where it was
@@ -4313,7 +4331,9 @@ declare global {
      * @a11yRole A native `form` (browser validation off) with an identifier and a password field, a
      * danger idg-alert (`role="alert"`) for a failed attempt, a polite status line for what is said
      * once (such as the sign-in itself) and, where there are providers, a `role="group"` of provider
-     * buttons named by its heading.
+     * buttons named by its heading. An attempt refused with a wait before the next is not that
+     * alert: the wait is said once in the polite status, now and again when it is over, and shown
+     * as a quiet warning idg-alert with no role, whose countdown changes every second unannounced.
      * @a11yKeyboard Native controls in document order: Tab moves and Enter submits; the provider
      * buttons and the "Try again" button shown after a network failure are buttons. The password has
      * a reveal button in the tab order. When a field is left empty, focus moves to the first one in
@@ -5681,7 +5701,9 @@ declare namespace LocalJSX {
      * and Enter or Space presses a button. Without `modal`, `open()` moves focus to the heading. In a
      * modal, the dialog holds focus, Escape closes it and drops an unsaved change, and Save or Erase
      * closes it and returns focus to what opened it. Erase asks for a confirmation with its own two
-     * buttons: focus goes to the one that keeps the choice, and returns to Erase after either answer.
+     * buttons: focus goes to the one that keeps the choice, and keeping it returns focus to Erase. A
+     * confirmed Erase returns focus to Erase when there is no modal; in a modal it closes the dialog,
+     * as Save does, and focus goes to what opened it.
      * @a11yName The switch is named "Analytics" and described by its explanation, and by the privacy
      * signal's note when one holds it off. Necessary storage is written as text, never as a control.
      * A polite live region says what was saved or erased.
@@ -6411,7 +6433,10 @@ declare namespace LocalJSX {
      * @a11yRole A native `form` (browser validation off): in `request` mode asking for an email
      * address; in `complete` mode taking a new password and its confirmation, and the code too unless
      * a `code` was given. A danger idg-alert (`role="alert"`) says a failed attempt, and a success
-     * message takes the form's place once sent.
+     * message takes the form's place once sent. An attempt refused with a wait before the next is
+     * not that alert: the wait is said once in the polite status, now and again when it is over,
+     * and shown as a quiet warning idg-alert with no role, whose countdown changes every second
+     * unannounced.
      * @a11yKeyboard Native controls in document order: Tab moves and Enter submits. When a field is
      * left empty (or, in `request` mode, the server refuses the address), focus moves to the first
      * field in error; after a successful send it moves to the confirmation. After any other failure
@@ -6465,7 +6490,8 @@ declare namespace LocalJSX {
      * @a11yKeyboard Activating the trigger (a click, so Enter or Space on a button) opens or closes it,
      * and focus moves into it (to the first `autofocus` element, else the surface itself), except
      * when `open` was already set in the page's markup, which moves nothing. Escape pressed inside
-     * the popover, or a click outside it, closes it. On close, focus returns to the trigger only if
+     * the popover closes it, and so does Escape with the focus on the trigger or anywhere else (the
+     * browser's light dismiss), as does a click outside it. On close, focus returns to the trigger only if
      * it was inside the popover or was lost to the page; after a click on another control it stays on
      * that control. Tab moves on from the content.
      * @a11yName The surface has no role or name of its own; the content names itself. The trigger's own
@@ -6771,9 +6797,11 @@ declare namespace LocalJSX {
      * a new address and one already registered get the same answer, so the form never tells whether
      * an account exists. The password is read from its input when the form is sent and the input is
      * emptied after every attempt.
-     * @a11yRole A native `form` with username, email and password fields and an idg-alert
+     * @a11yRole A native `form` with username, email and password fields and a danger idg-alert
      * (`role="alert"`) for a failed attempt; once sent, a confirmation message takes the form's
-     * place.
+     * place. An attempt refused with a wait before the next is not that alert: the wait is said
+     * once in the polite status, now and again when it is over, and shown as a quiet warning
+     * idg-alert with no role, whose countdown changes every second unannounced.
      * @a11yKeyboard Native controls in document order: Tab moves and Enter submits. When a field is
      * left empty, or the server refuses a named field, focus moves to the first field in error; after
      * a successful send it moves to the confirmation. After any other failure it stays where it was
@@ -6937,7 +6965,9 @@ declare namespace LocalJSX {
      * @a11yRole A native `form` (browser validation off) with an identifier and a password field, a
      * danger idg-alert (`role="alert"`) for a failed attempt, a polite status line for what is said
      * once (such as the sign-in itself) and, where there are providers, a `role="group"` of provider
-     * buttons named by its heading.
+     * buttons named by its heading. An attempt refused with a wait before the next is not that
+     * alert: the wait is said once in the polite status, now and again when it is over, and shown
+     * as a quiet warning idg-alert with no role, whose countdown changes every second unannounced.
      * @a11yKeyboard Native controls in document order: Tab moves and Enter submits; the provider
      * buttons and the "Try again" button shown after a network failure are buttons. The password has
      * a reveal button in the tab order. When a field is left empty, focus moves to the first one in
@@ -8538,7 +8568,9 @@ declare module "@stencil/core" {
              * and Enter or Space presses a button. Without `modal`, `open()` moves focus to the heading. In a
              * modal, the dialog holds focus, Escape closes it and drops an unsaved change, and Save or Erase
              * closes it and returns focus to what opened it. Erase asks for a confirmation with its own two
-             * buttons: focus goes to the one that keeps the choice, and returns to Erase after either answer.
+             * buttons: focus goes to the one that keeps the choice, and keeping it returns focus to Erase. A
+             * confirmed Erase returns focus to Erase when there is no modal; in a modal it closes the dialog,
+             * as Save does, and focus goes to what opened it.
              * @a11yName The switch is named "Analytics" and described by its explanation, and by the privacy
              * signal's note when one holds it off. Necessary storage is written as text, never as a control.
              * A polite live region says what was saved or erased.
@@ -8794,7 +8826,10 @@ declare module "@stencil/core" {
              * @a11yRole A native `form` (browser validation off): in `request` mode asking for an email
              * address; in `complete` mode taking a new password and its confirmation, and the code too unless
              * a `code` was given. A danger idg-alert (`role="alert"`) says a failed attempt, and a success
-             * message takes the form's place once sent.
+             * message takes the form's place once sent. An attempt refused with a wait before the next is
+             * not that alert: the wait is said once in the polite status, now and again when it is over,
+             * and shown as a quiet warning idg-alert with no role, whose countdown changes every second
+             * unannounced.
              * @a11yKeyboard Native controls in document order: Tab moves and Enter submits. When a field is
              * left empty (or, in `request` mode, the server refuses the address), focus moves to the first
              * field in error; after a successful send it moves to the confirmation. After any other failure
@@ -8818,7 +8853,8 @@ declare module "@stencil/core" {
              * @a11yKeyboard Activating the trigger (a click, so Enter or Space on a button) opens or closes it,
              * and focus moves into it (to the first `autofocus` element, else the surface itself), except
              * when `open` was already set in the page's markup, which moves nothing. Escape pressed inside
-             * the popover, or a click outside it, closes it. On close, focus returns to the trigger only if
+             * the popover closes it, and so does Escape with the focus on the trigger or anywhere else (the
+             * browser's light dismiss), as does a click outside it. On close, focus returns to the trigger only if
              * it was inside the popover or was lost to the page; after a click on another control it stays on
              * that control. Tab moves on from the content.
              * @a11yName The surface has no role or name of its own; the content names itself. The trigger's own
@@ -8910,9 +8946,11 @@ declare module "@stencil/core" {
              * a new address and one already registered get the same answer, so the form never tells whether
              * an account exists. The password is read from its input when the form is sent and the input is
              * emptied after every attempt.
-             * @a11yRole A native `form` with username, email and password fields and an idg-alert
+             * @a11yRole A native `form` with username, email and password fields and a danger idg-alert
              * (`role="alert"`) for a failed attempt; once sent, a confirmation message takes the form's
-             * place.
+             * place. An attempt refused with a wait before the next is not that alert: the wait is said
+             * once in the polite status, now and again when it is over, and shown as a quiet warning
+             * idg-alert with no role, whose countdown changes every second unannounced.
              * @a11yKeyboard Native controls in document order: Tab moves and Enter submits. When a field is
              * left empty, or the server refuses a named field, focus moves to the first field in error; after
              * a successful send it moves to the confirmation. After any other failure it stays where it was
@@ -8988,7 +9026,9 @@ declare module "@stencil/core" {
              * @a11yRole A native `form` (browser validation off) with an identifier and a password field, a
              * danger idg-alert (`role="alert"`) for a failed attempt, a polite status line for what is said
              * once (such as the sign-in itself) and, where there are providers, a `role="group"` of provider
-             * buttons named by its heading.
+             * buttons named by its heading. An attempt refused with a wait before the next is not that
+             * alert: the wait is said once in the polite status, now and again when it is over, and shown
+             * as a quiet warning idg-alert with no role, whose countdown changes every second unannounced.
              * @a11yKeyboard Native controls in document order: Tab moves and Enter submits; the provider
              * buttons and the "Try again" button shown after a network failure are buttons. The password has
              * a reveal button in the tab order. When a field is left empty, focus moves to the first one in

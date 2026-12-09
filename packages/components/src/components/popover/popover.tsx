@@ -40,7 +40,8 @@ interface ToggleEventLike extends globalThis.Event {
  * @a11yKeyboard Activating the trigger (a click, so Enter or Space on a button) opens or closes it,
  *   and focus moves into it (to the first `autofocus` element, else the surface itself), except
  *   when `open` was already set in the page's markup, which moves nothing. Escape pressed inside
- *   the popover, or a click outside it, closes it. On close, focus returns to the trigger only if
+ *   the popover closes it, and so does Escape with the focus on the trigger or anywhere else (the
+ *   browser's light dismiss), as does a click outside it. On close, focus returns to the trigger only if
  *   it was inside the popover or was lost to the page; after a click on another control it stays on
  *   that control. Tab moves on from the content.
  * @a11yName The surface has no role or name of its own; the content names itself. The trigger's own

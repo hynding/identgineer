@@ -50,7 +50,9 @@ function isSignInClient(value: unknown): value is SignInClient {
  * @a11yRole A native `form` (browser validation off) with an identifier and a password field, a
  *   danger idg-alert (`role="alert"`) for a failed attempt, a polite status line for what is said
  *   once (such as the sign-in itself) and, where there are providers, a `role="group"` of provider
- *   buttons named by its heading.
+ *   buttons named by its heading. An attempt refused with a wait before the next is not that
+ *   alert: the wait is said once in the polite status, now and again when it is over, and shown
+ *   as a quiet warning idg-alert with no role, whose countdown changes every second unannounced.
  * @a11yKeyboard Native controls in document order: Tab moves and Enter submits; the provider
  *   buttons and the "Try again" button shown after a network failure are buttons. The password has
  *   a reveal button in the tab order. When a field is left empty, focus moves to the first one in
