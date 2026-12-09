@@ -833,12 +833,18 @@ page that needs more is named in `PAGE_BUDGETS` with its reason, and may not be 
 | Largest contentful paint | 2.5 s  | 1356 ms at the slowest median; a single run up to 3.5 s                                                     |
 | Total blocking time      | 300 ms | 207 ms at the slowest median (the home page in the bento layout); 251 ms in a run                           |
 | Cumulative layout shift  | 0.02   | 0 in every median; 0.043 in the worst of 1470 runs                                                          |
-| JavaScript               | 295 KB | 290 KB (the sandbox; the home page 280 KB; the brand components' pages: 307 to 343 KB, each its own budget) |
-| CSS                      | 40 KB  | 38.5 KB (the sandbox: 62 KB with its frame's, its own budget)                                               |
+| JavaScript               | 295 KB | 289 KB (the sandbox; the home page 280 KB; the brand components' pages: 307 to 343 KB, each its own budget) |
+| CSS                      | 40 KB  | 38.5 KB (the sandbox: 60 KB with its frame's, its own budget)                                               |
 | Fonts, images            | 0      | 0                                                                                                           |
 | Requests                 | 55     | 51 (the home page in every layout and two of the brand components' pages)                                   |
 
-Bytes are transferred bytes, as gzip compresses them, and the same in every run of a page. A page
+Bytes are transferred bytes, as gzip compresses them, and the same in every run of a page. They
+are measured as CI's lighthouse job measures them: the site and its packages built with
+`pnpm --filter "@identgineer/site..." build`, and Lighthouse run with the full Chromium that
+Playwright installs (`node lighthouse/run.ts` takes `/opt/pw-browsers/chromium` where it is
+preinstalled). Chromium's headless shell, named with `IDG_CHROMIUM_PATH`, counts a few hundred
+bytes more of most transfers (the sandbox: 290,007 bytes of script and 62,142 of style against
+288,634 and 60,414), so the byte budgets are checked with the full browser. A page
 that breaks a budget fails with its name, the measurement, its value and the budget, and for what
 is judged in every run the runs it broke it in, for example `/docs/: CSS 41210 bytes is over the
 budget of 40000 bytes in every run` or `/docs/: total blocking time 310 ms is over the budget of 300
@@ -860,10 +866,10 @@ the look), five runs on a busier machine (its calibration page's work 634 to 106
 of 120ms and 98, and 60 KB of style. It still counts the load of the frame, a document of its own
 whose script and stylesheets are transferred again: the frame asks for them anonymously from its
 opaque origin, and the browser keeps what such a document loads apart from what the page loaded,
-from any host, cached or not: 49 KB of script and 16 KB of style of the page's 290 KB and 62 KB. Its
-script is within the default budget, and the most of any page held to it (289,507 bytes: the slot
-editor took it from 282,857); its style has a budget of its own, 62.5 KB: the slot editor's
-rules added 0.2 KB as sent to the 61,947 bytes it had of 62,000, for 62,142. The frame's page,
+from any host, cached or not: 64 KB of script and 15 KB of style of the page's 289 KB and 60 KB. Its
+script is within the default budget, and the most of any page held to it (288,634 bytes: the slot
+editor took it from 282,857 at the commit it was built on); its style has a budget of its own,
+62 KB, and is 60,414 bytes, of which the slot editor's rules add 196 (from 60,218). The frame's page,
 measured alone, is within the default. The sandbox's two components show and follow the variation
 with the registry of `@identgineer/variations` alone (`src/sandbox/variation-root.ts`), and its
 summaries' wrap points are written at build time: a part of a shared package that the sandbox alone
