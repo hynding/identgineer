@@ -471,9 +471,11 @@ test.describe("the sandbox's slot editor at its bounds", () => {
         .getByRole("combobox", { name: "Add to the default slot", exact: true })
         .selectOption("strong");
       await expect(add).toHaveAttribute("aria-disabled", "true");
-      await expect(editor.locator(".sandbox-add")).toContainText(
-        "No room to add strong: with its text it takes 2 of the 64 blocks and pieces of text the slots hold, and 1 is left.",
-      );
+      const reason =
+        "No room to add strong: with its text it takes 2 of the 64 blocks and pieces of text the slots hold, and 1 is left.";
+      await expect(editor.locator(".sandbox-add")).toContainText(reason);
+      // The reason is the button's own description, heard with it, not only text beside it.
+      await expect(add).toHaveAccessibleDescription(reason);
       const before = await drawn(frame);
       await add.click({ force: true });
       await expect(editor.locator(".sandbox-block")).toHaveCount(CONTENT_LIMITS.nodes - 1);
@@ -553,6 +555,76 @@ test.describe("the sandbox's slot editor at its bounds", () => {
       const reopened = await openSandbox(page, `/sandbox/${hash}`);
       await expect.poll(() => drawn(reopened)).toBe(before);
       await expect(page.locator(".sandbox-address-note")).toBeHidden();
+    },
+  );
+
+  test(
+    "sets a block's text field back to the text the state holds when its edit is refused, and says why",
+    TAG,
+    async ({ page }) => {
+      const frame = await openSandbox(
+        page,
+        `/sandbox/#v=1&component=idg-card&content=${encodeURIComponent(JSON.stringify(["a".repeat(999)]))}`,
+      );
+      const field = page.getByRole("textbox", { name: "Default slot", exact: true });
+      await field.click();
+      await page.keyboard.press("End");
+      await page.keyboard.type("bc");
+      await expect(field).toHaveValue(`${"a".repeat(999)}b`);
+      await expect(slotEditor(page, "").locator("idg-field").first()).toContainText(
+        "Not made. A text holds at most 1000 characters.",
+      );
+      await expect.poll(() => drawn(frame)).toContain(`${"a".repeat(999)}b<`);
+      expect(addressContent(page)).toEqual({ slot: `${"a".repeat(999)}b` });
+    },
+  );
+
+  test(
+    "unticks a block's box whose edit is refused, and says why each time, in the same words too",
+    TAG,
+    async ({ page }) => {
+      const body = JSON.stringify(["x".repeat(1_000), "y".repeat(995)]);
+      const frame = await openSandbox(
+        page,
+        `/sandbox/#v=1&component=idg-card&content=${encodeURIComponent(body)}&content.footer=${encodeURIComponent(JSON.stringify([["idg-button", "go"]]))}`,
+      );
+      const footer = block(page, "footer", 1);
+      await footer.locator("summary").click();
+      const box = footer.getByRole("checkbox").first();
+      const status = slotEditor(page, "").locator("xpath=..").getByRole("status");
+      await status.evaluate((region) => {
+        const said: string[] = [];
+        Object.assign(window, { said });
+        new MutationObserver(() => {
+          said.push(region.textContent);
+        }).observe(region, { childList: true, characterData: true, subtree: true });
+      });
+      const said = () => page.evaluate(() => (window as unknown as { said: string[] }).said);
+      const before = await drawn(frame);
+      const words =
+        "Not made. The slots hold at most 2000 characters of text and properties, all of them together.";
+      await box.click();
+      await expect(status).toHaveText(words);
+      await expect(box).not.toBeChecked();
+      await box.click();
+      await expect.poll(said).toEqual([words, words]);
+      await expect(box).not.toBeChecked();
+      expect(await drawn(frame)).toBe(before);
+      expect(addressContent(page)["content.footer"]).toBe('[["idg-button","go"]]');
+    },
+  );
+
+  test(
+    "keeps an empty block beside the text typed away, as nothing was said of its going",
+    TAG,
+    async ({ page }) => {
+      await openSandbox(
+        page,
+        `/sandbox/#v=1&component=idg-card&content=${encodeURIComponent(JSON.stringify(["hello", ""]))}`,
+      );
+      await page.getByRole("textbox", { name: "Default slot", exact: true }).fill("");
+      await expect(slotEditor(page, "").locator(".sandbox-block")).toHaveCount(2);
+      await expect.poll(() => addressContent(page)).toEqual({ content: '["",""]' });
     },
   );
 
@@ -653,6 +725,105 @@ test.describe("the sandbox's slot editor at its bounds", () => {
         `v=1&component=idg-card&content.footer=${footer("/a/")}`,
       );
       await expect(await blockControl(page, "footer", 1, "textbox", "href")).toHaveValue("/a/");
+    },
+  );
+});
+
+test.describe("the sandbox's slot editor when an address of the same component opens", () => {
+  const json = (value: unknown) => encodeURIComponent(JSON.stringify(value));
+
+  /**
+   * Opens an address, then types a value into a field in the same task, before the page draws its
+   * editor again: the value reaches the field's control as it was drawn for the state before.
+   */
+  async function openThenType(page: Page, hash: string, field: string, value: string) {
+    await page.evaluate(
+      ([next, selector, typed]) => {
+        history.replaceState(null, "", `#${next}`);
+        window.dispatchEvent(new HashChangeEvent("hashchange"));
+        document
+          .querySelector(selector)
+          ?.dispatchEvent(new CustomEvent("idgInput", { detail: { value: typed } }));
+      },
+      [hash, field, value] as const,
+    );
+  }
+
+  const FIRST_TEXT = '.sandbox-slot[data-slot=""] .sandbox-block [data-action="text"]';
+
+  test(
+    "makes an edit from a field drawn before to the same kind of block in the state opened",
+    TAG,
+    async ({ page }) => {
+      await openSandbox(page, `/sandbox/#v=1&component=idg-card&content=${json(["a"])}`);
+      await openThenType(page, `v=1&component=idg-card&content=${json(["b"])}`, FIRST_TEXT, "a2");
+      await expect.poll(() => addressContent(page)).toEqual({ slot: "a2" });
+    },
+  );
+
+  test(
+    "drops an edit from a text field drawn before whose block is now an element without text",
+    TAG,
+    async ({ page }) => {
+      const errors: string[] = [];
+      page.on("pageerror", (error) => errors.push(error.message));
+      const frame = await openSandbox(
+        page,
+        `/sandbox/#v=1&component=idg-card&content=${json(["a"])}`,
+      );
+      await openThenType(
+        page,
+        `v=1&component=idg-card&content=${json([["br"]])}`,
+        FIRST_TEXT,
+        "a2",
+      );
+      await expect.poll(() => drawn(frame)).toContain("<br>");
+      expect(await settledDrawing(frame)).toContain("<br>");
+      expect(addressContent(page).content).toBe('[["br"]]');
+      expect(errors).toEqual([]);
+    },
+  );
+
+  test(
+    "drops an edit from a text field drawn before whose block now holds more than text, and keeps that content",
+    TAG,
+    async ({ page }) => {
+      const nested = [["p", "x", ["strong", "y"]]];
+      const frame = await openSandbox(
+        page,
+        `/sandbox/#v=1&component=idg-card&content=${json(["a"])}`,
+      );
+      await openThenType(page, `v=1&component=idg-card&content=${json(nested)}`, FIRST_TEXT, "a2");
+      await expect.poll(() => drawn(frame)).toContain("<strong>y</strong>");
+      expect(await settledDrawing(frame)).toContain("<p>x<strong>y</strong></p>");
+      expect(addressContent(page).content).toBe(JSON.stringify(nested));
+    },
+  );
+
+  test(
+    "drops an edit from a property drawn before whose block is now another element",
+    TAG,
+    async ({ page }) => {
+      const errors: string[] = [];
+      page.on("pageerror", (error) => errors.push(error.message));
+      await openSandbox(
+        page,
+        `/sandbox/#v=1&component=idg-card&content.footer=${json([["idg-link", "go"]])}`,
+      );
+      const href = await blockControl(page, "footer", 1, "textbox", "href");
+      await href.evaluate((input) => {
+        ((input.getRootNode() as ShadowRoot).host as HTMLElement).dataset.drawnBefore = "href";
+      });
+      await openThenType(
+        page,
+        `v=1&component=idg-card&content.footer=${json([["idg-button", "go"]])}`,
+        '[data-drawn-before="href"]',
+        "/x/",
+      );
+      await expect.poll(() => addressContent(page)["content.footer"]).toBe('[["idg-button","go"]]');
+      await expect(block(page, "footer", 1).locator("summary")).toContainText("idg-button");
+      expect(addressContent(page)["content.footer"]).toBe('[["idg-button","go"]]');
+      expect(errors).toEqual([]);
     },
   );
 });
