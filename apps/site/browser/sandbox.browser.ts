@@ -274,7 +274,7 @@ test.describe("the sandbox", () => {
     await control(page, "textbox", "href").fill("/identity/");
     await slot.fill("<b>Delete</b> & more");
     const expected =
-      '<idg-button variant="danger" size="md" disabled="" href="/identity/">&lt;b&gt;Delete&lt;/b&gt; &amp; more</idg-button>';
+      '<idg-button variant="danger" size="md" href="/identity/" disabled="">&lt;b&gt;Delete&lt;/b&gt; &amp; more</idg-button>';
     await expect.poll(() => drawn(frame)).toBe(expected);
     const address = new URL(page.url()).hash;
     expect(address).toBe(
@@ -384,7 +384,7 @@ test.describe("the sandbox", () => {
     await expect
       .poll(() => drawn(frame))
       .toBe(
-        '<idg-button disabled="" href="/identity/" variant="primary" size="md">Save</idg-button>',
+        '<idg-button href="/identity/" variant="primary" size="md" disabled="">Save</idg-button>',
       );
     await frame.evaluate(() => {
       Object.assign(document.querySelector("idg-button") ?? {}, { kept: true });
@@ -392,7 +392,7 @@ test.describe("the sandbox", () => {
     await control(page, "textbox", "href").fill("");
     await expect
       .poll(() => drawn(frame))
-      .toBe('<idg-button disabled="" variant="primary" size="md">Save</idg-button>');
+      .toBe('<idg-button variant="primary" size="md" disabled="">Save</idg-button>');
     expect(new URL(page.url()).hash).toBe("#v=1&component=idg-button&prop.disabled=true&slot=Save");
     // An element keeps a property it was given even once its attribute is gone, so it is drawn anew.
     expect(await frame.evaluate(() => "kept" in (document.querySelector("idg-button") ?? {}))).toBe(
@@ -473,19 +473,28 @@ test.describe("the sandbox", () => {
         `/sandbox/#${encodeState({ tag: entry.tag, props, slots: entry.start.slots })}`,
       );
       await expect(page.locator(".sandbox-address-note")).toBeHidden();
-      // Every property is drawn as its attribute, and the element has rendered.
+      // Every property is drawn: a boolean as the property it is, the rest as their attributes, and
+      // the element has rendered.
       await expect
         .poll(
           () =>
             frame.evaluate(
-              (names) => {
+              (drawnProps) => {
                 const element = document.querySelector(".sandbox-frame-root > *");
                 return (
                   element?.classList.contains("hydrated") === true &&
-                  names.every((name) => element.hasAttribute(name))
+                  drawnProps.every((prop) =>
+                    prop.boolean
+                      ? (element as unknown as Record<string, unknown>)[prop.name] === true
+                      : element.hasAttribute(prop.attribute),
+                  )
                 );
               },
-              entry.props.map((prop) => prop.attribute),
+              entry.props.map((prop) => ({
+                name: prop.name,
+                attribute: prop.attribute,
+                boolean: prop.control.kind === "boolean",
+              })),
             ),
           { message: entry.tag },
         )

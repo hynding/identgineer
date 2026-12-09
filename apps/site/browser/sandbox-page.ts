@@ -1,4 +1,7 @@
 import type { Frame, Page } from "@playwright/test";
+import { BUNDLES } from "@identgineer/components/bundles";
+import { readDocsFile } from "../src/reference/docs-file";
+import { sandboxCatalogue } from "../src/sandbox/catalogue-build";
 import { expect } from "./fixtures";
 import { hydrated } from "./pages";
 
@@ -25,14 +28,47 @@ export async function openSandbox(page: Page, address = "/sandbox/"): Promise<Fr
   return previewFrame(page);
 }
 
-/** What the frame draws: the outer HTML of its preview's root, with the hydration class left out. */
+/** The booleans of the catalogue's components, with the default each has, if any. */
+const BOOLEANS = sandboxCatalogue(readDocsFile(), BUNDLES).components.flatMap((entry) =>
+  entry.props.flatMap((prop) =>
+    prop.control.kind === "boolean"
+      ? [
+          {
+            tag: entry.tag,
+            name: prop.name,
+            attribute: prop.attribute,
+            fallback: prop.control.default,
+          },
+        ]
+      : [],
+  ),
+);
+
+/**
+ * What the frame draws: the inner HTML of its preview's root, with the hydration class left out.
+ * The frame sets a boolean as a property, which an element may not show as an attribute, so a
+ * boolean the element holds as true, or as false against a default of true, is written after the
+ * attributes it has, as the attribute that says the same.
+ */
 export function drawn(frame: Frame): Promise<string> {
-  return frame.evaluate(() =>
-    (document.querySelector(".sandbox-frame-root")?.innerHTML ?? "").replace(
-      / class="hydrated"/g,
-      "",
-    ),
-  );
+  return frame.evaluate((booleans) => {
+    const root = document.querySelector(".sandbox-frame-root");
+    if (root === null) return "";
+    const copy = root.cloneNode(true) as Element;
+    const originals = [...root.querySelectorAll("*")];
+    [...copy.querySelectorAll("*")].forEach((element, index) => {
+      const original = originals[index] as unknown as Record<string, unknown>;
+      for (const boolean of booleans) {
+        if (boolean.tag !== element.localName || element.hasAttribute(boolean.attribute)) continue;
+        const held = original[boolean.name];
+        if (held === true) element.setAttribute(boolean.attribute, "");
+        else if (held === false && boolean.fallback === true) {
+          element.setAttribute(boolean.attribute, "false");
+        }
+      }
+    });
+    return copy.innerHTML.replace(/ class="hydrated"/g, "");
+  }, BOOLEANS);
 }
 
 /**
