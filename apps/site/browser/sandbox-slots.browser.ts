@@ -795,14 +795,18 @@ test.describe("the sandbox's property fields given half of a character", () => {
       const label = await blockControl(page, "", 1, "textbox", "label");
       await expect(label).toHaveValue("Star");
       await paste(label, "Star\uDC00");
-      await expect(block(page, "", 1).locator("idg-field").filter({ has: label })).toContainText(
-        UNPAIRED,
-      );
+      await expect(
+        block(page, "", 1)
+          .locator("idg-field")
+          .filter({ has: page.getByRole("textbox", { name: "label", exact: true }) }),
+      ).toContainText(UNPAIRED);
       await expect(label).toHaveValue("Star");
       const href = await blockControl(page, "footer", 1, "textbox", "href");
       await paste(href, "/a/\uD800");
       await expect(
-        block(page, "footer", 1).locator("idg-field").filter({ has: href }),
+        block(page, "footer", 1)
+          .locator("idg-field")
+          .filter({ has: page.getByRole("textbox", { name: "href", exact: true }) }),
       ).toContainText(UNPAIRED);
       await expect(href).toHaveValue("/a/");
       expect(addressContent(page)).toEqual(address);
