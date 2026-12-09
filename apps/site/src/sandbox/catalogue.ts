@@ -183,8 +183,17 @@ function isSource(value: unknown): value is Source {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+// Half of a character written as two (a surrogate) with no other half: an address writes each
+// as the replacement character, so a text holding one would not come back as it went.
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+
+/** Whether a text is whole characters only, which an address writes and reads back exactly. */
+export function isWellFormed(text: string): boolean {
+  return !LONE_SURROGATE.test(text);
+}
+
 function isText(value: unknown, limit = TEXT_LIMIT): value is string {
-  return typeof value === "string" && value.length <= limit;
+  return typeof value === "string" && value.length <= limit && isWellFormed(value);
 }
 
 export function isPropName(value: unknown): value is string {

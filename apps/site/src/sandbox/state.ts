@@ -2,6 +2,7 @@ import {
   SANDBOX_LIMITS,
   entryOf,
   fitsControl,
+  isWellFormed,
   type Catalogue,
   type CatalogueEntry,
   type Control,
@@ -97,11 +98,31 @@ function withSlot(
 }
 
 /**
- * Why an edit was not made: its block is gone (from a control drawn before the state changed), the
- * state it makes would pass a bound of the slots' content, or its address would be longer than an
- * address is read (`SANDBOX_LIMITS.fragment`).
+ * Why an edit was not made: its block is gone (from a control drawn before the state changed, or
+ * drawn for another block than the one now in its place), the state it makes would pass a bound of
+ * the slots' content, its address would be longer than an address is read
+ * (`SANDBOX_LIMITS.fragment`), or its text holds half a character, which an address cannot keep.
  */
-export type EditRefusal = "gone" | ContentBound | "address";
+export type EditRefusal = "gone" | ContentBound | "address" | "unpaired";
+
+/** The text an edit writes: a property's value, a block's text or the text of a block it adds. */
+function textsWritten(edit: StateEdit): string[] {
+  const texts = (node: SlotNode): string[] =>
+    typeof node === "string"
+      ? [node]
+      : [
+          ...Object.values(node.props).filter(
+            (value): value is string => typeof value === "string",
+          ),
+          ...node.children.flatMap(texts),
+        ];
+  if (edit.kind === "prop") return typeof edit.value === "string" ? [edit.value] : [];
+  const block = edit.edit;
+  if (block.op === "text") return [block.text];
+  if (block.op === "add") return texts(block.node);
+  if (block.op === "prop") return typeof block.value === "string" ? [block.value] : [];
+  return [];
+}
 
 export type EditOutcome = { readonly state: SandboxState } | { readonly refused: EditRefusal };
 
@@ -121,15 +142,16 @@ export function tryEdit(
   if (current?.tag !== edit.tag) return { refused: "gone" };
   const entry = entryOf(catalogue, current.tag);
   if (entry === undefined) return { refused: "gone" };
+  if (!textsWritten(edit).every(isWellFormed)) return { refused: "unpaired" };
   const refused = () => new Error(`An edit of ${edit.tag} made a state the catalogue refuses`);
   let next: SandboxState;
   if (edit.kind === "content") {
     if (!entry.slots.some((slot) => slot.name === edit.slot)) throw refused();
     const nodes = applyBlockEdit(current.slots[edit.slot] ?? [], edit.edit);
     if (nodes === undefined) return { refused: "gone" };
-    // A slot whose text is all typed away is left out, as empty: it would draw nothing, and the
-    // address need not name it.
-    const emptied = edit.edit.op === "text" && nodes.every((node) => node === "");
+    // A slot whose one block of text is typed away is left out, as empty: it would draw nothing,
+    // and the address need not name it. Other blocks, empty ones too, stay as the visitor left them.
+    const emptied = edit.edit.op === "text" && nodes.length === 1 && nodes[0] === "";
     next = { ...current, slots: withSlot(entry, current.slots, edit.slot, emptied ? [] : nodes) };
     const { over } = contentSize(next.slots);
     if (over !== undefined) return { refused: over };

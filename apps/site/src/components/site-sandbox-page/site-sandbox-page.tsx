@@ -27,6 +27,7 @@ import {
 import { readFrameMessage, sandboxMessage } from "../../sandbox/protocol";
 import {
   blockOf,
+  blockShape,
   newBlock,
   nodesToFill,
   type BlockEdit,
@@ -87,6 +88,7 @@ const REFUSED: Readonly<Record<Exclude<EditRefusal, "gone">, string>> = {
   characters: `The slots hold at most ${String(CONTENT_LIMITS.characters)} characters of text and properties, all of them together.`,
   depth: `Elements go at most ${String(CONTENT_LIMITS.depth)} deep.`,
   address: `The address of this state would be longer than the ${String(SANDBOX_LIMITS.fragment)} characters a link keeps; letters outside a to z and other symbols take more of it.`,
+  unpaired: "It holds half of a character, which a link cannot keep.",
 };
 
 /** A field's element, whose shown value the page puts back when an edit typed into it is not made. */
@@ -669,13 +671,9 @@ export class SiteSandboxPage {
     rekey: (keys: readonly number[]) => readonly number[],
   ) {
     const keys = this.keysOf(slot.name, (this.state?.slots[slot.name] ?? []).length);
-    const control = `add/${slot.name}`;
-    if (!this.editBlocks(tag, slot.name, edit, control)) {
-      // Only an addition can pass a bound; the Add button has no field to say it, the region does.
-      const refused = this.refusalAt(control);
-      if (refused !== undefined) this.announce(refused);
-      return;
-    }
+    // An addition is offered only where it is made (`addBlocked`), and a move or removal passes
+    // no bound, so an edit here is not made only when its block is gone, which says nothing.
+    if (!this.editBlocks(tag, slot.name, edit, `add/${slot.name}`)) return;
     this.blockKeys.set(slot.name, rekey(keys));
     this.announce(said((this.state?.slots[slot.name] ?? []).length));
     this.focusNext = { slot: slot.name, ...(focus ?? { index: -1, action: "add" }) };
@@ -704,6 +702,7 @@ export class SiteSandboxPage {
     key: number,
     index: number,
     view: BlockView,
+    shape: string,
     unsaved: boolean,
   ) {
     if (view.kind === "nested") {
@@ -726,7 +725,8 @@ export class SiteSandboxPage {
       const field = event.target as FieldElement;
       const at = this.blockAt(slot.name, key);
       if (at !== undefined) {
-        if (!this.editBlocks(tag, slot.name, { op: "text", index: at.index, text }, control)) {
+        const edit: BlockEdit = { op: "text", index: at.index, text, drawn: shape };
+        if (!this.editBlocks(tag, slot.name, edit, control)) {
           field.value = this.blockText(slot.name, key);
         } else if (this.state?.slots[slot.name] === undefined) {
           // Its text typed away, the slot is empty again, and its unsaved block is this one.
@@ -784,7 +784,13 @@ export class SiteSandboxPage {
             const change = (value: PropValue | undefined, draft?: string): boolean => {
               const at = this.blockAt(slot.name, key);
               if (at === undefined) return false;
-              const edit: BlockEdit = { op: "prop", index: at.index, name: prop.name, value };
+              const edit: BlockEdit = {
+                op: "prop",
+                index: at.index,
+                name: prop.name,
+                value,
+                drawn: blockShape(node),
+              };
               if (!this.editBlocks(tag, slot.name, edit, `block/${draftKey}`)) return false;
               const drafts = Object.fromEntries(
                 Object.entries(this.blockDrafts).filter(([name]) => name !== draftKey),
@@ -837,6 +843,8 @@ export class SiteSandboxPage {
     const key = keys[index];
     if (node === undefined || key === undefined) return null;
     const view = blockOf(node);
+    // What this block's controls are drawn for: an edit from them reaches no block of another shape.
+    const shape = blockShape(node);
     const name = view.kind === "text" ? "text" : view.tag;
     const whereAt = (at: number) => `block ${String(at + 1)} of the ${slotLabel(slot, false)}`;
     const where = whereAt(index);
@@ -859,7 +867,7 @@ export class SiteSandboxPage {
           <p class="sandbox-note" aria-hidden="true">
             {String(index + 1)}. {view.kind === "text" ? "Text" : <code>{view.tag}</code>}
           </p>
-          {this.renderBlockText(tag, slot, key, index, view, unsaved)}
+          {this.renderBlockText(tag, slot, key, index, view, shape, unsaved)}
           {this.renderBlockProps(tag, slot, key, node)}
           <div class="sandbox-block-actions">
             <idg-button
@@ -873,7 +881,7 @@ export class SiteSandboxPage {
                 this.restructure(
                   tag,
                   slot,
-                  { op: "move", index: at.index, by: -1 },
+                  { op: "move", index: at.index, by: -1, drawn: shape },
                   () => `Moved ${whereAt(at.index)} up: it is block ${String(at.index)} now.`,
                   { index: at.index - 1, action: "up" },
                   swap(at.index, -1),
@@ -893,7 +901,7 @@ export class SiteSandboxPage {
                 this.restructure(
                   tag,
                   slot,
-                  { op: "move", index: at.index, by: 1 },
+                  { op: "move", index: at.index, by: 1, drawn: shape },
                   () => `Moved ${whereAt(at.index)} down: it is block ${String(at.index + 2)} now.`,
                   { index: at.index + 1, action: "down" },
                   swap(at.index, 1),
@@ -914,7 +922,7 @@ export class SiteSandboxPage {
                 this.restructure(
                   tag,
                   slot,
-                  { op: "remove", index: at.index },
+                  { op: "remove", index: at.index, drawn: shape },
                   (count) =>
                     `Removed ${whereAt(at.index)}, ${name}: ${count === 0 ? "the slot is empty" : `${plural(count, "block")} left`}.`,
                   next < 0 ? undefined : { index: next, action: "remove" },
