@@ -440,6 +440,43 @@ test.describe("the sandbox's snippet panel, whose writers are fetched when it is
     },
   );
 
+  test(
+    "holds the page as it is, with the stand-in alone in view, while the panel's scripts are on their way",
+    TAG,
+    async ({ page }) => {
+      await openFar(page);
+      await settled(page);
+      let release: () => void = () => undefined;
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await page.route("**/build/*.entry.js", async (route) => {
+        await held;
+        await route.continue();
+      });
+      const measure = () =>
+        page.evaluate(() => {
+          const stack = document.querySelector(".sandbox-snippets-stack");
+          return {
+            page: document.documentElement.scrollHeight,
+            stack: stack?.getBoundingClientRect().height,
+            standIn: document.querySelectorAll(".sandbox-snippets-standin").length,
+          };
+        });
+      const before = await measure();
+      await page.getByRole("button", { name: "Show snippets" }).click();
+      // The panel's element is in the page and its scripts are not: it takes no room, and the
+      // stand-in stays.
+      await expect(page.locator("site-sandbox-snippets")).toBeAttached();
+      await expect(page.locator("site-sandbox-snippets.hydrated")).toHaveCount(0);
+      await page.waitForTimeout(150);
+      expect(await measure()).toEqual(before);
+      release();
+      await expect(page.getByRole("tabpanel").locator("code")).toBeAttached();
+      await expect(page.locator(".sandbox-snippets-standin")).toHaveCount(0);
+    },
+  );
+
   // Mounting the panel moves nothing outside it, at every width, component, tab and text size: the
   // panel's block size does not depend on what it holds, and is the placeholder's.
   for (const width of [320, 768, 1920]) {
@@ -640,7 +677,15 @@ test.describe("the sandbox's snippet box, in every design and UX mode", () => {
         async ({ page }) => {
           test.setTimeout(240_000);
           await page.setViewportSize({ width, height: 900 });
-          await openComponent(page, "idg-input&prop.required=true");
+          // Twenty list items, more than the box holds at any width or text size, so that it scrolls.
+          const items = Array.from({ length: 20 }, (_, index) => [
+            "li",
+            `Item ${String(index + 1)}`,
+          ]);
+          await openComponent(
+            page,
+            `idg-card&content=${encodeURIComponent(JSON.stringify([["ul", ...items]]))}`,
+          );
           await expect(page.getByRole("tabpanel").locator("code")).toBeAttached();
           await tab(page, "angular").click();
           await page.evaluate((fontSize) => {
@@ -694,6 +739,13 @@ test.describe("the sandbox's snippet box, in every design and UX mode", () => {
                   apart("tab list", list);
                   apart("copy row", actions);
                   // Its last line is reachable: scrolled to the end, the end of what it holds is in it.
+                  if (box.scrollHeight <= box.clientHeight + 1)
+                    out.push("the box holds nothing to scroll");
+                  // A visitor scrolls it with the keys and the wheel, which a box clipped to
+                  // `hidden` would not allow, however a script may scroll it.
+                  if (!["auto", "scroll"].includes(getComputedStyle(box).overflowY)) {
+                    out.push("a visitor cannot scroll the box");
+                  }
                   box.scrollTop = box.scrollHeight;
                   const last = box.lastElementChild;
                   const lastRect = rect(last);
@@ -764,6 +816,14 @@ test.describe("the sandbox's snippet panel before and after it mounts", () => {
                 ?.shadowRoot?.querySelector('[role="tablist"]');
               return {
                 list: box(real ?? document.querySelector(".skeleton-list")),
+                // Each tab, the real one or what stands in for it, by its width as well as its height.
+                tabs: Array.from(
+                  document.querySelectorAll(
+                    ".sandbox-snippets idg-tab, .sandbox-snippets .skeleton-tab",
+                  ),
+                )
+                  .map((tab) => box(tab))
+                  .join(" | "),
                 box: box(document.querySelector(".sandbox-snippet-scroll")),
                 actions: box(document.querySelector(".sandbox-snippet-actions")),
                 section: box(document.querySelector(".sandbox-snippets")),
