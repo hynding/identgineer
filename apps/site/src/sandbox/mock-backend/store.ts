@@ -46,11 +46,14 @@ export interface MockMail {
   readonly code: string;
   readonly sentAt: number;
   readonly expiresAt: number;
+  /** Whether a password was set with the code, which a code can be only once. */
+  readonly used: boolean;
 }
 
 interface ResetRecord {
   readonly userId: number;
   readonly expiresAt: number;
+  readonly mailId: number;
 }
 
 /**
@@ -113,8 +116,8 @@ export const createStore = () => {
       for (const [held, record] of resetCodes) {
         if (record.userId === user.id) resetCodes.delete(held);
       }
-      resetCodes.set(code, { userId: user.id, expiresAt });
       mailSerial += 1;
+      resetCodes.set(code, { userId: user.id, expiresAt, mailId: mailSerial });
       const mail: MockMail = {
         id: mailSerial,
         to: user.email,
@@ -122,6 +125,7 @@ export const createStore = () => {
         code,
         sentAt,
         expiresAt,
+        used: false,
       };
       outbox = Object.freeze([...outbox, mail].slice(-MAIL_LIMIT));
       return mail;
@@ -131,7 +135,11 @@ export const createStore = () => {
       const record = resetCodes.get(code);
       if (record === undefined) return undefined;
       resetCodes.delete(code);
-      return record.expiresAt > now ? users.get(record.userId) : undefined;
+      if (record.expiresAt <= now) return undefined;
+      outbox = Object.freeze(
+        outbox.map((mail) => (mail.id === record.mailId ? { ...mail, used: true } : mail)),
+      );
+      return users.get(record.userId);
     },
     mails: (): readonly MockMail[] => outbox,
   };

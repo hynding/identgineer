@@ -180,7 +180,8 @@
 }
 
 .demo-state[data-state="expired"],
-.demo-state[data-state="replaced"] {
+.demo-state[data-state="replaced"],
+.demo-state[data-state="used"] {
   color: var(--idg-color-text-muted);
 }
 

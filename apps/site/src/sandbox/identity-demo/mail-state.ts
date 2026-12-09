@@ -1,6 +1,6 @@
 import type { MockMail } from "../mock-backend/index.ts";
 
-export type MailState = "usable" | "expired" | "replaced";
+export type MailState = "usable" | "expired" | "replaced" | "used";
 
 export interface MailEntry {
   readonly mail: MockMail;
@@ -8,15 +8,16 @@ export interface MailEntry {
 }
 
 /**
- * Each mail with what its code can still do at `now`, the newest first: a code is replaced once a
- * later one went to the same address (the backend keeps only the last), and otherwise expires at
- * its own time.
+ * Each mail with what its code can still do at `now`, the newest first: a code is used once a
+ * password was set with it, replaced once a later one went to the same address (the backend keeps
+ * only the last), and otherwise expires at its own time.
  */
 export const mailStates = (mails: readonly MockMail[], now: number): readonly MailEntry[] => {
   const newest = new Map<string, number>();
   for (const mail of mails) newest.set(mail.to.toLowerCase(), mail.id);
   return mails
     .map((mail): MailEntry => {
+      if (mail.used) return { mail, state: "used" };
       if (newest.get(mail.to.toLowerCase()) !== mail.id) return { mail, state: "replaced" };
       return { mail, state: mail.expiresAt > now ? "usable" : "expired" };
     })

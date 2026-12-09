@@ -94,7 +94,7 @@ test.describe("the identity demo", () => {
       await field(page, "passwordConfirmation").fill(NEW_PASSWORD);
       await page.getByRole("button", { name: "Set new password" }).click();
       await expect(page.locator("idg-profile")).toBeVisible();
-      await expect(mail).toContainText("expired");
+      await expect(mail).toContainText("used");
 
       // The old password no longer signs in; the new one does.
       await page.getByRole("button", { name: "Sign out everywhere" }).click();
