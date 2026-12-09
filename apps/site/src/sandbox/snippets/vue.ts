@@ -15,8 +15,12 @@ import {
 
 /** A string a template takes between quotes as it is, once `&` and `"` are entities. */
 const PLAIN_ATTRIBUTE = /^[^\p{Cc}\p{Cs}\u2028\u2029]*$/u;
-/** Text a template takes as it is: no interpolation, controls or whitespace it would condense. */
-const PLAIN_TEXT = /^(?!.*\{\{)[^\p{Cc}\p{Cs}\u2028\u2029]*$/u;
+/**
+ * Text a template takes as it is, in any position and beside any neighbour: no brace (the
+ * delimiters are `{{` and `}}`, with or without space inside, and a brace at the edge of a text
+ * makes one with whatever is written next to it), no control, and nothing a compiler would condense.
+ */
+const PLAIN_TEXT = /^[^{}\p{Cc}\p{Cs}\u2028\u2029]*$/u;
 /** Characters of a string inside `{{ }}` that the template could read before the script does. */
 const INTERPOLATED = "{}<>&@";
 

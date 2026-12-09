@@ -100,6 +100,25 @@ function propsOfNode(tag: string, catalogue: Catalogue): readonly ControlledProp
   return catalogue.components.find((component) => component.tag === tag)?.props ?? [];
 }
 
+/**
+ * Texts side by side as one text. A template reads the delimiters of the whole of a run of text, so
+ * a `{` at the end of one and a `{ x }}` at the start of the next, each plain alone, would together be
+ * an expression; no writer is given two texts to join, and a person who reads the snippet sees the
+ * text the page holds.
+ */
+function joinTexts(nodes: readonly SnippetNode[]): SnippetNode[] {
+  const joined: SnippetNode[] = [];
+  for (const node of nodes) {
+    const last = joined.at(-1);
+    if (node.kind === "text" && last?.kind === "text") {
+      joined[joined.length - 1] = { kind: "text", text: last.text + node.text };
+    } else {
+      joined.push(node);
+    }
+  }
+  return joined;
+}
+
 /** A node as the preview draws it: an empty text is nothing, drawn hidden or not at all. */
 function nodeModel(node: SlotNode, slot: string, catalogue: Catalogue): SnippetNode[] {
   if (typeof node === "string") {
@@ -111,7 +130,7 @@ function nodeModel(node: SlotNode, slot: string, catalogue: Catalogue): SnippetN
       tag: node.tag,
       ...(slot === "" ? {} : { slot }),
       props: propsModel(propsOfNode(node.tag, catalogue), node.props),
-      children: node.children.flatMap((child) => nodeModel(child, "", catalogue)),
+      children: joinTexts(node.children.flatMap((child) => nodeModel(child, "", catalogue))),
     },
   ];
 }
@@ -139,7 +158,7 @@ export function snippetModel(
   return {
     tag: entry.tag,
     props: propsModel(entry.props, state.props),
-    content,
+    content: joinTexts(content),
     wrapsText,
     events: entry.events,
   };
