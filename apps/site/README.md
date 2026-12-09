@@ -850,8 +850,8 @@ are measured as CI's lighthouse job measures them: the site and its packages bui
 `pnpm --filter "@identgineer/site..." build`, and Lighthouse run with the full Chromium that
 Playwright installs (`node lighthouse/run.ts` takes `/opt/pw-browsers/chromium` where it is
 preinstalled). Chromium's headless shell, named with `IDG_CHROMIUM_PATH`, counts a few hundred
-bytes more of most transfers (the sandbox: 289,984 bytes of script and 62,142 of style against
-288,610 and 60,414), so the byte budgets are checked with the full browser. A page
+bytes more of most transfers (the sandbox: 289,993 bytes of script and 62,142 of style against
+288,619 and 60,414), so the byte budgets are checked with the full browser. A page
 that breaks a budget fails with its name, the measurement, its value and the budget, and for what
 is judged in every run the runs it broke it in, for example `/docs/: CSS 41210 bytes is over the
 budget of 40000 bytes in every run` or `/docs/: total blocking time 310 ms is over the budget of 300
@@ -874,7 +874,7 @@ of 120ms and 98, and 60 KB of style. It still counts the load of the frame, a do
 whose script and stylesheets are transferred again: the frame asks for them anonymously from its
 opaque origin, and the browser keeps what such a document loads apart from what the page loaded,
 from any host, cached or not: 64 KB of script and 15 KB of style of the page's 289 KB and 60 KB. Its
-script is within the default budget, and the most of any page held to it (288,610 bytes: the slot
+script is within the default budget, and the most of any page held to it (288,619 bytes: the slot
 editor took it from 282,857 at the commit it was built on); its style has a budget of its own,
 62 KB, and is 60,414 bytes, of which the slot editor's rules add 196 (from 60,218). The frame's page,
 measured alone, is within the default. The sandbox's two components show and follow the variation
