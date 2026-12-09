@@ -507,13 +507,95 @@ test.describe("the sandbox's snippet panel, which is mounted when it is near", (
     },
   );
 
-  test("is mounted by the button, and the open tab has the focus", TAG, async ({ page }) => {
-    await openFar(page);
-    await page.getByRole("button", { name: "Show snippets" }).focus();
-    await page.keyboard.press("Enter");
-    await expect(tab(page, "html")).toBeFocused();
-    await expect(tab(page, "html")).toHaveAttribute("aria-selected", "true");
-  });
+  /** An observer that sees nothing until the test says the placeholder is near: `fireNear()`. */
+  async function observerSeesNothingUntilToldTo(page: Page): Promise<void> {
+    await page.addInitScript(() => {
+      class Observer {
+        private readonly report: IntersectionObserverCallback;
+        constructor(report: IntersectionObserverCallback) {
+          this.report = report;
+        }
+        observe(target: Element) {
+          Object.assign(window, {
+            fireNear: () => {
+              this.report(
+                [{ isIntersecting: true, target } as IntersectionObserverEntry],
+                this as unknown as IntersectionObserver,
+              );
+            },
+          });
+        }
+        disconnect() {
+          return undefined;
+        }
+        unobserve() {
+          return undefined;
+        }
+        takeRecords() {
+          return [];
+        }
+      }
+      Object.assign(window, { IntersectionObserver: Observer });
+    });
+  }
+
+  test(
+    "is mounted by the button, and the open tab has the focus: by Enter on it",
+    TAG,
+    async ({ page }) => {
+      await observerSeesNothingUntilToldTo(page);
+      await openFar(page);
+      await page.getByRole("button", { name: "Show snippets" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(tab(page, "html")).toBeFocused();
+      await expect(tab(page, "html")).toHaveAttribute("aria-selected", "true");
+    },
+  );
+
+  test(
+    "is mounted by a click that does not focus the button, and the open tab has the focus",
+    TAG,
+    async ({ page }) => {
+      await observerSeesNothingUntilToldTo(page);
+      await openFar(page);
+      // A click in a browser that does not focus a button on a click leaves the focus where it was.
+      await page.getByRole("button", { name: "Show snippets" }).evaluate((button) => {
+        if (button instanceof HTMLElement) button.click();
+      });
+      await expect(page.getByRole("tablist", { name: "Framework" })).toBeVisible();
+      await expect(tab(page, "html")).toBeFocused();
+    },
+  );
+
+  test(
+    "is mounted by the observer, and the open tab has the focus where the button had it",
+    TAG,
+    async ({ page }) => {
+      await observerSeesNothingUntilToldTo(page);
+      await openFar(page);
+      await page.getByRole("button", { name: "Show snippets" }).focus();
+      await page.evaluate(() => {
+        (window as unknown as { fireNear: () => void }).fireNear();
+      });
+      await expect(page.getByRole("tablist", { name: "Framework" })).toBeVisible();
+      await expect(tab(page, "html")).toBeFocused();
+    },
+  );
+
+  test(
+    "is mounted by the observer without taking the focus from where it was",
+    TAG,
+    async ({ page }) => {
+      await observerSeesNothingUntilToldTo(page);
+      await openFar(page);
+      await page.evaluate(() => {
+        (window as unknown as { fireNear: () => void }).fireNear();
+      });
+      await expect(page.getByRole("tablist", { name: "Framework" })).toBeVisible();
+      await expect(page.getByRole("tab")).not.toBeFocused();
+      expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+    },
+  );
 
   test("is mounted at once where the browser cannot tell what is near", TAG, async ({ page }) => {
     await page.addInitScript(() => {
