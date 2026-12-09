@@ -135,6 +135,30 @@ test.describe("idg-menu keyboard", () => {
     ]);
   });
 
+  for (const key of ["Enter", "Space"]) {
+    test(`${key} chooses an item whose href is refused, and the address is never followed`, async ({
+      page,
+    }) => {
+      await openOverlays(page);
+      await page.evaluate(() => {
+        const unsafe = document.createElement("idg-menu-item");
+        unsafe.setAttribute("value", "unsafe");
+        unsafe.setAttribute("href", "javascript:window.followed = true");
+        unsafe.textContent = "Unsafe";
+        document.querySelector("#actions idg-menu-item")?.before(unsafe);
+      });
+      await recordEvents(page, "actions", ["idgSelect"]);
+      await openByKeyboard(page, "ArrowDown");
+      await expect.poll(() => focusedItem(page)).toBe("Unsafe");
+      await page.keyboard.press(key);
+      await expect(surface(page)).toBeHidden();
+      expect(await events(page, "actions")).toEqual([
+        { type: "idgSelect", detail: { value: "unsafe" } },
+      ]);
+      expect(await page.evaluate(() => "followed" in window)).toBe(false);
+    });
+  }
+
   test("Space toggles a checkbox item and keeps the menu open", async ({ page }) => {
     await openOverlays(page);
     await openByKeyboard(page);

@@ -10,6 +10,7 @@ import {
   Watch,
   type EventEmitter,
 } from "@stencil/core";
+import { safeUrl } from "../../utils/safe-url";
 import { oneOf } from "../../utils/choice";
 import { deepActiveElement, focusInto, isWithin } from "../../utils/focus";
 import { applyExpanded } from "../../utils/overlay-trigger";
@@ -229,7 +230,8 @@ export class IdgMenu {
     item: HTMLIdgMenuItemElement | undefined,
   ): void {
     if (!item) return;
-    const isLink = item.href !== undefined && item.href !== "" && !item.disabled;
+    // As the item draws itself: an href it refuses is no link, so the item is chosen like any other.
+    const isLink = !item.disabled && safeUrl(item.href) !== undefined;
     if (isLink && event.key === "Enter") return;
     event.preventDefault();
     if (isLink) {

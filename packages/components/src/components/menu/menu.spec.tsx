@@ -222,6 +222,47 @@ describe("idg-menu keyboard", () => {
     expect(root.hasAttribute("open")).toBe(true);
   });
 
+  it.each(["Enter", " "])(
+    "chooses an item whose href is refused with %j, and never follows the unsafe address",
+    async (key) => {
+      // A refused href is drawn as an ordinary item (no anchor), so it is chosen like one.
+      const { root, waitForChanges } = await render(
+        <idg-menu>
+          <button slot="trigger">Actions</button>
+          <idg-menu-item value="unsafe" href="javascript:alert(1)">
+            Unsafe
+          </idg-menu-item>
+        </idg-menu>,
+      );
+      const selected = vi.fn();
+      root.addEventListener("idgSelect", selected);
+      const follow = vi.spyOn(itemByValue(root, "unsafe"), "follow" as never);
+      await openMenu(root, waitForChanges);
+      expect(press(itemByValue(root, "unsafe"), key).defaultPrevented).toBe(true);
+      await waitForChanges();
+      expect((selected.mock.calls[0]?.[0] as CustomEvent).detail).toEqual({ value: "unsafe" });
+      expect(follow).not.toHaveBeenCalled();
+      expect(root.hasAttribute("open")).toBe(false);
+    },
+  );
+
+  it("follows an item whose href is safe with Space, and leaves Enter to the anchor", async () => {
+    const { root, waitForChanges } = await render(
+      <idg-menu>
+        <button slot="trigger">Actions</button>
+        <idg-menu-item value="docs" href="/docs/">
+          Docs
+        </idg-menu-item>
+      </idg-menu>,
+    );
+    const follow = vi.spyOn(itemByValue(root, "docs"), "follow" as never);
+    await openMenu(root, waitForChanges);
+    expect(press(itemByValue(root, "docs"), "Enter").defaultPrevented).toBe(false);
+    expect(follow).not.toHaveBeenCalled();
+    expect(press(itemByValue(root, "docs"), " ").defaultPrevented).toBe(true);
+    expect(follow).toHaveBeenCalledTimes(1);
+  });
+
   it.each(["Escape", "Tab"])("closes on %s", async (key) => {
     const { root, waitForChanges } = await render(actions);
     await openMenu(root, waitForChanges);
