@@ -16,823 +16,748 @@ export { Catalogue, CatalogueEntry } from "./sandbox/catalogue";
 export { SandboxState } from "./sandbox/state";
 export { FrameworkTab } from "./sandbox/snippets/frameworks";
 export namespace Components {
-  /**
-   * The account's link in the shell's actions: named "Sign in" while nobody is known to be signed in,
-   * and "Account" once someone is. It is drawn as its icon alone, its name out of sight, so it is as
-   * wide whichever it says: the prerendered page, which cannot know, and the page once the session is
-   * known are laid out alike, and nothing moves when it changes. It is drawn as the shell's other
-   * action is (see the shell), its name in a tooltip that follows it.
-   */
-  interface SiteAccountLink {}
-  /**
-   * Every page of the account: the shell, a title, and what the visitor may see. The page is one
-   * visitor's, so nothing of it is prerendered but the shell, the title and what the page needs: the
-   * prerendered page waits for the browser to know who is signed in, and says without JavaScript that
-   * it needs it, or in a build without a backend that this build has none. What is shown follows
-   * `accessOf`; the forms and figures are the library's own elements, given the page's one identity
-   * client.
-   */
-  interface SiteAccountPage {
     /**
-     * The labels the CMS gives the navigation's pages, as JSON, from the prerenderer.
-     * @default ""
+     * The account's link in the shell's actions: named "Sign in" while nobody is known to be signed in,
+     * and "Account" once someone is. It is drawn as its icon alone, its name out of sight, so it is as
+     * wide whichever it says: the prerendered page, which cannot know, and the page once the session is
+     * known are laid out alike, and nothing moves when it changes. It is drawn as the shell's other
+     * action is (see the shell), its name in a tooltip that follows it.
      */
-    navigation: string;
+    interface SiteAccountLink {
+    }
     /**
-     * Which of the account's pages this is, from the prerenderer.
-     * @default ""
+     * Every page of the account: the shell, a title, and what the visitor may see. The page is one
+     * visitor's, so nothing of it is prerendered but the shell, the title and what the page needs: the
+     * prerendered page waits for the browser to know who is signed in, and says without JavaScript that
+     * it needs it, or in a build without a backend that this build has none. What is shown follows
+     * `accessOf`; the forms and figures are the library's own elements, given the page's one identity
+     * client.
      */
-    view: string;
-  }
-  /**
-   * A reading page: one content page drawn as semantic HTML, the title and summary in the hero, the
-   * body as an article cut into sections at its level 2 headings, a table of contents built from its
-   * headings and, in the docs, the section's navigation and links to the page before and after.
-   * The page arrives as JSON in an attribute the prerenderer wrote, and is validated again here
-   * before anything is drawn: every piece of it becomes an element or text, never markup.
-   */
-  interface SiteContentPage {
+    interface SiteAccountPage {
+        /**
+          * The labels the CMS gives the navigation's pages, as JSON, from the prerenderer.
+          * @default ""
+         */
+        "navigation": string;
+        /**
+          * Which of the account's pages this is, from the prerenderer.
+          * @default ""
+         */
+        "view": string;
+    }
     /**
-     * The labels the CMS gives the navigation's pages, as JSON, from the prerenderer.
-     * @default ""
+     * A reading page: one content page drawn as semantic HTML, the title and summary in the hero, the
+     * body as an article cut into sections at its level 2 headings, a table of contents built from its
+     * headings and, in the docs, the section's navigation and links to the page before and after.
+     * The page arrives as JSON in an attribute the prerenderer wrote, and is validated again here
+     * before anything is drawn: every piece of it becomes an element or text, never markup.
      */
-    navigation: string;
+    interface SiteContentPage {
+        /**
+          * The labels the CMS gives the navigation's pages, as JSON, from the prerenderer.
+          * @default ""
+         */
+        "navigation": string;
+        /**
+          * The content page, as JSON.
+          * @default ""
+         */
+        "page": string;
+    }
     /**
-     * The content page, as JSON.
-     * @default ""
+     * The dashboard of one of the signed-in visitor's properties: a picker of their properties, a range,
+     * the summary's three figures with their trend, and the events a page at a time. The library's
+     * dashboard elements draw it; this asks the source, as the visitor, and hands the answers over.
+     * Each kind of request answers only while it is the latest of its kind, so a slow answer for a
+     * property or range the visitor has moved on from is dropped. The choice is kept in the address.
      */
-    page: string;
-  }
-  /**
-   * The dashboard of one of the signed-in visitor's properties: a picker of their properties, a range,
-   * the summary's three figures with their trend, and the events a page at a time. The library's
-   * dashboard elements draw it; this asks the source, as the visitor, and hands the answers over.
-   * Each kind of request answers only while it is the latest of its kind, so a slow answer for a
-   * property or range the visitor has moved on from is dropped. The choice is kept in the address.
-   */
-  interface SiteDashboardView {
-    source?: DashboardSource;
-  }
-  /**
-   * The home page: what Identgineer is, shown with its own components. Every colour, space, type size
-   * and corner comes from the tokens, so each theme, design, layout and UX mode re-skins it.
-   */
-  interface SiteHome {
+    interface SiteDashboardView {
+        "source"?: DashboardSource;
+    }
     /**
-     * The labels the CMS gives the navigation's pages, as JSON, from the prerenderer.
-     * @default ""
+     * The home page: what Identgineer is, shown with its own components. Every colour, space, type size
+     * and corner comes from the tokens, so each theme, design, layout and UX mode re-skins it.
      */
-    navigation: string;
-  }
-  /**
-   * The page a server sends for an address the site does not have. It is served at that address, so
-   * every link on it is root-relative and nothing in the navigation is marked as current.
-   */
-  interface SiteNotFound {
+    interface SiteHome {
+        /**
+          * The labels the CMS gives the navigation's pages, as JSON, from the prerenderer.
+          * @default ""
+         */
+        "navigation": string;
+    }
     /**
-     * The labels the CMS gives the navigation's pages, as JSON, from the prerenderer.
-     * @default ""
+     * The page a server sends for an address the site does not have. It is served at that address, so
+     * every link on it is root-relative and nothing in the navigation is marked as current.
      */
-    navigation: string;
-  }
-  /**
-   * The signed-in visitor's properties, as the dashboard's source lists them (a name and a domain,
-   * never the ingest key), each with a link to its dashboard, and the snippet that adds the tracker to
-   * a site. Every name and domain is text from the backend and is drawn as text, isolated in `<bdi>`.
-   * Creating, renaming and removing a property is the CMS's: the site has no client for it.
-   */
-  interface SitePropertiesView {
-    backend?: SiteBackend;
-    source?: DashboardSource;
-  }
-  /**
-   * The sandbox's preview frame: the page `/sandbox/frame/`, which the sandbox's page loads in an
-   * `<iframe sandbox="allow-scripts">`, so it runs in an opaque origin, under a policy of its own,
-   * and can read nothing of the site's storage, cookies or page. It listens to its parent alone, reads
-   * each message as untrusted (`readPageMessage`, against the catalogue), applies the variation to its
-   * own root and draws the state (`drawPreview`); it tells the parent when it is ready, what it drew,
-   * how tall its content is and every event of the element, its detail as text. A link or a form in
-   * the preview does nothing: the frame stays on its page.
-   */
-  interface SiteSandboxFrame {
+    interface SiteNotFound {
+        /**
+          * The labels the CMS gives the navigation's pages, as JSON, from the prerenderer.
+          * @default ""
+         */
+        "navigation": string;
+    }
     /**
-     * The catalogue, as JSON, from the prerenderer.
-     * @default ""
+     * The signed-in visitor's properties, as the dashboard's source lists them (a name and a domain,
+     * never the ingest key), each with a link to its dashboard, and the snippet that adds the tracker to
+     * a site. Every name and domain is text from the backend and is drawn as text, isolated in `<bdi>`.
+     * Creating, renaming and removing a property is the CMS's: the site has no client for it.
      */
-    catalogue: string;
-  }
-  /**
-   * The sandbox: a catalogue of every component, generated from the library's documentation, and a
-   * workbench where a visitor picks one, sees it live in the preview frame (`site-sandbox-frame`, an
-   * isolated document in an opaque origin), sets each of its properties with a control made for its
-   * type, gives its default slot text, and reads the events it fires. What is set is kept in the
-   * address's fragment, read back as untrusted text, so a link shares it. The page sends the frame a
-   * description of the preview and the page's variation, and nothing else, by `postMessage`, and
-   * reads only what the frame sends back, checked against the catalogue. Without a script the
-   * catalogue links to each component's reference page and says the preview needs JavaScript.
-   */
-  interface SiteSandboxPage {
+    interface SitePropertiesView {
+        "backend"?: SiteBackend;
+        "source"?: DashboardSource;
+    }
     /**
-     * The catalogue, as JSON, from the prerenderer.
-     * @default ""
+     * The sandbox's preview frame: the page `/sandbox/frame/`, which the sandbox's page loads in an
+     * `<iframe sandbox="allow-scripts">`, so it runs in an opaque origin, under a policy of its own,
+     * and can read nothing of the site's storage, cookies or page. It listens to its parent alone, reads
+     * each message as untrusted (`readPageMessage`, against the catalogue), applies the variation to its
+     * own root and draws the state (`drawPreview`); it tells the parent when it is ready, what it drew,
+     * how tall its content is and every event of the element, its detail as text. A link or a form in
+     * the preview does nothing: the frame stays on its page.
      */
-    catalogue: string;
+    interface SiteSandboxFrame {
+        /**
+          * The catalogue, as JSON, from the prerenderer.
+          * @default ""
+         */
+        "catalogue": string;
+    }
     /**
-     * The labels the CMS gives the navigation's pages, as JSON, from the prerenderer.
-     * @default ""
+     * The sandbox: a catalogue of every component, generated from the library's documentation, and a
+     * workbench where a visitor picks one, sees it live in the preview frame (`site-sandbox-frame`, an
+     * isolated document in an opaque origin), sets each of its properties with a control made for its
+     * type, gives its default slot text, and reads the events it fires. What is set is kept in the
+     * address's fragment, read back as untrusted text, so a link shares it. The page sends the frame a
+     * description of the preview and the page's variation, and nothing else, by `postMessage`, and
+     * reads only what the frame sends back, checked against the catalogue. Without a script the
+     * catalogue links to each component's reference page and says the preview needs JavaScript.
      */
-    navigation: string;
-  }
-  /**
-   * The snippet panel of the sandbox: the component and settings that are open, as a snippet for
-   * HTML, React, Vue and Angular (`src/sandbox/snippets`), in the tabs of idg-tabs, which follow the
-   * WAI-ARIA tabs pattern. A snippet is drawn as text in `pre` and `code`, never as markup, and
-   * copied with the asynchronous clipboard API; where that is missing or refused the snippet is
-   * selected and the status says so. The tab chosen is the visitor's own preference, kept in their
-   * browser and not in the address.
-   */
-  interface SiteSandboxSnippets {
+    interface SiteSandboxPage {
+        /**
+          * The catalogue, as JSON, from the prerenderer.
+          * @default ""
+         */
+        "catalogue": string;
+        /**
+          * The labels the CMS gives the navigation's pages, as JSON, from the prerenderer.
+          * @default ""
+         */
+        "navigation": string;
+    }
     /**
-     * The catalogue, which says what the properties of an element inside a slot are.
+     * The snippet panel of the sandbox: the component and settings that are open, as a snippet for
+     * HTML, React, Vue and Angular (`src/sandbox/snippets`), in the tabs of idg-tabs, which follow the
+     * WAI-ARIA tabs pattern. A snippet is drawn as text in `pre` and `code`, never as markup, and
+     * copied with the asynchronous clipboard API; where that is missing or refused the snippet is
+     * selected and the status says so. The tab chosen is the visitor's own preference, kept in their
+     * browser and not in the address.
      */
-    catalogue: Catalogue;
+    interface SiteSandboxSnippets {
+        /**
+          * The catalogue, which says what the properties of an element inside a slot are.
+         */
+        "catalogue": Catalogue;
+        /**
+          * The component open in the sandbox.
+         */
+        "entry": CatalogueEntry;
+        /**
+          * What is set on it: the properties and what is in its slots.
+         */
+        "state": SandboxState;
+        /**
+          * The tabs, which the gate draws before this panel is there and gives it.
+         */
+        "tabs": readonly FrameworkTab[];
+        /**
+          * Whether the open tab takes the focus once the panel is there, for a visitor who asked for it.
+          * @default false
+         */
+        "takeFocus": boolean;
+    }
     /**
-     * The component open in the sandbox.
+     * The heading and the note of the sandbox's snippet panel, and the panel itself once it is near.
+     * The snippet writers, the tabs and their styles are the larger part of what the sandbox loads, and
+     * a visitor who never scrolls to the panel does not need them: they are fetched when the panel nears
+     * the window, when a visitor asks for it with the button, or at once where the browser cannot tell
+     * what is near. The heading is always in the page, so a heading list and a link to it find the panel
+     * before it has mounted.
+     * Until then the panel is drawn without the tabs' code: a list of four tab-shaped labels, which the
+     * stylesheet gives the tabs' own measures (`.skeleton-*`, in sandbox.css, held equal to the real
+     * list by a test over every design, layout, UX mode and text size), the box the snippet will fill,
+     * whose block size is fixed (`--sandbox-snippets-box`), and the Copy row, which is the real button,
+     * not yet to be used. What mounts replaces them with the same measures, so nothing outside the
+     * panel moves, however the design, layout, UX mode and text size size the tabs. The panel is
+     * fetched and drawn out of the flow, unseen, with those in place; only when it has drawn all of
+     * itself (the tabs too) do they give way to it (`.sandbox-snippets-stack`, in sandbox.css), so the
+     * page never holds a panel half drawn. The gate gives the panel's element its class as it mounts it.
      */
-    entry: CatalogueEntry;
+    interface SiteSandboxSnippetsGate {
+        /**
+          * The catalogue, which says what the properties of an element inside a slot are.
+         */
+        "catalogue": Catalogue;
+        /**
+          * The component open in the sandbox.
+         */
+        "entry": CatalogueEntry;
+        /**
+          * What is set on it: the properties and what is in its slots.
+         */
+        "state": SandboxState;
+    }
     /**
-     * What is set on it: the properties and what is in its slots.
+     * The variations gallery: every value of the four axes on a tile, drawn from the registries of
+     * `@identgineer/variations`, each tile a link that applies it. The page reads as links without a
+     * script. With one, a tile applies its value in place, as the appearance panel does, and the
+     * current value of each axis is marked.
      */
-    state: SandboxState;
-    /**
-     * The tabs, which the gate draws before this panel is there and gives it.
-     */
-    tabs: readonly FrameworkTab[];
-    /**
-     * Whether the open tab takes the focus once the panel is there, for a visitor who asked for it.
-     * @default false
-     */
-    takeFocus: boolean;
-  }
-  /**
-   * The heading and the note of the sandbox's snippet panel, and the panel itself once it is near.
-   * The snippet writers, the tabs and their styles are the larger part of what the sandbox loads, and
-   * a visitor who never scrolls to the panel does not need them: they are fetched when the panel nears
-   * the window, when a visitor asks for it with the button, or at once where the browser cannot tell
-   * what is near. The heading is always in the page, so a heading list and a link to it find the panel
-   * before it has mounted.
-   * Until then the panel is drawn without the tabs' code: a list of four tab-shaped labels, which the
-   * stylesheet gives the tabs' own measures (`.skeleton-*`, in sandbox.css, held equal to the real
-   * list by a test over every design, layout, UX mode and text size), the box the snippet will fill,
-   * whose block size is fixed (`--sandbox-snippets-box`), and the Copy row, which is the real button,
-   * not yet to be used. What mounts replaces them with the same measures, so nothing outside the
-   * panel moves, however the design, layout, UX mode and text size size the tabs. The panel is
-   * fetched and drawn out of the flow, unseen, with those in place; only when it has drawn all of
-   * itself (the tabs too) do they give way to it (`.sandbox-snippets-stack`, in sandbox.css), so the
-   * page never holds a panel half drawn. The gate gives the panel's element its class as it mounts it.
-   */
-  interface SiteSandboxSnippetsGate {
-    /**
-     * The catalogue, which says what the properties of an element inside a slot are.
-     */
-    catalogue: Catalogue;
-    /**
-     * The component open in the sandbox.
-     */
-    entry: CatalogueEntry;
-    /**
-     * What is set on it: the properties and what is in its slots.
-     */
-    state: SandboxState;
-  }
-  /**
-   * The variations gallery: every value of the four axes on a tile, drawn from the registries of
-   * `@identgineer/variations`, each tile a link that applies it. The page reads as links without a
-   * script. With one, a tile applies its value in place, as the appearance panel does, and the
-   * current value of each axis is marked.
-   */
-  interface SiteVariations {
-    /**
-     * The labels the CMS gives the navigation's pages, as JSON, from the prerenderer.
-     * @default ""
-     */
-    navigation: string;
-  }
+    interface SiteVariations {
+        /**
+          * The labels the CMS gives the navigation's pages, as JSON, from the prerenderer.
+          * @default ""
+         */
+        "navigation": string;
+    }
 }
 declare global {
-  /**
-   * The account's link in the shell's actions: named "Sign in" while nobody is known to be signed in,
-   * and "Account" once someone is. It is drawn as its icon alone, its name out of sight, so it is as
-   * wide whichever it says: the prerendered page, which cannot know, and the page once the session is
-   * known are laid out alike, and nothing moves when it changes. It is drawn as the shell's other
-   * action is (see the shell), its name in a tooltip that follows it.
-   */
-  interface HTMLSiteAccountLinkElement extends Components.SiteAccountLink, HTMLStencilElement {}
-  var HTMLSiteAccountLinkElement: {
-    prototype: HTMLSiteAccountLinkElement;
-    new (): HTMLSiteAccountLinkElement;
-  };
-  /**
-   * Every page of the account: the shell, a title, and what the visitor may see. The page is one
-   * visitor's, so nothing of it is prerendered but the shell, the title and what the page needs: the
-   * prerendered page waits for the browser to know who is signed in, and says without JavaScript that
-   * it needs it, or in a build without a backend that this build has none. What is shown follows
-   * `accessOf`; the forms and figures are the library's own elements, given the page's one identity
-   * client.
-   */
-  interface HTMLSiteAccountPageElement extends Components.SiteAccountPage, HTMLStencilElement {}
-  var HTMLSiteAccountPageElement: {
-    prototype: HTMLSiteAccountPageElement;
-    new (): HTMLSiteAccountPageElement;
-  };
-  /**
-   * A reading page: one content page drawn as semantic HTML, the title and summary in the hero, the
-   * body as an article cut into sections at its level 2 headings, a table of contents built from its
-   * headings and, in the docs, the section's navigation and links to the page before and after.
-   * The page arrives as JSON in an attribute the prerenderer wrote, and is validated again here
-   * before anything is drawn: every piece of it becomes an element or text, never markup.
-   */
-  interface HTMLSiteContentPageElement extends Components.SiteContentPage, HTMLStencilElement {}
-  var HTMLSiteContentPageElement: {
-    prototype: HTMLSiteContentPageElement;
-    new (): HTMLSiteContentPageElement;
-  };
-  /**
-   * The dashboard of one of the signed-in visitor's properties: a picker of their properties, a range,
-   * the summary's three figures with their trend, and the events a page at a time. The library's
-   * dashboard elements draw it; this asks the source, as the visitor, and hands the answers over.
-   * Each kind of request answers only while it is the latest of its kind, so a slow answer for a
-   * property or range the visitor has moved on from is dropped. The choice is kept in the address.
-   */
-  interface HTMLSiteDashboardViewElement extends Components.SiteDashboardView, HTMLStencilElement {}
-  var HTMLSiteDashboardViewElement: {
-    prototype: HTMLSiteDashboardViewElement;
-    new (): HTMLSiteDashboardViewElement;
-  };
-  /**
-   * The home page: what Identgineer is, shown with its own components. Every colour, space, type size
-   * and corner comes from the tokens, so each theme, design, layout and UX mode re-skins it.
-   */
-  interface HTMLSiteHomeElement extends Components.SiteHome, HTMLStencilElement {}
-  var HTMLSiteHomeElement: {
-    prototype: HTMLSiteHomeElement;
-    new (): HTMLSiteHomeElement;
-  };
-  /**
-   * The page a server sends for an address the site does not have. It is served at that address, so
-   * every link on it is root-relative and nothing in the navigation is marked as current.
-   */
-  interface HTMLSiteNotFoundElement extends Components.SiteNotFound, HTMLStencilElement {}
-  var HTMLSiteNotFoundElement: {
-    prototype: HTMLSiteNotFoundElement;
-    new (): HTMLSiteNotFoundElement;
-  };
-  /**
-   * The signed-in visitor's properties, as the dashboard's source lists them (a name and a domain,
-   * never the ingest key), each with a link to its dashboard, and the snippet that adds the tracker to
-   * a site. Every name and domain is text from the backend and is drawn as text, isolated in `<bdi>`.
-   * Creating, renaming and removing a property is the CMS's: the site has no client for it.
-   */
-  interface HTMLSitePropertiesViewElement
-    extends Components.SitePropertiesView, HTMLStencilElement {}
-  var HTMLSitePropertiesViewElement: {
-    prototype: HTMLSitePropertiesViewElement;
-    new (): HTMLSitePropertiesViewElement;
-  };
-  /**
-   * The sandbox's preview frame: the page `/sandbox/frame/`, which the sandbox's page loads in an
-   * `<iframe sandbox="allow-scripts">`, so it runs in an opaque origin, under a policy of its own,
-   * and can read nothing of the site's storage, cookies or page. It listens to its parent alone, reads
-   * each message as untrusted (`readPageMessage`, against the catalogue), applies the variation to its
-   * own root and draws the state (`drawPreview`); it tells the parent when it is ready, what it drew,
-   * how tall its content is and every event of the element, its detail as text. A link or a form in
-   * the preview does nothing: the frame stays on its page.
-   */
-  interface HTMLSiteSandboxFrameElement extends Components.SiteSandboxFrame, HTMLStencilElement {}
-  var HTMLSiteSandboxFrameElement: {
-    prototype: HTMLSiteSandboxFrameElement;
-    new (): HTMLSiteSandboxFrameElement;
-  };
-  /**
-   * The sandbox: a catalogue of every component, generated from the library's documentation, and a
-   * workbench where a visitor picks one, sees it live in the preview frame (`site-sandbox-frame`, an
-   * isolated document in an opaque origin), sets each of its properties with a control made for its
-   * type, gives its default slot text, and reads the events it fires. What is set is kept in the
-   * address's fragment, read back as untrusted text, so a link shares it. The page sends the frame a
-   * description of the preview and the page's variation, and nothing else, by `postMessage`, and
-   * reads only what the frame sends back, checked against the catalogue. Without a script the
-   * catalogue links to each component's reference page and says the preview needs JavaScript.
-   */
-  interface HTMLSiteSandboxPageElement extends Components.SiteSandboxPage, HTMLStencilElement {}
-  var HTMLSiteSandboxPageElement: {
-    prototype: HTMLSiteSandboxPageElement;
-    new (): HTMLSiteSandboxPageElement;
-  };
-  /**
-   * The snippet panel of the sandbox: the component and settings that are open, as a snippet for
-   * HTML, React, Vue and Angular (`src/sandbox/snippets`), in the tabs of idg-tabs, which follow the
-   * WAI-ARIA tabs pattern. A snippet is drawn as text in `pre` and `code`, never as markup, and
-   * copied with the asynchronous clipboard API; where that is missing or refused the snippet is
-   * selected and the status says so. The tab chosen is the visitor's own preference, kept in their
-   * browser and not in the address.
-   */
-  interface HTMLSiteSandboxSnippetsElement
-    extends Components.SiteSandboxSnippets, HTMLStencilElement {}
-  var HTMLSiteSandboxSnippetsElement: {
-    prototype: HTMLSiteSandboxSnippetsElement;
-    new (): HTMLSiteSandboxSnippetsElement;
-  };
-  /**
-   * The heading and the note of the sandbox's snippet panel, and the panel itself once it is near.
-   * The snippet writers, the tabs and their styles are the larger part of what the sandbox loads, and
-   * a visitor who never scrolls to the panel does not need them: they are fetched when the panel nears
-   * the window, when a visitor asks for it with the button, or at once where the browser cannot tell
-   * what is near. The heading is always in the page, so a heading list and a link to it find the panel
-   * before it has mounted.
-   * Until then the panel is drawn without the tabs' code: a list of four tab-shaped labels, which the
-   * stylesheet gives the tabs' own measures (`.skeleton-*`, in sandbox.css, held equal to the real
-   * list by a test over every design, layout, UX mode and text size), the box the snippet will fill,
-   * whose block size is fixed (`--sandbox-snippets-box`), and the Copy row, which is the real button,
-   * not yet to be used. What mounts replaces them with the same measures, so nothing outside the
-   * panel moves, however the design, layout, UX mode and text size size the tabs. The panel is
-   * fetched and drawn out of the flow, unseen, with those in place; only when it has drawn all of
-   * itself (the tabs too) do they give way to it (`.sandbox-snippets-stack`, in sandbox.css), so the
-   * page never holds a panel half drawn. The gate gives the panel's element its class as it mounts it.
-   */
-  interface HTMLSiteSandboxSnippetsGateElement
-    extends Components.SiteSandboxSnippetsGate, HTMLStencilElement {}
-  var HTMLSiteSandboxSnippetsGateElement: {
-    prototype: HTMLSiteSandboxSnippetsGateElement;
-    new (): HTMLSiteSandboxSnippetsGateElement;
-  };
-  /**
-   * The variations gallery: every value of the four axes on a tile, drawn from the registries of
-   * `@identgineer/variations`, each tile a link that applies it. The page reads as links without a
-   * script. With one, a tile applies its value in place, as the appearance panel does, and the
-   * current value of each axis is marked.
-   */
-  interface HTMLSiteVariationsElement extends Components.SiteVariations, HTMLStencilElement {}
-  var HTMLSiteVariationsElement: {
-    prototype: HTMLSiteVariationsElement;
-    new (): HTMLSiteVariationsElement;
-  };
-  interface HTMLElementTagNameMap {
-    "site-account-link": HTMLSiteAccountLinkElement;
-    "site-account-page": HTMLSiteAccountPageElement;
-    "site-content-page": HTMLSiteContentPageElement;
-    "site-dashboard-view": HTMLSiteDashboardViewElement;
-    "site-home": HTMLSiteHomeElement;
-    "site-not-found": HTMLSiteNotFoundElement;
-    "site-properties-view": HTMLSitePropertiesViewElement;
-    "site-sandbox-frame": HTMLSiteSandboxFrameElement;
-    "site-sandbox-page": HTMLSiteSandboxPageElement;
-    "site-sandbox-snippets": HTMLSiteSandboxSnippetsElement;
-    "site-sandbox-snippets-gate": HTMLSiteSandboxSnippetsGateElement;
-    "site-variations": HTMLSiteVariationsElement;
-  }
+    /**
+     * The account's link in the shell's actions: named "Sign in" while nobody is known to be signed in,
+     * and "Account" once someone is. It is drawn as its icon alone, its name out of sight, so it is as
+     * wide whichever it says: the prerendered page, which cannot know, and the page once the session is
+     * known are laid out alike, and nothing moves when it changes. It is drawn as the shell's other
+     * action is (see the shell), its name in a tooltip that follows it.
+     */
+    interface HTMLSiteAccountLinkElement extends Components.SiteAccountLink, HTMLStencilElement {
+    }
+    var HTMLSiteAccountLinkElement: {
+        prototype: HTMLSiteAccountLinkElement;
+        new (): HTMLSiteAccountLinkElement;
+    };
+    /**
+     * Every page of the account: the shell, a title, and what the visitor may see. The page is one
+     * visitor's, so nothing of it is prerendered but the shell, the title and what the page needs: the
+     * prerendered page waits for the browser to know who is signed in, and says without JavaScript that
+     * it needs it, or in a build without a backend that this build has none. What is shown follows
+     * `accessOf`; the forms and figures are the library's own elements, given the page's one identity
+     * client.
+     */
+    interface HTMLSiteAccountPageElement extends Components.SiteAccountPage, HTMLStencilElement {
+    }
+    var HTMLSiteAccountPageElement: {
+        prototype: HTMLSiteAccountPageElement;
+        new (): HTMLSiteAccountPageElement;
+    };
+    /**
+     * A reading page: one content page drawn as semantic HTML, the title and summary in the hero, the
+     * body as an article cut into sections at its level 2 headings, a table of contents built from its
+     * headings and, in the docs, the section's navigation and links to the page before and after.
+     * The page arrives as JSON in an attribute the prerenderer wrote, and is validated again here
+     * before anything is drawn: every piece of it becomes an element or text, never markup.
+     */
+    interface HTMLSiteContentPageElement extends Components.SiteContentPage, HTMLStencilElement {
+    }
+    var HTMLSiteContentPageElement: {
+        prototype: HTMLSiteContentPageElement;
+        new (): HTMLSiteContentPageElement;
+    };
+    /**
+     * The dashboard of one of the signed-in visitor's properties: a picker of their properties, a range,
+     * the summary's three figures with their trend, and the events a page at a time. The library's
+     * dashboard elements draw it; this asks the source, as the visitor, and hands the answers over.
+     * Each kind of request answers only while it is the latest of its kind, so a slow answer for a
+     * property or range the visitor has moved on from is dropped. The choice is kept in the address.
+     */
+    interface HTMLSiteDashboardViewElement extends Components.SiteDashboardView, HTMLStencilElement {
+    }
+    var HTMLSiteDashboardViewElement: {
+        prototype: HTMLSiteDashboardViewElement;
+        new (): HTMLSiteDashboardViewElement;
+    };
+    /**
+     * The home page: what Identgineer is, shown with its own components. Every colour, space, type size
+     * and corner comes from the tokens, so each theme, design, layout and UX mode re-skins it.
+     */
+    interface HTMLSiteHomeElement extends Components.SiteHome, HTMLStencilElement {
+    }
+    var HTMLSiteHomeElement: {
+        prototype: HTMLSiteHomeElement;
+        new (): HTMLSiteHomeElement;
+    };
+    /**
+     * The page a server sends for an address the site does not have. It is served at that address, so
+     * every link on it is root-relative and nothing in the navigation is marked as current.
+     */
+    interface HTMLSiteNotFoundElement extends Components.SiteNotFound, HTMLStencilElement {
+    }
+    var HTMLSiteNotFoundElement: {
+        prototype: HTMLSiteNotFoundElement;
+        new (): HTMLSiteNotFoundElement;
+    };
+    /**
+     * The signed-in visitor's properties, as the dashboard's source lists them (a name and a domain,
+     * never the ingest key), each with a link to its dashboard, and the snippet that adds the tracker to
+     * a site. Every name and domain is text from the backend and is drawn as text, isolated in `<bdi>`.
+     * Creating, renaming and removing a property is the CMS's: the site has no client for it.
+     */
+    interface HTMLSitePropertiesViewElement extends Components.SitePropertiesView, HTMLStencilElement {
+    }
+    var HTMLSitePropertiesViewElement: {
+        prototype: HTMLSitePropertiesViewElement;
+        new (): HTMLSitePropertiesViewElement;
+    };
+    /**
+     * The sandbox's preview frame: the page `/sandbox/frame/`, which the sandbox's page loads in an
+     * `<iframe sandbox="allow-scripts">`, so it runs in an opaque origin, under a policy of its own,
+     * and can read nothing of the site's storage, cookies or page. It listens to its parent alone, reads
+     * each message as untrusted (`readPageMessage`, against the catalogue), applies the variation to its
+     * own root and draws the state (`drawPreview`); it tells the parent when it is ready, what it drew,
+     * how tall its content is and every event of the element, its detail as text. A link or a form in
+     * the preview does nothing: the frame stays on its page.
+     */
+    interface HTMLSiteSandboxFrameElement extends Components.SiteSandboxFrame, HTMLStencilElement {
+    }
+    var HTMLSiteSandboxFrameElement: {
+        prototype: HTMLSiteSandboxFrameElement;
+        new (): HTMLSiteSandboxFrameElement;
+    };
+    /**
+     * The sandbox: a catalogue of every component, generated from the library's documentation, and a
+     * workbench where a visitor picks one, sees it live in the preview frame (`site-sandbox-frame`, an
+     * isolated document in an opaque origin), sets each of its properties with a control made for its
+     * type, gives its default slot text, and reads the events it fires. What is set is kept in the
+     * address's fragment, read back as untrusted text, so a link shares it. The page sends the frame a
+     * description of the preview and the page's variation, and nothing else, by `postMessage`, and
+     * reads only what the frame sends back, checked against the catalogue. Without a script the
+     * catalogue links to each component's reference page and says the preview needs JavaScript.
+     */
+    interface HTMLSiteSandboxPageElement extends Components.SiteSandboxPage, HTMLStencilElement {
+    }
+    var HTMLSiteSandboxPageElement: {
+        prototype: HTMLSiteSandboxPageElement;
+        new (): HTMLSiteSandboxPageElement;
+    };
+    /**
+     * The snippet panel of the sandbox: the component and settings that are open, as a snippet for
+     * HTML, React, Vue and Angular (`src/sandbox/snippets`), in the tabs of idg-tabs, which follow the
+     * WAI-ARIA tabs pattern. A snippet is drawn as text in `pre` and `code`, never as markup, and
+     * copied with the asynchronous clipboard API; where that is missing or refused the snippet is
+     * selected and the status says so. The tab chosen is the visitor's own preference, kept in their
+     * browser and not in the address.
+     */
+    interface HTMLSiteSandboxSnippetsElement extends Components.SiteSandboxSnippets, HTMLStencilElement {
+    }
+    var HTMLSiteSandboxSnippetsElement: {
+        prototype: HTMLSiteSandboxSnippetsElement;
+        new (): HTMLSiteSandboxSnippetsElement;
+    };
+    /**
+     * The heading and the note of the sandbox's snippet panel, and the panel itself once it is near.
+     * The snippet writers, the tabs and their styles are the larger part of what the sandbox loads, and
+     * a visitor who never scrolls to the panel does not need them: they are fetched when the panel nears
+     * the window, when a visitor asks for it with the button, or at once where the browser cannot tell
+     * what is near. The heading is always in the page, so a heading list and a link to it find the panel
+     * before it has mounted.
+     * Until then the panel is drawn without the tabs' code: a list of four tab-shaped labels, which the
+     * stylesheet gives the tabs' own measures (`.skeleton-*`, in sandbox.css, held equal to the real
+     * list by a test over every design, layout, UX mode and text size), the box the snippet will fill,
+     * whose block size is fixed (`--sandbox-snippets-box`), and the Copy row, which is the real button,
+     * not yet to be used. What mounts replaces them with the same measures, so nothing outside the
+     * panel moves, however the design, layout, UX mode and text size size the tabs. The panel is
+     * fetched and drawn out of the flow, unseen, with those in place; only when it has drawn all of
+     * itself (the tabs too) do they give way to it (`.sandbox-snippets-stack`, in sandbox.css), so the
+     * page never holds a panel half drawn. The gate gives the panel's element its class as it mounts it.
+     */
+    interface HTMLSiteSandboxSnippetsGateElement extends Components.SiteSandboxSnippetsGate, HTMLStencilElement {
+    }
+    var HTMLSiteSandboxSnippetsGateElement: {
+        prototype: HTMLSiteSandboxSnippetsGateElement;
+        new (): HTMLSiteSandboxSnippetsGateElement;
+    };
+    /**
+     * The variations gallery: every value of the four axes on a tile, drawn from the registries of
+     * `@identgineer/variations`, each tile a link that applies it. The page reads as links without a
+     * script. With one, a tile applies its value in place, as the appearance panel does, and the
+     * current value of each axis is marked.
+     */
+    interface HTMLSiteVariationsElement extends Components.SiteVariations, HTMLStencilElement {
+    }
+    var HTMLSiteVariationsElement: {
+        prototype: HTMLSiteVariationsElement;
+        new (): HTMLSiteVariationsElement;
+    };
+    interface HTMLElementTagNameMap {
+        "site-account-link": HTMLSiteAccountLinkElement;
+        "site-account-page": HTMLSiteAccountPageElement;
+        "site-content-page": HTMLSiteContentPageElement;
+        "site-dashboard-view": HTMLSiteDashboardViewElement;
+        "site-home": HTMLSiteHomeElement;
+        "site-not-found": HTMLSiteNotFoundElement;
+        "site-properties-view": HTMLSitePropertiesViewElement;
+        "site-sandbox-frame": HTMLSiteSandboxFrameElement;
+        "site-sandbox-page": HTMLSiteSandboxPageElement;
+        "site-sandbox-snippets": HTMLSiteSandboxSnippetsElement;
+        "site-sandbox-snippets-gate": HTMLSiteSandboxSnippetsGateElement;
+        "site-variations": HTMLSiteVariationsElement;
+    }
 }
 declare namespace LocalJSX {
-  /**
-   * The account's link in the shell's actions: named "Sign in" while nobody is known to be signed in,
-   * and "Account" once someone is. It is drawn as its icon alone, its name out of sight, so it is as
-   * wide whichever it says: the prerendered page, which cannot know, and the page once the session is
-   * known are laid out alike, and nothing moves when it changes. It is drawn as the shell's other
-   * action is (see the shell), its name in a tooltip that follows it.
-   */
-  interface SiteAccountLink {}
-  /**
-   * Every page of the account: the shell, a title, and what the visitor may see. The page is one
-   * visitor's, so nothing of it is prerendered but the shell, the title and what the page needs: the
-   * prerendered page waits for the browser to know who is signed in, and says without JavaScript that
-   * it needs it, or in a build without a backend that this build has none. What is shown follows
-   * `accessOf`; the forms and figures are the library's own elements, given the page's one identity
-   * client.
-   */
-  interface SiteAccountPage {
     /**
-     * The labels the CMS gives the navigation's pages, as JSON, from the prerenderer.
-     * @default ""
+     * The account's link in the shell's actions: named "Sign in" while nobody is known to be signed in,
+     * and "Account" once someone is. It is drawn as its icon alone, its name out of sight, so it is as
+     * wide whichever it says: the prerendered page, which cannot know, and the page once the session is
+     * known are laid out alike, and nothing moves when it changes. It is drawn as the shell's other
+     * action is (see the shell), its name in a tooltip that follows it.
      */
-    navigation?: string;
+    interface SiteAccountLink {
+    }
     /**
-     * Which of the account's pages this is, from the prerenderer.
-     * @default ""
+     * Every page of the account: the shell, a title, and what the visitor may see. The page is one
+     * visitor's, so nothing of it is prerendered but the shell, the title and what the page needs: the
+     * prerendered page waits for the browser to know who is signed in, and says without JavaScript that
+     * it needs it, or in a build without a backend that this build has none. What is shown follows
+     * `accessOf`; the forms and figures are the library's own elements, given the page's one identity
+     * client.
      */
-    view?: string;
-  }
-  /**
-   * A reading page: one content page drawn as semantic HTML, the title and summary in the hero, the
-   * body as an article cut into sections at its level 2 headings, a table of contents built from its
-   * headings and, in the docs, the section's navigation and links to the page before and after.
-   * The page arrives as JSON in an attribute the prerenderer wrote, and is validated again here
-   * before anything is drawn: every piece of it becomes an element or text, never markup.
-   */
-  interface SiteContentPage {
+    interface SiteAccountPage {
+        /**
+          * The labels the CMS gives the navigation's pages, as JSON, from the prerenderer.
+          * @default ""
+         */
+        "navigation"?: string;
+        /**
+          * Which of the account's pages this is, from the prerenderer.
+          * @default ""
+         */
+        "view"?: string;
+    }
     /**
-     * The labels the CMS gives the navigation's pages, as JSON, from the prerenderer.
-     * @default ""
+     * A reading page: one content page drawn as semantic HTML, the title and summary in the hero, the
+     * body as an article cut into sections at its level 2 headings, a table of contents built from its
+     * headings and, in the docs, the section's navigation and links to the page before and after.
+     * The page arrives as JSON in an attribute the prerenderer wrote, and is validated again here
+     * before anything is drawn: every piece of it becomes an element or text, never markup.
      */
-    navigation?: string;
+    interface SiteContentPage {
+        /**
+          * The labels the CMS gives the navigation's pages, as JSON, from the prerenderer.
+          * @default ""
+         */
+        "navigation"?: string;
+        /**
+          * The content page, as JSON.
+          * @default ""
+         */
+        "page"?: string;
+    }
     /**
-     * The content page, as JSON.
-     * @default ""
+     * The dashboard of one of the signed-in visitor's properties: a picker of their properties, a range,
+     * the summary's three figures with their trend, and the events a page at a time. The library's
+     * dashboard elements draw it; this asks the source, as the visitor, and hands the answers over.
+     * Each kind of request answers only while it is the latest of its kind, so a slow answer for a
+     * property or range the visitor has moved on from is dropped. The choice is kept in the address.
      */
-    page?: string;
-  }
-  /**
-   * The dashboard of one of the signed-in visitor's properties: a picker of their properties, a range,
-   * the summary's three figures with their trend, and the events a page at a time. The library's
-   * dashboard elements draw it; this asks the source, as the visitor, and hands the answers over.
-   * Each kind of request answers only while it is the latest of its kind, so a slow answer for a
-   * property or range the visitor has moved on from is dropped. The choice is kept in the address.
-   */
-  interface SiteDashboardView {
-    source?: DashboardSource;
-  }
-  /**
-   * The home page: what Identgineer is, shown with its own components. Every colour, space, type size
-   * and corner comes from the tokens, so each theme, design, layout and UX mode re-skins it.
-   */
-  interface SiteHome {
+    interface SiteDashboardView {
+        "source"?: DashboardSource;
+    }
     /**
-     * The labels the CMS gives the navigation's pages, as JSON, from the prerenderer.
-     * @default ""
+     * The home page: what Identgineer is, shown with its own components. Every colour, space, type size
+     * and corner comes from the tokens, so each theme, design, layout and UX mode re-skins it.
      */
-    navigation?: string;
-  }
-  /**
-   * The page a server sends for an address the site does not have. It is served at that address, so
-   * every link on it is root-relative and nothing in the navigation is marked as current.
-   */
-  interface SiteNotFound {
+    interface SiteHome {
+        /**
+          * The labels the CMS gives the navigation's pages, as JSON, from the prerenderer.
+          * @default ""
+         */
+        "navigation"?: string;
+    }
     /**
-     * The labels the CMS gives the navigation's pages, as JSON, from the prerenderer.
-     * @default ""
+     * The page a server sends for an address the site does not have. It is served at that address, so
+     * every link on it is root-relative and nothing in the navigation is marked as current.
      */
-    navigation?: string;
-  }
-  /**
-   * The signed-in visitor's properties, as the dashboard's source lists them (a name and a domain,
-   * never the ingest key), each with a link to its dashboard, and the snippet that adds the tracker to
-   * a site. Every name and domain is text from the backend and is drawn as text, isolated in `<bdi>`.
-   * Creating, renaming and removing a property is the CMS's: the site has no client for it.
-   */
-  interface SitePropertiesView {
-    backend?: SiteBackend;
-    source?: DashboardSource;
-  }
-  /**
-   * The sandbox's preview frame: the page `/sandbox/frame/`, which the sandbox's page loads in an
-   * `<iframe sandbox="allow-scripts">`, so it runs in an opaque origin, under a policy of its own,
-   * and can read nothing of the site's storage, cookies or page. It listens to its parent alone, reads
-   * each message as untrusted (`readPageMessage`, against the catalogue), applies the variation to its
-   * own root and draws the state (`drawPreview`); it tells the parent when it is ready, what it drew,
-   * how tall its content is and every event of the element, its detail as text. A link or a form in
-   * the preview does nothing: the frame stays on its page.
-   */
-  interface SiteSandboxFrame {
+    interface SiteNotFound {
+        /**
+          * The labels the CMS gives the navigation's pages, as JSON, from the prerenderer.
+          * @default ""
+         */
+        "navigation"?: string;
+    }
     /**
-     * The catalogue, as JSON, from the prerenderer.
-     * @default ""
+     * The signed-in visitor's properties, as the dashboard's source lists them (a name and a domain,
+     * never the ingest key), each with a link to its dashboard, and the snippet that adds the tracker to
+     * a site. Every name and domain is text from the backend and is drawn as text, isolated in `<bdi>`.
+     * Creating, renaming and removing a property is the CMS's: the site has no client for it.
      */
-    catalogue?: string;
-  }
-  /**
-   * The sandbox: a catalogue of every component, generated from the library's documentation, and a
-   * workbench where a visitor picks one, sees it live in the preview frame (`site-sandbox-frame`, an
-   * isolated document in an opaque origin), sets each of its properties with a control made for its
-   * type, gives its default slot text, and reads the events it fires. What is set is kept in the
-   * address's fragment, read back as untrusted text, so a link shares it. The page sends the frame a
-   * description of the preview and the page's variation, and nothing else, by `postMessage`, and
-   * reads only what the frame sends back, checked against the catalogue. Without a script the
-   * catalogue links to each component's reference page and says the preview needs JavaScript.
-   */
-  interface SiteSandboxPage {
+    interface SitePropertiesView {
+        "backend"?: SiteBackend;
+        "source"?: DashboardSource;
+    }
     /**
-     * The catalogue, as JSON, from the prerenderer.
-     * @default ""
+     * The sandbox's preview frame: the page `/sandbox/frame/`, which the sandbox's page loads in an
+     * `<iframe sandbox="allow-scripts">`, so it runs in an opaque origin, under a policy of its own,
+     * and can read nothing of the site's storage, cookies or page. It listens to its parent alone, reads
+     * each message as untrusted (`readPageMessage`, against the catalogue), applies the variation to its
+     * own root and draws the state (`drawPreview`); it tells the parent when it is ready, what it drew,
+     * how tall its content is and every event of the element, its detail as text. A link or a form in
+     * the preview does nothing: the frame stays on its page.
      */
-    catalogue?: string;
+    interface SiteSandboxFrame {
+        /**
+          * The catalogue, as JSON, from the prerenderer.
+          * @default ""
+         */
+        "catalogue"?: string;
+    }
     /**
-     * The labels the CMS gives the navigation's pages, as JSON, from the prerenderer.
-     * @default ""
+     * The sandbox: a catalogue of every component, generated from the library's documentation, and a
+     * workbench where a visitor picks one, sees it live in the preview frame (`site-sandbox-frame`, an
+     * isolated document in an opaque origin), sets each of its properties with a control made for its
+     * type, gives its default slot text, and reads the events it fires. What is set is kept in the
+     * address's fragment, read back as untrusted text, so a link shares it. The page sends the frame a
+     * description of the preview and the page's variation, and nothing else, by `postMessage`, and
+     * reads only what the frame sends back, checked against the catalogue. Without a script the
+     * catalogue links to each component's reference page and says the preview needs JavaScript.
      */
-    navigation?: string;
-  }
-  /**
-   * The snippet panel of the sandbox: the component and settings that are open, as a snippet for
-   * HTML, React, Vue and Angular (`src/sandbox/snippets`), in the tabs of idg-tabs, which follow the
-   * WAI-ARIA tabs pattern. A snippet is drawn as text in `pre` and `code`, never as markup, and
-   * copied with the asynchronous clipboard API; where that is missing or refused the snippet is
-   * selected and the status says so. The tab chosen is the visitor's own preference, kept in their
-   * browser and not in the address.
-   */
-  interface SiteSandboxSnippets {
+    interface SiteSandboxPage {
+        /**
+          * The catalogue, as JSON, from the prerenderer.
+          * @default ""
+         */
+        "catalogue"?: string;
+        /**
+          * The labels the CMS gives the navigation's pages, as JSON, from the prerenderer.
+          * @default ""
+         */
+        "navigation"?: string;
+    }
     /**
-     * The catalogue, which says what the properties of an element inside a slot are.
+     * The snippet panel of the sandbox: the component and settings that are open, as a snippet for
+     * HTML, React, Vue and Angular (`src/sandbox/snippets`), in the tabs of idg-tabs, which follow the
+     * WAI-ARIA tabs pattern. A snippet is drawn as text in `pre` and `code`, never as markup, and
+     * copied with the asynchronous clipboard API; where that is missing or refused the snippet is
+     * selected and the status says so. The tab chosen is the visitor's own preference, kept in their
+     * browser and not in the address.
      */
-    catalogue: Catalogue;
+    interface SiteSandboxSnippets {
+        /**
+          * The catalogue, which says what the properties of an element inside a slot are.
+         */
+        "catalogue": Catalogue;
+        /**
+          * The component open in the sandbox.
+         */
+        "entry": CatalogueEntry;
+        /**
+          * What is set on it: the properties and what is in its slots.
+         */
+        "state": SandboxState;
+        /**
+          * The tabs, which the gate draws before this panel is there and gives it.
+         */
+        "tabs": readonly FrameworkTab[];
+        /**
+          * Whether the open tab takes the focus once the panel is there, for a visitor who asked for it.
+          * @default false
+         */
+        "takeFocus"?: boolean;
+    }
     /**
-     * The component open in the sandbox.
+     * The heading and the note of the sandbox's snippet panel, and the panel itself once it is near.
+     * The snippet writers, the tabs and their styles are the larger part of what the sandbox loads, and
+     * a visitor who never scrolls to the panel does not need them: they are fetched when the panel nears
+     * the window, when a visitor asks for it with the button, or at once where the browser cannot tell
+     * what is near. The heading is always in the page, so a heading list and a link to it find the panel
+     * before it has mounted.
+     * Until then the panel is drawn without the tabs' code: a list of four tab-shaped labels, which the
+     * stylesheet gives the tabs' own measures (`.skeleton-*`, in sandbox.css, held equal to the real
+     * list by a test over every design, layout, UX mode and text size), the box the snippet will fill,
+     * whose block size is fixed (`--sandbox-snippets-box`), and the Copy row, which is the real button,
+     * not yet to be used. What mounts replaces them with the same measures, so nothing outside the
+     * panel moves, however the design, layout, UX mode and text size size the tabs. The panel is
+     * fetched and drawn out of the flow, unseen, with those in place; only when it has drawn all of
+     * itself (the tabs too) do they give way to it (`.sandbox-snippets-stack`, in sandbox.css), so the
+     * page never holds a panel half drawn. The gate gives the panel's element its class as it mounts it.
      */
-    entry: CatalogueEntry;
+    interface SiteSandboxSnippetsGate {
+        /**
+          * The catalogue, which says what the properties of an element inside a slot are.
+         */
+        "catalogue": Catalogue;
+        /**
+          * The component open in the sandbox.
+         */
+        "entry": CatalogueEntry;
+        /**
+          * What is set on it: the properties and what is in its slots.
+         */
+        "state": SandboxState;
+    }
     /**
-     * What is set on it: the properties and what is in its slots.
+     * The variations gallery: every value of the four axes on a tile, drawn from the registries of
+     * `@identgineer/variations`, each tile a link that applies it. The page reads as links without a
+     * script. With one, a tile applies its value in place, as the appearance panel does, and the
+     * current value of each axis is marked.
      */
-    state: SandboxState;
-    /**
-     * The tabs, which the gate draws before this panel is there and gives it.
-     */
-    tabs: readonly FrameworkTab[];
-    /**
-     * Whether the open tab takes the focus once the panel is there, for a visitor who asked for it.
-     * @default false
-     */
-    takeFocus?: boolean;
-  }
-  /**
-   * The heading and the note of the sandbox's snippet panel, and the panel itself once it is near.
-   * The snippet writers, the tabs and their styles are the larger part of what the sandbox loads, and
-   * a visitor who never scrolls to the panel does not need them: they are fetched when the panel nears
-   * the window, when a visitor asks for it with the button, or at once where the browser cannot tell
-   * what is near. The heading is always in the page, so a heading list and a link to it find the panel
-   * before it has mounted.
-   * Until then the panel is drawn without the tabs' code: a list of four tab-shaped labels, which the
-   * stylesheet gives the tabs' own measures (`.skeleton-*`, in sandbox.css, held equal to the real
-   * list by a test over every design, layout, UX mode and text size), the box the snippet will fill,
-   * whose block size is fixed (`--sandbox-snippets-box`), and the Copy row, which is the real button,
-   * not yet to be used. What mounts replaces them with the same measures, so nothing outside the
-   * panel moves, however the design, layout, UX mode and text size size the tabs. The panel is
-   * fetched and drawn out of the flow, unseen, with those in place; only when it has drawn all of
-   * itself (the tabs too) do they give way to it (`.sandbox-snippets-stack`, in sandbox.css), so the
-   * page never holds a panel half drawn. The gate gives the panel's element its class as it mounts it.
-   */
-  interface SiteSandboxSnippetsGate {
-    /**
-     * The catalogue, which says what the properties of an element inside a slot are.
-     */
-    catalogue: Catalogue;
-    /**
-     * The component open in the sandbox.
-     */
-    entry: CatalogueEntry;
-    /**
-     * What is set on it: the properties and what is in its slots.
-     */
-    state: SandboxState;
-  }
-  /**
-   * The variations gallery: every value of the four axes on a tile, drawn from the registries of
-   * `@identgineer/variations`, each tile a link that applies it. The page reads as links without a
-   * script. With one, a tile applies its value in place, as the appearance panel does, and the
-   * current value of each axis is marked.
-   */
-  interface SiteVariations {
-    /**
-     * The labels the CMS gives the navigation's pages, as JSON, from the prerenderer.
-     * @default ""
-     */
-    navigation?: string;
-  }
+    interface SiteVariations {
+        /**
+          * The labels the CMS gives the navigation's pages, as JSON, from the prerenderer.
+          * @default ""
+         */
+        "navigation"?: string;
+    }
 
-  interface SiteAccountPageAttributes {
-    navigation: string;
-    view: string;
-  }
-  interface SiteContentPageAttributes {
-    navigation: string;
-    page: string;
-  }
-  interface SiteHomeAttributes {
-    navigation: string;
-  }
-  interface SiteNotFoundAttributes {
-    navigation: string;
-  }
-  interface SiteSandboxFrameAttributes {
-    catalogue: string;
-  }
-  interface SiteSandboxPageAttributes {
-    catalogue: string;
-    navigation: string;
-  }
-  interface SiteSandboxSnippetsAttributes {
-    takeFocus: boolean;
-  }
-  interface SiteVariationsAttributes {
-    navigation: string;
-  }
+    interface SiteAccountPageAttributes {
+        "navigation": string;
+        "view": string;
+    }
+    interface SiteContentPageAttributes {
+        "navigation": string;
+        "page": string;
+    }
+    interface SiteHomeAttributes {
+        "navigation": string;
+    }
+    interface SiteNotFoundAttributes {
+        "navigation": string;
+    }
+    interface SiteSandboxFrameAttributes {
+        "catalogue": string;
+    }
+    interface SiteSandboxPageAttributes {
+        "catalogue": string;
+        "navigation": string;
+    }
+    interface SiteSandboxSnippetsAttributes {
+        "takeFocus": boolean;
+    }
+    interface SiteVariationsAttributes {
+        "navigation": string;
+    }
 
-  interface IntrinsicElements {
-    "site-account-link": SiteAccountLink;
-    "site-account-page": Omit<SiteAccountPage, keyof SiteAccountPageAttributes> & {
-      [K in keyof SiteAccountPage & keyof SiteAccountPageAttributes]?: SiteAccountPage[K];
-    } & {
-      [
-        K in keyof SiteAccountPage & keyof SiteAccountPageAttributes as `attr:${K}`
-      ]?: SiteAccountPageAttributes[K];
-    } & {
-      [
-        K in keyof SiteAccountPage & keyof SiteAccountPageAttributes as `prop:${K}`
-      ]?: SiteAccountPage[K];
-    };
-    "site-content-page": Omit<SiteContentPage, keyof SiteContentPageAttributes> & {
-      [K in keyof SiteContentPage & keyof SiteContentPageAttributes]?: SiteContentPage[K];
-    } & {
-      [
-        K in keyof SiteContentPage & keyof SiteContentPageAttributes as `attr:${K}`
-      ]?: SiteContentPageAttributes[K];
-    } & {
-      [
-        K in keyof SiteContentPage & keyof SiteContentPageAttributes as `prop:${K}`
-      ]?: SiteContentPage[K];
-    };
-    "site-dashboard-view": SiteDashboardView;
-    "site-home": Omit<SiteHome, keyof SiteHomeAttributes> & {
-      [K in keyof SiteHome & keyof SiteHomeAttributes]?: SiteHome[K];
-    } & {
-      [K in keyof SiteHome & keyof SiteHomeAttributes as `attr:${K}`]?: SiteHomeAttributes[K];
-    } & { [K in keyof SiteHome & keyof SiteHomeAttributes as `prop:${K}`]?: SiteHome[K] };
-    "site-not-found": Omit<SiteNotFound, keyof SiteNotFoundAttributes> & {
-      [K in keyof SiteNotFound & keyof SiteNotFoundAttributes]?: SiteNotFound[K];
-    } & {
-      [
-        K in keyof SiteNotFound & keyof SiteNotFoundAttributes as `attr:${K}`
-      ]?: SiteNotFoundAttributes[K];
-    } & {
-      [K in keyof SiteNotFound & keyof SiteNotFoundAttributes as `prop:${K}`]?: SiteNotFound[K];
-    };
-    "site-properties-view": SitePropertiesView;
-    "site-sandbox-frame": Omit<SiteSandboxFrame, keyof SiteSandboxFrameAttributes> & {
-      [K in keyof SiteSandboxFrame & keyof SiteSandboxFrameAttributes]?: SiteSandboxFrame[K];
-    } & {
-      [
-        K in keyof SiteSandboxFrame & keyof SiteSandboxFrameAttributes as `attr:${K}`
-      ]?: SiteSandboxFrameAttributes[K];
-    } & {
-      [
-        K in keyof SiteSandboxFrame & keyof SiteSandboxFrameAttributes as `prop:${K}`
-      ]?: SiteSandboxFrame[K];
-    };
-    "site-sandbox-page": Omit<SiteSandboxPage, keyof SiteSandboxPageAttributes> & {
-      [K in keyof SiteSandboxPage & keyof SiteSandboxPageAttributes]?: SiteSandboxPage[K];
-    } & {
-      [
-        K in keyof SiteSandboxPage & keyof SiteSandboxPageAttributes as `attr:${K}`
-      ]?: SiteSandboxPageAttributes[K];
-    } & {
-      [
-        K in keyof SiteSandboxPage & keyof SiteSandboxPageAttributes as `prop:${K}`
-      ]?: SiteSandboxPage[K];
-    };
-    "site-sandbox-snippets": Omit<SiteSandboxSnippets, keyof SiteSandboxSnippetsAttributes> & {
-      [
-        K in keyof SiteSandboxSnippets & keyof SiteSandboxSnippetsAttributes
-      ]?: SiteSandboxSnippets[K];
-    } & {
-      [
-        K in keyof SiteSandboxSnippets & keyof SiteSandboxSnippetsAttributes as `attr:${K}`
-      ]?: SiteSandboxSnippetsAttributes[K];
-    } & {
-      [
-        K in keyof SiteSandboxSnippets & keyof SiteSandboxSnippetsAttributes as `prop:${K}`
-      ]?: SiteSandboxSnippets[K];
-    };
-    "site-sandbox-snippets-gate": SiteSandboxSnippetsGate;
-    "site-variations": Omit<SiteVariations, keyof SiteVariationsAttributes> & {
-      [K in keyof SiteVariations & keyof SiteVariationsAttributes]?: SiteVariations[K];
-    } & {
-      [
-        K in keyof SiteVariations & keyof SiteVariationsAttributes as `attr:${K}`
-      ]?: SiteVariationsAttributes[K];
-    } & {
-      [
-        K in keyof SiteVariations & keyof SiteVariationsAttributes as `prop:${K}`
-      ]?: SiteVariations[K];
-    };
-  }
+    interface IntrinsicElements {
+        "site-account-link": SiteAccountLink;
+        "site-account-page": Omit<SiteAccountPage, keyof SiteAccountPageAttributes> & { [K in keyof SiteAccountPage & keyof SiteAccountPageAttributes]?: SiteAccountPage[K] } & { [K in keyof SiteAccountPage & keyof SiteAccountPageAttributes as `attr:${K}`]?: SiteAccountPageAttributes[K] } & { [K in keyof SiteAccountPage & keyof SiteAccountPageAttributes as `prop:${K}`]?: SiteAccountPage[K] };
+        "site-content-page": Omit<SiteContentPage, keyof SiteContentPageAttributes> & { [K in keyof SiteContentPage & keyof SiteContentPageAttributes]?: SiteContentPage[K] } & { [K in keyof SiteContentPage & keyof SiteContentPageAttributes as `attr:${K}`]?: SiteContentPageAttributes[K] } & { [K in keyof SiteContentPage & keyof SiteContentPageAttributes as `prop:${K}`]?: SiteContentPage[K] };
+        "site-dashboard-view": SiteDashboardView;
+        "site-home": Omit<SiteHome, keyof SiteHomeAttributes> & { [K in keyof SiteHome & keyof SiteHomeAttributes]?: SiteHome[K] } & { [K in keyof SiteHome & keyof SiteHomeAttributes as `attr:${K}`]?: SiteHomeAttributes[K] } & { [K in keyof SiteHome & keyof SiteHomeAttributes as `prop:${K}`]?: SiteHome[K] };
+        "site-not-found": Omit<SiteNotFound, keyof SiteNotFoundAttributes> & { [K in keyof SiteNotFound & keyof SiteNotFoundAttributes]?: SiteNotFound[K] } & { [K in keyof SiteNotFound & keyof SiteNotFoundAttributes as `attr:${K}`]?: SiteNotFoundAttributes[K] } & { [K in keyof SiteNotFound & keyof SiteNotFoundAttributes as `prop:${K}`]?: SiteNotFound[K] };
+        "site-properties-view": SitePropertiesView;
+        "site-sandbox-frame": Omit<SiteSandboxFrame, keyof SiteSandboxFrameAttributes> & { [K in keyof SiteSandboxFrame & keyof SiteSandboxFrameAttributes]?: SiteSandboxFrame[K] } & { [K in keyof SiteSandboxFrame & keyof SiteSandboxFrameAttributes as `attr:${K}`]?: SiteSandboxFrameAttributes[K] } & { [K in keyof SiteSandboxFrame & keyof SiteSandboxFrameAttributes as `prop:${K}`]?: SiteSandboxFrame[K] };
+        "site-sandbox-page": Omit<SiteSandboxPage, keyof SiteSandboxPageAttributes> & { [K in keyof SiteSandboxPage & keyof SiteSandboxPageAttributes]?: SiteSandboxPage[K] } & { [K in keyof SiteSandboxPage & keyof SiteSandboxPageAttributes as `attr:${K}`]?: SiteSandboxPageAttributes[K] } & { [K in keyof SiteSandboxPage & keyof SiteSandboxPageAttributes as `prop:${K}`]?: SiteSandboxPage[K] };
+        "site-sandbox-snippets": Omit<SiteSandboxSnippets, keyof SiteSandboxSnippetsAttributes> & { [K in keyof SiteSandboxSnippets & keyof SiteSandboxSnippetsAttributes]?: SiteSandboxSnippets[K] } & { [K in keyof SiteSandboxSnippets & keyof SiteSandboxSnippetsAttributes as `attr:${K}`]?: SiteSandboxSnippetsAttributes[K] } & { [K in keyof SiteSandboxSnippets & keyof SiteSandboxSnippetsAttributes as `prop:${K}`]?: SiteSandboxSnippets[K] };
+        "site-sandbox-snippets-gate": SiteSandboxSnippetsGate;
+        "site-variations": Omit<SiteVariations, keyof SiteVariationsAttributes> & { [K in keyof SiteVariations & keyof SiteVariationsAttributes]?: SiteVariations[K] } & { [K in keyof SiteVariations & keyof SiteVariationsAttributes as `attr:${K}`]?: SiteVariationsAttributes[K] } & { [K in keyof SiteVariations & keyof SiteVariationsAttributes as `prop:${K}`]?: SiteVariations[K] };
+    }
 }
 export { LocalJSX as JSX };
 declare module "@stencil/core" {
-  export namespace JSX {
-    interface IntrinsicElements {
-      /**
-       * The account's link in the shell's actions: named "Sign in" while nobody is known to be signed in,
-       * and "Account" once someone is. It is drawn as its icon alone, its name out of sight, so it is as
-       * wide whichever it says: the prerendered page, which cannot know, and the page once the session is
-       * known are laid out alike, and nothing moves when it changes. It is drawn as the shell's other
-       * action is (see the shell), its name in a tooltip that follows it.
-       */
-      "site-account-link": LocalJSX.IntrinsicElements["site-account-link"] &
-        JSXBase.HTMLAttributes<HTMLSiteAccountLinkElement>;
-      /**
-       * Every page of the account: the shell, a title, and what the visitor may see. The page is one
-       * visitor's, so nothing of it is prerendered but the shell, the title and what the page needs: the
-       * prerendered page waits for the browser to know who is signed in, and says without JavaScript that
-       * it needs it, or in a build without a backend that this build has none. What is shown follows
-       * `accessOf`; the forms and figures are the library's own elements, given the page's one identity
-       * client.
-       */
-      "site-account-page": LocalJSX.IntrinsicElements["site-account-page"] &
-        JSXBase.HTMLAttributes<HTMLSiteAccountPageElement>;
-      /**
-       * A reading page: one content page drawn as semantic HTML, the title and summary in the hero, the
-       * body as an article cut into sections at its level 2 headings, a table of contents built from its
-       * headings and, in the docs, the section's navigation and links to the page before and after.
-       * The page arrives as JSON in an attribute the prerenderer wrote, and is validated again here
-       * before anything is drawn: every piece of it becomes an element or text, never markup.
-       */
-      "site-content-page": LocalJSX.IntrinsicElements["site-content-page"] &
-        JSXBase.HTMLAttributes<HTMLSiteContentPageElement>;
-      /**
-       * The dashboard of one of the signed-in visitor's properties: a picker of their properties, a range,
-       * the summary's three figures with their trend, and the events a page at a time. The library's
-       * dashboard elements draw it; this asks the source, as the visitor, and hands the answers over.
-       * Each kind of request answers only while it is the latest of its kind, so a slow answer for a
-       * property or range the visitor has moved on from is dropped. The choice is kept in the address.
-       */
-      "site-dashboard-view": LocalJSX.IntrinsicElements["site-dashboard-view"] &
-        JSXBase.HTMLAttributes<HTMLSiteDashboardViewElement>;
-      /**
-       * The home page: what Identgineer is, shown with its own components. Every colour, space, type size
-       * and corner comes from the tokens, so each theme, design, layout and UX mode re-skins it.
-       */
-      "site-home": LocalJSX.IntrinsicElements["site-home"] &
-        JSXBase.HTMLAttributes<HTMLSiteHomeElement>;
-      /**
-       * The page a server sends for an address the site does not have. It is served at that address, so
-       * every link on it is root-relative and nothing in the navigation is marked as current.
-       */
-      "site-not-found": LocalJSX.IntrinsicElements["site-not-found"] &
-        JSXBase.HTMLAttributes<HTMLSiteNotFoundElement>;
-      /**
-       * The signed-in visitor's properties, as the dashboard's source lists them (a name and a domain,
-       * never the ingest key), each with a link to its dashboard, and the snippet that adds the tracker to
-       * a site. Every name and domain is text from the backend and is drawn as text, isolated in `<bdi>`.
-       * Creating, renaming and removing a property is the CMS's: the site has no client for it.
-       */
-      "site-properties-view": LocalJSX.IntrinsicElements["site-properties-view"] &
-        JSXBase.HTMLAttributes<HTMLSitePropertiesViewElement>;
-      /**
-       * The sandbox's preview frame: the page `/sandbox/frame/`, which the sandbox's page loads in an
-       * `<iframe sandbox="allow-scripts">`, so it runs in an opaque origin, under a policy of its own,
-       * and can read nothing of the site's storage, cookies or page. It listens to its parent alone, reads
-       * each message as untrusted (`readPageMessage`, against the catalogue), applies the variation to its
-       * own root and draws the state (`drawPreview`); it tells the parent when it is ready, what it drew,
-       * how tall its content is and every event of the element, its detail as text. A link or a form in
-       * the preview does nothing: the frame stays on its page.
-       */
-      "site-sandbox-frame": LocalJSX.IntrinsicElements["site-sandbox-frame"] &
-        JSXBase.HTMLAttributes<HTMLSiteSandboxFrameElement>;
-      /**
-       * The sandbox: a catalogue of every component, generated from the library's documentation, and a
-       * workbench where a visitor picks one, sees it live in the preview frame (`site-sandbox-frame`, an
-       * isolated document in an opaque origin), sets each of its properties with a control made for its
-       * type, gives its default slot text, and reads the events it fires. What is set is kept in the
-       * address's fragment, read back as untrusted text, so a link shares it. The page sends the frame a
-       * description of the preview and the page's variation, and nothing else, by `postMessage`, and
-       * reads only what the frame sends back, checked against the catalogue. Without a script the
-       * catalogue links to each component's reference page and says the preview needs JavaScript.
-       */
-      "site-sandbox-page": LocalJSX.IntrinsicElements["site-sandbox-page"] &
-        JSXBase.HTMLAttributes<HTMLSiteSandboxPageElement>;
-      /**
-       * The snippet panel of the sandbox: the component and settings that are open, as a snippet for
-       * HTML, React, Vue and Angular (`src/sandbox/snippets`), in the tabs of idg-tabs, which follow the
-       * WAI-ARIA tabs pattern. A snippet is drawn as text in `pre` and `code`, never as markup, and
-       * copied with the asynchronous clipboard API; where that is missing or refused the snippet is
-       * selected and the status says so. The tab chosen is the visitor's own preference, kept in their
-       * browser and not in the address.
-       */
-      "site-sandbox-snippets": LocalJSX.IntrinsicElements["site-sandbox-snippets"] &
-        JSXBase.HTMLAttributes<HTMLSiteSandboxSnippetsElement>;
-      /**
-       * The heading and the note of the sandbox's snippet panel, and the panel itself once it is near.
-       * The snippet writers, the tabs and their styles are the larger part of what the sandbox loads, and
-       * a visitor who never scrolls to the panel does not need them: they are fetched when the panel nears
-       * the window, when a visitor asks for it with the button, or at once where the browser cannot tell
-       * what is near. The heading is always in the page, so a heading list and a link to it find the panel
-       * before it has mounted.
-       * Until then the panel is drawn without the tabs' code: a list of four tab-shaped labels, which the
-       * stylesheet gives the tabs' own measures (`.skeleton-*`, in sandbox.css, held equal to the real
-       * list by a test over every design, layout, UX mode and text size), the box the snippet will fill,
-       * whose block size is fixed (`--sandbox-snippets-box`), and the Copy row, which is the real button,
-       * not yet to be used. What mounts replaces them with the same measures, so nothing outside the
-       * panel moves, however the design, layout, UX mode and text size size the tabs. The panel is
-       * fetched and drawn out of the flow, unseen, with those in place; only when it has drawn all of
-       * itself (the tabs too) do they give way to it (`.sandbox-snippets-stack`, in sandbox.css), so the
-       * page never holds a panel half drawn. The gate gives the panel's element its class as it mounts it.
-       */
-      "site-sandbox-snippets-gate": LocalJSX.IntrinsicElements["site-sandbox-snippets-gate"] &
-        JSXBase.HTMLAttributes<HTMLSiteSandboxSnippetsGateElement>;
-      /**
-       * The variations gallery: every value of the four axes on a tile, drawn from the registries of
-       * `@identgineer/variations`, each tile a link that applies it. The page reads as links without a
-       * script. With one, a tile applies its value in place, as the appearance panel does, and the
-       * current value of each axis is marked.
-       */
-      "site-variations": LocalJSX.IntrinsicElements["site-variations"] &
-        JSXBase.HTMLAttributes<HTMLSiteVariationsElement>;
+    export namespace JSX {
+        interface IntrinsicElements {
+            /**
+             * The account's link in the shell's actions: named "Sign in" while nobody is known to be signed in,
+             * and "Account" once someone is. It is drawn as its icon alone, its name out of sight, so it is as
+             * wide whichever it says: the prerendered page, which cannot know, and the page once the session is
+             * known are laid out alike, and nothing moves when it changes. It is drawn as the shell's other
+             * action is (see the shell), its name in a tooltip that follows it.
+             */
+            "site-account-link": LocalJSX.IntrinsicElements["site-account-link"] & JSXBase.HTMLAttributes<HTMLSiteAccountLinkElement>;
+            /**
+             * Every page of the account: the shell, a title, and what the visitor may see. The page is one
+             * visitor's, so nothing of it is prerendered but the shell, the title and what the page needs: the
+             * prerendered page waits for the browser to know who is signed in, and says without JavaScript that
+             * it needs it, or in a build without a backend that this build has none. What is shown follows
+             * `accessOf`; the forms and figures are the library's own elements, given the page's one identity
+             * client.
+             */
+            "site-account-page": LocalJSX.IntrinsicElements["site-account-page"] & JSXBase.HTMLAttributes<HTMLSiteAccountPageElement>;
+            /**
+             * A reading page: one content page drawn as semantic HTML, the title and summary in the hero, the
+             * body as an article cut into sections at its level 2 headings, a table of contents built from its
+             * headings and, in the docs, the section's navigation and links to the page before and after.
+             * The page arrives as JSON in an attribute the prerenderer wrote, and is validated again here
+             * before anything is drawn: every piece of it becomes an element or text, never markup.
+             */
+            "site-content-page": LocalJSX.IntrinsicElements["site-content-page"] & JSXBase.HTMLAttributes<HTMLSiteContentPageElement>;
+            /**
+             * The dashboard of one of the signed-in visitor's properties: a picker of their properties, a range,
+             * the summary's three figures with their trend, and the events a page at a time. The library's
+             * dashboard elements draw it; this asks the source, as the visitor, and hands the answers over.
+             * Each kind of request answers only while it is the latest of its kind, so a slow answer for a
+             * property or range the visitor has moved on from is dropped. The choice is kept in the address.
+             */
+            "site-dashboard-view": LocalJSX.IntrinsicElements["site-dashboard-view"] & JSXBase.HTMLAttributes<HTMLSiteDashboardViewElement>;
+            /**
+             * The home page: what Identgineer is, shown with its own components. Every colour, space, type size
+             * and corner comes from the tokens, so each theme, design, layout and UX mode re-skins it.
+             */
+            "site-home": LocalJSX.IntrinsicElements["site-home"] & JSXBase.HTMLAttributes<HTMLSiteHomeElement>;
+            /**
+             * The page a server sends for an address the site does not have. It is served at that address, so
+             * every link on it is root-relative and nothing in the navigation is marked as current.
+             */
+            "site-not-found": LocalJSX.IntrinsicElements["site-not-found"] & JSXBase.HTMLAttributes<HTMLSiteNotFoundElement>;
+            /**
+             * The signed-in visitor's properties, as the dashboard's source lists them (a name and a domain,
+             * never the ingest key), each with a link to its dashboard, and the snippet that adds the tracker to
+             * a site. Every name and domain is text from the backend and is drawn as text, isolated in `<bdi>`.
+             * Creating, renaming and removing a property is the CMS's: the site has no client for it.
+             */
+            "site-properties-view": LocalJSX.IntrinsicElements["site-properties-view"] & JSXBase.HTMLAttributes<HTMLSitePropertiesViewElement>;
+            /**
+             * The sandbox's preview frame: the page `/sandbox/frame/`, which the sandbox's page loads in an
+             * `<iframe sandbox="allow-scripts">`, so it runs in an opaque origin, under a policy of its own,
+             * and can read nothing of the site's storage, cookies or page. It listens to its parent alone, reads
+             * each message as untrusted (`readPageMessage`, against the catalogue), applies the variation to its
+             * own root and draws the state (`drawPreview`); it tells the parent when it is ready, what it drew,
+             * how tall its content is and every event of the element, its detail as text. A link or a form in
+             * the preview does nothing: the frame stays on its page.
+             */
+            "site-sandbox-frame": LocalJSX.IntrinsicElements["site-sandbox-frame"] & JSXBase.HTMLAttributes<HTMLSiteSandboxFrameElement>;
+            /**
+             * The sandbox: a catalogue of every component, generated from the library's documentation, and a
+             * workbench where a visitor picks one, sees it live in the preview frame (`site-sandbox-frame`, an
+             * isolated document in an opaque origin), sets each of its properties with a control made for its
+             * type, gives its default slot text, and reads the events it fires. What is set is kept in the
+             * address's fragment, read back as untrusted text, so a link shares it. The page sends the frame a
+             * description of the preview and the page's variation, and nothing else, by `postMessage`, and
+             * reads only what the frame sends back, checked against the catalogue. Without a script the
+             * catalogue links to each component's reference page and says the preview needs JavaScript.
+             */
+            "site-sandbox-page": LocalJSX.IntrinsicElements["site-sandbox-page"] & JSXBase.HTMLAttributes<HTMLSiteSandboxPageElement>;
+            /**
+             * The snippet panel of the sandbox: the component and settings that are open, as a snippet for
+             * HTML, React, Vue and Angular (`src/sandbox/snippets`), in the tabs of idg-tabs, which follow the
+             * WAI-ARIA tabs pattern. A snippet is drawn as text in `pre` and `code`, never as markup, and
+             * copied with the asynchronous clipboard API; where that is missing or refused the snippet is
+             * selected and the status says so. The tab chosen is the visitor's own preference, kept in their
+             * browser and not in the address.
+             */
+            "site-sandbox-snippets": LocalJSX.IntrinsicElements["site-sandbox-snippets"] & JSXBase.HTMLAttributes<HTMLSiteSandboxSnippetsElement>;
+            /**
+             * The heading and the note of the sandbox's snippet panel, and the panel itself once it is near.
+             * The snippet writers, the tabs and their styles are the larger part of what the sandbox loads, and
+             * a visitor who never scrolls to the panel does not need them: they are fetched when the panel nears
+             * the window, when a visitor asks for it with the button, or at once where the browser cannot tell
+             * what is near. The heading is always in the page, so a heading list and a link to it find the panel
+             * before it has mounted.
+             * Until then the panel is drawn without the tabs' code: a list of four tab-shaped labels, which the
+             * stylesheet gives the tabs' own measures (`.skeleton-*`, in sandbox.css, held equal to the real
+             * list by a test over every design, layout, UX mode and text size), the box the snippet will fill,
+             * whose block size is fixed (`--sandbox-snippets-box`), and the Copy row, which is the real button,
+             * not yet to be used. What mounts replaces them with the same measures, so nothing outside the
+             * panel moves, however the design, layout, UX mode and text size size the tabs. The panel is
+             * fetched and drawn out of the flow, unseen, with those in place; only when it has drawn all of
+             * itself (the tabs too) do they give way to it (`.sandbox-snippets-stack`, in sandbox.css), so the
+             * page never holds a panel half drawn. The gate gives the panel's element its class as it mounts it.
+             */
+            "site-sandbox-snippets-gate": LocalJSX.IntrinsicElements["site-sandbox-snippets-gate"] & JSXBase.HTMLAttributes<HTMLSiteSandboxSnippetsGateElement>;
+            /**
+             * The variations gallery: every value of the four axes on a tile, drawn from the registries of
+             * `@identgineer/variations`, each tile a link that applies it. The page reads as links without a
+             * script. With one, a tile applies its value in place, as the appearance panel does, and the
+             * current value of each axis is marked.
+             */
+            "site-variations": LocalJSX.IntrinsicElements["site-variations"] & JSXBase.HTMLAttributes<HTMLSiteVariationsElement>;
+        }
     }
-  }
 }
