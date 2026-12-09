@@ -47,15 +47,23 @@
 }
 
 .demo-notice {
-  max-inline-size: var(--idg-size-xl);
+  max-inline-size: min(100%, var(--idg-size-xl));
 }
 
 .demo-steps,
 .demo-limits {
+  box-sizing: border-box;
   display: grid;
   gap: var(--idg-space-xs);
   padding-inline-start: var(--idg-space-l);
-  max-inline-size: var(--idg-density-measure);
+  max-inline-size: min(100%, var(--idg-density-measure));
+}
+
+/* With the text enlarged on a phone the column is narrower than a word, so a word is broken. */
+.demo-steps li,
+.demo-limits li {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
 }
 
 .demo-credentials {
@@ -82,7 +90,7 @@
   display: grid;
   gap: calc(var(--idg-space-m) * var(--idg-density-gap-scale));
   inline-size: 100%;
-  max-inline-size: var(--idg-size-l);
+  max-inline-size: min(100%, var(--idg-size-l));
 }
 
 .demo-choice {
@@ -147,7 +155,7 @@
 }
 
 .demo-lede {
-  max-inline-size: var(--idg-density-measure);
+  max-inline-size: min(100%, var(--idg-density-measure));
 }
 
 .demo-mails,
@@ -155,12 +163,13 @@
   display: grid;
   gap: var(--idg-space-xs);
   inline-size: 100%;
-  max-inline-size: var(--idg-size-xl);
+  max-inline-size: min(100%, var(--idg-size-xl));
   padding: 0;
   list-style: none;
 }
 
 .demo-mail {
+  box-sizing: border-box;
   display: flex;
   flex-wrap: wrap;
   gap: var(--idg-space-2xs) var(--idg-space-m);
@@ -169,6 +178,12 @@
   border: var(--idg-border-width) var(--idg-border-style) var(--idg-color-border);
   border-radius: var(--idg-shape-radius-md);
   background: var(--idg-color-bg-subtle);
+}
+
+/* The address and the time are broken where a line of a phone with enlarged text cannot hold them. */
+.demo-mail > span {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
 }
 
 .demo-state {

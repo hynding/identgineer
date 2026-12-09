@@ -663,6 +663,96 @@ sitemap, asks not to be indexed, and opened on its own says what it is for. Its 
 script and loads its stylesheets with `crossorigin`, as its opaque origin needs (below). The
 sandbox's code and stylesheet load on its two pages only.
 
+### The identity demo
+
+`/sandbox/identity/` runs the whole account flow with the library's own elements (`idg-sign-in`,
+`idg-register`, `idg-password-reset`, `idg-profile`, `idg-user-menu`, `idg-session-guard`) and the
+real `@identgineer/identity` client, against a backend that is a function in the page. The route has
+the sandbox as its `parent`, so it is not in the navigation, the footer or the home page's list (a
+ninth link would change every layout's rows); the sandbox page links to it, and it is in the
+sitemap, the prerender, every sweep and Lighthouse. Its stylesheet, `src/styles/identity-demo.css`,
+is linked by that page alone (`assets/identity-demo.css`). The page is served under the site's usual
+policy: no header of its own, `default-src 'none'` and no `connect-src`, so it could not reach a
+server if it tried.
+
+**The mock** (`src/sandbox/mock-backend/`, a TypeScript module of the site, not a package). The page
+uses `createMockBackend()`, which gives a `fetch`-shaped function, `reset`, the request log, the
+mail outbox and a demo helper to sign in another device. The client is given that function as its
+`fetch` option (`src/sandbox/identity-demo/demo-client.ts`); the page's own `fetch` is never replaced
+or patched, and no request is opened. It serves the routes the identity package is tested against:
+register, sign-in, refresh (by cookie or body), sign-out, the session list and revoking a session,
+password reset by mailed code, password change, `users/me` and the profile routes, with the same
+answers and error shapes. It does not serve the email-confirmation routes (404), and the provider
+routes answer "This provider is disabled".
+
+- _Rules it enforces:_ the validation of each field (including the 72-byte password limit and the
+  length limits in characters), taken names, a bearer token that is checked on each route, sessions
+  that belong to one account (another account's session id is a 404), and a refresh that is refused
+  from another origin. Access tokens live 600 seconds. A reset code is eight characters, lives 10
+  minutes, works once, and a newer code to the same address replaces it. Throttling: sign-in 5 a
+  minute for one name and 20 for the address, recovery 3, register, reset and password change 10,
+  failed refreshes 30, answered 429 with `Retry-After`. The client throttles itself too.
+- _Hostile input:_ a body over 65,536 characters is refused with 413, a body that is not JSON with
+  415 or 400, a method or route the backend has not with its own answer, and every name a visitor
+  chooses is a key of a `Map`, never of an object, so `__proto__` is a name.
+- _Memory only:_ accounts, sessions, tokens, mails and counters are in the closure of the backend
+  and are gone with the page. A password is kept as a salted SHA-256 digest (`crypto.subtle`), never
+  in clear. The request log keeps the method, the route template (`/api/auth/sessions/{sessionId}`)
+  and the status of the last 100 requests, and the page lists 30; no body, header, token, code or
+  address is in it. Time and identifiers are injectable (a manual clock and counters in the tests),
+  and throttling waits and code expiry use that clock.
+- _What the client persists, and how the demo is cut off from it._ The identity client stores
+  nothing in the browser itself (its tokens are in its closure), and reaches outside it in four
+  places: the refresh cookie (a `fetch` with `credentials: "include"`), a `BroadcastChannel` (named
+  `identgineer-identity` by default, which every client of the origin shares), `navigator.locks` (the
+  lock that serialises cookie requests across tabs) and the window's `online` event. The demo's client
+  has the mock's `fetch`, so its cookie is the mock's own in-memory jar and no browser cookie is set
+  or read; a channel name of its own with a random part (`identgineer-sandbox-identity-demo-<uuid>`),
+  so that no other client, in this tab or another, hears it or is heard; `locks: null`, so nothing of
+  the demo can hold up a real session's refresh; and `onOnline: null`. A visitor's real session and
+  the demo never touch.
+- _What the page shows._ A notice that this is a demonstration and nothing is sent anywhere, the
+  demo account's credentials (`demo`, `demo@example.test`, `demo-password-1`: public), the forms
+  while nobody is signed in, the profile with its sessions while somebody is, a button that signs in
+  another device (an extra session with a name such as "Safari on iPhone"), the mails (each code
+  with its state: usable, expired, replaced or used), the requests, and "Start again", which
+  disposes the client, resets the backend and starts a new client. Third-party sign-in and passkeys
+  are listed as not in the demo, with the reason: the first sends the browser to another site and
+  back to a real backend, which the page's policy cannot reach, and the second has nothing to run
+  on (the client only detects support, the CMS has no such endpoints, and a function in the page
+  cannot honestly stand in for an authenticator and a server).
+- _In a build with a backend,_ the shell's own account link and tracker still make their requests
+  (restoring the real session, the consent), as on every page; they are not the demo's. The browser
+  test that no request leaves the page runs on the build without a backend.
+
+**What the tests cover.**
+
+- `src/sandbox/mock-backend/*.test.ts`: each rule above, with the whole answer asserted; hostile
+  input (wrong methods, malformed JSON, huge bodies, prototype keys, missing, forged and another
+  account's tokens and session ids, bodies that are not objects, unknown routes, aborts and a reset
+  during a request); the real identity client run against the mock; and a differential test that
+  sends one scenario of about a hundred requests to the mock and to the identity package's fake
+  (`createFakeIdentityApi`) and expects the same statuses and bodies. The package's contract test
+  against the CMS (`camis-contract.test.ts`) could not be reused: it needs a CAMIS_DIR checkout and
+  is bound to the fake's inspector API and a test harness that the package does not export.
+- `src/sandbox/identity-demo/*.test.ts`: the client touches no global `fetch`, `BroadcastChannel`,
+  `navigator.locks`, storage, `document.cookie` or window listener; the channel name differs for each
+  client; and the states of the mails.
+- `checks/identity-demo-build.test.ts`: the built page, its stylesheet that no other page loads, the
+  link from the sandbox, no header of its own and no `connect-src`.
+- `browser/identity-demo*.browser.ts` (the `identity-demo` part): the whole flow (register, sign out,
+  sign in, edit the profile, add and end a session, reset with the mailed code, the old and the new
+  password) with Playwright's request events on the context, which record that after the page has
+  loaded the only requests are `GET`s of the site's own code for components drawn the first time, and
+  that a second round of the flow sends none; no password, code or token in the address, the log,
+  the storage or the console; the code's ten minutes, replaced codes, "Start again"; the channel,
+  locks and storage; a hostile name drawn as text; the fit at 320px and at 200% text in every design
+  with every layout and two UX modes of each pair, in the states that fill the page most; and axe in
+  every layout, light and dark, in five states.
+
+Not covered: Firefox and Safari, and the identity package's contract against a real CMS, which the
+mock is held to only through the fake.
+
 ## How it is built
 
 1. **`stencil build --prod`** compiles the site's components together with the component library.

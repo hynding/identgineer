@@ -116,7 +116,12 @@ export class SiteIdentityDemoPage {
     this.now = Date.now();
     const due = nextChange(this.backend?.outbox() ?? [], this.now);
     if (due === undefined) return;
-    this.expiry = setTimeout(() => this.scheduleExpiry(), Math.max(due - this.now, 0) + 1);
+    this.expiry = setTimeout(
+      () => {
+        this.scheduleExpiry();
+      },
+      Math.max(due - this.now, 0) + 1,
+    );
   }
 
   private showFirstForm(): void {
