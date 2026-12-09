@@ -55,6 +55,27 @@ function randomText(next: () => number): string {
   return text;
 }
 
+// Texts side by side that split a delimiter of some syntax across their boundary.
+const HALVES: readonly (readonly [string, string])[] = [
+  ["{", "{ 7 * 7 }}"],
+  ["{{", "x}}"],
+  ["x{", "  y"],
+  ["a{", "{b}"],
+  ["{{ x }", "}"],
+  ["{", "{x}}"],
+  ["@", "if (a) {"],
+  ["<", "b>"],
+  ["&", "amp;"],
+  ["&#", "60;"],
+  ["}", "}"],
+];
+
+/** A text, now and then as two texts side by side that split a delimiter. */
+function maybeAdjacent(node: SlotNode, next: () => number): SlotNode[] {
+  if (typeof node !== "string" || next() >= 0.35) return [node];
+  return [...(HALVES[Math.floor(next() * HALVES.length)] ?? [node])];
+}
+
 function pick<T>(list: readonly T[], next: () => number): T | undefined {
   return list[Math.floor(next() * list.length)];
 }
@@ -95,7 +116,7 @@ function randomNode(
   const nodes: SlotNode[] = [];
   for (let index = 0; index < count && children.length > 0; index += 1) {
     const child = randomNode(children, depth + 1, next);
-    if (child !== undefined) nodes.push(child);
+    if (child !== undefined) nodes.push(...maybeAdjacent(child, next));
   }
   return { tag: choice, props: randomProps(choice, next), children: nodes };
 }
@@ -108,7 +129,7 @@ function randomSlots(entry: CatalogueEntry, next: () => number): SlotContent {
     const count = 1 + Math.floor(next() * 3);
     for (let index = 0; index < count; index += 1) {
       const node = randomNode(SLOT_CONTENT[slot.content], 0, next);
-      if (node !== undefined) nodes.push(node);
+      if (node !== undefined) nodes.push(...maybeAdjacent(node, next));
     }
     if (nodes.length > 0) slots[slot.name] = nodes;
   }
@@ -211,14 +232,33 @@ const CLOSE = "";
 /** A tag, with attribute values in quotes, which may hold `>` and `{{` as plain characters. */
 const TAG = /<\/?[a-z][\w-]*(?:\s+[^\s"'=<>/]+(?:="[^"]*")?)*\s*\/?>/g;
 
-/** Takes each interpolation of a string literal out of the text of markup, and says what it stood for. */
-function withoutInterpolations(markup: string): { markup: string; texts: string[] } {
+/**
+ * Takes each interpolation out of the text of markup, as the template compilers do: from `{{` to the
+ * first `}}`, with or without space inside, whatever is between is an expression, and its value is
+ * the text. An expression that is not a string literal is a snippet that does more than it says,
+ * which these compilers would run, and fails here. Of the text that is left, Angular also reads `@`
+ * and braces (control flow), so none may remain in it.
+ */
+function withoutInterpolations(
+  markup: string,
+  framework: "vue" | "angular",
+): { markup: string; texts: string[] } {
   const texts: string[] = [];
-  const inText = (text: string) =>
-    text.replace(/\{\{ ((?:[^}]|\}(?!\}))*) \}\}/g, (_match, literal: string) => {
-      texts.push(String(evaluate(literal)));
+  const inText = (text: string) => {
+    const replaced = text.replace(/\{\{([\s\S]*?)\}\}/g, (_match, expression: string) => {
+      if (!/^\s*(?:'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")\s*$/.test(expression)) {
+        throw new Error(`the template evaluates ${JSON.stringify(expression)}, which is not text`);
+      }
+      texts.push(String(evaluate(expression.trim())));
       return `${OPEN}${String(texts.length - 1)}${CLOSE}`;
     });
+    if (replaced.includes("{{"))
+      throw new Error(`an interpolation is not closed in ${JSON.stringify(text)}`);
+    if (framework === "angular" && /[@{}]/.test(replaced)) {
+      throw new Error(`Angular would read a block or an unclosed brace in ${JSON.stringify(text)}`);
+    }
+    return replaced;
+  };
   let replaced = "";
   let from = 0;
   for (const tag of markup.matchAll(TAG)) {
@@ -298,7 +338,7 @@ function withClosedTags(markup: string): string {
 }
 
 function templateTree(markup: string, entry: CatalogueEntry, framework: "vue" | "angular") {
-  const { markup: plain, texts } = withoutInterpolations(withClosedTags(markup));
+  const { markup: plain, texts } = withoutInterpolations(withClosedTags(markup), framework);
   const { body } = documentOf(plain);
   dropBreakingWhitespace(body);
   const element = firstElement(body, entry.tag);
