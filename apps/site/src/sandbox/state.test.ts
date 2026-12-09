@@ -177,6 +177,18 @@ describe("a state as untrusted data", () => {
       { tag: "idg-button", props: {}, slots: { "": [{ tag: "img", props: {}, children: [] }] } },
     ],
     [
+      "a property's text holding half a character, as a message to the frame can",
+      { tag: "idg-button", props: { label: "Sa\uD800ve" }, slots: {} },
+    ],
+    [
+      "a block's property holding half a character",
+      {
+        tag: "idg-button",
+        props: {},
+        slots: { start: [{ tag: "idg-icon", props: { label: "\uDC00" }, children: [] }] },
+      },
+    ],
+    [
       "text for a component without a default slot",
       { tag: "idg-icon", props: {}, slots: { "": ["x"] } },
     ],
