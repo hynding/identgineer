@@ -12,6 +12,8 @@ const executablePath =
 const launchOptions = executablePath === undefined ? {} : { executablePath };
 /** The frame's heights, which a scrollbar changes: run with scrollbars hidden and shown. */
 const HEIGHT_FILE = "**/sandbox-height.browser.ts";
+/** Where the stage of a wide preview puts its own scrollbar, which hidden scrollbars do not show. */
+const STAGE_FILE = "**/sandbox-stage.browser.ts";
 /** The test of the frame's heights that a dense screen's rounding changes, run on one alone. */
 const DENSE = new RegExp(DENSE_SCREEN.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
 
@@ -32,7 +34,7 @@ export default defineConfig({
     // Playwright hides scrollbars, which most desktops show and which narrow what they scroll.
     {
       name: "scrollbars",
-      testMatch: HEIGHT_FILE,
+      testMatch: [HEIGHT_FILE, STAGE_FILE],
       grepInvert: DENSE,
       use: {
         ...devices["Desktop Chrome"],

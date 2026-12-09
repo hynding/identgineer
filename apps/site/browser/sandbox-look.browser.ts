@@ -2,11 +2,20 @@ import type { Frame, Locator, Page } from "@playwright/test";
 import { REGISTRY } from "@identgineer/variations";
 import { expectNoAxeViolations } from "./accessibility";
 import { expect, test } from "./fixtures";
-import { misfitsOf, settled } from "./misfits";
+import { misfitsOf, settled as laidOut } from "./misfits";
 import { LAYOUTS, hydrated, sidewaysScroll } from "./pages";
 import { SANDBOX_LOOK_TAG } from "./parts";
 import { encodeState } from "../src/sandbox/state";
-import { openSandbox } from "./sandbox-page";
+import {
+  LONG_TEXT,
+  capHeight,
+  givenHeights,
+  measured,
+  openSandbox,
+  recordStageHeights,
+  settled,
+  shownHeight,
+} from "./sandbox-page";
 
 // The variation bar and the width of the preview: each choice sets what the frame is drawn in and
 // not what the page is, the width is the frame's own, the stage scrolls sideways inside itself and
@@ -377,6 +386,71 @@ test.describe("the preview's width", () => {
       await expect.poll(navigation).toBe("inline");
       await widthChoice(page).selectOption("390");
       await expect.poll(navigation).toBe("disclosure");
+    },
+  );
+});
+
+test.describe("the frame's height at a width", () => {
+  test(
+    "is measured from the most when the width changes, and is the same however the width was reached",
+    TAG,
+    async ({ page }) => {
+      test.setTimeout(90_000);
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await recordStageHeights(page);
+      const frame = await openSandbox(
+        page,
+        `/sandbox/#v=1&component=idg-card&slot=${encodeURIComponent(LONG_TEXT)}`,
+      );
+      await measured(page);
+      const wide = await settled(page, frame);
+      const cap = await capHeight(page);
+      const before = (await givenHeights(page)).length;
+      await widthChoice(page).selectOption("320");
+      await measured(page);
+      const narrow = await settled(page, frame);
+      // The text wraps to more lines in a narrower frame, and the frame is taller for it.
+      expect(narrow).toBeGreaterThan(wide);
+      // The change was measured at the most: the page gave the frame the cap, then the height it needs.
+      const given = (await givenHeights(page)).slice(before);
+      expect(given).toContain(cap);
+      expect(given.at(-1)).toBe(narrow);
+      expect(await shownHeight(page)).toBe(narrow);
+      // Another way to the same width: the same height, the preview given the most on the way.
+      await widthChoice(page).selectOption("1280");
+      await measured(page);
+      await settled(page, frame);
+      await widthChoice(page).selectOption("320");
+      await measured(page);
+      expect(await settled(page, frame)).toBe(narrow);
+      const direct = await openSandbox(
+        page,
+        `/sandbox/#v=1&component=idg-card&slot=${encodeURIComponent(LONG_TEXT)}&preview.width=320`,
+      );
+      await measured(page);
+      expect(await settled(page, direct)).toBe(narrow);
+    },
+  );
+
+  test(
+    "is the most, in one step, for a preview that takes the frame's height, at any width",
+    TAG,
+    async ({ page }) => {
+      test.setTimeout(90_000);
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await recordStageHeights(page);
+      const frame = await openSandbox(
+        page,
+        "/sandbox/#v=1&component=idg-cover&prop.minHeight=screen",
+      );
+      await measured(page);
+      const cap = await capHeight(page);
+      expect(await settled(page, frame)).toBe(cap);
+      for (const width of ["320", "1280", "390", "unset"]) {
+        await widthChoice(page).selectOption(width);
+        await measured(page);
+        expect(await settled(page, frame), `at ${width}`).toBe(cap);
+      }
     },
   );
 });
@@ -781,7 +855,7 @@ test.describe("what stays where it is when the look changes", () => {
       for (const [what, change] of changes) {
         await change();
         await expect.poll(() => hash(page).length).toBeGreaterThanOrEqual(0);
-        await settled(page);
+        await laidOut(page);
         const now = await placed(page);
         const moved = now.boxes.filter(
           (box, index) => JSON.stringify(box) !== JSON.stringify(start.boxes[index]),
@@ -829,7 +903,7 @@ DESIGNS.forEach((design, designIndex) => {
             await page.evaluate((fontSize) => {
               document.documentElement.style.fontSize = fontSize;
             }, size);
-            await settled(page);
+            await laidOut(page);
             const where = `${theme}/${ux}/${scheme} at ${String(window)}px with text at ${size}, width ${String(width)}`;
             const enlarged = size !== "100%";
             if (!enlarged) {
@@ -866,7 +940,7 @@ test.describe("the variation bar's accessibility", () => {
           page,
           `/sandbox/?idg-layout=${layout}&idg-scheme=${scheme}#v=1&component=idg-card&prop.heading=Title&slot=Text&preview.width=1280&preview.theme=tidal&preview.scheme=${scheme === "dark" ? "light" : "dark"}`,
         );
-        await settled(page);
+        await laidOut(page);
         await expectNoAxeViolations(page);
         // And with a refusal and a draft showing beside the field.
         await widthField(page).fill("12");

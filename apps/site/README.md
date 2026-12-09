@@ -416,9 +416,10 @@ events, which the log shows. Setting the control again (off, then on) draws the 
   string is parsed), and a link or form in the preview is not followed, so the frame stays on its
   page.
 - **They talk by messages only**, a typed and versioned protocol (`src/sandbox/protocol.ts`,
-  `idg-sandbox`, version 2). The page sends `render`: the page's variation (the four axes and the
-  scheme), the preview as a tag, property values and each slot's content (`slots`, below), the
-  render's number, and whether to draw a new element (`fresh`) or update the one drawn; and
+  `idg-sandbox`, version 2). The page sends `render`: the variation to draw in (the four axes and
+  the scheme: the page's, with each axis the preview sets itself, below), the preview as a tag,
+  property values and each slot's content (`slots`, below), the render's number, and whether to
+  draw a new element (`fresh`) or update the one drawn; and
   `measure`, a number alone,
   which asks for the frame's height again and changes nothing in it. The frame answers `ready`,
   `rendered`, `size` (the height its preview needs, its own height and the number of the last
@@ -488,6 +489,39 @@ events, which the log shows. Setting the control again (off, then on) draws the 
   opened, its controls edit it. The same component's blocks keep their keys where a slot holds as
   many as before, so a block's properties left open stay open where the same element is in its
   place; over another element they start folded away.
+- **The variation bar and the width** (`src/sandbox/preview-look.ts`, the bar in
+  `site-sandbox-page`). Above the preview, a labelled choice for each of the four axes (the eight
+  values the registry of `@identgineer/variations` has for each) and the scheme (system, light,
+  dark), each starting at "Follow the page", which sets nothing; "Follow the page" as a button puts
+  every choice back at once. The labels say "Preview theme", "Preview design", "Preview layout",
+  "Preview UX mode" and "Preview scheme", so none is the name of a control of the site's own
+  Appearance panel on the same page. The options are made from the registry, so a value added to it
+  is in the bar, and a test names every value of it and the "Follow the page" before. The choice
+  is the preview's alone: the page sends the frame the variation to draw in, which is the page's
+  (`getVariations()`) with each axis the preview sets, so an axis left to follow the page follows a
+  change made with the Appearance control, and one the preview sets does not; a value set to the
+  registry's default (the system scheme included, which the frame draws as no `data-scheme`, where
+  the page may be dark) is set, not followed. The frame gets no new message and no new field: the
+  render carries the variation as before, and the preview in it is the component alone, without the
+  look the page keeps beside it in its state. The width is a choice of 320, 390, 768, 1024, 1280 and
+  Fit (the default: the frame fills the stage as it always did), and a field for any whole number of
+  CSS pixels from 240 to 2560, set as it is typed; a text that is no width (a number past the
+  range, one with a sign, a zero before it, a fraction, an exponent, any other text) is kept in the
+  field as a draft with the reason beside it, and the preview keeps the width it had; an empty field
+  is Fit. The page sets the frame element's width, so the frame's window is that wide and the media
+  and container queries inside the preview answer to it. The stage (`.sandbox-stage`) scrolls
+  sideways inside itself where the frame is wider than it, and the page never does: from the first
+  width chosen the stage is a region the keyboard reaches (`tabindex="0"`, named "Preview stage"),
+  with its scrollbar always there, wide enough to scroll or not, so the stage is as tall at every
+  width and the width moves nothing below it; from Fit to a width it gains the scrollbar's thickness
+  once, where scrollbars take room (overlay scrollbars take none). What is above the stage (the
+  heading, the picker, the bar) and the stage's own width do not move with any choice. A width is a
+  structural change, measured from the most like a property (above): the page sends the frame the
+  state again, measured, with the frame at its new width, and the frame's own reports of its window
+  and its content, which it makes whenever either changes, give the height; nothing is inferred
+  from when they arrive. Choosing another component, or trying one from the catalogue, keeps the
+  look (the viewport is the visitor's, not the component's); "Start again", and any address opened,
+  give the look they hold, which is none unless the address names it.
 - **No flash of another look.** The frame is hidden until it says it has drawn what the page sent,
   in the page's variation; until then a note says the preview is loading, or that it could not draw
   the settings. The frame's own note goes in the same change that draws the preview, by its
@@ -559,7 +593,19 @@ events, which the log shows. Setting the control again (off, then on) draws the 
   the first one, and a property the component has not, a value its control refuses, or a slot's
   content it does not take or past the bounds is left out, and the page says how many settings it
   left out. A property-based test writes and reads back 2000 random trees exactly. `component=`
-  alone opens that component as its example starts. A link shares
+  alone opens that component as its example starts. The preview's look follows the content, only
+  where it is set: `preview.theme`, `preview.design`, `preview.layout`, `preview.ux` and
+  `preview.scheme` (each a value the registry has for it) and `preview.width` (a whole number from
+  240 to 2560, written as digits alone: `0320`, `320.0`, `3e2`, `+320` and ` 320` are not widths),
+  as in `#v=1&component=idg-card&preview.design=glass&preview.width=390`. Fit and following the
+  page are the default and are not written; the format is still version 1, and an older link opens
+  as it did. Each key is read on its own, as every other: one given twice, with a value the registry
+  has not (another axis's, or in another case), or out of range is left out and counted in the note
+  of settings that could not be used, and the rest are kept; a hostile value never throws, and
+  nothing read is written back in another spelling, so the address a state writes reads back as the
+  state. Every control of the bar goes through `tryEdit` with the opening it was drawn in, so a
+  control drawn before an opening edits nothing, and an edit that would take the address past its
+  length is not made and says so beside the control. A link shares
   a state. The fragment is read in the browser, so the page is prerendered with the first
   component's workbench, and a link that names another component replaces it as the page hydrates,
   which moves what is under it once (a layout shift of 0.011 to 0.038 at 320px and 0.002 to 0.026 at
