@@ -340,9 +340,12 @@ export class IdgConsentPreferences {
   }
 
   // A button the render has just added has no control to take focus until it has drawn itself, which
-  // in a modal is later than this render ends.
+  // in a modal is later than this render ends. One that is not defined (a page that has not
+  // registered idg-button) has nothing to wait for.
   private async focusWhenDrawn(element: HTMLIdgButtonElement): Promise<void> {
-    await element.componentOnReady();
+    if (typeof (element as Partial<HTMLIdgButtonElement>).componentOnReady === "function") {
+      await element.componentOnReady();
+    }
     focusInto(element);
   }
 
