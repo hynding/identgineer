@@ -291,7 +291,7 @@ test.describe("the sandbox", () => {
     await expect(slot).toHaveValue("<b>Delete</b> & more");
   });
 
-  test("keeps every edit made before the page has drawn the one before it, an address opened between them included", async ({
+  test("keeps every edit made before the page has drawn the one before it, and drops an edit from a control drawn before an address opened between them", async ({
     page,
   }) => {
     const frame = await openSandbox(page);
@@ -316,7 +316,8 @@ test.describe("the sandbox", () => {
     await expect(href).toHaveValue("/identity/");
     await expect(slot).toHaveValue("First");
     // An address opened, and an edit in the same task as its opening, before the page renders it:
-    // the edit is made to the state opened.
+    // the edit comes from a control drawn for the state before, so it is dropped whole, and the
+    // state opened is kept as the address gives it.
     await page.evaluate((slotInput) => {
       window.addEventListener(
         "hashchange",
@@ -329,13 +330,13 @@ test.describe("the sandbox", () => {
       );
       window.location.hash = "v=1&component=idg-button&prop.variant=danger&slot=Other";
     }, inputs[1]);
-    const last = '<idg-button variant="danger" size="md">Last</idg-button>';
-    await expect.poll(() => drawn(frame)).toBe(last);
+    const opened = '<idg-button variant="danger" size="md">Other</idg-button>';
+    await expect.poll(() => drawn(frame)).toBe(opened);
     expect(new URL(page.url()).hash).toBe(
-      "#v=1&component=idg-button&prop.variant=danger&slot=Last",
+      "#v=1&component=idg-button&prop.variant=danger&slot=Other",
     );
     await expect(href).toHaveValue("");
-    await expect(slot).toHaveValue("Last");
+    await expect(slot).toHaveValue("Other");
     // Another component chosen, and the last one's controls edited in the same task: the edits are
     // to a component no longer open, and are dropped, whether or not the one opened has a property
     // of that name or a default slot.
