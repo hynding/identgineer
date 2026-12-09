@@ -1400,6 +1400,29 @@ the text enlarged only what the sandbox draws is held, nothing of it past the wi
 may break where a phone's line cannot hold them: the site's footer is wider than a phone in some
 looks at that size, on every page alike (a component's page scrolls sideways by the same amount).
 
+The variation bar's suite (`browser/sandbox-look.browser.ts`, tagged `@sandbox-look`, in the
+sandbox's part) holds that the bar offers every value the registry has for each axis and the scheme
+after "Follow the page"; that each choice sets the frame's root attribute and not the page's, and
+no other axis; that the system scheme is the frame's no `data-scheme` where the page is dark; that
+an axis left to follow follows a change made with the Appearance control and one the preview sets
+does not, until "Follow the page"; the live region's words; the keyboard alone; each preset and the
+field setting the frame element's width and its window's, Fit filling the stage, a text that is no
+width kept as a draft beside the reason with the width unchanged; a media query and a container
+query inside the preview (`idg-card`, `idg-layout`) answering to the width; the stage scrolling
+sideways to the frame's end, by keyboard too, with the page never scrolling, at 320px with the text
+at 100% and 200%; the address written only where set, opened as shared, changed by another address,
+and 19 hostile settings refused and counted; an edit from a control drawn before an opening
+dropped, the bar's, the field's and "Follow the page"; an edit past the address's length undone
+with the reason beside the control; "Start again" and the look kept across another component;
+nothing above the stage or the stage's own width moving with any choice; a width change measured
+from the most, and one height however a width was reached; the bar and a scrolling stage fitting at
+320 and 1920px in every design and UX mode; and axe in the eight layouts. A file of its own
+(`browser/sandbox-stage.browser.ts`) runs with scrollbars hidden and shown and holds that nothing
+under the stage moves between widths. The unit tests (`preview-look.test.ts`, `state-look.test.ts`,
+the render message in `protocol.test.ts`) hold the width's range and spelling, the check of a
+variation, the registry's values in the bar's choices, the address read and written key by key, the
+edits and the generation rule, and the render message's variation and its preview without a look.
+
 The snippets' suite (`browser/sandbox-snippets.browser.ts`, tagged `@sandbox-snippets`, in the
 sandbox's part) holds the whole snippet of a button in each framework against the writers and in
 HTML and React by the letter; the tabs by mouse and by the arrow keys, Home and End; the snippet
