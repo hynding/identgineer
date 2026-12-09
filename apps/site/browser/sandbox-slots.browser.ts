@@ -508,7 +508,7 @@ test.describe("the sandbox's slot editor at its bounds", () => {
         .locator("idg-field")
         .filter({ has: page.getByRole("textbox", { name: "href", exact: true }) });
       await expect(field).toContainText(
-        "Not made. The slots hold at most 2000 characters of text and properties, all of them together.",
+        "Not made. The slots hold at most 2000 characters of text and properties, all of them together, and some characters, such as emoji, count as two.",
       );
       await expect(href).toHaveValue("");
       expect(await drawn(frame)).toContain('<idg-link slot="footer">go</idg-link>');
@@ -572,10 +572,34 @@ test.describe("the sandbox's slot editor at its bounds", () => {
       await page.keyboard.type("bc");
       await expect(field).toHaveValue(`${"a".repeat(999)}b`);
       await expect(slotEditor(page, "").locator("idg-field").first()).toContainText(
-        "Not made. A text holds at most 1000 characters.",
+        "Not made. A text holds at most 1000 characters, and some characters, such as emoji, count as two.",
       );
       await expect.poll(() => drawn(frame)).toContain(`${"a".repeat(999)}b<`);
       expect(addressContent(page)).toEqual({ slot: `${"a".repeat(999)}b` });
+    },
+  );
+
+  test(
+    "counts a character such as an emoji as two of a text's characters, and says so when it refuses one",
+    TAG,
+    async ({ page }) => {
+      const emoji = "\u{1F600}";
+      const frame = await openSandbox(
+        page,
+        `/sandbox/#v=1&component=idg-card&slot=${encodeURIComponent(emoji.repeat(499))}`,
+      );
+      const field = page.getByRole("textbox", { name: "Default slot", exact: true });
+      await field.click();
+      await page.keyboard.press("End");
+      await page.keyboard.insertText(emoji);
+      await expect.poll(() => addressContent(page)).toEqual({ slot: emoji.repeat(500) });
+      await page.keyboard.insertText(emoji);
+      await expect(slotEditor(page, "").locator("idg-field").first()).toContainText(
+        "Not made. A text holds at most 1000 characters, and some characters, such as emoji, count as two.",
+      );
+      await expect(field).toHaveValue(emoji.repeat(500));
+      expect(await settledDrawing(frame)).toContain(`${emoji.repeat(500)}<`);
+      expect(addressContent(page)).toEqual({ slot: emoji.repeat(500) });
     },
   );
 
@@ -602,7 +626,7 @@ test.describe("the sandbox's slot editor at its bounds", () => {
       const said = () => page.evaluate(() => (window as unknown as { said: string[] }).said);
       const before = await drawn(frame);
       const words =
-        "Not made. The slots hold at most 2000 characters of text and properties, all of them together.";
+        "Not made. The slots hold at most 2000 characters of text and properties, all of them together, and some characters, such as emoji, count as two.";
       await box.click();
       await expect(status).toHaveText(words);
       await expect(box).not.toBeChecked();
@@ -729,7 +753,65 @@ test.describe("the sandbox's slot editor at its bounds", () => {
   );
 });
 
-test.describe("the sandbox's slot editor when an address of the same component opens", () => {
+test.describe("the sandbox's property fields given half of a character", () => {
+  const json = (value: unknown) => encodeURIComponent(JSON.stringify(value));
+  const UNPAIRED = "Not made. It holds half of a character, which a link cannot keep.";
+
+  /** Puts a value into a field's native input, as a paste does, and fires its input event. */
+  async function paste(field: Locator, value: string) {
+    await field.evaluate((input, typed) => {
+      (input as HTMLInputElement).value = typed;
+      input.dispatchEvent(new InputEvent("input", { bubbles: true, composed: true }));
+    }, value);
+  }
+
+  test(
+    "refuses a component's property whose text holds half of a character whole, keeps its value, and says why",
+    TAG,
+    async ({ page }) => {
+      const frame = await openSandbox(page, "/sandbox/#v=1&component=idg-card&prop.heading=Plan");
+      const heading = page.getByRole("textbox", { name: "heading", exact: true });
+      await expect(heading).toHaveValue("Plan");
+      await paste(heading, "Plan\uD800");
+      await expect(page.locator("idg-field").filter({ has: heading })).toContainText(UNPAIRED);
+      await expect(heading).toHaveValue("Plan");
+      expect(new URL(page.url()).hash).toBe("#v=1&component=idg-card&prop.heading=Plan");
+      expect(await settledDrawing(frame)).toContain('heading="Plan"');
+    },
+  );
+
+  test(
+    "refuses a block's property whose text holds half of a character whole, keeps its value, and says why",
+    TAG,
+    async ({ page }) => {
+      const content = json([["idg-icon", { name: "check", label: "Star" }]]);
+      const footer = json([["idg-link", { href: "/a/" }, "go"]]);
+      const frame = await openSandbox(
+        page,
+        `/sandbox/#v=1&component=idg-card&content=${content}&content.footer=${footer}`,
+      );
+      const before = await settledDrawing(frame);
+      const address = addressContent(page);
+      const label = await blockControl(page, "", 1, "textbox", "label");
+      await expect(label).toHaveValue("Star");
+      await paste(label, "Star\uDC00");
+      await expect(block(page, "", 1).locator("idg-field").filter({ has: label })).toContainText(
+        UNPAIRED,
+      );
+      await expect(label).toHaveValue("Star");
+      const href = await blockControl(page, "footer", 1, "textbox", "href");
+      await paste(href, "/a/\uD800");
+      await expect(
+        block(page, "footer", 1).locator("idg-field").filter({ has: href }),
+      ).toContainText(UNPAIRED);
+      await expect(href).toHaveValue("/a/");
+      expect(addressContent(page)).toEqual(address);
+      expect(await settledDrawing(frame)).toBe(before);
+    },
+  );
+});
+
+test.describe("the sandbox's editor when an address of the same component opens", () => {
   const json = (value: unknown) => encodeURIComponent(JSON.stringify(value));
 
   /**
@@ -752,14 +834,115 @@ test.describe("the sandbox's slot editor when an address of the same component o
   const FIRST_TEXT = '.sandbox-slot[data-slot=""] .sandbox-block [data-action="text"]';
 
   test(
-    "makes an edit from a field drawn before to the same kind of block in the state opened",
+    "drops an edit from a field drawn before, even where the block in its place is of the same kind",
     TAG,
     async ({ page }) => {
-      await openSandbox(page, `/sandbox/#v=1&component=idg-card&content=${json(["a"])}`);
+      const frame = await openSandbox(
+        page,
+        `/sandbox/#v=1&component=idg-card&content=${json(["a"])}`,
+      );
       await openThenType(page, `v=1&component=idg-card&content=${json(["b"])}`, FIRST_TEXT, "a2");
-      await expect.poll(() => addressContent(page)).toEqual({ slot: "a2" });
+      await expect.poll(() => drawn(frame)).toContain(">b</idg-card>");
+      expect(await settledDrawing(frame)).toContain(">b</idg-card>");
+      expect(addressContent(page)).toEqual({ slot: "b" });
+      await expect(page.getByRole("textbox", { name: "Default slot", exact: true })).toHaveValue(
+        "b",
+      );
     },
   );
+
+  test("makes an edit from a field drawn after the address opened", TAG, async ({ page }) => {
+    await openSandbox(page, `/sandbox/#v=1&component=idg-card&prop.heading=A&slot=a`);
+    await page.evaluate(() => {
+      window.location.hash = "v=1&component=idg-card&prop.heading=B&slot=b";
+    });
+    const text = page.getByRole("textbox", { name: "Default slot", exact: true });
+    const heading = page.getByRole("textbox", { name: "heading", exact: true });
+    await expect(text).toHaveValue("b");
+    await expect(heading).toHaveValue("B");
+    await text.fill("b2");
+    await heading.fill("B2");
+    await expect
+      .poll(() => new URL(page.url()).hash)
+      .toBe("#v=1&component=idg-card&prop.heading=B2&slot=b2");
+  });
+
+  test("drops an edit from a component's property field drawn before", TAG, async ({ page }) => {
+    const frame = await openSandbox(page, "/sandbox/#v=1&component=idg-card&prop.heading=A");
+    await page.getByRole("textbox", { name: "heading", exact: true }).evaluate((input) => {
+      ((input.getRootNode() as ShadowRoot).host as HTMLElement).dataset.drawnBefore = "heading";
+    });
+    await openThenType(
+      page,
+      "v=1&component=idg-card&prop.heading=B",
+      '[data-drawn-before="heading"]',
+      "C",
+    );
+    await expect.poll(() => drawn(frame)).toContain('heading="B"');
+    expect(await settledDrawing(frame)).toContain('heading="B"');
+    expect(new URL(page.url()).hash).toBe("#v=1&component=idg-card&prop.heading=B");
+    await expect(page.getByRole("textbox", { name: "heading", exact: true })).toHaveValue("B");
+  });
+
+  test(
+    "drops an edit from a block's property field drawn before, even where the block in its place is the same element",
+    TAG,
+    async ({ page }) => {
+      const footer = (href: string) => json([["idg-link", { href }, "go"]]);
+      await openSandbox(page, `/sandbox/#v=1&component=idg-card&content.footer=${footer("/a/")}`);
+      const href = await blockControl(page, "footer", 1, "textbox", "href");
+      await href.evaluate((input) => {
+        ((input.getRootNode() as ShadowRoot).host as HTMLElement).dataset.drawnBefore = "href";
+      });
+      await openThenType(
+        page,
+        `v=1&component=idg-card&content.footer=${footer("/b/")}`,
+        '[data-drawn-before="href"]',
+        "/x/",
+      );
+      await expect(await blockControl(page, "footer", 1, "textbox", "href")).toHaveValue("/b/");
+      expect(addressContent(page)["content.footer"]).toBe('[["idg-link",{"href":"/b/"},"go"]]');
+    },
+  );
+
+  for (const [action, before, opened] of [
+    ["remove", [["p", "a", ["strong", "b"]], "keep"], [["p", "kept", ["em", "too"]], "other"]],
+    ["up", ["a", "b"], ["x", "y"]],
+    ["down", ["a", "b"], ["x", "y"]],
+  ] as const) {
+    test(
+      `drops a press of a block's ${action} button drawn before, even where the blocks in place are of the same kinds`,
+      TAG,
+      async ({ page }) => {
+        const frame = await openSandbox(
+          page,
+          `/sandbox/#v=1&component=idg-card&content=${json(before)}`,
+        );
+        // The second block's Move up, the first block's other buttons.
+        const position = action === "up" ? 2 : 1;
+        await page.evaluate(
+          ([next, selector, at]) => {
+            const button = document
+              .querySelectorAll('.sandbox-slot[data-slot=""] .sandbox-block')
+              .item(at - 1)
+              .querySelector<HTMLElement>(selector);
+            history.replaceState(null, "", `#${next}`);
+            window.dispatchEvent(new HashChangeEvent("hashchange"));
+            button?.click();
+          },
+          [
+            `v=1&component=idg-card&content=${json(opened)}`,
+            `[data-action="${action}"]`,
+            position,
+          ] as const,
+        );
+        await expect.poll(() => addressContent(page)).toEqual({ content: JSON.stringify(opened) });
+        await settledDrawing(frame);
+        expect(addressContent(page)).toEqual({ content: JSON.stringify(opened) });
+        await expect(slotEditor(page, "").locator(".sandbox-block")).toHaveCount(2);
+      },
+    );
+  }
 
   test(
     "drops an edit from a text field drawn before whose block is now an element with text of its own",
