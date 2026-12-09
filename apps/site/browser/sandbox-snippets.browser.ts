@@ -462,15 +462,15 @@ test.describe("the sandbox's snippet panel, which is mounted when it is near", (
     }
   }
 
-  test(
-    "shifts nothing where the panel mounts in view, as when a page is reloaded there",
-    TAG,
-    async ({ page }) => {
-      for (const [width, hash] of [
-        [320, "idg-dialog"],
-        [768, "idg-input"],
-        [1920, "idg-button&slot=Save"],
-      ] as const) {
+  for (const [width, hash] of [
+    [320, "idg-dialog"],
+    [768, "idg-input"],
+    [1920, "idg-button&slot=Save"],
+  ] as const) {
+    test(
+      `shifts nothing where the panel mounts in view, as when a page is reloaded there: ${hash} at ${String(width)}px`,
+      TAG,
+      async ({ page }) => {
         await page.setViewportSize({ width, height: 800 });
         await page.addInitScript(() => {
           const shifts: { value: number; at: number }[] = [];
@@ -502,10 +502,10 @@ test.describe("the sandbox's snippet panel, which is mounted when it is near", (
             .filter((shift) => shift.at >= mountedAt - 1)
             .reduce((sum, shift) => sum + shift.value, 0);
         });
-        expect(added, `${hash} at ${String(width)}px`).toBe(0);
-      }
-    },
-  );
+        expect(added).toBe(0);
+      },
+    );
+  }
 
   /** An observer that sees nothing until the test says the placeholder is near: `fireNear()`. */
   async function observerSeesNothingUntilToldTo(page: Page): Promise<void> {
