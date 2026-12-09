@@ -25,8 +25,9 @@ import type { Framework } from "./frameworks.ts";
 // parser for HTML; a JSX transform for React; the template's own rules for Vue and Angular: its
 // interpolations, bindings and whitespace), and the tree that comes out is compared with the tree
 // the frame draws, for states built at random from the catalogue with the hostile text of
-// `awkward.test.ts` at every depth. The framework harness, which runs the real ones, is the
-// check of these readings.
+// `awkward.test.ts` at every depth. These readers are stand-ins written for this test, not the
+// frameworks: real React, Vue and Angular were run on such snippets by hand, and no such check is
+// part of the suite.
 
 /** A small seeded generator, so a failure names the iteration that can be run again. */
 function generator(seed: number): () => number {

@@ -441,7 +441,17 @@ events, which the log shows. Setting the control again (off, then on) draws the 
   script counts a string, so a character outside the first 65,536 of Unicode, as most emoji are,
   counts as two (500 such emoji fill a text, and the editor's message says so), and no text
   holds half of a character (a lone surrogate, which an address writes as the replacement
-  character, so it would not come back as it went). One function
+  character, so it would not come back as it went) or a control character other than the tab and
+  the line feed (a NUL, a carriage return, the rest of the C0 controls and the delete character: a
+  parser of markup drops the first and turns the second into a line feed, as a template compiler
+  does that makes a long static tree a string, so a snippet could not say what the frame draws).
+  Each is refused where the other is: in the address, in every edit, with a reason the editor
+  announces, and on both sides of the frame's protocol. A boolean property is set on the element as
+  the property, true or false, since a component made as a form control reads the attribute
+  `"false"` as true; a boolean with no default (the one such property is `accessibleExpanded` of
+  `idg-button`) has no false to be set to, since the component reads it unset and false apart: it
+  is true or unset, unticking its box unsets it, and an address that says `=false` for it is read as
+  unset and counted among the settings it did not use. One function
   (`checkSlots`) checks it against the catalogue in the catalogue, the fragment, the editor's every
   edit and the frame, which refuses the whole message for a tree it does not take. A slot without an
   editor says why: a native `<option>` or table, the paired slots of `idg-tabs`, a form control,
@@ -591,13 +601,25 @@ events, which the log shows. Setting the control again (off, then on) draws the 
   remaps its name is written as an attribute), `br`, and lists. Text is escaped at every depth by
   the syntax it lands in, and white space is kept as the preview keeps it: JSX, Vue and Angular
   drop a line break between elements, so a run of elements is written one to a line and a run with
-  text in it stays on its line. A snippet pasted gives the DOM the preview draws; tests hold it
-  with random slot content built from the catalogue (every writer is read back to the tree the
-  frame draws), and the framework harness does the same in React 18 and 19, Vue with and without
-  `isCustomElement` and Angular, with nested and named slots and hostile text at depth.
+  text in it stays on its line. A snippet pasted is meant to give the DOM the preview draws, and the
+  tests hold that with stand-ins for the frameworks, written for them: random slot content built
+  from the catalogue (texts that split a delimiter across two included) is written by each writer
+  and read back to the tree the frame draws, the HTML by happy-dom's parser, JSX by the TypeScript
+  compiler's transform run with a factory that builds elements, and the Vue and Angular templates
+  by a small reader that follows their interpolation, whitespace and binding rules (and fails on
+  an interpolation that is not a string, or on a block or brace Angular would read). These are not
+  the frameworks: the snippets were also run by hand, during review, in real React 18 and 19, Vue
+  with and without `isCustomElement` and Angular, with nested and named slots and hostile text at
+  depth, and that check is not part of the suite or of CI. Texts side by side are one text before a
+  writer sees them (a `{` ending one and `{ x }}` starting the next would be an expression in
+  Vue), and a text is written as it is only where every character is inert beside any neighbour: in
+  Vue and Angular no brace, and in Angular no `@`. The one-line HTML snippet of a tree is left as
+  it is: a line break between elements would add a text node to the DOM it gives.
   The panel is mounted by `site-sandbox-snippets-gate` when it comes within 1200px of the
   window (or at once without `IntersectionObserver`, or at the "Show snippets" button, which then
-  moves focus to the open tab); the heading and the note are always in the page. Until the panel
+  moves focus to the open tab; a visitor who reached the button or the stand-in's region while the
+  scripts were on their way is moved, as the stand-in goes, to the open tab or to the snippet's
+  region, and one who is elsewhere is left there); the heading and the note are always in the page. Until the panel
   is mounted the page draws four labels with the measures of the tab list (`.skeleton-*` in
   `sandbox.css`), a box and the Copy row (the real button, disabled). The box the snippet and its
   notes scroll in has one block size (`--sandbox-snippets-box`: 12rem at least, more as the text
@@ -620,12 +642,12 @@ events, which the log shows. Setting the control again (off, then on) draws the 
   status says to copy by hand. The tab is the visitor's own preference, kept in `localStorage` and
   not in the address (a link to a state does not choose a framework for whoever opens it); it is
   read after the first render, since tabs given another tab than the first as they are first drawn
-  keep the first tab's `aria-selected` (issue 103). Its limits: HTML cannot carry a NUL (a page
-  reads it as nothing or as U+FFFD), so the HTML snippet says so in a note under it where the
-  state holds one, while the other three write it as an escape; a lone surrogate is not among the
-  limits, since the sandbox refuses one in every text and property before a state is made. The
-  framework facts are those of the versions named in the notes, and the snippets are not compiled
-  by those frameworks here.
+  keep the first tab's `aria-selected` (issue 103). Its limits: the framework facts are those of the versions named
+  in the notes, and the snippets are not compiled by those frameworks here. A text with a character
+  that the writers still write as an escape (the line and paragraph separators, the C1 controls,
+  a space a template would condense) is kept, as the state holds it. An empty text of a named slot
+  is written as the hidden empty span the frame draws for it (`<span slot="header" hidden>`),
+  which a component counts as the slot's content as it does in the frame.
 - **Accessibility notes.** Each component's source says, in four tags of its doc comment, its role
   and semantics (`@a11yRole`), its keyboard use (`@a11yKeyboard`), how it is named (`@a11yName`) and
   what its author supplies (`@a11yAuthor`). Stencil carries a custom tag of a component's comment
