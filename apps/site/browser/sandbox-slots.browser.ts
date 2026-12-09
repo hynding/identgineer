@@ -949,6 +949,68 @@ test.describe("the sandbox's editor when an address of the same component opens"
   }
 
   test(
+    "drops a press of the Add button drawn before, and a key typed into an empty slot's field drawn before",
+    TAG,
+    async ({ page }) => {
+      const frame = await openSandbox(
+        page,
+        `/sandbox/#v=1&component=idg-card&content=${json(["a"])}`,
+      );
+      await page.evaluate(
+        (next) => {
+          const add = document.querySelector<HTMLElement>(
+            '.sandbox-slot[data-slot=""] .sandbox-add idg-button',
+          );
+          history.replaceState(null, "", `#${next}`);
+          window.dispatchEvent(new HashChangeEvent("hashchange"));
+          add?.click();
+        },
+        `v=1&component=idg-card&content=${json(["x", "y"])}`,
+      );
+      await expect.poll(() => addressContent(page)).toEqual({ content: '["x","y"]' });
+      await settledDrawing(frame);
+      expect(addressContent(page)).toEqual({ content: '["x","y"]' });
+      // The header slot is empty before and after: its field, drawn before, adds no block.
+      await openSandbox(page, "/sandbox/#v=1&component=idg-card&prop.heading=A");
+      await page.getByRole("textbox", { name: "Header slot", exact: true }).evaluate((input) => {
+        ((input.getRootNode() as ShadowRoot).host as HTMLElement).dataset.drawnBefore = "header";
+      });
+      await openThenType(
+        page,
+        "v=1&component=idg-card&prop.heading=B",
+        '[data-drawn-before="header"]',
+        "z",
+      );
+      await expect
+        .poll(() => new URL(page.url()).hash)
+        .toBe("#v=1&component=idg-card&prop.heading=B");
+      await settledDrawing(frame);
+      expect(new URL(page.url()).hash).toBe("#v=1&component=idg-card&prop.heading=B");
+      await expect(page.getByRole("textbox", { name: "Header slot", exact: true })).toHaveValue("");
+    },
+  );
+
+  test(
+    "keeps a block's properties open where the slot holds as many blocks as before",
+    TAG,
+    async ({ page }) => {
+      const footer = (label: string) => json([["idg-button", label]]);
+      await openSandbox(page, `/sandbox/#v=1&component=idg-card&content.footer=${footer("One")}`);
+      await blockControl(page, "footer", 1, "combobox", "variant");
+      await page.evaluate(
+        (next) => {
+          window.location.hash = next;
+        },
+        `v=1&component=idg-card&content.footer=${footer("Two")}`,
+      );
+      await expect(page.getByRole("textbox", { name: "Footer slot", exact: true })).toHaveValue(
+        "Two",
+      );
+      await expect(block(page, "footer", 1).locator("details")).toHaveAttribute("open", "");
+    },
+  );
+
+  test(
     "drops an edit from a text field drawn before whose block is now an element with text of its own",
     TAG,
     async ({ page }) => {

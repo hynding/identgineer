@@ -1216,7 +1216,9 @@ made in or to none, drops every edit and press from a control drawn before an ad
 component opened (a block's text field where the block in place is text again, an element with
 text, an element without or one holding more; a component's property field; a block's property
 field where the same element is in place, or another; a block's Remove, Move up and Move down
-where the blocks in place are of the same kinds) and makes one from a control drawn after,
+where the blocks in place are of the same kinds; Add; a key in an empty slot's field) and makes
+one from a control drawn after, keeps a block's properties open where the slot holds as many
+blocks as before,
 refuses a property's value, a saved block's
 text, a new block's text and a box past a bound whole with the reason beside the field or
 announced (the address's bound with Russian text, whose link opens the state it holds; a text of
