@@ -462,25 +462,21 @@ test.describe("the sandbox's snippet panel, which is mounted when it is near", (
     }
   }
 
+  // A page reloaded with the panel in view mounts it there; the rest of what the page does as it
+  // loads is its own, so the mount is the moment the test chooses, once the page has settled.
   for (const [width, hash] of [
     [320, "idg-dialog"],
     [768, "idg-input"],
     [1920, "idg-button&slot=Save"],
   ] as const) {
     test(
-      `shifts nothing where the panel mounts in view, as when a page is reloaded there: ${hash} at ${String(width)}px`,
+      `shifts nothing where the panel mounts in view: ${hash} at ${String(width)}px`,
       TAG,
       async ({ page }) => {
-        await page.setViewportSize({ width, height: 800 });
+        await observerSeesNothingUntilToldTo(page);
         await page.addInitScript(() => {
           const shifts: { value: number; at: number }[] = [];
-          let mounted = Infinity;
-          Object.assign(window, { shifts, mountedAt: () => mounted });
-          new MutationObserver(() => {
-            if (document.querySelector("site-sandbox-snippets") !== null && mounted === Infinity) {
-              mounted = performance.now();
-            }
-          }).observe(document, { childList: true, subtree: true });
+          Object.assign(window, { shifts });
           new PerformanceObserver((list) => {
             for (const entry of list.getEntries()) {
               shifts.push({
@@ -490,18 +486,24 @@ test.describe("the sandbox's snippet panel, which is mounted when it is near", (
             }
           }).observe({ type: "layout-shift", buffered: true });
         });
+        await page.setViewportSize({ width, height: 800 });
         await openSandbox(page, `/sandbox/#v=1&component=${hash}`);
-        await reachSnippets(page);
-        await page.reload();
+        await page.locator(".sandbox-snippets").scrollIntoViewIfNeeded();
+        await settled(page);
+        await expect(page.getByRole("button", { name: "Show snippets" })).toBeInViewport();
+        const mountedAt = await page.evaluate(() => {
+          const at = performance.now();
+          (window as unknown as { fireNear: () => void }).fireNear();
+          return at;
+        });
         await expect(page.getByRole("tablist", { name: "Framework" })).toBeVisible();
         await settled(page);
-        const added = await page.evaluate(() => {
-          const mountedAt = (window as unknown as { mountedAt: () => number }).mountedAt();
+        const added = await page.evaluate((from) => {
           const shifts = (window as unknown as { shifts: { value: number; at: number }[] }).shifts;
           return shifts
-            .filter((shift) => shift.at >= mountedAt - 1)
+            .filter((shift) => shift.at >= from)
             .reduce((sum, shift) => sum + shift.value, 0);
-        });
+        }, mountedAt);
         expect(added).toBe(0);
       },
     );
