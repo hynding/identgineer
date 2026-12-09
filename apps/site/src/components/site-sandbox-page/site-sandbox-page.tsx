@@ -687,7 +687,7 @@ export class SiteSandboxPage {
     return (
       <section class="sandbox-bar sandbox-panel" aria-labelledby="sandbox-bar-title">
         <h3 id="sandbox-bar-title">Preview</h3>
-        <div class="sandbox-controls">
+        <div class="sandbox-bar-controls">
           {BAR_CONTROLS.map((choice) => this.renderLookChoice(choice, state))}
           {this.renderWidth(state)}
         </div>

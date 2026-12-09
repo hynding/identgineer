@@ -128,23 +128,26 @@
 }
 
 .sandbox-panel > *,
-.sandbox-controls > * {
+.sandbox-controls > *,
+.sandbox-bar-controls > * {
   max-inline-size: 100%;
 }
 
 .sandbox-controls,
+.sandbox-bar-controls,
 .sandbox-control {
   justify-self: stretch;
 }
 
-.sandbox-controls {
+.sandbox-controls,
+.sandbox-bar-controls {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: calc(var(--idg-space-m) * var(--idg-density-gap-scale));
 }
 
 /* The bar's seven controls are columns where there is room, not a tall stack above the preview. */
-.sandbox-bar .sandbox-controls {
+.sandbox-bar-controls {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--idg-size-xs)), 1fr));
 }
 
