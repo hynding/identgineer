@@ -1,3 +1,4 @@
+import { createManualClock } from "@identgineer/identity/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createMockBackend, DEMO_ACCOUNT } from "../mock-backend/index.ts";
 import { DEMO_CHANNEL_PREFIX, createDemoClient } from "./demo-client.ts";
@@ -10,6 +11,7 @@ import { DEMO_CHANNEL_PREFIX, createDemoClient } from "./demo-client.ts";
  */
 const channels: string[] = [];
 const lockRequests: string[] = [];
+const windowListeners: string[] = [];
 const globalFetch = vi.fn(() => Promise.reject(new TypeError("the page's own fetch was used")));
 const storage = { getItem: vi.fn(), setItem: vi.fn(), removeItem: vi.fn(), clear: vi.fn() };
 
@@ -25,6 +27,7 @@ class RecordingChannel {
 const watchTheGlobals = () => {
   channels.length = 0;
   lockRequests.length = 0;
+  windowListeners.length = 0;
   vi.stubGlobal("fetch", globalFetch);
   vi.stubGlobal("BroadcastChannel", RecordingChannel);
   vi.stubGlobal("navigator", {
@@ -46,9 +49,10 @@ const watchTheGlobals = () => {
       throw new Error("a cookie was written");
     },
   });
-  vi.stubGlobal("addEventListener", () => {
-    throw new Error("a listener was put on the window");
+  vi.stubGlobal("addEventListener", (type: string) => {
+    windowListeners.push(type);
   });
+  vi.stubGlobal("removeEventListener", () => undefined);
 };
 
 afterEach(() => {
@@ -84,6 +88,32 @@ describe("the demo's identity client", () => {
       expect(method, name).not.toHaveBeenCalled();
     }
     expect(backend.requests().length).toBeGreaterThan(5);
+  });
+
+  it("does not listen for the window's online event, even when a refresh cannot reach the server", async () => {
+    watchTheGlobals();
+    const clock = createManualClock(Date.UTC(2026, 0, 1));
+    const real = createMockBackend({ clock });
+    let reachable = true;
+    let unreachableAttempts = 0;
+    const backend = {
+      baseUrl: real.baseUrl,
+      fetch: ((input, init) => {
+        if (reachable) return real.fetch(input, init);
+        unreachableAttempts += 1;
+        return Promise.reject(new TypeError("offline"));
+      }) as typeof fetch,
+    };
+    const client = createDemoClient(backend, clock);
+    await client.signIn({ identifier: DEMO_ACCOUNT.email, password: DEMO_ACCOUNT.password });
+    reachable = false;
+    for (let step = 0; step < 24; step += 1) {
+      clock.advance(30_000);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    client.dispose();
+    expect(unreachableAttempts, "a refresh was tried and failed").toBeGreaterThan(0);
+    expect(windowListeners).toEqual([]);
   });
 
   it("sends its sign-in and sign-out notices on a channel of its own, never the account pages' name", async () => {

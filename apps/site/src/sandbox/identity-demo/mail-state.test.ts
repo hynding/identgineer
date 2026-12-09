@@ -25,9 +25,9 @@ describe("the state of each mailed code", () => {
       mail(3, "c@d.test", 20, 1_020),
     ];
     expect(mailStates(mails, 50).map((entry) => entry.state)).toEqual([
+      "usable",
+      "usable",
       "replaced",
-      "usable",
-      "usable",
     ]);
   });
 
