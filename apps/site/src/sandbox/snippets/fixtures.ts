@@ -1,4 +1,5 @@
-import type { CatalogueEntry, ControlledProp } from "../catalogue.ts";
+import type { Catalogue, CatalogueEntry, ControlledProp } from "../catalogue.ts";
+import { ACCORDION, ACCORDION_ITEM, AVATAR, BADGE, ICON, LINK } from "../test-catalogue.ts";
 import type { SandboxState } from "../state.ts";
 
 // Entries as the catalogue builds them for three components of the library, cut to the properties
@@ -32,6 +33,9 @@ function entry(
   props: readonly ControlledProp[],
   events: CatalogueEntry["events"],
   defaultSlot: boolean,
+  slots: CatalogueEntry["slots"] = defaultSlot
+    ? [{ name: "", description: "", content: "flow" }]
+    : [],
 ): CatalogueEntry {
   return {
     tag,
@@ -41,8 +45,8 @@ function entry(
     uncontrolled: [],
     events,
     defaultSlot,
-    namedSlots: [],
-    start: { props: {}, slot: "" },
+    slots,
+    start: { props: {}, slots: {} },
   };
 }
 
@@ -92,8 +96,18 @@ export const DIALOG = entry(
   true,
 );
 
-export const CARD = entry("idg-card", [text("heading"), text("label")], [], true);
+export const CARD = entry("idg-card", [text("heading"), text("label")], [], true, [
+  { name: "", description: "", content: "flow" },
+  { name: "footer", description: "", content: "actions" },
+  { name: "header", description: "", content: "flow" },
+]);
 
+/** The entries above and the small elements that go in their slots, as one catalogue. */
+export const CATALOGUE: Catalogue = {
+  components: [BUTTON, INPUT, DIALOG, CARD, ICON, BADGE, LINK, AVATAR, ACCORDION, ACCORDION_ITEM],
+};
+
+/** A state with text in the default slot, which is how most of the snippet tests set one. */
 export function stateOf(tag: string, props: SandboxState["props"] = {}, slot = ""): SandboxState {
-  return { tag, props, slot };
+  return { tag, props, slots: slot === "" ? {} : { "": [slot] } };
 }

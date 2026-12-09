@@ -4,12 +4,12 @@ import { readDocsFile } from "../../reference/docs-file.ts";
 import { sandboxCatalogue } from "../catalogue-build.ts";
 import { startState } from "../state.ts";
 import { ANGULAR_REMAPPED_PROPERTIES, angularSnippet } from "./angular.ts";
-import { INPUT, stateOf } from "./fixtures.ts";
+import { INPUT, stateOf, CATALOGUE } from "./fixtures.ts";
 
 describe("a property Angular maps to another one when it is bound", () => {
   it("is written as an attribute for a flag, as [readonly] would set readOnly, which the element lacks", () => {
     const state = stateOf("idg-input", { readonly: true, required: true, label: "Email" });
-    expect(angularSnippet(state, INPUT).code.split("\n\n")[0]).toBe(
+    expect(angularSnippet(state, INPUT, CATALOGUE).code.split("\n\n")[0]).toBe(
       '<!-- example.component.html -->\n<idg-input\n  label="Email"\n  [required]="true"\n  readonly\n  (idgInput)="onIdgInput($event)"\n  (idgChange)="onIdgChange($event)"\n></idg-input>',
     );
   });
@@ -26,7 +26,9 @@ describe("a property Angular maps to another one when it is bound", () => {
         },
       ],
     };
-    expect(angularSnippet(stateOf("idg-input", { tabindex: 3 }), entry).code.split("\n\n")[0]).toBe(
+    expect(
+      angularSnippet(stateOf("idg-input", { tabindex: 3 }), entry, CATALOGUE).code.split("\n\n")[0],
+    ).toBe(
       '<!-- example.component.html -->\n<idg-input\n  tabindex="3"\n  (idgInput)="onIdgInput($event)"\n  (idgChange)="onIdgChange($event)"\n></idg-input>',
     );
   });
@@ -42,6 +44,7 @@ describe("a property Angular maps to another one when it is bound", () => {
         const code = angularSnippet(
           { ...startState(entry), props: { [prop.name]: value } },
           entry,
+          catalogue,
         ).code;
         const bound = code.includes(`[${prop.name}]=`);
         if (bound && ANGULAR_REMAPPED_PROPERTIES.has(prop.name)) {

@@ -44,7 +44,8 @@ async function shown(page: Page): Promise<string> {
 /** What the snippet writer of a framework writes for the state a page's address names. */
 function written(framework: Framework, tag: string, props: SandboxState["props"], slot: string) {
   const entry = entryOf(tag);
-  return SNIPPET_WRITERS[framework]({ ...startState(entry), props, slot }, entry).code;
+  const slots: SandboxState["slots"] = slot === "" ? {} : { "": [slot] };
+  return SNIPPET_WRITERS[framework]({ ...startState(entry), props, slots }, entry, CATALOGUE).code;
 }
 
 /** Opens a component in the sandbox, with the settings of an address, and waits for its snippet. */
