@@ -477,6 +477,69 @@ test.describe("the sandbox's snippet panel, whose writers are fetched when it is
     },
   );
 
+  // The visitor may be in the stand-in when the panel takes its place: the scripts are slow, and
+  // they tab to the button or the region. The page must not drop them on the body.
+  async function mountWhileHeld(page: Page, focus: () => Promise<void>): Promise<() => void> {
+    await openFar(page);
+    await settled(page);
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/build/*.entry.js", async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.getByRole("heading", { name: "Snippets", exact: true }).scrollIntoViewIfNeeded();
+    await expect(page.locator("site-sandbox-snippets")).toBeAttached();
+    await focus();
+    return release;
+  }
+
+  test(
+    "moves the focus of a visitor on the Show snippets button to the open tab when the panel takes its place",
+    TAG,
+    async ({ page }) => {
+      const release = await mountWhileHeld(page, () =>
+        page.getByRole("button", { name: "Show snippets" }).focus(),
+      );
+      release();
+      await expect(page.getByRole("tabpanel").locator("code")).toBeAttached();
+      await expect(page.locator(".sandbox-snippets-standin")).toHaveCount(0);
+      await expect(page.getByRole("tab", { selected: true })).toBeFocused();
+    },
+  );
+
+  test(
+    "moves the focus of a visitor on the stand-in's region to the snippet's region when the panel takes its place",
+    TAG,
+    async ({ page }) => {
+      const release = await mountWhileHeld(page, () =>
+        page.locator(".sandbox-snippets-standin .sandbox-snippet-scroll").focus(),
+      );
+      release();
+      await expect(page.getByRole("tabpanel").locator("code")).toBeAttached();
+      await expect(page.locator(".sandbox-snippets-standin")).toHaveCount(0);
+      await expect(
+        page.locator("idg-tab-panel:not([hidden]) .sandbox-snippet-scroll"),
+      ).toBeFocused();
+    },
+  );
+
+  test(
+    "leaves the focus where it is when the visitor is elsewhere as the panel takes its place",
+    TAG,
+    async ({ page }) => {
+      const link = page.getByRole("link", { name: /skip/i }).first();
+      const release = await mountWhileHeld(page, () => link.focus());
+      await expect(link).toBeFocused();
+      release();
+      await expect(page.getByRole("tabpanel").locator("code")).toBeAttached();
+      await expect(page.locator(".sandbox-snippets-standin")).toHaveCount(0);
+      await expect(link).toBeFocused();
+    },
+  );
+
   // Mounting the panel moves nothing outside it, at every width, component, tab and text size: the
   // panel's block size does not depend on what it holds, and is the placeholder's.
   for (const width of [320, 768, 1920]) {
