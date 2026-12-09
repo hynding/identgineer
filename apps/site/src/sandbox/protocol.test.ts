@@ -325,9 +325,9 @@ describe("the page's render message, with a preview seen differently from the pa
     scheme: "light",
   } as const;
   const OPEN = startState(BUTTON);
-  const seen = (look: object) => ({ ...OPEN, ...look }) as SandboxState;
+  const seen = (look: object) => ({ ...OPEN, ...look });
 
-  it("keeps the first protocol version: no message changes its shape", () => {
+  it("keeps version 2 of the protocol: no message changes its shape", () => {
     expect(SANDBOX_PROTOCOL_VERSION).toBe(2);
     expect(renderMessage(PAGE, OPEN, 4, true)).toEqual({
       protocol: SANDBOX_PROTOCOL,
