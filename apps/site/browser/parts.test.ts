@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ENGINE_KEYS, PARTS, accountFitTag, fitTag, partProblems } from "./parts";
 
 describe("the browser suite's parts", () => {
-  it("are each engine's fit sweep in eight, by page, the narrow-window sweep of the examples in each engine, the axe sweep of the looks, the account's suites, the sandbox's sweep and its frame with scrollbars shown, the navigation's rows at every width, the layouts and the rest", () => {
+  it("are each engine's fit sweep in eight, by page, the narrow-window sweep of the examples in each engine, the axe sweep of the looks, the account's suites, the sandbox's sweep, its frame with scrollbars shown and its slot editor, the navigation's rows at every width, the layouts and the rest", () => {
     expect(Object.keys(PARTS)).toEqual([
       "chromium-home",
       "chromium-identity",
@@ -51,7 +51,10 @@ describe("the browser suite's parts", () => {
     expect(PARTS["no-calc-size-2"]).toEqual(["--grep", "@fit-no-calc-size-2"]);
     expect(PARTS["axe-b"]).toEqual(["--grep", "@axe-b"]);
     expect(PARTS.account).toEqual(["--grep", "@account-"]);
-    expect(PARTS.sandbox).toEqual(["--grep", "@sandbox-fit|@sandbox-height|@sandbox-snippets"]);
+    expect(PARTS.sandbox).toEqual([
+      "--grep",
+      "@sandbox-fit|@sandbox-height|@sandbox-snippets|@sandbox-slots",
+    ]);
     expect(PARTS.rows).toEqual(["--grep", "@rows-sweep"]);
     expect(PARTS["no-style-queries-signed-in"]).toEqual([
       "--grep",
@@ -60,12 +63,12 @@ describe("the browser suite's parts", () => {
     expect(PARTS["examples-no-calc-size-b"]).toEqual(["--grep", "@examples-no-calc-size-b"]);
     expect(PARTS.layouts).toEqual([
       "--grep-invert",
-      "@fit-|@examples-|@tables-|@axe-|@account-|@sandbox-fit|@sandbox-height|@sandbox-snippets|@rows-sweep",
+      "@fit-|@examples-|@tables-|@axe-|@account-|@sandbox-fit|@sandbox-height|@sandbox-snippets|@sandbox-slots|@rows-sweep",
       "layouts.browser",
     ]);
     expect(PARTS["rest-1"]).toEqual([
       "--grep-invert",
-      "@fit-|@examples-|@tables-|@axe-|@account-|@sandbox-fit|@sandbox-height|@sandbox-snippets|@rows-sweep",
+      "@fit-|@examples-|@tables-|@axe-|@account-|@sandbox-fit|@sandbox-height|@sandbox-snippets|@sandbox-slots|@rows-sweep",
       "/browser/(navigation|gallery|tables|rules|balance)",
     ]);
   });

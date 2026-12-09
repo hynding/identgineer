@@ -1,25 +1,43 @@
 import { wrapParts } from "../content/long-names.ts";
-import type { ComponentExample, ExampleElement } from "../examples/component-example.ts";
+import type {
+  ComponentExample,
+  ExampleElement,
+  ExampleNode,
+} from "../examples/component-example.ts";
 import { COMPONENT_EXAMPLES } from "../examples/component-examples.ts";
 import { clipAtWord } from "../reference/clip.ts";
-import type { ComponentDoc, PropertyDoc, TypeMemberDoc } from "../reference/component-docs.ts";
+import type {
+  ComponentDoc,
+  PropertyDoc,
+  SlotDoc,
+  TypeMemberDoc,
+} from "../reference/component-docs.ts";
 import { groupComponents, type Bundle } from "../reference/component-groups.ts";
 import { firstSentence } from "../reference/component-pages.ts";
 import {
   SAMPLE_PICTURES,
-  SANDBOX_LIMITS,
   fitsControl,
   isPropName,
   isSettableAttribute,
   type Catalogue,
   type CatalogueEntry,
+  type CatalogueSlot,
   type Control,
   type ControlledProp,
   type PropValue,
-  type StartState,
   type UncontrolledProp,
   type UrlKind,
 } from "./catalogue.ts";
+import { SLOT_EDITORS, type SlotEditors } from "./slot-editors.ts";
+import {
+  ELEMENTS,
+  SLOT_CONTENT,
+  TEXT,
+  checkSlots,
+  propsOfElement,
+  type SlotContent,
+  type SlotNode,
+} from "./slot-content.ts";
 
 type Examples = Readonly<Record<string, ComponentExample>>;
 
@@ -119,9 +137,9 @@ function controlOf(prop: PropertyDoc): Control | string {
     : control;
 }
 
-function descriptionOf(prop: PropertyDoc): string {
-  const end = prop.description.search(/[.!?](?:\s|$)/);
-  const sentence = end < 0 ? prop.description : prop.description.slice(0, end + 1);
+function descriptionOf({ description }: PropertyDoc | SlotDoc): string {
+  const end = description.search(/[.!?](?:\s|$)/);
+  const sentence = end < 0 ? description : description.slice(0, end + 1);
   return clipAtWord(sentence.replaceAll("`", ""), DESCRIPTION_LIMIT).head;
 }
 
@@ -180,35 +198,94 @@ function startValue(control: Control, value: string | true): PropValue | undefin
   return fitsControl(control, read) ? read : undefined;
 }
 
+/** The example's first element, when it is the component itself. */
+function exampleElement(tag: string, examples: Examples): ExampleElement | undefined {
+  const [first] = examples[tag]?.nodes ?? [];
+  return typeof first === "object" && first.tag === tag ? first : undefined;
+}
+
 /**
- * What the sandbox starts a component with: the settings of its example on the component's page,
- * when the example's first element is the component itself, so the preview first shows what the
- * reference does. Attributes that are not a property with a control, and text inside other
- * elements, are left out.
+ * What the sandbox starts a component's properties with: the settings of its example on the
+ * component's page, when the example's first element is the component itself, so the preview
+ * first shows what the reference does. Attributes that are not a property with a control are left
+ * out.
  */
-function startOf(
-  doc: ComponentDoc,
+function startProps(
+  element: ExampleElement | undefined,
   props: readonly ControlledProp[],
-  examples: Examples,
-): StartState {
-  const [first] = examples[doc.tag]?.nodes ?? [];
-  const element: ExampleElement | undefined =
-    typeof first === "object" && first.tag === doc.tag ? first : undefined;
+): Record<string, PropValue> {
   const values: Record<string, PropValue> = {};
   for (const [attribute, value] of Object.entries(element?.attributes ?? {})) {
     const prop = props.find((candidate) => candidate.attribute === attribute);
     const read = prop === undefined ? undefined : startValue(prop.control, value);
     if (prop !== undefined && read !== undefined) values[prop.name] = read;
   }
-  const hasDefaultSlot = doc.slots.some((slot) => slot.name === "");
-  const text = (element?.children ?? [])
-    .filter((child): child is string => typeof child === "string")
-    .join(" ")
-    .trim();
-  return { props: values, slot: hasDefaultSlot ? text.slice(0, SANDBOX_LIMITS.slot) : "" };
+  return values;
 }
 
-function entryOf(doc: ComponentDoc, group: string, examples: Examples): CatalogueEntry {
+/**
+ * An example's nodes as slot content: text where the place takes text, and each element the place
+ * takes with its children read the same way and the attributes its component has a control for.
+ * Anything else is left out, with what is inside it.
+ */
+function exampleContent(
+  nodes: readonly ExampleNode[],
+  takes: readonly string[],
+  catalogue: Catalogue,
+): SlotNode[] {
+  return nodes.flatMap((node): SlotNode[] => {
+    if (typeof node === "string") return takes.includes(TEXT) ? [node] : [];
+    const children = ELEMENTS[node.tag];
+    if (!takes.includes(node.tag) || children === undefined) return [];
+    const props = startProps(node, propsOfElement(node.tag, catalogue));
+    return [
+      { tag: node.tag, props, children: exampleContent(node.children ?? [], children, catalogue) },
+    ];
+  });
+}
+
+/**
+ * What the sandbox starts a component's slots with: its example's content, each node in the slot
+ * its `slot` attribute names (the default slot without one), where that slot has an editor that
+ * takes it. Content the editors do not take is left out, and content past the bounds leaves the
+ * slots empty.
+ */
+function startSlots(
+  entry: CatalogueEntry,
+  element: ExampleElement | undefined,
+  catalogue: Catalogue,
+): SlotContent {
+  const slots: Record<string, SlotNode[]> = {};
+  for (const slot of entry.slots) {
+    if (slot.content === undefined) continue;
+    const nodes = (element?.children ?? []).filter((child) => {
+      const name = typeof child === "string" ? undefined : child.attributes?.slot;
+      return (typeof name === "string" ? name : "") === slot.name;
+    });
+    const content = exampleContent(nodes, SLOT_CONTENT[slot.content], catalogue);
+    if (content.length > 0) slots[slot.name] = content;
+  }
+  return checkSlots(slots, entry, catalogue) ?? {};
+}
+
+/** Each slot with the kind of content its editor takes, or the reason it has none. */
+function slotsOf(doc: ComponentDoc, editors: SlotEditors): CatalogueSlot[] {
+  return doc.slots.map((slot) => {
+    const editor = editors[doc.tag]?.[slot.name];
+    const description = descriptionOf(slot);
+    if (editor === undefined) return { name: slot.name, description };
+    return typeof editor === "string"
+      ? { name: slot.name, description, content: editor }
+      : { name: slot.name, description, reason: editor.reason };
+  });
+}
+
+function entryOf(
+  doc: ComponentDoc,
+  group: string,
+  examples: Examples,
+  editors: SlotEditors,
+): CatalogueEntry {
   const { props, uncontrolled } = propsOf(doc);
   return {
     tag: doc.tag,
@@ -218,8 +295,8 @@ function entryOf(doc: ComponentDoc, group: string, examples: Examples): Catalogu
     uncontrolled,
     events: doc.events.map((event) => ({ name: event.name, detail: event.detail })),
     defaultSlot: doc.slots.some((slot) => slot.name === ""),
-    namedSlots: doc.slots.flatMap((slot) => (slot.name === "" ? [] : [slot.name])),
-    start: startOf(doc, props, examples),
+    slots: slotsOf(doc, editors),
+    start: { props: startProps(exampleElement(doc.tag, examples), props), slots: {} },
     ...(doc.accessibility === undefined ? {} : { accessibility: doc.accessibility }),
   };
 }
@@ -227,18 +304,30 @@ function entryOf(doc: ComponentDoc, group: string, examples: Examples): Catalogu
 /**
  * The catalogue of every documented component, in the groups and order of the components' index:
  * a control for each property whose type is text, a number, on or off, or a choice of literals,
- * with its default from the documentation, and a reason for each other property; its events, its
- * slots, and the settings it starts with.
+ * with its default from the documentation, and a reason for each other property; its events, an
+ * editor or the reason for none for each of its slots (`slot-editors.ts`), and the settings and
+ * slot content it starts with. A slot the editors do not name has neither, which the catalogue's
+ * test refuses and a page reading the catalogue refuses whole.
  */
 export function sandboxCatalogue(
   docs: readonly ComponentDoc[],
   bundles: readonly Bundle[],
   examples: Examples = COMPONENT_EXAMPLES,
+  editors: SlotEditors = SLOT_EDITORS,
 ): Catalogue {
+  const entries = groupComponents(docs, bundles).flatMap((group) =>
+    group.components.map((doc) => entryOf(doc, group.title, examples, editors)),
+  );
+  // A slot's start may hold other components, checked by their own entries.
+  const catalogue = { components: entries };
   return {
-    components: groupComponents(docs, bundles).flatMap((group) =>
-      group.components.map((doc) => entryOf(doc, group.title, examples)),
-    ),
+    components: entries.map((entry) => ({
+      ...entry,
+      start: {
+        props: entry.start.props,
+        slots: startSlots(entry, exampleElement(entry.tag, examples), catalogue),
+      },
+    })),
   };
 }
 
@@ -251,14 +340,18 @@ export function frameCatalogue(catalogue: Catalogue): Catalogue {
   return {
     components: catalogue.components.map((entry) => ({
       tag: entry.tag,
+      events: entry.events,
+      defaultSlot: entry.defaultSlot,
       summary: "",
       group: "",
       props: entry.props.map((prop) => ({ ...prop, description: "" })),
       uncontrolled: [],
-      events: entry.events,
-      defaultSlot: entry.defaultSlot,
-      namedSlots: [],
-      start: { props: {}, slot: "" },
+      slots: entry.slots.map((slot) =>
+        slot.content === undefined
+          ? { name: slot.name, description: "", reason: "" }
+          : { name: slot.name, description: "", content: slot.content },
+      ),
+      start: { props: {}, slots: {} },
     })),
   };
 }

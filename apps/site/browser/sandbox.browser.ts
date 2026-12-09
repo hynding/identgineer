@@ -291,7 +291,7 @@ test.describe("the sandbox", () => {
     await expect(slot).toHaveValue("<b>Delete</b> & more");
   });
 
-  test("keeps every edit made before the page has drawn the one before it, an address opened between them included", async ({
+  test("keeps every edit made before the page has drawn the one before it, and drops an edit from a control drawn before an address opened between them", async ({
     page,
   }) => {
     const frame = await openSandbox(page);
@@ -316,7 +316,8 @@ test.describe("the sandbox", () => {
     await expect(href).toHaveValue("/identity/");
     await expect(slot).toHaveValue("First");
     // An address opened, and an edit in the same task as its opening, before the page renders it:
-    // the edit is made to the state opened.
+    // the edit comes from a control drawn for the state before, so it is dropped whole, and the
+    // state opened is kept as the address gives it.
     await page.evaluate((slotInput) => {
       window.addEventListener(
         "hashchange",
@@ -329,13 +330,13 @@ test.describe("the sandbox", () => {
       );
       window.location.hash = "v=1&component=idg-button&prop.variant=danger&slot=Other";
     }, inputs[1]);
-    const last = '<idg-button variant="danger" size="md">Last</idg-button>';
-    await expect.poll(() => drawn(frame)).toBe(last);
+    const opened = '<idg-button variant="danger" size="md">Other</idg-button>';
+    await expect.poll(() => drawn(frame)).toBe(opened);
     expect(new URL(page.url()).hash).toBe(
-      "#v=1&component=idg-button&prop.variant=danger&slot=Last",
+      "#v=1&component=idg-button&prop.variant=danger&slot=Other",
     );
     await expect(href).toHaveValue("");
-    await expect(slot).toHaveValue("Last");
+    await expect(slot).toHaveValue("Other");
     // Another component chosen, and the last one's controls edited in the same task: the edits are
     // to a component no longer open, and are dropped, whether or not the one opened has a property
     // of that name or a default slot.
@@ -469,7 +470,7 @@ test.describe("the sandbox", () => {
       for (const prop of entry.props) props[prop.name] = acceptedValue(prop.control);
       const frame = await openSandbox(
         page,
-        `/sandbox/#${encodeState({ tag: entry.tag, props, slot: entry.defaultSlot ? "Text" : "" })}`,
+        `/sandbox/#${encodeState({ tag: entry.tag, props, slots: entry.start.slots })}`,
       );
       await expect(page.locator(".sandbox-address-note")).toBeHidden();
       // Every property is drawn as its attribute, and the element has rendered.
@@ -507,7 +508,7 @@ test.describe("the sandbox", () => {
       for (const picture of SAMPLE_PICTURES) {
         const frame = await openSandbox(
           page,
-          `/sandbox/#${encodeState({ tag, props: { ...start, [prop]: picture }, slot: "" })}`,
+          `/sandbox/#${encodeState({ tag, props: { ...start, [prop]: picture }, slots: {} })}`,
         );
         await page.locator(".sandbox-frame").scrollIntoViewIfNeeded();
         await expect
@@ -517,7 +518,7 @@ test.describe("the sandbox", () => {
     }
     const frame = await openSandbox(
       page,
-      `/sandbox/#${encodeState({ tag: "idg-brand-logo", props: { name: "Acme", logo: SAMPLE_LOGO }, slot: "" })}`,
+      `/sandbox/#${encodeState({ tag: "idg-brand-logo", props: { name: "Acme", logo: SAMPLE_LOGO }, slots: {} })}`,
     );
     await page.locator(".sandbox-frame").scrollIntoViewIfNeeded();
     await expect.poll(() => paintedImages(frame)).toEqual(["data:image/svg+xml"]);
@@ -800,28 +801,37 @@ test.describe("the sandbox's isolation", () => {
       "<img src=x onerror=alert(1)>",
       null,
       [envelope],
-      { ...envelope, version: 2, variation, preview: { tag: "idg-badge", props: {}, slot: "" } },
-      { ...envelope, variation, preview: { tag: "script", props: {}, slot: "alert(1)" } },
-      { ...envelope, variation, preview: { tag: "img", props: { onerror: "alert(1)" }, slot: "" } },
+      // The first version, refused whole even with a state this version takes.
+      { ...envelope, version: 1, variation, preview: { tag: "idg-badge", props: {}, slots: {} } },
       {
         ...envelope,
         variation,
-        preview: { tag: "idg-button", props: { onclick: "alert(1)" }, slot: "" },
+        preview: { tag: "script", props: {}, slots: { "": ["alert(1)"] } },
       },
       {
         ...envelope,
         variation,
-        preview: { tag: "idg-button", props: { href: "javascript:alert(1)" }, slot: "" },
+        preview: { tag: "img", props: { onerror: "alert(1)" }, slots: {} },
       },
       {
         ...envelope,
         variation,
-        preview: { tag: "idg-button", props: { variant: { toString: 1 } }, slot: "" },
+        preview: { tag: "idg-button", props: { onclick: "alert(1)" }, slots: {} },
       },
       {
         ...envelope,
         variation,
-        preview: { tag: "idg-button", props: {}, slot: "x".repeat(2_000_000) },
+        preview: { tag: "idg-button", props: { href: "javascript:alert(1)" }, slots: {} },
+      },
+      {
+        ...envelope,
+        variation,
+        preview: { tag: "idg-button", props: { variant: { toString: 1 } }, slots: {} },
+      },
+      {
+        ...envelope,
+        variation,
+        preview: { tag: "idg-button", props: {}, slots: { "": ["x".repeat(2_000_000)] } },
       },
     ];
     await page.evaluate(
@@ -830,7 +840,7 @@ test.describe("the sandbox's isolation", () => {
         for (const message of messages) target?.postMessage(message, "*");
         // Made here, so the property named __proto__ is the message's own and is posted as such.
         const polluting = JSON.parse(
-          '{"tag":"idg-button","props":{"__proto__":{"polluted":1}},"slot":""}',
+          '{"tag":"idg-button","props":{"__proto__":{"polluted":1}},"slots":{}}',
         ) as unknown;
         target?.postMessage({ ...base, preview: polluting }, "*");
       },
@@ -841,7 +851,13 @@ test.describe("the sandbox's isolation", () => {
       ([message]) => {
         window.postMessage(message, "*");
       },
-      [{ ...envelope, variation, preview: { tag: "idg-badge", props: {}, slot: "from myself" } }],
+      [
+        {
+          ...envelope,
+          variation,
+          preview: { tag: "idg-badge", props: {}, slots: { "": ["from myself"] } },
+        },
+      ],
     );
     await page.waitForTimeout(300);
     await expect.poll(() => drawn(frame)).toBe(before);
@@ -858,7 +874,7 @@ test.describe("the sandbox's isolation", () => {
         {
           ...envelope,
           variation,
-          preview: { tag: "idg-badge", props: {}, slot: "<img src=x onerror=alert(1)>" },
+          preview: { tag: "idg-badge", props: {}, slots: { "": ["<img src=x onerror=alert(1)>"] } },
         },
       ],
     );
