@@ -523,12 +523,20 @@ control again (off, then on) draws the dialog open again.
   tabs says that React, Vue and Angular use the custom element directly until the wrapper packages
   exist. The panel is mounted by `site-sandbox-snippets-gate` when it comes within 1200px of the
   window (or at once without `IntersectionObserver`, or at the "Show snippets" button, which then
-  moves focus to the open tab); the heading and the note are always in the page. The placeholder and
-  the mounted panel have one block size (`--sandbox-snippets-height`, from the `idg-size-m` token and
-  so the text size), whatever the panel holds: the snippet and its notes scroll inside it, in a region
-  the keyboard reaches, and a line of the snippet scrolls sideways in its own region inside that.
-  Mounting therefore changes the height of nothing outside the panel, which a test holds at 320, 768
-  and 1920px and at 200% text, and by reloading with the panel in view. A find in the page does not
+  moves focus to the open tab); the heading and the note are always in the page. Until the panel is mounted
+  the page draws four labels with the measures of the tab list (`.skeleton-*` in `sandbox.css`), a
+  box and the Copy row (the real button, disabled). The box the snippet and its notes scroll in has
+  one block size (`--sandbox-snippets-box`: 12rem at least, more as the text size grows), whatever
+  the panel holds, and the tab list and the Copy row take whatever height the design, layout, UX mode
+  and text size give them outside it, so no design can squeeze the snippet away; it is a region the
+  keyboard reaches, and a line of the snippet scrolls sideways in its own region inside it. Mounting
+  therefore changes nothing outside the panel: the mounted panel is drawn out of the flow, unseen,
+  until it and its tabs are drawn, and only then does the stand-in go. Tests hold the box at 12rem or more, clear of the tab
+  list and the Copy row and scrollable to its last line, in every design and UX mode (and the layouts in
+  turn) at 320, 390, 768 and 1920px and at 100% and 200% text; hold the skeleton's list, box and Copy
+  row where the mounted ones are in every design, layout and UX mode; hold the page's height through
+  mounting and every tab at three widths and two text sizes; and count no layout shift where a stand-in
+  observer reports the panel near while it is in view. A find in the page does not
   find a snippet before the panel is mounted. Every value is written by one of the functions of `escape.ts` for the syntax it lands in
   (an HTML attribute, HTML text, a script's string literal, JSX, a Vue or Angular template, where
   `{{ }}`, `{` and `@` are read before the text is), and a value the syntax takes as it is stays as
@@ -827,9 +835,12 @@ measured with Lighthouse over five runs. The panel is now mounted only when it n
 for a visitor who asks), or at once where the browser has no `IntersectionObserver`, so a visit that
 does not scroll down to it does not fetch its scripts. Measured with
 `node lighthouse/run.ts --only /sandbox/` on the head of the change (bytes as gzip transfers them,
-the same in every run), the sandbox's JavaScript is 283,904 bytes (10,802 fewer) and its CSS 61,167
-(640 more, for the placeholder and the panel's fixed size), within the default 295,000 and its own
-62,000, so no budget was changed. The notes
+the same in every run), the sandbox's JavaScript is 288,477 bytes (6,229 fewer) and its CSS 61,790
+(1,263 more, for the stand-in's list, which has the tabs' own measures, and the panel's fixed box),
+within the default 295,000 and its own 62,000, so no budget was changed. A panel built whole into
+the page, with the real `idg-tabs` and the Copy row there from the first paint, was measured first,
+and cost 296,845 and then 296,739 bytes of JavaScript, over the budget, so the tabs are drawn as
+labels until the panel mounts instead, and a test holds them to the real list's measures. The notes
 stay in the catalogue the page carries, since a page of this site may fetch nothing but its own
 scripts (the policy has `default-src 'none'` and no `connect-src`), and a find in the page does not
 find a snippet before the panel is mounted. A page with more code of its own on the sandbox's page
