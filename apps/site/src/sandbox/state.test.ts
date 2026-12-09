@@ -730,9 +730,6 @@ describe("a state the editor makes, at its bounds, through the address", () => {
         CATALOGUE.components.filter((candidate) => candidate.slots.some((slot) => slot.content)),
       );
       let current = startState(entry);
-      // Every state of the walk so far: a control drawn for one of them may fire on a later one, as
-      // one drawn before an address of the same component opened does.
-      const seen: SandboxState[] = [current];
       for (let step = 0; step < 40; step += 1) {
         const slot = pick(entry.slots);
         if (slot.content === undefined) continue;
@@ -741,13 +738,17 @@ describe("a state the editor makes, at its bounds, through the address", () => {
         const takes = SLOT_CONTENT[slot.content];
         const tag = pick(takes);
         const node = nodes[index];
-        // What the control was drawn for: mostly the block there now, else the block at that place
-        // in an earlier state, whatever it was.
-        const drawnFor = random() < 0.7 ? node : pick(seen).slots[slot.name]?.[index];
-        const drawn = drawnFor === undefined ? "text" : blockShape(drawnFor);
+        const view = node === undefined ? undefined : blockOf(node);
+        // A text edit only of a block that shows its text, as the editor makes them.
+        const shows =
+          view?.kind === "text" ||
+          view?.kind === "list" ||
+          (view?.kind === "element" && view.text !== undefined);
+        // Each control drawn for the block there now.
+        const drawn = node === undefined ? "text" : blockShape(node);
         const edits: BlockEdit[] = [
           { op: "add", node: tag === TEXT ? write() : newBlock(tag) },
-          { op: "text", index, text: write(), drawn },
+          ...(shows ? [{ op: "text", index, text: write(), drawn } as const] : []),
           { op: "remove", index, drawn },
           { op: "move", index, by: 1, drawn },
         ];
@@ -770,19 +771,8 @@ describe("a state the editor makes, at its bounds, through the address", () => {
           reasons.add(outcome.refused);
           continue;
         }
-        // An edit reaches only a block of the kind and tag it was drawn for, and text only one
-        // that shows its text.
-        if (edit.kind === "content" && edit.edit.op !== "add") {
-          const before = current.slots[edit.slot]?.[edit.edit.index];
-          expect(before === undefined ? undefined : blockShape(before)).toBe(edit.edit.drawn);
-          if (edit.edit.op === "text") {
-            const view = blockOf(before ?? "");
-            expect(view.kind !== "nested" && view.text !== undefined).toBe(true);
-          }
-        }
         made += 1;
         current = outcome.state;
-        seen.push(current);
         const fragment = encodeState(current);
         expect(fragment.length).toBeLessThanOrEqual(SANDBOX_LIMITS.fragment);
         expect(decodeState(`#${fragment}`, CATALOGUE, ICON)).toEqual({
@@ -793,6 +783,69 @@ describe("a state the editor makes, at its bounds, through the address", () => {
     }
     // The walks reach the bounds as well as stay within them.
     expect(made).toBeGreaterThan(300);
-    expect([...reasons]).toEqual(expect.arrayContaining(["address", "nodes", "text", "gone"]));
+    expect([...reasons]).toEqual(expect.arrayContaining(["address", "nodes", "text"]));
+  });
+
+  it("reaches only a block of the shape its control was drawn for, whichever state it was drawn in, and never throws", () => {
+    // Controls drawn for a block of any state of a walk, fired on a later one, as a control drawn
+    // before an address of the same component opened is.
+    const random = seeded(103);
+    const pick = <T>(list: readonly T[]): T => list[Math.floor(random() * list.length)] as T;
+    const write = () =>
+      Array.from({ length: Math.floor(random() * 30) }, () => pick(characters)).join("");
+    const outcomes = { made: 0, gone: 0 };
+    for (let walk = 0; walk < 60; walk += 1) {
+      const entry = pick(
+        CATALOGUE.components.filter((candidate) => candidate.slots.some((slot) => slot.content)),
+      );
+      let current = startState(entry);
+      const seen: SandboxState[] = [current];
+      for (let step = 0; step < 40; step += 1) {
+        const slot = pick(entry.slots);
+        if (slot.content === undefined) continue;
+        const takes = SLOT_CONTENT[slot.content];
+        const drawnIn = pick(seen);
+        const drawnNodes = drawnIn.slots[slot.name] ?? [];
+        const index = Math.floor(random() * (drawnNodes.length + 1));
+        const drawnFor = drawnNodes[index];
+        const drawn = drawnFor === undefined ? "text" : blockShape(drawnFor);
+        const tag = pick(takes);
+        const edits: BlockEdit[] = [
+          { op: "add", node: tag === TEXT ? write() : newBlock(tag) },
+          { op: "text", index, text: write(), drawn },
+          // A property its control showed, set to the value it showed: one the element takes.
+          ...(typeof drawnFor === "object"
+            ? Object.entries(drawnFor.props).map(
+                ([name, value]) => ({ op: "prop", index, name, value, drawn }) as const,
+              )
+            : []),
+          { op: "remove", index, drawn },
+          { op: "move", index, by: 1, drawn },
+        ];
+        const edit = pick(edits);
+        const outcome = tryEdit(
+          current,
+          { tag: entry.tag, kind: "content", slot: slot.name, edit },
+          CATALOGUE,
+        );
+        if (!("state" in outcome)) {
+          if (outcome.refused === "gone") outcomes.gone += 1;
+          continue;
+        }
+        if (edit.op !== "add") {
+          const before = current.slots[slot.name]?.[edit.index];
+          expect(before === undefined ? undefined : blockShape(before)).toBe(edit.drawn);
+          if (edit.op === "text") {
+            const view = blockOf(before ?? "");
+            expect(view.kind !== "nested" && view.text !== undefined).toBe(true);
+          }
+        }
+        outcomes.made += 1;
+        current = outcome.state;
+        seen.push(current);
+      }
+    }
+    expect(outcomes.made).toBeGreaterThan(300);
+    expect(outcomes.gone).toBeGreaterThan(300);
   });
 });
