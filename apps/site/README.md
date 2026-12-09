@@ -437,7 +437,9 @@ events, which the log shows. Setting the control again (off, then on) draws the 
   own controls take, by the same rules (an address as a link, a picture one of the samples); no
   element is ever given `slot`, `style`, `is`, `id`, `class`, `srcdoc` or an `on…` attribute, or any
   other, since only the listed properties are set. The tree is bounded, all the slots of a component
-  together: 4 elements deep, 64 nodes, 1000 characters in one text and 2000 in all, and no text
+  together: 4 elements deep, 64 nodes, 1000 characters in one text and 2000 in all, counted as a
+  script counts a string, so a character outside the first 65,536 of Unicode, as most emoji are,
+  counts as two (500 such emoji fill a text, and the editor's message says so), and no text
   holds half of a character (a lone surrogate, which an address writes as the replacement
   character, so it would not come back as it went). One function
   (`checkSlots`) checks it against the catalogue in the catalogue, the fragment, the editor's every
@@ -460,17 +462,21 @@ events, which the log shows. Setting the control again (off, then on) draws the 
   the same words come twice. An edit that would pass a bound (the tree's, or an address longer than
   the 8,000 characters of a fragment that are read, which multibyte text reaches first) is refused
   whole, never cut: the field goes back to the value the state holds, and a message beside it,
-  announced, names the bound. A field sets no length of its own, as a cut text would be one the
+  announced, names the bound. Text holding half of a character, in a block's text or in any
+  property's field, the component's or a block's, is refused the same way, and the property keeps
+  its value. A field sets no length of its own, as a cut text would be one the
   visitor did not type. A kind of block there is no room for, with the text it is added to hold, is
   not offered: its Add button is unavailable, and says why.
   Each block has a key of its own, which every edit names, so a control fired before the editor is
   drawn again (a key typed just after Add, a button pressed twice quickly) edits the block it was
-  drawn for wherever it is now, or none once it is gone. An address opened for the same component
-  keeps the keys of each slot that holds as many blocks as before, so an edit made just after it,
-  from a field drawn before, is made to the state opened; each edit also names the shape of the
-  block its control was drawn for (text, an element of its tag, a list, or an element holding more
-  than text), and reaches only a block of that shape, so a field drawn for text never writes into
-  an element now in its place, nor over content it did not show: such an edit is dropped.
+  drawn for wherever it is now, or none once it is gone. The state opened is the one to show: the
+  page counts each state it opens (an address, a component chosen, "Start again"), every control
+  keeps the count it was drawn at, and an edit from any control drawn before the latest opening, a
+  property's or a block's, a field, a box, a choice or a button, is dropped whole, even where the
+  state opened has a control of the same name or a block of the same kind in its place. So no edit
+  made to the state before is written over the one opened; once the page has drawn the state
+  opened, its controls edit it. The same component's blocks keep their keys where a slot holds as
+  many as before, so a block's properties left open stay open.
 - **No flash of another look.** The frame is hidden until it says it has drawn what the page sent,
   in the page's variation; until then a note says the preview is loading, or that it could not draw
   the settings. The frame's own note goes in the same change that draws the preview, by its
@@ -1150,8 +1156,8 @@ The sandbox's suite (`browser/sandbox.browser.ts`) draws every component of the 
 frame, as its example starts and with every controlled property set to a value its control takes,
 with nothing logged in error; sets each kind of property through its control, unsets one, and
 reopens the address to the same state; keeps every edit fired before the page has drawn the one
-before it, an address opened between them, and drops an edit to a property or the slot of a
-component no longer open; shows each sample picture painted in each picture property and a brand's
+before it, drops one from a control drawn before an address opened between them, and drops an edit
+to a property or the slot of a component no longer open; shows each sample picture painted in each picture property and a brand's
 logo drawn from data; draws every Try button in the button's look, whose rules the browser reads at
 the head of the sandbox's stylesheet; logs events with their detail as text; shows the preview where
 it stays from the moment it is shown, with no note of the frame's above it, out of view too; and
@@ -1206,11 +1212,16 @@ sandbox's part) edits a card's slots and an `idg-button`'s icon through the edit
 removes blocks by keyboard with the announcement and the focus, sends edits from controls not yet
 drawn again (a block moved, then its old field typed into; two keys in an empty slot's field; a
 block removed and another added, then the removed one's field typed into) to the block each was
-made in or to none, sends edits from a field or property drawn before an address of the same
-component opened to the same kind of block in the state opened and drops them where the block is
-another element or holds more than the field showed, refuses a property's value, a saved block's
+made in or to none, drops every edit and press from a control drawn before an address of the same
+component opened (a block's text field where the block in place is text again, an element with
+text, an element without or one holding more; a component's property field; a block's property
+field where the same element is in place, or another; a block's Remove, Move up and Move down
+where the blocks in place are of the same kinds) and makes one from a control drawn after,
+refuses a property's value, a saved block's
 text, a new block's text and a box past a bound whole with the reason beside the field or
-announced (the address's bound with Russian text, whose link opens the state it holds), offers no
+announced (the address's bound with Russian text, whose link opens the state it holds; a text of
+emoji, each counted as two, with the message that says so), refuses half of a character in the
+component's property field and in a block's whole with the reason beside it, the value kept, offers no
 block there is no room for and says why in the Add button's description, announces each move and
 removal once, the same words too, draws nothing for a named slot whose text is typed away, keeps
 an empty block beside text typed away, keeps a block's open properties with it as it moves, keeps a closed accordion item and an unticked box through slot edits and measures a structural edit but not a text edit, restores the
