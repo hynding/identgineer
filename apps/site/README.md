@@ -521,7 +521,15 @@ control again (off, then on) draws the dialog open again.
   a prop of a custom element as a property where the element has one, earlier versions only set
   attributes; Vue needs `isCustomElement`; Angular needs `CUSTOM_ELEMENTS_SCHEMA`). A note under the
   tabs says that React, Vue and Angular use the custom element directly until the wrapper packages
-  exist. Every value is written by one of the functions of `escape.ts` for the syntax it lands in
+  exist. The panel is mounted by `site-sandbox-snippets-gate` when it comes within 1200px of the
+  window (or at once without `IntersectionObserver`, or at the "Show snippets" button, which then
+  moves focus to the open tab); the heading and the note are always in the page. The placeholder and
+  the mounted panel have one block size (`--sandbox-snippets-height`, from the `idg-size-m` token and
+  so the text size), whatever the panel holds: the snippet and its notes scroll inside it, in a region
+  the keyboard reaches, and a line of the snippet scrolls sideways in its own region inside that.
+  Mounting therefore changes the height of nothing outside the panel, which a test holds at 320, 768
+  and 1920px and at 200% text, and by reloading with the panel in view. A find in the page does not
+  find a snippet before the panel is mounted. Every value is written by one of the functions of `escape.ts` for the syntax it lands in
   (an HTML attribute, HTML text, a script's string literal, JSX, a Vue or Angular template, where
   `{{ }}`, `{` and `@` are read before the text is), and a value the syntax takes as it is stays as
   it is. The slot is text only; each writer has one `writeSlot` function where richer content would
@@ -529,10 +537,10 @@ control again (off, then on) draws the dialog open again.
   `navigator.clipboard.writeText`; where that is missing or refused the snippet is selected and the
   status says to copy by hand. The tab is the visitor's own preference, kept in `localStorage` and
   not in the address (a link to a state does not choose a framework for whoever opens it); it is
-  read after the first render, since the page is prerendered with the HTML tab open and tabs that
-  hydrate to another one keep the prerendered tab's `aria-selected`. Its limits: a NUL character
-  cannot be written in HTML (a reference to it is read as U+FFFD), so the HTML snippet cannot carry
-  one; the framework facts are those of the versions named in the notes, and the snippets are
+  read after the first render, since tabs given another tab than the first as they are first drawn
+  keep the first tab's `aria-selected` (issue 103). Its limits: HTML cannot carry a NUL or a lone
+  surrogate (a page reads each as nothing or as U+FFFD), so the HTML snippet cannot, and says so in
+  a note under it where the state holds one, while the other three write them as escapes; the framework facts are those of the versions named in the notes, and the snippets are
   not compiled by those frameworks here.
 - **Accessibility notes.** Each component's source says, in four tags of its doc comment, its role
   and semantics (`@a11yRole`), its keyboard use (`@a11yKeyboard`), how it is named (`@a11yName`) and
@@ -815,11 +823,13 @@ page that needs more is named in `PAGE_BUDGETS` with its reason, and may not be 
 The sandbox's snippets and accessibility notes took its JavaScript from 281 KB to 294,706 bytes (the
 writers, the panel, and `idg-tabs` with its two elements) and its CSS from 60 KB to 60,527 bytes,
 measured with Lighthouse over five runs. The panel is now mounted only when it nears the window
-(`site-sandbox-snippets-gate`: the heading, the note and a placeholder of the panel's height, and a
-"Show snippets" button for a visitor who asks), or at once where the browser has no
-`IntersectionObserver`, so a visit that does not scroll down to it does not fetch its scripts: the
-sandbox's JavaScript is 283,911 bytes (10,795 fewer) and its CSS 60,885 (358 more, for the
-placeholder), within the default 295,000 and its own 62,000, so no budget was changed. The notes
+(`site-sandbox-snippets-gate`: the heading, the note and a placeholder with a "Show snippets" button
+for a visitor who asks), or at once where the browser has no `IntersectionObserver`, so a visit that
+does not scroll down to it does not fetch its scripts. Measured with
+`node lighthouse/run.ts --only /sandbox/` on the head of the change (bytes as gzip transfers them,
+the same in every run), the sandbox's JavaScript is 283,904 bytes (10,802 fewer) and its CSS 61,167
+(640 more, for the placeholder and the panel's fixed size), within the default 295,000 and its own
+62,000, so no budget was changed. The notes
 stay in the catalogue the page carries, since a page of this site may fetch nothing but its own
 scripts (the policy has `default-src 'none'` and no `connect-src`), and a find in the page does not
 find a snippet before the panel is mounted. A page with more code of its own on the sandbox's page
