@@ -476,7 +476,8 @@ events, which the log shows. Setting the control again (off, then on) draws the 
   state opened has a control of the same name or a block of the same kind in its place. So no edit
   made to the state before is written over the one opened; once the page has drawn the state
   opened, its controls edit it. The same component's blocks keep their keys where a slot holds as
-  many as before, so a block's properties left open stay open.
+  many as before, so a block's properties left open stay open where the same element is in its
+  place; over another element they start folded away.
 - **No flash of another look.** The frame is hidden until it says it has drawn what the page sent,
   in the page's variation; until then a note says the preview is loading, or that it could not draw
   the settings. The frame's own note goes in the same change that draws the preview, by its
@@ -1157,17 +1158,17 @@ frame, as its example starts and with every controlled property set to a value i
 with nothing logged in error; sets each kind of property through its control, unsets one, and
 reopens the address to the same state; keeps every edit fired before the page has drawn the one
 before it, drops one from a control drawn before an address opened between them, and drops an edit
-to a property or the slot of a component no longer open; shows each sample picture painted in each picture property and a brand's
-logo drawn from data; draws every Try button in the button's look, whose rules the browser reads at
-the head of the sandbox's stylesheet; logs events with their detail as text; shows the preview where
-it stays from the moment it is shown, with no note of the frame's above it, out of view too; and
-keeps what the visitor did in `idg-accordion-item`, `idg-checkbox` and `idg-dialog` (an item closed,
-a box unticked, a dialog closed with Escape) through a window height change, which sends the frame
-`measure` alone, and through an edit of another property; and draws `idg-accordion-item` and
-`idg-checkbox` as their example starts again, a new element, after the visitor changed them, by
-"Start again" (the visitor left on the button, the page unscrolled), by Try on the component open
-and by another address of the same state. The frame's height has a file of its own, run twice, with
-scrollbars hidden as Playwright has them and shown as most desktops do
+to a property or the slot of a component no longer open; shows each sample picture painted in each
+picture property and a brand's logo drawn from data; draws every Try button in the button's look,
+whose rules the browser reads at the head of the sandbox's stylesheet; logs events with their detail
+as text; shows the preview where it stays from the moment it is shown, with no note of the frame's
+above it, out of view too; and keeps what the visitor did in `idg-accordion-item`, `idg-checkbox`
+and `idg-dialog` (an item closed, a box unticked, a dialog closed with Escape) through a window
+height change, which sends the frame `measure` alone, and through an edit of another property; and
+draws `idg-accordion-item` and `idg-checkbox` as their example starts again, a new element, after
+the visitor changed them, by "Start again" (the visitor left on the button, the page unscrolled), by
+Try on the component open and by another address of the same state. The frame's height has a file of
+its own, run twice, with scrollbars hidden as Playwright has them and shown as most desktops do
 (`browser/sandbox-height.browser.ts`, in the sandbox's part), and one of its tests a third time on a
 screen of two device pixels to a CSS pixel, set for the page and its frame alike (Playwright's
 emulation and the screen's forced scale, since each reaches the frame in only one of Chromium's
@@ -1198,38 +1199,38 @@ the site's storage, cookies or page throws; hostile messages to the frame (the w
 version, a tag, attribute or address the catalogue refuses, an oversized text, an own `__proto__`
 property, a message from the frame itself, a slot tree with an element, an attribute or an address
 it refuses, a slot without an editor, or past a bound) and to the page (from the page itself,
-undeclared events,
-the wrong component, heights out of bounds) are ignored, and markup in a valid one is drawn as text;
-a hostile fragment sets nothing it refuses and opens no dialog; the frame's and the assets' headers
-are the ones above, the sandbox page may frame only its own origin and no other page may frame the
-frame. Without JavaScript the page says the preview needs it and links every component; and the page
-with its preview drawn passes axe in each of the eight layouts, light and dark. The fixture fails
-any test on a console error, a policy violation or a request to another origin, from the page or the
-frame.
+undeclared events, the wrong component, heights out of bounds) are ignored, and markup in a valid
+one is drawn as text; a hostile fragment sets nothing it refuses and opens no dialog; the frame's
+and the assets' headers are the ones above, the sandbox page may frame only its own origin and no
+other page may frame the frame. Without JavaScript the page says the preview needs it and links
+every component; and the page with its preview drawn passes axe in each of the eight layouts, light
+and dark. The fixture fails any test on a console error, a policy violation or a request to another
+origin, from the page or the frame.
 
 The slot editor's suite (`browser/sandbox-slots.browser.ts`, tagged `@sandbox-slots`, in the
 sandbox's part) edits a card's slots and an `idg-button`'s icon through the editor, moves and
 removes blocks by keyboard with the announcement and the focus, sends edits from controls not yet
 drawn again (a block moved, then its old field typed into; two keys in an empty slot's field; a
-block removed and another added, then the removed one's field typed into) to the block each was
-made in or to none, drops every edit and press from a control drawn before an address of the same
-component opened (a block's text field where the block in place is text again, an element with
-text, an element without or one holding more; a component's property field; a block's property
-field where the same element is in place, or another; a block's Remove, Move up and Move down
-where the blocks in place are of the same kinds; Add; a key in an empty slot's field) and makes
-one from a control drawn after, keeps a block's properties open where the slot holds as many
-blocks as before,
-refuses a property's value, a saved block's
-text, a new block's text and a box past a bound whole with the reason beside the field or
+block removed and another added, then the removed one's field typed into) to the block each was made
+in or to none, drops every edit and press from a control drawn before an address of the same
+component opened (a block's text field where the block in place is text again, an element with text,
+an element without or one holding more; a component's property field, box and choice; a block's
+property field where the same element is in place, or another; a block's Remove, Move up and Move
+down where the blocks in place are of the same kinds; Add; a key in an empty slot's field) and makes
+one from a control drawn after, keeps a block's properties open across an opening where the same
+element is in its place and folds them away over another, refuses a property's value, a saved
+block's text, a new block's text and a box past a bound whole with the reason beside the field or
 announced (the address's bound with Russian text, whose link opens the state it holds; a text of
 emoji, each counted as two, with the message that says so), refuses half of a character in the
-component's property field and in a block's whole with the reason beside it, the value kept, offers no
-block there is no room for and says why in the Add button's description, announces each move and
-removal once, the same words too, draws nothing for a named slot whose text is typed away, keeps
-an empty block beside text typed away, keeps a block's open properties with it as it moves, keeps a closed accordion item and an unticked box through slot edits and measures a structural edit but not a text edit, restores the
-example's content with "Start again", draws every slot editor's content in its slot in the frame,
-sets nothing from a hostile fragment and draws nothing from a hostile message, and passes axe and
-fits at 320px, its text at 100% and 200%, in each of the eight layouts, light and dark.
+component's property field and in a block's whole with the reason beside it, the value kept, offers
+no block there is no room for and says why in the Add button's description, announces each move and
+removal once, the same words too, draws nothing for a named slot whose text is typed away, keeps an
+empty block beside text typed away, keeps a block's open properties with it as it moves, keeps a
+closed accordion item and an unticked box through slot edits and measures a structural edit but not
+a text edit, restores the example's content with "Start again", draws every slot editor's content in
+its slot in the frame, sets nothing from a hostile fragment and draws nothing from a hostile
+message, and passes axe and fits at 320px, its text at 100% and 200%, in each of the eight layouts,
+light and dark.
 
 The sandbox's sweep (`browser/sandbox-fit.browser.ts`) opens the sandbox on `idg-input`, the
 component with the most controls and the longest names, at 320px in every design with every layout
