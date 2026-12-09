@@ -333,7 +333,9 @@ export class IdgConsentPreferences {
     const target = this.focusNext;
     if (target === undefined) return;
     this.focusNext = undefined;
-    const element = this.host.shadowRoot?.querySelector<HTMLIdgButtonElement>(`idg-button.${target}`);
+    const element = this.host.shadowRoot?.querySelector<HTMLIdgButtonElement>(
+      `idg-button.${target}`,
+    );
     if (element) void this.focusWhenDrawn(element);
   }
 
