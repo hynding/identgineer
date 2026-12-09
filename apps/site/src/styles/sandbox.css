@@ -72,14 +72,15 @@
    from the first paint and nothing moves when the frame is shown. The frame is hidden until it has
    drawn what the page sent, in the page's theme, so it never shows a flash of another one. While
    the frame is measured at its most height, the page gives the stage the height it showed, and the
-   stage cuts the frame to it (src/sandbox/frame-height.ts). */
+   stage cuts the frame to it (src/sandbox/frame-height.ts). A frame given a width wider than the
+   stage is reached by the stage's own sideways scroll, never the page's. */
 .sandbox-stage {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   border: var(--idg-border-width) var(--idg-border-style) var(--idg-color-border);
   border-radius: var(--idg-shape-radius-md);
   background: var(--idg-color-bg);
-  overflow: hidden;
+  overflow: auto hidden;
 }
 
 .sandbox-stage > * {
@@ -140,6 +141,11 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: calc(var(--idg-space-m) * var(--idg-density-gap-scale));
+}
+
+/* The bar's seven controls are columns where there is room, not a tall stack above the preview. */
+.sandbox-bar .sandbox-controls {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--idg-size-xs)), 1fr));
 }
 
 .sandbox-note {

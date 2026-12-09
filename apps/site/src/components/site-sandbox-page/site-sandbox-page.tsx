@@ -26,7 +26,15 @@ import {
   type FrameBounds,
   type FrameSizing,
 } from "../../sandbox/frame-height";
-import { readFrameMessage, sandboxMessage } from "../../sandbox/protocol";
+import {
+  PRESET_WIDTHS,
+  WIDTH_MAX,
+  WIDTH_MIN,
+  parseWidth,
+  variationChoices,
+  type VariationChoice,
+} from "../../sandbox/preview-look";
+import { readFrameMessage, renderMessage, sandboxMessage } from "../../sandbox/protocol";
 import {
   blockOf,
   newBlock,
@@ -48,6 +56,7 @@ import {
   onlyTextChanged,
   startState,
   tryEdit,
+  withLookOf,
   type EditRefusal,
   type SandboxState,
   type StateEdit,
@@ -70,6 +79,9 @@ const LOG_SIZE = 50;
 
 const FRAME_PATH = "/sandbox/frame/";
 const UNSET = "unset";
+/** The width choice's option for a width that is none of the presets, which is no choice to make. */
+const CUSTOM_WIDTH = "custom";
+const BAR_CONTROLS = variationChoices();
 
 interface LoggedEvent {
   readonly id: number;
@@ -204,6 +216,8 @@ export class SiteSandboxPage {
   @State() dropped = 0;
   /** Text typed into a field, by property, while it is not a value its control takes. */
   @State() drafts: Readonly<Record<string, string>> = {};
+  /** Text typed in the width field while it is not a width: the preview keeps the width it had. */
+  @State() widthDraft: string | undefined;
   @State() frameShown = false;
   @State() refused = false;
   /** Whether the frame has said nothing since the page was hydrated, for longer than it should. */
@@ -332,13 +346,7 @@ export class SiteSandboxPage {
     if (this.state === undefined) return;
     this.sizing = drawn(this.sizing, measure, this.bounds);
     this.frame?.contentWindow?.postMessage(
-      sandboxMessage({
-        type: "render",
-        variation: getVariations(),
-        preview: this.state,
-        draw: this.sizing.draw,
-        fresh,
-      }),
+      renderMessage(getVariations(), this.state, this.sizing.draw, fresh),
       "*",
     );
   }
@@ -432,6 +440,7 @@ export class SiteSandboxPage {
     // block's properties left open stay open where the same element is in its place; the drafts
     // typed for those keys belong to the state before, and go.
     this.drafts = {};
+    this.widthDraft = undefined;
     this.blockDrafts = {};
     this.refusal = undefined;
     this.announce("");
@@ -441,14 +450,17 @@ export class SiteSandboxPage {
 
   /** Opens a component of the catalogue in the workbench, and takes the visitor there. */
   private tryComponent(entry: CatalogueEntry) {
-    this.open(startState(entry));
+    this.open(withLookOf(startState(entry), this.state));
     this.heading?.scrollIntoView({ block: "start" });
     this.heading?.focus({ preventScroll: true });
   }
 
   private readonly chooseComponent = (event: CustomEvent<{ readonly value: string }>) => {
     const entry = this.parsed && entryOf(this.parsed, event.detail.value);
-    if (entry !== undefined && entry.tag !== this.state?.tag) this.open(startState(entry));
+    // How the preview is seen is the visitor's choice of viewport, not the component's: it is kept.
+    if (entry !== undefined && entry.tag !== this.state?.tag) {
+      this.open(withLookOf(startState(entry), this.state));
+    }
   };
 
   private announce(text: string) {
@@ -523,6 +535,180 @@ export class SiteSandboxPage {
     const entry = this.entry();
     if (entry !== undefined) this.open(startState(entry));
   };
+
+  /**
+   * Makes an edit of the preview's look, through `tryEdit` like any other, and says what it did in
+   * the panel's live region. One not made puts the control back to what the state holds (`undo`),
+   * with the reason beside it if there is one.
+   */
+  private editLook(edit: StateEdit, control: string, said: string, undo: () => void): boolean {
+    const made = this.edit(edit, control);
+    if (made) this.announce(said);
+    else undo();
+    return made;
+  }
+
+  /**
+   * One axis (or the scheme) of the preview's variation: a choice of "Follow the page", which is
+   * the default and sets nothing, or a value of the registry.
+   */
+  private renderLookChoice(choice: VariationChoice, state: SandboxState) {
+    const drawnIn = this.generation;
+    const control = `look/${choice.key}`;
+    const refused = this.refusalAt(control);
+    const value = state.variation?.[choice.key];
+    const held = () => this.state?.variation?.[choice.key] ?? UNSET;
+    return (
+      <idg-field
+        class="sandbox-control"
+        label={choice.label}
+        {...(refused === undefined ? {} : { error: refused })}
+      >
+        <idg-select
+          value={value ?? UNSET}
+          onIdgChange={(event: CustomEvent<{ readonly value: string }>) => {
+            const next = event.detail.value === UNSET ? undefined : event.detail.value;
+            const named = choice.options.find((option) => option.value === next)?.label;
+            this.editLook(
+              { tag: state.tag, drawnIn, kind: "variation", key: choice.key, value: next },
+              control,
+              `${choice.label}: ${named ?? "follows the page"}.`,
+              () => {
+                (event.target as FieldElement).value = held();
+              },
+            );
+          }}
+        >
+          <option value={UNSET} selected={value === undefined}>
+            Follow the page
+          </option>
+          {choice.options.map((option) => (
+            <option value={option.value} selected={option.value === value}>
+              {option.label}
+            </option>
+          ))}
+        </idg-select>
+      </idg-field>
+    );
+  }
+
+  /** Sets the preview's width, or fit with none, and takes back what was typed that was no width. */
+  private setWidth(tag: string, drawnIn: number, width: number | undefined, undo: () => void) {
+    const said = width === undefined ? "fit to the stage" : `${String(width)} pixels`;
+    const edit: StateEdit = { tag, drawnIn, kind: "width", value: width };
+    if (this.editLook(edit, "look/width", `Preview width: ${said}.`, undo)) {
+      this.widthDraft = undefined;
+    }
+  }
+
+  /**
+   * The preview's width: a choice of the presets and fit, which is the default, and a field for any
+   * whole number of CSS pixels in range. Each width the field is typed is set as it is typed, and
+   * a text that is no width is kept as a draft beside the reason, the preview keeping its width.
+   */
+  private renderWidth(state: SandboxState) {
+    const { tag, width } = state;
+    const drawnIn = this.generation;
+    const refused = this.refusalAt("look/width");
+    const preset = width === undefined || PRESET_WIDTHS.includes(width);
+    const held = () => String(this.state?.width ?? "");
+    const choice = width === undefined ? UNSET : preset ? String(width) : CUSTOM_WIDTH;
+    return [
+      <idg-field class="sandbox-control" label="Preview width">
+        <idg-select
+          value={choice}
+          onIdgChange={(event: CustomEvent<{ readonly value: string }>) => {
+            const chosen = event.detail.value;
+            const next = chosen === UNSET ? undefined : parseWidth(chosen);
+            // "Custom" is shown, not chosen: the field below sets a width of one's own.
+            const unchanged = chosen !== UNSET && next === undefined;
+            const select = event.target as FieldElement;
+            if (unchanged) select.value = choice;
+            else this.setWidth(tag, drawnIn, next, () => (select.value = choice));
+          }}
+        >
+          <option value={UNSET} selected={width === undefined}>
+            Fit
+          </option>
+          {preset ? null : (
+            <option value={CUSTOM_WIDTH} selected>
+              Custom
+            </option>
+          )}
+          {PRESET_WIDTHS.map((option) => (
+            <option value={String(option)} selected={option === width}>
+              {String(option)} pixels
+            </option>
+          ))}
+        </idg-select>
+      </idg-field>,
+      <idg-field
+        class="sandbox-control"
+        label="Preview width in CSS pixels"
+        hint={`${String(WIDTH_MIN)} to ${String(WIDTH_MAX)}. Empty fits the stage.`}
+        {...(refused === undefined && this.widthDraft === undefined
+          ? {}
+          : {
+              error:
+                refused ??
+                `Not used: a whole number of pixels from ${String(WIDTH_MIN)} to ${String(WIDTH_MAX)}. The preview keeps the width it has.`,
+            })}
+      >
+        <idg-input
+          type="text"
+          inputmode="numeric"
+          maxlength={String(WIDTH_MAX).length + 1}
+          value={this.widthDraft ?? held()}
+          invalid={this.widthDraft !== undefined}
+          onIdgInput={(event: CustomEvent<{ readonly value: string }>) => {
+            const text = event.detail.value.trim();
+            const next = parseWidth(text);
+            const field = event.target as FieldElement;
+            if (text !== "" && next === undefined) {
+              this.widthDraft = event.detail.value;
+              return;
+            }
+            this.setWidth(tag, drawnIn, next, () => {
+              field.value = held();
+            });
+          }}
+        />
+      </idg-field>,
+    ];
+  }
+
+  /**
+   * The bar above the preview: how the preview is seen, apart from the page around it: each axis
+   * of the variation and the scheme (which follow the page until chosen) and the width of the frame.
+   */
+  private renderBar(state: SandboxState) {
+    const drawnIn = this.generation;
+    const follows = state.variation === undefined;
+    return (
+      <section class="sandbox-bar sandbox-panel" aria-labelledby="sandbox-bar-title">
+        <h3 id="sandbox-bar-title">Preview</h3>
+        <div class="sandbox-controls">
+          {BAR_CONTROLS.map((choice) => this.renderLookChoice(choice, state))}
+          {this.renderWidth(state)}
+        </div>
+        <idg-button
+          variant="secondary"
+          size="sm"
+          unavailable={follows}
+          onClick={() => {
+            this.editLook(
+              { tag: state.tag, drawnIn, kind: "follow" },
+              "look/follow",
+              "The preview follows the page in every choice.",
+              () => undefined,
+            );
+          }}
+        >
+          Follow the page<span class="visually-hidden"> in every choice of the preview</span>
+        </idg-button>
+      </section>
+    );
+  }
 
   private renderControl(prop: ControlledProp, state: SandboxState) {
     const drawnIn = this.generation;
@@ -1202,6 +1388,7 @@ export class SiteSandboxPage {
               : `${plural(this.dropped, "setting")} in the address could not be used and ${this.dropped === 1 ? "was" : "were"} left out.`}
           </p>
         </div>
+        {this.renderBar(state)}
         <div
           class={{
             "sandbox-stage": true,
@@ -1221,6 +1408,11 @@ export class SiteSandboxPage {
             sandbox="allow-scripts"
             title={`Preview of ${entry.tag}`}
             height={String(frameHeight(this.sizing, this.bounds))}
+            // The frame takes the width chosen, and its window is that wide: the preview's media and
+            // container queries answer to it. The stage scrolls sideways when the frame is wider.
+            style={
+              state.width === undefined ? undefined : { inlineSize: `${String(state.width)}px` }
+            }
             ref={(element) => {
               this.frame = element;
             }}
