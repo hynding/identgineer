@@ -117,6 +117,9 @@ export class IdgInput {
   }
 
   componentDidRender(): void {
+    // A value set back from outside to the one last drawn leaves the drawing as it is, so the
+    // native control would go on showing what the user typed; it is set here to the value held.
+    if (this.native && this.native.value !== this.value) this.native.value = this.value;
     this.syncForm();
   }
 

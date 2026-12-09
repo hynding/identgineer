@@ -224,6 +224,16 @@ describe("idg-input events and value", () => {
     expect(spy.lastEvent?.detail).toEqual({ value: "Ada" });
   });
 
+  it("shows a value set back from outside while the user types, as the one it held", async () => {
+    const { root, waitForChanges } = await render(<idg-input value="Ada" />);
+    const host = root as unknown as { value: string };
+    root.addEventListener("idgInput", () => (host.value = "Ada"));
+    type(root, "Ada Lovelace");
+    await waitForChanges();
+    expect(host.value).toBe("Ada");
+    expect(native(root).value).toBe("Ada");
+  });
+
   it("emits idgChange when the value is committed", async () => {
     const { root, spyOnEvent } = await render(<idg-input />);
     const spy = spyOnEvent("idgChange");

@@ -6,6 +6,7 @@ import type { ComponentDoc, PropertyDoc } from "../reference/component-docs.ts";
 import { DOCS_JSON, readDocsFile } from "../reference/docs-file.ts";
 import { SAMPLE_PICTURES, readCatalogue } from "./catalogue.ts";
 import { frameCatalogue, sandboxCatalogue } from "./catalogue-build.ts";
+import { SLOT_EDITORS } from "./slot-editors.ts";
 
 function doc(overrides: Partial<ComponentDoc> = {}): ComponentDoc {
   return {
@@ -245,8 +246,8 @@ describe("the sandbox's catalogue", () => {
           ],
           events: [{ name: "idgPick", detail: "PickDetail", cancelable: false, description: "" }],
           slots: [
-            { name: "", description: "" },
-            { name: "start", description: "" },
+            { name: "", description: "The label. More words follow." },
+            { name: "start", description: "Before the `label`." },
           ],
         }),
       ],
@@ -266,6 +267,7 @@ describe("the sandbox's catalogue", () => {
           ],
         },
       },
+      { "idg-sample": { "": "label", start: { reason: "None here." } } },
     );
     expect(catalogue.components[0]).toEqual({
       tag: "idg-sample",
@@ -275,8 +277,14 @@ describe("the sandbox's catalogue", () => {
       uncontrolled: [expect.objectContaining({ name: "client" })] as unknown,
       events: [{ name: "idgPick", detail: "PickDetail" }],
       defaultSlot: true,
-      namedSlots: ["start"],
-      start: { props: { variant: "ghost", disabled: true, rows: 4 }, slot: "Save now" },
+      slots: [
+        { name: "", description: "The label.", content: "label" },
+        { name: "start", description: "Before the label.", reason: "None here." },
+      ],
+      start: {
+        props: { variant: "ghost", disabled: true, rows: 4 },
+        slots: { "": ["Save", { tag: "span", props: {}, children: ["inner"] }, "now"] },
+      },
     });
   });
 
@@ -305,7 +313,7 @@ describe("the sandbox's catalogue", () => {
         nodes: [el("idg-other", { variant: "primary" }, "x")],
       },
     });
-    expect(other.components[0]?.start).toEqual({ props: {}, slot: "" });
+    expect(other.components[0]?.start).toEqual({ props: {}, slots: {} });
     const refused = sandboxCatalogue(docs, [], {
       "idg-sample": {
         stage: "row",
@@ -313,7 +321,7 @@ describe("the sandbox's catalogue", () => {
         nodes: [el("idg-sample", { variant: "loud" }, "x")],
       },
     });
-    expect(refused.components[0]?.start).toEqual({ props: {}, slot: "" });
+    expect(refused.components[0]?.start).toEqual({ props: {}, slots: {} });
   });
 
   it("gives the frame what it checks and draws by, and none of the page's text", () => {
@@ -339,6 +347,7 @@ describe("the sandbox's catalogue", () => {
           nodes: [el("idg-sample", { label: "x" }, "Hi")],
         },
       },
+      { "idg-sample": { "": "label", start: { reason: "None here." } } },
     );
     expect(frameCatalogue(catalogue)).toEqual({
       components: [
@@ -352,14 +361,105 @@ describe("the sandbox's catalogue", () => {
           uncontrolled: [],
           events: [{ name: "idgPick", detail: "PickDetail" }],
           defaultSlot: true,
-          namedSlots: [],
-          start: { props: {}, slot: "" },
+          slots: [
+            { name: "", description: "", content: "label" },
+            { name: "start", description: "", reason: "" },
+          ],
+          start: { props: {}, slots: {} },
         },
       ],
     });
     expect(readCatalogue(JSON.stringify(frameCatalogue(catalogue)))).toEqual(
       frameCatalogue(catalogue),
     );
+  });
+
+  it("gives a slot the editors do not name neither an editor nor a reason, which a page refuses", () => {
+    const catalogue = sandboxCatalogue(
+      [doc({ slots: [{ name: "", description: "" }] })],
+      [],
+      {},
+      {},
+    );
+    expect(catalogue.components[0]?.slots).toEqual([{ name: "", description: "" }]);
+    expect(readCatalogue(JSON.stringify(catalogue))).toBeUndefined();
+  });
+
+  it("starts each slot with the example's content its editor takes, each node in the slot its slot attribute names, and the attributes of a component in it that it has controls for", () => {
+    const badge = doc({
+      tag: "idg-badge",
+      properties: [prop({ name: "variant", values: [S("neutral"), S("success")] })],
+      slots: [{ name: "", description: "" }],
+    });
+    const catalogue = sandboxCatalogue(
+      [
+        doc({
+          slots: [
+            { name: "", description: "" },
+            { name: "header", description: "" },
+            { name: "footer", description: "" },
+            { name: "media", description: "" },
+          ],
+        }),
+        badge,
+      ],
+      [],
+      {
+        "idg-sample": {
+          stage: "block",
+          caption: "",
+          nodes: [
+            el(
+              "idg-sample",
+              {},
+              el("span", { slot: "header", class: "eyebrow" }, "New"),
+              "Body ",
+              el("idg-badge", { variant: "success", onclick: "x", slot: "header" }, "Hot"),
+              el("p", {}, "A ", el("strong", { style: "x" }, "paragraph"), el("img", { src: "x" })),
+              el("idg-badge", { variant: "loud" }, "Kept, without its variant"),
+              el("table", {}, "Left out"),
+              el("img", { slot: "media", src: "/x.png" }),
+              el("span", { slot: "footer" }, "Left out: the footer takes buttons alone"),
+            ),
+          ],
+        },
+      },
+      {
+        "idg-sample": { "": "flow", header: "flow", footer: "actions", media: { reason: "No." } },
+        "idg-badge": { "": "label" },
+      },
+    );
+    expect(catalogue.components.find((entry) => entry.tag === "idg-sample")?.start.slots).toEqual({
+      "": [
+        "Body ",
+        {
+          tag: "p",
+          props: {},
+          children: ["A ", { tag: "strong", props: {}, children: ["paragraph"] }],
+        },
+        { tag: "idg-badge", props: {}, children: ["Kept, without its variant"] },
+      ],
+      header: [
+        { tag: "span", props: {}, children: ["New"] },
+        { tag: "idg-badge", props: { variant: "success" }, children: ["Hot"] },
+      ],
+    });
+  });
+
+  it("starts the slots empty when the example's content is past the bounds", () => {
+    const catalogue = sandboxCatalogue(
+      [doc({ slots: [{ name: "", description: "" }] })],
+      [],
+      {
+        "idg-sample": {
+          stage: "row",
+          caption: "",
+          nodes: [el("idg-sample", {}, ...Array.from({ length: 65 }, () => "x"))],
+        },
+      },
+      { "idg-sample": { "": "label" } },
+    );
+    expect(catalogue.components[0]?.start.slots).toEqual({});
   });
 
   it("is read back whole from its JSON", () => {
@@ -424,7 +524,48 @@ describe.skipIf(!described)("the catalogue of the components package's documenta
       url: "link",
     });
     expect(button?.uncontrolled.map((prop) => prop.name)).toEqual(["accessibleControls"]);
-    expect(button?.start.slot).not.toBe("");
+    expect(button?.start.slots[""]).not.toEqual([]);
+  });
+
+  it("gives every slot of every component an editor or the reason it has none, and names no slot that is not one", () => {
+    for (const component of docs) {
+      const entry = catalogue.components.find((candidate) => candidate.tag === component.tag);
+      expect(
+        entry?.slots.map((slot) => [slot.name, (slot.content ?? slot.reason ?? "") !== ""]),
+        component.tag,
+      ).toEqual(component.slots.map((slot) => [slot.name, true]));
+    }
+    for (const [tag, slots] of Object.entries(SLOT_EDITORS)) {
+      const component = docs.find((candidate) => candidate.tag === tag);
+      expect(Object.keys(slots).sort(), tag).toEqual(
+        (component?.slots.map((slot) => slot.name) ?? []).filter((name) => name in slots).sort(),
+      );
+      expect(component, tag).toBeDefined();
+    }
+  });
+
+  it("starts the accordion with its example's two items, and the alert with its title", () => {
+    const start = (tag: string) =>
+      catalogue.components.find((entry) => entry.tag === tag)?.start.slots;
+    expect(start("idg-accordion")).toEqual({
+      "": [
+        {
+          tag: "idg-accordion-item",
+          props: { heading: "What is in the box?", open: true },
+          children: ["The components."],
+        },
+        {
+          tag: "idg-accordion-item",
+          props: { heading: "Does it need a script?" },
+          children: ["Only to open and close."],
+        },
+      ],
+    });
+    expect(start("idg-alert")).toEqual({
+      "": ["Your plan renews tomorrow."],
+      title: [{ tag: "span", props: {}, children: ["Heads up"] }],
+    });
+    expect(start("idg-button")).toEqual({ "": ["Save"] });
   });
 
   it("is a catalogue the pages read back as it was written", () => {

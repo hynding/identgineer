@@ -57,7 +57,8 @@
   scroll-margin-block-start: calc(var(--_early-inset) + var(--idg-space-m));
 }
 
-.sandbox-head h2:focus-visible {
+.sandbox-head h2:focus-visible,
+.sandbox-block-props summary:focus-visible {
   outline: calc(var(--idg-focus-ring-width) * var(--idg-focus-emphasis)) var(--idg-focus-ring-style)
     var(--idg-color-focus-ring);
   outline-offset: var(--idg-focus-ring-offset);
@@ -152,7 +153,8 @@
   justify-self: stretch;
 }
 
-.sandbox-uncontrolled h4 {
+.sandbox-uncontrolled h4,
+.sandbox-slot h4 {
   margin: 0;
   font-size: calc(var(--idg-font-size-step-0) * var(--idg-ux-type-scale));
 }
@@ -168,6 +170,67 @@
   margin: 0 0 var(--idg-space-xs);
   color: var(--idg-color-text-muted);
   overflow-wrap: anywhere;
+}
+
+/* A slot's blocks, each in a box with its text, its folded properties and its buttons. */
+.sandbox-slot,
+.sandbox-blocks,
+.sandbox-block-body,
+.sandbox-block-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(var(--idg-space-s) * var(--idg-density-gap-scale));
+  justify-self: stretch;
+  justify-items: start;
+  min-inline-size: 0;
+}
+
+.sandbox-slot > *,
+.sandbox-block-body > * {
+  max-inline-size: 100%;
+  margin: 0;
+}
+
+.sandbox-blocks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sandbox-block-body {
+  padding: var(--idg-space-s);
+  border: var(--idg-border-width) var(--idg-border-style) var(--idg-color-border);
+  border-radius: var(--idg-shape-radius-sm);
+  background: var(--idg-color-bg-subtle);
+}
+
+.sandbox-block-body > .sandbox-control,
+.sandbox-block-props,
+.sandbox-blocks,
+.sandbox-block-controls > * {
+  justify-self: stretch;
+}
+
+.sandbox-block-props summary {
+  cursor: pointer;
+}
+
+.sandbox-block-controls {
+  padding-block-start: var(--idg-space-s);
+}
+
+.sandbox-block-actions,
+.sandbox-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--idg-space-xs);
+  max-inline-size: 100%;
+}
+
+.sandbox-add > idg-field {
+  flex: 1 1 var(--idg-size-xs);
+  min-inline-size: 0;
 }
 
 /* The event log keeps the last events, the newest last, and scrolls along itself past a few. */
