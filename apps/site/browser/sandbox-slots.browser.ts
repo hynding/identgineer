@@ -762,6 +762,25 @@ test.describe("the sandbox's slot editor when an address of the same component o
   );
 
   test(
+    "drops an edit from a text field drawn before whose block is now an element with text of its own",
+    TAG,
+    async ({ page }) => {
+      const strong = [["strong", "z"]];
+      const frame = await openSandbox(
+        page,
+        `/sandbox/#v=1&component=idg-card&content=${json(["a"])}`,
+      );
+      await openThenType(page, `v=1&component=idg-card&content=${json(strong)}`, FIRST_TEXT, "a2");
+      await expect.poll(() => drawn(frame)).toContain("<strong>z</strong>");
+      expect(await settledDrawing(frame)).toContain("<strong>z</strong>");
+      expect(addressContent(page)).toEqual({ content: JSON.stringify(strong) });
+      await expect(page.getByRole("textbox", { name: "Default slot", exact: true })).toHaveValue(
+        "z",
+      );
+    },
+  );
+
+  test(
     "drops an edit from a text field drawn before whose block is now an element without text",
     TAG,
     async ({ page }) => {
