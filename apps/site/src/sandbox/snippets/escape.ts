@@ -92,7 +92,11 @@ export function isPlainAngularText(value: string): boolean {
   return PLAIN_ANGULAR_TEXT.test(value);
 }
 
+// The Mongolian vowel separator is whitespace to that compiler and not to `\s`.
+const SPACE = "[\\s\\u180e]";
+const EDGE_OR_REPEATED_SPACE = new RegExp(`^${SPACE}|${SPACE}$|${SPACE}${SPACE}`);
+
 /** Whitespace a template's compiler trims or condenses, which would change the text it draws. */
 export function hasEdgeOrRepeatedSpace(value: string): boolean {
-  return /^\s|\s$|\s\s/.test(value);
+  return EDGE_OR_REPEATED_SPACE.test(value);
 }

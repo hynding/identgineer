@@ -22,6 +22,20 @@ function writeSlot(node: SlotNode): string {
   return htmlText(node.text);
 }
 
+// What HTML cannot carry: a page reads a NUL as nothing or as U+FFFD and a lone surrogate, which is
+// not text at all, as U+FFFD, so the element would hold something other than what is set. The
+// snippets of the frameworks write both as escapes of a string.
+const UNCARRIED = /\0|\p{Surrogate}/u;
+const UNCARRIED_NOTE =
+  "HTML cannot carry a NUL or a lone surrogate: a page reads each as nothing or as U+FFFD, so the element here would not hold what is set. The React, Vue and Angular snippets write them as escapes.";
+
+function holdsUncarried(model: ReturnType<typeof snippetModel>): boolean {
+  return (
+    model.slot.some((node) => UNCARRIED.test(node.text)) ||
+    model.props.some((prop) => prop.value.kind !== "flag" && UNCARRIED.test(prop.value.text))
+  );
+}
+
 /** The element as markup, and a script that listens for its events, for a page with no framework. */
 export function htmlSnippet(state: SandboxState, entry: CatalogueEntry): Snippet {
   const model = snippetModel(state, entry);
@@ -31,7 +45,8 @@ export function htmlSnippet(state: SandboxState, entry: CatalogueEntry): Snippet
     children: model.slot.map(writeSlot).join(""),
     selfClosing: false,
   });
-  if (model.events.length === 0) return { code: element, notes: [] };
+  const notes = holdsUncarried(model) ? [UNCARRIED_NOTE] : [];
+  if (model.events.length === 0) return { code: element, notes };
   const listeners = model.events.map(
     (event) =>
       `  element.addEventListener(${jsStringLiteral(event.name, '"')}, (event) => {\n` +
@@ -44,5 +59,5 @@ export function htmlSnippet(state: SandboxState, entry: CatalogueEntry): Snippet
     ...listeners,
     "</script>",
   ].join("\n");
-  return { code: `${element}\n\n${script}`, notes: [] };
+  return { code: `${element}\n\n${script}`, notes };
 }

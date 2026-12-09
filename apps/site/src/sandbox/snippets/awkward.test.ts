@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SNIPPET_WRITERS } from "./index.ts";
 import { CARD, INPUT, stateOf } from "./fixtures.ts";
+import type { SandboxState } from "../state.ts";
 
 // Text that means something in more than one syntax: quotes of each kind, angle brackets, an
 // ampersand and an entity, braces and a template's double braces, a backtick, a template literal's
@@ -97,6 +98,77 @@ describe("a run of spaces in Angular's text", () => {
     expect(SNIPPET_WRITERS.angular(state, CARD).code.split("\n\n")[0]).toBe(
       `<!-- example.component.html -->\n<idg-card>{{ 'a ${BACKSLASH_U}0020${BACKSLASH_U}0020${BACKSLASH_U}0020b ${BACKSLASH_U}007B${BACKSLASH_U}007B c ${BACKSLASH_U}007D${BACKSLASH_U}007D ${BACKSLASH_U}0020${BACKSLASH_U}0020d' }}</idg-card>`,
     );
+  });
+});
+
+// The characters Angular's compiler condenses when two or more are in a row, each by its code, and the
+// ones next to them that it keeps: a range is held at both of its ends and just past them.
+const CONDENSED = [
+  0x20, 0x1680, 0x180e, 0x2000, 0x2001, 0x2005, 0x200a, 0x202f, 0x205f, 0x3000, 0xfeff,
+];
+const KEPT = [0xa0, 0x1fff, 0x200b, 0x2010, 0x2060, 0x3001, 0xfefe];
+
+describe("a run of the spaces Angular condenses", () => {
+  function written(text: string): string {
+    return SNIPPET_WRITERS.angular(stateOf("idg-card", {}, text), CARD).code.split("\n\n")[0] ?? "";
+  }
+
+  it.each(CONDENSED.map((code) => [code.toString(16).toUpperCase(), code] as const))(
+    "keeps a run of U+%s, all but the first as an escape",
+    (_name, code) => {
+      const space = String.fromCharCode(code);
+      const escape = `${BACKSLASH_U}${code.toString(16).toUpperCase().padStart(4, "0")}`;
+      expect(written(`a${space}${space}b`)).toBe(
+        `<!-- example.component.html -->\n<idg-card>{{ 'a${space}${escape}b' }}</idg-card>`,
+      );
+    },
+  );
+
+  it("keeps a run of different ones, each but the first as an escape", () => {
+    expect(written("a \u3000\u2003b")).toBe(
+      `<!-- example.component.html -->\n<idg-card>{{ 'a ${BACKSLASH_U}3000${BACKSLASH_U}2003b' }}</idg-card>`,
+    );
+  });
+
+  it.each(KEPT.map((code) => [code.toString(16).toUpperCase(), code] as const))(
+    "leaves a run of U+%s as it is, which the compiler keeps",
+    (_name, code) => {
+      const space = String.fromCharCode(code);
+      expect(written(`a${space}${space}b`)).not.toContain(
+        `${BACKSLASH_U}${code.toString(16).toUpperCase().padStart(4, "0")}`,
+      );
+    },
+  );
+});
+
+describe("what HTML cannot carry", () => {
+  const note = (state: SandboxState) => SNIPPET_WRITERS.html(state, CARD).notes;
+
+  it.each([
+    ["a NUL in the text", stateOf("idg-card", {}, "a\0b")],
+    ["a lone surrogate in the text", stateOf("idg-card", {}, "a\uD800b")],
+    ["a lone low surrogate in the text", stateOf("idg-card", {}, "a\uDC00b")],
+    ["a NUL in a property", stateOf("idg-card", { heading: "a\0b" }, "")],
+    ["a lone surrogate in a property", stateOf("idg-card", { heading: "a\uD800" }, "")],
+  ])("tells, with %s, that the element would not hold what is set", (_name, state) => {
+    expect(note(state)).toEqual([
+      expect.stringContaining("HTML cannot carry a NUL or a lone surrogate"),
+    ]);
+  });
+
+  it.each([
+    ["plain text", stateOf("idg-card", { heading: "Hello" }, "Body")],
+    ["a pair of surrogates", stateOf("idg-card", {}, "ok \u{1F600}")],
+    ["a tab and a newline", stateOf("idg-card", {}, "a\tb\nc")],
+  ])("says nothing of %s", (_name, state) => {
+    expect(note(state)).toEqual([]);
+  });
+
+  it("says nothing in the snippets of the frameworks, which write both as escapes", () => {
+    const state = stateOf("idg-card", {}, "a\0b\uD800");
+    for (const writer of [SNIPPET_WRITERS.react, SNIPPET_WRITERS.vue]) {
+      expect(writer(state, CARD).notes.join(" ")).not.toContain("cannot carry");
+    }
   });
 });
 
