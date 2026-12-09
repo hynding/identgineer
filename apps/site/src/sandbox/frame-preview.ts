@@ -1,4 +1,4 @@
-import type { Catalogue, CatalogueEntry, PropValue } from "./catalogue.ts";
+import type { Catalogue, CatalogueEntry, ControlledProp, PropValue } from "./catalogue.ts";
 import {
   propsOfElement,
   sameNodes,
@@ -8,10 +8,23 @@ import {
 } from "./slot-content.ts";
 import type { SandboxState } from "./state.ts";
 
-/** An attribute's text for a value: a boolean is present or `"false"`, as Stencil reads them. */
-function attributeText(value: PropValue): string {
-  if (value === true) return "";
+/** An attribute's text for a value that is not a boolean. */
+function attributeText(value: Exclude<PropValue, boolean>): string {
   return typeof value === "string" ? value : String(value);
+}
+
+/**
+ * Gives an element what the state sets for a property of the catalogue. A boolean is the element's
+ * property, true or false: a component made as a form control reads the attribute `"false"` as
+ * true, and the attribute is no more than a way to say the property. Any other value is its
+ * attribute.
+ */
+function setProp(element: HTMLElement, prop: ControlledProp, value: PropValue): void {
+  if (typeof value === "boolean") {
+    (element as unknown as Record<string, unknown>)[prop.name] = value;
+  } else {
+    element.setAttribute(prop.attribute, attributeText(value));
+  }
 }
 
 /**
@@ -58,7 +71,7 @@ function drawNodes(
     const element = document.createElement(node.tag);
     for (const prop of propsOfElement(node.tag, catalogue)) {
       const value = node.props[prop.name];
-      if (value !== undefined) element.setAttribute(prop.attribute, attributeText(value));
+      if (value !== undefined) setProp(element, prop, value);
     }
     if (slot !== undefined && slot !== "") element.setAttribute("slot", slot);
     const children = drawNodes(document, node.children, catalogue, undefined);
@@ -149,7 +162,7 @@ export function drawPreview(
   for (const prop of entry.props) {
     const value = state.props[prop.name];
     if (value === undefined || (reuse && previous.state.props[prop.name] === value)) continue;
-    element.setAttribute(prop.attribute, attributeText(value));
+    setProp(element, prop, value);
   }
   const drawn = drawSlots(element, entry, state.slots, catalogue, reuse ? previous : undefined);
   if (!reuse) {
