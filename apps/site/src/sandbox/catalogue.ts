@@ -254,7 +254,9 @@ export function fitsControl(control: Control, value: unknown): value is PropValu
         Math.abs(value) <= SANDBOX_LIMITS.number
       );
     case "boolean":
-      return typeof value === "boolean";
+      // With no default there is no false to set: the component reads the property unset and false
+      // differently, and a box ticked or not cannot say which was meant, so it is true or unset.
+      return typeof value === "boolean" && (value || control.default !== undefined);
     case "choice":
       return (
         (typeof value === "string" || typeof value === "number") && control.options.includes(value)
@@ -293,6 +295,12 @@ function readControl(source: unknown): Control | undefined {
     case "boolean": {
       const control = { kind: source.kind } as NumberControl | BooleanControl;
       if (source.default === undefined) return control;
+      // A boolean's default is either value, which its control, with no default yet, would not take.
+      if (source.kind === "boolean") {
+        return typeof source.default === "boolean"
+          ? { kind: "boolean", default: source.default }
+          : undefined;
+      }
       return fitsControl(control, source.default)
         ? ({ ...control, default: source.default } as Control)
         : undefined;

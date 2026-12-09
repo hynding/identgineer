@@ -70,8 +70,7 @@ export const WRAPPED_TEXT_NOTE =
   "A slot takes elements, not bare text, so the text of a named slot is written in a span with the slot attribute, as the preview draws it.";
 
 function valueOf(prop: ControlledProp, value: string | number | boolean): SnippetValue | undefined {
-  const fallback = prop.control.default ?? (prop.control.kind === "boolean" ? false : undefined);
-  if (value === fallback) return undefined;
+  if (value === prop.control.default) return undefined;
   if (typeof value === "boolean") return value ? { kind: "flag" } : { kind: "text", text: "false" };
   if (typeof value === "number") return { kind: "number", text: String(value) };
   return { kind: "text", text: value };

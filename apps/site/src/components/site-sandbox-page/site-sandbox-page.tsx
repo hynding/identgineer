@@ -570,7 +570,12 @@ export class SiteSandboxPage {
             invalid={refused !== undefined}
             accessible-description={refused === undefined ? hint : `${hint} ${refused}`}
             onIdgChange={(event: CustomEvent<{ readonly checked: boolean }>) => {
-              if (set(event.detail.checked)) return;
+              // Unticking a property with no default unsets it: it has no false.
+              const next =
+                event.detail.checked || control.default !== undefined
+                  ? event.detail.checked
+                  : undefined;
+              if (set(next)) return;
               (event.target as EventTarget & { checked: boolean }).checked = isChecked(now().value);
               // A checkbox has no field to say it: the panel's live region does.
               if (this.refusal !== undefined) this.announce(this.refusal.text);

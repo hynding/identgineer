@@ -149,36 +149,52 @@ function randomState(entry: CatalogueEntry, next: () => number): SandboxState | 
 
 // -- The tree, normalised so what a framework and the frame draw alike compares equal ------------
 
-/** The text an attribute is given for a value, as the frame writes it. */
+/** The text an attribute is given for a value, as a snippet's template or the frame writes it. */
 function attributeText(value: string | number | boolean): string {
   return value === true ? "" : String(value);
 }
 
-/** A prop's default as attribute text: an attribute with it is the element's own default. */
-function defaultsOf(tag: string): ReadonlyMap<string, string> {
-  const entry = CATALOGUE.components.find((candidate) => candidate.tag === tag);
-  const defaults = new Map<string, string>();
-  for (const prop of entry?.props ?? []) {
-    const fallback = prop.control.default ?? (prop.control.kind === "boolean" ? false : undefined);
-    if (fallback !== undefined) defaults.set(prop.attribute, attributeText(fallback));
-  }
-  return defaults;
+/**
+ * What an element has for a property of its component: the property the frame sets (a boolean is
+ * set as one, true or false), or else the attribute a snippet leaves it, a boolean's as `""` or
+ * `"true"` for true and `"false"` for false; and else what the component would have, which is its
+ * default, or nothing where it has none. No default is assumed: a boolean with none is unset.
+ */
+function effective(element: Element, prop: ControlledProp): string | undefined {
+  const own = (element as unknown as Record<string, unknown>)[prop.name];
+  const attribute = element.getAttribute(prop.attribute);
+  const given =
+    prop.control.kind === "boolean"
+      ? typeof own === "boolean"
+        ? own
+        : attribute === null
+          ? undefined
+          : attribute !== "false"
+      : attribute;
+  const value = given ?? prop.control.default;
+  return value === undefined ? undefined : attributeText(value);
 }
 
 /**
- * An element as a string: its tag, its attributes but those that say what the element's default
- * says (a snippet leaves those out), and its children with adjacent text joined and empty text and
- * the hidden empty span the frame draws for it left out.
+ * An element as a string: its tag, what it has for each property of its component that differs
+ * from the component's own default (a snippet leaves those out), and its children with adjacent
+ * text joined and empty text and the hidden empty span the frame draws for it left out.
  */
 function canonical(node: Node): string {
   if (node.nodeType === 3) return (node as Text).data;
   const element = node as Element;
   const tag = element.localName;
-  const defaults = defaultsOf(tag);
-  const attributes = Array.from(element.attributes)
-    .filter((attribute) => defaults.get(attribute.name) !== attribute.value)
-    .map((attribute) => `${attribute.name}=${JSON.stringify(attribute.value)}`)
-    .sort();
+  const entry = CATALOGUE.components.find((candidate) => candidate.tag === tag);
+  const properties = (entry?.props ?? []).flatMap((prop) => {
+    const value = effective(element, prop);
+    const isDefault =
+      prop.control.default !== undefined && value === attributeText(prop.control.default);
+    return value === undefined || isDefault ? [] : [`${prop.attribute}=${JSON.stringify(value)}`];
+  });
+  const others = Array.from(element.attributes)
+    .filter((attribute) => !entry?.props.some((prop) => prop.attribute === attribute.name))
+    .map((attribute) => `${attribute.name}=${JSON.stringify(attribute.value)}`);
+  const attributes = [...properties, ...others].sort();
   const hiddenEmpty =
     tag === "span" && element.hasAttribute("hidden") && element.childNodes.length <= 1;
   if (hiddenEmpty && element.textContent === "") return "";

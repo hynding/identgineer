@@ -51,3 +51,42 @@ for (const entry of CATALOGUE.components) {
     },
   );
 }
+
+test(
+  "unticking a boolean with no default unsets it, and unticking one with a default sets it to false",
+  TAG,
+  async ({ page }) => {
+    const frame = await openSandbox(
+      page,
+      "/sandbox/#v=1&component=idg-button&prop.accessibleExpanded=true&prop.disabled=true",
+    );
+    const button = frame.locator(".sandbox-frame-root idg-button").first();
+    await expect(button).toHaveJSProperty("accessibleExpanded", true);
+    await page.getByRole("checkbox", { name: "accessibleExpanded", exact: true }).uncheck();
+    await expect(page).toHaveURL(/#v=1&component=idg-button&prop\.disabled=true$/);
+    await expect(frame.locator(".sandbox-frame-root idg-button").first()).not.toHaveAttribute(
+      "accessible-expanded",
+      /.*/,
+    );
+    await expect
+      .poll(() =>
+        frame
+          .locator(".sandbox-frame-root idg-button")
+          .first()
+          .evaluate(
+            (node) => (node as unknown as { accessibleExpanded?: boolean }).accessibleExpanded,
+          ),
+      )
+      .toBeUndefined();
+    await expect(
+      frame.locator(".sandbox-frame-root idg-button button").first(),
+    ).not.toHaveAttribute("aria-expanded", /.*/);
+    await page.getByRole("checkbox", { name: "disabled", exact: true }).uncheck();
+    await expect(page).toHaveURL(/prop\.disabled=false$/);
+    await expect(frame.locator(".sandbox-frame-root idg-button").first()).toHaveJSProperty(
+      "disabled",
+      false,
+    );
+    await expect(frame.locator(".sandbox-frame-root idg-button button").first()).not.toBeDisabled();
+  },
+);
