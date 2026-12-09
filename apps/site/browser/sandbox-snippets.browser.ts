@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { BUNDLES } from "@identgineer/components/bundles";
+import { REGISTRY } from "@identgineer/variations";
 import { readDocsFile } from "../src/reference/docs-file";
 import { sandboxCatalogue } from "../src/sandbox/catalogue-build";
 import { FRAMEWORKS, FRAMEWORK_LABELS, SNIPPET_WRITERS } from "../src/sandbox/snippets";
@@ -52,10 +53,11 @@ async function openComponent(page: Page, hash: string): Promise<void> {
   await reachSnippets(page);
 }
 
-/** Scrolls to the snippet panel, which is mounted when it nears the window, and waits for its tabs. */
+/** Scrolls to the snippet panel, whose writers are fetched when it nears the window, and waits for them. */
 async function reachSnippets(page: Page): Promise<void> {
   await page.locator(".sandbox-snippets").scrollIntoViewIfNeeded();
   await expect(page.getByRole("tablist", { name: "Framework" })).toBeVisible();
+  await expect(page.getByRole("tabpanel").locator("code")).toBeAttached();
 }
 
 test.describe("the sandbox's snippets", () => {
@@ -353,7 +355,7 @@ function scriptsFetched(page: Page): Promise<string[]> {
   );
 }
 
-test.describe("the sandbox's snippet panel, which is mounted when it is near", () => {
+test.describe("the sandbox's snippet panel, whose writers are fetched when it is near", () => {
   // A window short enough, and a component with enough controls, that the panel is far below it.
   const FAR = { width: 375, height: 300 };
   const FAR_HASH = "idg-input";
@@ -370,28 +372,39 @@ test.describe("the sandbox's snippet panel, which is mounted when it is near", (
   }
 
   test(
-    "is not mounted, nor its scripts fetched, while it is far below the window",
+    "is drawn with labels for its tabs, but without tabs, a snippet or its writers, while it is far below the window",
     TAG,
     async ({ page }) => {
       await openFar(page);
-      await expect(page.locator("site-sandbox-snippets")).toHaveCount(0);
-      await expect(page.getByRole("tab")).toHaveCount(0);
-      // The heading and the note are there, with a way for a visitor to ask for the panel.
+      await expect(page.locator(".skeleton-tab")).toHaveText(["HTML", "React", "Vue", "Angular"]);
+      await expect(page.getByRole("tablist")).toHaveCount(0);
+      await expect(page.locator(".sandbox-snippets code")).toHaveCount(0);
+      // The heading and the note are there, with a way for a visitor to ask for the snippets, and
+      // the copy button says why it is not yet to be used.
       await expect(page.getByRole("heading", { name: "Snippets", exact: true })).toBeAttached();
       await expect(page.locator(".sandbox-snippets > .sandbox-note")).toBeAttached();
       await expect(page.getByRole("button", { name: "Show snippets" })).toBeAttached();
+      await expect(page.getByRole("button", { name: "Copy snippet" })).toBeDisabled();
+      await expect(page.getByRole("button", { name: "Copy snippet" })).toHaveAccessibleDescription(
+        "Available once the snippets are shown.",
+      );
     },
   );
 
-  test("is mounted, with its scripts, once the visitor scrolls near it", TAG, async ({ page }) => {
-    await openFar(page);
-    const before = await scriptsFetched(page);
-    await page.getByRole("heading", { name: "Snippets", exact: true }).scrollIntoViewIfNeeded();
-    await expect(page.getByRole("tablist", { name: "Framework" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Show snippets" })).toHaveCount(0);
-    expect((await scriptsFetched(page)).length).toBeGreaterThan(before.length);
-    await expect.poll(() => shown(page)).toContain("<idg-input></idg-input>");
-  });
+  test(
+    "fetches the writers, and shows the snippet, once the visitor scrolls near it",
+    TAG,
+    async ({ page }) => {
+      await openFar(page);
+      const before = await scriptsFetched(page);
+      await page.getByRole("heading", { name: "Snippets", exact: true }).scrollIntoViewIfNeeded();
+      await expect(page.getByRole("tabpanel").locator("code")).toBeAttached();
+      await expect(page.getByRole("button", { name: "Show snippets" })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Copy snippet" })).toBeEnabled();
+      expect((await scriptsFetched(page)).length).toBeGreaterThan(before.length);
+      await expect.poll(() => shown(page)).toContain("<idg-input></idg-input>");
+    },
+  );
 
   test(
     "shifts nothing in view while the visitor scrolls down through where it mounts",
@@ -418,7 +431,7 @@ test.describe("the sandbox's snippet panel, which is mounted when it is near", (
         await page.mouse.wheel(0, 150);
         await page.waitForTimeout(40);
       }
-      await expect(page.getByRole("tablist", { name: "Framework" })).toBeVisible();
+      await expect(page.getByRole("tabpanel").locator("code")).toBeAttached();
       const shifts = await page.evaluate(() =>
         (window as unknown as { shifts: number[] }).shifts.reduce((sum, value) => sum + value, 0),
       );
@@ -450,7 +463,7 @@ test.describe("the sandbox's snippet panel, which is mounted when it is near", (
             await expect(page.getByRole("button", { name: "Show snippets" })).toBeAttached();
             const placeholder = await height();
             await page.getByRole("button", { name: "Show snippets" }).click();
-            await expect(page.getByRole("tablist", { name: "Framework" })).toBeVisible();
+            await expect(page.getByRole("tabpanel").locator("code")).toBeAttached();
             for (const framework of FRAMEWORKS) {
               await tab(page, framework).click();
               await settled(page);
@@ -496,7 +509,7 @@ test.describe("the sandbox's snippet panel, which is mounted when it is near", (
           (window as unknown as { fireNear: () => void }).fireNear();
           return at;
         });
-        await expect(page.getByRole("tablist", { name: "Framework" })).toBeVisible();
+        await expect(page.getByRole("tabpanel").locator("code")).toBeAttached();
         await settled(page);
         const added = await page.evaluate((from) => {
           const shifts = (window as unknown as { shifts: { value: number; at: number }[] }).shifts;
@@ -564,7 +577,7 @@ test.describe("the sandbox's snippet panel, which is mounted when it is near", (
       await page.getByRole("button", { name: "Show snippets" }).evaluate((button) => {
         if (button instanceof HTMLElement) button.click();
       });
-      await expect(page.getByRole("tablist", { name: "Framework" })).toBeVisible();
+      await expect(page.getByRole("tabpanel").locator("code")).toBeAttached();
       await expect(tab(page, "html")).toBeFocused();
     },
   );
@@ -579,7 +592,7 @@ test.describe("the sandbox's snippet panel, which is mounted when it is near", (
       await page.evaluate(() => {
         (window as unknown as { fireNear: () => void }).fireNear();
       });
-      await expect(page.getByRole("tablist", { name: "Framework" })).toBeVisible();
+      await expect(page.getByRole("tabpanel").locator("code")).toBeAttached();
       await expect(tab(page, "html")).toBeFocused();
     },
   );
@@ -593,7 +606,7 @@ test.describe("the sandbox's snippet panel, which is mounted when it is near", (
       await page.evaluate(() => {
         (window as unknown as { fireNear: () => void }).fireNear();
       });
-      await expect(page.getByRole("tablist", { name: "Framework" })).toBeVisible();
+      await expect(page.getByRole("tabpanel").locator("code")).toBeAttached();
       // Given time to move it, were it going to.
       await page.waitForTimeout(500);
       expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
@@ -606,9 +619,200 @@ test.describe("the sandbox's snippet panel, which is mounted when it is near", (
     });
     await page.setViewportSize(FAR);
     await openSandbox(page, `/sandbox/#v=1&component=${FAR_HASH}`);
-    await expect(page.getByRole("tablist", { name: "Framework" })).toBeAttached();
+    await expect(page.getByRole("tabpanel").locator("code")).toBeAttached();
     await expect(page.getByRole("button", { name: "Show snippets" })).toHaveCount(0);
   });
+});
+
+// The snippet's box has a block size it never loses to the tabs or the Copy row, in any design, layout,
+// UX mode and text size: the least is 12rem of the root's font size.
+const DESIGNS = REGISTRY.design.variations.map((variation) => variation.id);
+const UX_MODES = REGISTRY.ux.variations.map((variation) => variation.id);
+const BOX_FLOOR_REM = 12;
+
+test.describe("the sandbox's snippet box, in every design and UX mode", () => {
+  for (const width of [320, 390, 768, 1920]) {
+    for (const textSize of ["100%", "200%"]) {
+      test(
+        `is visible, scrolls to its last line and overlaps nothing at ${String(width)}px, text ${textSize}`,
+        TAG,
+        async ({ page }) => {
+          test.setTimeout(240_000);
+          await page.setViewportSize({ width, height: 900 });
+          await openComponent(page, "idg-input&prop.required=true");
+          await expect(page.getByRole("tabpanel").locator("code")).toBeAttached();
+          await tab(page, "angular").click();
+          await page.evaluate((fontSize) => {
+            document.documentElement.style.fontSize = fontSize;
+          }, textSize);
+          const problems: string[] = [];
+          for (const [designIndex, design] of DESIGNS.entries()) {
+            for (const [uxIndex, ux] of UX_MODES.entries()) {
+              // The top bar for every pair, and the layouts in turn, which give the panel other widths.
+              for (const layout of [
+                "top-bar",
+                LAYOUTS[(designIndex + uxIndex) % LAYOUTS.length] ?? "top-bar",
+              ]) {
+                await page.evaluate(
+                  ([nextDesign, nextLayout, nextUx]) => {
+                    const root = document.documentElement;
+                    root.dataset.design = nextDesign;
+                    root.dataset.layout = nextLayout;
+                    root.dataset.ux = nextUx;
+                  },
+                  [design, layout, ux] as const,
+                );
+                await settled(page);
+                await page.waitForTimeout(60);
+                const found = await page.evaluate((floorRem) => {
+                  const rect = (element: Element | null | undefined) =>
+                    element?.getBoundingClientRect();
+                  const panel = document.querySelector("idg-tab-panel:not([hidden])");
+                  const box = panel?.querySelector(".sandbox-snippet-scroll");
+                  const tabs = document.querySelector(".sandbox-snippets idg-tabs");
+                  const list = tabs?.shadowRoot?.querySelector('[role="tablist"]');
+                  const actions = document.querySelector(".sandbox-snippet-actions");
+                  const boxRect = rect(box);
+                  if (box === null || box === undefined || boxRect === undefined) return ["no box"];
+                  const out: string[] = [];
+                  const rootSize = parseFloat(getComputedStyle(document.documentElement).fontSize);
+                  if (boxRect.height < floorRem * rootSize - 0.5) {
+                    out.push(
+                      `box ${String(Math.round(boxRect.height))}px, less than ${String(floorRem)}rem`,
+                    );
+                  }
+                  const apart = (name: string, other: Element | null | undefined) => {
+                    const near = rect(other);
+                    if (near === undefined) return;
+                    const across =
+                      Math.min(boxRect.right, near.right) - Math.max(boxRect.left, near.left);
+                    const down =
+                      Math.min(boxRect.bottom, near.bottom) - Math.max(boxRect.top, near.top);
+                    if (across > 0.5 && down > 0.5) out.push(`the box overlaps the ${name}`);
+                  };
+                  apart("tab list", list);
+                  apart("copy row", actions);
+                  // Its last line is reachable: scrolled to the end, the end of what it holds is in it.
+                  box.scrollTop = box.scrollHeight;
+                  const last = box.lastElementChild;
+                  const lastRect = rect(last);
+                  if (lastRect !== undefined && lastRect.bottom > boxRect.bottom + 1) {
+                    out.push("the last line is not reachable");
+                  }
+                  return out;
+                }, BOX_FLOOR_REM);
+                if (found.length > 0)
+                  problems.push(`${design} ${layout} ${ux}: ${found.join("; ")}`);
+              }
+            }
+          }
+          expect(problems).toEqual([]);
+        },
+      );
+    }
+  }
+});
+
+// What stands in for the tabs until they mount has the list's height and the box and the Copy row
+// their places, in every design, layout, UX mode and text size, so mounting moves nothing.
+test.describe("the sandbox's snippet panel before and after it mounts", () => {
+  for (const width of [320, 390, 768, 1920]) {
+    for (const textSize of ["100%", "200%"]) {
+      test(
+        `holds the list, the box and the Copy row where they were at ${String(width)}px, text ${textSize}`,
+        TAG,
+        async ({ page }) => {
+          test.setTimeout(240_000);
+          await page.addInitScript(() => {
+            Object.assign(window, {
+              IntersectionObserver: class {
+                observe() {
+                  return undefined;
+                }
+                disconnect() {
+                  return undefined;
+                }
+                unobserve() {
+                  return undefined;
+                }
+                takeRecords() {
+                  return [];
+                }
+              },
+            });
+          });
+          await page.setViewportSize({ width, height: 900 });
+          await openSandbox(page, "/sandbox/#v=1&component=idg-input&prop.required=true");
+          await page.evaluate((fontSize) => {
+            document.documentElement.style.fontSize = fontSize;
+          }, textSize);
+          const places = () =>
+            page.evaluate(() => {
+              // Where each stands in the section, so where the page is scrolled to does not count.
+              const section = document.querySelector(".sandbox-snippets")?.getBoundingClientRect();
+              const box = (element: Element | null | undefined) => {
+                const rect = element?.getBoundingClientRect();
+                return rect === undefined || section === undefined
+                  ? "none"
+                  : [rect.left - section.left, rect.top - section.top, rect.width, rect.height]
+                      .map((value) => Math.round(value * 10) / 10)
+                      .join(" ");
+              };
+              const real = document
+                .querySelector(".sandbox-snippets idg-tabs")
+                ?.shadowRoot?.querySelector('[role="tablist"]');
+              return {
+                list: box(real ?? document.querySelector(".skeleton-list")),
+                box: box(document.querySelector(".sandbox-snippet-scroll")),
+                actions: box(document.querySelector(".sandbox-snippet-actions")),
+                section: box(document.querySelector(".sandbox-snippets")),
+              };
+            });
+          const setters = (design: string, layout: string, ux: string) =>
+            page.evaluate(
+              ([nextDesign, nextLayout, nextUx]) => {
+                const root = document.documentElement;
+                root.dataset.design = nextDesign;
+                root.dataset.layout = nextLayout;
+                root.dataset.ux = nextUx;
+              },
+              [design, layout, ux] as const,
+            );
+          const combinations: [string, string, string][] = [];
+          for (const [designIndex, design] of DESIGNS.entries()) {
+            for (const [uxIndex, ux] of UX_MODES.entries()) {
+              combinations.push([design, "top-bar", ux]);
+              combinations.push([
+                design,
+                LAYOUTS[(designIndex + uxIndex) % LAYOUTS.length] ?? "top-bar",
+                ux,
+              ]);
+            }
+          }
+          const before = new Map<string, Awaited<ReturnType<typeof places>>>();
+          for (const [design, layout, ux] of combinations) {
+            await setters(design, layout, ux);
+            await settled(page);
+            before.set(`${design} ${layout} ${ux}`, await places());
+          }
+          await page.getByRole("button", { name: "Show snippets" }).click();
+          await expect(page.getByRole("tabpanel").locator("code")).toBeAttached();
+          const moved: string[] = [];
+          for (const [design, layout, ux] of combinations) {
+            await setters(design, layout, ux);
+            await settled(page);
+            const key = `${design} ${layout} ${ux}`;
+            const after = await places();
+            const was = before.get(key);
+            if (JSON.stringify(was) !== JSON.stringify(after)) {
+              moved.push(`${key}: ${JSON.stringify(was)} became ${JSON.stringify(after)}`);
+            }
+          }
+          expect(moved).toEqual([]);
+        },
+      );
+    }
+  }
 });
 
 test.describe("the sandbox's accessibility notes", () => {
