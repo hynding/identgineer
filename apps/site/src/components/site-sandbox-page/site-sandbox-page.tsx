@@ -426,8 +426,8 @@ export class SiteSandboxPage {
       this.emptyKeys.clear();
     }
     // The same component's blocks keep their keys where a slot holds as many as before, so a
-    // block's properties left open stay open; the drafts typed for those keys belong to the state
-    // before, and go.
+    // block's properties left open stay open where the same element is in its place; the drafts
+    // typed for those keys belong to the state before, and go.
     this.drafts = {};
     this.blockDrafts = {};
     this.refusal = undefined;
@@ -502,9 +502,11 @@ export class SiteSandboxPage {
   }
 
   /**
-   * Text typed for a property: its value when the control takes it, unset when empty or refused, so
-   * a refused text never leaves the part of it typed before it was refused (`javascript` before
-   * `javascript:`) drawn.
+   * Text typed for a property, set as `typedValue` gives it: its value when the control takes it,
+   * unset when empty, and unset with the text kept as a draft when the control refuses it, so a
+   * refused text never leaves the part of it typed before it was refused (`javascript` before
+   * `javascript:`) drawn; a text holding half of a character is refused whole, and the property
+   * keeps its value.
    */
   private typed(tag: string, drawnIn: number, prop: ControlledProp, text: string): boolean {
     let made = false;
@@ -808,7 +810,9 @@ export class SiteSandboxPage {
     const set = Object.keys(node.props).length;
     const drawnIn = this.generation;
     return (
-      <details class="sandbox-block-props">
+      // Keyed by the element, so the panel a block keeps open across an opening of the same
+      // component is open only while the same element is in its place: another starts folded away.
+      <details class="sandbox-block-props" key={`props ${node.tag}`}>
         <summary>
           Properties of <code>{node.tag}</code> ({String(set)} set)
         </summary>
