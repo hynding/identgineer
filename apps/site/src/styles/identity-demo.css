@@ -1,0 +1,191 @@
+/* The identity demo's page: a stylesheet of its own, linked by that page alone. Every size is a
+   token, as in site.css, and each block takes the room it has, down to a phone with the text
+   enlarged. */
+
+/* A word is broken only when it cannot fit on a line of its own, so the blocks around it make room
+   first. */
+.demo {
+  container: demo / inline-size;
+  overflow-wrap: break-word;
+  padding-block-end: var(--idg-layout-section-gap);
+}
+
+.demo-script-note {
+  margin: 0;
+}
+
+.demo-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--idg-layout-section-gap);
+}
+
+.demo-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(var(--idg-space-m) * var(--idg-density-gap-scale));
+  justify-items: start;
+}
+
+.demo-section > * {
+  max-inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.demo-section h2,
+.demo-section p,
+.demo-section ol,
+.demo-section ul,
+.demo-section dl {
+  margin: 0;
+}
+
+.demo code {
+  font-family: var(--idg-font-family-mono);
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+}
+
+.demo-notice {
+  max-inline-size: var(--idg-size-xl);
+}
+
+.demo-steps,
+.demo-limits {
+  display: grid;
+  gap: var(--idg-space-xs);
+  padding-inline-start: var(--idg-space-l);
+  max-inline-size: var(--idg-density-measure);
+}
+
+.demo-credentials {
+  display: grid;
+  gap: var(--idg-space-xs);
+  padding: var(--idg-space-m);
+  border: var(--idg-border-width) var(--idg-border-style) var(--idg-color-border);
+  border-radius: var(--idg-shape-radius-md);
+  background: var(--idg-color-bg-subtle);
+}
+
+.demo-credentials dt {
+  color: var(--idg-color-text-muted);
+  font-size: calc(var(--idg-font-size-step-neg1) * var(--idg-ux-type-scale));
+}
+
+.demo-credentials dd {
+  margin: 0;
+}
+
+/* The signed-out forms and the signed-in profile each read in a column no wider than a form's. */
+.demo-signed-out,
+.demo-signed-in {
+  display: grid;
+  gap: calc(var(--idg-space-m) * var(--idg-density-gap-scale));
+  inline-size: 100%;
+  max-inline-size: var(--idg-size-l);
+}
+
+.demo-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--idg-space-xs);
+}
+
+.demo-form,
+.demo-reset {
+  box-sizing: border-box;
+  display: grid;
+  gap: calc(var(--idg-space-m) * var(--idg-density-gap-scale));
+  justify-items: start;
+  padding: calc(var(--idg-space-l) * var(--idg-density-gap-scale));
+  border: var(--idg-border-width) var(--idg-border-style) var(--idg-color-border);
+  border-radius: var(--idg-shape-radius-md);
+  background: var(--idg-color-bg-subtle);
+}
+
+.demo-reset {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.demo-form > *,
+.demo-reset > * {
+  justify-self: stretch;
+  min-inline-size: 0;
+}
+
+.demo-hint {
+  display: grid;
+  gap: var(--idg-space-s);
+  justify-items: start;
+}
+
+.demo-hint p {
+  margin: 0;
+}
+
+.demo-device {
+  display: grid;
+  gap: var(--idg-space-xs);
+  justify-items: start;
+}
+
+.demo-device p {
+  margin: 0;
+  color: var(--idg-color-text-muted);
+}
+
+.demo-device p:empty {
+  display: none;
+}
+
+.demo-pending,
+.demo-empty,
+.demo-lede {
+  color: var(--idg-color-text-muted);
+}
+
+.demo-lede {
+  max-inline-size: var(--idg-density-measure);
+}
+
+.demo-mails,
+.demo-log {
+  display: grid;
+  gap: var(--idg-space-xs);
+  inline-size: 100%;
+  max-inline-size: var(--idg-size-xl);
+  padding: 0;
+  list-style: none;
+}
+
+.demo-mail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--idg-space-2xs) var(--idg-space-m);
+  align-items: baseline;
+  padding: var(--idg-space-s) var(--idg-space-m);
+  border: var(--idg-border-width) var(--idg-border-style) var(--idg-color-border);
+  border-radius: var(--idg-shape-radius-md);
+  background: var(--idg-color-bg-subtle);
+}
+
+.demo-state {
+  font-weight: var(--idg-font-weight-semibold);
+}
+
+.demo-state[data-state="usable"] {
+  color: var(--idg-color-text);
+}
+
+.demo-state[data-state="expired"],
+.demo-state[data-state="replaced"] {
+  color: var(--idg-color-text-muted);
+}
+
+.demo-log li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--idg-space-xs);
+}

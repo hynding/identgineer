@@ -86,6 +86,20 @@ export namespace Components {
         "navigation": string;
     }
     /**
+     * The demonstration of the account flow: the library's own forms, profile and menu, given the real
+     * identity client, which talks to a backend that is a function in this page (`createMockBackend`).
+     * Nothing leaves the page, so the page needs no permission its policy does not give, and what a
+     * visitor does is gone when the page is. The client is made in the browser only, so the prerendered
+     * page shows the same structure without one.
+     */
+    interface SiteIdentityDemoPage {
+        /**
+          * The labels the CMS gives the navigation's pages, as JSON, from the prerenderer.
+          * @default ""
+         */
+        "navigation": string;
+    }
+    /**
      * The page a server sends for an address the site does not have. It is served at that address, so
      * every link on it is root-relative and nothing in the navigation is marked as current.
      */
@@ -285,6 +299,19 @@ declare global {
         new (): HTMLSiteHomeElement;
     };
     /**
+     * The demonstration of the account flow: the library's own forms, profile and menu, given the real
+     * identity client, which talks to a backend that is a function in this page (`createMockBackend`).
+     * Nothing leaves the page, so the page needs no permission its policy does not give, and what a
+     * visitor does is gone when the page is. The client is made in the browser only, so the prerendered
+     * page shows the same structure without one.
+     */
+    interface HTMLSiteIdentityDemoPageElement extends Components.SiteIdentityDemoPage, HTMLStencilElement {
+    }
+    var HTMLSiteIdentityDemoPageElement: {
+        prototype: HTMLSiteIdentityDemoPageElement;
+        new (): HTMLSiteIdentityDemoPageElement;
+    };
+    /**
      * The page a server sends for an address the site does not have. It is served at that address, so
      * every link on it is root-relative and nothing in the navigation is marked as current.
      */
@@ -392,6 +419,7 @@ declare global {
         "site-content-page": HTMLSiteContentPageElement;
         "site-dashboard-view": HTMLSiteDashboardViewElement;
         "site-home": HTMLSiteHomeElement;
+        "site-identity-demo-page": HTMLSiteIdentityDemoPageElement;
         "site-not-found": HTMLSiteNotFoundElement;
         "site-properties-view": HTMLSitePropertiesViewElement;
         "site-sandbox-frame": HTMLSiteSandboxFrameElement;
@@ -465,6 +493,20 @@ declare namespace LocalJSX {
      * and corner comes from the tokens, so each theme, design, layout and UX mode re-skins it.
      */
     interface SiteHome {
+        /**
+          * The labels the CMS gives the navigation's pages, as JSON, from the prerenderer.
+          * @default ""
+         */
+        "navigation"?: string;
+    }
+    /**
+     * The demonstration of the account flow: the library's own forms, profile and menu, given the real
+     * identity client, which talks to a backend that is a function in this page (`createMockBackend`).
+     * Nothing leaves the page, so the page needs no permission its policy does not give, and what a
+     * visitor does is gone when the page is. The client is made in the browser only, so the prerendered
+     * page shows the same structure without one.
+     */
+    interface SiteIdentityDemoPage {
         /**
           * The labels the CMS gives the navigation's pages, as JSON, from the prerenderer.
           * @default ""
@@ -617,6 +659,9 @@ declare namespace LocalJSX {
     interface SiteHomeAttributes {
         "navigation": string;
     }
+    interface SiteIdentityDemoPageAttributes {
+        "navigation": string;
+    }
     interface SiteNotFoundAttributes {
         "navigation": string;
     }
@@ -640,6 +685,7 @@ declare namespace LocalJSX {
         "site-content-page": Omit<SiteContentPage, keyof SiteContentPageAttributes> & { [K in keyof SiteContentPage & keyof SiteContentPageAttributes]?: SiteContentPage[K] } & { [K in keyof SiteContentPage & keyof SiteContentPageAttributes as `attr:${K}`]?: SiteContentPageAttributes[K] } & { [K in keyof SiteContentPage & keyof SiteContentPageAttributes as `prop:${K}`]?: SiteContentPage[K] };
         "site-dashboard-view": SiteDashboardView;
         "site-home": Omit<SiteHome, keyof SiteHomeAttributes> & { [K in keyof SiteHome & keyof SiteHomeAttributes]?: SiteHome[K] } & { [K in keyof SiteHome & keyof SiteHomeAttributes as `attr:${K}`]?: SiteHomeAttributes[K] } & { [K in keyof SiteHome & keyof SiteHomeAttributes as `prop:${K}`]?: SiteHome[K] };
+        "site-identity-demo-page": Omit<SiteIdentityDemoPage, keyof SiteIdentityDemoPageAttributes> & { [K in keyof SiteIdentityDemoPage & keyof SiteIdentityDemoPageAttributes]?: SiteIdentityDemoPage[K] } & { [K in keyof SiteIdentityDemoPage & keyof SiteIdentityDemoPageAttributes as `attr:${K}`]?: SiteIdentityDemoPageAttributes[K] } & { [K in keyof SiteIdentityDemoPage & keyof SiteIdentityDemoPageAttributes as `prop:${K}`]?: SiteIdentityDemoPage[K] };
         "site-not-found": Omit<SiteNotFound, keyof SiteNotFoundAttributes> & { [K in keyof SiteNotFound & keyof SiteNotFoundAttributes]?: SiteNotFound[K] } & { [K in keyof SiteNotFound & keyof SiteNotFoundAttributes as `attr:${K}`]?: SiteNotFoundAttributes[K] } & { [K in keyof SiteNotFound & keyof SiteNotFoundAttributes as `prop:${K}`]?: SiteNotFound[K] };
         "site-properties-view": SitePropertiesView;
         "site-sandbox-frame": Omit<SiteSandboxFrame, keyof SiteSandboxFrameAttributes> & { [K in keyof SiteSandboxFrame & keyof SiteSandboxFrameAttributes]?: SiteSandboxFrame[K] } & { [K in keyof SiteSandboxFrame & keyof SiteSandboxFrameAttributes as `attr:${K}`]?: SiteSandboxFrameAttributes[K] } & { [K in keyof SiteSandboxFrame & keyof SiteSandboxFrameAttributes as `prop:${K}`]?: SiteSandboxFrame[K] };
@@ -691,6 +737,14 @@ declare module "@stencil/core" {
              * and corner comes from the tokens, so each theme, design, layout and UX mode re-skins it.
              */
             "site-home": LocalJSX.IntrinsicElements["site-home"] & JSXBase.HTMLAttributes<HTMLSiteHomeElement>;
+            /**
+             * The demonstration of the account flow: the library's own forms, profile and menu, given the real
+             * identity client, which talks to a backend that is a function in this page (`createMockBackend`).
+             * Nothing leaves the page, so the page needs no permission its policy does not give, and what a
+             * visitor does is gone when the page is. The client is made in the browser only, so the prerendered
+             * page shows the same structure without one.
+             */
+            "site-identity-demo-page": LocalJSX.IntrinsicElements["site-identity-demo-page"] & JSXBase.HTMLAttributes<HTMLSiteIdentityDemoPageElement>;
             /**
              * The page a server sends for an address the site does not have. It is served at that address, so
              * every link on it is root-relative and nothing in the navigation is marked as current.

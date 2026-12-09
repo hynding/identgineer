@@ -1,0 +1,77 @@
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseHtmlToDocument } from "@stencil/core/mock-doc";
+import { beforeAll, describe, expect, it } from "vitest";
+import { HEADERS_FILE, type HeadersFile } from "../scripts/security-headers";
+import { DEMO_ACCOUNT } from "../src/sandbox/mock-backend";
+import { pageFile } from "../src/routes";
+
+const WWW = fileURLToPath(new URL("../www", import.meta.url));
+const built = existsSync(join(WWW, HEADERS_FILE));
+const DEMO_FILE = pageFile("/sandbox/identity/");
+const DEMO_STYLESHEET = "/assets/identity-demo.css";
+
+function htmlFilesIn(directory: string): string[] {
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) return htmlFilesIn(path);
+    return entry.name.endsWith(".html") ? [relative(WWW, path)] : [];
+  });
+}
+
+function documentOf(file: string): Document {
+  return parseHtmlToDocument(readFileSync(join(WWW, file), "utf8")) as unknown as Document;
+}
+
+function stylesheetsOf(document: Document): string[] {
+  return [...document.querySelectorAll('link[rel="stylesheet"]')].map(
+    (link) => link.getAttribute("href") ?? "",
+  );
+}
+
+// The demo works under the site's usual policy, so the build must give it nothing of its own: no
+// header of its own, no permission to connect, and a stylesheet that only its page loads.
+describe.skipIf(!built)("the identity demo in the built site", () => {
+  let headers: HeadersFile;
+  beforeAll(() => {
+    headers = JSON.parse(readFileSync(join(WWW, HEADERS_FILE), "utf8")) as HeadersFile;
+  });
+
+  it("is a page of its own with the stylesheet that only it loads", () => {
+    const withIt = htmlFilesIn(WWW).filter((file) =>
+      stylesheetsOf(documentOf(file)).includes(DEMO_STYLESHEET),
+    );
+    expect(withIt).toEqual([DEMO_FILE]);
+    expect(existsSync(join(WWW, "assets/identity-demo.css"))).toBe(true);
+  });
+
+  it("is linked from the sandbox page", () => {
+    const links = [...documentOf(pageFile("/sandbox/")).querySelectorAll("a")].map((link) =>
+      link.getAttribute("href"),
+    );
+    expect(links).toContain("/sandbox/identity/");
+  });
+
+  it("has no header of its own, and the policy it is served under connects to nothing", () => {
+    expect(headers.files[DEMO_FILE]).toBeUndefined();
+    const policy = headers.headers["Content-Security-Policy"] ?? "";
+    expect(policy).toContain("default-src 'none'");
+    expect(policy).not.toContain("connect-src");
+  });
+
+  it("says it is a demonstration and shows the credentials of the demo account", () => {
+    const text = documentOf(DEMO_FILE).body.textContent ?? "";
+    expect(text).toContain("Nothing on this page is sent anywhere");
+    for (const value of [DEMO_ACCOUNT.username, DEMO_ACCOUNT.email, DEMO_ACCOUNT.password]) {
+      expect(text).toContain(value);
+    }
+  });
+
+  it("says what it leaves out", () => {
+    const text = documentOf(DEMO_FILE).body.textContent ?? "";
+    for (const topic of ["Third-party sign-in", "Passkeys", "Email confirmation"]) {
+      expect(text).toContain(topic);
+    }
+  });
+});

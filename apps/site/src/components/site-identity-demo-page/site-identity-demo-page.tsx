@@ -1,0 +1,399 @@
+import { Build, Component, Prop, State, h } from "@stencil/core";
+import type { IdentityClient, IdentityState } from "@identgineer/identity";
+import { createDemoClient } from "../../sandbox/identity-demo/demo-client";
+import { mailStates, nextChange } from "../../sandbox/identity-demo/mail-state";
+import {
+  DEMO_ACCOUNT,
+  RESET_CODE_MINUTES,
+  createMockBackend,
+  type MockBackend,
+} from "../../sandbox/mock-backend";
+import { SiteShell } from "../../shell/site-shell";
+
+/** The newest requests the page lists; the backend keeps more. */
+const SHOWN_REQUESTS = 30;
+
+type FormView = "sign-in" | "register" | "reset";
+
+const FORM_VIEWS: readonly { readonly view: FormView; readonly label: string }[] = [
+  { view: "sign-in", label: "Sign in" },
+  { view: "register", label: "Register" },
+  { view: "reset", label: "Reset password" },
+];
+
+const STEPS: readonly string[] = [
+  "Sign in as the demo account, or register one of your own.",
+  "Change the profile and save it, then change the password.",
+  "Add another device and end its session from the list.",
+  "Sign out, ask for a password reset, then copy the code from the mail below.",
+];
+
+/** The client as the library's elements take it, or nothing in the prerendered page, which has none. */
+function clientOf(client: IdentityClient | undefined): { client: IdentityClient } | object {
+  return client === undefined ? {} : { client };
+}
+
+function timeOf(milliseconds: number): string {
+  return new Date(milliseconds).toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+}
+
+/**
+ * The demonstration of the account flow: the library's own forms, profile and menu, given the real
+ * identity client, which talks to a backend that is a function in this page (`createMockBackend`).
+ * Nothing leaves the page, so the page needs no permission its policy does not give, and what a
+ * visitor does is gone when the page is. The client is made in the browser only, so the prerendered
+ * page shows the same structure without one.
+ */
+@Component({ tag: "site-identity-demo-page" })
+export class SiteIdentityDemoPage {
+  /** The labels the CMS gives the navigation's pages, as JSON, from the prerenderer. */
+  @Prop() readonly navigation: string = "";
+
+  @State() private identity: IdentityState = { status: "unknown" };
+  @State() private form: FormView = "sign-in";
+  @State() private resetMode: "request" | "complete" = "request";
+  @State() private resetAsked = false;
+  /** Counts what changed in the backend, so the mail and the log are drawn again. */
+  @State() private revision = 0;
+  @State() private now = Date.now();
+  /** Remounts the profile, which lists the sessions once when it is drawn. */
+  @State() private profileRun = 0;
+  /** Remounts the whole stage after "Start again", so every element starts with the new client. */
+  @State() private run = 0;
+  @State() private deviceNotice = "";
+
+  private backend: MockBackend | undefined;
+  private client: IdentityClient | undefined;
+  private stopListening: (() => void) | undefined;
+  private unsubscribe: (() => void) | undefined;
+  private expiry: ReturnType<typeof setTimeout> | undefined;
+
+  connectedCallback(): void {
+    if (!Build.isBrowser) return;
+    const backend = createMockBackend();
+    this.backend = backend;
+    this.stopListening = backend.subscribe(() => {
+      this.revision += 1;
+      this.scheduleExpiry();
+    });
+    this.start();
+  }
+
+  disconnectedCallback(): void {
+    this.stopListening?.();
+    this.stopListening = undefined;
+    this.release();
+    clearTimeout(this.expiry);
+  }
+
+  private start(): void {
+    const { backend } = this;
+    if (backend === undefined) return;
+    const client = createDemoClient(backend);
+    this.client = client;
+    this.identity = client.getState();
+    this.unsubscribe = client.subscribe((state) => {
+      this.identity = state;
+    });
+  }
+
+  private release(): void {
+    this.unsubscribe?.();
+    this.unsubscribe = undefined;
+    this.client?.dispose();
+    this.client = undefined;
+  }
+
+  /** Draws the mails again when the code that expires next does, so its state is never stale. */
+  private scheduleExpiry(): void {
+    clearTimeout(this.expiry);
+    this.now = Date.now();
+    const due = nextChange(this.backend?.outbox() ?? [], this.now);
+    if (due === undefined) return;
+    this.expiry = setTimeout(() => this.scheduleExpiry(), Math.max(due - this.now, 0) + 1);
+  }
+
+  private readonly startAgain = (): void => {
+    const { backend } = this;
+    if (backend === undefined) return;
+    this.release();
+    backend.reset();
+    this.form = "sign-in";
+    this.resetMode = "request";
+    this.resetAsked = false;
+    this.deviceNotice = "";
+    this.run += 1;
+    this.start();
+  };
+
+  private readonly addDevice = (): void => {
+    const { identity, backend } = this;
+    if (identity.status !== "signed-in" || backend === undefined) return;
+    const added = backend.addDevice(identity.user.id);
+    this.deviceNotice = added ? "Another device signed in. It is in the list of sessions." : "";
+    if (added) this.profileRun += 1;
+  };
+
+  private renderNotice() {
+    return (
+      <idg-alert variant="info" class="demo-notice">
+        <span slot="title">A demonstration</span>
+        Nothing on this page is sent anywhere. The accounts, sessions and mails below are made by a
+        small program in this page, and they are gone when you close it or start again.
+      </idg-alert>
+    );
+  }
+
+  private renderIntroduction() {
+    return (
+      <section class="demo-section" aria-labelledby="demo-try">
+        <h2 id="demo-try">What to try</h2>
+        <ol class="demo-steps">
+          {STEPS.map((step) => (
+            <li>{step}</li>
+          ))}
+        </ol>
+        <dl class="demo-credentials">
+          <div>
+            <dt>Username</dt>
+            <dd>
+              <code>{DEMO_ACCOUNT.username}</code>
+            </dd>
+          </div>
+          <div>
+            <dt>Email</dt>
+            <dd>
+              <code>{DEMO_ACCOUNT.email}</code>
+            </dd>
+          </div>
+          <div>
+            <dt>Password</dt>
+            <dd>
+              <code>{DEMO_ACCOUNT.password}</code>
+            </dd>
+          </div>
+        </dl>
+        <idg-button variant="secondary" onClick={this.startAgain}>
+          Start again
+        </idg-button>
+      </section>
+    );
+  }
+
+  private renderFormChoice() {
+    return (
+      <div class="demo-choice" role="group" aria-label="Form">
+        {FORM_VIEWS.map(({ view, label }) => (
+          <idg-button
+            variant={this.form === view ? "primary" : "secondary"}
+            size="sm"
+            onClick={() => {
+              this.form = view;
+            }}
+          >
+            {label}
+            {this.form === view ? <span class="visually-hidden"> (shown)</span> : null}
+          </idg-button>
+        ))}
+      </div>
+    );
+  }
+
+  private renderReset(client: IdentityClient | undefined) {
+    return (
+      <div class="demo-reset">
+        <idg-password-reset
+          {...clientOf(client)}
+          mode={this.resetMode}
+          onIdgResetRequested={() => {
+            this.resetAsked = true;
+          }}
+        />
+        {this.resetAsked && this.resetMode === "request" ? (
+          <div class="demo-hint">
+            <p>
+              The mail with the code is in the <a href="#demo-mail">mail</a> below. It is valid for{" "}
+              {RESET_CODE_MINUTES} minutes.
+            </p>
+            <idg-button
+              variant="secondary"
+              onClick={() => {
+                this.resetMode = "complete";
+              }}
+            >
+              I have the code
+            </idg-button>
+          </div>
+        ) : null}
+        {this.resetMode === "complete" ? (
+          <idg-button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              this.resetMode = "request";
+              this.resetAsked = false;
+            }}
+          >
+            Ask for another code
+          </idg-button>
+        ) : null}
+      </div>
+    );
+  }
+
+  private renderForm(client: IdentityClient | undefined) {
+    switch (this.form) {
+      case "sign-in":
+        return <idg-sign-in {...clientOf(client)} />;
+      case "register":
+        return <idg-register {...clientOf(client)} />;
+      case "reset":
+        return this.renderReset(client);
+    }
+  }
+
+  private renderAccount() {
+    const { client } = this;
+    return (
+      <section class="demo-section" aria-labelledby="demo-account">
+        <h2 id="demo-account">Account</h2>
+        <div class="demo-menu">
+          <idg-user-menu {...clientOf(client)}>
+            <span slot="signed-out">Not signed in</span>
+          </idg-user-menu>
+        </div>
+        <idg-session-guard {...clientOf(client)}>
+          <div class="demo-signed-in">
+            <idg-profile {...clientOf(client)} key={this.profileRun} heading-level={3} />
+            <div class="demo-device">
+              <idg-button variant="secondary" onClick={this.addDevice}>
+                Sign in on another device
+              </idg-button>
+              <p role="status">{this.deviceNotice}</p>
+            </div>
+          </div>
+          <div slot="fallback" class="demo-signed-out">
+            {this.renderFormChoice()}
+            <div class="demo-form">{this.renderForm(client)}</div>
+          </div>
+          <p slot="pending" class="demo-pending">
+            Starting the demo…
+          </p>
+        </idg-session-guard>
+      </section>
+    );
+  }
+
+  private renderMail() {
+    const entries = mailStates(this.backend?.outbox() ?? [], this.now);
+    return (
+      <section class="demo-section" id="demo-mail" aria-labelledby="demo-mail-title">
+        <h2 id="demo-mail-title">Mail</h2>
+        <p class="demo-lede">
+          What the backend would have sent. A code works once, for {RESET_CODE_MINUTES} minutes, and
+          a newer code to the same address replaces it.
+        </p>
+        {entries.length === 0 ? (
+          <p class="demo-empty">No mail yet. Ask for a password reset to get one.</p>
+        ) : (
+          <ul class="demo-mails">
+            {entries.map(({ mail, state }) => (
+              <li class="demo-mail">
+                <span>
+                  To <bdi>{mail.to}</bdi> at {timeOf(mail.sentAt)}
+                </span>
+                <span>
+                  Code <code>{mail.code}</code>
+                </span>
+                <span class="demo-state" data-state={state}>
+                  {state}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    );
+  }
+
+  private renderRequests() {
+    const requests = (this.backend?.requests() ?? []).slice(-SHOWN_REQUESTS);
+    return (
+      <section class="demo-section" aria-labelledby="demo-requests">
+        <h2 id="demo-requests">Requests</h2>
+        <p class="demo-lede">
+          Each request the client made to the backend: its method, its route and the status of the
+          answer. Nothing of what was sent is kept here.
+        </p>
+        {requests.length === 0 ? (
+          <p class="demo-empty">No request yet.</p>
+        ) : (
+          <ol class="demo-log">
+            {requests.map((request) => (
+              <li>
+                <code>{request.method}</code> <code>{request.route}</code>{" "}
+                <span>{request.status}</span>
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+    );
+  }
+
+  private renderLimits() {
+    return (
+      <section class="demo-section" aria-labelledby="demo-limits">
+        <h2 id="demo-limits">Not in this demo</h2>
+        <ul class="demo-limits">
+          <li>
+            <strong>Third-party sign-in.</strong> It sends the browser to another site and back to a
+            real backend, which this page&apos;s policy, which lets it connect to nothing, cannot
+            reach.
+          </li>
+          <li>
+            <strong>Passkeys.</strong> The client can tell whether the browser supports them, but
+            the CMS has no endpoints for them, and a program in the page cannot honestly stand in
+            for an authenticator and a server.
+          </li>
+          <li>
+            <strong>Email confirmation.</strong> The mock does not serve those routes, so every
+            account here is confirmed from the start.
+          </li>
+        </ul>
+      </section>
+    );
+  }
+
+  render() {
+    return (
+      <SiteShell current="/sandbox/identity/" navigation={this.navigation}>
+        <div slot="hero" class="page-hero">
+          <p class="eyebrow">Sandbox</p>
+          <h1 id="page-title">Identity demo</h1>
+          <p class="lede">
+            Register, sign in, edit a profile and reset a password with the library&apos;s own
+            components, against a backend that lives only in this page.
+          </p>
+        </div>
+        <div class="demo">
+          <p class="demo-script-note script-note">
+            The demo needs JavaScript: the backend it talks to runs in your browser.
+          </p>
+          <div class="needs-script demo-stage" key={this.run}>
+            {this.renderNotice()}
+            {this.renderIntroduction()}
+            {this.renderAccount()}
+            {this.renderMail()}
+            {this.renderRequests()}
+            {this.renderLimits()}
+          </div>
+        </div>
+      </SiteShell>
+    );
+  }
+}
