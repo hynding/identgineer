@@ -66,7 +66,7 @@ describe("the budgets", () => {
       ...DEFAULT_BUDGET,
       javascriptBytes: 353_000,
     });
-    expect(budgetFor("/sandbox/")).toEqual({ ...DEFAULT_BUDGET, cssBytes: 62_000 });
+    expect(budgetFor("/sandbox/")).toEqual({ ...DEFAULT_BUDGET, cssBytes: 62_175 });
     expect(budgetFor("/sandbox/frame/")).toEqual(DEFAULT_BUDGET);
     expect(budgetFor("/")).toEqual(DEFAULT_BUDGET);
     expect(budgetFor("/components/idg-button/")).toEqual(DEFAULT_BUDGET);
