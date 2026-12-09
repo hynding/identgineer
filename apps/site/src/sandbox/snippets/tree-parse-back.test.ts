@@ -178,7 +178,7 @@ function effective(element: Element, prop: ControlledProp): string | undefined {
 /**
  * An element as a string: its tag, what it has for each property of its component that differs
  * from the component's own default (a snippet leaves those out), and its children with adjacent
- * text joined and empty text and the hidden empty span the frame draws for it left out.
+ * text joined (an empty text is no node, and in a named slot the hidden empty span the frame draws for it).
  */
 function canonical(node: Node): string {
   if (node.nodeType === 3) return (node as Text).data;
@@ -195,9 +195,6 @@ function canonical(node: Node): string {
     .filter((attribute) => !entry?.props.some((prop) => prop.attribute === attribute.name))
     .map((attribute) => `${attribute.name}=${JSON.stringify(attribute.value)}`);
   const attributes = [...properties, ...others].sort();
-  const hiddenEmpty =
-    tag === "span" && element.hasAttribute("hidden") && element.childNodes.length <= 1;
-  if (hiddenEmpty && element.textContent === "") return "";
   const inside = Array.from(element.childNodes, canonical).join("");
   return `<${[tag, ...attributes].join(" ")}>${inside}</${tag}>`;
 }

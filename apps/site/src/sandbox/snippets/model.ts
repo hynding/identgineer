@@ -118,7 +118,7 @@ function joinTexts(nodes: readonly SnippetNode[]): SnippetNode[] {
   return joined;
 }
 
-/** A node as the preview draws it: an empty text is nothing, drawn hidden or not at all. */
+/** A node as the preview draws it: an empty text outside a named slot is nothing at all. */
 function nodeModel(node: SlotNode, slot: string, catalogue: Catalogue): SnippetNode[] {
   if (typeof node === "string") {
     return node === "" ? [] : [{ kind: "text", text: node }];
@@ -143,12 +143,15 @@ export function snippetModel(
   let wrapsText = false;
   const content = entry.slots.flatMap((slot): SnippetNode[] =>
     (state.slots[slot.name] ?? []).flatMap((node) => {
-      // The preview wraps a named slot's text in a span that can carry the slot's name.
-      if (typeof node === "string" && slot.name !== "" && node !== "") {
+      // The preview wraps a named slot's text in a span that carries the slot's name, and hides it
+      // where the text is empty, which a component still counts as content of the slot.
+      if (typeof node === "string" && slot.name !== "") {
         wrapsText = true;
-        const text: SnippetText = { kind: "text", text: node };
+        const text: SnippetText[] = node === "" ? [] : [{ kind: "text", text: node }];
+        const hidden: SnippetProp[] =
+          node === "" ? [{ name: "hidden", attribute: "hidden", value: { kind: "flag" } }] : [];
         return [
-          { kind: "element", tag: "span", slot: slot.name, props: [], children: [text] },
+          { kind: "element", tag: "span", slot: slot.name, props: hidden, children: text },
         ] satisfies SnippetNode[];
       }
       return nodeModel(node, slot.name, catalogue);

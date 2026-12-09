@@ -99,11 +99,11 @@ describe("the snippets of slot content with named slots and elements", () => {
     );
   });
 
-  it("writes an empty text as nothing, as the preview draws it hidden", () => {
+  it("writes an empty text of the default slot as nothing, as the preview draws it", () => {
     const state = {
       tag: "idg-card",
       props: {},
-      slots: { "": [""], header: [""] },
+      slots: { "": [""] },
     } as unknown as SandboxState;
     expect(write("html", state).code).toBe("<idg-card></idg-card>");
     expect(write("react", state).notes).not.toContain(WRAPPED_TEXT_NOTE);
@@ -160,5 +160,27 @@ describe("the snippets of slot content with named slots and elements", () => {
       '<idg-button :readonly="true" :depth="3" :tabindex="2">Go</idg-button>',
     );
     expect(code("react")).toContain("<idg-button readonly depth={3} tabindex={2}>Go</idg-button>");
+  });
+});
+
+describe("an empty text in a named slot", () => {
+  // The frame draws it as a hidden empty span with the slot's name, which the card counts as content
+  // there; a snippet that left it out would draw a card without that region.
+  const state = {
+    tag: "idg-card",
+    props: {},
+    slots: { header: [""] },
+  } as unknown as SandboxState;
+
+  it.each([
+    ["html", '<idg-card><span slot="header" hidden></span></idg-card>'],
+    ["react", '<idg-card>\n  <span slot="header" hidden />\n</idg-card>'],
+  ] as const)("is written as the hidden span the frame draws, in %s", (framework, code) => {
+    expect(write(framework, state).code).toBe(code);
+  });
+
+  it("is written as that span in Vue and Angular", () => {
+    expect(write("vue", state).code).toContain('<span slot="header" :hidden="true" />');
+    expect(write("angular", state).code).toContain('<span slot="header" [hidden]="true"></span>');
   });
 });
