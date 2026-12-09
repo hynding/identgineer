@@ -1,3 +1,4 @@
+import type { StateKey } from "@identgineer/variations";
 import {
   SANDBOX_LIMITS,
   entryOf,
@@ -9,6 +10,13 @@ import {
   type Control,
   type PropValue,
 } from "./catalogue.ts";
+import {
+  checkVariation,
+  isVariationValue,
+  isWidth,
+  parseWidth,
+  type PreviewVariation,
+} from "./preview-look.ts";
 import { applyBlockEdit, type BlockEdit } from "./slot-blocks.ts";
 import {
   checkSlots,
@@ -21,12 +29,52 @@ import {
   type SlotContent,
   type SlotNode,
 } from "./slot-content.ts";
+import { VARIATION_KEYS } from "./variation-root.ts";
 
-/** What the preview shows: a component, the properties set on it and its slots' content. */
-export interface SandboxState {
+/**
+ * How the preview is seen, apart from the component: each axis and the scheme it sets itself (one
+ * left out follows the page), and its width in CSS pixels (left out, it fits the stage). Nothing
+ * is set until a visitor sets it, and what is not set has no name here, so a state that sets
+ * nothing is the same whether it is made or read.
+ */
+export interface PreviewLook {
+  readonly variation?: PreviewVariation;
+  readonly width?: number;
+}
+
+/** What the preview shows: a component, the properties set on it and its slots' content, and its look. */
+export interface SandboxState extends PreviewLook {
   readonly tag: string;
   readonly props: Readonly<Record<string, PropValue>>;
   readonly slots: SlotContent;
+}
+
+/** A look from its parts, with a name only for what is set. */
+function lookOf(variation: PreviewVariation | undefined, width: number | undefined): PreviewLook {
+  return {
+    ...(variation === undefined || Object.keys(variation).length === 0 ? {} : { variation }),
+    ...(width === undefined ? {} : { width }),
+  };
+}
+
+/** The state without its look: what the frame is sent, which draws the component alone. */
+export function withoutLook({ tag, props, slots }: SandboxState): SandboxState {
+  return { tag, props, slots };
+}
+
+/**
+ * A state with the look of another: the preview keeps how it is seen when a visitor turns to
+ * another component, as the width of a window is not the component's.
+ */
+export function withLookOf(state: SandboxState, from: SandboxState | undefined): SandboxState {
+  return { ...withoutLook(state), ...lookOf(from?.variation, from?.width) };
+}
+
+/** A state's look as untrusted data, or none where a name of it is not one it may have. */
+function checkLook(variation: unknown, width: unknown): PreviewLook | undefined {
+  const checked = variation === undefined ? {} : checkVariation(variation);
+  if (checked === undefined || (width !== undefined && !isWidth(width))) return undefined;
+  return lookOf(checked, width);
 }
 
 /** A map with no prototype, so no name a visitor or a message gives can reach `Object.prototype`. */
@@ -45,15 +93,18 @@ export function startState(entry: CatalogueEntry): SandboxState {
  * A state as untrusted data (a message, a value from the page's controls) checked against the
  * catalogue: a known component, an own property for each name, every name a property with a
  * control, every value one that control takes, and its slots' content one their editors take
- * (`checkSlots`). Anything else refuses the whole.
+ * (`checkSlots`), and its look (variation and width), if it has one, one the preview may have.
+ * Anything else refuses the whole.
  */
 export function checkState(input: unknown, catalogue: Catalogue): SandboxState | undefined {
   if (typeof input !== "object" || input === null || Array.isArray(input)) return undefined;
-  const { tag, props, slots } = input as Record<string, unknown>;
+  const { tag, props, slots, variation, width } = input as Record<string, unknown>;
   const entry = typeof tag === "string" ? entryOf(catalogue, tag) : undefined;
   if (entry === undefined) return undefined;
   const content = checkSlots(slots, entry, catalogue);
   if (content === undefined) return undefined;
+  const look = checkLook(variation, width);
+  if (look === undefined) return undefined;
   if (typeof props !== "object" || props === null || Array.isArray(props)) return undefined;
   // No bound on the number of names is needed: each must be a property of the entry, of which the
   // catalogue holds at most SANDBOX_LIMITS.props, so one name too many is one the entry has not.
@@ -65,7 +116,7 @@ export function checkState(input: unknown, catalogue: Catalogue): SandboxState |
     if (prop === undefined || !fitsControl(prop.control, value)) return undefined;
     checked[name] = value;
   }
-  return { tag: entry.tag, props: checked, slots: content };
+  return { tag: entry.tag, props: checked, slots: content, ...look };
 }
 
 /**
@@ -87,6 +138,22 @@ export type StateEdit =
       readonly kind: "content";
       readonly slot: string;
       readonly edit: BlockEdit;
+    }
+  | {
+      readonly tag: string;
+      readonly drawnIn: number;
+      readonly kind: "variation";
+      readonly key: StateKey;
+      /** A value of the registry, or undefined for the axis to follow the page. */
+      readonly value: string | undefined;
+    }
+  | { readonly tag: string; readonly drawnIn: number; readonly kind: "follow" }
+  | {
+      readonly tag: string;
+      readonly drawnIn: number;
+      readonly kind: "width";
+      /** A whole number of pixels in range, or undefined for the preview to fit the stage. */
+      readonly value: number | undefined;
     };
 
 /** The slots with one slot's nodes replaced, in the catalogue's order, an empty slot left out. */
@@ -124,6 +191,7 @@ function textsWritten(edit: StateEdit): string[] {
           ...node.children.flatMap(texts),
         ];
   if (edit.kind === "prop") return typeof edit.value === "string" ? [edit.value] : [];
+  if (edit.kind !== "content") return [];
   const block = edit.edit;
   if (block.op === "text") return [block.text];
   if (block.op === "add") return texts(block.node);
@@ -168,19 +236,33 @@ export function tryEdit(
     next = { ...current, slots: withSlot(entry, current.slots, edit.slot, emptied ? [] : nodes) };
     const { over } = contentSize(next.slots);
     if (over !== undefined) return { refused: over };
-  } else {
+  } else if (edit.kind === "prop") {
     const props = emptyProps();
     for (const [name, value] of Object.entries(current.props)) {
       if (name !== edit.name) props[name] = value;
     }
     if (edit.value !== undefined) props[edit.name] = edit.value;
     next = { ...current, props };
+  } else {
+    next = { ...withoutLook(current), ...lookAfter(current, edit) };
   }
   const checked = checkState(next, catalogue);
   const address = checked === undefined ? undefined : encodeState(checked);
   if (checked === undefined || address !== encodeState(next)) throw refused();
   if (address.length > SANDBOX_LIMITS.fragment) return { refused: "address" };
   return { state: checked };
+}
+
+/** The look a state has after an edit of it, from the one it has. */
+function lookAfter(
+  current: SandboxState,
+  edit: Extract<StateEdit, { readonly kind: "variation" | "follow" | "width" }>,
+): PreviewLook {
+  if (edit.kind === "follow") return lookOf(undefined, current.width);
+  if (edit.kind === "width") return lookOf(current.variation, edit.value);
+  const kept = Object.entries(current.variation ?? {}).filter(([key]) => key !== edit.key);
+  const set = edit.value === undefined ? kept : [...kept, [edit.key, edit.value]];
+  return lookOf(Object.fromEntries(set) as PreviewVariation, current.width);
 }
 
 /** The version of the address's format, written first, so a later format can read this one. */
@@ -198,6 +280,7 @@ export function onlyTextChanged(previous: SandboxState | undefined, next: Sandbo
   const names = Object.keys(previous.props);
   const slots = Object.keys(previous.slots);
   return (
+    sameLook(previous, next) &&
     names.length === Object.keys(next.props).length &&
     names.every((name) => previous.props[name] === next.props[name]) &&
     slots.length === Object.keys(next.slots).length &&
@@ -206,7 +289,18 @@ export function onlyTextChanged(previous: SandboxState | undefined, next: Sandbo
   );
 }
 
+/** Whether two states are seen the same: the same width and the same axes set to the same values. */
+function sameLook(previous: PreviewLook, next: PreviewLook): boolean {
+  return (
+    previous.width === next.width &&
+    VARIATION_KEYS.every((key) => previous.variation?.[key] === next.variation?.[key])
+  );
+}
+
 const PROP_PREFIX = "prop.";
+/** A setting of the preview's look: `preview.<axis or scheme>`, and `preview.width`. */
+const LOOK_PREFIX = "preview.";
+const WIDTH_KEY = `${LOOK_PREFIX}width`;
 /** The default slot's text alone, as the address has written it since its first format. */
 const SLOT_TEXT = "slot";
 /** A slot's content as a tree: `content` for the default slot, `content.<name>` for a named one. */
@@ -225,7 +319,8 @@ function textOf(value: PropValue): string {
  * property set and each slot's content, so a link opens the sandbox exactly as it was shared, an
  * unset property included. The values are encoded as a query string encodes them. A default slot
  * of one text node alone is its text (`slot=`), as it always was; any other content is its tree in
- * a compact form (`writeCompactNodes`).
+ * a compact form (`writeCompactNodes`). The look follows, only where it is set: each axis the
+ * preview sets itself, in the registry's order, then its width.
  */
 export function encodeState(state: SandboxState): string {
   const params = new URLSearchParams([
@@ -241,6 +336,11 @@ export function encodeState(state: SandboxState): string {
       params.append(SLOT_TEXT, only);
     } else params.append(contentKey(slot), writeCompactNodes(nodes));
   }
+  for (const key of VARIATION_KEYS) {
+    const value = state.variation?.[key];
+    if (value !== undefined) params.append(`${LOOK_PREFIX}${key}`, value);
+  }
+  if (state.width !== undefined) params.append(WIDTH_KEY, String(state.width));
   return params.toString();
 }
 
@@ -293,6 +393,7 @@ export function decodeState(
   const props = emptyProps();
   let dropped = 0;
   let slots: SlotContent = Object.create(null) as SlotContent;
+  let look: PreviewLook = {};
   for (const key of new Set(keys)) {
     if (key === "v" || key === "component") continue;
     const value = params.get(key) ?? "";
@@ -305,12 +406,28 @@ export function decodeState(
       content === undefined || Object.hasOwn(slots, content.slot)
         ? undefined
         : checkSlots({ ...slots, [content.slot]: content.nodes }, entry, catalogue);
+    const withLook = readLookSetting(look, key, value);
     const count = keys.filter((candidate) => candidate === key).length;
     if (count === 1 && prop !== undefined && read !== undefined) props[prop.name] = read;
     else if (count === 1 && withContent !== undefined) slots = withContent;
+    else if (count === 1 && withLook !== undefined) look = withLook;
     else dropped += count;
   }
-  return { state: { tag: entry.tag, props, slots }, dropped };
+  return { state: { tag: entry.tag, props, slots, ...look }, dropped };
+}
+
+/**
+ * A setting of the address that names the preview's look, read as the look with it set, or none
+ * where the name is not one of it, or its value not one the registry has for the axis or a width.
+ */
+function readLookSetting(look: PreviewLook, key: string, value: string): PreviewLook | undefined {
+  if (key === WIDTH_KEY) {
+    const width = parseWidth(value);
+    return width === undefined ? undefined : lookOf(look.variation, width);
+  }
+  const axis = VARIATION_KEYS.find((candidate) => `${LOOK_PREFIX}${candidate}` === key);
+  if (axis === undefined || !isVariationValue(axis, value)) return undefined;
+  return lookOf({ ...look.variation, [axis]: value }, look.width);
 }
 
 /**

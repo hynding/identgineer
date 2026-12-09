@@ -60,7 +60,13 @@ describe("a preview variation as untrusted data", () => {
   it("is kept, in the registry's order, when each axis set is a value the registry has", () => {
     expect(checkVariation({})).toEqual({});
     expect(
-      checkVariation({ scheme: "dark", ux: "focus", layout: "bento", design: "glass", theme: "ember" }),
+      checkVariation({
+        scheme: "dark",
+        ux: "focus",
+        layout: "bento",
+        design: "glass",
+        theme: "ember",
+      }),
     ).toEqual({ theme: "ember", design: "glass", layout: "bento", ux: "focus", scheme: "dark" });
     expect(Object.keys(checkVariation({ scheme: "dark", theme: "ember" }) ?? {})).toEqual([
       "theme",
@@ -97,7 +103,13 @@ describe("a preview variation as untrusted data", () => {
 describe("the choices of the variation bar", () => {
   it("name every value the registry has, in its order, for each of the four axes and the scheme", () => {
     const choices = variationChoices();
-    expect(choices.map((choice) => choice.key)).toEqual(["theme", "design", "layout", "ux", "scheme"]);
+    expect(choices.map((choice) => choice.key)).toEqual([
+      "theme",
+      "design",
+      "layout",
+      "ux",
+      "scheme",
+    ]);
     for (const key of ["theme", "design", "layout", "ux"] as const) {
       const choice = choices.find((candidate) => candidate.key === key);
       expect(choice?.options).toEqual(

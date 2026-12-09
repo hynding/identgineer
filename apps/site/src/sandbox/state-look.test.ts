@@ -46,7 +46,7 @@ describe("the preview's look in the address", () => {
   it("is not written where it is unset: following the page and fit are the default", () => {
     expect(encodeState(OPEN)).toBe(BASE);
     expect(encodeState({ ...OPEN, variation: {} })).toBe(BASE);
-    expect(encodeState({ ...OPEN, variation: {}, width: undefined } as SandboxState)).toBe(BASE);
+    expect(encodeState({ ...OPEN, variation: {}, width: undefined })).toBe(BASE);
   });
 
   it("reads back what was written, exactly, with nothing left out", () => {
@@ -241,7 +241,7 @@ describe("an edit of the preview's look", () => {
     for (const change of changes) {
       expect(made(OPEN, change, 3)).toEqual({ refused: "gone" });
       expect(made(OPEN, change, 1)).toEqual({ refused: "gone" });
-      expect(made(OPEN, { ...change, tag: "idg-icon" } as StateEdit, 2)).toEqual({
+      expect(made(OPEN, { ...change, tag: "idg-icon" }, 2)).toEqual({
         refused: "gone",
       });
       expect(made(undefined, change, 2)).toEqual({ refused: "gone" });
@@ -250,10 +250,11 @@ describe("an edit of the preview's look", () => {
   });
 
   it("is a mistake in the page, and throws, for a value the bar never offers", () => {
-    const throws = (change: StateEdit) =>
+    const throws = (change: StateEdit) => {
       expect(() => tryEdit(OPEN, change, CATALOGUE, 0)).toThrow(
         "An edit of idg-button made a state the catalogue refuses",
       );
+    };
     throws(edit({ kind: "variation", key: "theme", value: "nope" }));
     throws(edit({ kind: "variation", key: "theme", value: "glass" }));
     throws(edit({ kind: "variation", key: "palette", value: "ember" }));
@@ -307,21 +308,17 @@ describe("what changed from one state to the next, with a look", () => {
   it("is more than the slots' text where the width or any axis of the variation differs", () => {
     expect(onlyTextChanged(OPEN, typed(OPEN))).toBe(true);
     expect(onlyTextChanged(ALL, typed(ALL))).toBe(true);
-    expect(onlyTextChanged(OPEN, typed({ ...OPEN, width: 320 } as SandboxState))).toBe(false);
-    expect(onlyTextChanged({ ...OPEN, width: 320 } as SandboxState, typed(OPEN))).toBe(false);
-    expect(onlyTextChanged(ALL, typed({ ...ALL, width: 769 } as SandboxState))).toBe(false);
-    expect(
-      onlyTextChanged(OPEN, typed({ ...OPEN, variation: { theme: "ember" } } as SandboxState)),
-    ).toBe(false);
+    expect(onlyTextChanged(OPEN, typed({ ...OPEN, width: 320 }))).toBe(false);
+    expect(onlyTextChanged({ ...OPEN, width: 320 }, typed(OPEN))).toBe(false);
+    expect(onlyTextChanged(ALL, typed({ ...ALL, width: 769 }))).toBe(false);
+    expect(onlyTextChanged(OPEN, typed({ ...OPEN, variation: { theme: "ember" } }))).toBe(false);
     expect(
       onlyTextChanged(
-        { ...OPEN, variation: { theme: "ember" } } as SandboxState,
-        typed({ ...OPEN, variation: { theme: "tidal" } } as SandboxState),
+        { ...OPEN, variation: { theme: "ember" } },
+        typed({ ...OPEN, variation: { theme: "tidal" } }),
       ),
     ).toBe(false);
-    expect(
-      onlyTextChanged({ ...OPEN, variation: { theme: "ember" } } as SandboxState, typed(OPEN)),
-    ).toBe(false);
+    expect(onlyTextChanged({ ...OPEN, variation: { theme: "ember" } }, typed(OPEN))).toBe(false);
   });
 });
 
