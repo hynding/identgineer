@@ -6,8 +6,10 @@ import {
   SANDBOX_PROTOCOL_VERSION,
   readFrameMessage,
   readPageMessage,
+  renderMessage,
   sandboxMessage,
 } from "./protocol.ts";
+import { checkState, startState, type SandboxState } from "./state.ts";
 
 const BUTTON: CatalogueEntry = {
   tag: "idg-button",
@@ -311,5 +313,104 @@ describe("an event's detail as text", () => {
       },
     });
     expect(detailText({ hostile })).toBe('{"hostile": (unreadable)}');
+  });
+});
+
+describe("the page's render message, with a preview seen differently from the page", () => {
+  const PAGE = {
+    theme: "aurora",
+    design: "flat",
+    layout: "top-bar",
+    ux: "comfortable",
+    scheme: "light",
+  } as const;
+  const OPEN = startState(BUTTON);
+  const seen = (look: object) => ({ ...OPEN, ...look }) as SandboxState;
+
+  it("keeps the first protocol version: no message changes its shape", () => {
+    expect(SANDBOX_PROTOCOL_VERSION).toBe(2);
+    expect(renderMessage(PAGE, OPEN, 4, true)).toEqual({
+      protocol: SANDBOX_PROTOCOL,
+      version: 2,
+      type: "render",
+      variation: PAGE,
+      preview: { tag: "idg-button", props: {}, slots: {} },
+      draw: 4,
+      fresh: true,
+    });
+  });
+
+  it("carries the page's variation where the preview sets nothing, and the preview's where it does", () => {
+    expect(renderMessage(PAGE, OPEN, 1, false).variation).toEqual(PAGE);
+    expect(
+      renderMessage(PAGE, seen({ variation: { design: "glass", scheme: "dark" } }), 1, false)
+        .variation,
+    ).toEqual({ ...PAGE, design: "glass", scheme: "dark" });
+    expect(
+      renderMessage(PAGE, seen({ variation: { scheme: "system" } }), 1, false).variation.scheme,
+    ).toBe("system");
+  });
+
+  it("sends the frame no width and no variation inside the preview: it draws the component alone", () => {
+    const message = renderMessage(
+      PAGE,
+      seen({ variation: { theme: "ember" }, width: 320 }),
+      1,
+      false,
+    );
+    expect(Object.keys(message.preview).sort()).toEqual(["props", "slots", "tag"]);
+    expect(JSON.stringify(message)).not.toContain("320");
+  });
+
+  it("is read by the frame as the variation it carries, whole, and a preview it draws", () => {
+    const message = renderMessage(
+      PAGE,
+      seen({ variation: { theme: "ember", layout: "bento" } }),
+      9,
+      true,
+    );
+    expect(readPageMessage(message, CATALOGUE)).toEqual({
+      type: "render",
+      variation: { ...PAGE, theme: "ember", layout: "bento" },
+      preview: checkState({ tag: "idg-button", props: {}, slots: {} }, CATALOGUE),
+      draw: 9,
+      fresh: true,
+    });
+  });
+
+  it("is read by the frame, whatever the page puts in the preview, as the component alone: a look in it is checked and not drawn", () => {
+    const message = readPageMessage(
+      render({
+        variation: { theme: "tidal" },
+        preview: {
+          tag: "idg-button",
+          props: {},
+          slots: {},
+          variation: { theme: "ember" },
+          width: 320,
+        },
+      }),
+      CATALOGUE,
+    );
+    expect(message?.type === "render" ? message.variation : undefined).toEqual({ theme: "tidal" });
+    expect(message?.type === "render" ? Object.keys(message.preview).sort() : undefined).toEqual([
+      "props",
+      "slots",
+      "tag",
+    ]);
+  });
+
+  it.each([
+    ["a width below the range", { width: 100 }],
+    ["a width as text", { width: "320" }],
+    ["a variation that is not a registry value", { variation: { theme: "nope" } }],
+    ["a variation that is a list", { variation: [] }],
+  ])("is refused by the frame for a preview with %s", (_what, look) => {
+    expect(
+      readPageMessage(
+        render({ preview: { tag: "idg-button", props: {}, slots: {}, ...look } }),
+        CATALOGUE,
+      ),
+    ).toEqual({ type: "refused", reason: "unknown-state" });
   });
 });
