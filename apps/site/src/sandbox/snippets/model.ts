@@ -1,4 +1,5 @@
-import type { CatalogueEntry, CatalogueEvent, ControlledProp } from "../catalogue.ts";
+import type { Catalogue, CatalogueEntry, CatalogueEvent, ControlledProp } from "../catalogue.ts";
+import { propsOfElement, type SlotNode } from "../slot-content.ts";
 import type { SandboxState } from "../state.ts";
 
 /**
@@ -21,20 +22,34 @@ export interface SnippetProp {
 }
 
 /**
- * The content of the element's default slot. Text only today; the nodes of an element tree (text and
- * allowlisted elements) are a later kind of node, and each framework's `writeSlot` is the one place
- * to teach what it writes for one.
+ * A node of what the element holds: text, or an element with the properties that set it apart from
+ * its defaults and the nodes inside it. An element that is a child of a named slot carries the
+ * slot's name, written as the `slot` attribute in every framework: a custom element's child takes
+ * it as it is, in HTML, JSX, Vue's templates and Angular's alike.
  */
-export interface SlotNode {
+export interface SnippetText {
   readonly kind: "text";
   readonly text: string;
 }
+
+export interface SnippetElement {
+  readonly kind: "element";
+  readonly tag: string;
+  readonly slot?: string;
+  readonly props: readonly SnippetProp[];
+  readonly children: readonly SnippetNode[];
+}
+
+export type SnippetNode = SnippetText | SnippetElement;
 
 export interface SnippetModel {
   readonly tag: string;
   /** Each property that differs from its default, in the catalogue's order. */
   readonly props: readonly SnippetProp[];
-  readonly slot: readonly SlotNode[];
+  /** What the element holds, its slots' nodes one after another in the order of the catalogue's slots. */
+  readonly content: readonly SnippetNode[];
+  /** Whether text of a named slot was written in a span, as the preview draws it. */
+  readonly wrapsText: boolean;
   readonly events: readonly CatalogueEvent[];
 }
 
@@ -44,12 +59,15 @@ export interface Snippet {
   readonly notes: readonly string[];
 }
 
-export type SnippetWriter = (state: SandboxState, entry: CatalogueEntry) => Snippet;
+export type SnippetWriter = (
+  state: SandboxState,
+  entry: CatalogueEntry,
+  catalogue: Catalogue,
+) => Snippet;
 
-/** The default slot's content as nodes: the one place that reads the state's slot. */
-export function slotNodes(state: SandboxState): readonly SlotNode[] {
-  return state.slot === "" ? [] : [{ kind: "text", text: state.slot }];
-}
+/** What is said once, of every framework, when text of a named slot is written in a span. */
+export const WRAPPED_TEXT_NOTE =
+  "A slot takes elements, not bare text, so the text of a named slot is written in a span with the slot attribute, as the preview draws it.";
 
 function valueOf(prop: ControlledProp, value: string | number | boolean): SnippetValue | undefined {
   const fallback = prop.control.default ?? (prop.control.kind === "boolean" ? false : undefined);
@@ -59,15 +77,62 @@ function valueOf(prop: ControlledProp, value: string | number | boolean): Snippe
   return { kind: "text", text: value };
 }
 
-/** What the sandbox shows, as the properties that set it apart from the element's defaults. */
-export function snippetModel(state: SandboxState, entry: CatalogueEntry): SnippetModel {
+function propsModel(
+  controlled: readonly ControlledProp[],
+  values: Readonly<Record<string, string | number | boolean>>,
+): SnippetProp[] {
   const props: SnippetProp[] = [];
-  for (const prop of entry.props) {
-    const set = state.props[prop.name];
+  for (const prop of controlled) {
+    const set = values[prop.name];
     const value = set === undefined ? undefined : valueOf(prop, set);
     if (value !== undefined) props.push({ name: prop.name, attribute: prop.attribute, value });
   }
-  return { tag: entry.tag, props, slot: slotNodes(state), events: entry.events };
+  return props;
+}
+
+/** A node as the preview draws it: an empty text is nothing, drawn hidden or not at all. */
+function nodeModel(node: SlotNode, slot: string, catalogue: Catalogue): SnippetNode[] {
+  if (typeof node === "string") {
+    return node === "" ? [] : [{ kind: "text", text: node }];
+  }
+  return [
+    {
+      kind: "element",
+      tag: node.tag,
+      ...(slot === "" ? {} : { slot }),
+      props: propsModel(propsOfElement(node.tag, catalogue), node.props),
+      children: node.children.flatMap((child) => nodeModel(child, "", catalogue)),
+    },
+  ];
+}
+
+/** What the sandbox shows, as the properties that set it apart from the element's defaults. */
+export function snippetModel(
+  state: SandboxState,
+  entry: CatalogueEntry,
+  catalogue: Catalogue,
+): SnippetModel {
+  let wrapsText = false;
+  const content = entry.slots.flatMap((slot): SnippetNode[] =>
+    (state.slots[slot.name] ?? []).flatMap((node) => {
+      // The preview wraps a named slot's text in a span that can carry the slot's name.
+      if (typeof node === "string" && slot.name !== "" && node !== "") {
+        wrapsText = true;
+        const text: SnippetText = { kind: "text", text: node };
+        return [
+          { kind: "element", tag: "span", slot: slot.name, props: [], children: [text] },
+        ] satisfies SnippetNode[];
+      }
+      return nodeModel(node, slot.name, catalogue);
+    }),
+  );
+  return {
+    tag: entry.tag,
+    props: propsModel(entry.props, state.props),
+    content,
+    wrapsText,
+    events: entry.events,
+  };
 }
 
 /** `idgChange` as `IdgChange`, `my-event` as `MyEvent`: the name a handler is given. */

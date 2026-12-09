@@ -7,11 +7,11 @@
 import { HTMLStencilElement, JSXBase } from "@stencil/core/internal";
 import { DashboardSource } from "@identgineer/components";
 import { SiteBackend } from "./account/backend";
-import { CatalogueEntry } from "./sandbox/catalogue";
+import { Catalogue, CatalogueEntry } from "./sandbox/catalogue";
 import { SandboxState } from "./sandbox/state";
 export { DashboardSource } from "@identgineer/components";
 export { SiteBackend } from "./account/backend";
-export { CatalogueEntry } from "./sandbox/catalogue";
+export { Catalogue, CatalogueEntry } from "./sandbox/catalogue";
 export { SandboxState } from "./sandbox/state";
 export namespace Components {
     /**
@@ -152,11 +152,15 @@ export namespace Components {
      */
     interface SiteSandboxSnippets {
         /**
+          * The catalogue, which says what the properties of an element inside a slot are.
+         */
+        "catalogue": Catalogue;
+        /**
           * The component open in the sandbox.
          */
         "entry": CatalogueEntry;
         /**
-          * What is set on it: the properties and the slot's text.
+          * What is set on it: the properties and what is in its slots.
          */
         "state": SandboxState;
         /**
@@ -184,11 +188,15 @@ export namespace Components {
      */
     interface SiteSandboxSnippetsGate {
         /**
+          * The catalogue, which says what the properties of an element inside a slot are.
+         */
+        "catalogue": Catalogue;
+        /**
           * The component open in the sandbox.
          */
         "entry": CatalogueEntry;
         /**
-          * What is set on it: the properties and the slot's text.
+          * What is set on it: the properties and what is in its slots.
          */
         "state": SandboxState;
     }
@@ -526,11 +534,15 @@ declare namespace LocalJSX {
      */
     interface SiteSandboxSnippets {
         /**
+          * The catalogue, which says what the properties of an element inside a slot are.
+         */
+        "catalogue": Catalogue;
+        /**
           * The component open in the sandbox.
          */
         "entry": CatalogueEntry;
         /**
-          * What is set on it: the properties and the slot's text.
+          * What is set on it: the properties and what is in its slots.
          */
         "state": SandboxState;
         /**
@@ -558,11 +570,15 @@ declare namespace LocalJSX {
      */
     interface SiteSandboxSnippetsGate {
         /**
+          * The catalogue, which says what the properties of an element inside a slot are.
+         */
+        "catalogue": Catalogue;
+        /**
           * The component open in the sandbox.
          */
         "entry": CatalogueEntry;
         /**
-          * What is set on it: the properties and the slot's text.
+          * What is set on it: the properties and what is in its slots.
          */
         "state": SandboxState;
     }

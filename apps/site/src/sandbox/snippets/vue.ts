@@ -1,13 +1,14 @@
-import type { CatalogueEntry } from "../catalogue.ts";
+import type { Catalogue, CatalogueEntry } from "../catalogue.ts";
 import type { SandboxState } from "../state.ts";
 import { formatElement } from "./format.ts";
 import { hasEdgeOrRepeatedSpace, htmlAttributeValue, htmlText, jsStringLiteral } from "./escape.ts";
+import { writeChildren, type Dialect } from "./markup.ts";
 import {
+  WRAPPED_TEXT_NOTE,
   detailComment,
   handlerSuffix,
   loggedOf,
   snippetModel,
-  type SlotNode,
   type Snippet,
   type SnippetProp,
 } from "./model.ts";
@@ -45,12 +46,14 @@ function writeProp(prop: SnippetProp): string {
   }
 }
 
-/** The one place that says what a Vue template writes for a node of the default slot. */
-function writeSlot(node: SlotNode): string {
-  return PLAIN_TEXT.test(node.text) && !hasEdgeOrRepeatedSpace(node.text)
-    ? htmlText(node.text)
-    : `{{ ${jsStringLiteral(node.text, "'", INTERPOLATED)} }}`;
+/** Text a template takes as it is, or an interpolation of a string where it would not read it so. */
+function writeText(text: string): string {
+  return PLAIN_TEXT.test(text) && !hasEdgeOrRepeatedSpace(text)
+    ? htmlText(text)
+    : `{{ ${jsStringLiteral(text, "'", INTERPOLATED)} }}`;
 }
+
+const DIALECT: Dialect = { attribute: writeProp, text: writeText, selfClosing: true, blocks: true };
 
 const VUE_NOTES = [
   'Tell the compiler the tags are custom elements, or Vue looks for components of that name: in the compiler options, set isCustomElement to (tag) => tag.startsWith("idg-").',
@@ -60,8 +63,13 @@ const VUE_EVENT_NOTE =
   "With isCustomElement set, Vue keeps the case of a custom element's event name, so @idgChange listens for idgChange. If your Vue version does not, add the listener with a ref and addEventListener.";
 
 /** The element as a Vue template, with a handler for each event. */
-export function vueSnippet(state: SandboxState, entry: CatalogueEntry): Snippet {
-  const model = snippetModel(state, entry);
+export function vueSnippet(
+  state: SandboxState,
+  entry: CatalogueEntry,
+  catalogue: Catalogue,
+): Snippet {
+  const model = snippetModel(state, entry, catalogue);
+  const wrapped = model.wrapsText ? [WRAPPED_TEXT_NOTE] : [];
   const handlers = model.events.map((event) => ({
     event,
     name: `on${handlerSuffix(event.name)}`,
@@ -73,17 +81,17 @@ export function vueSnippet(state: SandboxState, entry: CatalogueEntry): Snippet 
         ...model.props.map(writeProp),
         ...handlers.map(({ event, name }) => `@${event.name}="${name}"`),
       ],
-      children: model.slot.map(writeSlot).join(""),
+      children: writeChildren(model.content, DIALECT),
       selfClosing: true,
     },
     1,
   );
   const template = `<template>\n${element}\n</template>`;
-  if (handlers.length === 0) return { code: template, notes: VUE_NOTES };
+  if (handlers.length === 0) return { code: template, notes: [...VUE_NOTES, ...wrapped] };
   const functions = handlers.map(
     ({ event, name }) =>
       `function ${name}(event) {\n  console.log(${loggedOf(event)});${detailComment(event)}\n}`,
   );
   const script = ["<script setup>", functions.join("\n\n"), "</script>"].join("\n");
-  return { code: `${script}\n\n${template}`, notes: [...VUE_NOTES, VUE_EVENT_NOTE] };
+  return { code: `${script}\n\n${template}`, notes: [...VUE_NOTES, VUE_EVENT_NOTE, ...wrapped] };
 }

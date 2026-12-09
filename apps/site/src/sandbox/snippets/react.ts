@@ -1,13 +1,14 @@
-import type { CatalogueEntry } from "../catalogue.ts";
+import type { Catalogue, CatalogueEntry } from "../catalogue.ts";
 import type { SandboxState } from "../state.ts";
 import { formatElement } from "./format.ts";
 import { isPlainJsxString, isPlainJsxText, jsStringLiteral } from "./escape.ts";
+import { writeChildren, type Dialect } from "./markup.ts";
 import {
+  WRAPPED_TEXT_NOTE,
   detailComment,
   handlerSuffix,
   loggedOf,
   snippetModel,
-  type SlotNode,
   type Snippet,
   type SnippetProp,
 } from "./model.ts";
@@ -30,10 +31,12 @@ function writeProp(prop: SnippetProp): string {
   }
 }
 
-/** The one place that says what JSX writes for a node of the default slot. */
-function writeSlot(node: SlotNode): string {
-  return isPlainJsxText(node.text) ? node.text : `{${jsStringLiteral(node.text, '"')}}`;
+/** Text is JSX text where it holds nothing JSX would read, and otherwise a string in braces. */
+function writeText(text: string): string {
+  return isPlainJsxText(text) ? text : `{${jsStringLiteral(text, '"')}}`;
 }
+
+const DIALECT: Dialect = { attribute: writeProp, text: writeText, selfClosing: true, blocks: true };
 
 const REACT_NOTES = [
   "React 19 sets a prop as a property where the element has one of that name and as an attribute otherwise; React 18 and earlier set attributes only. Attribute names such as full-width work in both.",
@@ -41,8 +44,12 @@ const REACT_NOTES = [
 ];
 
 /** The element as JSX, with a handler for each event, in the form React 19 reads. */
-export function reactSnippet(state: SandboxState, entry: CatalogueEntry): Snippet {
-  const model = snippetModel(state, entry);
+export function reactSnippet(
+  state: SandboxState,
+  entry: CatalogueEntry,
+  catalogue: Catalogue,
+): Snippet {
+  const model = snippetModel(state, entry, catalogue);
   const handlers = model.events.map((event) => ({
     event,
     name: `handle${handlerSuffix(event.name)}`,
@@ -54,10 +61,13 @@ export function reactSnippet(state: SandboxState, entry: CatalogueEntry): Snippe
   const parts = {
     tag: model.tag,
     attributes,
-    children: model.slot.map(writeSlot).join(""),
+    children: writeChildren(model.content, DIALECT),
     selfClosing: true,
   };
-  if (handlers.length === 0) return { code: formatElement(parts), notes: [REACT_NOTES[0] ?? ""] };
+  const wrapped = model.wrapsText ? [WRAPPED_TEXT_NOTE] : [];
+  if (handlers.length === 0) {
+    return { code: formatElement(parts), notes: [REACT_NOTES[0] ?? "", ...wrapped] };
+  }
   const stubs = handlers.map(
     ({ event, name }) =>
       `  const ${name} = (event) => {\n` +
@@ -73,5 +83,5 @@ export function reactSnippet(state: SandboxState, entry: CatalogueEntry): Snippe
     "  );",
     "}",
   ].join("\n");
-  return { code, notes: REACT_NOTES };
+  return { code, notes: [...REACT_NOTES, ...wrapped] };
 }

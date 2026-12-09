@@ -1,5 +1,5 @@
 import { Build, Component, Element, Host, Prop, State, h } from "@stencil/core";
-import type { CatalogueEntry } from "../../sandbox/catalogue";
+import type { Catalogue, CatalogueEntry } from "../../sandbox/catalogue";
 import type { SandboxState } from "../../sandbox/state";
 import {
   FRAMEWORKS,
@@ -35,8 +35,10 @@ function pageStorage(): Storage | null {
 export class SiteSandboxSnippets {
   /** The component open in the sandbox. */
   @Prop() readonly entry!: CatalogueEntry;
-  /** What is set on it: the properties and the slot's text. */
+  /** What is set on it: the properties and what is in its slots. */
   @Prop() readonly state!: SandboxState;
+  /** The catalogue, which says what the properties of an element inside a slot are. */
+  @Prop() readonly catalogue!: Catalogue;
   /** Whether the open tab takes the focus once the panel is there, for a visitor who asked for it. */
   @Prop() readonly takeFocus: boolean = false;
 
@@ -98,7 +100,7 @@ export class SiteSandboxSnippets {
   }
 
   private async write() {
-    const { code } = SNIPPET_WRITERS[this.framework](this.state, this.entry);
+    const { code } = SNIPPET_WRITERS[this.framework](this.state, this.entry, this.catalogue);
     try {
       await navigator.clipboard.writeText(code);
       this.say(COPIED);
@@ -120,7 +122,11 @@ export class SiteSandboxSnippets {
             <idg-tab value={framework}>{FRAMEWORK_LABELS[framework]}</idg-tab>
           ))}
           {FRAMEWORKS.map((framework) => {
-            const { code, notes } = SNIPPET_WRITERS[framework](this.state, this.entry);
+            const { code, notes } = SNIPPET_WRITERS[framework](
+              this.state,
+              this.entry,
+              this.catalogue,
+            );
             return (
               <idg-tab-panel value={framework}>
                 <div

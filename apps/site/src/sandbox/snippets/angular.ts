@@ -1,4 +1,4 @@
-import type { CatalogueEntry } from "../catalogue.ts";
+import type { Catalogue, CatalogueEntry } from "../catalogue.ts";
 import type { SandboxState } from "../state.ts";
 import { formatElement } from "./format.ts";
 import {
@@ -9,12 +9,13 @@ import {
   codeUnit,
   jsStringLiteral,
 } from "./escape.ts";
+import { writeChildren, type Dialect } from "./markup.ts";
 import {
+  WRAPPED_TEXT_NOTE,
   detailComment,
   handlerSuffix,
   loggedOf,
   snippetModel,
-  type SlotNode,
   type Snippet,
   type SnippetProp,
 } from "./model.ts";
@@ -76,13 +77,19 @@ function keepRuns(literal: string): string {
   );
 }
 
-/** The one place that says what an Angular template writes for a node of the default slot. */
-function writeSlot(node: SlotNode): string {
-  // Plain text holds nothing HTML would read as markup or as a reference, so it is written as it is.
-  return isPlainAngularText(node.text) && !hasEdgeOrRepeatedSpace(node.text)
-    ? node.text
-    : `{{ ${keepRuns(jsStringLiteral(node.text, "'", INTERPOLATED))} }}`;
+/** Plain text holds nothing HTML would read as markup or as a reference, so it is written as it is. */
+function writeText(text: string): string {
+  return isPlainAngularText(text) && !hasEdgeOrRepeatedSpace(text)
+    ? text
+    : `{{ ${keepRuns(jsStringLiteral(text, "'", INTERPOLATED))} }}`;
 }
+
+const DIALECT: Dialect = {
+  attribute: writeProp,
+  text: writeText,
+  selfClosing: false,
+  blocks: true,
+};
 
 const ANGULAR_NOTES = [
   "Angular rejects an element it does not know, and the bindings on it: CUSTOM_ELEMENTS_SCHEMA in the component (or its module) allows the idg- elements.",
@@ -93,8 +100,13 @@ const ANGULAR_EVENT_NOTE =
   "(idgChange) listens for exactly that event name, and $event is the CustomEvent.";
 
 /** The element as an Angular template, and the component that allows it and handles its events. */
-export function angularSnippet(state: SandboxState, entry: CatalogueEntry): Snippet {
-  const model = snippetModel(state, entry);
+export function angularSnippet(
+  state: SandboxState,
+  entry: CatalogueEntry,
+  catalogue: Catalogue,
+): Snippet {
+  const model = snippetModel(state, entry, catalogue);
+  const wrapped = model.wrapsText ? [WRAPPED_TEXT_NOTE] : [];
   const handlers = model.events.map((event) => ({
     event,
     name: `on${handlerSuffix(event.name)}`,
@@ -105,7 +117,7 @@ export function angularSnippet(state: SandboxState, entry: CatalogueEntry): Snip
       ...model.props.map(writeProp),
       ...handlers.map(({ event, name }) => `(${event.name})="${name}($event)"`),
     ],
-    children: model.slot.map(writeSlot).join(""),
+    children: writeChildren(model.content, DIALECT),
     selfClosing: false,
   });
   const methods = handlers.map(
@@ -130,6 +142,6 @@ export function angularSnippet(state: SandboxState, entry: CatalogueEntry): Snip
   ].join("\n");
   return {
     code: `<!-- example.component.html -->\n${element}\n\n${component}`,
-    notes: handlers.length === 0 ? ANGULAR_NOTES : [...ANGULAR_NOTES, ANGULAR_EVENT_NOTE],
+    notes: [...ANGULAR_NOTES, ...(handlers.length === 0 ? [] : [ANGULAR_EVENT_NOTE]), ...wrapped],
   };
 }

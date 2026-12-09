@@ -1,5 +1,5 @@
 import { Build, Component, Prop, State, h } from "@stencil/core";
-import type { CatalogueEntry } from "../../sandbox/catalogue";
+import type { Catalogue, CatalogueEntry } from "../../sandbox/catalogue";
 import type { SandboxState } from "../../sandbox/state";
 import { FRAMEWORKS, FRAMEWORK_LABELS } from "../../sandbox/snippets/frameworks";
 
@@ -32,8 +32,10 @@ const NEAR = "1200px 0px";
 export class SiteSandboxSnippetsGate {
   /** The component open in the sandbox. */
   @Prop() readonly entry!: CatalogueEntry;
-  /** What is set on it: the properties and the slot's text. */
+  /** What is set on it: the properties and what is in its slots. */
   @Prop() readonly state!: SandboxState;
+  /** The catalogue, which says what the properties of an element inside a slot are. */
+  @Prop() readonly catalogue!: Catalogue;
 
   @State() mounted = false;
   /** Whether the visitor's focus is to move into the tabs once they are there. */
@@ -101,6 +103,7 @@ export class SiteSandboxSnippetsGate {
               class="sandbox-snippets-body"
               entry={this.entry}
               state={this.state}
+              catalogue={this.catalogue}
               takeFocus={this.takeFocus}
             />
           ) : null}
