@@ -5,21 +5,21 @@ import { ELEMENTS, TEXT, type SlotElement, type SlotNode } from "./slot-content.
  * The page's editor of a slot shows its content as a list of blocks, each one node of the slot:
  * text, or one element with its text and its properties. These are the edits it makes to that
  * list. What an edit makes is checked whole afterwards (`tryEdit`), so an edit here only says
- * where it goes, and, for a block already there, what its control was drawn for (`blockShape`):
- * the block at that place may be another since, once an address of the same component opened.
+ * where it goes. That the block there is the one its control was drawn for is the page's to keep:
+ * it names each block by a key that follows the block through every edit, and `tryEdit` drops an
+ * edit from a control drawn before the state now open was opened.
  */
 export type BlockEdit =
   | { readonly op: "add"; readonly node: SlotNode }
-  | { readonly op: "text"; readonly index: number; readonly text: string; readonly drawn: string }
+  | { readonly op: "text"; readonly index: number; readonly text: string }
   | {
       readonly op: "prop";
       readonly index: number;
       readonly name: string;
       readonly value: PropValue | undefined;
-      readonly drawn: string;
     }
-  | { readonly op: "move"; readonly index: number; readonly by: -1 | 1; readonly drawn: string }
-  | { readonly op: "remove"; readonly index: number; readonly drawn: string };
+  | { readonly op: "move"; readonly index: number; readonly by: -1 | 1 }
+  | { readonly op: "remove"; readonly index: number };
 
 /** How the editor shows a block: what of it the visitor can change. */
 export type BlockView =
@@ -73,21 +73,6 @@ export function blockOf(node: SlotNode): BlockView {
     : { kind: "element", tag: node.tag, text };
 }
 
-/**
- * What a block's controls show of it: text, or an element by its tag and whether its text, a list's
- * items or more than text. A control edits a block only of the shape it was drawn for, so a field
- * drawn for text never writes into an element in its place, nor over content it did not show.
- */
-export function blockShape(node: SlotNode): string {
-  const view = blockOf(node);
-  return view.kind === "text" ? "text" : `${view.kind} ${view.tag}`;
-}
-
-/** Whether a block's controls show its text, which a text edit then replaces whole. */
-function showsText(view: BlockView): boolean {
-  return view.kind !== "nested" && view.text !== undefined;
-}
-
 /** A new block of a tag the slot takes: empty text, or the element with nothing in it. */
 export function newBlock(tag: string): SlotNode {
   return tag === TEXT ? "" : { tag, props: {}, children: [] };
@@ -129,21 +114,17 @@ function withProp(node: SlotNode, name: string, value: PropValue | undefined): S
   return { ...node, props };
 }
 
-/**
- * A slot's nodes after an edit, or none for an edit of a block that is not there, not the shape its
- * control was drawn for, or whose text its control does not show.
- */
+/** A slot's nodes after an edit, or none for an edit of a block that is not there. */
 export function applyBlockEdit(
   nodes: readonly SlotNode[],
   edit: BlockEdit,
 ): SlotNode[] | undefined {
   if (edit.op === "add") return [...nodes, edit.node];
   const node = nodes[edit.index];
-  if (node === undefined || blockShape(node) !== edit.drawn) return undefined;
+  if (node === undefined) return undefined;
   const next = [...nodes];
   switch (edit.op) {
     case "text":
-      if (!showsText(blockOf(node))) return undefined;
       next[edit.index] = withText(node, edit.text);
       return next;
     case "prop":

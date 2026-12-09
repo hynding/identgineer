@@ -5,6 +5,7 @@ import {
   SANDBOX_LIMITS,
   entryOf,
   fitsControl,
+  isWellFormed,
   readCatalogue,
   type Catalogue,
   type CatalogueEntry,
@@ -27,7 +28,6 @@ import {
 import { readFrameMessage, sandboxMessage } from "../../sandbox/protocol";
 import {
   blockOf,
-  blockShape,
   newBlock,
   nodesToFill,
   type BlockEdit,
@@ -81,11 +81,17 @@ const INVALID: Readonly<Record<"number" | UrlKind, string>> = {
   link: "An http or https address, or one relative to the site. Other schemes are not taken.",
 };
 
+/**
+ * What the bounds of text count: a character outside the first 65,536 of Unicode, as most emoji
+ * are, takes two of the units a script's string and an address count, and the bounds count those.
+ */
+const TWO_UNITS = "and some characters, such as emoji, count as two";
+
 /** Why an edit was not made, or a block cannot be added, by the bound it would pass. */
 const REFUSED: Readonly<Record<Exclude<EditRefusal, "gone">, string>> = {
   nodes: `The slots hold at most ${String(CONTENT_LIMITS.nodes)} blocks and pieces of text, all of them together.`,
-  text: `A text holds at most ${String(CONTENT_LIMITS.text)} characters.`,
-  characters: `The slots hold at most ${String(CONTENT_LIMITS.characters)} characters of text and properties, all of them together.`,
+  text: `A text holds at most ${String(CONTENT_LIMITS.text)} characters, ${TWO_UNITS}.`,
+  characters: `The slots hold at most ${String(CONTENT_LIMITS.characters)} characters of text and properties, all of them together, ${TWO_UNITS}.`,
   depth: `Elements go at most ${String(CONTENT_LIMITS.depth)} deep.`,
   address: `The address of this state would be longer than the ${String(SANDBOX_LIMITS.fragment)} characters a link keeps; letters outside a to z and other symbols take more of it.`,
   unpaired: "It holds half of a character, which a link cannot keep.",
@@ -156,7 +162,10 @@ function defaultHint(prop: ControlledProp): string {
 
 /**
  * Text typed for a property, as what to set it to: its value when the control takes it, unset when
- * empty, and unset with the text kept as a draft when the control refuses it.
+ * empty, and unset with the text kept as a draft when the control refuses it. A text holding half
+ * of a character is set as it is, for the edit to be refused whole (`tryEdit`) and the property to
+ * keep its value, as a text field's is: unset with a draft, it would lose the value for a character
+ * no address can keep.
  */
 function typedValue(
   prop: ControlledProp,
@@ -165,6 +174,7 @@ function typedValue(
 ) {
   const value: unknown = prop.control.kind === "number" ? Number(text) : text;
   if (text === "") set(undefined);
+  else if (!isWellFormed(text)) set(text);
   else if (fitsControl(prop.control, value) && text.trim() !== "") set(value);
   else set(undefined, text);
 }
@@ -214,6 +224,14 @@ export class SiteSandboxPage {
    */
   @State() refusal: { readonly control: string; readonly text: string } | undefined;
 
+  /**
+   * How many states the page has opened, by an address, a component chosen or a reset. Each control
+   * keeps the count it was drawn at, and an edit from one drawn before the latest opening is dropped
+   * whole (`tryEdit`): the state opened is the one to show, so an edit the visitor made to the one
+   * before is not written over it, even where a control of the same name or a block of the same kind
+   * is in its place.
+   */
+  private generation = 0;
   private parsed: Catalogue | undefined;
   private frame: HTMLIFrameElement | undefined;
   private heading: HTMLElement | undefined;
@@ -227,10 +245,9 @@ export class SiteSandboxPage {
   /**
    * Each slot's blocks by a key of their own, in the order of the slot's nodes. An edit names the
    * block it was made in by its key and reaches that block wherever it is now, or nothing once it
-   * is gone, even from a control fired before the editor was drawn again, whose place and kind of
-   * block may no longer be what it shows. The keys follow each block added, moved and removed; a
-   * slot whose blocks are no longer as many as its keys, as after another state was opened, gets
-   * new ones, which no control drawn before names.
+   * is gone, even from a control fired before the editor was drawn again, whose place may no longer
+   * be what it shows. The keys follow each block added, moved and removed; a slot whose blocks are
+   * no longer as many as its keys, as after another state was opened, gets new ones.
    */
   private readonly blockKeys = new Map<string, readonly number[]>();
   /** The key of each empty slot's unsaved text block, which the block keeps once typed into. */
@@ -401,14 +418,16 @@ export class SiteSandboxPage {
    * kept only for the same component.
    */
   private open(state: SandboxState, dropped = 0) {
+    // Every control drawn until now is of the state before: its edits are dropped from now on.
+    this.generation += 1;
     if (state.tag !== this.state?.tag) {
       this.log = [];
       this.blockKeys.clear();
       this.emptyKeys.clear();
     }
-    // The same component's blocks keep their keys where a slot holds as many as before, so an edit
-    // made just after an address opens, from a control drawn before, is made to the state opened;
-    // the drafts typed for those keys belong to the state before, and go.
+    // The same component's blocks keep their keys where a slot holds as many as before, so a
+    // block's properties left open stay open; the drafts typed for those keys belong to the state
+    // before, and go.
     this.drafts = {};
     this.blockDrafts = {};
     this.refusal = undefined;
@@ -436,15 +455,16 @@ export class SiteSandboxPage {
   /**
    * Makes an edit from a control, which names the component whose control made it, and whether it
    * was made: every edit goes through `tryEdit`, which starts from the state as it is now (an edit
-   * can come before the page has drawn the one before it), drops one from a control of a component
-   * or a block no longer there, refuses one past a bound, and never makes a state the catalogue
+   * can come before the page has drawn the one before it), drops one from a control drawn before
+   * the state now open was opened or of a block no longer there, refuses one past a bound, and
+   * never makes a state the catalogue
    * refuses. An edit past a bound is not made in part: the control (`control`, its name for the
    * refusal) is told why, and shows the value the state holds again. A text a property's control
    * refuses is kept as a draft.
    */
   private edit(edit: StateEdit, control: string, draft?: string): boolean {
     if (this.parsed === undefined) return false;
-    const outcome = tryEdit(this.state, edit, this.parsed);
+    const outcome = tryEdit(this.state, edit, this.parsed, this.generation);
     if (!("state" in outcome)) {
       if (outcome.refused !== "gone") {
         this.refusal = { control, text: `Not made. ${REFUSED[outcome.refused]}` };
@@ -469,11 +489,16 @@ export class SiteSandboxPage {
 
   private setProp(
     tag: string,
+    drawnIn: number,
     prop: ControlledProp,
     value: PropValue | undefined,
     draft?: string,
   ): boolean {
-    return this.edit({ tag, kind: "prop", name: prop.name, value }, `prop/${prop.name}`, draft);
+    return this.edit(
+      { tag, drawnIn, kind: "prop", name: prop.name, value },
+      `prop/${prop.name}`,
+      draft,
+    );
   }
 
   /**
@@ -481,10 +506,10 @@ export class SiteSandboxPage {
    * a refused text never leaves the part of it typed before it was refused (`javascript` before
    * `javascript:`) drawn.
    */
-  private typed(tag: string, prop: ControlledProp, text: string): boolean {
+  private typed(tag: string, drawnIn: number, prop: ControlledProp, text: string): boolean {
     let made = false;
     typedValue(prop, text, (value, draft) => {
-      made = this.setProp(tag, prop, value, draft);
+      made = this.setProp(tag, drawnIn, prop, value, draft);
     });
     return made;
   }
@@ -495,14 +520,15 @@ export class SiteSandboxPage {
   };
 
   private renderControl(prop: ControlledProp, state: SandboxState) {
+    const drawnIn = this.generation;
     return this.renderPropControl(
       prop,
       state.props[prop.name],
       this.drafts[prop.name],
       `prop/${prop.name}`,
       () => ({ value: this.state?.props[prop.name], draft: this.drafts[prop.name] }),
-      (value) => this.setProp(state.tag, prop, value),
-      (text) => this.typed(state.tag, prop, text),
+      (value) => this.setProp(state.tag, drawnIn, prop, value),
+      (text) => this.typed(state.tag, drawnIn, prop, text),
     );
   }
 
@@ -653,8 +679,14 @@ export class SiteSandboxPage {
   }
 
   /** Makes an edit of a slot's blocks, which `tryEdit` checks whole like any other. */
-  private editBlocks(tag: string, slot: string, edit: BlockEdit, control: string): boolean {
-    return this.edit({ tag, kind: "content", slot, edit }, control);
+  private editBlocks(
+    tag: string,
+    drawnIn: number,
+    slot: string,
+    edit: BlockEdit,
+    control: string,
+  ): boolean {
+    return this.edit({ tag, drawnIn, kind: "content", slot, edit }, control);
   }
 
   /**
@@ -664,6 +696,7 @@ export class SiteSandboxPage {
    */
   private restructure(
     tag: string,
+    drawnIn: number,
     slot: CatalogueSlot,
     edit: BlockEdit,
     said: (count: number) => string,
@@ -672,8 +705,8 @@ export class SiteSandboxPage {
   ) {
     const keys = this.keysOf(slot.name, (this.state?.slots[slot.name] ?? []).length);
     // An addition is offered only where it is made (`addBlocked`), and a move or removal passes
-    // no bound, so an edit here is not made only when its block is gone, which says nothing.
-    if (!this.editBlocks(tag, slot.name, edit, `add/${slot.name}`)) return;
+    // no bound, so an edit here is not made only when it is gone, which says nothing.
+    if (!this.editBlocks(tag, drawnIn, slot.name, edit, `add/${slot.name}`)) return;
     this.blockKeys.set(slot.name, rekey(keys));
     this.announce(said((this.state?.slots[slot.name] ?? []).length));
     this.focusNext = { slot: slot.name, ...(focus ?? { index: -1, action: "add" }) };
@@ -702,7 +735,6 @@ export class SiteSandboxPage {
     key: number,
     index: number,
     view: BlockView,
-    shape: string,
     unsaved: boolean,
   ) {
     if (view.kind === "nested") {
@@ -718,6 +750,7 @@ export class SiteSandboxPage {
     const label = index === 0 ? slotLabel(slot) : `${slotLabel(slot)}, block ${String(index + 1)}`;
     const control = `block/${slot.name}/${String(key)}`;
     const refused = this.refusalAt(control);
+    const drawnIn = this.generation;
     // No length is set on the field: a text past a bound is refused whole, and said so, rather
     // than cut by the field to a text the visitor did not type.
     const typed = (event: CustomEvent<{ readonly value: string }>) => {
@@ -725,8 +758,8 @@ export class SiteSandboxPage {
       const field = event.target as FieldElement;
       const at = this.blockAt(slot.name, key);
       if (at !== undefined) {
-        const edit: BlockEdit = { op: "text", index: at.index, text, drawn: shape };
-        if (!this.editBlocks(tag, slot.name, edit, control)) {
+        const edit: BlockEdit = { op: "text", index: at.index, text };
+        if (!this.editBlocks(tag, drawnIn, slot.name, edit, control)) {
           field.value = this.blockText(slot.name, key);
         } else if (this.state?.slots[slot.name] === undefined) {
           // Its text typed away, the slot is empty again, and its unsaved block is this one.
@@ -738,7 +771,7 @@ export class SiteSandboxPage {
       // typed before the editor is drawn again reach it too; once the slot holds another block, a
       // key typed into a field drawn for it as empty reaches nothing.
       if (!unsaved || (this.state?.slots[slot.name] ?? []).length > 0) return;
-      if (!this.editBlocks(tag, slot.name, { op: "add", node: text }, control)) {
+      if (!this.editBlocks(tag, drawnIn, slot.name, { op: "add", node: text }, control)) {
         field.value = "";
         return;
       }
@@ -773,6 +806,7 @@ export class SiteSandboxPage {
     const props = propsOfElement(node.tag, this.parsed);
     if (props.length === 0) return null;
     const set = Object.keys(node.props).length;
+    const drawnIn = this.generation;
     return (
       <details class="sandbox-block-props">
         <summary>
@@ -784,14 +818,10 @@ export class SiteSandboxPage {
             const change = (value: PropValue | undefined, draft?: string): boolean => {
               const at = this.blockAt(slot.name, key);
               if (at === undefined) return false;
-              const edit: BlockEdit = {
-                op: "prop",
-                index: at.index,
-                name: prop.name,
-                value,
-                drawn: blockShape(node),
-              };
-              if (!this.editBlocks(tag, slot.name, edit, `block/${draftKey}`)) return false;
+              const edit: BlockEdit = { op: "prop", index: at.index, name: prop.name, value };
+              if (!this.editBlocks(tag, drawnIn, slot.name, edit, `block/${draftKey}`)) {
+                return false;
+              }
               const drafts = Object.fromEntries(
                 Object.entries(this.blockDrafts).filter(([name]) => name !== draftKey),
               );
@@ -843,8 +873,7 @@ export class SiteSandboxPage {
     const key = keys[index];
     if (node === undefined || key === undefined) return null;
     const view = blockOf(node);
-    // What this block's controls are drawn for: an edit from them reaches no block of another shape.
-    const shape = blockShape(node);
+    const drawnIn = this.generation;
     const name = view.kind === "text" ? "text" : view.tag;
     const whereAt = (at: number) => `block ${String(at + 1)} of the ${slotLabel(slot, false)}`;
     const where = whereAt(index);
@@ -867,7 +896,7 @@ export class SiteSandboxPage {
           <p class="sandbox-note" aria-hidden="true">
             {String(index + 1)}. {view.kind === "text" ? "Text" : <code>{view.tag}</code>}
           </p>
-          {this.renderBlockText(tag, slot, key, index, view, shape, unsaved)}
+          {this.renderBlockText(tag, slot, key, index, view, unsaved)}
           {this.renderBlockProps(tag, slot, key, node)}
           <div class="sandbox-block-actions">
             <idg-button
@@ -880,8 +909,9 @@ export class SiteSandboxPage {
                 if (at === undefined || at.index === 0) return;
                 this.restructure(
                   tag,
+                  drawnIn,
                   slot,
-                  { op: "move", index: at.index, by: -1, drawn: shape },
+                  { op: "move", index: at.index, by: -1 },
                   () => `Moved ${whereAt(at.index)} up: it is block ${String(at.index)} now.`,
                   { index: at.index - 1, action: "up" },
                   swap(at.index, -1),
@@ -900,8 +930,9 @@ export class SiteSandboxPage {
                 if (at === undefined || at.index === at.count - 1) return;
                 this.restructure(
                   tag,
+                  drawnIn,
                   slot,
-                  { op: "move", index: at.index, by: 1, drawn: shape },
+                  { op: "move", index: at.index, by: 1 },
                   () => `Moved ${whereAt(at.index)} down: it is block ${String(at.index + 2)} now.`,
                   { index: at.index + 1, action: "down" },
                   swap(at.index, 1),
@@ -921,8 +952,9 @@ export class SiteSandboxPage {
                 const next = at.index === at.count - 1 ? at.index - 1 : at.index;
                 this.restructure(
                   tag,
+                  drawnIn,
                   slot,
-                  { op: "remove", index: at.index, drawn: shape },
+                  { op: "remove", index: at.index },
                   (count) =>
                     `Removed ${whereAt(at.index)}, ${name}: ${count === 0 ? "the slot is empty" : `${plural(count, "block")} left`}.`,
                   next < 0 ? undefined : { index: next, action: "remove" },
@@ -953,11 +985,12 @@ export class SiteSandboxPage {
     }
     const edit: StateEdit = {
       tag,
+      drawnIn: this.generation,
       kind: "content",
       slot: slot.name,
       edit: { op: "add", node: newBlock(kind) },
     };
-    const outcome = tryEdit(state, edit, this.parsed);
+    const outcome = tryEdit(state, edit, this.parsed, this.generation);
     return "refused" in outcome && outcome.refused !== "gone"
       ? `No room to add ${what}. ${REFUSED[outcome.refused]}`
       : undefined;
@@ -971,12 +1004,14 @@ export class SiteSandboxPage {
     const chosen = choice();
     if (chosen === undefined) return null;
     const blocked = this.addBlocked(tag, slot, chosen);
+    const drawnIn = this.generation;
     const add = () => {
       const adding = choice();
       if (adding === undefined || this.addBlocked(tag, slot, adding) !== undefined) return;
       const count = (this.state?.slots[slot.name] ?? []).length;
       this.restructure(
         tag,
+        drawnIn,
         slot,
         { op: "add", node: newBlock(adding) },
         () =>

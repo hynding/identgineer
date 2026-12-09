@@ -67,16 +67,22 @@ export function checkState(input: unknown, catalogue: Catalogue): SandboxState |
   return { tag: entry.tag, props: checked, slots: content };
 }
 
-/** An edit from one of the page's controls, with the component whose control made it. */
+/**
+ * An edit from one of the page's controls, with the component whose control made it and the
+ * opening of a state it was drawn in (`drawnIn`): the page counts each state it opens, by an
+ * address, a component chosen or a reset, and a control keeps the count it was drawn at.
+ */
 export type StateEdit =
   | {
       readonly tag: string;
+      readonly drawnIn: number;
       readonly kind: "prop";
       readonly name: string;
       readonly value: PropValue | undefined;
     }
   | {
       readonly tag: string;
+      readonly drawnIn: number;
       readonly kind: "content";
       readonly slot: string;
       readonly edit: BlockEdit;
@@ -98,8 +104,8 @@ function withSlot(
 }
 
 /**
- * Why an edit was not made: its block is gone (from a control drawn before the state changed, or
- * drawn for another block than the one now in its place), the state it makes would pass a bound of
+ * Why an edit was not made: it is gone (from a control drawn before the state now open was opened,
+ * or for a block no longer there), the state it makes would pass a bound of
  * the slots' content, its address would be longer than an address is read
  * (`SANDBOX_LIMITS.fragment`), or its text holds half a character, which an address cannot keep.
  */
@@ -127,9 +133,12 @@ function textsWritten(edit: StateEdit): string[] {
 export type EditOutcome = { readonly state: SandboxState } | { readonly refused: EditRefusal };
 
 /**
- * The state after an edit from a control, or why it is not made: the edit is from a control of a
- * component no longer open (fired before the page drew the one opened since), of a block no longer
- * there, or would take the slots' content past its bounds or the address past its length, so that
+ * The state after an edit from a control, or why it is not made: the edit is from a control drawn
+ * before the state now open was opened (`generation`, the page's count of openings), whatever it
+ * edits and even where the state opened has a control of the same name and a block of the same
+ * kind in its place, as the opened address is the state to show, and an edit the visitor made to
+ * the one before is not an edit of it; or it is of a block no longer there, or would take the
+ * slots' content past its bounds or the address past its length, so that
  * every state the page holds is one its address gives back. The controls take only values the
  * catalogue does, so a state it refuses otherwise is a mistake in the page, and throws rather than
  * reach the address or the frame.
@@ -138,8 +147,9 @@ export function tryEdit(
   current: SandboxState | undefined,
   edit: StateEdit,
   catalogue: Catalogue,
+  generation: number,
 ): EditOutcome {
-  if (current?.tag !== edit.tag) return { refused: "gone" };
+  if (edit.drawnIn !== generation || current?.tag !== edit.tag) return { refused: "gone" };
   const entry = entryOf(catalogue, current.tag);
   if (entry === undefined) return { refused: "gone" };
   if (!textsWritten(edit).every(isWellFormed)) return { refused: "unpaired" };
