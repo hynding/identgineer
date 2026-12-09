@@ -97,6 +97,8 @@ export class SiteIdentityDemoPage {
     this.client = client;
     this.identity = client.getState();
     this.unsubscribe = client.subscribe((state) => {
+      // Whoever signs out next finds the first form again, not the one that signed them in.
+      if (state.status === "signed-in") this.showFirstForm();
       this.identity = state;
     });
   }
@@ -117,14 +119,18 @@ export class SiteIdentityDemoPage {
     this.expiry = setTimeout(() => this.scheduleExpiry(), Math.max(due - this.now, 0) + 1);
   }
 
+  private showFirstForm(): void {
+    this.form = "sign-in";
+    this.resetMode = "request";
+    this.resetAsked = false;
+  }
+
   private readonly startAgain = (): void => {
     const { backend } = this;
     if (backend === undefined) return;
     this.release();
     backend.reset();
-    this.form = "sign-in";
-    this.resetMode = "request";
-    this.resetAsked = false;
+    this.showFirstForm();
     this.deviceNotice = "";
     this.run += 1;
     this.start();

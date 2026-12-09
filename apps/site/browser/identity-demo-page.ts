@@ -1,0 +1,52 @@
+import type { Page } from "@playwright/test";
+import { field } from "./account-page";
+import { expect } from "./fixtures";
+import { hydrated } from "./pages";
+
+export const DEMO_PATH = "/sandbox/identity/";
+
+/** The demo account every run starts with, as the page lists it. */
+export const DEMO = {
+  username: "demo",
+  email: "demo@example.test",
+  password: "demo-password-1",
+} as const;
+
+/** Opens the demo and waits until its forms are drawn, which is when the client knows nobody is signed in. */
+export async function openDemo(page: Page, query = ""): Promise<void> {
+  await page.goto(`${DEMO_PATH}${query}`);
+  await hydrated(page, "site-identity-demo-page");
+  await expect(page.locator("idg-sign-in")).toBeVisible({ timeout: 10_000 });
+}
+
+export async function signInAs(
+  page: Page,
+  user: { readonly email: string; readonly password: string },
+): Promise<void> {
+  await field(page, "identifier").fill(user.email);
+  await field(page, "password").fill(user.password);
+  await page.locator("idg-sign-in").getByRole("button", { name: "Sign in", exact: true }).click();
+}
+
+/** Chooses one of the three forms the demo shows while nobody is signed in. */
+export async function chooseForm(page: Page, name: "Sign in" | "Register" | "Reset password") {
+  await page.locator(".demo-choice").getByRole("button", { name }).click();
+}
+
+/** The requests the page lists, as `METHOD route status`. */
+export function listedRequests(page: Page): Promise<string[]> {
+  return page
+    .locator(".demo-log li")
+    .evaluateAll((items) =>
+      items.map((item) => (item.textContent ?? "").replace(/\s+/g, " ").trim()),
+    );
+}
+
+/** The mails the page lists, each as the text of its row. */
+export function listedMails(page: Page): Promise<string[]> {
+  return page
+    .locator(".demo-mail")
+    .evaluateAll((items) =>
+      items.map((item) => (item.textContent ?? "").replace(/\s+/g, " ").trim()),
+    );
+}

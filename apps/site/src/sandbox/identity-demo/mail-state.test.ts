@@ -9,6 +9,7 @@ const mail = (id: number, to: string, sentAt: number, expiresAt: number): MockMa
   code: `CODE${String(id)}`,
   sentAt,
   expiresAt,
+  used: false,
 });
 
 describe("the state of each mailed code", () => {
@@ -29,6 +30,20 @@ describe("the state of each mailed code", () => {
       "usable",
       "replaced",
     ]);
+  });
+
+  it("is used once the password was set with it, whatever its time or a newer code says", () => {
+    const mails = [
+      { ...mail(1, "a@b.test", 0, 1_000), used: true },
+      mail(2, "a@b.test", 10, 1_010),
+    ];
+    expect(mailStates(mails, 2_000).map((entry) => entry.state)).toEqual(["expired", "used"]);
+    expect(mailStates(mails, 50).map((entry) => entry.state)).toEqual(["usable", "used"]);
+  });
+
+  it("does not name a used code as the next to expire", () => {
+    const mails = [{ ...mail(1, "a@b.test", 0, 1_000), used: true }];
+    expect(nextChange(mails, 0)).toBeUndefined();
   });
 
   it("lists the newest first, as the page shows them", () => {

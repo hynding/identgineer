@@ -313,6 +313,7 @@ describe("asking for a password reset", () => {
         code: "CODE0001",
         sentAt: START,
         expiresAt: START + RESET_CODE_MINUTES * 60_000,
+        used: false,
       },
     ]);
   });
@@ -396,6 +397,25 @@ describe("resetting a password with the mailed code", () => {
       status: 400,
       body: envelope(400, "ValidationError", "Incorrect code provided"),
     });
+  });
+
+  it("marks the mail of a code used once the password is set with it, and no other", async () => {
+    const { backend, post } = await mailed();
+    await post(FORGOT, { email: DEMO_ACCOUNT.email });
+    expect((await post(RESET, body("CODE0002"))).status).toBe(200);
+    expect(backend.outbox().map((mail) => [mail.code, mail.used])).toEqual([
+      ["CODE0001", false],
+      ["CODE0002", true],
+    ]);
+  });
+
+  it("leaves the mail of a code unused when the code is refused for its password or its time", async () => {
+    const { backend, clock, post } = await mailed();
+    await post(RESET, { ...body("CODE0001"), passwordConfirmation: "other" });
+    expect(backend.outbox().map((mail) => mail.used)).toEqual([false]);
+    clock.advance(RESET_CODE_MINUTES * 60_000);
+    await post(RESET, body("CODE0001"));
+    expect(backend.outbox().map((mail) => mail.used)).toEqual([false]);
   });
 
   it("refuses a code that is wrong in the same words as one used or one that ran out", async () => {
