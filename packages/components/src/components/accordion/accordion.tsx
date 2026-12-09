@@ -13,6 +13,15 @@ import {
  *
  * @slot - `idg-accordion-item` elements.
  * @part accordion - The wrapper around the items.
+ * @a11yRole No role of its own: it wraps its items, each a heading (level 3 unless `heading-level`
+ *   is set) that holds a button with `aria-expanded` and `aria-controls`.
+ * @a11yKeyboard Tab reaches every header button, and Enter or Space opens or closes its panel. Up
+ *   and Down move between headers, wrapping, and Home and End go to the first and last; disabled
+ *   items are skipped. Keys pressed inside a panel are left to it.
+ * @a11yName Each button is named by the item's `heading` or its heading slot. An open panel is a
+ *   `region` named by its button, but only where the accordion has six items or fewer.
+ * @a11yAuthor Give every item a heading, and set `heading-level` to follow the page's own headings.
+ *   Keep panel content meaningful when read alone.
  */
 @Component({
   tag: "idg-accordion",

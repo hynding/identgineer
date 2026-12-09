@@ -52,6 +52,16 @@ const UNKNOWN: IdentityStateView = { status: "unknown" };
  * @part sign-out-outcome - Above the fallback: a sign-out from the guarded content (such as
  *   idg-profile's "Sign out everywhere") that the server could not confirm. The content that would
  *   have said so is gone, so the guard says it.
+ * @a11yRole No role of its own: it shows its default slot while signed in, the `fallback` slot
+ *   while signed out, and the `pending` slot while it does not know yet. It is a convenience for
+ *   the interface, not access control.
+ * @a11yKeyboard When a change takes away what had focus, focus moves to a hidden anchor placed
+ *   before the content, whose text says what changed, and Tab goes on into the content. A notice
+ *   that appears there takes focus; its "Try again" button is a native button.
+ * @a11yName The anchor's text ("signed in" or "signed out") and the notice are the only things it
+ *   says itself, from `labels`. The notice for an unreachable server is an idg-alert.
+ * @a11yAuthor Give it a `client`, put a sign-in form or link in the `fallback` slot, a skeleton in
+ *   `pending`, and translate `labels`. Enforce access on the server.
  */
 @Component({
   tag: "idg-session-guard",

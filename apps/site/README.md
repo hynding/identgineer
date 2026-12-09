@@ -441,7 +441,17 @@ events, which the log shows. Setting the control again (off, then on) draws the 
   script counts a string, so a character outside the first 65,536 of Unicode, as most emoji are,
   counts as two (500 such emoji fill a text, and the editor's message says so), and no text
   holds half of a character (a lone surrogate, which an address writes as the replacement
-  character, so it would not come back as it went). One function
+  character, so it would not come back as it went) or a control character other than the tab and
+  the line feed (a NUL, a carriage return, the rest of the C0 controls and the delete character: a
+  parser of markup drops the first and turns the second into a line feed, as a template compiler
+  does that makes a long static tree a string, so a snippet could not say what the frame draws).
+  Each is refused where the other is: in the address, in every edit, with a reason the editor
+  announces, and on both sides of the frame's protocol. A boolean property is set on the element as
+  the property, true or false, since a component made as a form control reads the attribute
+  `"false"` as true; a boolean with no default (the one such property is `accessibleExpanded` of
+  `idg-button`) has no false to be set to, since the component reads it unset and false apart: it
+  is true or unset, unticking its box unsets it, and an address that says `=false` for it is read as
+  unset and counted among the settings it did not use. One function
   (`checkSlots`) checks it against the catalogue in the catalogue, the fragment, the editor's every
   edit and the frame, which refuses the whole message for a tree it does not take. A slot without an
   editor says why: a native `<option>` or table, the paired slots of `idg-tabs`, a form control,
@@ -576,6 +586,77 @@ events, which the log shows. Setting the control again (off, then on) draws the 
   for someone its client has signed in, and the frame gives it no client.
 - **Without JavaScript** the workbench is not drawn: the page says the preview needs JavaScript, and
   the catalogue's links lead to each component's reference page, which shows it with an example.
+- **Snippets** (`src/sandbox/snippets/`, the panel in `src/components/site-sandbox-snippets/`). Under
+  the workbench, the component and settings that are open are written as HTML, React, Vue and
+  Angular, in the tabs of `idg-tabs`, with a Copy button. Each writer takes the state, the
+  catalogue's entry and the catalogue, and returns the code and short notes on the framework's
+  versions (React 19 sets a prop of a custom element as a property where the element has one,
+  earlier versions only set attributes; Vue needs `isCustomElement`; Angular needs
+  `CUSTOM_ELEMENTS_SCHEMA`). A note under the tabs says that React, Vue and Angular use the custom
+  element directly until the wrapper packages exist. The snippets cover the whole of what the
+  slot editor can set: text in the default slot, text and elements in the named slots (an element
+  of a named slot carries `slot="name"`, text in one is in a `span` that does, as the preview draws
+  it), elements inside elements as deep as the editor allows, the properties of an `idg-` element
+  inside a slot by the same rules as the element's own (an Angular property bound where Angular
+  remaps its name is written as an attribute), `br`, and lists. Text is escaped at every depth by
+  the syntax it lands in, and white space is kept as the preview keeps it: JSX, Vue and Angular
+  drop a line break between elements, so a run of elements is written one to a line and a run with
+  text in it stays on its line. A snippet pasted is meant to give the DOM the preview draws, and the
+  tests hold that with stand-ins for the frameworks, written for them: random slot content built
+  from the catalogue (texts that split a delimiter across two included) is written by each writer
+  and read back to the tree the frame draws, the HTML by happy-dom's parser, JSX by the TypeScript
+  compiler's transform run with a factory that builds elements, and the Vue and Angular templates
+  by a small reader that follows their interpolation, whitespace and binding rules (and fails on
+  an interpolation that is not a string, or on a block or brace Angular would read). These are not
+  the frameworks: the snippets were also run by hand, during review, in real React 18 and 19, Vue
+  with and without `isCustomElement` and Angular, with nested and named slots and hostile text at
+  depth, and that check is not part of the suite or of CI. Texts side by side are one text before a
+  writer sees them (a `{` ending one and `{ x }}` starting the next would be an expression in
+  Vue), and a text is written as it is only where every character is inert beside any neighbour: in
+  Vue and Angular no brace, and in Angular no `@`. The one-line HTML snippet of a tree is left as
+  it is: a line break between elements would add a text node to the DOM it gives.
+  The panel is mounted by `site-sandbox-snippets-gate` when it comes within 1200px of the
+  window (or at once without `IntersectionObserver`, or at the "Show snippets" button, which then
+  moves focus to the open tab; a visitor who reached the button or the stand-in's region while the
+  scripts were on their way is moved, as the stand-in goes, to the open tab or to the snippet's
+  region, and one who is elsewhere is left there); the heading and the note are always in the page. Until the panel
+  is mounted the page draws four labels with the measures of the tab list (`.skeleton-*` in
+  `sandbox.css`), a box and the Copy row (the real button, disabled). The box the snippet and its
+  notes scroll in has one block size (`--sandbox-snippets-box`: 12rem at least, more as the text
+  size grows), whatever the panel holds, and the tab list and the Copy row take whatever height the
+  design, layout, UX mode and text size give them outside it, so no design can squeeze the snippet
+  away; it is a region the keyboard reaches, and a line of the snippet scrolls sideways in its own
+  region inside it. Mounting therefore changes nothing outside the panel: the mounted panel is
+  drawn out of the flow, unseen, until it and its tabs are drawn, and only then does the stand-in
+  go. Tests hold the box at 12rem or more, clear of the tab list and the Copy row and scrollable to
+  its last line, in every design and UX mode (and the layouts in turn) at 320, 390, 768 and 1920px
+  and at 100% and 200% text; hold the skeleton's list, box and Copy row where the mounted ones are
+  in every design, layout and UX mode; hold the page's height through mounting and every tab at
+  three widths and two text sizes; and count no layout shift where a stand-in observer reports the
+  panel near while it is in view. A find in the page does not find a snippet before the panel is
+  mounted. Every value is written by one of the functions of `escape.ts` for the syntax it lands in
+  (an HTML attribute, HTML text, a script's string literal, JSX, a Vue or Angular template, where
+  `{{ }}`, `{` and `@` are read before the text is), and a value the syntax takes as it is stays as
+  it is. The snippet is drawn as text in `pre`, never as markup, and copied with
+  `navigator.clipboard.writeText`; where that is missing or refused the snippet is selected and the
+  status says to copy by hand. The tab is the visitor's own preference, kept in `localStorage` and
+  not in the address (a link to a state does not choose a framework for whoever opens it); it is
+  read after the first render, since tabs given another tab than the first as they are first drawn
+  keep the first tab's `aria-selected` (issue 103). Its limits: the framework facts are those of the versions named
+  in the notes, and the snippets are not compiled by those frameworks here. A text with a character
+  that the writers still write as an escape (the line and paragraph separators, the C1 controls,
+  a space a template would condense) is kept, as the state holds it. An empty text of a named slot
+  is written as the hidden empty span the frame draws for it (`<span slot="header" hidden>`),
+  which a component counts as the slot's content as it does in the frame.
+- **Accessibility notes.** Each component's source says, in four tags of its doc comment, its role
+  and semantics (`@a11yRole`), its keyboard use (`@a11yKeyboard`), how it is named (`@a11yName`) and
+  what its author supplies (`@a11yAuthor`). Stencil carries a custom tag of a component's comment
+  into `docs.json` as `docsTags`, with no step of ours; `readComponentDocs` reads them, the reference
+  page writes them under "Accessibility" after the example, and the catalogue carries them to the
+  sandbox, which shows them beside the controls (the frame's copy of the catalogue leaves them out).
+  `packages/components/checks/accessibility-notes.test.ts` fails a component without all four. The
+  text was written from reading each component's code, and a change to a component's behaviour is
+  a change to its notes.
 
 The frame's page is prerendered like the 404 page, outside the route table: it is not in the
 sitemap, asks not to be indexed, and opened on its own says what it is for. Its document has no head
@@ -840,17 +921,45 @@ page that needs more is named in `PAGE_BUDGETS` with its reason, and may not be 
 | Largest contentful paint | 2.5 s  | 1356 ms at the slowest median; a single run up to 3.5 s                                                     |
 | Total blocking time      | 300 ms | 207 ms at the slowest median (the home page in the bento layout); 251 ms in a run                           |
 | Cumulative layout shift  | 0.02   | 0 in every median; 0.043 in the worst of 1470 runs                                                          |
-| JavaScript               | 295 KB | 289 KB (the sandbox; the home page 280 KB; the brand components' pages: 307 to 343 KB, each its own budget) |
-| CSS                      | 40 KB  | 38.5 KB (the sandbox: 60 KB with its frame's, its own budget)                                               |
+| JavaScript               | 295 KB | 290 KB (the sandbox; the home page 280 KB; the brand components' pages: 307 to 343 KB, each its own budget) |
+| CSS                      | 40 KB  | 38.5 KB (the sandbox: 62 KB with its frame's, its own budget)                                               |
 | Fonts, images            | 0      | 0                                                                                                           |
 | Requests                 | 55     | 51 (the home page in every layout and two of the brand components' pages)                                   |
+
+The sandbox's snippets and accessibility notes, with the slot editor, are held to the default 295,000
+bytes of JavaScript and the sandbox's own 62,000 of CSS. Built whole into the page, the writers,
+the panel and `idg-tabs` with its two elements took its JavaScript from 281 KB to 294,706
+bytes (CSS from 60 KB to 60,527) over five Lighthouse runs, so the panel is mounted only when it
+nears the window (`site-sandbox-snippets-gate`: the heading, the note and a stand-in with a "Show
+snippets" button for a visitor who asks), or at once where the browser has no
+`IntersectionObserver`, and a visit that does not scroll down to it does not fetch its scripts.
+Measured with `node lighthouse/run.ts --only /sandbox/` on the merged head (bytes as gzip
+transfers them, the same in every run; the slot editor alone: 288,619 and 60,414), the sandbox's
+JavaScript is 290,485 bytes in 49 requests and its CSS 61,977, so no budget was changed (the
+stand-in's list, which has the tabs' own measures, and the panel's fixed box are most of what the
+CSS gained). A panel built whole into the page, with the real `idg-tabs` and the Copy row there
+from the first paint, was measured first and cost 296,845 and then 296,739 bytes of JavaScript,
+over the budget, so the tabs are drawn as labels until the panel mounts, and a test holds them to
+the real list's measures. Requests, not code, are what the snippets cost here: each script the
+page fetches adds the site's headers (about 4 KB) to its transfer, and the frame fetches the
+page's shared scripts again. A module that the panel shares with the page, or with the gate, is a
+chunk of its own that every visit fetches, once more for the frame: the first merge with the slot
+editor made two of them (the catalogue's checker, and the tab list) and measured 303,298 bytes.
+The writers therefore take the properties of an element from the catalogue directly (the tree was
+checked when the state was made) and the gate hands the panel its tabs, so the panel imports
+nothing the page and the gate also import, and a test of the writers over random content holds
+what they write. The notes stay in the catalogue the page carries, since a page of this site may
+fetch nothing but its own scripts (the policy has `default-src 'none'` and no `connect-src`). A
+page with more code of its own on the sandbox's page needs its own limit, argued from a
+measurement, in `PAGE_BUDGETS`. A component's reference page, with its accessibility notes (words
+of its page, no code), measured the same: 215,880 bytes of JavaScript and 38,559 of CSS.
 
 Bytes are transferred bytes, as gzip compresses them, and the same in every run of a page. They
 are measured as CI's lighthouse job measures them: the site and its packages built with
 `pnpm --filter "@identgineer/site..." build`, and Lighthouse run with the full Chromium that
 Playwright installs (`node lighthouse/run.ts` takes `/opt/pw-browsers/chromium` where it is
 preinstalled). Chromium's headless shell, named with `IDG_CHROMIUM_PATH`, counts a few hundred
-bytes more of most transfers (the sandbox: 289,993 bytes of script and 62,142 of style against
+bytes more of most transfers (the sandbox without the snippets: 289,993 bytes of script and 62,142 of style against
 288,619 and 60,414), so the byte budgets are checked with the full browser. A page
 that breaks a budget fails with its name, the measurement, its value and the budget, and for what
 is judged in every run the runs it broke it in, for example `/docs/: CSS 41210 bytes is over the
@@ -873,10 +982,10 @@ the look), five runs on a busier machine (its calibration page's work 634 to 106
 of 120ms and 98, and 60 KB of style. It still counts the load of the frame, a document of its own
 whose script and stylesheets are transferred again: the frame asks for them anonymously from its
 opaque origin, and the browser keeps what such a document loads apart from what the page loaded,
-from any host, cached or not: 64 KB of script and 15 KB of style of the page's 289 KB and 60 KB. Its
-script is within the default budget, and the most of any page held to it (288,619 bytes: the slot
-editor took it from 282,857 at the commit it was built on); its style has a budget of its own,
-62 KB, and is 60,414 bytes, of which the slot editor's rules add 196 (from 60,218). The frame's page,
+from any host, cached or not: 64 KB of script and 15 KB of style of the page's 290 KB and 62 KB. Its
+script is within the default budget, and the most of any page held to it (290,485 bytes with the
+snippets; the slot editor alone took it from 282,857 to 288,619); its style has a budget of its own,
+62 KB, and is 61,977 bytes (60,414 with the slot editor alone, the snippets' stand-in and box the rest). The frame's page,
 measured alone, is within the default. The sandbox's two components show and follow the variation
 with the registry of `@identgineer/variations` alone (`src/sandbox/variation-root.ts`), and its
 summaries' wrap points are written at build time: a part of a shared package that the sandbox alone
@@ -1239,6 +1348,17 @@ each pair (each UX mode meeting each design and each layout at that size across 
 the text enlarged only what the sandbox draws is held, nothing of it past the window, and its words
 may break where a phone's line cannot hold them: the site's footer is wider than a phone in some
 looks at that size, on every page alike (a component's page scrolls sideways by the same amount).
+
+The snippets' suite (`browser/sandbox-snippets.browser.ts`, tagged `@sandbox-snippets`, in the
+sandbox's part) holds the whole snippet of a button in each framework against the writers and in
+HTML and React by the letter; the tabs by mouse and by the arrow keys, Home and End; the snippet
+following a property's, a flag's and the slot's edit with the page where it was (in a window tall
+enough that nothing scrolls it); Copy, with the clipboard's permission granted, giving the snippet
+shown, and the fallback where `navigator.clipboard` is missing or refuses; the tab kept across a
+reload, out of the address, and a page whose storage throws; markup, quotes and braces in the slot
+shown as text in all four tabs with no console error or policy violation; the panel at 320px with
+the text at 100% and 200%; the four notes of every component of the catalogue; and axe in every
+layout, light and dark, after a tab switch and a copy.
 
 The browser suite also visits every component's page (`browser/reference.browser.ts`): its
 example and snippet are there, it does not scroll sideways at 320 and 1440px and passes axe;

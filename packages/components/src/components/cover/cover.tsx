@@ -13,6 +13,11 @@ import { COVER_HEIGHTS, type CoverHeight } from "./cover-options";
  * @slot bottom - Pinned to the bottom, drawn after the content.
  * @part cover - The element that lays the regions out.
  * @part center - The wrapper around the default slot.
+ * @a11yRole None: a layout element with no role; the source order is the reading order.
+ * @a11yKeyboard None: it is not interactive.
+ * @a11yName It has no name; its content keeps its own.
+ * @a11yAuthor Put the top, content and bottom regions in the order they should be read, since CSS
+ *   does not change it. Give the hero's heading the right level.
  */
 @Component({
   tag: "idg-cover",

@@ -17,6 +17,11 @@ import { limitOf } from "./switcher-options";
  *
  * @slot - The items, in reading order.
  * @part switcher - The element that lays the items out.
+ * @a11yRole None: a layout element with no role; the source order is the reading order.
+ * @a11yKeyboard None: it is not interactive.
+ * @a11yName It has no name; its items keep their own.
+ * @a11yAuthor Put the items in the order they should be read: they sit in one row or one column and
+ *   the order does not change.
  */
 @Component({
   tag: "idg-switcher",

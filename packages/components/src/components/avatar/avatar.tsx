@@ -17,6 +17,14 @@ import {
  * @part avatar - The circle or square holding the picture or initials.
  * @part image - The picture.
  * @part status - The status dot.
+ * @a11yRole A native `img` when a picture loads, otherwise a `span` with `role="img"` showing the
+ *   initials or a user icon. The status dot is a second `role="img"`.
+ * @a11yKeyboard None: it is not focusable.
+ * @a11yName Named by `alt`, else `name`. An empty `alt` marks it as decoration and hides it. The
+ *   initials are hidden from assistive technology so only the name is read. The status has its own
+ *   name, `status-label`, in English by default.
+ * @a11yAuthor Give `name` or `alt`, or set `alt=""` when the name is written out beside it.
+ *   Translate `status-label`.
  */
 @Component({
   tag: "idg-avatar",

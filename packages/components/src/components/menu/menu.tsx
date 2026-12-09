@@ -10,6 +10,7 @@ import {
   Watch,
   type EventEmitter,
 } from "@stencil/core";
+import { safeUrl } from "../../utils/safe-url";
 import { oneOf } from "../../utils/choice";
 import { deepActiveElement, focusInto, isWithin } from "../../utils/focus";
 import { applyExpanded } from "../../utils/overlay-trigger";
@@ -68,6 +69,16 @@ function itemsWithin(element: Element): HTMLIdgMenuItemElement[] {
  * @slot - `idg-menu-item`, `idg-menu-group` and `idg-menu-separator` elements.
  * @part surface - The popover surface.
  * @part menu - The element with the menu role.
+ * @a11yRole The WAI-ARIA menu button pattern: a `role="menu"` in the top layer opened by the
+ *   trigger, which is told it is expanded (`aria-expanded`), has a popup and what it controls.
+ *   Items carry their own roles.
+ * @a11yKeyboard On the trigger, Enter or Space opens it at the first item, Down Arrow opens it at
+ *   the first and Up Arrow at the last. In the menu, Up and Down move focus between items
+ *   (wrapping), Home and End go to the first and last, typing a letter jumps to a matching item,
+ *   Enter or Space chooses, Escape closes and returns to the trigger, and Tab closes and moves on.
+ * @a11yName Named by `label` where given, else by its trigger. Each item is named by its text.
+ * @a11yAuthor Give the trigger a clear name, and the menu a `label` where the trigger's text is not
+ *   enough. Use only idg-menu-item, idg-menu-group and idg-menu-separator inside.
  */
 @Component({
   tag: "idg-menu",
@@ -219,7 +230,8 @@ export class IdgMenu {
     item: HTMLIdgMenuItemElement | undefined,
   ): void {
     if (!item) return;
-    const isLink = item.href !== undefined && item.href !== "" && !item.disabled;
+    // As the item draws itself: an href it refuses is no link, so the item is chosen like any other.
+    const isLink = !item.disabled && safeUrl(item.href) !== undefined;
     if (isLink && event.key === "Enter") return;
     event.preventDefault();
     if (isLink) {

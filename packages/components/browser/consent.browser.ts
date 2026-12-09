@@ -256,6 +256,25 @@ test.describe("the consent banner and the preferences", () => {
     expect(nativeDialogs).toBe(0);
   });
 
+  test("Withdraw consent and erase in the modal preferences asks first, with focus on keeping the choice", async ({
+    page,
+  }) => {
+    await openConsent(page, { query: "?granted" });
+    await page.locator("#before").focus();
+    await page.evaluate(() => {
+      (document.getElementById("prefs-dialog") as unknown as { open: () => void }).open();
+    });
+    const dialog = modalPanel(page).locator("idg-dialog dialog");
+    await expect(dialog).toBeVisible();
+    await modalPanel(page).locator("idg-button.erase button").click();
+    await expect(modalPanel(page).locator('[part="confirm"]')).toBeVisible();
+    await expect(modalPanel(page).locator("idg-button.confirm-no button")).toBeFocused();
+    await modalPanel(page).locator("idg-button.confirm-no button").press("Enter");
+    await expect(modalPanel(page).locator('[part="confirm"]')).toHaveCount(0);
+    await expect(modalPanel(page).locator("idg-button.erase button")).toBeFocused();
+    expect(await consentState(page)).toMatchObject({ state: "granted" });
+  });
+
   test("shows an inline error, not an exception, when the consent object throws", async ({
     page,
   }) => {

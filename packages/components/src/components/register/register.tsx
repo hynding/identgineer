@@ -42,6 +42,20 @@ function isRegisterClient(value: unknown): value is RegisterClient {
  * @part throttle - The countdown while attempts are refused.
  * @part byte-count - How many of the password's 72 bytes are used.
  * @part confirmation - What is shown in the form's place once it is sent.
+ * @a11yRole A native `form` with username, email and password fields and a danger idg-alert
+ *   (`role="alert"`) for a failed attempt; once sent, a confirmation message takes the form's
+ *   place. An attempt refused with a wait before the next is not that alert: the wait is said
+ *   once in the polite status, now and again when it is over, and shown as a quiet warning
+ *   idg-alert with no role, whose countdown changes every second unannounced.
+ * @a11yKeyboard Native controls in document order: Tab moves and Enter submits. When a field is
+ *   left empty, or the server refuses a named field, focus moves to the first field in error; after
+ *   a successful send it moves to the confirmation. After any other failure it stays where it was
+ *   and an alert says what happened.
+ * @a11yName Each field has a visible label from idg-field, is marked required and has its error
+ *   tied to it. `autocomplete` is set (username, email, new-password). The password's byte count
+ *   and any wait before a retry are text.
+ * @a11yAuthor Give it a `client` and translate `labels`. Provide a link to sign in in the `sign-in`
+ *   slot.
  */
 @Component({
   tag: "idg-register",

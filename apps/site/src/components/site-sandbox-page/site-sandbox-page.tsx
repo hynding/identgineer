@@ -5,6 +5,7 @@ import {
   SANDBOX_LIMITS,
   entryOf,
   fitsControl,
+  holdsControl,
   isWellFormed,
   readCatalogue,
   type Catalogue,
@@ -53,6 +54,7 @@ import {
 } from "../../sandbox/state";
 import { followVariation } from "../../sandbox/variation-root";
 import { SiteShell } from "../../shell/site-shell";
+import { AccessibilityNotes } from "../site-sandbox-snippets/accessibility-notes";
 
 /** The component the sandbox opens with when the address names none. */
 const FIRST_COMPONENT = "idg-button";
@@ -95,6 +97,7 @@ const REFUSED: Readonly<Record<Exclude<EditRefusal, "gone">, string>> = {
   depth: `Elements go at most ${String(CONTENT_LIMITS.depth)} deep.`,
   address: `The address of this state would be longer than the ${String(SANDBOX_LIMITS.fragment)} characters a link keeps; letters outside a to z and other symbols take more of it.`,
   unpaired: "It holds half of a character, which a link cannot keep.",
+  control: "It holds a control character, which a link cannot keep.",
 };
 
 /** A field's element, whose shown value the page puts back when an edit typed into it is not made. */
@@ -174,7 +177,7 @@ function typedValue(
 ) {
   const value: unknown = prop.control.kind === "number" ? Number(text) : text;
   if (text === "") set(undefined);
-  else if (!isWellFormed(text)) set(text);
+  else if (!isWellFormed(text) || holdsControl(text)) set(text);
   else if (fitsControl(prop.control, value) && text.trim() !== "") set(value);
   else set(undefined, text);
 }
@@ -567,7 +570,12 @@ export class SiteSandboxPage {
             invalid={refused !== undefined}
             accessible-description={refused === undefined ? hint : `${hint} ${refused}`}
             onIdgChange={(event: CustomEvent<{ readonly checked: boolean }>) => {
-              if (set(event.detail.checked)) return;
+              // Unticking a property with no default unsets it: it has no false.
+              const next =
+                event.detail.checked || control.default !== undefined
+                  ? event.detail.checked
+                  : undefined;
+              if (set(next)) return;
               (event.target as EventTarget & { checked: boolean }).checked = isChecked(now().value);
               // A checkbox has no field to say it: the panel's live region does.
               if (this.refusal !== undefined) this.announce(this.refusal.text);
@@ -1260,7 +1268,9 @@ export class SiteSandboxPage {
             <h3 id="sandbox-events">Events</h3>
             {this.renderEvents(entry)}
           </section>
+          <AccessibilityNotes entry={entry} />
         </div>
+        <site-sandbox-snippets-gate entry={entry} state={state} catalogue={catalogue} />
       </section>
     );
   }

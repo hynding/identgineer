@@ -374,6 +374,14 @@ describe("the sandbox's catalogue", () => {
     );
   });
 
+  it("carries a component's accessibility notes to its entry, and keeps them from the frame", () => {
+    const notes = { role: "A button.", keyboard: "Enter.", name: "Its text.", author: "Text." };
+    const catalogue = sandboxCatalogue([doc({ accessibility: notes })], [], {}, {});
+    expect(catalogue.components[0]?.accessibility).toEqual(notes);
+    expect(frameCatalogue(catalogue).components[0]).not.toHaveProperty("accessibility");
+    expect(sandboxCatalogue([doc()], [], {}, {}).components[0]).not.toHaveProperty("accessibility");
+  });
+
   it("gives a slot the editors do not name neither an editor nor a reason, which a page refuses", () => {
     const catalogue = sandboxCatalogue(
       [doc({ slots: [{ name: "", description: "" }] })],
@@ -566,6 +574,23 @@ describe.skipIf(!described)("the catalogue of the components package's documenta
       title: [{ tag: "span", props: {}, children: ["Heads up"] }],
     });
     expect(start("idg-button")).toEqual({ "": ["Save"] });
+  });
+
+  it("gives every component its four accessibility notes, so the sandbox can show them", () => {
+    const lacking = catalogue.components
+      .filter((entry) => {
+        const notes = entry.accessibility;
+        const thin = (note: string) => note.length < 10;
+        return (
+          notes === undefined ||
+          thin(notes.role) ||
+          thin(notes.keyboard) ||
+          thin(notes.name) ||
+          thin(notes.author)
+        );
+      })
+      .map((entry) => entry.tag);
+    expect(lacking).toEqual([]);
   });
 
   it("is a catalogue the pages read back as it was written", () => {

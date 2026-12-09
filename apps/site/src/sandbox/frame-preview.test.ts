@@ -41,6 +41,11 @@ const CATALOGUE: Catalogue = {
 const element = (tag: string, props: Record<string, PropValue> = {}, ...children: SlotNode[]) =>
   ({ tag, props, children }) as SlotNode;
 
+/** What the element holds for a name as a property, which a component's own is. */
+function propertyOf(element: Element | null, name: string): unknown {
+  return (element as unknown as Record<string, unknown> | null)?.[name];
+}
+
 function root(): HTMLElement {
   const window = new Window({ url: "https://example.test/" });
   const element = window.document.createElement("div");
@@ -78,7 +83,7 @@ function drawAll(states: readonly SandboxState[], events: [string, unknown][] = 
 }
 
 describe("drawing the sandbox's preview", () => {
-  it("draws the element with each property as its attribute and the slot as text, never markup", () => {
+  it("draws the element with each property as its attribute, a boolean as its property, and the slot as text, never markup", () => {
     const { target } = drawAll([
       state(
         { variant: "ghost", open: true, rows: 3, headingText: '<img src=x onerror="alert(1)">' },
@@ -86,14 +91,16 @@ describe("drawing the sandbox's preview", () => {
       ),
     ]);
     expect(target.innerHTML).toBe(
-      '<idg-sample variant="ghost" open="" rows="3" heading-text="<img src=x onerror=&quot;alert(1)&quot;>">&lt;b&gt;Save&lt;/b&gt; &amp; more</idg-sample>',
+      '<idg-sample variant="ghost" rows="3" heading-text="<img src=x onerror=&quot;alert(1)&quot;>">&lt;b&gt;Save&lt;/b&gt; &amp; more</idg-sample>',
     );
+    expect(propertyOf(target.firstElementChild, "open")).toBe(true);
     expect(target.querySelectorAll("img, b")).toHaveLength(0);
   });
 
-  it('writes off as "false", which the components read as off', () => {
+  it("sets off as the property false and writes no attribute, which a form control reads as on", () => {
     const { target } = drawAll([state({ open: false })]);
-    expect(target.innerHTML).toBe('<idg-sample open="false"></idg-sample>');
+    expect(target.innerHTML).toBe("<idg-sample></idg-sample>");
+    expect(propertyOf(target.firstElementChild, "open")).toBe(false);
   });
 
   it("updates the same element when a property is set or changed, keeping what was done in it", () => {
@@ -115,14 +122,21 @@ describe("drawing the sandbox's preview", () => {
       () => undefined,
       CATALOGUE,
     );
-    // The visitor opens it, and the component writes so to its attribute.
-    first.element.setAttribute("open", "");
-    const set: [string, string][] = [];
+    // The visitor opens it, and the component writes so to its property.
+    (first.element as unknown as Record<string, unknown>).open = true;
+    const set: [string, unknown][] = [];
     const setAttribute = first.element.setAttribute.bind(first.element);
     first.element.setAttribute = (name: string, value: string) => {
       set.push([name, value]);
       setAttribute(name, value);
     };
+    Object.defineProperty(first.element, "open", {
+      configurable: true,
+      get: () => true,
+      set: (value: unknown) => {
+        set.push(["open", value]);
+      },
+    });
     const second = drawPreview(
       target,
       ENTRY,
@@ -131,7 +145,7 @@ describe("drawing the sandbox's preview", () => {
       () => undefined,
       CATALOGUE,
     );
-    expect(target.innerHTML).toBe('<idg-sample variant="primary" open=""></idg-sample>');
+    expect(target.innerHTML).toBe('<idg-sample variant="primary"></idg-sample>');
     // Its own property set as it already reads, which the component hears, and the state before
     // drawn again unchanged, which sets nothing.
     const third = drawPreview(
@@ -152,9 +166,8 @@ describe("drawing the sandbox's preview", () => {
     );
     expect(set).toEqual([
       ["variant", "primary"],
-      ["open", ""],
+      ["open", true],
     ]);
-    expect(target.innerHTML).toBe('<idg-sample variant="primary" open=""></idg-sample>');
   });
 
   it("draws a new element, without the attribute, when a property is unset", () => {
@@ -227,8 +240,8 @@ describe("drawing the slots' content", () => {
         "<strong>bold <em>and leaning</em></strong>",
         "<br>",
         "<ul><li>One</li><li></li></ul>",
-        '<idg-accordion-item heading="Shipping" open="false"><p>Fast <idg-link href="/a/?b=1&amp;c">more</idg-link></p></idg-accordion-item>',
-        '<idg-button variant="ghost" disabled="" slot="footer">Buy</idg-button>',
+        '<idg-accordion-item heading="Shipping"><p>Fast <idg-link href="/a/?b=1&amp;c">more</idg-link></p></idg-accordion-item>',
+        '<idg-button variant="ghost" slot="footer">Buy</idg-button>',
         '<span slot="header">New</span>',
         '<idg-badge variant="success" slot="header">Hot</idg-badge>',
         "</idg-sample>",

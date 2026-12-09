@@ -17,6 +17,14 @@ import {
  * @part value - The figure.
  * @part delta - The change.
  * @part period - What the change is measured against, when `period` is set.
+ * @a11yRole No role: the label, the figure and the change are text in a plain block.
+ * @a11yKeyboard None: it is not interactive.
+ * @a11yName The label and the figure are read as written. A change is read out as "Increased by",
+ *   "Decreased by" or "No change" with its amount and period; the arrow icon and the drawn copy of
+ *   the change are hidden, so it is not read twice.
+ * @a11yAuthor Give `label` and `value`. Set `direction` for a change, since the sign alone is not
+ *   enough, and translate `up-label`, `down-label` and `flat-label`. Colour does not carry the
+ *   meaning: the arrow and the words do.
  */
 @Component({
   tag: "idg-stat",

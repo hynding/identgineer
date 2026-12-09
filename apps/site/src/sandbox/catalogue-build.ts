@@ -132,9 +132,10 @@ function controlOf(prop: PropertyDoc): Control | string {
     const { head } = clipAtWord(prop.type, TYPE_LIMIT);
     return `Its type, ${head}, mixes kinds of value that no one control sets.`;
   }
-  return fallback !== undefined && fitsControl(control, fallback)
-    ? ({ ...control, default: fallback } as Control)
-    : control;
+  // A boolean's default is either value; its control, as yet with no default, would not take false.
+  const fits =
+    control.kind === "boolean" ? typeof fallback === "boolean" : fitsControl(control, fallback);
+  return fallback !== undefined && fits ? ({ ...control, default: fallback } as Control) : control;
 }
 
 function descriptionOf({ description }: PropertyDoc | SlotDoc): string {
@@ -297,6 +298,7 @@ function entryOf(
     defaultSlot: doc.slots.some((slot) => slot.name === ""),
     slots: slotsOf(doc, editors),
     start: { props: startProps(exampleElement(doc.tag, examples), props), slots: {} },
+    ...(doc.accessibility === undefined ? {} : { accessibility: doc.accessibility }),
   };
 }
 
@@ -338,7 +340,9 @@ export function sandboxCatalogue(
 export function frameCatalogue(catalogue: Catalogue): Catalogue {
   return {
     components: catalogue.components.map((entry) => ({
-      ...entry,
+      tag: entry.tag,
+      events: entry.events,
+      defaultSlot: entry.defaultSlot,
       summary: "",
       group: "",
       props: entry.props.map((prop) => ({ ...prop, description: "" })),

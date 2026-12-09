@@ -8,6 +8,12 @@ import { firstFocusable } from "../../utils/focus";
  *
  * @slot - The panel's content.
  * @part panel - The wrapper around the content.
+ * @a11yRole `role="tabpanel"` on the host, shown only while its tab is selected and labelled by
+ *   that tab.
+ * @a11yKeyboard It takes a tab stop of its own only when it holds nothing the keyboard can reach,
+ *   so a reader can still move into it.
+ * @a11yName Named by its tab (`aria-labelledby`).
+ * @a11yAuthor Give each panel the same `value` as its tab. Use it only inside an idg-tabs.
  */
 @Component({
   tag: "idg-tab-panel",

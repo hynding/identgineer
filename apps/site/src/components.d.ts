@@ -7,8 +7,14 @@
 import { HTMLStencilElement, JSXBase } from "@stencil/core/internal";
 import { DashboardSource } from "@identgineer/components";
 import { SiteBackend } from "./account/backend";
+import { Catalogue, CatalogueEntry } from "./sandbox/catalogue";
+import { SandboxState } from "./sandbox/state";
+import { FrameworkTab } from "./sandbox/snippets/frameworks";
 export { DashboardSource } from "@identgineer/components";
 export { SiteBackend } from "./account/backend";
+export { Catalogue, CatalogueEntry } from "./sandbox/catalogue";
+export { SandboxState } from "./sandbox/state";
+export { FrameworkTab } from "./sandbox/snippets/frameworks";
 export namespace Components {
     /**
      * The account's link in the shell's actions: named "Sign in" while nobody is known to be signed in,
@@ -137,6 +143,68 @@ export namespace Components {
           * @default ""
          */
         "navigation": string;
+    }
+    /**
+     * The snippet panel of the sandbox: the component and settings that are open, as a snippet for
+     * HTML, React, Vue and Angular (`src/sandbox/snippets`), in the tabs of idg-tabs, which follow the
+     * WAI-ARIA tabs pattern. A snippet is drawn as text in `pre` and `code`, never as markup, and
+     * copied with the asynchronous clipboard API; where that is missing or refused the snippet is
+     * selected and the status says so. The tab chosen is the visitor's own preference, kept in their
+     * browser and not in the address.
+     */
+    interface SiteSandboxSnippets {
+        /**
+          * The catalogue, which says what the properties of an element inside a slot are.
+         */
+        "catalogue": Catalogue;
+        /**
+          * The component open in the sandbox.
+         */
+        "entry": CatalogueEntry;
+        /**
+          * What is set on it: the properties and what is in its slots.
+         */
+        "state": SandboxState;
+        /**
+          * The tabs, which the gate draws before this panel is there and gives it.
+         */
+        "tabs": readonly FrameworkTab[];
+        /**
+          * Whether the open tab takes the focus once the panel is there, for a visitor who asked for it.
+          * @default false
+         */
+        "takeFocus": boolean;
+    }
+    /**
+     * The heading and the note of the sandbox's snippet panel, and the panel itself once it is near.
+     * The snippet writers, the tabs and their styles are the larger part of what the sandbox loads, and
+     * a visitor who never scrolls to the panel does not need them: they are fetched when the panel nears
+     * the window, when a visitor asks for it with the button, or at once where the browser cannot tell
+     * what is near. The heading is always in the page, so a heading list and a link to it find the panel
+     * before it has mounted.
+     * Until then the panel is drawn without the tabs' code: a list of four tab-shaped labels, which the
+     * stylesheet gives the tabs' own measures (`.skeleton-*`, in sandbox.css, held equal to the real
+     * list by a test over every design, layout, UX mode and text size), the box the snippet will fill,
+     * whose block size is fixed (`--sandbox-snippets-box`), and the Copy row, which is the real button,
+     * not yet to be used. What mounts replaces them with the same measures, so nothing outside the
+     * panel moves, however the design, layout, UX mode and text size size the tabs. The panel is
+     * fetched and drawn out of the flow, unseen, with those in place; only when it has drawn all of
+     * itself (the tabs too) do they give way to it (`.sandbox-snippets-stack`, in sandbox.css), so the
+     * page never holds a panel half drawn. The gate gives the panel's element its class as it mounts it.
+     */
+    interface SiteSandboxSnippetsGate {
+        /**
+          * The catalogue, which says what the properties of an element inside a slot are.
+         */
+        "catalogue": Catalogue;
+        /**
+          * The component open in the sandbox.
+         */
+        "entry": CatalogueEntry;
+        /**
+          * What is set on it: the properties and what is in its slots.
+         */
+        "state": SandboxState;
     }
     /**
      * The variations gallery: every value of the four axes on a tile, drawn from the registries of
@@ -270,6 +338,43 @@ declare global {
         new (): HTMLSiteSandboxPageElement;
     };
     /**
+     * The snippet panel of the sandbox: the component and settings that are open, as a snippet for
+     * HTML, React, Vue and Angular (`src/sandbox/snippets`), in the tabs of idg-tabs, which follow the
+     * WAI-ARIA tabs pattern. A snippet is drawn as text in `pre` and `code`, never as markup, and
+     * copied with the asynchronous clipboard API; where that is missing or refused the snippet is
+     * selected and the status says so. The tab chosen is the visitor's own preference, kept in their
+     * browser and not in the address.
+     */
+    interface HTMLSiteSandboxSnippetsElement extends Components.SiteSandboxSnippets, HTMLStencilElement {
+    }
+    var HTMLSiteSandboxSnippetsElement: {
+        prototype: HTMLSiteSandboxSnippetsElement;
+        new (): HTMLSiteSandboxSnippetsElement;
+    };
+    /**
+     * The heading and the note of the sandbox's snippet panel, and the panel itself once it is near.
+     * The snippet writers, the tabs and their styles are the larger part of what the sandbox loads, and
+     * a visitor who never scrolls to the panel does not need them: they are fetched when the panel nears
+     * the window, when a visitor asks for it with the button, or at once where the browser cannot tell
+     * what is near. The heading is always in the page, so a heading list and a link to it find the panel
+     * before it has mounted.
+     * Until then the panel is drawn without the tabs' code: a list of four tab-shaped labels, which the
+     * stylesheet gives the tabs' own measures (`.skeleton-*`, in sandbox.css, held equal to the real
+     * list by a test over every design, layout, UX mode and text size), the box the snippet will fill,
+     * whose block size is fixed (`--sandbox-snippets-box`), and the Copy row, which is the real button,
+     * not yet to be used. What mounts replaces them with the same measures, so nothing outside the
+     * panel moves, however the design, layout, UX mode and text size size the tabs. The panel is
+     * fetched and drawn out of the flow, unseen, with those in place; only when it has drawn all of
+     * itself (the tabs too) do they give way to it (`.sandbox-snippets-stack`, in sandbox.css), so the
+     * page never holds a panel half drawn. The gate gives the panel's element its class as it mounts it.
+     */
+    interface HTMLSiteSandboxSnippetsGateElement extends Components.SiteSandboxSnippetsGate, HTMLStencilElement {
+    }
+    var HTMLSiteSandboxSnippetsGateElement: {
+        prototype: HTMLSiteSandboxSnippetsGateElement;
+        new (): HTMLSiteSandboxSnippetsGateElement;
+    };
+    /**
      * The variations gallery: every value of the four axes on a tile, drawn from the registries of
      * `@identgineer/variations`, each tile a link that applies it. The page reads as links without a
      * script. With one, a tile applies its value in place, as the appearance panel does, and the
@@ -291,6 +396,8 @@ declare global {
         "site-properties-view": HTMLSitePropertiesViewElement;
         "site-sandbox-frame": HTMLSiteSandboxFrameElement;
         "site-sandbox-page": HTMLSiteSandboxPageElement;
+        "site-sandbox-snippets": HTMLSiteSandboxSnippetsElement;
+        "site-sandbox-snippets-gate": HTMLSiteSandboxSnippetsGateElement;
         "site-variations": HTMLSiteVariationsElement;
     }
 }
@@ -424,6 +531,68 @@ declare namespace LocalJSX {
         "navigation"?: string;
     }
     /**
+     * The snippet panel of the sandbox: the component and settings that are open, as a snippet for
+     * HTML, React, Vue and Angular (`src/sandbox/snippets`), in the tabs of idg-tabs, which follow the
+     * WAI-ARIA tabs pattern. A snippet is drawn as text in `pre` and `code`, never as markup, and
+     * copied with the asynchronous clipboard API; where that is missing or refused the snippet is
+     * selected and the status says so. The tab chosen is the visitor's own preference, kept in their
+     * browser and not in the address.
+     */
+    interface SiteSandboxSnippets {
+        /**
+          * The catalogue, which says what the properties of an element inside a slot are.
+         */
+        "catalogue": Catalogue;
+        /**
+          * The component open in the sandbox.
+         */
+        "entry": CatalogueEntry;
+        /**
+          * What is set on it: the properties and what is in its slots.
+         */
+        "state": SandboxState;
+        /**
+          * The tabs, which the gate draws before this panel is there and gives it.
+         */
+        "tabs": readonly FrameworkTab[];
+        /**
+          * Whether the open tab takes the focus once the panel is there, for a visitor who asked for it.
+          * @default false
+         */
+        "takeFocus"?: boolean;
+    }
+    /**
+     * The heading and the note of the sandbox's snippet panel, and the panel itself once it is near.
+     * The snippet writers, the tabs and their styles are the larger part of what the sandbox loads, and
+     * a visitor who never scrolls to the panel does not need them: they are fetched when the panel nears
+     * the window, when a visitor asks for it with the button, or at once where the browser cannot tell
+     * what is near. The heading is always in the page, so a heading list and a link to it find the panel
+     * before it has mounted.
+     * Until then the panel is drawn without the tabs' code: a list of four tab-shaped labels, which the
+     * stylesheet gives the tabs' own measures (`.skeleton-*`, in sandbox.css, held equal to the real
+     * list by a test over every design, layout, UX mode and text size), the box the snippet will fill,
+     * whose block size is fixed (`--sandbox-snippets-box`), and the Copy row, which is the real button,
+     * not yet to be used. What mounts replaces them with the same measures, so nothing outside the
+     * panel moves, however the design, layout, UX mode and text size size the tabs. The panel is
+     * fetched and drawn out of the flow, unseen, with those in place; only when it has drawn all of
+     * itself (the tabs too) do they give way to it (`.sandbox-snippets-stack`, in sandbox.css), so the
+     * page never holds a panel half drawn. The gate gives the panel's element its class as it mounts it.
+     */
+    interface SiteSandboxSnippetsGate {
+        /**
+          * The catalogue, which says what the properties of an element inside a slot are.
+         */
+        "catalogue": Catalogue;
+        /**
+          * The component open in the sandbox.
+         */
+        "entry": CatalogueEntry;
+        /**
+          * What is set on it: the properties and what is in its slots.
+         */
+        "state": SandboxState;
+    }
+    /**
      * The variations gallery: every value of the four axes on a tile, drawn from the registries of
      * `@identgineer/variations`, each tile a link that applies it. The page reads as links without a
      * script. With one, a tile applies its value in place, as the appearance panel does, and the
@@ -458,6 +627,9 @@ declare namespace LocalJSX {
         "catalogue": string;
         "navigation": string;
     }
+    interface SiteSandboxSnippetsAttributes {
+        "takeFocus": boolean;
+    }
     interface SiteVariationsAttributes {
         "navigation": string;
     }
@@ -472,6 +644,8 @@ declare namespace LocalJSX {
         "site-properties-view": SitePropertiesView;
         "site-sandbox-frame": Omit<SiteSandboxFrame, keyof SiteSandboxFrameAttributes> & { [K in keyof SiteSandboxFrame & keyof SiteSandboxFrameAttributes]?: SiteSandboxFrame[K] } & { [K in keyof SiteSandboxFrame & keyof SiteSandboxFrameAttributes as `attr:${K}`]?: SiteSandboxFrameAttributes[K] } & { [K in keyof SiteSandboxFrame & keyof SiteSandboxFrameAttributes as `prop:${K}`]?: SiteSandboxFrame[K] };
         "site-sandbox-page": Omit<SiteSandboxPage, keyof SiteSandboxPageAttributes> & { [K in keyof SiteSandboxPage & keyof SiteSandboxPageAttributes]?: SiteSandboxPage[K] } & { [K in keyof SiteSandboxPage & keyof SiteSandboxPageAttributes as `attr:${K}`]?: SiteSandboxPageAttributes[K] } & { [K in keyof SiteSandboxPage & keyof SiteSandboxPageAttributes as `prop:${K}`]?: SiteSandboxPage[K] };
+        "site-sandbox-snippets": Omit<SiteSandboxSnippets, keyof SiteSandboxSnippetsAttributes> & { [K in keyof SiteSandboxSnippets & keyof SiteSandboxSnippetsAttributes]?: SiteSandboxSnippets[K] } & { [K in keyof SiteSandboxSnippets & keyof SiteSandboxSnippetsAttributes as `attr:${K}`]?: SiteSandboxSnippetsAttributes[K] } & { [K in keyof SiteSandboxSnippets & keyof SiteSandboxSnippetsAttributes as `prop:${K}`]?: SiteSandboxSnippets[K] };
+        "site-sandbox-snippets-gate": SiteSandboxSnippetsGate;
         "site-variations": Omit<SiteVariations, keyof SiteVariationsAttributes> & { [K in keyof SiteVariations & keyof SiteVariationsAttributes]?: SiteVariations[K] } & { [K in keyof SiteVariations & keyof SiteVariationsAttributes as `attr:${K}`]?: SiteVariationsAttributes[K] } & { [K in keyof SiteVariations & keyof SiteVariationsAttributes as `prop:${K}`]?: SiteVariations[K] };
     }
 }
@@ -550,6 +724,33 @@ declare module "@stencil/core" {
              * catalogue links to each component's reference page and says the preview needs JavaScript.
              */
             "site-sandbox-page": LocalJSX.IntrinsicElements["site-sandbox-page"] & JSXBase.HTMLAttributes<HTMLSiteSandboxPageElement>;
+            /**
+             * The snippet panel of the sandbox: the component and settings that are open, as a snippet for
+             * HTML, React, Vue and Angular (`src/sandbox/snippets`), in the tabs of idg-tabs, which follow the
+             * WAI-ARIA tabs pattern. A snippet is drawn as text in `pre` and `code`, never as markup, and
+             * copied with the asynchronous clipboard API; where that is missing or refused the snippet is
+             * selected and the status says so. The tab chosen is the visitor's own preference, kept in their
+             * browser and not in the address.
+             */
+            "site-sandbox-snippets": LocalJSX.IntrinsicElements["site-sandbox-snippets"] & JSXBase.HTMLAttributes<HTMLSiteSandboxSnippetsElement>;
+            /**
+             * The heading and the note of the sandbox's snippet panel, and the panel itself once it is near.
+             * The snippet writers, the tabs and their styles are the larger part of what the sandbox loads, and
+             * a visitor who never scrolls to the panel does not need them: they are fetched when the panel nears
+             * the window, when a visitor asks for it with the button, or at once where the browser cannot tell
+             * what is near. The heading is always in the page, so a heading list and a link to it find the panel
+             * before it has mounted.
+             * Until then the panel is drawn without the tabs' code: a list of four tab-shaped labels, which the
+             * stylesheet gives the tabs' own measures (`.skeleton-*`, in sandbox.css, held equal to the real
+             * list by a test over every design, layout, UX mode and text size), the box the snippet will fill,
+             * whose block size is fixed (`--sandbox-snippets-box`), and the Copy row, which is the real button,
+             * not yet to be used. What mounts replaces them with the same measures, so nothing outside the
+             * panel moves, however the design, layout, UX mode and text size size the tabs. The panel is
+             * fetched and drawn out of the flow, unseen, with those in place; only when it has drawn all of
+             * itself (the tabs too) do they give way to it (`.sandbox-snippets-stack`, in sandbox.css), so the
+             * page never holds a panel half drawn. The gate gives the panel's element its class as it mounts it.
+             */
+            "site-sandbox-snippets-gate": LocalJSX.IntrinsicElements["site-sandbox-snippets-gate"] & JSXBase.HTMLAttributes<HTMLSiteSandboxSnippetsGateElement>;
             /**
              * The variations gallery: every value of the four axes on a tile, drawn from the registries of
              * `@identgineer/variations`, each tile a link that applies it. The page reads as links without a

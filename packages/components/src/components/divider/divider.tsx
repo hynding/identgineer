@@ -6,6 +6,12 @@ import { DIVIDER_ORIENTATIONS, type DividerOrientation } from "./divider-options
  * A rule between groups of content, drawn in the design language's own border.
  *
  * @part line - The rule.
+ * @a11yRole A native `hr` (a separator), vertical when `orientation` says so; with `decorative` it
+ *   has `role="presentation"`.
+ * @a11yKeyboard None: it is not interactive.
+ * @a11yName It has no name.
+ * @a11yAuthor Use `decorative` for a line that only adds space, so it is not announced; keep it a
+ *   separator where it divides regions of meaning.
  */
 @Component({
   tag: "idg-divider",

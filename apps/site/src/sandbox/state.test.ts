@@ -681,7 +681,7 @@ describe("a state's round trip through the address", () => {
           control.kind === "choice"
             ? pick(random, control.options)
             : control.kind === "boolean"
-              ? random() < 0.5
+              ? control.default === undefined || random() < 0.5
               : control.kind === "number"
                 ? Math.round((random() - 0.5) * 1e6) / 100
                 : control.url === "link"

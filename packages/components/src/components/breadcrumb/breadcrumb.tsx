@@ -9,6 +9,14 @@ import { BREADCRUMB_SEPARATORS, type BreadcrumbSeparator } from "./breadcrumb-op
  * @slot - `idg-breadcrumb-item` elements, from the top of the site down to the current page.
  * @part nav - The navigation landmark.
  * @part list - The ordered list.
+ * @a11yRole A `nav` landmark holding an ordered list (`role="list"` restated) of
+ *   idg-breadcrumb-item.
+ * @a11yKeyboard Tab moves through the linked steps in order, and Enter follows one. There are no
+ *   arrow-key shortcuts.
+ * @a11yName The landmark is named by `label` ("Breadcrumb"). The last step, or the one marked
+ *   `current`, has `aria-current="page"`. The separators are hidden from assistive technology.
+ * @a11yAuthor Translate `label`. List the steps from the top of the site down, and give every step
+ *   but the current one an `href`.
  */
 @Component({
   tag: "idg-breadcrumb",

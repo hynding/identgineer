@@ -51,7 +51,10 @@ describe("the browser suite's parts", () => {
     expect(PARTS["no-calc-size-2"]).toEqual(["--grep", "@fit-no-calc-size-2"]);
     expect(PARTS["axe-b"]).toEqual(["--grep", "@axe-b"]);
     expect(PARTS.account).toEqual(["--grep", "@account-"]);
-    expect(PARTS.sandbox).toEqual(["--grep", "@sandbox-fit|@sandbox-height|@sandbox-slots"]);
+    expect(PARTS.sandbox).toEqual([
+      "--grep",
+      "@sandbox-fit|@sandbox-height|@sandbox-snippets|@sandbox-slots",
+    ]);
     expect(PARTS.rows).toEqual(["--grep", "@rows-sweep"]);
     expect(PARTS["no-style-queries-signed-in"]).toEqual([
       "--grep",
@@ -60,12 +63,12 @@ describe("the browser suite's parts", () => {
     expect(PARTS["examples-no-calc-size-b"]).toEqual(["--grep", "@examples-no-calc-size-b"]);
     expect(PARTS.layouts).toEqual([
       "--grep-invert",
-      "@fit-|@examples-|@tables-|@axe-|@account-|@sandbox-fit|@sandbox-height|@sandbox-slots|@rows-sweep",
+      "@fit-|@examples-|@tables-|@axe-|@account-|@sandbox-fit|@sandbox-height|@sandbox-snippets|@sandbox-slots|@rows-sweep",
       "layouts.browser",
     ]);
     expect(PARTS["rest-1"]).toEqual([
       "--grep-invert",
-      "@fit-|@examples-|@tables-|@axe-|@account-|@sandbox-fit|@sandbox-height|@sandbox-slots|@rows-sweep",
+      "@fit-|@examples-|@tables-|@axe-|@account-|@sandbox-fit|@sandbox-height|@sandbox-snippets|@sandbox-slots|@rows-sweep",
       "/browser/(navigation|gallery|tables|rules|balance)",
     ]);
   });

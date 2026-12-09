@@ -2,6 +2,7 @@ import {
   SANDBOX_LIMITS,
   entryOf,
   fitsControl,
+  holdsControl,
   isWellFormed,
   type Catalogue,
   type CatalogueEntry,
@@ -107,9 +108,9 @@ function withSlot(
  * Why an edit was not made: it is gone (from a control drawn before the state now open was opened,
  * or for a block no longer there), the state it makes would pass a bound of
  * the slots' content, its address would be longer than an address is read
- * (`SANDBOX_LIMITS.fragment`), or its text holds half a character, which an address cannot keep.
+ * (`SANDBOX_LIMITS.fragment`), or its text holds half a character or a control character, which an address cannot keep.
  */
-export type EditRefusal = "gone" | ContentBound | "address" | "unpaired";
+export type EditRefusal = "gone" | ContentBound | "address" | "unpaired" | "control";
 
 /** The text an edit writes: a property's value, a block's text or the text of a block it adds. */
 function textsWritten(edit: StateEdit): string[] {
@@ -152,7 +153,9 @@ export function tryEdit(
   if (edit.drawnIn !== generation || current?.tag !== edit.tag) return { refused: "gone" };
   const entry = entryOf(catalogue, current.tag);
   if (entry === undefined) return { refused: "gone" };
-  if (!textsWritten(edit).every(isWellFormed)) return { refused: "unpaired" };
+  const written = textsWritten(edit);
+  if (!written.every(isWellFormed)) return { refused: "unpaired" };
+  if (written.some(holdsControl)) return { refused: "control" };
   const refused = () => new Error(`An edit of ${edit.tag} made a state the catalogue refuses`);
   let next: SandboxState;
   if (edit.kind === "content") {

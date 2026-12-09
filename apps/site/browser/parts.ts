@@ -70,6 +70,9 @@ export const SANDBOX_FIT_TAG = "@sandbox-fit";
  */
 export const SANDBOX_HEIGHT_TAG = "@sandbox-height";
 
+/** The tag of the sandbox's snippets and accessibility notes, in the sandbox's part as well. */
+export const SANDBOX_SNIPPETS_TAG = "@sandbox-snippets";
+
 /** The tag of the sandbox's slot editor, its fit and its axe sweep: in the sandbox's part too. */
 export const SANDBOX_SLOTS_TAG = "@sandbox-slots";
 
@@ -125,7 +128,7 @@ const REST_FIRST = "navigation|gallery|tables|rules|balance";
 
 /** What the parts of tagged tests leave out of the last ones. */
 const TAGGED =
-  "@fit-|@examples-|@tables-|@axe-|@account-|@sandbox-fit|@sandbox-height|@sandbox-slots|@rows-sweep";
+  "@fit-|@examples-|@tables-|@axe-|@account-|@sandbox-fit|@sandbox-height|@sandbox-snippets|@sandbox-slots|@rows-sweep";
 
 const FIT_TAGS = ENGINE_KEYS.flatMap((engine) =>
   PART_NAMES.map((part) => `@fit-${engine}-${part}`),
@@ -149,7 +152,10 @@ export const PARTS: Readonly<Record<string, readonly string[]>> = {
   ),
   ...Object.fromEntries(AXE_HALVES.map((half) => [`axe-${half}`, ["--grep", axeTag(half)]])),
   account: ["--grep", ACCOUNT_TAG],
-  sandbox: ["--grep", `${SANDBOX_FIT_TAG}|${SANDBOX_HEIGHT_TAG}|${SANDBOX_SLOTS_TAG}`],
+  sandbox: [
+    "--grep",
+    `${SANDBOX_FIT_TAG}|${SANDBOX_HEIGHT_TAG}|${SANDBOX_SNIPPETS_TAG}|${SANDBOX_SLOTS_TAG}`,
+  ],
   rows: ["--grep", ROWS_SWEEP_TAG],
   layouts: ["--grep-invert", TAGGED, LAYOUTS_FILE],
   "rest-1": ["--grep-invert", TAGGED, `/browser/(${REST_FIRST})`],

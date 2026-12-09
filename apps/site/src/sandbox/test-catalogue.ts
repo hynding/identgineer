@@ -131,7 +131,12 @@ export const ACCORDION_ITEM: CatalogueEntry = {
   tag: "idg-accordion-item",
   props: [
     { name: "heading", attribute: "heading", description: "", control: { kind: "text" } },
-    { name: "open", attribute: "open", description: "", control: { kind: "boolean" } },
+    {
+      name: "open",
+      attribute: "open",
+      description: "",
+      control: { kind: "boolean", default: false },
+    },
   ],
   defaultSlot: true,
   slots: [

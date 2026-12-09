@@ -76,6 +76,17 @@ export interface CatalogueEvent {
   readonly detail: string;
 }
 
+/**
+ * What a component's source says of its accessibility (role, keyboard, name, and what its author
+ * supplies): the text of the reference pages, shown beside the preview.
+ */
+export interface AccessibilityNotes {
+  readonly role: string;
+  readonly keyboard: string;
+  readonly name: string;
+  readonly author: string;
+}
+
 /** What the sandbox starts a component with: its example's settings, where it has one. */
 export interface StartState {
   readonly props: Readonly<Record<string, PropValue>>;
@@ -133,6 +144,8 @@ export interface CatalogueEntry {
   /** Every slot, the default one included, each with an editor or the reason it has none. */
   readonly slots: readonly CatalogueSlot[];
   readonly start: StartState;
+  /** Left out of the frame's catalogue, which has none of the text only the page shows. */
+  readonly accessibility?: AccessibilityNotes;
 }
 
 export interface Catalogue {
@@ -192,8 +205,25 @@ export function isWellFormed(text: string): boolean {
   return !LONE_SURROGATE.test(text);
 }
 
+// The C0 controls but the tab and the line feed, and the delete character. A parser of markup drops
+// a NUL and turns a carriage return into a line feed, as a compiler of templates does that makes a
+// long static tree a string, so a snippet could not say what the frame draws; none is a text a
+// visitor means to set.
+// eslint-disable-next-line no-control-regex -- the characters refused
+const CONTROL = /[\u0000-\u0008\u000B-\u001F\u007F]/;
+
+/** Whether a text holds a control character the sandbox does not keep. */
+export function holdsControl(text: string): boolean {
+  return CONTROL.test(text);
+}
+
+/** Whether a text is whole characters and holds no control character the sandbox refuses. */
+export function isKeptText(text: string): boolean {
+  return isWellFormed(text) && !holdsControl(text);
+}
+
 function isText(value: unknown, limit = TEXT_LIMIT): value is string {
-  return typeof value === "string" && value.length <= limit && isWellFormed(value);
+  return typeof value === "string" && value.length <= limit && isKeptText(value);
 }
 
 export function isPropName(value: unknown): value is string {
@@ -224,7 +254,9 @@ export function fitsControl(control: Control, value: unknown): value is PropValu
         Math.abs(value) <= SANDBOX_LIMITS.number
       );
     case "boolean":
-      return typeof value === "boolean";
+      // With no default there is no false to set: the component reads the property unset and false
+      // differently, and a box ticked or not cannot say which was meant, so it is true or unset.
+      return typeof value === "boolean" && (value || control.default !== undefined);
     case "choice":
       return (
         (typeof value === "string" || typeof value === "number") && control.options.includes(value)
@@ -263,6 +295,12 @@ function readControl(source: unknown): Control | undefined {
     case "boolean": {
       const control = { kind: source.kind } as NumberControl | BooleanControl;
       if (source.default === undefined) return control;
+      // A boolean's default is either value, which its control, with no default yet, would not take.
+      if (source.kind === "boolean") {
+        return typeof source.default === "boolean"
+          ? { kind: "boolean", default: source.default }
+          : undefined;
+      }
       return fitsControl(control, source.default)
         ? ({ ...control, default: source.default } as Control)
         : undefined;
@@ -318,6 +356,14 @@ function readStartProps(
     values[name] = value;
   }
   return values;
+}
+
+function readAccessibility(source: unknown): AccessibilityNotes | undefined {
+  if (!isSource(source)) return undefined;
+  const { role, keyboard, name, author } = source;
+  return isText(role) && isText(keyboard) && isText(name) && isText(author)
+    ? { role, keyboard, name, author }
+    : undefined;
 }
 
 function readSlot(entry: unknown): CatalogueSlot | undefined {
@@ -379,6 +425,9 @@ function readEntry(source: unknown): ReadEntry | undefined {
   if (defaultSlot !== slotNames.includes("")) return undefined;
   const startProps = readStartProps(source.start, props);
   if (!startProps || !isSource(source.start)) return undefined;
+  const accessibility =
+    source.accessibility === undefined ? undefined : readAccessibility(source.accessibility);
+  if (source.accessibility !== undefined && accessibility === undefined) return undefined;
   return {
     entry: {
       tag: source.tag,
@@ -390,6 +439,7 @@ function readEntry(source: unknown): ReadEntry | undefined {
       defaultSlot,
       slots,
       start: { props: startProps, slots: {} },
+      ...(accessibility === undefined ? {} : { accessibility }),
     },
     startSlots: source.start.slots,
   };

@@ -60,6 +60,24 @@ type Failure = "save" | "erase";
  * @part erase - The "Withdraw consent and erase" button.
  * @part confirm - The question that precedes an erase, with its two buttons.
  * @part status - The out-of-sight live region that says what was saved or erased.
+ * @a11yRole A `section` named by its heading (level 2 or deeper, from `heading-level`); with
+ *   `modal` it is drawn inside an `idg-dialog` that names it. The analytics choice is an idg-switch
+ *   in a list of two rows, the other being necessary storage, written as text. While a privacy
+ *   signal (GPC or Do Not Track) holds analytics off, the switch is disabled and an info alert says
+ *   why.
+ * @a11yKeyboard Tab moves through the Analytics switch and the buttons; Space toggles the switch
+ *   and Enter or Space presses a button. Without `modal`, `open()` moves focus to the heading. In a
+ *   modal, the dialog holds focus, Escape closes it and drops an unsaved change, and Save or Erase
+ *   closes it and returns focus to what opened it. Erase asks for a confirmation with its own two
+ *   buttons: focus goes to the one that keeps the choice, and keeping it returns focus to Erase,
+ *   in a modal as without one. A confirmed Erase returns focus to Erase when there is no modal; in a
+ *   modal it closes the dialog, as Save does, and focus goes to what opened it, or to the page's
+ *   `main` landmark where that is no longer on the page (to the body where the page has no `main`).
+ * @a11yName The switch is named "Analytics" and described by its explanation, and by the privacy
+ *   signal's note when one holds it off. Necessary storage is written as text, never as a control.
+ *   A polite live region says what was saved or erased.
+ * @a11yAuthor Give it the tracker's `consent` object and translate `labels`. Open it with `open()`
+ *   when `modal`. Keep its heading level in step with the page.
  */
 @Component({
   tag: "idg-consent-preferences",
@@ -315,8 +333,20 @@ export class IdgConsentPreferences {
     const target = this.focusNext;
     if (target === undefined) return;
     this.focusNext = undefined;
-    const element = this.host.shadowRoot?.querySelector<HTMLElement>(`idg-button.${target}`);
-    if (element) focusInto(element);
+    const element = this.host.shadowRoot?.querySelector<HTMLIdgButtonElement>(
+      `idg-button.${target}`,
+    );
+    if (element) void this.focusWhenDrawn(element);
+  }
+
+  // A button the render has just added has no control to take focus until it has drawn itself, which
+  // in a modal is later than this render ends. One that is not defined (a page that has not
+  // registered idg-button) has nothing to wait for.
+  private async focusWhenDrawn(element: HTMLIdgButtonElement): Promise<void> {
+    if (typeof (element as Partial<HTMLIdgButtonElement>).componentOnReady === "function") {
+      await element.componentOnReady();
+    }
+    focusInto(element);
   }
 
   // The switch has a state of its own that the user changes. When the draft is reset before the

@@ -1,7 +1,7 @@
 import {
   entryOf,
   fitsControl,
-  isWellFormed,
+  isKeptText,
   type Catalogue,
   type CatalogueEntry,
   type ControlledProp,
@@ -175,7 +175,7 @@ function checkNode(
     return takes.includes(TEXT) &&
       input.length <= CONTENT_LIMITS.text &&
       budget.characters >= 0 &&
-      isWellFormed(input)
+      isKeptText(input)
       ? input
       : undefined;
   }

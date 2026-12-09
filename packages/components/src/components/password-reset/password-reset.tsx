@@ -51,6 +51,23 @@ function isResetClient(value: unknown): value is PasswordResetClient {
  * @part throttle - The countdown while attempts are refused.
  * @part byte-count - How many of the new password's 72 bytes are used.
  * @part confirmation - What is shown in the form's place once it is sent.
+ * @a11yRole A native `form` (browser validation off): in `request` mode asking for an email
+ *   address; in `complete` mode taking a new password and its confirmation, and the code too unless
+ *   a `code` was given. A danger idg-alert (`role="alert"`) says a failed attempt, and a success
+ *   message takes the form's place once sent. An attempt refused with a wait before the next is
+ *   not that alert: the wait is said once in the polite status, now and again when it is over,
+ *   and shown as a quiet warning idg-alert with no role, whose countdown changes every second
+ *   unannounced.
+ * @a11yKeyboard Native controls in document order: Tab moves and Enter submits. When a field is
+ *   left empty (or, in `request` mode, the server refuses the address), focus moves to the first
+ *   field in error; after a successful send it moves to the confirmation. After any other failure
+ *   it stays where it was and an alert says what happened.
+ * @a11yName Each field has a visible label from idg-field, is marked required, and has its error
+ *   tied to it. The one-time code and new password fields set `autocomplete` so a password manager
+ *   can help.
+ * @a11yAuthor Give it a `client` and translate `labels`. In `complete` mode pass the `code` from
+ *   the link, and give the `request` slot (drawn in `complete` mode only) and the `sign-in` slot
+ *   links so no one is stranded.
  */
 @Component({
   tag: "idg-password-reset",

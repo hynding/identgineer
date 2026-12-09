@@ -11,6 +11,13 @@ import { MAX_LINES, SKELETON_VARIANTS, type SkeletonVariant } from "./skeleton-o
  * Size it with the page's own CSS on the element, for example `idg-skeleton { inline-size: 12rem }`.
  *
  * @part shape - One placeholder shape, or one line of text.
+ * @a11yRole A placeholder drawn hidden from assistive technology (`aria-hidden="true"`): it
+ *   announces nothing.
+ * @a11yKeyboard None: it is not focusable.
+ * @a11yName It has no name.
+ * @a11yAuthor Mark the region being loaded `aria-busy="true"` and add a text status such as
+ *   "Loading profile" outside the skeleton. Replace the skeleton when the content arrives and clear
+ *   `aria-busy`.
  */
 @Component({
   tag: "idg-skeleton",

@@ -38,6 +38,19 @@ const MIN_HEADING_LEVEL = 2;
  * @part throttle - The countdown while attempts are refused.
  * @part outcome - Signing out everywhere could not reach the server, or failed.
  * @part signed-out - The note shown while nobody is signed in.
+ * @a11yRole Three `section` landmarks, each named by its heading (level 2 or deeper, from
+ *   `heading-level`): details, password and sessions. The details and password parts are native
+ *   forms named by their headings; a signed-out visitor sees a note instead.
+ * @a11yKeyboard Native controls in document order: Tab moves and Enter submits a form, and in
+ *   either form a field left empty or refused takes focus (the first one in error). Every session
+ *   but the current device's has a button to sign it out, named with the device's name for a screen
+ *   reader, and there is one to sign out everywhere. While signed out nothing here takes focus, and
+ *   while the client does not know yet a skeleton stands in.
+ * @a11yName Each field has a visible label and its error tied to it; the current device is marked
+ *   with a badge in text. A saved form, a failed attempt and a signed-out session are announced
+ *   through an alert or a polite status.
+ * @a11yAuthor Give it a `client`, set `heading-level` to follow the page, and translate `labels`.
+ *   Guard the page itself: the element is not access control.
  */
 @Component({
   tag: "idg-profile",

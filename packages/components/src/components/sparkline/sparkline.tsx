@@ -24,6 +24,13 @@ const MAX_POINTS = 120;
  * @part area - The fill under the line, when `area` is set.
  * @part line - The line.
  * @part end - The mark on the last value, so the end of the line is not shown by colour alone.
+ * @a11yRole An `svg` with `role="img"`.
+ * @a11yKeyboard None: it is not focusable.
+ * @a11yName Named by `label` followed by a sentence with the first, last, lowest and highest value
+ *   and which way the series went, in the page's language. Values that are not finite numbers are
+ *   left out.
+ * @a11yAuthor Always give a `label` that says what the series is, and write the figure it sits
+ *   beside as text. Translate `labels`.
  */
 @Component({
   tag: "idg-sparkline",

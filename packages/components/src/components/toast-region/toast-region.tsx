@@ -41,6 +41,21 @@ function isToast(element: Element): element is RegionToast {
  *
  * @slot - The idg-toast elements.
  * @part region - The landmark holding the toasts.
+ * @a11yRole A `section` landmark named by `label` ("Notifications"). Unless `embedded`, it is a
+ *   manual popover in the top layer, shown only while a toast is showing; `embedded` keeps it in
+ *   its host's own box. Beside it, a polite and an assertive live region (visually hidden) announce
+ *   each toast as it comes into view, a `danger` toast assertively; toasts that arrive together are
+ *   announced together.
+ * @a11yKeyboard F8 (`hotkey`) moves focus into the region, but only while a toast is showing, and
+ *   when `embedded` only if focus is already inside it (otherwise the page keeps the key). Tab
+ *   reaches the toasts' buttons. Escape pressed on the region itself returns focus to where it was
+ *   (a toast handles Escape from inside itself). Dismissing the toast that has focus moves focus to
+ *   a neighbouring toast, or back to where it was; focus moves on its own at no other time. Toasts
+ *   stand still while the pointer or focus is inside the region, the window is in the background or
+ *   reduced motion is set.
+ * @a11yName The landmark is named by `label` and advertises the key with `aria-keyshortcuts`.
+ * @a11yAuthor Add one region to the page and send toasts to it. Translate `label`, tell people
+ *   about the hotkey, and keep every message available somewhere else too.
  */
 @Component({
   tag: "idg-toast-region",

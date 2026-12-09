@@ -54,6 +54,18 @@ interface View {
  * @part table - The `idg-table` around the table.
  * @part status - The polite region: loading, the error, no events, or which events are shown.
  * @part pagination - The `idg-pagination`.
+ * @a11yRole A `role="group"` named by `caption` holding, when there are rows to show, an
+ *   `idg-table` around a native table (caption, column and row headers); while loading with no rows
+ *   a skeleton; a polite `role="status"` line (the summary, loading, an error or "empty") and, when
+ *   there is more than one page, an idg-pagination.
+ * @a11yKeyboard With `sortable`, Tab reaches the Event and Time headers, which are buttons (Enter
+ *   or Space sorts); also the scrolling region when the table is wider than the page, and the
+ *   pagination controls. Sorting is ignored while loading.
+ * @a11yName The table is named by `caption`. A sorted header has `aria-sort` and the new order is
+ *   announced. Event values are drawn as text, each in a `bdi`, and an empty cell says "none" to a
+ *   screen reader. Loading is `aria-busy`.
+ * @a11yAuthor Set `caption`, and translate `labels`. Pass `events` as a property. Make the headers
+ *   sortable only if the page can honour `idgSort`.
  */
 @Component({
   tag: "idg-event-table",

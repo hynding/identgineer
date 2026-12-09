@@ -50,6 +50,17 @@ import { tableSheet } from "./table-light-styles";
  *
  * @slot - A native `<table>`, with a `<caption>` to name it.
  * @part scroller - The scroll region that holds the table.
+ * @a11yRole Wraps a native `table` you slot in, which keeps its own semantics (caption, header
+ *   cells, scope). The scroll area is a `role="region"` only while the table is wider or taller
+ *   than it.
+ * @a11yKeyboard While the table scrolls, the region is a tab stop (`tabindex` 0) that the arrow
+ *   keys scroll. A header marked `data-sortable` gets a native sort button: Tab reaches it, Enter
+ *   or Space sorts. While `busy` the sort buttons are `aria-disabled`.
+ * @a11yName The table is named by its `caption`, or by `label` when the region needs another name.
+ *   A sorted header has `aria-sort`, and each sort is announced through a polite `role="status"`
+ *   (`sort-status`, `sort-ascending-label`, `sort-descending-label`).
+ * @a11yAuthor Always give the table a `<caption>` and use `<th scope>`. Translate the three sort
+ *   texts. Do not use a table for layout.
  */
 @Component({
   tag: "idg-table",

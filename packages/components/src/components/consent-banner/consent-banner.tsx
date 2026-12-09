@@ -63,6 +63,18 @@ interface PreferencesPanel extends HTMLElement {
  * @part error - The alert shown when the choice could not be stored.
  * @part signal-note - The line shown under a privacy signal when `announce-signal` is set.
  * @part status - The out-of-sight live region that confirms a choice.
+ * @a11yRole A `role="region"` named "Analytics choice" (`regionName`); it is not a dialog and does
+ *   not block the page. Its buttons are idg-button, Decline first, with the same look as Accept
+ *   analytics.
+ * @a11yKeyboard Tab and Shift+Tab move through its buttons in order, and Enter or Space presses
+ *   one. It takes no focus when it appears and has no key handling of its own: leaving it
+ *   unanswered records no consent. After a choice, focus returns to what had it before, or to the
+ *   main landmark.
+ * @a11yName The region is named by `labels.regionName`; each button by its text. A polite live
+ *   region confirms the choice, and a note says when a browser privacy signal is respected
+ *   (`announce-signal`).
+ * @a11yAuthor Give it the tracker's `consent` object, a privacy policy link in the policy slot, and
+ *   translate `labels`. Do not place it where it covers content the visitor needs to read.
  */
 @Component({
   tag: "idg-consent-banner",

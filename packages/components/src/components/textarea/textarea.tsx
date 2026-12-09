@@ -22,6 +22,14 @@ import { INPUT_SIZES, type InputSize } from "../input/input-options";
  *
  * @part control - The native textarea.
  * @part counter - The character count.
+ * @a11yRole A native `textarea`; the invalid state is `aria-invalid` with a warning icon.
+ * @a11yKeyboard As a native textarea: Tab focuses it, Enter makes a new line. It can grow with its
+ *   text.
+ * @a11yName Named by `accessible-label` (idg-field sets it) and described by
+ *   `accessible-description`. With `counter`, the drawn count is hidden from assistive technology
+ *   and a polite `role="status"` announces the length against `maxlength` instead.
+ * @a11yAuthor Give it a label, usually by putting it in an idg-field. Say the limit in the hint
+ *   when you set `maxlength`.
  */
 @Component({
   tag: "idg-textarea",

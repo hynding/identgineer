@@ -21,6 +21,14 @@ interface SlotTexts {
  * @part label - The label.
  * @part hint - The hint.
  * @part error - The error.
+ * @a11yRole No role: it draws a native `label` and a hint, and an error in a `role="alert"` region
+ *   that exists before the error does, so inserting a message announces it.
+ * @a11yKeyboard None of its own. A click on the label focuses the control.
+ * @a11yName The label names the control: it is handed to it as its accessible name. The hint and
+ *   error are handed over as its description, and the control is marked invalid when there is an
+ *   error. A required star is hidden from assistive technology.
+ * @a11yAuthor Give every control a `label`, and set `required` where it is. Write an error that
+ *   says what is wrong and how to put it right. Wrap one control only.
  */
 @Component({
   tag: "idg-field",

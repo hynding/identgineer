@@ -49,6 +49,15 @@ interface Swipe {
  * @part description - The description.
  * @part action - The action button.
  * @part close - The close button.
+ * @a11yRole A `role="group"` named by its `heading`; the icon is hidden from assistive technology.
+ *   Put it in an idg-toast-region, which announces it.
+ * @a11yKeyboard Escape from inside it dismisses it. Its action button (`action-label`) and its
+ *   close button are native buttons. A toast with an action stays until dismissed unless given a
+ *   `duration`.
+ * @a11yName Named by `heading`. The close button is named by `close-label` ("Dismiss"), the action
+ *   by `action-label`.
+ * @a11yAuthor Keep it short and give it a `heading`. Do not use it for anything the visitor must
+ *   act on soon, or must not miss: a toast can disappear. Translate `close-label`.
  */
 @Component({
   tag: "idg-toast",

@@ -9,6 +9,11 @@ import { BADGE_SIZES, BADGE_VARIANTS, type BadgeSize, type BadgeVariant } from "
  * @part badge - The badge box.
  * @part dot - The leading dot.
  * @part label - The wrapper around the default slot.
+ * @a11yRole A `span` with no role; its meaning is its text.
+ * @a11yKeyboard None: it is not focusable.
+ * @a11yName Its text is its name. The dot is hidden from assistive technology.
+ * @a11yAuthor Write the status or count in words; the variant only adds emphasis and is not
+ *   announced.
  */
 @Component({
   tag: "idg-badge",
