@@ -117,7 +117,7 @@ export class SiteSandboxSnippets {
 
   render() {
     return (
-      <Host class="sandbox-snippets-body">
+      <Host>
         <idg-tabs label="Framework" value={this.framework} onIdgChange={this.choose}>
           {this.tabs.map(({ framework, label }) => (
             <idg-tab value={framework}>{label}</idg-tab>

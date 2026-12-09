@@ -148,7 +148,7 @@ export class SiteSandboxSnippetsGate {
                   class="sandbox-snippet-scroll"
                   role="region"
                   tabindex={0}
-                  aria-label="Snippets"
+                  aria-label="Snippet and notes, shown on request"
                 >
                   <button
                     type="button"

@@ -6,13 +6,9 @@ import { vueSnippet } from "./vue.ts";
 import type { Framework } from "./frameworks.ts";
 
 export type { Snippet, SnippetWriter } from "./model.ts";
-export {
-  FRAMEWORKS,
-  FRAMEWORK_LABELS,
-  FRAMEWORK_TABS,
-  type Framework,
-  type FrameworkTab,
-} from "./frameworks.ts";
+// The tabs themselves are in frameworks.ts, which the gate imports and the panel is handed: see
+// lazy-imports.test.ts.
+export type { Framework, FrameworkTab } from "./frameworks.ts";
 
 export const SNIPPET_WRITERS: Readonly<Record<Framework, SnippetWriter>> = {
   html: htmlSnippet,
