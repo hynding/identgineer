@@ -1,4 +1,4 @@
-import { isFramework, type Framework } from "./frameworks.ts";
+import type { Framework } from "./frameworks.ts";
 
 /**
  * The framework tab a visitor last chose is a preference of theirs, kept in their browser and not
@@ -13,10 +13,14 @@ interface StorageLike {
   setItem(key: string, value: string): void;
 }
 
-export function readFrameworkPreference(storage: () => StorageLike | null): Framework {
+/** `frameworks` are the tabs the panel was given: a panel is not to know them from a module of its own. */
+export function readFrameworkPreference(
+  storage: () => StorageLike | null,
+  frameworks: readonly Framework[],
+): Framework {
   try {
     const stored = storage()?.getItem(PREFERENCE_KEY);
-    return isFramework(stored) ? stored : "html";
+    return frameworks.find((framework) => framework === stored) ?? "html";
   } catch {
     return "html";
   }

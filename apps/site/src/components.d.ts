@@ -9,10 +9,12 @@ import { DashboardSource } from "@identgineer/components";
 import { SiteBackend } from "./account/backend";
 import { Catalogue, CatalogueEntry } from "./sandbox/catalogue";
 import { SandboxState } from "./sandbox/state";
+import { FrameworkTab } from "./sandbox/snippets/frameworks";
 export { DashboardSource } from "@identgineer/components";
 export { SiteBackend } from "./account/backend";
 export { Catalogue, CatalogueEntry } from "./sandbox/catalogue";
 export { SandboxState } from "./sandbox/state";
+export { FrameworkTab } from "./sandbox/snippets/frameworks";
 export namespace Components {
     /**
      * The account's link in the shell's actions: named "Sign in" while nobody is known to be signed in,
@@ -163,6 +165,10 @@ export namespace Components {
           * What is set on it: the properties and what is in its slots.
          */
         "state": SandboxState;
+        /**
+          * The tabs, which the gate draws before this panel is there and gives it.
+         */
+        "tabs": readonly FrameworkTab[];
         /**
           * Whether the open tab takes the focus once the panel is there, for a visitor who asked for it.
           * @default false
@@ -545,6 +551,10 @@ declare namespace LocalJSX {
           * What is set on it: the properties and what is in its slots.
          */
         "state": SandboxState;
+        /**
+          * The tabs, which the gate draws before this panel is there and gives it.
+         */
+        "tabs": readonly FrameworkTab[];
         /**
           * Whether the open tab takes the focus once the panel is there, for a visitor who asked for it.
           * @default false

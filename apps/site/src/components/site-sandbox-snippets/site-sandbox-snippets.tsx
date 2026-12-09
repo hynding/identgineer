@@ -1,13 +1,8 @@
 import { Build, Component, Element, Host, Prop, State, h } from "@stencil/core";
 import type { Catalogue, CatalogueEntry } from "../../sandbox/catalogue";
 import type { SandboxState } from "../../sandbox/state";
-import {
-  FRAMEWORKS,
-  FRAMEWORK_LABELS,
-  SNIPPET_WRITERS,
-  isFramework,
-  type Framework,
-} from "../../sandbox/snippets";
+import { SNIPPET_WRITERS } from "../../sandbox/snippets";
+import type { Framework, FrameworkTab } from "../../sandbox/snippets/frameworks";
 import {
   readFrameworkPreference,
   saveFrameworkPreference,
@@ -39,6 +34,8 @@ export class SiteSandboxSnippets {
   @Prop() readonly state!: SandboxState;
   /** The catalogue, which says what the properties of an element inside a slot are. */
   @Prop() readonly catalogue!: Catalogue;
+  /** The tabs, which the gate draws before this panel is there and gives it. */
+  @Prop() readonly tabs!: readonly FrameworkTab[];
   /** Whether the open tab takes the focus once the panel is there, for a visitor who asked for it. */
   @Prop() readonly takeFocus: boolean = false;
 
@@ -57,7 +54,10 @@ export class SiteSandboxSnippets {
   // as it is drawn keeps the first tab's `aria-selected` (issue 103, found when hydrating a prerendered
   // panel), so the choice is made as a later change, which the tabs follow as they do a click.
   componentDidLoad() {
-    this.framework = readFrameworkPreference(pageStorage);
+    this.framework = readFrameworkPreference(
+      pageStorage,
+      this.tabs.map((tab) => tab.framework),
+    );
     if (this.takeFocus) void this.focusOpenTab();
   }
 
@@ -82,9 +82,10 @@ export class SiteSandboxSnippets {
 
   private readonly choose = (event: CustomEvent<{ readonly value: string }>) => {
     const { value } = event.detail;
-    if (!isFramework(value) || value === this.framework) return;
-    this.framework = value;
-    saveFrameworkPreference(pageStorage, value);
+    const tab = this.tabs.find((candidate) => candidate.framework === value);
+    if (tab === undefined || tab.framework === this.framework) return;
+    this.framework = tab.framework;
+    saveFrameworkPreference(pageStorage, tab.framework);
     this.say("");
   };
 
@@ -118,10 +119,10 @@ export class SiteSandboxSnippets {
     return (
       <Host class="sandbox-snippets-body">
         <idg-tabs label="Framework" value={this.framework} onIdgChange={this.choose}>
-          {FRAMEWORKS.map((framework) => (
-            <idg-tab value={framework}>{FRAMEWORK_LABELS[framework]}</idg-tab>
+          {this.tabs.map(({ framework, label }) => (
+            <idg-tab value={framework}>{label}</idg-tab>
           ))}
-          {FRAMEWORKS.map((framework) => {
+          {this.tabs.map(({ framework, label }) => {
             const { code, notes } = SNIPPET_WRITERS[framework](
               this.state,
               this.entry,
@@ -133,13 +134,13 @@ export class SiteSandboxSnippets {
                   class="sandbox-snippet-scroll"
                   role="region"
                   tabindex={0}
-                  aria-label={`${FRAMEWORK_LABELS[framework]} snippet and notes`}
+                  aria-label={`${label} snippet and notes`}
                 >
                   <div
                     class="sandbox-snippet"
                     role="region"
                     tabindex={0}
-                    aria-label={`${FRAMEWORK_LABELS[framework]} snippet`}
+                    aria-label={`${label} snippet`}
                   >
                     <pre>
                       <code
@@ -152,10 +153,7 @@ export class SiteSandboxSnippets {
                     </pre>
                   </div>
                   {notes.length === 0 ? null : (
-                    <ul
-                      class="sandbox-snippet-notes"
-                      aria-label={`Notes on the ${FRAMEWORK_LABELS[framework]} snippet`}
-                    >
+                    <ul class="sandbox-snippet-notes" aria-label={`Notes on the ${label} snippet`}>
                       {notes.map((note) => (
                         <li>{note}</li>
                       ))}

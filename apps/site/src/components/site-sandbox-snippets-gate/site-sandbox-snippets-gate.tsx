@@ -1,7 +1,7 @@
 import { Build, Component, Prop, State, h } from "@stencil/core";
 import type { Catalogue, CatalogueEntry } from "../../sandbox/catalogue";
 import type { SandboxState } from "../../sandbox/state";
-import { FRAMEWORKS, FRAMEWORK_LABELS } from "../../sandbox/snippets/frameworks";
+import { FRAMEWORK_TABS } from "../../sandbox/snippets/frameworks";
 
 /**
  * How far below or above the window the placeholder is when the snippets mount. A page is read
@@ -104,6 +104,7 @@ export class SiteSandboxSnippetsGate {
               entry={this.entry}
               state={this.state}
               catalogue={this.catalogue}
+              tabs={FRAMEWORK_TABS}
               takeFocus={this.takeFocus}
             />
           ) : null}
@@ -115,9 +116,9 @@ export class SiteSandboxSnippetsGate {
             >
               <div class="sandbox-snippets-skeleton">
                 <div class="skeleton-list" aria-hidden="true">
-                  {FRAMEWORKS.map((framework) => (
+                  {FRAMEWORK_TABS.map(({ label }) => (
                     <span class="skeleton-tab">
-                      <span class="skeleton-face">{FRAMEWORK_LABELS[framework]}</span>
+                      <span class="skeleton-face">{label}</span>
                     </span>
                   ))}
                 </div>

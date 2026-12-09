@@ -6,7 +6,13 @@ import { vueSnippet } from "./vue.ts";
 import type { Framework } from "./frameworks.ts";
 
 export type { Snippet, SnippetWriter } from "./model.ts";
-export { FRAMEWORKS, FRAMEWORK_LABELS, isFramework, type Framework } from "./frameworks.ts";
+export {
+  FRAMEWORKS,
+  FRAMEWORK_LABELS,
+  FRAMEWORK_TABS,
+  type Framework,
+  type FrameworkTab,
+} from "./frameworks.ts";
 
 export const SNIPPET_WRITERS: Readonly<Record<Framework, SnippetWriter>> = {
   html: htmlSnippet,

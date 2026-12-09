@@ -1,5 +1,6 @@
 // The tabs of the snippet panel, apart from the writers, so the page can draw them before the writers
-// (the larger part of the panel) are loaded.
+// (the larger part of the panel) are loaded. Only the gate imports this: a module that the gate and the
+// panel both import is a script of its own, which every visit fetches, so the gate hands the tabs to the panel.
 
 /** The tabs of the snippet panel, in order. */
 export const FRAMEWORKS = ["html", "react", "vue", "angular"] as const;
@@ -12,6 +13,13 @@ export const FRAMEWORK_LABELS: Readonly<Record<Framework, string>> = {
   angular: "Angular",
 };
 
-export function isFramework(value: unknown): value is Framework {
-  return FRAMEWORKS.some((framework) => framework === value);
+/** A tab of the panel: what the gate draws before the writers are there, and gives the panel to draw. */
+export interface FrameworkTab {
+  readonly framework: Framework;
+  readonly label: string;
 }
+
+export const FRAMEWORK_TABS: readonly FrameworkTab[] = FRAMEWORKS.map((framework) => ({
+  framework,
+  label: FRAMEWORK_LABELS[framework],
+}));

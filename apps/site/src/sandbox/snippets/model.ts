@@ -1,5 +1,5 @@
 import type { Catalogue, CatalogueEntry, CatalogueEvent, ControlledProp } from "../catalogue.ts";
-import { propsOfElement, type SlotNode } from "../slot-content.ts";
+import type { SlotNode } from "../slot-content.ts";
 import type { SandboxState } from "../state.ts";
 
 /**
@@ -90,6 +90,16 @@ function propsModel(
   return props;
 }
 
+/**
+ * The properties an element of the tree may have, found in the catalogue directly: the tree was
+ * checked when the state was made (`checkSlots`), so it holds no property the element lacks or the
+ * frame forbids, and the writers need not import the checker. They are fetched apart from the page,
+ * and a module they share with the page makes a script of its own that every visit fetches.
+ */
+function propsOfNode(tag: string, catalogue: Catalogue): readonly ControlledProp[] {
+  return catalogue.components.find((component) => component.tag === tag)?.props ?? [];
+}
+
 /** A node as the preview draws it: an empty text is nothing, drawn hidden or not at all. */
 function nodeModel(node: SlotNode, slot: string, catalogue: Catalogue): SnippetNode[] {
   if (typeof node === "string") {
@@ -100,7 +110,7 @@ function nodeModel(node: SlotNode, slot: string, catalogue: Catalogue): SnippetN
       kind: "element",
       tag: node.tag,
       ...(slot === "" ? {} : { slot }),
-      props: propsModel(propsOfElement(node.tag, catalogue), node.props),
+      props: propsModel(propsOfNode(node.tag, catalogue), node.props),
       children: node.children.flatMap((child) => nodeModel(child, "", catalogue)),
     },
   ];
