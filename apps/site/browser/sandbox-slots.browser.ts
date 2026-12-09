@@ -871,22 +871,52 @@ test.describe("the sandbox's editor when an address of the same component opens"
       .toBe("#v=1&component=idg-card&prop.heading=B2&slot=b2");
   });
 
-  test("drops an edit from a component's property field drawn before", TAG, async ({ page }) => {
-    const frame = await openSandbox(page, "/sandbox/#v=1&component=idg-card&prop.heading=A");
-    await page.getByRole("textbox", { name: "heading", exact: true }).evaluate((input) => {
-      ((input.getRootNode() as ShadowRoot).host as HTMLElement).dataset.drawnBefore = "heading";
-    });
-    await openThenType(
-      page,
-      "v=1&component=idg-card&prop.heading=B",
-      '[data-drawn-before="heading"]',
-      "C",
-    );
-    await expect.poll(() => drawn(frame)).toContain('heading="B"');
-    expect(await settledDrawing(frame)).toContain('heading="B"');
-    expect(new URL(page.url()).hash).toBe("#v=1&component=idg-card&prop.heading=B");
-    await expect(page.getByRole("textbox", { name: "heading", exact: true })).toHaveValue("B");
-  });
+  test(
+    "drops an edit from a component's property field, box or choice drawn before",
+    TAG,
+    async ({ page }) => {
+      const frame = await openSandbox(page, "/sandbox/#v=1&component=idg-card&prop.heading=A");
+      const heading = page.getByRole("textbox", { name: "heading", exact: true });
+      const box = page.getByRole("checkbox", { name: "interactive", exact: true });
+      const padding = page.getByRole("combobox", { name: "padding", exact: true });
+      const chosen = await padding.inputValue();
+      const options = await padding.evaluate((select) =>
+        Array.from((select as HTMLSelectElement).options, (option) => option.value),
+      );
+      const other = [...options].reverse().find((option) => option !== chosen) ?? "";
+      await expect(box).not.toBeChecked();
+      for (const [control, name] of [
+        [heading, "heading"],
+        [box, "box"],
+        [padding, "padding"],
+      ] as const) {
+        await control.evaluate((native, marked) => {
+          ((native.getRootNode() as ShadowRoot).host as HTMLElement).dataset.drawnBefore = marked;
+        }, name);
+      }
+      // Each control drawn before fires in the same task as the opening, before the page draws it.
+      await page.evaluate(
+        ([next, value]) => {
+          const fire = (marked: string, type: string, detail: unknown) =>
+            document
+              .querySelector(`[data-drawn-before="${marked}"]`)
+              ?.dispatchEvent(new CustomEvent(type, { detail }));
+          history.replaceState(null, "", `#${next}`);
+          window.dispatchEvent(new HashChangeEvent("hashchange"));
+          fire("heading", "idgInput", { value: "C" });
+          fire("box", "idgChange", { checked: true });
+          fire("padding", "idgChange", { value });
+        },
+        ["v=1&component=idg-card&prop.heading=B", other] as const,
+      );
+      await expect.poll(() => drawn(frame)).toContain('heading="B"');
+      expect(await settledDrawing(frame)).toContain('heading="B"');
+      expect(new URL(page.url()).hash).toBe("#v=1&component=idg-card&prop.heading=B");
+      await expect(heading).toHaveValue("B");
+      await expect(box).not.toBeChecked();
+      await expect(padding).toHaveValue(chosen);
+    },
+  );
 
   test(
     "drops an edit from a block's property field drawn before, even where the block in its place is the same element",
@@ -991,22 +1021,29 @@ test.describe("the sandbox's editor when an address of the same component opens"
   );
 
   test(
-    "keeps a block's properties open where the slot holds as many blocks as before",
+    "keeps a block's properties open across an opening only where the same element is in its place",
     TAG,
     async ({ page }) => {
-      const footer = (label: string) => json([["idg-button", label]]);
-      await openSandbox(page, `/sandbox/#v=1&component=idg-card&content.footer=${footer("One")}`);
+      const footer = (tag: string, label: string) => json([[tag, label]]);
+      const open = (next: string) =>
+        page.evaluate((hash) => {
+          window.location.hash = hash;
+        }, `v=1&component=idg-card&content.footer=${next}`);
+      const field = page.getByRole("textbox", { name: "Footer slot", exact: true });
+      const details = block(page, "footer", 1).locator("details");
+      await openSandbox(
+        page,
+        `/sandbox/#v=1&component=idg-card&content.footer=${footer("idg-button", "One")}`,
+      );
       await blockControl(page, "footer", 1, "combobox", "variant");
-      await page.evaluate(
-        (next) => {
-          window.location.hash = next;
-        },
-        `v=1&component=idg-card&content.footer=${footer("Two")}`,
-      );
-      await expect(page.getByRole("textbox", { name: "Footer slot", exact: true })).toHaveValue(
-        "Two",
-      );
-      await expect(block(page, "footer", 1).locator("details")).toHaveAttribute("open", "");
+      await open(footer("idg-button", "Two"));
+      await expect(field).toHaveValue("Two");
+      await expect(details).toHaveAttribute("open", "");
+      // Another element in its place: its properties start folded away.
+      await open(footer("idg-link", "Three"));
+      await expect(field).toHaveValue("Three");
+      await expect(block(page, "footer", 1).locator("summary")).toContainText("idg-link");
+      await expect(details).not.toHaveAttribute("open", "");
     },
   );
 
