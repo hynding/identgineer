@@ -205,8 +205,25 @@ export function isWellFormed(text: string): boolean {
   return !LONE_SURROGATE.test(text);
 }
 
+// The C0 controls but the tab and the line feed, and the delete character. A parser of markup drops
+// a NUL and turns a carriage return into a line feed, as a compiler of templates does that makes a
+// long static tree a string, so a snippet could not say what the frame draws; none is a text a
+// visitor means to set.
+// eslint-disable-next-line no-control-regex -- the characters refused
+const CONTROL = /[\u0000-\u0008\u000B-\u001F\u007F]/;
+
+/** Whether a text holds a control character the sandbox does not keep. */
+export function holdsControl(text: string): boolean {
+  return CONTROL.test(text);
+}
+
+/** Whether a text is whole characters and holds no control character the sandbox refuses. */
+export function isKeptText(text: string): boolean {
+  return isWellFormed(text) && !holdsControl(text);
+}
+
 function isText(value: unknown, limit = TEXT_LIMIT): value is string {
-  return typeof value === "string" && value.length <= limit && isWellFormed(value);
+  return typeof value === "string" && value.length <= limit && isKeptText(value);
 }
 
 export function isPropName(value: unknown): value is string {

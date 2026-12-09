@@ -38,10 +38,10 @@ function generator(seed: number): () => number {
 }
 
 // Characters that mean something in markup, in quotes, in templates and to a parser's
-// normalisation: no NUL, which no markup can carry, and no lone surrogate, which no state can hold.
+// normalisation: no control but the tab and the line feed, and no lone surrogate, which no state holds.
 const ALPHABET = [
   ..."ab Z09-_.,:;!?/+=*#%()[]|~^".split(""),
-  ...["&", "<", ">", '"', "'", "`", "{", "}", "@", "$", "\\", "\n", "\t", "\r", "\u0001", "\u007F"],
+  ...["&", "<", ">", '"', "'", "`", "{", "}", "@", "$", "\\", "\n", "\t"],
   ...["\u0085", " ", " ", " ", "﻿", "\u{1F600}", "&amp;", "&#60;", "{{ x }}"],
   ...["  ", " ", "</p>", "<script>", "<!--", "-->", "]]>", "@if (a) {", "}"],
 ];

@@ -150,7 +150,7 @@ describe("a run of the spaces Angular condenses", () => {
   );
 });
 
-describe("what HTML cannot carry", () => {
+describe("what the sandbox does not hold, which HTML could not carry", () => {
   const note = (state: SandboxState) => SNIPPET_WRITERS.html(state, CARD, CATALOGUE).notes;
   const element = (tag: string, props: Record<string, string>, ...children: string[]) => ({
     tag,
@@ -158,57 +158,32 @@ describe("what HTML cannot carry", () => {
     children,
   });
 
-  it.each([
-    ["a NUL in the text", stateOf("idg-card", {}, "a\0b")],
-    ["a NUL in a property", stateOf("idg-card", { heading: "a\0b" }, "")],
-    [
-      "a NUL in the text of an element",
-      { tag: "idg-card", props: {}, slots: { "": [element("strong", {}, "a\0b")] } },
-    ],
-    [
-      "a NUL in a property of an element",
-      { tag: "idg-card", props: {}, slots: { "": [element("idg-link", { href: "a\0b" })] } },
-    ],
-    [
-      "a NUL in the text of a named slot",
-      { tag: "idg-card", props: {}, slots: { header: ["a\0b"] } },
-    ],
-  ])("tells, with %s, that the element would not hold what is set", (_name, state) => {
-    expect(note(state).filter((line) => line.includes("cannot carry"))).toEqual([
-      expect.stringContaining("HTML cannot carry a NUL"),
-    ]);
+  // A NUL is dropped by a parser of HTML and a carriage return is turned into a line feed, as in a
+  // template a compiler makes a string of; so the sandbox refuses every control character but the
+  // tab and the line feed, and half a character, in a property, in the text of a slot and in the text
+  // of an element inside one, and no snippet is told to carry one.
+  const REFUSED = ["a\0b", "a\rb", "a\u0001b", "a\u001Fb", "a\u007Fb", "a\uD800", "a\uDC00b"];
+  it.each(REFUSED)("is never given %j, which the state refuses", (text) => {
+    const states = [
+      { tag: "idg-card", props: { heading: text }, slots: {} },
+      { tag: "idg-card", props: {}, slots: { "": [text] } },
+      { tag: "idg-card", props: {}, slots: { header: [text] } },
+      { tag: "idg-card", props: {}, slots: { "": [element("em", {}, text)] } },
+      { tag: "idg-card", props: {}, slots: { "": [element("idg-link", { href: text })] } },
+    ];
+    for (const state of states) expect(checkState(state, CATALOGUE)).toBeUndefined();
   });
 
   it.each([
     ["plain text", stateOf("idg-card", { heading: "Hello" }, "Body")],
     ["a pair of surrogates", stateOf("idg-card", {}, "ok \u{1F600}")],
     ["a tab and a newline", stateOf("idg-card", {}, "a\tb\nc")],
-  ])("says nothing of %s", (_name, state) => {
+    [
+      "a NUL, which no state holds but a writer is not to remark on",
+      stateOf("idg-card", {}, "a\0b"),
+    ],
+  ])("says nothing of %s in the HTML tab", (_name, state) => {
     expect(note(state)).toEqual([]);
-  });
-
-  it("says nothing in the snippets of the frameworks, which write it as an escape", () => {
-    const state = stateOf("idg-card", {}, "a\0b");
-    for (const writer of [SNIPPET_WRITERS.react, SNIPPET_WRITERS.vue]) {
-      expect(writer(state, CARD, CATALOGUE).notes.join(" ")).not.toContain("cannot carry");
-    }
-  });
-
-  // A lone surrogate is not text, and the sandbox never holds one: it refuses it in a property, in
-  // the text of a slot and in the text of an element inside one, so the note has no case for it.
-  it.each([
-    ["a property", { tag: "idg-card", props: { heading: "a\uD800" }, slots: {} }],
-    ["the text of a slot", { tag: "idg-card", props: {}, slots: { "": ["a\uDC00b"] } }],
-    [
-      "the text of an element in a slot",
-      { tag: "idg-card", props: {}, slots: { "": [element("em", {}, "a\uD800")] } },
-    ],
-    [
-      "a property of an element in a slot",
-      { tag: "idg-card", props: {}, slots: { "": [element("idg-link", { href: "\uD800" })] } },
-    ],
-  ])("is never given a lone surrogate in %s, which the state refuses", (_name, state) => {
-    expect(checkState(state, CATALOGUE)).toBeUndefined();
   });
 });
 

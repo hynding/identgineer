@@ -51,7 +51,9 @@ describe("a control character in the sandbox's texts", () => {
         checkSlots({ "": [{ tag: "strong", props: {}, children: [`a${text}`] }] }, card, CATALOGUE),
       ).toBeUndefined();
       const fragment = `component=idg-button&slot=${encodeURIComponent(`a${text}`)}`;
-      expect(decodeState(fragment, CATALOGUE, ICON).state.slots).toEqual({});
+      const decoded = decodeState(fragment, CATALOGUE, ICON);
+      expect(JSON.stringify(decoded.state.slots)).not.toContain(`a${text}`);
+      expect(decoded.dropped).toBeGreaterThan(0);
     }
     for (const text of KEPT) {
       expect(checkState({ ...open, slots: { "": [`a${text}`] } }, CATALOGUE)).toBeDefined();

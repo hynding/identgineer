@@ -781,6 +781,26 @@ test.describe("the sandbox's property fields given half of a character", () => {
   );
 
   test(
+    "refuses a property's text with a control character, whole, keeps its value, and says why",
+    TAG,
+    async ({ page }) => {
+      const CONTROL = "Not made. It holds a control character, which a link cannot keep.";
+      const frame = await openSandbox(page, "/sandbox/#v=1&component=idg-card&prop.heading=Plan");
+      const heading = page.getByRole("textbox", { name: "heading", exact: true });
+      for (const control of ["\u0000", "\u0001", "\u007F"]) {
+        await paste(heading, `Plan${control}`);
+        await expect(page.locator("idg-field").filter({ has: heading })).toContainText(CONTROL);
+        await expect(heading).toHaveValue("Plan");
+        expect(new URL(page.url()).hash).toBe("#v=1&component=idg-card&prop.heading=Plan");
+      }
+      expect(await settledDrawing(frame)).toContain('heading="Plan"');
+      // A tab is kept, as a line feed is.
+      await paste(heading, "Plan\tTwo");
+      await expect(heading).toHaveValue("Plan\tTwo");
+    },
+  );
+
+  test(
     "refuses a block's property whose text holds half of a character whole, keeps its value, and says why",
     TAG,
     async ({ page }) => {

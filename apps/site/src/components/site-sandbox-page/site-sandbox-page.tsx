@@ -5,6 +5,7 @@ import {
   SANDBOX_LIMITS,
   entryOf,
   fitsControl,
+  holdsControl,
   isWellFormed,
   readCatalogue,
   type Catalogue,
@@ -96,6 +97,7 @@ const REFUSED: Readonly<Record<Exclude<EditRefusal, "gone">, string>> = {
   depth: `Elements go at most ${String(CONTENT_LIMITS.depth)} deep.`,
   address: `The address of this state would be longer than the ${String(SANDBOX_LIMITS.fragment)} characters a link keeps; letters outside a to z and other symbols take more of it.`,
   unpaired: "It holds half of a character, which a link cannot keep.",
+  control: "It holds a control character, which a link cannot keep.",
 };
 
 /** A field's element, whose shown value the page puts back when an edit typed into it is not made. */
@@ -175,7 +177,7 @@ function typedValue(
 ) {
   const value: unknown = prop.control.kind === "number" ? Number(text) : text;
   if (text === "") set(undefined);
-  else if (!isWellFormed(text)) set(text);
+  else if (!isWellFormed(text) || holdsControl(text)) set(text);
   else if (fitsControl(prop.control, value) && text.trim() !== "") set(value);
   else set(undefined, text);
 }
