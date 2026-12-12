@@ -1,4 +1,5 @@
-/* The tracking demo's own rules, on top of the demo pages' (demo.css) and the dashboard's (site.css).
+/* The tracking demo's own rules. They follow the identity demo's (demo.css) in the one stylesheet the page loads,
+   and the dashboard's (site.css) comes before both.
    Sizes are tokens, in rem where a threshold is, and no rule here changes a size at 100% text. */
 
 /*
