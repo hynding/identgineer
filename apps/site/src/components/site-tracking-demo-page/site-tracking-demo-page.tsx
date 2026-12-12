@@ -106,8 +106,8 @@ function eventLine(event: {
   return (
     <span class="tracking-event">
       <code>{breakable(event.name)}</code>
-      {event.path === undefined ? null : <span>{breakable(event.path)}</span>}
-      {properties === "" ? null : <span>{properties}</span>}
+      {event.path === undefined ? null : <span> {breakable(event.path)}</span>}
+      {properties === "" ? null : <span> {properties}</span>}
     </span>
   );
 }

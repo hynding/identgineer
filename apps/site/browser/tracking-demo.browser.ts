@@ -1,0 +1,340 @@
+import type { Page } from "@playwright/test";
+import { BACKEND_SITE, fakeBackend } from "./backend";
+import { expect, test } from "./fixtures";
+import { TRACKING_DEMO_TAG } from "./parts";
+import {
+  advance,
+  click,
+  consentButton,
+  itemsOf,
+  listed,
+  openDemo,
+  press,
+  said,
+  section,
+  settle,
+} from "./tracking-demo-page";
+
+const TAG = { tag: TRACKING_DEMO_TAG };
+
+const PLAN = "plan_selected /shop/ plan: pro";
+const NEWSLETTER = "newsletter_joined /shop/";
+const CONSENT_KEY = "idg.tracking.consent.v1";
+
+/** The tracker's flush interval and the endpoint's delay before it answers, which the page states. */
+const FLUSH_MS = 3000;
+const ANSWER_MS = 600;
+
+/** The interval passes and the request is sent, then the endpoint answers: two moves, since the answer's timer is set by the first. */
+async function deliver(page: Page): Promise<void> {
+  await advance(page, FLUSH_MS);
+  await advance(page, ANSWER_MS);
+}
+
+test.describe("the tracking demo", () => {
+  test(
+    "records nothing before the visitor accepts, and says so at each press",
+    TAG,
+    async ({ page }) => {
+      await openDemo(page);
+      await click(page, press(page, "Events", "Choose the Pro plan"));
+      await expect(section(page, "Events").getByRole("status")).toHaveText(
+        "Nothing was recorded for plan_selected: you have not chosen yet.",
+      );
+      await expect(listed(page, "Stored by the tracker")).toContainText("Nothing is stored.");
+      await advance(page, 60_000);
+      await expect(section(page, "Requests")).toContainText("No request yet.");
+    },
+  );
+
+  test("keeps only the record of a refusal, and still records nothing", TAG, async ({ page }) => {
+    await openDemo(page);
+    await click(page, consentButton(page, "Decline"));
+    await expect(listed(page, "Stored by the tracker")).toContainText(CONSENT_KEY);
+    await click(page, press(page, "Events", "Start checkout"));
+    await expect(section(page, "Events").getByRole("status")).toHaveText(
+      "Nothing was recorded for checkout_started: you declined.",
+    );
+    await expect(listed(page, "Waiting")).toContainText("No event is waiting.");
+    await advance(page, 60_000);
+    await expect(section(page, "Requests")).toContainText("No request yet.");
+    expect(await itemsOf(listed(page, "Stored by the tracker"))).toHaveLength(1);
+  });
+
+  test(
+    "holds an event, sends it in a batch after the interval, and the dashboard reads it",
+    TAG,
+    async ({ page }) => {
+      await openDemo(page);
+      await click(page, consentButton(page, "Accept analytics"));
+      await click(page, press(page, "Events", "Choose the Pro plan"));
+      await click(page, press(page, "Events", "Join the newsletter"));
+      await expect(section(page, "Events").getByRole("status")).toHaveText(
+        "Recorded newsletter_joined. It is waiting in the queue.",
+      );
+      await expect.poll(() => itemsOf(listed(page, "Waiting"))).toEqual([PLAN, NEWSLETTER]);
+      await expect(listed(page, "Stored by the tracker")).toContainText("idg.tracking.queue.v1");
+
+      await advance(page, FLUSH_MS);
+      await expect.poll(() => itemsOf(listed(page, "In flight"))).toEqual([PLAN, NEWSLETTER]);
+      await expect(listed(page, "Waiting")).toContainText("No event is waiting.");
+      await expect(section(page, "Dashboard").locator(".dashboard-figures > li")).toHaveText([
+        /Visitors\s*0/,
+        /Page views\s*0/,
+        /Events\s*0/,
+      ]);
+
+      await advance(page, ANSWER_MS);
+      await expect
+        .poll(() => itemsOf(listed(page, "Held by the endpoint")))
+        .toEqual([PLAN, NEWSLETTER]);
+      await expect(listed(page, "In flight")).toContainText("No request is waiting for an answer.");
+      const request = section(page, "Requests").locator(".tracking-requests > li");
+      await expect(request).toHaveCount(1);
+      await expect(request).toContainText("fetch");
+      await expect(request).toContainText("202");
+      await expect(request).toContainText("2 events, 2 stored, 0 repeated, 0 skipped");
+
+      const figures = section(page, "Dashboard").locator(".dashboard-figures > li");
+      await expect(figures).toHaveCount(3);
+      await expect(figures.nth(0)).toContainText("Visitors");
+      await expect(figures.nth(0)).toContainText("1");
+      await expect(figures.nth(2)).toContainText("Events");
+      await expect(figures.nth(2)).toContainText("2");
+      await expect(section(page, "Dashboard").getByRole("row")).toHaveCount(3);
+    },
+  );
+
+  test(
+    "drops what was never declared and what is not allowed, and says why",
+    TAG,
+    async ({ page }) => {
+      await openDemo(page);
+      await click(page, consentButton(page, "Accept analytics"));
+      await click(page, press(page, "Events", "Record an event that was never declared"));
+      await expect(section(page, "Events").getByRole("status")).toContainText(
+        "Not recorded gift_card_viewed",
+      );
+      await click(page, press(page, "Events", "Record a plan with an email address"));
+      await expect(section(page, "Events").getByRole("status")).toContainText(
+        "Recorded plan_selected, and dropped",
+      );
+      const dropped = listed(page, "Dropped");
+      await expect(dropped.getByRole("heading", { level: 3 })).toHaveText("Dropped (2)");
+      await expect(listed(page, "Waiting").getByRole("heading", { level: 3 })).toHaveText(
+        "Waiting (1)",
+      );
+      await expect(listed(page, "Waiting")).not.toContainText("visitor@example.test");
+    },
+  );
+
+  test(
+    "holds events while the network is down, then sends them once when it returns",
+    TAG,
+    async ({ page }) => {
+      await openDemo(page);
+      await click(page, consentButton(page, "Accept analytics"));
+      await click(page, press(page, "Network", "Offline"));
+      await expect(section(page, "Network").getByRole("status")).toHaveText(
+        "The network is down. Events are held and not sent.",
+      );
+      await click(page, press(page, "Events", "Choose the Pro plan"));
+      await advance(page, 60_000);
+      await expect.poll(() => itemsOf(listed(page, "Waiting"))).toEqual([PLAN]);
+      await expect(section(page, "Requests")).toContainText("No request yet.");
+
+      await click(page, press(page, "Network", "Online"));
+      await deliver(page);
+      await expect.poll(() => itemsOf(listed(page, "Held by the endpoint"))).toEqual([PLAN]);
+      await expect(section(page, "Requests").locator(".tracking-requests > li")).toHaveCount(1);
+    },
+  );
+
+  test(
+    "waits as long as the endpoint asked when it is throttled, then delivers each event once",
+    TAG,
+    async ({ page }) => {
+      await openDemo(page);
+      await click(page, consentButton(page, "Accept analytics"));
+      await click(page, press(page, "Network", "Asked to wait"));
+      await click(page, press(page, "Events", "Choose the Pro plan"));
+      await deliver(page);
+      const requests = section(page, "Requests").locator(".tracking-requests > li");
+      await expect(requests).toHaveCount(1);
+      await expect(requests.first()).toContainText("429 throttled");
+      await expect(listed(page, "Held by the endpoint")).toContainText(
+        "The endpoint holds no event.",
+      );
+
+      // Lifting the throttle does not shorten the wait the tracker was told.
+      await click(page, press(page, "Network", "Online"));
+      await advance(page, 5000);
+      await expect(requests).toHaveCount(1);
+      await advance(page, 5000);
+      await advance(page, ANSWER_MS);
+      await expect.poll(() => itemsOf(listed(page, "Held by the endpoint"))).toEqual([PLAN]);
+      await expect(requests).toHaveCount(2);
+    },
+  );
+
+  test(
+    "withdraws consent: what was waiting and what the tracker stored are gone, and is never sent",
+    TAG,
+    async ({ page }) => {
+      await openDemo(page);
+      await click(page, consentButton(page, "Accept analytics"));
+      await click(page, press(page, "Events", "Choose the Pro plan"));
+      await expect.poll(() => itemsOf(listed(page, "Waiting"))).toEqual([PLAN]);
+      await click(page, page.getByRole("button", { name: "Withdraw consent and erase" }));
+      await click(page, page.getByRole("button", { name: "Yes, withdraw and erase" }));
+      await expect(consentButton(page, "Accept analytics")).toBeVisible();
+      await expect(listed(page, "Waiting")).toContainText("No event is waiting.");
+      await expect(listed(page, "Stored by the tracker")).toContainText("Nothing is stored.");
+      await advance(page, 60_000);
+      await expect(section(page, "Requests")).toContainText("No request yet.");
+    },
+  );
+
+  test("starts again with nothing held, and announces it each time", TAG, async ({ page }) => {
+    await openDemo(page);
+    await click(page, consentButton(page, "Accept analytics"));
+    await click(page, press(page, "Events", "Choose the Pro plan"));
+    await deliver(page);
+    await expect.poll(() => itemsOf(listed(page, "Held by the endpoint"))).toEqual([PLAN]);
+    const status = section(page, "What to try").getByRole("status");
+    await click(page, section(page, "What to try").getByRole("button", { name: "Start again" }));
+    await expect(status).toHaveText(
+      "Started again. The tracker, its storage and the endpoint hold nothing.",
+    );
+    await expect(consentButton(page, "Accept analytics")).toBeVisible();
+    await expect(listed(page, "Held by the endpoint")).toContainText(
+      "The endpoint holds no event.",
+    );
+    await expect(section(page, "Requests")).toContainText("No request yet.");
+    await expect(listed(page, "Stored by the tracker")).toContainText("Nothing is stored.");
+    expect(await said(status)).toContain("Started again");
+  });
+
+  test("answers calls no tracker would make as the real endpoint does", TAG, async ({ page }) => {
+    await openDemo(page);
+    for (const label of [
+      "Send text that is not JSON",
+      "Send a batch over the size limit",
+      "Send a batch with a write key the property does not have",
+    ]) {
+      await click(page, press(page, "Requests", label));
+      await advance(page, ANSWER_MS);
+    }
+    const lines = section(page, "Requests").locator(".tracking-requests > li");
+    await expect(lines).toHaveCount(3);
+    await expect(lines.nth(0)).toContainText("400 body: is not JSON");
+    await expect(lines.nth(1)).toContainText("413 body: over the cap of 65536 bytes");
+    await expect(lines.nth(2)).toContainText("404 write key: unknown");
+  });
+
+  test(
+    "touches nothing of the page's: no request but its own scripts, and no use of fetch, beacon or storage",
+    TAG,
+    async ({ page, context }) => {
+      // Wraps what a tracker would use, from before any script runs; what is wrapped still works.
+      await page.addInitScript(() => {
+        const touched: string[] = [];
+        Object.assign(window, { touched, armed: false });
+        const note = (name: string) => {
+          if ((window as unknown as { armed: boolean }).armed) touched.push(name);
+        };
+        const wrapped = window.fetch.bind(window);
+        window.fetch = (...args) => {
+          note("fetch");
+          return wrapped(...args);
+        };
+        const beacon = navigator.sendBeacon.bind(navigator);
+        navigator.sendBeacon = (...args) => {
+          note("sendBeacon");
+          return beacon(...args);
+        };
+        for (const storage of [localStorage, sessionStorage]) {
+          for (const method of ["getItem", "setItem", "removeItem", "clear", "key"] as const) {
+            const original = storage[method].bind(storage);
+            Object.defineProperty(storage, method, {
+              value: (...args: [string, string]) => {
+                note(`${storage === localStorage ? "local" : "session"}Storage.${method}`);
+                return original(...args);
+              },
+            });
+          }
+        }
+        const channel = window.BroadcastChannel;
+        window.BroadcastChannel = class extends channel {
+          constructor(name: string) {
+            note("BroadcastChannel");
+            super(name);
+          }
+        };
+      });
+      const sent: string[] = [];
+      await openDemo(page);
+      context.on("request", (request) =>
+        sent.push(`${request.method()} ${new URL(request.url()).pathname}`),
+      );
+      await page.evaluate(() => {
+        (window as unknown as { armed: boolean }).armed = true;
+      });
+      await click(page, consentButton(page, "Accept analytics"));
+      await click(page, press(page, "Events", "Choose the Pro plan"));
+      await click(page, press(page, "Events", "Start checkout"));
+      await deliver(page);
+      await click(page, press(page, "Events", "Join the newsletter"));
+      await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+      await settle(page);
+      await expect(
+        section(page, "Requests").locator(".tracking-requests > li").filter({ hasText: "beacon" }),
+      ).toHaveCount(1);
+      await click(page, press(page, "Requests", "Send text that is not JSON"));
+      await advance(page, ANSWER_MS);
+      await click(page, page.getByRole("button", { name: "Withdraw consent and erase" }));
+      await click(page, page.getByRole("button", { name: "Yes, withdraw and erase" }));
+      await click(page, section(page, "What to try").getByRole("button", { name: "Start again" }));
+
+      expect(
+        await page.evaluate(() => (window as unknown as { touched: string[] }).touched),
+      ).toEqual([]);
+      // Only the first drawing of a component asks for anything: its script, from the site's own build.
+      expect(sent.filter((request) => !/^GET \/build\/[\w.-]+\.js$/.test(request))).toEqual([]);
+    },
+  );
+
+  test.describe("in the build that tracks itself", () => {
+    test.use({ baseURL: BACKEND_SITE });
+
+    test(
+      "leaves the site's own consent, queue and requests alone",
+      TAG,
+      async ({ page, context }) => {
+        await fakeBackend(context);
+        const sent: string[] = [];
+        context.on("request", (request) => sent.push(`${request.method()} ${request.url()}`));
+        await openDemo(page);
+        const before = await page.evaluate(() => ({
+          local: Object.entries(localStorage),
+          session: Object.entries(sessionStorage),
+        }));
+        sent.length = 0;
+        await click(page, consentButton(page, "Accept analytics"));
+        await click(page, press(page, "Events", "Choose the Pro plan"));
+        await deliver(page);
+        await expect.poll(() => itemsOf(listed(page, "Held by the endpoint"))).toEqual([PLAN]);
+        expect(
+          await page.evaluate(() => ({
+            local: Object.entries(localStorage),
+            session: Object.entries(sessionStorage),
+          })),
+        ).toEqual(before);
+        expect(before.local.map(([key]) => key)).not.toContain(CONSENT_KEY);
+        // The site's own banner still asks: the demo's choice is not the visitor's choice here.
+        await expect(page.locator("idg-consent-banner.site-consent")).toHaveAttribute("asking", "");
+        expect(sent.filter((request) => /\.invalid|\/api\/ingest/.test(request))).toEqual([]);
+      },
+    );
+  });
+});
