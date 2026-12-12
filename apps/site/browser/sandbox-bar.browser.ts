@@ -20,8 +20,22 @@ const summary = (page: Page) => page.locator(".sandbox-bar > summary");
 const bar = (page: Page) => page.locator("details.sandbox-bar");
 const selects = (page: Page) => page.locator(".sandbox-bar idg-select");
 
-/** Where the stage started on the page before the bar, in CSS pixels, by the window that is held. */
-const STAGE_TOP_BEFORE_THE_BAR = { wide: 739, phone: 714 } as const;
+/**
+ * Where the stage starts with the bar taken out of the page, which is where it started before the
+ * bar was: 739px at 1440x900 and 714px at 390x844 in the site's own font, and its place in the
+ * font of a machine that has none of it, which these tests do not need to know.
+ */
+async function stageTopWithoutBar(page: Page): Promise<number> {
+  const hide = (hidden: boolean) =>
+    page.evaluate((value) => {
+      const element = document.querySelector(".sandbox-bar");
+      if (element instanceof HTMLElement) element.hidden = value;
+    }, hidden);
+  await hide(true);
+  const top = await stageTop(page);
+  await hide(false);
+  return top;
+}
 
 test.describe("the variation bar below the preview", () => {
   test(
@@ -34,7 +48,7 @@ test.describe("the variation bar below the preview", () => {
       await expect(selects(page)).toHaveCount(6);
       for (const select of await selects(page).all()) await expect(select).toBeVisible();
       await expect(page.getByRole("button", { name: /^Follow the page/ })).toBeVisible();
-      expect(await stageTop(page)).toBe(STAGE_TOP_BEFORE_THE_BAR.wide);
+      expect(await stageTop(page)).toBe(await stageTopWithoutBar(page));
       const after = await page.evaluate(() => {
         const stage = document.querySelector(".sandbox-stage")?.getBoundingClientRect();
         const bar = document.querySelector(".sandbox-bar")?.getBoundingClientRect();
@@ -54,7 +68,7 @@ test.describe("the variation bar below the preview", () => {
       await expect(summary(page)).toBeVisible();
       await expect(summary(page)).toHaveText("Preview look: following the page, Fit");
       await expect(selects(page).first()).toBeHidden();
-      expect(await stageTop(page)).toBe(STAGE_TOP_BEFORE_THE_BAR.phone);
+      expect(await stageTop(page)).toBe(await stageTopWithoutBar(page));
     },
   );
 
@@ -64,9 +78,10 @@ test.describe("the variation bar below the preview", () => {
     async ({ page }) => {
       await page.setViewportSize({ width: 390, height: 844 });
       await openSandbox(page);
+      const top = await stageTopWithoutBar(page);
       await summary(page).click();
       await expect(bar(page)).toHaveAttribute("open", "");
-      expect(await stageTop(page)).toBe(STAGE_TOP_BEFORE_THE_BAR.phone);
+      expect(await stageTop(page)).toBe(top);
       await page
         .getByRole("combobox", { name: "Preview design", exact: true })
         .selectOption("glass");
@@ -74,10 +89,10 @@ test.describe("the variation bar below the preview", () => {
         .getByRole("combobox", { name: "Preview layout", exact: true })
         .selectOption({ index: 1 });
       await expect(summary(page)).toContainText("Glass");
-      expect(await stageTop(page)).toBe(STAGE_TOP_BEFORE_THE_BAR.phone);
+      expect(await stageTop(page)).toBe(top);
       await summary(page).click();
       await expect(bar(page)).not.toHaveAttribute("open", /.*/);
-      expect(await stageTop(page)).toBe(STAGE_TOP_BEFORE_THE_BAR.phone);
+      expect(await stageTop(page)).toBe(top);
     },
   );
 
