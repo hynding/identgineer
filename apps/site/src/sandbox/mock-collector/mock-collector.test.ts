@@ -477,11 +477,12 @@ describe("starting the mock collector again", () => {
 
   it("numbers its requests from one again", async () => {
     const { clock, collector, send } = setup();
-    void send("{");
+    const before = send("{");
     collector.reset();
     const answer = send("{");
     clock.advance(ANSWER_DELAY_MS);
     await answer;
+    await expect(before).rejects.toThrow(TypeError);
     expect(collector.requests().map((request) => request.id)).toEqual([1]);
   });
 });
