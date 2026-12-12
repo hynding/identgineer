@@ -282,8 +282,14 @@ export class SiteTrackingDemoPage {
     this.run += 1;
   };
 
-  /** Opens the demo's preferences, as the banner's third button does. */
-  private readonly openPreferences = (): void => {
+  /**
+   * Opens the demo's preferences, as the banner's third button does. The button is given focus
+   * first: a browser that does not focus a clicked button (Safari's) would otherwise leave the
+   * dialog nothing to return focus to when it closes. The banner's own button needs the same of the
+   * library, which is tracked in issue 115.
+   */
+  private readonly openPreferences = (event: MouseEvent): void => {
+    (event.currentTarget as HTMLElement | null)?.shadowRoot?.querySelector("button")?.focus();
     void this.preferences?.open();
   };
 
