@@ -1,94 +1,122 @@
-/** Characters that end a token: with one beside a comment, taking the comment out joins nothing. */
-const DELIMITER = /[\s{};:,()>+~[\]="']/;
-const URL_OPENING = /^url\(/i;
-
-function lineOf(css: string, index: number): number {
-  return css.slice(0, index).split("\n").length;
-}
-
-function refuse(css: string, index: number, why: string): never {
-  throw new Error(
-    `The stylesheet cannot be shipped without its comments: ${why} (line ${String(lineOf(css, index))}).`,
-  );
-}
-
-/** The end of the string that opens at `start`, or of the line when it is not closed there. */
-function stringEnd(css: string, start: number): number {
-  const quote = css[start];
-  let index = start + 1;
-  while (index < css.length && css[index] !== quote && css[index] !== "\n") {
-    index += css[index] === "\\" ? 2 : 1;
-  }
-  return Math.min(index, css.length - 1);
-}
-
-/** The end of the comment that opens at `start`, or -1 when it is not closed. */
-function commentEnd(css: string, start: number): number {
-  const close = css.indexOf("*/", start + 2);
-  return close === -1 ? -1 : close + 1;
-}
-
 /**
- * The stylesheet as the page ships it: comments are for whoever edits the source, and each one is
- * transferred, gzipped, to every visitor. It strips only what it can strip with certainty, and
- * throws, naming the line, for what it cannot: a `url(`, whose unquoted address is not a string; a
- * string or an escape beside a comment mark, which a browser may not read as one; a comment that
- * starts with `/*!`, which says it is to be kept; one that is not closed; and one between two
- * tokens, which taking it out would join. The lines left empty go with the comments.
+ * A stylesheet's rules without its comments and the blank lines they leave: the comments are for the
+ * source, not for the visitor's bytes. A comment opener inside a string or an unquoted url() is
+ * ambiguous to a stripper this small, so it fails the build instead of risking a damaged rule.
  */
 export function withoutComments(css: string): string {
+  refuseCarriageReturn(css);
   let kept = "";
   let index = 0;
   while (index < css.length) {
-    const character = css[index] ?? "";
-    if (character === '"' || character === "'") {
-      const end = stringEnd(css, index);
-      const text = css.slice(index, end + 1);
-      if (text.includes("/*") || text.includes("*/"))
-        refuse(css, index, "a string holds a comment mark");
-      kept += text;
-      index = end + 1;
-    } else if (character === "\\" && css.startsWith("/*", index + 1)) {
-      refuse(css, index, "an escape comes before a comment mark");
-    } else if (URL_OPENING.test(css.slice(index, index + 4))) {
-      refuse(css, index, "it holds a url(, whose address may hold what looks like a comment");
-    } else if (css.startsWith("/*", index)) {
-      if (css[index + 2] === "!")
-        refuse(css, index, "a comment starting with an exclamation mark is to keep");
+    if (css.startsWith("/*", index)) {
       const end = commentEnd(css, index);
-      if (end === -1) refuse(css, index, "a comment is not closed");
-      const before = kept.at(-1);
-      const after = css[end + 1];
-      const joined =
-        before !== undefined &&
-        after !== undefined &&
-        !css.startsWith("/*", end + 1) &&
-        !DELIMITER.test(before) &&
-        !DELIMITER.test(after);
-      if (joined) refuse(css, index, "taking a comment out between two tokens would join them");
-      index = end + 1;
-    } else {
-      kept += character;
-      index += 1;
+      refuseJoin(css, index, end, kept);
+      index = end;
+      continue;
     }
+    if (css.charAt(index) === "\\") {
+      throw new Error(
+        `On line ${lineOf(css, index)}, a backslash outside a string may escape what follows; write it another way.`,
+      );
+    }
+    const end = literalEnd(css, index);
+    kept += css.slice(index, end);
+    index = end;
   }
-  return kept.replace(/^[ \t]*\n/gm, "");
+  return kept.replace(/\n{2,}/g, "\n").trimStart();
 }
 
-/**
- * What a scan of a stylesheet sees outside its strings, one character at a time, and each comment
- * it passes as one step with the character "/".
- */
+/** The index after the comment at `start`, and after any comment that follows it at once. */
+function commentEnd(css: string, start: number): number {
+  let end = start;
+  while (css.startsWith("/*", end)) {
+    const close = css.indexOf("*/", end + 2);
+    if (close === -1) throw new Error(`A comment starting on line ${lineOf(css, end)} never ends.`);
+    end = close + 2;
+  }
+  return end;
+}
+
+const BOUNDARY_BEFORE = /[\s{};]/;
+const BOUNDARY_AFTER = /[\s}]/;
+
+/** Removing a comment between two tokens would join them (`1px/**\/2px`), so only one at a boundary goes. */
+function refuseJoin(css: string, start: number, end: number, kept: string): void {
+  const before = kept.at(-1);
+  const after = css.charAt(end);
+  const safe =
+    before === undefined ||
+    BOUNDARY_BEFORE.test(before) ||
+    after === "" ||
+    BOUNDARY_AFTER.test(after);
+  if (!safe) {
+    throw new Error(
+      `On line ${lineOf(css, start)}, a comment stands between two tokens that would join once it is removed; put a space beside it.`,
+    );
+  }
+}
+
+/** The index after the string or url() starting at `start`, or after its one character when it starts neither. */
+function literalEnd(css: string, start: number): number {
+  const first = css.charAt(start);
+  if (first === '"' || first === "'") return endOfString(css, start, first);
+  if (/^url\(\s*[^\s"')]/i.test(css.slice(start, start + 64))) return endOfUrl(css, start);
+  return start + 1;
+}
+
+function endOfString(css: string, start: number, quote: string): number {
+  for (let index = start + 1; index < css.length; index += 1) {
+    if (css.charAt(index) === "\\") index += 1;
+    else if (css.charAt(index) === quote) return rejectOpener(css, start, index + 1, "string");
+  }
+  throw new Error(`A string starting on line ${lineOf(css, start)} never ends.`);
+}
+
+function endOfUrl(css: string, start: number): number {
+  const close = css.indexOf(")", start);
+  if (close === -1) throw new Error(`A url() starting on line ${lineOf(css, start)} never ends.`);
+  return rejectOpener(css, start, close + 1, "url()");
+}
+
+function rejectOpener(css: string, start: number, end: number, what: string): number {
+  const opener = css.slice(start, end).indexOf("/*");
+  if (opener !== -1) {
+    throw new Error(
+      `On line ${lineOf(css, start + opener)}, a comment opener inside a ${what} cannot be told from a comment; write it another way.`,
+    );
+  }
+  return end;
+}
+
+function lineOf(css: string, index: number): string {
+  return String(css.slice(0, index).split("\n").length);
+}
+
+/** A bare carriage return would stay behind where a line ends in a comment, so a Windows source fails the build. */
+function refuseCarriageReturn(css: string): void {
+  const index = css.indexOf("\r");
+  if (index !== -1) {
+    throw new Error(
+      `On line ${lineOf(css, index)}, a carriage return: save the stylesheet with line feeds only.`,
+    );
+  }
+}
+
+/** What a scan of a stylesheet sees outside its strings: each comment as one step, every other character as itself. */
 function* scan(css: string): Generator<{ character: string; comment: boolean }> {
   let index = 0;
   while (index < css.length) {
-    const character = css[index] ?? "";
+    const character = css.charAt(index);
     if (character === '"' || character === "'") {
-      index = stringEnd(css, index) + 1;
+      let end = index + 1;
+      while (end < css.length && css.charAt(end) !== character)
+        end += css.charAt(end) === "\\" ? 2 : 1;
+      yield { character: css.slice(index, end + 1), comment: false };
+      index = end + 1;
     } else if (css.startsWith("/*", index)) {
-      const end = commentEnd(css, index);
-      index = end === -1 ? css.length : end + 1;
-      yield { character: "/", comment: true };
+      const close = css.indexOf("*/", index + 2);
+      index = close === -1 ? css.length : close + 2;
+      yield { character: "", comment: true };
     } else {
       yield { character, comment: false };
       index += 1;
@@ -103,14 +131,20 @@ export function ruleCount(css: string): number {
   return count;
 }
 
-/** The comments a stylesheet has outside its strings. */
 function commentsLeft(css: string): number {
   let count = 0;
   for (const { comment } of scan(css)) if (comment) count += 1;
   return count;
 }
 
-/** Throws if the stylesheet shipped holds a comment, or is not the source's rules, no more, no fewer. */
+/** The source with each comment cut out and nothing else changed but the blank lines they leave. */
+function plainRemoval(source: string): string {
+  let text = "";
+  for (const { character } of scan(source)) text += character;
+  return text.replace(/\n{2,}/g, "\n").trimStart();
+}
+
+/** Throws if the stylesheet shipped holds a comment, or is not the source's text with the comments cut out. */
 export function checkShipped(source: string, shipped: string): void {
   if (commentsLeft(shipped) > 0) throw new Error("The shipped stylesheet holds a comment.");
   const had = ruleCount(source);
@@ -119,5 +153,8 @@ export function checkShipped(source: string, shipped: string): void {
     throw new Error(
       `The shipped stylesheet has ${String(has)} rule${has === 1 ? "" : "s"}, the source ${String(had)}.`,
     );
+  }
+  if (shipped !== plainRemoval(source)) {
+    throw new Error("The shipped stylesheet differs from the source with its comments cut out.");
   }
 }
