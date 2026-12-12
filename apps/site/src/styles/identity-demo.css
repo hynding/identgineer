@@ -76,6 +76,17 @@
   margin: 0;
 }
 
+/*
+ * A grid item is as narrow as its longest word unless it is allowed to shrink, and then the word
+ * overflows the box; allowed to, a word that cannot stand alone on a line is broken, which is the
+ * lesser fault. Where a word can stand alone it does, because `break-word` does not narrow a box.
+ */
+.demo-notice > *,
+.demo-credentials > div,
+.demo-credentials dd {
+  min-inline-size: 0;
+}
+
 .demo-notice-title {
   font-weight: var(--idg-font-weight-semibold);
 }
@@ -138,6 +149,7 @@
 
 .demo-credentials dd {
   margin: 0;
+  overflow-wrap: break-word;
 }
 
 /*

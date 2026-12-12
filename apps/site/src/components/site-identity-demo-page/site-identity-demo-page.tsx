@@ -41,13 +41,14 @@ function clientOf(client: IdentityClient | undefined): { client: IdentityClient 
 }
 
 /**
- * An address with a break offered after its `@`, so one too wide for its column wraps between the
- * mailbox and the domain before it is broken inside a word.
+ * An address with a break offered after its `@` and after each `.` of its domain, so one too wide
+ * for its column wraps between the mailbox and the domain, then between the domain's labels, before
+ * it is broken inside a word.
  */
 function addressParts(address: string) {
-  const at = address.indexOf("@");
-  if (at < 0) return address;
-  return [address.slice(0, at + 1), <wbr />, address.slice(at + 1)];
+  return address
+    .split(/(?<=[@.])/)
+    .flatMap((part, index) => (index === 0 ? [part] : [<wbr />, part]));
 }
 
 /**
@@ -60,12 +61,11 @@ function breakable(route: string) {
     .flatMap((part, index) => (index === 0 ? [part] : [<wbr />, part]));
 }
 
+/** The time as the browser writes it, with the narrow no-break space before AM or PM made a plain space, which a line may end at. */
 function timeOf(milliseconds: number): string {
-  return new Date(milliseconds).toLocaleTimeString([], {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  });
+  return new Date(milliseconds)
+    .toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })
+    .replace(/[\u202f\u00a0]/g, " ");
 }
 
 /**

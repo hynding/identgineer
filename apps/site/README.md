@@ -813,8 +813,10 @@ differences and no others:
 
 The headings are sized to their column (`17cqi` at most), the lists of what the demo leaves out have
 no indent, text breaks with `overflow-wrap: break-word` (which, unlike `anywhere`, does not narrow a
-box until its words are cut) and a route or an address offers places to break at (after `/`, `-` and
-`@`), so a word is broken inside itself only where it cannot stand alone on a line. At 320px with
+box until its words are cut) and a route or an address offers places to break at (a route after `/` and `-`, an address after `@`
+and each `.`, a time at its space; the reset code, eight characters, at none), the grids and the
+notice may shrink below their longest word, so a word is broken inside itself only where it cannot stand alone on a line, and then rather
+than left to run out of its box. At 320px with
 the browser's text at 200% the whole page, the site's footer, still scrolls sideways (by 31px on
 `/sandbox/`, 92px on `/features/` and 14px on this page); that is the site's and is the same on the
 main branch (a74c93b: 31px and 92px on the two pages that exist there), so it is not held here.
