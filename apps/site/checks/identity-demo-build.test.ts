@@ -40,11 +40,11 @@ describe.skipIf(!built)("the identity demo in the built site", () => {
     headers = JSON.parse(readFileSync(join(WWW, HEADERS_FILE), "utf8")) as HeadersFile;
   });
 
-  it("is a page of its own with the stylesheet that only the demo pages load, and no other of its own", () => {
+  it("is a page of its own with the stylesheet that only it loads, and no other of its own", () => {
     const withIt = htmlFilesIn(WWW).filter((file) =>
       stylesheetsOf(documentOf(file)).includes(DEMO_STYLESHEET),
     );
-    expect(withIt).toEqual([DEMO_FILE, TRACKING_FILE]);
+    expect(withIt).toEqual([DEMO_FILE]);
     expect(existsSync(join(WWW, "assets/demo.css"))).toBe(true);
     expect(stylesheetsOf(documentOf(DEMO_FILE))).toEqual([
       "/assets/tokens.css",

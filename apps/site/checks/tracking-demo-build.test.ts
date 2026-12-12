@@ -48,7 +48,7 @@ describe.skipIf(!built)("the tracking demo in the built site", () => {
     headers = JSON.parse(readFileSync(join(WWW, HEADERS_FILE), "utf8")) as HeadersFile;
   });
 
-  it("is a page of its own, with the demo pages' stylesheet and the one that only it loads", () => {
+  it("is a page of its own, with one stylesheet of its own besides the site's three, as the identity demo has", () => {
     const withIt = htmlFilesIn(WWW).filter((file) =>
       stylesheetsOf(documentOf(file)).includes(OWN_STYLESHEET),
     );
@@ -57,23 +57,25 @@ describe.skipIf(!built)("the tracking demo in the built site", () => {
       "/assets/tokens.css",
       "/assets/site.css",
       "/assets/table-cards.css",
-      "/assets/demo.css",
       OWN_STYLESHEET,
     ]);
   });
 
-  it("serves its stylesheet without the comments of its source, as the same tokens", () => {
+  it("serves that stylesheet as the rules the demo pages share followed by its own, without the comments of their sources", () => {
     const served = readFileSync(join(WWW, "assets/tracking-demo.css"), "utf8");
-    const source = readFileSync(
-      fileURLToPath(new URL("../src/styles/tracking-demo.css", import.meta.url)),
-      "utf8",
-    );
-    const withoutComments = source.replace(/\/\*[\s\S]*?\*\//g, "");
+    const shared = readFileSync(join(WWW, "assets/demo.css"), "utf8");
+    const source = (name: string) =>
+      readFileSync(fileURLToPath(new URL(`../src/styles/${name}`, import.meta.url)), "utf8");
+    const withoutComments = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, "");
+    const both = withoutComments(source("demo.css")) + withoutComments(source("tracking-demo.css"));
     const tokens = (css: string) => css.replace(/[ \t\n\r\f]+/g, " ").trim();
     expect(served).not.toContain("/*");
-    expect(tokens(served)).toBe(tokens(withoutComments));
+    expect(tokens(served)).toBe(tokens(both));
+    // The shared rules come first and are the file the identity demo loads, so the cascade is the
+    // one two files in this order would give.
+    expect(tokens(served).startsWith(tokens(shared))).toBe(true);
     for (const mark of ["{", "}", ";"]) {
-      expect(served.split(mark).length).toBe(withoutComments.split(mark).length);
+      expect(served.split(mark).length).toBe(both.split(mark).length);
     }
   });
 
@@ -116,15 +118,39 @@ describe.skipIf(!built)("the tracking demo in the built site", () => {
     );
   });
 
-  it("draws nothing of the tracker without a script: no consent, no figures, no table", () => {
+  // The page is drawn as a new session shows it, so that its first paint is what the script finds
+  // and nothing moves when it runs. Only the preferences, a dialog, are drawn by the script alone.
+  it("draws every block as a new session shows it, the consent question, the three figures and the table included, and the preferences not at all", () => {
+    const document = documentOf(DEMO_FILE);
     const html = readFileSync(join(WWW, DEMO_FILE), "utf8");
-    for (const tag of [
-      "idg-consent-banner",
-      "idg-consent-preferences",
-      "idg-stat",
-      "idg-event-table",
+    expect(document.querySelectorAll("idg-consent-banner[asking]")).toHaveLength(1);
+    expect(document.querySelectorAll(".dashboard-figures > li")).toHaveLength(3);
+    expect(document.querySelectorAll("idg-event-table")).toHaveLength(1);
+    expect(html).not.toContain("<idg-consent-preferences");
+    const text = document.body.textContent.replace(/\s+/g, " ");
+    for (const empty of [
+      "Nothing is stored.",
+      "No event is waiting.",
+      "No request yet.",
+      "The tracker has dropped nothing.",
     ]) {
-      expect(html).not.toContain(`<${tag}`);
+      expect(text).toContain(empty);
     }
+  });
+
+  it("holds the page's sections in the order a visitor does things, and the limits last, so that only the footer follows what the script draws", () => {
+    const headings = [...documentOf(DEMO_FILE).querySelectorAll("section.demo-section > h2")].map(
+      (heading) => heading.textContent.trim(),
+    );
+    expect(headings).toEqual([
+      "What to try",
+      "Consent",
+      "Network",
+      "Events",
+      "Where the events are",
+      "Requests",
+      "Dashboard",
+      "Not in this demo",
+    ]);
   });
 });
