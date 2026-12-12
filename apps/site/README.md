@@ -998,11 +998,11 @@ Measured with `node lighthouse/run.ts --only /sandbox/` on the merged head (byte
 transfers them, the same in every run; the slot editor alone: 288,619 and 60,414), the sandbox's
 JavaScript is 290,485 bytes in 49 requests and its CSS 61,977, so no budget was changed (the
 stand-in's list, which has the tabs' own measures, and the panel's fixed box are most of what the
-CSS gained). The variation bar and the preview width (above, in the sandbox's workbench) took the script to 292,861 bytes (2,376
+CSS gained). The variation bar and the preview width (above, in the sandbox's workbench) took the script to 293,126 bytes (2,641
 more, still in 49 requests: they import nothing of the registry's package that the page and the frame
 did not already) and the style's rules 174 bytes further, which was 151 over the sandbox's 62,000,
 so the page's stylesheet is now shipped without its comments (`scripts/css-comments.ts`: they are for
-whoever edits it, and each was transferred to every visitor), which took the style to 60,210 bytes,
+whoever edits it, and each was transferred to every visitor), which took the style to 60,398 bytes with the bar's two layouts in it,
 with no budget changed; the script is within the default. A panel built whole into the page, with the real `idg-tabs` and the Copy row there
 from the first paint, was measured first and cost 296,845 and then 296,739 bytes of JavaScript,
 over the budget, so the tabs are drawn as labels until the panel mounts, and a test holds them to
@@ -1049,10 +1049,10 @@ of 120ms and 98, and 60 KB of style. It still counts the load of the frame, a do
 whose script and stylesheets are transferred again: the frame asks for them anonymously from its
 opaque origin, and the browser keeps what such a document loads apart from what the page loaded,
 from any host, cached or not: 64 KB of script and 15 KB of style of the page's 293 KB and 60 KB. Its
-script is within the default budget, and the most of any page held to it (292,861 bytes with the
+script is within the default budget, and the most of any page held to it (293,126 bytes with the
 bar and the snippets; the slot editor alone took it from 282,857 to 288,619); its style has a budget of its own,
-62 KB, and is 60,210 bytes (61,977 before the comments left it, 60,414 with the slot editor alone, the snippets' stand-in and box the rest). The frame's page,
-measured alone, is within the default. The sandbox's two components show and follow the variation
+62 KB, and is 60,398 bytes (61,977 before the comments left it, 60,414 with the slot editor alone, the snippets' stand-in and box the rest). The frame's page,
+measured alone, is within the default, at 53,672 bytes of script where it was 52,896 before the variation bar (776 more): the page and the frame share one chunk of the sandbox's code, the state's among it, which now holds the look's address, checks and edits, and the frame, which does not use them, loads it too; a split to keep them from the frame would be a request of its own, with the site's headers (about 4 KB), which is more than they weigh. Its style is 16,406 bytes as before. The sandbox's two components show and follow the variation
 with the registry of `@identgineer/variations` alone (`src/sandbox/variation-root.ts`), and its
 summaries' wrap points are written at build time: a part of a shared package that the sandbox alone
 took would be split by the bundler into a chunk of its own on every page, each one a request with
