@@ -1,8 +1,7 @@
-import { createFakeIdentityApi, createManualClock } from "@identgineer/identity/testing";
 import { describe, expect, it } from "vitest";
-import { sequentialIds } from "./ids.ts";
-import { createMockBackend, DEMO_ACCOUNT, MOCK_BACKEND_URL } from "./mock-backend.ts";
-import { PASSWORD, START, sendThrough, type Call } from "./test-support.ts";
+import { fakeDriver, mockDriver, type Driver } from "./contract-drivers.ts";
+import { DEMO_ACCOUNT } from "./mock-backend.ts";
+import { PASSWORD, type Call } from "./test-support.ts";
 
 /**
  * The same requests, in the same order, through the mock and through the identity package's fake of
@@ -11,52 +10,6 @@ import { PASSWORD, START, sendThrough, type Call } from "./test-support.ts";
  * word. The mock may differ where it is meant to (its throttle limits, the codes it expires, the
  * confirmation routes it does not serve), and the scenario stays clear of those.
  */
-interface Driver {
-  readonly send: (
-    method: string,
-    path: string,
-    call?: Call,
-  ) => ReturnType<ReturnType<typeof sendThrough>>;
-  readonly advance: (ms: number) => void;
-  readonly codeFor: (email: string) => string;
-}
-
-const mockDriver = (): Driver => {
-  const clock = createManualClock(START);
-  const backend = createMockBackend({ clock, ids: sequentialIds() });
-  let handed = 0;
-  return {
-    send: sendThrough(backend.fetch),
-    advance: clock.advance,
-    codeFor: () => {
-      const mails = backend.outbox();
-      const mail = mails[handed];
-      handed += 1;
-      return mail?.code ?? "";
-    },
-  };
-};
-
-const fakeDriver = (): Driver => {
-  const clock = createManualClock(START);
-  const api = createFakeIdentityApi({
-    clock,
-    baseUrl: MOCK_BACKEND_URL,
-    emailConfirmation: false,
-    providers: [],
-  });
-  api.addUser({
-    username: DEMO_ACCOUNT.username,
-    email: DEMO_ACCOUNT.email,
-    password: DEMO_ACCOUNT.password,
-  });
-  return {
-    send: sendThrough(api.fetch),
-    advance: clock.advance,
-    codeFor: (email) => api.findUser(email)?.resetCode ?? "",
-  };
-};
-
 /** A body by its shape, which two backends' own identifiers and dates may differ in; errors whole. */
 const shaped = (value: unknown): unknown => {
   if (value === null || typeof value === "boolean") return value;
@@ -368,6 +321,31 @@ const scenario = async (driver: Driver): Promise<unknown[]> => {
     ["provider", "GET", "/api/connect/github"],
     ["provider callback", "GET", "/api/auth/github/callback"],
     ["text body", "POST", "/api/auth/local", { raw: "a=b", contentType: "text/plain" }],
+    ["malformed JSON", "POST", "/api/auth/local", { raw: "{", contentType: "application/json" }],
+    [
+      "malformed JSON to a route that wants fields",
+      "POST",
+      "/api/auth/forgot-password",
+      { raw: "not json", contentType: "application/json" },
+    ],
+    [
+      "text to a profile route without a session",
+      "POST",
+      "/api/profiles",
+      { raw: "a=b", contentType: "text/plain" },
+    ],
+    [
+      "text to a profile route",
+      "POST",
+      "/api/profiles",
+      { raw: "a=b", contentType: "text/plain", token: adaToken },
+    ],
+    [
+      "JSON as text to a profile route",
+      "POST",
+      "/api/profiles",
+      { raw: '{"data":{"displayName":"Ada"}}', contentType: "text/plain", token: adaToken },
+    ],
   ]);
   return transcript;
 };
