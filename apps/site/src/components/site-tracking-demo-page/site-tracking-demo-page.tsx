@@ -285,10 +285,10 @@ export class SiteTrackingDemoPage {
           <idg-consent-banner
             consent={consent}
             placement="inline"
-            announce-signal
-            labels={{ region: "Analytics in this demo" }}
+            announceSignal
+            labels={{ regionName: "Analytics in this demo" }}
           />
-          <idg-consent-preferences consent={consent} heading-level={3} />
+          <idg-consent-preferences consent={consent} headingLevel={3} />
         </div>
       </section>
     );
@@ -627,16 +627,18 @@ export class SiteTrackingDemoPage {
             {this.renderNotice()}
             {this.renderIntroduction()}
             <div class="demo-run" key={this.run}>
-              {session === undefined || view === undefined
-                ? null
-                : [
-                    this.renderConsent(session),
-                    this.renderNetwork(session, view),
-                    this.renderActions(session),
-                    this.renderQueue(view),
-                    this.renderRequests(session, view),
-                    this.renderDashboard(),
-                  ]}
+              <div class="tracking-live">
+                {session === undefined || view === undefined
+                  ? null
+                  : [
+                      this.renderConsent(session),
+                      this.renderNetwork(session, view),
+                      this.renderActions(session),
+                      this.renderQueue(view),
+                      this.renderRequests(session, view),
+                      this.renderDashboard(),
+                    ]}
+              </div>
               {this.renderLimits()}
             </div>
           </div>

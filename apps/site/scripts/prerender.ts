@@ -66,14 +66,16 @@ const ICON = "/assets/favicon.svg";
 const TOKENS = "/assets/tokens.css";
 /** The sandbox page's own stylesheet, which no other page loads. */
 const SANDBOX_STYLESHEET = "/assets/sandbox.css";
-/** The identity demo's own stylesheet, which no other page loads. */
-const IDENTITY_DEMO_STYLESHEET = "/assets/identity-demo.css";
+/** The stylesheet the two demo pages share, which no other page loads. */
+const DEMO_STYLESHEET = "/assets/demo.css";
+/** The tracking demo's own stylesheet, which no other page loads. */
+const TRACKING_DEMO_STYLESHEET = "/assets/tracking-demo.css";
 /** The preview frame's stylesheets: the tokens and its own, nothing of the site's pages. */
 const FRAME_STYLESHEETS = [TOKENS, "/assets/sandbox-frame.css"];
 
 /**
  * The files a page loads; the head script is that of a build that tracks itself or not, and the
- * sandbox's page and the identity demo's add their own stylesheets.
+ * sandbox's page and the two demos' add their own stylesheets.
  */
 function documentAssets(options: HeadScriptOptions, page: PrerenderedPage): DocumentAssets {
   return {
@@ -83,7 +85,11 @@ function documentAssets(options: HeadScriptOptions, page: PrerenderedPage): Docu
       "/assets/site.css",
       "/assets/table-cards.css",
       ...(page.component === "site-sandbox-page" ? [SANDBOX_STYLESHEET] : []),
-      ...(page.component === "site-identity-demo-page" ? [IDENTITY_DEMO_STYLESHEET] : []),
+      ...(page.component === "site-identity-demo-page" ||
+      page.component === "site-tracking-demo-page"
+        ? [DEMO_STYLESHEET]
+        : []),
+      ...(page.component === "site-tracking-demo-page" ? [TRACKING_DEMO_STYLESHEET] : []),
     ],
     moduleScript: MODULE_SCRIPT,
     icon: ICON,
@@ -238,8 +244,12 @@ async function prerender(): Promise<void> {
   write("assets/table-cards.css", tableCardsCss());
   write(SANDBOX_STYLESHEET.slice(1), sandboxStylesheet());
   write(
-    IDENTITY_DEMO_STYLESHEET.slice(1),
-    withoutComments(readFileSync(join(SITE, "src/styles/identity-demo.css"), "utf8")),
+    DEMO_STYLESHEET.slice(1),
+    withoutComments(readFileSync(join(SITE, "src/styles/demo.css"), "utf8")),
+  );
+  write(
+    TRACKING_DEMO_STYLESHEET.slice(1),
+    withoutComments(readFileSync(join(SITE, "src/styles/tracking-demo.css"), "utf8")),
   );
   write(HEAD_SCRIPT, headScript(headScriptOptions(backend)));
   write("sitemap.xml", sitemapXml(siteUrl, noIndex, generated));

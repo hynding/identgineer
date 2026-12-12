@@ -1,4 +1,5 @@
-/* The identity demo's page: a stylesheet of its own, linked by that page alone. Every size is a
+/* The demo pages' stylesheet, linked by the identity demo and the tracking demo alone. The rules of the
+   account forms are the identity demo's; the tracking demo adds its own on top (tracking-demo.css). Every size is a
    token, as in site.css, and each block takes the room it has, down to a phone with the text
    enlarged. */
 

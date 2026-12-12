@@ -492,7 +492,8 @@ export class SiteIdentityDemoPage {
           <h1 id="page-title">Identity demo</h1>
           <p class="lede">
             Register, sign in, edit a profile and reset a password with the library&apos;s own
-            components, against a backend that lives only in this page.
+            components, against a backend that lives only in this page. The{" "}
+            <a href="/sandbox/tracking/">tracking demo</a> does the same for the tracker.
           </p>
         </div>
         <div class="demo">

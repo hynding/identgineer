@@ -1,0 +1,68 @@
+/* The tracking demo's own rules, on top of the demo pages' (demo.css) and the dashboard's (site.css).
+   Sizes are tokens, in rem where a threshold is, and no rule here changes a size at 100% text. */
+
+/*
+ * What the page draws once it runs in the browser (the consent components, the lists, the figures
+ * and the table) is given the room it takes, so that nothing below it moves when it arrives. It is
+ * a minimum: a narrow column or larger text gives the blocks more.
+ */
+.tracking-live {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--idg-layout-section-gap);
+  min-block-size: 100rem;
+}
+
+.tracking-consent {
+  display: grid;
+  gap: var(--idg-space-m);
+  inline-size: 100%;
+  max-inline-size: min(100%, var(--idg-size-l));
+}
+
+.tracking-list {
+  display: grid;
+  gap: var(--idg-space-xs);
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.tracking-list h3,
+.tracking-list p,
+.demo-section h3 {
+  margin: 0;
+}
+
+/* Written as text, so a name, a path or a value a visitor chose is broken only where it cannot fit. */
+.tracking-event {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--idg-space-3xs) var(--idg-space-xs);
+  min-inline-size: 0;
+  overflow-wrap: break-word;
+}
+
+.tracking-event > * {
+  min-inline-size: 0;
+}
+
+.tracking-requests > li {
+  box-sizing: border-box;
+  display: grid;
+  gap: var(--idg-space-2xs);
+  padding: clamp(var(--idg-space-2xs), 3cqi, var(--idg-space-s))
+    clamp(var(--idg-space-2xs), 4cqi, var(--idg-space-m));
+  border: var(--idg-border-width) var(--idg-border-style) var(--idg-color-border);
+  border-radius: var(--idg-shape-radius-md);
+  background: var(--idg-color-bg-subtle);
+  overflow-wrap: break-word;
+}
+
+.tracking-requests > li > * {
+  min-inline-size: 0;
+}
+
+/* A status with no words yet is an empty paragraph: in the accessibility tree and with no height. */
+.tracking-said {
+  color: var(--idg-color-text-muted);
+}
