@@ -1,0 +1,56 @@
+import { createManualClock } from "@identgineer/identity/testing";
+import { describe, expect, it } from "vitest";
+import { sequentialIds } from "./ids.ts";
+import { ACCESS_TOKEN_SECONDS, SESSIONS_PER_ACCOUNT } from "./limits.ts";
+import { createSessions } from "./sessions.ts";
+import { START } from "./test-support.ts";
+
+const setup = () => {
+  const clock = createManualClock(START);
+  return { clock, sessions: createSessions({ clock, ids: sequentialIds() }) };
+};
+
+const here = { deviceName: "This browser", loginAt: START };
+
+describe("what the sessions keep", () => {
+  it("drops the access tokens that ran out when the next one is issued", () => {
+    const { clock, sessions } = setup();
+    for (let n = 0; n < 5; n += 1) sessions.open(1, here);
+    expect(sessions.heldAccessTokens()).toBe(5);
+    clock.advance(ACCESS_TOKEN_SECONDS * 1000);
+    sessions.open(1, here);
+    expect(sessions.heldAccessTokens()).toBe(1);
+  });
+
+  it("holds at most the stated number of sessions for an account, the oldest dropped with their access tokens", () => {
+    const { sessions } = setup();
+    const opened = Array.from({ length: SESSIONS_PER_ACCOUNT + 3 }, () => sessions.open(1, here));
+    expect(sessions.of(1)).toHaveLength(SESSIONS_PER_ACCOUNT);
+    expect(sessions.verify(opened[0]?.jwt ?? "")).toBeUndefined();
+    expect(sessions.verify(opened[2]?.jwt ?? "")).toBeUndefined();
+    expect(sessions.verify(opened[3]?.jwt ?? "")).toBeDefined();
+    expect(sessions.rotate(opened[0]?.refreshToken ?? "")).toBeUndefined();
+  });
+
+  it("does not count another account's sessions", () => {
+    const { sessions } = setup();
+    for (let n = 0; n < SESSIONS_PER_ACCOUNT; n += 1) sessions.open(1, here);
+    sessions.open(2, here);
+    expect(sessions.of(1)).toHaveLength(SESSIONS_PER_ACCOUNT);
+    expect(sessions.of(2)).toHaveLength(1);
+  });
+
+  it("drops the sessions a refresh replaced before it drops one in use, so a long visit stays signed in", () => {
+    const { sessions } = setup();
+    const other = sessions.open(1, here);
+    let tokens = sessions.open(1, here);
+    for (let n = 0; n < SESSIONS_PER_ACCOUNT * 3; n += 1) {
+      const next = sessions.rotate(tokens.refreshToken);
+      if (next === undefined) throw new Error("the refresh was refused");
+      tokens = next;
+    }
+    expect(sessions.of(1)).toHaveLength(2);
+    expect(sessions.verify(other.jwt)).toBeDefined();
+    expect(sessions.verify(tokens.jwt)).toBeDefined();
+  });
+});

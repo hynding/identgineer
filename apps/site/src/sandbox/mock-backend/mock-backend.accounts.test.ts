@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { RESET_CODE_MINUTES } from "./limits.ts";
+import { ACCOUNTS_PER_PAGE, RESET_CODE_MINUTES } from "./limits.ts";
 import { DEMO_ACCOUNT } from "./mock-backend.ts";
 import { PASSWORD, START, envelope, fieldError, setupBackend, wireUser } from "./test-support.ts";
 
@@ -179,6 +179,63 @@ describe("registering", () => {
     expect(
       (await post(REGISTER, { username: "u10", email: "u10@b.test", password: PASSWORD })).status,
     ).toBe(200);
+  });
+});
+
+describe("how many accounts the page holds", () => {
+  it("refuses a registration past the stated number with a plain message, and says nothing else of it", async () => {
+    const { clock, post } = setupBackend();
+    for (let n = 1; n < ACCOUNTS_PER_PAGE; n += 1) {
+      const reply = await post(REGISTER, {
+        username: `user${String(n)}`,
+        email: `user${String(n)}@example.test`,
+        password: PASSWORD,
+      });
+      expect(reply.status, String(n)).toBe(200);
+      if (n % 5 === 0) clock.advance(60_000);
+    }
+    const refused = await post(REGISTER, {
+      username: "one-too-many",
+      email: "many@example.test",
+      password: PASSWORD,
+    });
+    expect(refused).toMatchObject({
+      status: 400,
+      body: envelope(
+        400,
+        "ApplicationError",
+        `This demo holds at most ${String(ACCOUNTS_PER_PAGE)} accounts. Choose "Start again" to clear them.`,
+      ),
+    });
+    expect(
+      (await post(SIGN_IN, { identifier: "many@example.test", password: PASSWORD })).status,
+    ).toBe(400);
+  });
+
+  it("lets two registrations that arrive together take only the places left", async () => {
+    const { clock, post } = setupBackend();
+    for (let n = 2; n < ACCOUNTS_PER_PAGE; n += 1) {
+      await post(REGISTER, {
+        username: `u${String(n)}`,
+        email: `u${String(n)}@example.test`,
+        password: PASSWORD,
+      });
+      if (n % 5 === 0) clock.advance(60_000);
+    }
+    const both = await Promise.all(
+      ["a", "b"].map((name) =>
+        post(REGISTER, { username: name, email: `${name}@example.test`, password: PASSWORD }),
+      ),
+    );
+    expect(both.map((reply) => reply.status).sort()).toEqual([200, 400]);
+  });
+
+  it("lets two registrations of one name that arrive together make only one account", async () => {
+    const { post } = setupBackend();
+    const body = { username: "twin", email: "twin@example.test", password: PASSWORD };
+    const both = await Promise.all([post(REGISTER, body), post(REGISTER, body)]);
+    expect(both.map((reply) => reply.status).sort()).toEqual([200, 400]);
+    expect((await post(SIGN_IN, { identifier: "twin", password: PASSWORD })).status).toBe(200);
   });
 });
 

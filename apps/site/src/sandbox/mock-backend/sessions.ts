@@ -153,6 +153,8 @@ export const createSessions = ({ clock, ids }: SessionsOptions) => {
     invalidate: (userId: number): void => {
       end(held(userId).map((session) => session.id));
     },
+    /** How many access tokens are held, which those that ran out no longer are at the next issue. */
+    heldAccessTokens: (): number => accessTokens.size,
     dropAccessToken: (token: string): void => {
       accessTokens.delete(token);
     },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MOCK_BACKEND_URL } from "./mock-backend.ts";
+import { DEMO_ACCOUNT, MOCK_BACKEND_URL } from "./mock-backend.ts";
 import { START, envelope, setupBackend } from "./test-support.ts";
 
 const REFRESH = "/api/auth/refresh";
@@ -56,6 +56,16 @@ describe("refreshing a session", () => {
       body: envelope(400, "BadRequestError", "Missing refresh token"),
     });
     expect((await post(REFRESH, { refreshToken: "" })).status).toBe(400);
+    expect((await post(REFRESH, undefined, { cookie: true })).status, "an empty jar").toBe(400);
+  });
+
+  it("keeps the refresh cookie only from a request that included its credentials, as a browser does", async () => {
+    const { post } = setupBackend();
+    await post(
+      "/api/auth/local",
+      { identifier: DEMO_ACCOUNT.email, password: DEMO_ACCOUNT.password },
+      { cookie: true, credentials: "omit" },
+    );
     expect((await post(REFRESH, undefined, { cookie: true })).status, "an empty jar").toBe(400);
   });
 
