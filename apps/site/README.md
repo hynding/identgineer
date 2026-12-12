@@ -499,8 +499,8 @@ events, which the log shows. Setting the control again (off, then on) draws the 
   theme Ember, 768 pixels wide"), and in the default look it adds 56 to 61px above the stage (the
   row, 44 to 47px, and the gap after it: 61px at 1440x900, 58px at 1024x768, 56px at 390x844;
   `browser/sandbox-bar.browser.ts` holds it to 64px at 1440x900, 1536x864, 1366x768, 1280x800,
-  1280x720, 1024x768 and 390x844). In another design, layout or UX mode of the page the row is from
-  50 to 100px at 390px and 51 to 76px at 1440px, with the default preview look; a long preview look
+  1280x720, 1024x768 and 390x844). In another design, layout or UX mode of the page the closed bar adds
+  from 50 to 100px at 390px and 51 to 76px at 1440px, with the default preview look; a long preview look
   wraps it further, and so does text at 200%. The closed bar pushes the previewed component below
   the fold on load at 1440x900, 1536x864, 1024x768 and 390x844, where main showed 46, 21, 40 and 13px
   of it (main showed none at 1366x768, 1280x800 and 1280x720), and no test says it is in view; the
@@ -521,7 +521,7 @@ events, which the log shows. Setting the control again (off, then on) draws the 
   known at build time), and a layout-shift observer sees nothing of the bar move; but a shared
   address that sets a look is served with the summary of the default look, which becomes the
   address's words once hydrated, and the row can wrap then (the stage moves by the figures above,
-  27px at 600 to 768px for one choice; main moves more for the same address). A control of a closed bar is out of the focus order, and
+  27px at 600 to 768px for that long look; main moves more for the same address). A control of a closed bar is out of the focus order, and
   the browser's find in the page opens the details itself. Whether it is open is
   the visitor's and is not in the address. The labels say "Preview theme", "Preview design", "Preview layout",
   "Preview UX mode" and "Preview scheme", so none is the name of a control of the site's own
