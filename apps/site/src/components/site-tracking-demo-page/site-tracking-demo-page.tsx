@@ -33,20 +33,35 @@ import {
   type DemoSession,
   type DemoView,
   type Outcome,
+  type ProbeId,
+  type ProbeResult,
 } from "../../sandbox/tracking-demo/demo-session";
 import { STORAGE_QUOTA_CHARACTERS } from "../../sandbox/tracking-demo/demo-storage";
+import {
+  INITIAL_EVENT_PAGE,
+  INITIAL_EVENTS_PER_PAGE,
+  INITIAL_SUMMARY,
+  INITIAL_SUMMARY_RANGE,
+  INITIAL_VIEW,
+} from "../../sandbox/tracking-demo/initial-state";
 import type { QueuedEvent } from "../../sandbox/tracking-demo/queue-view";
 import { SiteShell } from "../../shell/site-shell";
 
 /** The range the demo's dashboard shows: events are minutes old, so a day is the one that has bars. */
-const DASHBOARD_RANGE = "24h" as const;
-const EVENTS_PER_PAGE = 10;
+const DASHBOARD_RANGE = INITIAL_SUMMARY_RANGE;
+const EVENTS_PER_PAGE = INITIAL_EVENTS_PER_PAGE;
+
+/** The signature of the dashboard's source when the endpoint holds no event: what a new page has already read. */
+const NOTHING_HELD = "-";
+
+/** The id the banner finds the demo's preferences by. */
+const PREFERENCES_ID = "tracking-preferences";
 
 const STEPS: readonly string[] = [
   "Press an event button before you choose: nothing is recorded, and nothing is stored.",
   "Accept demo analytics, press the buttons, and watch the events wait, leave in one batch and reach the dashboard.",
   "Take the network down, press more buttons, bring it back: the events leave once, in order.",
-  "Make the endpoint ask the tracker to wait, then withdraw consent and see what the page stored go.",
+  "Make the endpoint ask the tracker to wait, then withdraw consent in the demo's analytics choices and see what the page stored go.",
 ];
 
 const RESTARTED = "Started again. The tracker, its storage and the endpoint hold nothing.";
@@ -64,6 +79,14 @@ const NETWORKS: readonly {
     said: `The endpoint answers 429 and asks the tracker to wait ${String(THROTTLE_RETRY_AFTER_SECONDS)} seconds.`,
   },
 ];
+
+/** What a call by hand came to, in words: the answer and the reason the endpoint's list gives, or that it failed. */
+function probeText(result: ProbeResult): string {
+  if (result.kind === "failed") return "The network is down: the call failed.";
+  return result.reason === undefined
+    ? `Answered ${String(result.status)}.`
+    : `Answered ${String(result.status)} (${result.reason}).`;
+}
 
 /** What a press did, in words. */
 function outcomeText(name: string, outcome: Outcome): string {
@@ -134,7 +157,9 @@ type Load<T> =
  * `fetch`, beacon, storage and clock are the ones the page gives it, so what it sends goes to a
  * function in this page (`createMockCollector`), and what the dashboard reads comes from what that
  * function holds. Nothing leaves the page, and the site's own consent and tracker are not touched.
- * It is made in the browser only, so the prerendered page is the text without it.
+ * The tracker is made in the browser only. The page is drawn on the server as a new session shows
+ * it (`INITIAL_VIEW`), the question and the figures included, so the script finds what is there and
+ * nothing moves when it runs; the preferences are a dialog, which takes no room in the page.
  */
 @Component({ tag: "site-tracking-demo-page" })
 export class SiteTrackingDemoPage {
@@ -146,21 +171,23 @@ export class SiteTrackingDemoPage {
   @State() private run = 0;
   @State() private actionSaid: { readonly serial: number; readonly text: string } | undefined;
   @State() private networkSaid: { readonly serial: number; readonly text: string } | undefined;
-  @State() private summary: Load<StatSummary> = { kind: "loading" };
+  @State() private probeSaid: { readonly serial: number; readonly text: string } | undefined;
+  @State() private summary: Load<StatSummary> = { kind: "loaded", value: INITIAL_SUMMARY };
   @State() private events: {
     readonly page: number;
     readonly sort: EventSort | undefined;
     readonly loading: boolean;
     readonly answer: EventPage | undefined;
     readonly error: DashboardErrorCode | undefined;
-  } = { page: 1, sort: undefined, loading: true, answer: undefined, error: undefined };
+  } = { page: 1, sort: undefined, loading: false, answer: INITIAL_EVENT_PAGE, error: undefined };
 
   private session: DemoSession | undefined;
   private stop: (() => void) | undefined;
-  private heard = "";
+  private heard = NOTHING_HELD;
   private said = 0;
   private readonly summaries = latestOnly();
   private readonly eventRequests = latestOnly();
+  private preferences: HTMLIdgConsentPreferencesElement | undefined;
 
   connectedCallback(): void {
     if (!Build.isBrowser) return;
@@ -170,7 +197,6 @@ export class SiteTrackingDemoPage {
       this.revision += 1;
       this.refreshDashboard(session);
     });
-    this.refreshDashboard(session);
   }
 
   disconnectedCallback(): void {
@@ -237,14 +263,39 @@ export class SiteTrackingDemoPage {
   private readonly startAgain = (): void => {
     const { session } = this;
     if (session === undefined) return;
-    session.restart();
-    this.heard = "";
+    // What was asked of the old endpoint is answered to no one, and the new one holds nothing.
+    this.summaries();
+    this.eventRequests();
+    this.heard = NOTHING_HELD;
+    this.summary = { kind: "loaded", value: INITIAL_SUMMARY };
+    this.events = {
+      page: 1,
+      sort: undefined,
+      loading: false,
+      answer: INITIAL_EVENT_PAGE,
+      error: undefined,
+    };
     this.actionSaid = undefined;
     this.networkSaid = undefined;
-    this.summary = { kind: "loading" };
-    this.events = { page: 1, sort: undefined, loading: true, answer: undefined, error: undefined };
+    this.probeSaid = undefined;
+    session.restart();
     this.run += 1;
-    this.refreshDashboard(session);
+  };
+
+  /** Opens the demo's preferences, as the banner's third button does. */
+  private readonly openPreferences = (): void => {
+    void this.preferences?.open();
+  };
+
+  private readonly probe = async (id: ProbeId): Promise<void> => {
+    const { session } = this;
+    if (session === undefined) return;
+    const run = this.run;
+    const result = await session.probe(id);
+    // An answer to a call of a run that was started again is for no one.
+    if (run === this.run && session === this.session) {
+      this.probeSaid = this.say(probeText(result));
+    }
   };
 
   /**
@@ -299,8 +350,7 @@ export class SiteTrackingDemoPage {
     );
   }
 
-  private renderConsent(session: DemoSession) {
-    const consent = session.consent();
+  private renderConsent(session: DemoSession | undefined) {
     return (
       <section class="demo-section" aria-labelledby="tracking-consent">
         <h2 id="tracking-consent" tabindex={-1}>
@@ -313,24 +363,34 @@ export class SiteTrackingDemoPage {
         </p>
         <div class="tracking-consent">
           <idg-consent-banner
-            consent={consent}
+            consent={session?.consent()}
             placement="inline"
             announceSignal
+            asking
+            preferences={PREFERENCES_ID}
             onIdgConsentChange={this.choiceMade}
             labels={BANNER_LABELS}
           />
-          <idg-consent-preferences
-            consent={consent}
-            headingLevel={3}
-            labels={PREFERENCES_LABELS}
-            onIdgConsentChange={this.choiceMade}
-          />
+          <idg-button variant="ghost" size="sm" onClick={this.openPreferences}>
+            Demo analytics choices
+          </idg-button>
         </div>
+        {session === undefined ? null : (
+          <idg-consent-preferences
+            id={PREFERENCES_ID}
+            consent={session.consent()}
+            modal
+            labels={PREFERENCES_LABELS}
+            ref={(element) => {
+              this.preferences = element;
+            }}
+          />
+        )}
       </section>
     );
   }
 
-  private renderNetwork(session: DemoSession, view: DemoView) {
+  private renderNetwork(view: DemoView) {
     return (
       <section class="demo-section" aria-labelledby="tracking-network">
         <h2 id="tracking-network">Network</h2>
@@ -340,7 +400,7 @@ export class SiteTrackingDemoPage {
               variant={view.network === mode ? "secondary" : "ghost"}
               size="sm"
               onClick={() => {
-                session.setNetwork(mode);
+                this.session?.setNetwork(mode);
                 this.networkSaid = this.say(said);
               }}
             >
@@ -358,7 +418,7 @@ export class SiteTrackingDemoPage {
     );
   }
 
-  private renderActions(session: DemoSession) {
+  private renderActions() {
     return (
       <section class="demo-section" aria-labelledby="tracking-actions">
         <h2 id="tracking-actions">Events</h2>
@@ -375,8 +435,10 @@ export class SiteTrackingDemoPage {
               variant="secondary"
               size="sm"
               onClick={() => {
+                const outcome = this.session?.perform(action);
+                if (outcome === undefined) return;
                 const name = action.kind === "page" ? "a page view" : action.name;
-                this.actionSaid = this.say(outcomeText(name, session.perform(action)));
+                this.actionSaid = this.say(outcomeText(name, outcome));
               }}
             >
               {action.label}
@@ -386,7 +448,7 @@ export class SiteTrackingDemoPage {
             variant="ghost"
             size="sm"
             onClick={() => {
-              session.flush();
+              this.session?.flush();
               this.actionSaid = this.say(
                 "Sent what was waiting, without waiting for the interval.",
               );
@@ -500,7 +562,7 @@ export class SiteTrackingDemoPage {
     );
   }
 
-  private renderRequests(session: DemoSession, view: DemoView) {
+  private renderRequests(view: DemoView) {
     return (
       <section class="demo-section" aria-labelledby="tracking-requests">
         <h2 id="tracking-requests">Requests</h2>
@@ -522,13 +584,18 @@ export class SiteTrackingDemoPage {
               variant="ghost"
               size="sm"
               onClick={() => {
-                void session.probe(probe.id);
+                void this.probe(probe.id);
               }}
             >
               {probe.label}
             </idg-button>
           ))}
         </div>
+        <p role="status" class="tracking-said">
+          {this.probeSaid === undefined ? null : (
+            <span key={this.probeSaid.serial}>{breakingText(this.probeSaid.text)}</span>
+          )}
+        </p>
       </section>
     );
   }
@@ -646,7 +713,7 @@ export class SiteTrackingDemoPage {
 
   render() {
     const { session } = this;
-    const view = session?.view();
+    const view = session?.view() ?? INITIAL_VIEW;
     return (
       <SiteShell current="/sandbox/tracking/" navigation={this.navigation}>
         <div slot="hero" class="page-hero">
@@ -665,18 +732,12 @@ export class SiteTrackingDemoPage {
             {this.renderNotice()}
             {this.renderIntroduction()}
             <div class="demo-run" key={this.run}>
-              <div class="tracking-live">
-                {session === undefined || view === undefined
-                  ? null
-                  : [
-                      this.renderConsent(session),
-                      this.renderNetwork(session, view),
-                      this.renderActions(session),
-                      this.renderQueue(view),
-                      this.renderRequests(session, view),
-                      this.renderDashboard(),
-                    ]}
-              </div>
+              {this.renderConsent(session)}
+              {this.renderNetwork(view)}
+              {this.renderActions()}
+              {this.renderQueue(view)}
+              {this.renderRequests(view)}
+              {this.renderDashboard()}
               {this.renderLimits()}
             </div>
           </div>

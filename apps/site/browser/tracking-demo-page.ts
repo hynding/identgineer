@@ -49,7 +49,13 @@ export function demoBanner(page: Page): Locator {
 
 /** The demo's own preferences, and not the site's, which a build with a backend draws as well. */
 export function demoPreferences(page: Page): Locator {
-  return page.locator(".tracking-consent idg-consent-preferences");
+  return page.locator("idg-consent-preferences#tracking-preferences");
+}
+
+/** Opens the demo's preferences, a dialog, with the button the demo draws for it. */
+export async function openPreferences(page: Page): Promise<void> {
+  await click(page, page.getByRole("button", { name: "Demo analytics choices", exact: true }));
+  await expect(demoPreferences(page).getByRole("dialog")).toBeVisible();
 }
 
 /** The section the heading names, which is where a test looks for what the page lists. */

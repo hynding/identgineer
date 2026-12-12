@@ -2,24 +2,19 @@
    Sizes are tokens, in rem where a threshold is, and no rule here changes a size at 100% text. */
 
 /*
- * What the page draws once it runs in the browser (the consent components, the lists, the figures
- * and the table) is given the room it takes, so that nothing below it moves when it arrives. It is
- * a minimum: a narrow column or larger text gives the blocks more.
+ * The page is drawn on the server as a new session shows it, the consent question, the figures and
+ * the table included, so nothing here holds room for what the script draws later: there is none to
+ * hold. The preferences are a dialog and take none either.
  */
-.tracking-live {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--idg-layout-section-gap);
-  min-block-size: 170rem;
-}
-
-/* The question and the preferences are 600px to 1,370px tall in the UX modes; the least of them is held. */
 .tracking-consent {
-  min-block-size: 36rem;
   display: grid;
   gap: var(--idg-space-m);
   inline-size: 100%;
   max-inline-size: min(100%, var(--idg-size-l));
+}
+
+.tracking-consent > idg-button {
+  justify-self: start;
 }
 
 .tracking-list {

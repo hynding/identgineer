@@ -17,7 +17,7 @@ export const INITIAL_EVENTS_PER_PAGE = 10;
  * browser paints first is what the script then finds, and nothing below it moves when the script
  * runs. `initial-state.test.ts` holds it equal to what a new session says.
  */
-export const INITIAL_VIEW: DemoView = Object.freeze({
+export const INITIAL_VIEW: DemoView = {
   consent: { state: "unknown", decidedAt: null },
   network: "online",
   storage: { local: [], session: [], counts: { writes: 0, removals: 0 } },
@@ -32,7 +32,7 @@ export const INITIAL_VIEW: DemoView = Object.freeze({
     seenEventIds: MAX_SEEN_EVENT_IDS,
     shownDrops: DROPS_SHOWN,
   },
-});
+};
 
 const SERIES = Object.freeze(Array.from({ length: 24 }, () => 0));
 const NONE = Object.freeze({ value: 0, previous: 0, series: SERIES });

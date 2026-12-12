@@ -225,7 +225,9 @@ export namespace Components {
      * `fetch`, beacon, storage and clock are the ones the page gives it, so what it sends goes to a
      * function in this page (`createMockCollector`), and what the dashboard reads comes from what that
      * function holds. Nothing leaves the page, and the site's own consent and tracker are not touched.
-     * It is made in the browser only, so the prerendered page is the text without it.
+     * The tracker is made in the browser only. The page is drawn on the server as a new session shows
+     * it (`INITIAL_VIEW`), the question and the figures included, so the script finds what is there and
+     * nothing moves when it runs; the preferences are a dialog, which takes no room in the page.
      */
     interface SiteTrackingDemoPage {
         /**
@@ -420,7 +422,9 @@ declare global {
      * `fetch`, beacon, storage and clock are the ones the page gives it, so what it sends goes to a
      * function in this page (`createMockCollector`), and what the dashboard reads comes from what that
      * function holds. Nothing leaves the page, and the site's own consent and tracker are not touched.
-     * It is made in the browser only, so the prerendered page is the text without it.
+     * The tracker is made in the browser only. The page is drawn on the server as a new session shows
+     * it (`INITIAL_VIEW`), the question and the figures included, so the script finds what is there and
+     * nothing moves when it runs; the preferences are a dialog, which takes no room in the page.
      */
     interface HTMLSiteTrackingDemoPageElement extends Components.SiteTrackingDemoPage, HTMLStencilElement {
     }
@@ -667,7 +671,9 @@ declare namespace LocalJSX {
      * `fetch`, beacon, storage and clock are the ones the page gives it, so what it sends goes to a
      * function in this page (`createMockCollector`), and what the dashboard reads comes from what that
      * function holds. Nothing leaves the page, and the site's own consent and tracker are not touched.
-     * It is made in the browser only, so the prerendered page is the text without it.
+     * The tracker is made in the browser only. The page is drawn on the server as a new session shows
+     * it (`INITIAL_VIEW`), the question and the figures included, so the script finds what is there and
+     * nothing moves when it runs; the preferences are a dialog, which takes no room in the page.
      */
     interface SiteTrackingDemoPage {
         /**
@@ -856,7 +862,9 @@ declare module "@stencil/core" {
              * `fetch`, beacon, storage and clock are the ones the page gives it, so what it sends goes to a
              * function in this page (`createMockCollector`), and what the dashboard reads comes from what that
              * function holds. Nothing leaves the page, and the site's own consent and tracker are not touched.
-             * It is made in the browser only, so the prerendered page is the text without it.
+             * The tracker is made in the browser only. The page is drawn on the server as a new session shows
+             * it (`INITIAL_VIEW`), the question and the figures included, so the script finds what is there and
+             * nothing moves when it runs; the preferences are a dialog, which takes no room in the page.
              */
             "site-tracking-demo-page": LocalJSX.IntrinsicElements["site-tracking-demo-page"] & JSXBase.HTMLAttributes<HTMLSiteTrackingDemoPageElement>;
             /**

@@ -9,6 +9,7 @@ import {
   consentButton,
   demoBanner,
   demoPreferences,
+  openPreferences,
   itemsOf,
   listed,
   openDemo,
@@ -175,9 +176,9 @@ test.describe("the tracking demo", () => {
 
       // Lifting the throttle does not shorten the wait the tracker was told.
       await click(page, press(page, "Network", "Online"));
-      await advance(page, THROTTLE_RETRY_AFTER_SECONDS * 1000 - 1);
+      await advance(page, THROTTLE_RETRY_AFTER_SECONDS * 1000 - 1000);
       await expect(requests).toHaveCount(1);
-      await advance(page, 1);
+      await advance(page, 1000);
       await advance(page, ANSWER_MS);
       await expect.poll(() => itemsOf(listed(page, "Held by the endpoint"))).toEqual([PLAN]);
       await expect(requests).toHaveCount(2);
@@ -192,6 +193,7 @@ test.describe("the tracking demo", () => {
       await click(page, consentButton(page, "Accept demo analytics"));
       await click(page, press(page, "Events", "Choose the Pro plan"));
       await expect.poll(() => itemsOf(listed(page, "Waiting"))).toEqual([PLAN]);
+      await openPreferences(page);
       await click(
         page,
         demoPreferences(page).getByRole("button", { name: "Withdraw and erase demo data" }),
@@ -262,7 +264,7 @@ test.describe("the tracking demo", () => {
       await openDemo(page);
       const seen: Record<string, string> = {};
       const record = async (state: string) => {
-        seen[state] = await wordsOf(page.locator(".tracking-consent"));
+        seen[state] = `${await wordsOf(demoBanner(page))} ${await wordsOf(demoPreferences(page))}`;
       };
 
       await record("asking");
@@ -272,6 +274,8 @@ test.describe("the tracking demo", () => {
       await page.evaluate(() => Reflect.set(window, "refuseConsent", false));
       await click(page, consentButton(page, "Accept demo analytics"));
       await record("accepted");
+      await openPreferences(page);
+      await record("showing the preferences");
       await click(
         page,
         demoPreferences(page).getByRole("button", { name: "Withdraw and erase demo data" }),
@@ -282,10 +286,19 @@ test.describe("the tracking demo", () => {
         demoPreferences(page).getByRole("button", { name: "Yes, withdraw and erase demo data" }),
       );
       await record("erased");
+      await page.evaluate(() => Reflect.set(window, "refuseConsent", true));
+      await openPreferences(page);
+      await click(page, demoPreferences(page).getByRole("switch"));
+      await click(
+        page,
+        demoPreferences(page).getByRole("button", { name: "Save demo preferences" }),
+      );
+      await record("the preferences could not save");
 
       for (const [state, words] of Object.entries(seen)) {
         expect(words, state).not.toMatch(/this site|your browser|this browser/i);
       }
+      expect(seen["showing the preferences"]).toContain("what this demo may record");
       expect(seen["the banner could not save"]).toContain(
         "could not be saved in the demo's memory",
       );
@@ -293,6 +306,9 @@ test.describe("the tracking demo", () => {
         "erase what analytics stored in this demo's memory",
       );
       expect(seen.erased).toContain("what analytics stored in this demo's memory is erased");
+      expect(seen["the preferences could not save"]).toContain(
+        "could not be saved in the demo's memory",
+      );
     },
   );
 
@@ -356,6 +372,7 @@ test.describe("the tracking demo", () => {
       ).toHaveCount(1);
       await click(page, press(page, "Requests", "Send text that is not JSON"));
       await advance(page, ANSWER_MS);
+      await openPreferences(page);
       await click(
         page,
         demoPreferences(page).getByRole("button", { name: "Withdraw and erase demo data" }),

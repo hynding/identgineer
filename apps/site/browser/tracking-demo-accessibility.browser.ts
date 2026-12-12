@@ -7,6 +7,7 @@ import {
   click,
   consentButton,
   demoPreferences,
+  openPreferences,
   openDemo,
   press,
   section,
@@ -114,6 +115,7 @@ test.describe("what the tracking demo tells a screen reader", () => {
         await click(page, press(page, heading, name));
         expect(await focused(), name).toContain(name.slice(0, 8));
       }
+      await openPreferences(page);
       await click(
         page,
         demoPreferences(page).getByRole("button", { name: "Withdraw and erase demo data" }),
