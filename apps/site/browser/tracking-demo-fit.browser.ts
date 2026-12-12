@@ -137,14 +137,44 @@ DESIGNS.forEach((design) => {
           await click(page, consentButton(page, "Accept demo analytics"));
           await click(page, press(page, "Events", "Start checkout"));
           const forced = await page.evaluate(() => {
+            const px = (element: Element, property: string) =>
+              Number.parseFloat(getComputedStyle(element).getPropertyValue(property));
             const steps = document.querySelector(".demo-steps");
+            const step = document.querySelector(".demo-steps li");
+            const limit = document.querySelector(".demo-limits li");
             const name = document.querySelector(".tracking-event code");
-            if (!steps || !name?.parentElement) return "missing";
-            if (getComputedStyle(steps).listStylePosition !== "outside") return "narrow steps";
+            const heading = document.querySelector(".demo .demo-section h2");
+            if (!steps || !step || !limit || !name?.parentElement || !heading?.parentElement) {
+              return "missing";
+            }
+            const problems: string[] = [];
+            if (getComputedStyle(steps).listStylePosition !== "outside")
+              problems.push("narrow steps");
+            // A step and a note keep the size of their list, and a step has no rule at its start.
+            if (px(step, "font-size") !== px(steps, "font-size")) problems.push("narrow step size");
+            if (px(step, "border-inline-start-width") !== 0) problems.push("narrow step rule");
+            if (
+              limit.parentElement &&
+              px(limit, "font-size") !== px(limit.parentElement, "font-size")
+            ) {
+              problems.push("narrow note size");
+            }
             // The size of a name in a list is that of its row, less a tenth, until a column is too narrow for it.
-            const row = Number.parseFloat(getComputedStyle(name.parentElement).fontSize);
-            const own = Number.parseFloat(getComputedStyle(name).fontSize);
-            return Math.abs(own - row * 0.9) < 0.01 ? "" : "narrow names";
+            const row = px(name.parentElement, "font-size");
+            if (Math.abs(px(name, "font-size") - row * 0.9) >= 0.01) problems.push("narrow names");
+            // A heading has the size of the type scale and the UX mode, until its column is too narrow for it.
+            const uncapped = document.createElement("span");
+            uncapped.style.fontSize =
+              "calc(var(--idg-font-size-step-3) * var(--idg-ux-type-scale))";
+            heading.parentElement.append(uncapped);
+            const scaled = px(uncapped, "font-size");
+            uncapped.remove();
+            if (px(heading, "font-size") !== scaled) {
+              problems.push(
+                `narrow heading ${String(px(heading, "font-size"))} of ${String(scaled)}`,
+              );
+            }
+            return problems.join(", ");
           });
           if (forced !== "") narrow.push(`${layout}/${ux}: ${forced}`);
         }
