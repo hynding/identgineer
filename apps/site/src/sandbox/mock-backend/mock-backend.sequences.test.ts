@@ -53,7 +53,7 @@ const run = async (
     },
     sessions: async (label, token) => {
       const reply = await driver.send("GET", "/api/auth/sessions", { token });
-      const data = ((reply.body as Body)?.data ?? []);
+      const data = (reply.body as Body)?.data ?? [];
       transcript.push({
         label,
         status: reply.status,
