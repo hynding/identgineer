@@ -818,7 +818,7 @@ differences and no others:
   axe in every layout, light and dark, in five states.
 
 The headings are sized to their column (`17cqi` at most), the lists of what the demo leaves out have
-no indent, and the steps give theirs up for the same rule once the text is enlarged on a phone (a column under 15em wide), with both rules thinned there and their text sized to the column where a UX mode's type scale makes a word wider than it, text breaks with `overflow-wrap: break-word` (which, unlike `anywhere`, does not narrow a
+no indent, and the steps give theirs up for the same rule once the text is enlarged on a phone (a column under 12rem wide, which follows the browser's text size and not a UX mode's), with both rules thinned there and their text sized to the column where a UX mode's type scale makes a word wider than it, text breaks with `overflow-wrap: break-word` (which, unlike `anywhere`, does not narrow a
 box until its words are cut) and a route or an address offers places to break at (a route after `/` and `-`, an address after `@`
 and each `.`, a time at its space; the reset code, eight characters, at none), the grids and the
 notice may shrink below their longest word, so a word is broken inside itself only where it cannot stand alone on a line, and then rather

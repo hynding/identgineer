@@ -122,7 +122,8 @@
  * the notes' thick rule leaves one a pixel short of "Confirming" in the widest design. Where the
  * type scale of a UX mode makes that word wider than the column itself, the text is sized to it.
  */
-@container (inline-size < 15em) {
+/* In rem, so that it follows the browser's text size and not the UX mode's, which enlarges the section's own. */
+@container (inline-size < 12rem) {
   .demo-steps {
     list-style-position: inside;
     padding-inline-start: 0;
