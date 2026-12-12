@@ -1,7 +1,18 @@
+import { createManualClock } from "@identgineer/identity/testing";
 import { describe, expect, it } from "vitest";
+import { sequentialIds } from "./ids.ts";
 import { ACCOUNTS_PER_PAGE, RESET_CODE_MINUTES } from "./limits.ts";
-import { DEMO_ACCOUNT } from "./mock-backend.ts";
-import { PASSWORD, START, envelope, fieldError, setupBackend, wireUser } from "./test-support.ts";
+import { createMockBackend, DEMO_ACCOUNT } from "./mock-backend.ts";
+import type { IdSource } from "./ids.ts";
+import {
+  PASSWORD,
+  START,
+  envelope,
+  fieldError,
+  sendThrough,
+  setupBackend,
+  wireUser,
+} from "./test-support.ts";
 
 const REGISTER = "/api/auth/local/register";
 const SIGN_IN = "/api/auth/local";
@@ -210,6 +221,37 @@ describe("how many accounts the page holds", () => {
     expect(
       (await post(SIGN_IN, { identifier: "many@example.test", password: PASSWORD })).status,
     ).toBe(400);
+  });
+
+  it("refuses a registration past the limit before it computes a digest, which costs the page work", async () => {
+    const clock = createManualClock(START);
+    const salts: string[] = [];
+    const counted = sequentialIds();
+    const ids: IdSource = {
+      next: (kind) => {
+        const id = counted.next(kind);
+        if (kind === "salt") salts.push(id);
+        return id;
+      },
+    };
+    const backend = createMockBackend({ clock, ids });
+    const post = (body: unknown) => sendThrough(backend.fetch)("POST", REGISTER, { body });
+    for (let n = 1; n < ACCOUNTS_PER_PAGE; n += 1) {
+      await post({
+        username: `u${String(n)}`,
+        email: `u${String(n)}@example.test`,
+        password: PASSWORD,
+      });
+      if (n % 5 === 0) clock.advance(60_000);
+    }
+    const before = salts.length;
+    const refused = await post({
+      username: "late",
+      email: "late@example.test",
+      password: PASSWORD,
+    });
+    expect(refused.status).toBe(507);
+    expect(salts).toHaveLength(before);
   });
 
   it("lets two registrations that arrive together take only the places left", async () => {

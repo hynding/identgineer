@@ -144,6 +144,37 @@ const sequences: Record<string, (sequence: Sequence, driver: Driver) => Promise<
     });
     await sessions("list at the end", String(fresh?.jwt));
   },
+  "a refresh, then a password reset, which ends the replaced session too": async (
+    { ask, sessions },
+    driver,
+  ) => {
+    const first = await ask("sign in", "POST", "/api/auth/local", { ...signIn(), cookie: true });
+    const [before] = await sessions("list before", String(first?.jwt));
+    await ask("refresh", "POST", "/api/auth/refresh", { cookie: true });
+    await ask("forgot", "POST", "/api/auth/forgot-password", {
+      body: { email: DEMO_ACCOUNT.email },
+    });
+    const password = "a new password";
+    await ask("reset", "POST", "/api/auth/reset-password", {
+      body: {
+        code: driver.codeFor(DEMO_ACCOUNT.email),
+        password,
+        passwordConfirmation: password,
+      },
+    });
+    const fresh = await ask("sign in with the new password", "POST", "/api/auth/local", {
+      ...signIn(DEMO_ACCOUNT.email, password),
+    });
+    await ask(
+      "revoke the id from before the refresh",
+      "DELETE",
+      `/api/auth/sessions/${before?.id ?? "none"}`,
+      {
+        token: String(fresh?.jwt),
+      },
+    );
+    await sessions("list at the end", String(fresh?.jwt));
+  },
   "a password change, which keeps one session": async ({ ask, sessions }) => {
     const first = await ask("first sign in", "POST", "/api/auth/local", signIn());
     const second = await ask("second sign in", "POST", "/api/auth/local", signIn());
