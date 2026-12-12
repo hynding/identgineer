@@ -82,6 +82,9 @@ export const SANDBOX_SLOTS_TAG = "@sandbox-slots";
  */
 export const IDENTITY_DEMO_TAG = "@identity-demo";
 
+/** The tag of the tracking demo's suites (its flow, its state, its fit and its axe sweep): a part of its own. */
+export const TRACKING_DEMO_TAG = "@tracking-demo";
+
 /**
  * The title of the one test of the frame's heights run on a screen of two device pixels to a CSS
  * pixel, in a project of its own (playwright.config.ts), and only there: the page zoomed to 0.25
@@ -134,7 +137,7 @@ const REST_FIRST = "navigation|gallery|tables|rules|balance";
 
 /** What the parts of tagged tests leave out of the last ones. */
 const TAGGED =
-  "@fit-|@examples-|@tables-|@axe-|@account-|@sandbox-fit|@sandbox-height|@sandbox-snippets|@sandbox-slots|@rows-sweep|@identity-demo";
+  "@fit-|@examples-|@tables-|@axe-|@account-|@sandbox-fit|@sandbox-height|@sandbox-snippets|@sandbox-slots|@rows-sweep|@identity-demo|@tracking-demo";
 
 const FIT_TAGS = ENGINE_KEYS.flatMap((engine) =>
   PART_NAMES.map((part) => `@fit-${engine}-${part}`),
@@ -164,6 +167,7 @@ export const PARTS: Readonly<Record<string, readonly string[]>> = {
   ],
   rows: ["--grep", ROWS_SWEEP_TAG],
   "identity-demo": ["--grep", IDENTITY_DEMO_TAG],
+  "tracking-demo": ["--grep", TRACKING_DEMO_TAG],
   layouts: ["--grep-invert", TAGGED, LAYOUTS_FILE],
   "rest-1": ["--grep-invert", TAGGED, `/browser/(${REST_FIRST})`],
   "rest-2": [
