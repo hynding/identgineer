@@ -70,14 +70,14 @@ const eventsQueryOf = (query: URLSearchParams): EventsQuery | undefined => {
  */
 export const createDashboardFetch =
   (options: DashboardFetchOptions) =>
-  (input: string, init: RequestInit): Promise<Response> => {
+  (input: string, init?: RequestInit): Promise<Response> => {
     // An address that is not one is refused as a connection to another host is: a failed fetch.
     if (!URL.canParse(input)) return Promise.reject(new TypeError("Failed to fetch"));
     const url = new URL(input);
     if (url.origin !== new URL(DASHBOARD_BASE_URL).origin) {
       return Promise.reject(new TypeError("Failed to fetch"));
     }
-    return Promise.resolve(answer((init.method ?? "GET").toUpperCase(), url, options));
+    return Promise.resolve(answer((init?.method ?? "GET").toUpperCase(), url, options));
   };
 
 const PROPERTY_ROUTE = /^\/api\/properties\/([^/]+)(\/summary)?$/;

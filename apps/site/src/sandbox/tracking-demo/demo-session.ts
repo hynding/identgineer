@@ -1,4 +1,5 @@
 import {
+  MAX_TRACKING_BATCH_BYTES,
   createTracker,
   type Clock,
   type ConsentApi,
@@ -14,6 +15,7 @@ import type { HeldEvent } from "../mock-collector/held-events.ts";
 import {
   createMockCollector,
   type LoggedRequest,
+  type MockCollector,
   type NetworkMode,
 } from "../mock-collector/mock-collector.ts";
 import { DEMO_EVENTS, DEMO_POLICY, type DemoAction } from "./demo-events.ts";
@@ -30,6 +32,15 @@ export const DEMO_SETTINGS = Object.freeze({
   /** Within the demo's storage quota, so a queue that is at its cap can always be stored. */
   maxQueueBytes: 12_288,
 });
+
+export type ProbeId = "malformed" | "too-large" | "wrong-key";
+
+/** The calls to the endpoint a visitor can make by hand, which no tracker would. */
+export const PROBES: readonly { readonly id: ProbeId; readonly label: string }[] = [
+  { id: "malformed", label: "Send text that is not JSON" },
+  { id: "too-large", label: "Send a batch over the size limit" },
+  { id: "wrong-key", label: "Send a batch with a write key the property does not have" },
+];
 
 /** The drops the page lists: the oldest are forgotten, so a long visit stays small. */
 export const DROPS_SHOWN = 20;
@@ -85,6 +96,10 @@ export interface DemoSession {
   readonly perform: (action: DemoAction) => Outcome;
   /** Sends what is waiting now, without waiting for the interval. */
   readonly flush: () => void;
+  /** A call to the endpoint that is not the tracker's; its answer is in the list of requests. Never throws. */
+  readonly probe: (id: ProbeId) => Promise<void>;
+  /** The dashboard source's address and `fetch`, answered from what the endpoint holds. */
+  readonly dashboard: MockCollector["dashboard"];
   readonly setNetwork: (mode: NetworkMode) => void;
   readonly view: () => DemoView;
   /** "Start again": a new tracker with empty storage, and a collector that holds nothing. */
@@ -112,6 +127,29 @@ const browserClock: Clock = {
   clearTimeout: (handle) => {
     globalThis.clearTimeout(handle as ReturnType<typeof globalThis.setTimeout>);
   },
+};
+
+const probeBody = (id: ProbeId, now: number): string => {
+  switch (id) {
+    case "malformed":
+      return '{"v":1,"events":[';
+    case "too-large":
+      return "x".repeat(MAX_TRACKING_BATCH_BYTES + 1);
+    case "wrong-key":
+      return JSON.stringify({
+        v: 1,
+        sentAt: now,
+        transport: "fetch",
+        events: [
+          {
+            id: "probe0000000000000000",
+            name: "plan_selected",
+            at: now,
+            session: "probe0000000000000001",
+          },
+        ],
+      });
+  }
 };
 
 interface Run {
@@ -225,6 +263,22 @@ export const createDemoSession = (options: DemoSessionOptions = {}): DemoSession
     flush: () => {
       void current().tracker.flush();
     },
+    probe: async (id) => {
+      const text = probeBody(id, clock.now());
+      try {
+        await collector.fetch(collector.endpoint, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Idg-Write-Key": id === "wrong-key" ? "not_the_demo_key_000000" : collector.writeKey,
+          },
+          body: text,
+        });
+      } catch {
+        // A network that is down fails the call as it fails the tracker's; the list shows no request.
+      }
+    },
+    dashboard: collector.dashboard,
     setNetwork: (mode) => {
       const { page } = current();
       if (mode === "offline") {

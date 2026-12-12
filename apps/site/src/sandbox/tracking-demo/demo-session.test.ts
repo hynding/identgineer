@@ -3,7 +3,7 @@ import { createManualClock, createSeededRandom } from "@identgineer/tracking/tes
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ANSWER_DELAY_MS, THROTTLE_RETRY_AFTER_SECONDS } from "../mock-collector/limits.ts";
 import { DEMO_ACTIONS, type DemoAction } from "./demo-events.ts";
-import { DEMO_SETTINGS, DROPS_SHOWN, createDemoSession } from "./demo-session.ts";
+import { DEMO_SETTINGS, DROPS_SHOWN, PROBES, createDemoSession } from "./demo-session.ts";
 
 const START = Date.UTC(2026, 0, 1, 12, 0, 0);
 const CONSENT_KEY = "idg.tracking.consent.v1";
@@ -530,5 +530,61 @@ describe("the stored queue the page shows", () => {
     session.perform(action("plan"));
     expect(keys().local).toContain(QUEUE_KEY);
     expect(session.view().waiting).toHaveLength(1);
+  });
+});
+
+describe("calling the endpoint by hand", () => {
+  it("lists three calls that a tracker would never make, each with the status the real endpoint answers", async () => {
+    expect(PROBES.map(({ id }) => id)).toEqual(["malformed", "too-large", "wrong-key"]);
+    const { session, advance } = setup();
+    for (const probe of PROBES) {
+      void session.probe(probe.id);
+      await advance(ANSWER_DELAY_MS);
+    }
+    expect(
+      session.view().requests.map(({ id, via, status, reason, eventCount }) => ({
+        id,
+        via,
+        status,
+        reason,
+        eventCount,
+      })),
+    ).toEqual([
+      { id: 1, via: "fetch", status: 400, reason: "body: is not JSON", eventCount: 0 },
+      {
+        id: 2,
+        via: "fetch",
+        status: 413,
+        reason: "body: over the cap of 65536 bytes",
+        eventCount: 0,
+      },
+      { id: 3, via: "fetch", status: 404, reason: "write key: unknown", eventCount: 0 },
+    ]);
+  });
+
+  it("works whatever the visitor has chosen, since it is not the tracker, and stores and holds nothing", async () => {
+    const { session, advance, keys } = setup();
+    for (const probe of PROBES) {
+      void session.probe(probe.id);
+      await advance(ANSWER_DELAY_MS);
+    }
+    expect(keys()).toEqual({ local: [], session: [] });
+    expect(session.view().delivered).toEqual([]);
+    expect(session.view().drops).toEqual([]);
+  });
+
+  it("is a call that fails like any other while the network is down, without throwing", async () => {
+    const { session, advance } = setup();
+    session.setNetwork("offline");
+    await expect(session.probe("malformed")).resolves.toBeUndefined();
+    await advance(ANSWER_DELAY_MS);
+    expect(session.view().requests).toEqual([]);
+  });
+
+  it("is a call that the dashboard source's address does not change: the demo's own base address, an answer of its own", async () => {
+    const { session } = setup();
+    expect(session.dashboard.baseUrl).toBe("https://cms.demo.invalid");
+    const response = await session.dashboard.fetch("https://cms.demo.invalid/api/properties");
+    expect(response.status).toBe(200);
   });
 });
