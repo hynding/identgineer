@@ -93,16 +93,25 @@ describe("a request the mock cannot route", () => {
 });
 
 describe("a body the mock reads as its untrusted peer", () => {
-  it("refuses malformed JSON with a 400 and logs it", async () => {
+  it("reads malformed JSON as an empty body, as the package's fake does, so the route names what is missing, and logs it", async () => {
     const { backend, send } = setupBackend();
     const reply = await send("POST", REGISTER, { raw: "{not json" });
-    expect(reply).toMatchObject({
-      status: 400,
-      body: envelope(400, "BadRequestError", "Invalid JSON body"),
-    });
+    expect(reply.status).toBe(400);
+    expect((reply.body as { error: { name: string } }).error.name).toBe("ValidationError");
     expect(backend.requests()).toEqual([
       { id: 1, method: "POST", route: "/api/auth/local/register", status: 400 },
     ]);
+  });
+
+  it("reads a body of a route that does not insist on JSON whatever its type, as the fake does", async () => {
+    const { register, send } = setupBackend();
+    const { token } = await register("ada");
+    const reply = await send("POST", "/api/profiles", {
+      raw: '{"data":{"displayName":"Ada"}}',
+      contentType: "text/plain",
+      token,
+    });
+    expect(reply.status).toBe(201);
   });
 
   it("refuses a body over the limit with a 413, whatever it holds", async () => {

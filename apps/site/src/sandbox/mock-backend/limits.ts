@@ -33,3 +33,9 @@ export type ThrottleGroup = keyof typeof THROTTLE_PER_MINUTE;
 
 /** The ceiling for one client address across every account a sign-in or recovery names. */
 export const ADDRESS_THROTTLE_PER_MINUTE = 20;
+
+/** The sessions an account holds, those a refresh replaced included: the replaced go first, then the oldest. */
+export const SESSIONS_PER_ACCOUNT = 20;
+
+/** The accounts the page holds, the demo's own included. A register past it is refused. */
+export const ACCOUNTS_PER_PAGE = 20;

@@ -1,5 +1,5 @@
 import type { Clock } from "@identgineer/identity";
-import { ACCESS_TOKEN_SECONDS } from "./limits.ts";
+import { ACCESS_TOKEN_SECONDS, SESSIONS_PER_ACCOUNT } from "./limits.ts";
 import type { IdSource } from "./ids.ts";
 
 export interface Tokens {
@@ -10,17 +10,20 @@ export interface Tokens {
 export interface SessionRecord {
   readonly id: string;
   readonly userId: number;
-  secret: string;
+  readonly secret: string;
+  /** A refresh replaces the session with a successor; the replaced one is listed no more. */
+  status: "active" | "rotated";
   readonly deviceName: string | null;
   /** When the sign-in happened; none for the session a password change or reset opens. */
   readonly loginAt: number | null;
-  lastActiveAt: number;
+  readonly lastActiveAt: number;
 }
 
 export interface AccessRecord {
   readonly token: string;
   readonly userId: number;
-  readonly sessionId: string;
+  /** The session the token acts for; a refresh moves its tokens to the successor. */
+  sessionId: string;
   readonly expiresAt: number;
 }
 
@@ -39,7 +42,15 @@ export const createSessions = ({ clock, ids }: SessionsOptions) => {
   const sessions = new Map<string, SessionRecord>();
   const accessTokens = new Map<string, AccessRecord>();
 
+  const purgeExpired = (): void => {
+    const now = clock.now();
+    for (const [token, record] of accessTokens) {
+      if (record.expiresAt <= now) accessTokens.delete(token);
+    }
+  };
+
   const issueAccessToken = (userId: number, sessionId: string): string => {
+    purgeExpired();
     const token = ids.next("access-token");
     accessTokens.set(token, {
       token,
@@ -52,12 +63,12 @@ export const createSessions = ({ clock, ids }: SessionsOptions) => {
 
   const refreshTokenOf = (session: SessionRecord): string => `${session.id}.${session.secret}`;
 
-  /** The session a refresh token names, if its secret is the current one: exactly `id.secret`. */
+  /** The session a refresh token names, if it is active and the secret is its own: exactly `id.secret`. */
   const sessionOf = (refreshToken: string): SessionRecord | undefined => {
     const parts = refreshToken.split(".");
     if (parts.length !== 2) return undefined;
     const session = sessions.get(parts[0] ?? "");
-    return session?.secret === parts[1] ? session : undefined;
+    return session?.status === "active" && session.secret === parts[1] ? session : undefined;
   };
 
   const end = (ids_: readonly string[]): void => {
@@ -67,32 +78,63 @@ export const createSessions = ({ clock, ids }: SessionsOptions) => {
     for (const id of ids_) sessions.delete(id);
   };
 
-  const of = (userId: number): SessionRecord[] =>
+  const held = (userId: number): SessionRecord[] =>
     [...sessions.values()].filter((session) => session.userId === userId);
 
+  const of = (userId: number): SessionRecord[] =>
+    held(userId).filter((session) => session.status === "active");
+
+  /** Keeps an account to `SESSIONS_PER_ACCOUNT` records: the replaced sessions go first, then the oldest. */
+  const prune = (userId: number): void => {
+    const records = held(userId);
+    const surplus = records.length - SESSIONS_PER_ACCOUNT;
+    if (surplus <= 0) return;
+    const rotatedFirst = [
+      ...records.filter((session) => session.status === "rotated"),
+      ...records.filter((session) => session.status === "active"),
+    ];
+    end(rotatedFirst.slice(0, surplus).map((session) => session.id));
+  };
+
+  const start = (
+    userId: number,
+    deviceName: string | null,
+    loginAt: number | null,
+  ): { session: SessionRecord; tokens: Tokens } => {
+    const session: SessionRecord = {
+      id: ids.next("session"),
+      userId,
+      secret: ids.next("refresh-secret"),
+      status: "active",
+      deviceName,
+      loginAt,
+      lastActiveAt: clock.now(),
+    };
+    sessions.set(session.id, session);
+    prune(userId);
+    return {
+      session,
+      tokens: { jwt: issueAccessToken(userId, session.id), refreshToken: refreshTokenOf(session) },
+    };
+  };
+
   return {
-    open: (userId: number, metadata: SessionMetadata | null): Tokens => {
-      const session: SessionRecord = {
-        id: ids.next("session"),
-        userId,
-        secret: ids.next("refresh-secret"),
-        deviceName: metadata?.deviceName ?? null,
-        loginAt: metadata === null ? null : metadata.loginAt,
-        lastActiveAt: clock.now(),
-      };
-      sessions.set(session.id, session);
-      return { jwt: issueAccessToken(userId, session.id), refreshToken: refreshTokenOf(session) };
-    },
-    /** A new refresh secret and access token for the session; the old secret never works again. */
+    open: (userId: number, metadata: SessionMetadata | null): Tokens =>
+      start(userId, metadata?.deviceName ?? null, metadata?.loginAt ?? null).tokens,
+    /**
+     * As camis' StrapiSessions::rotate: the session is marked replaced and a successor opens with a
+     * new id, a new secret and the device and sign-in time of the first; the access tokens issued
+     * for the first act for the successor. The old secret never works again.
+     */
     rotate: (refreshToken: string): Tokens | undefined => {
-      const session = sessionOf(refreshToken);
-      if (session === undefined) return undefined;
-      session.secret = ids.next("refresh-secret");
-      session.lastActiveAt = clock.now();
-      return {
-        jwt: issueAccessToken(session.userId, session.id),
-        refreshToken: refreshTokenOf(session),
-      };
+      const current = sessionOf(refreshToken);
+      if (current === undefined) return undefined;
+      current.status = "rotated";
+      const { session, tokens } = start(current.userId, current.deviceName, current.loginAt);
+      for (const record of accessTokens.values()) {
+        if (record.sessionId === current.id) record.sessionId = session.id;
+      }
+      return tokens;
     },
     /** The access token's record while it is unexpired. */
     verify: (token: string): AccessRecord | undefined => {
@@ -109,7 +151,7 @@ export const createSessions = ({ clock, ids }: SessionsOptions) => {
       return true;
     },
     invalidate: (userId: number): void => {
-      end(of(userId).map((session) => session.id));
+      end(held(userId).map((session) => session.id));
     },
     dropAccessToken: (token: string): void => {
       accessTokens.delete(token);

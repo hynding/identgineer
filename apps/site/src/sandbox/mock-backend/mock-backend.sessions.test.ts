@@ -34,7 +34,7 @@ describe("refreshing a session", () => {
     const reply = await post(REFRESH, { refreshToken });
     expect(reply.body).toEqual({
       jwt: "access-token-2",
-      refreshToken: "session-1.refresh-secret-2",
+      refreshToken: "session-2.refresh-secret-2",
       expiresIn: 600,
     });
   });
@@ -132,7 +132,7 @@ describe("refreshing a session", () => {
     expect((await post(REFRESH, { refreshToken: "bad.token" })).status).toBe(401);
   });
 
-  it("moves the session's last use to the refresh and keeps its sign-in time", async () => {
+  it("opens a successor session with a new id at the refresh and keeps its sign-in time", async () => {
     const { clock, get, post, signInDemo } = setupBackend();
     const { token } = await signInDemo();
     clock.advance(120_000);
@@ -142,7 +142,7 @@ describe("refreshing a session", () => {
     expect(list.body).toEqual({
       data: [
         {
-          id: "session-1",
+          id: "session-2",
           deviceName: "This browser",
           current: true,
           loginAt: iso(),
@@ -151,6 +151,29 @@ describe("refreshing a session", () => {
       ],
     });
     expect(token).not.toBe(fresh);
+  });
+
+  it("ends nothing when the id from before a refresh is revoked, as the real API does: the answer is 200 and the device stays signed in", async () => {
+    const { get, send, signInDemo, post } = setupBackend();
+    const { token } = await signInDemo();
+    const before = ((await get(SESSIONS, { token })).body as { data: { id: string }[] }).data[0];
+    const refreshed = (await post(REFRESH, undefined, { cookie: true })).body as { jwt: string };
+    const reply = await send("DELETE", `${SESSIONS}/${before?.id ?? ""}`, { token: refreshed.jwt });
+    expect(reply.status).toBe(200);
+    expect((await get("/api/users/me", { token: refreshed.jwt })).status).toBe(200);
+    expect(
+      ((await get(SESSIONS, { token: refreshed.jwt })).body as { data: unknown[] }).data,
+    ).toHaveLength(1);
+  });
+
+  it("acts for the successor with an access token issued before the refresh", async () => {
+    const { get, post, signInDemo } = setupBackend();
+    const { token } = await signInDemo();
+    await post(REFRESH, undefined, { cookie: true });
+    const list = (await get(SESSIONS, { token })).body as {
+      data: { id: string; current: boolean }[];
+    };
+    expect(list.data).toEqual([expect.objectContaining({ id: "session-2", current: true })]);
   });
 });
 

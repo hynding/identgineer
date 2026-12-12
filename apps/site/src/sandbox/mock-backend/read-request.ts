@@ -24,6 +24,18 @@ const JSON_TYPE = /^application\/([\w.+-]+\+)?json$/i;
 const isJsonType = (headers: Headers): boolean =>
   JSON_TYPE.test((headers.get("Content-Type") ?? "").split(";")[0]?.trim() ?? "");
 
+/** The writes camis' StrapiJsonBody guards: a body on them must be sent as JSON, and no other route minds the type. */
+const JSON_ONLY = new Set([
+  "/api/auth/local",
+  "/api/auth/local/register",
+  "/api/auth/forgot-password",
+  "/api/auth/reset-password",
+  "/api/auth/send-email-confirmation",
+  "/api/auth/refresh",
+  "/api/auth/change-password",
+  "/api/auth/logout",
+]);
+
 const asObject = (value: unknown): Body =>
   typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Body) : {};
 
@@ -50,9 +62,10 @@ const addressOf = (input: RequestInfo | URL): string =>
 
 /**
  * Reads a `fetch` call as the mock's untrusted peer: the address must be on the mock's origin (else
- * a network failure, as a refused connection), the body at most `MAX_BODY_CHARACTERS` long, JSON by
- * its type, and parsed as data. A body that is none of these comes back with the refusal Strapi's
- * stack gives, which no route sees.
+ * a network failure, as a refused connection), the body at most `MAX_BODY_CHARACTERS` long, and
+ * parsed as data. A body too long, or not sent as JSON to one of the writes that insist on it, comes
+ * back with the refusal Strapi's stack gives, which no route sees; a body that does not parse is an
+ * empty one.
  */
 export const readRequest = async (
   input: RequestInfo | URL,
@@ -71,9 +84,12 @@ export const readRequest = async (
   const credentials =
     options.credentials ?? (input instanceof Request ? input.credentials : "same-origin");
   const base = { method, path: url.pathname, query: url.searchParams, headers, credentials };
+  const mustBeJson = method === "POST" && JSON_ONLY.has(url.pathname) && !isJsonType(headers);
   // Only text is read: a stream, a form or a blob is not JSON by any type.
   if (options.body !== undefined && options.body !== null && typeof options.body !== "string") {
-    return { request: { ...base, body: {} }, refusal: notJson() };
+    return mustBeJson
+      ? { request: { ...base, body: {} }, refusal: notJson() }
+      : { request: { ...base, body: {} } };
   }
   const text = await bodyText(input, options);
   if (text === undefined || text === "") return { request: { ...base, body: {} } };
@@ -83,13 +99,12 @@ export const readRequest = async (
       refusal: strapiError(413, "PayloadTooLargeError", "The request body is too large"),
     };
   }
-  if (!isJsonType(headers)) return { request: { ...base, body: {} }, refusal: notJson() };
+  if (mustBeJson) return { request: { ...base, body: {} }, refusal: notJson() };
+  // As the fake does, and as camis' stack passes it on: a body that does not parse is an empty one,
+  // so the route answers for the fields it lacks.
   try {
     return { request: { ...base, body: asObject(JSON.parse(text)) } };
   } catch {
-    return {
-      request: { ...base, body: {} },
-      refusal: strapiError(400, "BadRequestError", "Invalid JSON body"),
-    };
+    return { request: { ...base, body: {} } };
   }
 };
