@@ -1003,7 +1003,7 @@ CSS gained). The variation bar and the preview width (above, in the sandbox's wo
 more, still in 49 requests: they import nothing of the registry's package that the page and the frame
 did not already) and the style's rules 174 bytes further, which was 151 over the sandbox's 62,000,
 so the page's stylesheet is now shipped without its comments (`scripts/css-comments.ts`: they are for
-whoever edits it, and each was transferred to every visitor), which took the style to 60,398 bytes with the bar's two layouts in it,
+whoever edits it, and each was transferred to every visitor), which took the style to 60,395 bytes with the bar's two layouts in it,
 with no budget changed; the script is within the default. A panel built whole into the page, with the real `idg-tabs` and the Copy row there
 from the first paint, was measured first and cost 296,845 and then 296,739 bytes of JavaScript,
 over the budget, so the tabs are drawn as labels until the panel mounts, and a test holds them to
@@ -1052,7 +1052,7 @@ opaque origin, and the browser keeps what such a document loads apart from what 
 from any host, cached or not: 64 KB of script and 15 KB of style of the page's 293 KB and 60 KB. Its
 script is within the default budget, and the most of any page held to it (293,126 bytes with the
 bar and the snippets; the slot editor alone took it from 282,857 to 288,619); its style has a budget of its own,
-62 KB, and is 60,398 bytes (61,977 before the comments left it, 60,414 with the slot editor alone, the snippets' stand-in and box the rest). The frame's page,
+62 KB, and is 60,395 bytes (61,977 before the comments left it, 60,414 with the slot editor alone, the snippets' stand-in and box the rest). The frame's page,
 measured alone, is within the default, at 53,672 bytes of script where it was 52,896 before the variation bar (776 more): the page and the frame share one chunk of the sandbox's code, the state's among it, which now holds the look's address, checks and edits, and the frame, which does not use them, loads it too; a split to keep them from the frame would be a request of its own, with the site's headers (about 4 KB), which is more than they weigh. Its style is 16,406 bytes as before. The sandbox's two components show and follow the variation
 with the registry of `@identgineer/variations` alone (`src/sandbox/variation-root.ts`), and its
 summaries' wrap points are written at build time: a part of a shared package that the sandbox alone
