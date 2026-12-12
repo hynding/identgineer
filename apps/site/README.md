@@ -499,18 +499,20 @@ events, which the log shows. Setting the control again (off, then on) draws the 
   theme Ember, 768 pixels wide"), and in the default look it adds 56 to 61px above the stage (the
   row, 44 to 47px, and the gap after it: 61px at 1440x900, 58px at 1024x768, 56px at 390x844;
   `browser/sandbox-bar.browser.ts` holds it to 64px at 1440x900, 1536x864, 1366x768, 1280x800,
-  1280x720, 1024x768 and 390x844). Another look is a longer row: from 50 to 100px at 390px and 51 to
-  76px at 1440px across the variations, and more with the text at 200%. The previewed component
-  starts at or below the fold at laptop sizes, with the bar and, on main, without it (main showed 46,
-  21, 40 and 13px of it at 1440x900, 1536x864, 1024x768 and 390x844, and none at the other three), so
-  the bar does not change whether it is in view on load, and no test says it is; the page's top is
-  issue 114. Opened, its eight controls are two rows of four from 64rem of window, with their
+  1280x720, 1024x768 and 390x844). In another design, layout or UX mode of the page the row is from
+  50 to 100px at 390px and 51 to 76px at 1440px, with the default preview look; a long preview look
+  wraps it further, and so does text at 200%. The closed bar pushes the previewed component below
+  the fold on load at 1440x900, 1536x864, 1024x768 and 390x844, where main showed 46, 21, 40 and 13px
+  of it (main showed none at 1366x768, 1280x800 and 1280x720), and no test says it is in view; the
+  page's top is issue 114. Opened, its eight controls are two rows of four from 64rem of window, with their
   labels a step smaller, and below that in as many columns as fit, one at a phone's width, and the stage
   is pushed down by their height (156px at 1440px, 155px at 1024px), which is the visitor's own
   doing. The bar is above the stage, in the page and on the screen, so a change of the stage's height
   (a width, a UX mode) cannot move a control in use. Open, the summary is only "Preview look", not
-  the look in words, so a look that wraps a closed row (23 to 28px more at 390px and at 1024px, 51px
-  at 200% text) cannot move a control in use either; the words are for the closed bar, and the stage
+  the look in words, so a look that wraps a closed row cannot move a control in use either (closed,
+  an address that changes the default look to a long one moves the stage 50px at 390px, 28px at
+  1024px, 26 to 27px at 600 to 768px and nothing at 1440px, and 204px and 102px at 390px and 1024px
+  with the text at 200%); the words are for the closed bar, and the stage
   does not move with any choice made with the bar open. A test holds that with a card of long text at
   1440x900, 1280x720, 1024x768 and 390x844, in a long look (graphite, brutalist, split-hero,
   comfortable, light) and at 200% text. Typing in a field of the properties
@@ -518,8 +520,8 @@ events, which the log shows. Setting the control again (off, then on) draws the 
   page and the hydrated one draw the bar at the same height (the summary of the default look is
   known at build time), and a layout-shift observer sees nothing of the bar move; but a shared
   address that sets a look is served with the summary of the default look, which becomes the
-  address's words once hydrated, and the row can wrap then (the stage moves 27px at 600 to 768px;
-  main moves more for the same address). A control of a closed bar is out of the focus order, and
+  address's words once hydrated, and the row can wrap then (the stage moves by the figures above,
+  27px at 600 to 768px for one choice; main moves more for the same address). A control of a closed bar is out of the focus order, and
   the browser's find in the page opens the details itself. Whether it is open is
   the visitor's and is not in the address. The labels say "Preview theme", "Preview design", "Preview layout",
   "Preview UX mode" and "Preview scheme", so none is the name of a control of the site's own
