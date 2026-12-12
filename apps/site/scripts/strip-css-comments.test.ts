@@ -68,6 +68,6 @@ describe("stripping the comments of a stylesheet", () => {
 
   it("removes a comment before a closing brace and at the end of the file", () => {
     expect(withoutComments(".a{color:red/**/}")).toBe(".a{color:red}");
-    expect(withoutComments(".a{}\n.b{}/**/")).toBe(".a{}\n.b{}");
+    expect(withoutComments(".a{}\n.b/**/")).toBe(".a{}\n.b");
   });
 });

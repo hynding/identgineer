@@ -150,6 +150,8 @@ DESIGNS.forEach((design) => {
       );
       await setBrowserTextSize(page, 200);
       await settled(page);
+      // The numbers of the steps are inside their text here, so that no indent narrows it.
+      await expect(page.locator(".demo-steps")).toHaveCSS("list-style-position", "inside");
       const { brokenWords, cut, spilled, overlapping } = await misfitsOf(
         page,
         ".demo",
