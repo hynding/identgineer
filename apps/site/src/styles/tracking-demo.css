@@ -10,7 +10,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--idg-layout-section-gap);
-  min-block-size: 100rem;
+  min-block-size: 170rem;
 }
 
 .tracking-consent {

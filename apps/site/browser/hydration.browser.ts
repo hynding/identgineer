@@ -19,7 +19,7 @@ const SCROLLED = 700;
  * client that only the browser creates. It is masked in both screens, so its place is still compared:
  * a mask that moved would change the screen as the element would.
  */
-const DRAWN_BY_SCRIPT = ".sandbox-stage, .demo-account";
+const DRAWN_BY_SCRIPT = ".sandbox-stage, .demo-account, .tracking-live";
 
 /** The first screen, and the screen after scrolling down by SCROLLED. */
 async function screens(page: Page): Promise<[Buffer, Buffer]> {

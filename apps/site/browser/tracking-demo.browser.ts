@@ -337,4 +337,34 @@ test.describe("the tracking demo", () => {
       },
     );
   });
+
+  for (const width of [390, 1440]) {
+    test(
+      `draws the page at ${String(width)}px without moving anything that was already drawn`,
+      TAG,
+      async ({ page }) => {
+        await page.setViewportSize({ width, height: 900 });
+        await page.addInitScript(() => {
+          const shifts: number[] = [];
+          Object.assign(window, { shifts });
+          new PerformanceObserver((list) => {
+            for (const entry of list.getEntries()) {
+              const shift = entry as PerformanceEntry & { value: number; hadRecentInput: boolean };
+              if (!shift.hadRecentInput) shifts.push(shift.value);
+            }
+          }).observe({ type: "layout-shift", buffered: true });
+        });
+        await openDemo(page, { frozen: false });
+        await expect(page.locator(".dashboard-figures > li")).toHaveCount(3);
+        await expect(page.locator("idg-event-table")).toHaveClass(/hydrated/);
+        const shifts = await page.evaluate(async () => {
+          await new Promise((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(resolve)),
+          );
+          return (window as unknown as { shifts: number[] }).shifts;
+        });
+        expect(shifts).toEqual([]);
+      },
+    );
+  }
 });
