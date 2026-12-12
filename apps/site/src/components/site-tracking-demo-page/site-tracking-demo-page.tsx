@@ -188,13 +188,14 @@ export class SiteTrackingDemoPage {
   private readonly summaries = latestOnly();
   private readonly eventRequests = latestOnly();
   private preferences: HTMLIdgConsentPreferencesElement | undefined;
-  private releaseConsentBlock: (() => void) | undefined;
+  private heldHeight: number | undefined;
+  private releaseHold: (() => void) | undefined;
 
   connectedCallback(): void {
     if (!Build.isBrowser) return;
     const session = createDemoSession();
     this.session = session;
-    if (session.consent().get().reason !== undefined) this.keepConsentBlockHeight();
+    if (session.consent().get().reason !== undefined) this.keepBannerHeight();
     this.stop = session.subscribe(() => {
       this.revision += 1;
       this.refreshDashboard(session);
@@ -207,26 +208,50 @@ export class SiteTrackingDemoPage {
    * difference. The server cannot draw that line from the first paint: the head script reads the
    * signals only in the build that tracks itself, and only to withhold the site's own question, so a
    * rule keyed on what it sets would be missing from the other build, and reading them in every
-   * page's head script would cost every page its bytes. The block keeps the height it was drawn with
-   * instead, until the window is resized and the page lays itself out again. A style rule cannot
-   * hold a height it has not measured and the policy forbids a style attribute, so it is set through
-   * the style object.
+   * page's head script would cost every page its bytes. The banner keeps the height it was drawn
+   * with instead (its own, not its block's, so that the button beside it stays where it was drawn
+   * and the gap sits under the line). Only a change in the window's width, which lays the page out
+   * again, lets it go: a phone's address bar hiding changes the height alone. Starting again draws
+   * a new banner, which is given the same height. A style rule cannot hold a height it has not
+   * measured and the policy forbids a style attribute, so it is set through the style object.
    */
-  private keepConsentBlockHeight(): void {
-    const block = document.querySelector<HTMLElement>(".tracking-consent");
-    if (block === null) return;
-    block.style.minBlockSize = `${String(block.getBoundingClientRect().height)}px`;
+  private keepBannerHeight(): void {
+    const banner = this.banner();
+    if (banner === null) return;
+    this.heldHeight = banner.getBoundingClientRect().height;
+    const width = window.innerWidth;
     const release = (): void => {
-      block.style.minBlockSize = "";
-      window.removeEventListener("resize", release);
-      this.releaseConsentBlock = undefined;
+      if (window.innerWidth === width) return;
+      this.heldHeight = undefined;
+      this.releaseHold?.();
     };
     window.addEventListener("resize", release);
-    this.releaseConsentBlock = release;
+    this.releaseHold = () => {
+      window.removeEventListener("resize", release);
+      const current = this.banner();
+      if (current !== null) current.style.minBlockSize = "";
+      this.releaseHold = undefined;
+    };
+    this.applyHeldHeight();
+  }
+
+  private banner(): HTMLElement | null {
+    return document.querySelector<HTMLElement>(".tracking-consent idg-consent-banner");
+  }
+
+  private applyHeldHeight(): void {
+    if (this.heldHeight === undefined) return;
+    const banner = this.banner();
+    if (banner !== null) banner.style.minBlockSize = `${String(this.heldHeight)}px`;
+  }
+
+  componentDidRender(): void {
+    this.applyHeldHeight();
   }
 
   disconnectedCallback(): void {
-    this.releaseConsentBlock?.();
+    this.releaseHold?.();
+    this.heldHeight = undefined;
     this.stop?.();
     this.stop = undefined;
     this.session?.dispose();

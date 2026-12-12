@@ -711,10 +711,8 @@ test.describe("the tracking demo", () => {
       await expect(demoBanner(page).locator('[part="signal-note"]')).toBeVisible();
     }
 
-    /** Where the block's boxes are, from the top of the page, whatever the page is scrolled to. */
-    function boxes(
-      page: Page,
-    ): Promise<{
+    /** Where the block's boxes are, from the consent heading, which a line said above it (the restart's) may move. */
+    function boxes(page: Page): Promise<{
       bannerHeight: number;
       choicesButton: number;
       network: number;
@@ -724,7 +722,11 @@ test.describe("the tracking demo", () => {
         const top = (selector: string): number => {
           const element = document.querySelector(selector);
           if (!element) throw new Error(`${selector} is not drawn`);
-          return Math.round(element.getBoundingClientRect().top + scrollY);
+          const heading = document.querySelector("#tracking-consent");
+          if (!heading) throw new Error("the consent heading is not drawn");
+          return Math.round(
+            element.getBoundingClientRect().top - heading.getBoundingClientRect().top,
+          );
         };
         const banner = document.querySelector(".tracking-consent idg-consent-banner");
         if (!banner) throw new Error("the demo's banner is not drawn");
