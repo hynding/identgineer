@@ -3,6 +3,7 @@ import { accessibleNode } from "./accessible-node";
 import { DESIGNS, SCHEMES, UX_MODES, applyAxes, settle } from "./axes";
 import { expectNoAxeViolations } from "./accessibility";
 import { expect, test } from "./fixtures";
+import { setBrowserTextSize } from "./text-size";
 import { events, focusIsWithin, focusedId, openOverlays, recordEvents, wire } from "./overlay-page";
 
 // The host's own dialog, not the one of a dialog nested in its content.
@@ -457,6 +458,72 @@ test.describe("idg-dialog appearance", () => {
       return body ? body.scrollWidth - body.clientWidth : 0;
     });
     expect(overflow).toBe(0);
+  });
+
+  test("keeps its padding at 100% text and shrinks it where large text leaves a column of a few words", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await openOverlays(page);
+    const measure = () =>
+      page.locator("#basic").evaluate((host) => {
+        const root = host.shadowRoot;
+        const native = root?.querySelector("dialog");
+        const body = root?.querySelector(".body");
+        if (!native || !body) throw new Error("the dialog is not drawn");
+        return {
+          dialog: native.getBoundingClientRect().width,
+          padding: Number.parseFloat(getComputedStyle(body).paddingInlineStart),
+          em: Number.parseFloat(getComputedStyle(body).fontSize),
+          rem: Number.parseFloat(getComputedStyle(document.documentElement).fontSize),
+        };
+      });
+    await openWithClick(page, "open-basic", "basic");
+    await settle(page);
+    const normal = await measure();
+    // At 100% the padding is the design's own, a whole step of the scale, as it was before the rule.
+    expect(normal.padding).toBeGreaterThanOrEqual(normal.rem);
+    await page.keyboard.press("Escape");
+    await setBrowserTextSize(page, 200);
+    await page.locator("#open-basic").click();
+    await expect(dialog(page, "basic")).toBeVisible();
+    await settle(page);
+    const large = await measure();
+    // At 200% the body keeps a column of at least eight of its own ems, which the padding would not leave.
+    expect((large.dialog - 2 * large.padding) / large.em).toBeGreaterThanOrEqual(8);
+    expect(large.padding).toBeLessThan(normal.padding * 2);
+  });
+
+  test("keeps a control hidden beyond the edge of its body from scrolling the dialog", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 400 });
+    await openOverlays(page);
+    await page.evaluate(async () => {
+      const dialog = document.createElement("idg-dialog");
+      dialog.id = "tall";
+      dialog.setAttribute("heading", "Tall");
+      const filler = document.createElement("div");
+      filler.style.blockSize = "1500px";
+      // Placed where it would stand in the body's flow, as the visually hidden input of a switch is.
+      const hidden = document.createElement("button");
+      hidden.id = "hidden-control";
+      hidden.style.position = "absolute";
+      dialog.append(filler, hidden);
+      document.body.append(dialog);
+      await customElements.whenDefined("idg-dialog");
+      await (dialog as unknown as { componentOnReady: () => Promise<void> }).componentOnReady();
+      await (dialog as unknown as { showModal: () => Promise<void> }).showModal();
+    });
+    await expect(dialog(page, "tall")).toBeVisible();
+    await page.locator("#hidden-control").focus();
+    const scrolled = await dialog(page, "tall").evaluate((element) => ({
+      dialog: element.scrollTop,
+      close: element.querySelector(".close")?.getBoundingClientRect().top ?? Number.NaN,
+      top: element.getBoundingClientRect().top,
+    }));
+    expect(scrolled.dialog).toBe(0);
+    expect(scrolled.close).toBeGreaterThanOrEqual(scrolled.top);
   });
 
   test("shows a visible boundary in forced colours", async ({ page }) => {
