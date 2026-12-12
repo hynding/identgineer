@@ -69,6 +69,11 @@ describe("the consent wording of the tracking demo", () => {
     expect(PREFERENCES_LABELS.eraseQuestion).toContain("this demo");
   });
 
+  it("says that it is the demo's consent that is withdrawn, not the visitor's on the site", () => {
+    expect(PREFERENCES_LABELS.eraseQuestion).toContain("your demo consent");
+    expect(PREFERENCES_LABELS.erased).toContain("Your demo consent");
+  });
+
   it("gives the buttons names that differ from the site's own banner", () => {
     expect([BANNER_LABELS.accept, BANNER_LABELS.decline, BANNER_LABELS.choose]).not.toContain(
       "Accept analytics",
