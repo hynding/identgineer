@@ -1,6 +1,7 @@
 import { Build, Component, Prop, State, h } from "@stencil/core";
 import type { IdentityClient, IdentityState } from "@identgineer/identity";
 import { restoreSession } from "../../account/session";
+import { splitAfter, timeOf } from "../../sandbox/mock-common/text-breaks";
 import { createDemoClient } from "../../sandbox/identity-demo/demo-client";
 import { mailStates, nextChange } from "../../sandbox/identity-demo/mail-state";
 import {
@@ -51,9 +52,7 @@ function clientOf(client: IdentityClient | undefined): { client: IdentityClient 
  * it is broken inside a word.
  */
 function addressParts(address: string) {
-  return address
-    .split(/(?<=[@.])/)
-    .flatMap((part, index) => (index === 0 ? [part] : [<wbr />, part]));
+  return withBreaks(splitAfter(address, "@."));
 }
 
 /**
@@ -61,16 +60,11 @@ function addressParts(address: string) {
  * broken between its segments, and each segment stays whole where it can.
  */
 function breakable(route: string) {
-  return route
-    .split(/(?<=[/-])/)
-    .flatMap((part, index) => (index === 0 ? [part] : [<wbr />, part]));
+  return withBreaks(splitAfter(route, "/-"));
 }
 
-/** The time as the browser writes it, with the narrow no-break space before AM or PM made a plain space, which a line may end at. */
-function timeOf(milliseconds: number): string {
-  return new Date(milliseconds)
-    .toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })
-    .replace(/[\u202f\u00a0]/g, " ");
+function withBreaks(pieces: readonly string[]) {
+  return pieces.flatMap((part, index) => (index === 0 ? [part] : [<wbr />, part]));
 }
 
 /**
