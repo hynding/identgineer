@@ -935,16 +935,22 @@ the script alone, out of the section's flow, so they take no room. Two things ar
 after the script, and are not hidden: the consent question's three buttons are drawn unavailable until the
 tracker gives them a consent object (the same size, so the hydration screenshot test masks those buttons and
 nothing else), and under a browser privacy signal (Global Privacy Control or Do Not Track) the question is
-replaced by a line saying the signal is honoured. That line is shorter, so the consent block keeps the height
-it was drawn with (set through the style object, as the policy forbids a style attribute, and let go when the
-window is resized), and nothing below it moves. The site's head script could draw the line from the first
-paint instead, but it reads the signals only in the build that tracks itself and only to withhold the site's
-own question, so a page that relied on it would move in the other build, and reading them in every build would
-add bytes to every page's head script and so to every page's budget. The cost of the block is a gap of about
-200px under the line. The shift test holds the page's script back until the page has been painted and scrolled
-to the top, the consent block, the dashboard and the footer, and, with each of the two signals on, to the
-network section, then counts every layout-shift entry of the whole page, whatever its source, at 390x844,
-1024x768 and 1440x900.
+replaced by a line saying the signal is honoured. That line is shorter, so the banner keeps the height it was
+drawn with (its own, not its block's, so that the "Demo choices" button beside it stays where it was drawn;
+set through the style object, as the policy forbids a style attribute), and nothing below it moves. The hold
+is let go only when the window's width changes, which lays the page out again; a change in height alone, as a
+phone's address bar makes, keeps it, since the shell does not anchor the scroll and a release above the view
+would move what is in it. Start again draws a new banner and gives it the same height. The site's head script
+could draw the line from the first paint
+instead, but it reads the signals only in the build that tracks itself and only to withhold the site's own
+question, so a page that relied on it would move in the other build, and reading them in every build would
+add bytes to every page's head script and so to every page's budget. The cost is blank space under the line:
+about 200px at 390x844, 361px at 1440x900, and 695 to 798px at 200% text on a phone. The shift test holds the
+page's script back until the page has been painted and scrolled to the top, the consent block, the dashboard
+and the bottom of the page (each of which it checks has scrolled), and, with each of the two signals on, to
+the network section and the consent block. It then counts every layout-shift entry of the whole page,
+whatever its source, from the moment the script is let go (what the shell moves while it loads before that is
+issue 112's), at 390x844, 1024x768 and 1440x900.
 
 **Tests.** `src/sandbox/mock-collector/*.test.ts` and `src/sandbox/tracking-demo/*.test.ts` (judgement
 against the shared vectors and hostile input: huge bodies, malformed JSON, the wrong media type,
