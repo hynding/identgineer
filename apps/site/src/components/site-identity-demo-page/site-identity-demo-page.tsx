@@ -327,8 +327,15 @@ export class SiteIdentityDemoPage {
         return <idg-sign-in {...clientOf(client)} />;
       case "register":
         return (
-          <div class="demo-register">
-            {this.backend?.accountsLeft() === 0 ? <p class="demo-full">{ACCOUNTS_FULL}</p> : null}
+          <div
+            class="demo-register"
+            role="group"
+            aria-label="Register"
+            aria-describedby="demo-full"
+          >
+            <p class="demo-full" id="demo-full" role="status">
+              {this.backend?.accountsLeft() === 0 ? ACCOUNTS_FULL : ""}
+            </p>
             <idg-register {...clientOf(client)} />
           </div>
         );

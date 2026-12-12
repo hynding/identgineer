@@ -240,16 +240,22 @@
 
 .demo-register {
   display: grid;
-  gap: var(--idg-space-s);
 }
 
 .demo-register p {
   margin: 0;
 }
 
+.demo-register p:empty {
+  block-size: 0;
+}
+
+.demo-register p:not(:empty) {
+  margin-block-end: var(--idg-space-s);
+}
+
 .demo-device {
   display: grid;
-  gap: var(--idg-space-xs);
   justify-items: start;
 }
 
@@ -258,8 +264,17 @@
   color: var(--idg-color-text-muted);
 }
 
+/*
+ * A status with no words yet stays in the accessibility tree, so that the words are announced when
+ * they come, and takes no room: its height is set to nothing, as an empty line would still have
+ * one, and the space beside it comes with the words.
+ */
 .demo-device p:empty {
-  display: none;
+  block-size: 0;
+}
+
+.demo-device p:not(:empty) {
+  margin-block-start: var(--idg-space-xs);
 }
 
 .demo-pending,
