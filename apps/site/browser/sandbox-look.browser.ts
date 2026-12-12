@@ -874,6 +874,24 @@ const DESIGNS = REGISTRY.design.variations.map((variation) => variation.id);
 const THEMES = REGISTRY.theme.variations.map((variation) => variation.id);
 const UX_MODES = REGISTRY.ux.variations.map((variation) => variation.id);
 
+/** What does not fit in the page as it is laid out now: the bar, the stage and the rest of the page. */
+async function fitProblems(page: Page, where: string, enlarged: boolean): Promise<string[]> {
+  const problems: string[] = [];
+  if (!enlarged) {
+    const sideways = await sidewaysScroll(page);
+    if (sideways > 0) problems.push(`${where}: scrolls ${String(sideways)}px sideways`);
+  }
+  const { brokenWords, cut, spilled, overlapping } = await misfitsOf(
+    page,
+    enlarged ? ".sandbox" : undefined,
+  );
+  if (!enlarged) for (const word of brokenWords) problems.push(`${where}: "${word}" broken`);
+  for (const what of cut) problems.push(`${where}: ${what} cut`);
+  for (const what of spilled) problems.push(`${where}: ${what} spilled`);
+  for (const pair of overlapping) problems.push(`${where}: ${pair} overlap`);
+  return problems;
+}
+
 // The bar and a width that scrolls the stage, in every design with a layout and every UX mode, at the
 // smallest phone, with the text at twice its size in one UX mode of each pair, and in a wide window.
 DESIGNS.forEach((design, designIndex) => {
@@ -905,20 +923,41 @@ DESIGNS.forEach((design, designIndex) => {
             }, size);
             await laidOut(page);
             const where = `${theme}/${ux}/${scheme} at ${String(window)}px with text at ${size}, width ${String(width)}`;
-            const enlarged = size !== "100%";
-            if (!enlarged) {
-              const sideways = await sidewaysScroll(page);
-              if (sideways > 0) problems.push(`${where}: scrolls ${String(sideways)}px sideways`);
-            }
-            const { brokenWords, cut, spilled, overlapping } = await misfitsOf(
-              page,
-              enlarged ? ".sandbox" : undefined,
-            );
-            if (!enlarged)
-              for (const word of brokenWords) problems.push(`${where}: "${word}" broken`);
-            for (const what of cut) problems.push(`${where}: ${what} cut`);
-            for (const what of spilled) problems.push(`${where}: ${what} spilled`);
-            for (const pair of overlapping) problems.push(`${where}: ${pair} overlap`);
+            problems.push(...(await fitProblems(page, where, size !== "100%")));
+          }
+        }
+      }
+      expect(problems).toEqual([]);
+    },
+  );
+});
+
+// Every design in every layout and every UX mode, at the smallest phone, at 100% and at 200% text.
+DESIGNS.forEach((design, designIndex) => {
+  test(
+    `the sandbox in ${design} fits its bar in every layout and every UX mode, at 320px, with its text at 100% and at 200%`,
+    TAG,
+    async ({ page }) => {
+      test.setTimeout(480_000);
+      const problems: string[] = [];
+      await page.setViewportSize({ width: 320, height: 900 });
+      for (const [layoutIndex, layout] of LAYOUTS.entries()) {
+        for (const [uxIndex, ux] of UX_MODES.entries()) {
+          const turn = designIndex + layoutIndex + uxIndex;
+          const theme = THEMES[turn % THEMES.length] ?? "aurora";
+          const preset = PRESETS[turn % PRESETS.length] ?? 320;
+          await page.goto(
+            `/sandbox/?idg-design=${design}&idg-theme=${theme}&idg-layout=${layout}&idg-ux=${ux}#v=1&component=idg-input&preview.width=${String(preset)}`,
+          );
+          await hydrated(page, "site-sandbox-page");
+          await expect(page.locator(".sandbox-stage")).toHaveClass(/is-shown/);
+          for (const size of ["100%", "200%"]) {
+            await page.evaluate((fontSize) => {
+              document.documentElement.style.fontSize = fontSize;
+            }, size);
+            await laidOut(page);
+            const where = `${layout}/${ux}/${theme} with text at ${size}, width ${String(preset)}`;
+            problems.push(...(await fitProblems(page, where, size !== "100%")));
           }
         }
       }
