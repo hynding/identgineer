@@ -452,6 +452,29 @@ LAYOUTS.forEach((layout, layoutIndex) => {
   );
 });
 
+// A browser that does not focus a button when it is clicked (Safari's) must still get focus back on
+// the page's own button when the dialog it opened closes, so the page puts focus on the button
+// before it opens the dialog. The click here is the programmatic one, which moves no focus.
+test(
+  "the tracking demo's preferences give focus back to the page's own button after a click that does not focus it",
+  TAG,
+  async ({ page }) => {
+    await openDemo(page, lookOf("top-bar", 0, "light"));
+    const choices = choicesButton(page);
+    // The dialog is drawn once the page's script has made the tracker.
+    await expect(demoPreferences(page)).toBeAttached();
+    await choices.evaluate((button) => {
+      (document.activeElement as HTMLElement | null)?.blur();
+      button.click();
+    });
+    await settle(page);
+    await drawn(page);
+    await key(page, "Escape");
+    await expect(preferencesDialog(page)).toBeHidden();
+    await expectFocusOn(page, choices, "after Escape, the click not having focused the button");
+  },
+);
+
 /**
  * The pairs of design and UX mode in which the library's own heading breaks a word of the dialog's
  * title at 320px and 100%, whatever the title says (the heading's size and hyphenation are the
