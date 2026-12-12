@@ -13,7 +13,9 @@
   min-block-size: 170rem;
 }
 
+/* The question and the preferences are 600px to 1,370px tall in the UX modes; the least of them is held. */
 .tracking-consent {
+  min-block-size: 36rem;
   display: grid;
   gap: var(--idg-space-m);
   inline-size: 100%;
