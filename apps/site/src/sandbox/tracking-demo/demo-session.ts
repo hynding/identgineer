@@ -42,6 +42,11 @@ export const PROBES: readonly { readonly id: ProbeId; readonly label: string }[]
   { id: "wrong-key", label: "Send a batch with a write key the property does not have" },
 ];
 
+/** What a call by hand came to: the endpoint's answer and the reason it gave in its list, or a failed call. */
+export type ProbeResult =
+  | { readonly kind: "answered"; readonly status: number; readonly reason?: string }
+  | { readonly kind: "failed" };
+
 /** The drops the page lists: the oldest are forgotten, so a long visit stays small. */
 export const DROPS_SHOWN = 20;
 
@@ -97,8 +102,11 @@ export interface DemoSession {
   readonly perform: (action: DemoAction) => Outcome;
   /** Sends what is waiting now, without waiting for the interval. */
   readonly flush: () => void;
-  /** A call to the endpoint that is not the tracker's; its answer is in the list of requests. Never throws. */
-  readonly probe: (id: ProbeId) => Promise<void>;
+  /**
+   * A call to the endpoint that is not the tracker's; its request is in the list of requests. Says
+   * what the endpoint answered and why, once it has, or that the call failed. Never throws.
+   */
+  readonly probe: (id: ProbeId) => Promise<ProbeResult>;
   /** The dashboard source's address and `fetch`, answered from what the endpoint holds. */
   readonly dashboard: MockCollector["dashboard"];
   readonly setNetwork: (mode: NetworkMode) => void;
@@ -267,7 +275,7 @@ export const createDemoSession = (options: DemoSessionOptions = {}): DemoSession
     probe: async (id) => {
       const text = probeBody(id, clock.now());
       try {
-        await collector.fetch(collector.endpoint, {
+        const answer = collector.fetch(collector.endpoint, {
           method: "POST",
           credentials: "omit",
           mode: "cors",
@@ -280,8 +288,13 @@ export const createDemoSession = (options: DemoSessionOptions = {}): DemoSession
           },
           body: text,
         });
+        // The collector lists a request as it receives it, so the last one is this call's.
+        const reason = collector.requests().at(-1)?.reason;
+        const { status } = await answer;
+        return { kind: "answered", status, ...(reason === undefined ? {} : { reason }) };
       } catch {
         // A network that is down fails the call as it fails the tracker's; the list shows no request.
+        return { kind: "failed" };
       }
     },
     dashboard: collector.dashboard,

@@ -17,6 +17,7 @@ import {
   DEMO_PROPERTY,
   MAX_HELD_EVENTS,
   MAX_LOGGED_REQUESTS,
+  MAX_SEEN_EVENT_IDS,
   THROTTLE_RETRY_AFTER_SECONDS,
 } from "../../sandbox/mock-collector/limits";
 import type { HeldEvent } from "../../sandbox/mock-collector/held-events";
@@ -621,7 +622,9 @@ export class SiteTrackingDemoPage {
             requests. The tracker queues at most {DEMO_SETTINGS.maxQueueEvents} events or{" "}
             {DEMO_SETTINGS.maxQueueBytes} bytes, in a storage that takes at most{" "}
             {STORAGE_QUOTA_CHARACTERS} characters, and this page lists the newest {DROPS_SHOWN}{" "}
-            drops.
+            drops. The endpoint also remembers the ids of the newest {MAX_SEEN_EVENT_IDS} events it
+            has seen, so that an event sent again is held once; the real endpoint refuses every id
+            it ever stored.
           </li>
           <li>
             <strong>Several tabs.</strong> The real tracker shares one queue between the tabs of a
