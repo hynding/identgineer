@@ -46,6 +46,12 @@ describe.skipIf(!built)("the identity demo in the built site", () => {
     expect(existsSync(join(WWW, "assets/identity-demo.css"))).toBe(true);
   });
 
+  it("serves its stylesheet without the comments of its source, which are bytes every visit would pay for", () => {
+    const served = readFileSync(join(WWW, "assets/identity-demo.css"), "utf8");
+    expect(served).not.toContain("/*");
+    expect(served).toContain(".demo-form");
+  });
+
   it("is linked from the sandbox page", () => {
     const links = [...documentOf(pageFile("/sandbox/")).querySelectorAll("a")].map((link) =>
       link.getAttribute("href"),
