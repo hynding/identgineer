@@ -129,6 +129,9 @@ test.describe("the sandbox's frame height", { tag: SANDBOX_HEIGHT_TAG }, () => {
     await slot.press("End");
     await page.keyboard.type(` ${LONG_TEXT.slice(0, 160)}`, { delay: 15 });
     await expect.poll(() => drawn(frame)).toContain(LONG_TEXT.slice(140, 160));
+    // The field is below the bar, which is below the stage, so the stage has scrolled out of view
+    // while typing, and a frame of another origin out of view is not laid out (see `measured`).
+    await page.locator(".sandbox-stage").scrollIntoViewIfNeeded();
     const height = await settled(page, frame);
     const cap = await capHeight(page);
     expect(height).toBeLessThan(cap);
