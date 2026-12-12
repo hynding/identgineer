@@ -235,6 +235,22 @@ export class SiteTrackingDemoPage {
     this.refreshDashboard(session);
   };
 
+  /**
+   * The consent question goes away once it is answered, and the library gives focus back to the
+   * page's main landmark, which this page's layout draws inside a shadow tree the library cannot
+   * search. When that leaves focus on the body, it goes to the heading of the section the question
+   * was in, after the frame in which the library moves it.
+   */
+  private readonly choiceMade = (): void => {
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        if (document.activeElement === document.body) {
+          document.getElementById("tracking-consent")?.focus();
+        }
+      });
+    });
+  };
+
   private renderNotice() {
     return (
       <aside class="demo-notice" aria-labelledby="demo-notice-title">
@@ -275,7 +291,9 @@ export class SiteTrackingDemoPage {
     const consent = session.consent();
     return (
       <section class="demo-section" aria-labelledby="tracking-consent">
-        <h2 id="tracking-consent">Consent</h2>
+        <h2 id="tracking-consent" tabindex={-1}>
+          Consent
+        </h2>
         <p class="demo-lede">
           The tracker records nothing until the visitor accepts, and a browser&apos;s Global Privacy
           Control or Do Not Track setting denies it whatever was chosen. The choice is kept in this
@@ -286,9 +304,14 @@ export class SiteTrackingDemoPage {
             consent={consent}
             placement="inline"
             announceSignal
+            onIdgConsentChange={this.choiceMade}
             labels={{ regionName: "Analytics in this demo" }}
           />
-          <idg-consent-preferences consent={consent} headingLevel={3} />
+          <idg-consent-preferences
+            consent={consent}
+            headingLevel={3}
+            onIdgConsentChange={this.choiceMade}
+          />
         </div>
       </section>
     );

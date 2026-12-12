@@ -13,10 +13,13 @@ const START = new Date("2026-01-01T12:00:00Z");
  * interval and the endpoint's delay pass only when a test moves it (`advance`) and no assertion
  * depends on how long the browser took.
  */
-export async function openDemo(page: Page, options: { frozen?: boolean } = {}): Promise<void> {
+export async function openDemo(
+  page: Page,
+  options: { frozen?: boolean; query?: string } = {},
+): Promise<void> {
   const frozen = options.frozen ?? true;
   if (frozen) await page.clock.install({ time: START });
-  await page.goto(DEMO_PATH);
+  await page.goto(`${DEMO_PATH}${options.query ?? ""}`);
   await hydrated(page, "site-tracking-demo-page");
   await expect(demoBanner(page)).toBeVisible({ timeout: 10_000 });
   if (frozen) await page.clock.pauseAt(new Date(START.getTime() + 60_000));
@@ -78,4 +81,28 @@ export function consentButton(page: Page, name: string): Locator {
 /** A button of the page, by its name, in a section. */
 export function press(page: Page, heading: string, name: string): Locator {
   return section(page, heading).getByRole("button", { name, exact: true });
+}
+
+/** What a visitor does to fill every part of the page: accept, record, send, fail, throttle and call by hand. */
+export async function visitEverything(page: Page): Promise<void> {
+  await click(page, consentButton(page, "Accept analytics"));
+  for (const label of [
+    "Choose the Pro plan",
+    "Join the newsletter",
+    "Start checkout",
+    "View the pricing page",
+    "Record an event that was never declared",
+    "Record a plan with an email address",
+  ]) {
+    await click(page, press(page, "Events", label));
+  }
+  await advance(page, 3000);
+  await advance(page, 600);
+  await click(page, press(page, "Network", "Asked to wait"));
+  await click(page, press(page, "Events", "Choose the Pro plan"));
+  await advance(page, 3000);
+  await advance(page, 600);
+  await click(page, press(page, "Network", "Offline"));
+  await click(page, press(page, "Events", "Join the newsletter"));
+  await click(page, press(page, "Requests", "Send text that is not JSON"));
 }
