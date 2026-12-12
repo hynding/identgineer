@@ -937,10 +937,10 @@ The consent components return focus to the page's main landmark after a choice, 
 body. The page puts it on the heading of its consent section instead. The library's defect is not
 fixed here.
 
-**Its bytes** (`node lighthouse/run.ts --only /sandbox/tracking/`, full Chromium, five runs): 284,898 of
-JavaScript in 49 requests, 48,477 of CSS, a layout shift of 0. The CSS is over the default 40,000, so the
+**Its bytes** (`node lighthouse/run.ts --only /sandbox/tracking/`, full Chromium, five runs): 284,895 of
+JavaScript in 49 requests, 48,488 of CSS, a layout shift of 0. The CSS is over the default 40,000, so the
 page has its own entry in `PAGE_BUDGETS` (48,600) with the reason beside it: it loads the stylesheet the
-demos share and one of its own (1,701 bytes), and each file costs the site's response headers, about
+demos share and one of its own (1,726 bytes), and each file costs the site's response headers, about
 4 KB. The two demos' own rules cannot be one file with the shared one without growing the identity
 demo's CSS, which has 108 bytes of its budget left.
 
