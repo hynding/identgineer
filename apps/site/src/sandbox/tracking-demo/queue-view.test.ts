@@ -46,6 +46,11 @@ describe("the events the tracker holds in the demo's storage", () => {
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
   });
 
+  it("are none when any one of them is not an event, and not the others, since a queue the tracker wrote has no such event", () => {
+    const text = JSON.stringify({ v: 1, events: [event(1), { id: "x" }, event(3)] });
+    expect(queuedEvents(storedWith(text))).toEqual([]);
+  });
+
   it("are none for a text no tracker could have written under its caps, which is not parsed", () => {
     const huge = JSON.stringify({
       v: 1,
