@@ -574,9 +574,11 @@ test.describe("the tracking demo", () => {
         [signal.property, signal.value] as const,
       );
     }
-    // Every shift of the whole page counts, whatever its source: the entries are kept as they come.
+    // Every shift of the whole page counts, whatever its source, from the moment the script is let go:
+    // the entries are kept as they come, with the time of each. What the shell moves while it loads, before
+    // that, is not what is claimed (issue 112).
     await page.addInitScript(() => {
-      const shifts: { value: number; sources: string[] }[] = [];
+      const shifts: { at: number; value: number; sources: string[] }[] = [];
       Object.assign(window, { shifts });
       new PerformanceObserver((list) => {
         for (const entry of list.getEntries()) {
@@ -587,6 +589,7 @@ test.describe("the tracking demo", () => {
           };
           if (shift.hadRecentInput) continue;
           shifts.push({
+            at: entry.startTime,
             value: shift.value,
             sources: shift.sources.map((source) =>
               source.node instanceof Element
@@ -612,10 +615,16 @@ test.describe("the tracking demo", () => {
     await expect(page.locator("idg-consent-banner")).toBeVisible();
     await page.evaluate((place) => {
       if (place === "top") return;
-      const element = document.querySelector(place);
-      element?.scrollIntoView({ block: "start" });
+      if (place === "bottom") window.scrollTo(0, document.documentElement.scrollHeight);
+      else document.querySelector(place)?.scrollIntoView({ block: "start" });
     }, target);
     const before = await page.evaluate(() => scrollY);
+    // The scroll happened, wherever the place is: a place that stays at the top watches nothing.
+    if (target === "top") expect(before).toBe(0);
+    else expect(before, `the page scrolled to ${target}`).toBeGreaterThan(0);
+    await page.evaluate(() => {
+      Object.assign(window, { released: performance.now() });
+    });
     release();
     await hydrated(page, "site-tracking-demo-page");
     await expect(page.locator("idg-event-table")).toHaveClass(/hydrated/);
@@ -628,7 +637,9 @@ test.describe("the tracking demo", () => {
     const after = await page.evaluate(async () => {
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       return {
-        shifts: (window as unknown as { shifts: unknown[] }).shifts,
+        shifts: (window as unknown as { shifts: { at: number }[]; released: number }).shifts.filter(
+          (shift) => shift.at >= (window as unknown as { released: number }).released,
+        ),
         scrolled: scrollY,
       };
     });
@@ -642,9 +653,9 @@ test.describe("the tracking demo", () => {
   ] as const;
 
   for (const [width, height] of VIEWPORTS) {
-    for (const target of ["top", "#tracking-consent", "#tracking-dashboard", "footer"] as const) {
+    for (const target of ["top", "#tracking-consent", "#tracking-dashboard", "bottom"] as const) {
       test(
-        `moves nothing when its script runs, at ${String(width)}x${String(height)} with ${target === "top" ? "the top" : target} in view: not a block, not the footer`,
+        `moves nothing when its script runs, at ${String(width)}x${String(height)} with ${target === "top" ? "the top" : target === "bottom" ? "the bottom" : target} in view: not a block, not the footer`,
         TAG,
         async ({ page }) => {
           await page.setViewportSize({ width, height });
@@ -663,20 +674,106 @@ test.describe("the tracking demo", () => {
     ["Do Not Track", "doNotTrack", "1"],
   ] as const) {
     for (const [width, height] of VIEWPORTS) {
-      test(
-        `moves nothing when its script runs under ${signal}, at ${String(width)}x${String(height)} with the network section in view`,
-        TAG,
-        async ({ page }) => {
-          await page.setViewportSize({ width, height });
-          const { shifts, before, scrolled } = await shiftsWhenScriptRuns(
-            page,
-            "#tracking-network",
-            { property, value },
-          );
-          expect(shifts).toEqual([]);
-          expect(scrolled).toBe(before);
-        },
-      );
+      for (const place of ["#tracking-network", "#tracking-consent"] as const) {
+        test(
+          `moves nothing when its script runs under ${signal}, at ${String(width)}x${String(height)} with ${place} in view`,
+          TAG,
+          async ({ page }) => {
+            await page.setViewportSize({ width, height });
+            const { shifts, before, scrolled } = await shiftsWhenScriptRuns(page, place, {
+              property,
+              value,
+            });
+            expect(shifts).toEqual([]);
+            expect(scrolled).toBe(before);
+          },
+        );
+      }
     }
   }
+
+  // The consent block's height is held under a signal (the question was taller than the line that
+  // replaces it). A window that changes in height only, as a phone's does when its address bar hides,
+  // moves nothing; one that changes in width lays the page out again and lets the hold go; and
+  // starting again keeps it, so that nothing jumps there either.
+  test.describe("under Global Privacy Control, with the consent block held", () => {
+    const BLOCK = { width: 390, height: 844 } as const;
+
+    async function openUnderSignal(page: Page): Promise<void> {
+      await page.addInitScript(() => {
+        Object.defineProperty(Navigator.prototype, "globalPrivacyControl", {
+          configurable: true,
+          get: () => true,
+        });
+      });
+      await page.setViewportSize(BLOCK);
+      await openDemo(page, { frozen: false });
+      await expect(demoBanner(page).locator('[part="signal-note"]')).toBeVisible();
+    }
+
+    /** Where the block's boxes are, from the top of the page, whatever the page is scrolled to. */
+    function boxes(
+      page: Page,
+    ): Promise<{
+      bannerHeight: number;
+      choicesButton: number;
+      network: number;
+      dashboard: number;
+    }> {
+      return page.evaluate(() => {
+        const top = (selector: string): number => {
+          const element = document.querySelector(selector);
+          if (!element) throw new Error(`${selector} is not drawn`);
+          return Math.round(element.getBoundingClientRect().top + scrollY);
+        };
+        const banner = document.querySelector(".tracking-consent idg-consent-banner");
+        if (!banner) throw new Error("the demo's banner is not drawn");
+        return {
+          bannerHeight: Math.round(banner.getBoundingClientRect().height),
+          choicesButton: top(".tracking-consent > idg-button"),
+          network: top("#tracking-network"),
+          dashboard: top("#tracking-dashboard"),
+        };
+      });
+    }
+
+    test(
+      "keeps every box where it was when the window changes in height only",
+      TAG,
+      async ({ page }) => {
+        await openUnderSignal(page);
+        const drawn = await boxes(page);
+        for (const height of [790, 900]) {
+          await page.setViewportSize({ width: BLOCK.width, height });
+          await page.evaluate(
+            () =>
+              new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+          );
+          expect(await boxes(page), `at a height of ${String(height)}`).toEqual(drawn);
+        }
+      },
+    );
+
+    test("lets the hold go when the window changes in width", TAG, async ({ page }) => {
+      await openUnderSignal(page);
+      const drawn = await boxes(page);
+      await page.setViewportSize({ width: BLOCK.width + 10, height: BLOCK.height });
+      await page.evaluate(
+        () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+      );
+      expect((await boxes(page)).bannerHeight).toBeLessThan(drawn.bannerHeight - 50);
+    });
+
+    test("keeps every box where it was when it is started again", TAG, async ({ page }) => {
+      await openUnderSignal(page);
+      const drawn = await boxes(page);
+      await page.getByRole("button", { name: "Start again", exact: true }).click();
+      await expect(page.locator(".demo-restarted span")).toBeVisible();
+      await expect(demoBanner(page).locator('[part="signal-note"]')).toBeVisible();
+      await page.evaluate(
+        () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+      );
+      expect(await boxes(page)).toEqual(drawn);
+    });
+  });
 });
