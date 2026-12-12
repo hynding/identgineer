@@ -21,7 +21,14 @@ interface Listed {
   readonly current: boolean;
 }
 
-type Body = Record<string, any> | undefined; // eslint-disable-line @typescript-eslint/no-explicit-any
+interface Reply {
+  readonly jwt?: string;
+  readonly refreshToken?: string;
+  readonly error?: unknown;
+  readonly data?: Listed[];
+}
+
+type Body = Reply | undefined;
 
 const run = async (
   driver: Driver,
@@ -46,7 +53,7 @@ const run = async (
     },
     sessions: async (label, token) => {
       const reply = await driver.send("GET", "/api/auth/sessions", { token });
-      const data = ((reply.body as Body)?.data ?? []) as Listed[];
+      const data = ((reply.body as Body)?.data ?? []);
       transcript.push({
         label,
         status: reply.status,
