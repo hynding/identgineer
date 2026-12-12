@@ -553,74 +553,128 @@ test.describe("the tracking demo", () => {
 
   // The page's own scripts are held back until the page has been painted and scrolled to the place
   // being watched, so that what the script draws is drawn where a visitor could be looking at it.
-  for (const [width, height] of [
+  /**
+   * Opens the page with its script held back, scrolls to `target`, lets the script run, and returns
+   * every layout shift of the whole page, whatever its source, and how far the page was scrolled.
+   * With a `signal`, the browser says it is on, as a visitor with that setting is told by it.
+   */
+  async function shiftsWhenScriptRuns(
+    page: Page,
+    target: string,
+    signal?: { readonly property: string; readonly value: unknown },
+  ): Promise<{ shifts: unknown[]; before: number; scrolled: number }> {
+    if (signal !== undefined) {
+      await page.addInitScript(
+        ([name, answer]) => {
+          Object.defineProperty(Navigator.prototype, name, {
+            configurable: true,
+            get: () => answer,
+          });
+        },
+        [signal.property, signal.value] as const,
+      );
+    }
+    // Every shift of the whole page counts, whatever its source: the entries are kept as they come.
+    await page.addInitScript(() => {
+      const shifts: { value: number; sources: string[] }[] = [];
+      Object.assign(window, { shifts });
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) {
+          const shift = entry as PerformanceEntry & {
+            value: number;
+            hadRecentInput: boolean;
+            sources: { node: Node | null }[];
+          };
+          if (shift.hadRecentInput) continue;
+          shifts.push({
+            value: shift.value,
+            sources: shift.sources.map((source) =>
+              source.node instanceof Element
+                ? source.node.localName + (source.node.id === "" ? "" : `#${source.node.id}`)
+                : "none",
+            ),
+          });
+        }
+      }).observe({ type: "layout-shift", buffered: true });
+    });
+    let release = (): void => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/build/**", async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto(DEMO_PATH, { waitUntil: "commit" });
+    await page.waitForFunction(
+      () => performance.getEntriesByName("first-contentful-paint").length > 0,
+    );
+    await expect(page.locator("idg-consent-banner")).toBeVisible();
+    await page.evaluate((place) => {
+      if (place === "top") return;
+      const element = document.querySelector(place);
+      element?.scrollIntoView({ block: "start" });
+    }, target);
+    const before = await page.evaluate(() => scrollY);
+    release();
+    await hydrated(page, "site-tracking-demo-page");
+    await expect(page.locator("idg-event-table")).toHaveClass(/hydrated/);
+    // What the script drew in the question's place: its buttons, or under a signal the line saying it is honoured.
+    if (signal === undefined) {
+      await expect(demoBanner(page).getByRole("button").first()).toBeEnabled();
+    } else {
+      await expect(demoBanner(page).locator('[part="signal-note"]')).toBeVisible();
+    }
+    const after = await page.evaluate(async () => {
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      return {
+        shifts: (window as unknown as { shifts: unknown[] }).shifts,
+        scrolled: scrollY,
+      };
+    });
+    return { shifts: after.shifts, before, scrolled: after.scrolled };
+  }
+
+  const VIEWPORTS = [
     [390, 844],
     [1024, 768],
     [1440, 900],
-  ] as const) {
+  ] as const;
+
+  for (const [width, height] of VIEWPORTS) {
     for (const target of ["top", "#tracking-consent", "#tracking-dashboard", "footer"] as const) {
       test(
         `moves nothing when its script runs, at ${String(width)}x${String(height)} with ${target === "top" ? "the top" : target} in view: not a block, not the footer`,
         TAG,
         async ({ page }) => {
           await page.setViewportSize({ width, height });
-          // Every shift of the whole page counts, whatever its source: the entries are kept as they come.
-          await page.addInitScript(() => {
-            const shifts: { value: number; sources: string[] }[] = [];
-            Object.assign(window, { shifts });
-            new PerformanceObserver((list) => {
-              for (const entry of list.getEntries()) {
-                const shift = entry as PerformanceEntry & {
-                  value: number;
-                  hadRecentInput: boolean;
-                  sources: { node: Node | null }[];
-                };
-                if (shift.hadRecentInput) continue;
-                shifts.push({
-                  value: shift.value,
-                  sources: shift.sources.map((source) =>
-                    source.node instanceof Element
-                      ? source.node.localName + (source.node.id === "" ? "" : `#${source.node.id}`)
-                      : "none",
-                  ),
-                });
-              }
-            }).observe({ type: "layout-shift", buffered: true });
-          });
-          let release = (): void => undefined;
-          const held = new Promise<void>((resolve) => {
-            release = resolve;
-          });
-          await page.route("**/build/**", async (route) => {
-            await held;
-            await route.continue();
-          });
-          await page.goto(DEMO_PATH, { waitUntil: "commit" });
-          await page.waitForFunction(
-            () => performance.getEntriesByName("first-contentful-paint").length > 0,
+          const { shifts, before, scrolled } = await shiftsWhenScriptRuns(page, target);
+          expect(shifts).toEqual([]);
+          expect(scrolled).toBe(before);
+        },
+      );
+    }
+  }
+
+  // Under a browser privacy signal the script replaces the consent question with the line saying the
+  // signal is honoured. What is below, and in view, must not move for it.
+  for (const [signal, property, value] of [
+    ["Global Privacy Control", "globalPrivacyControl", true],
+    ["Do Not Track", "doNotTrack", "1"],
+  ] as const) {
+    for (const [width, height] of VIEWPORTS) {
+      test(
+        `moves nothing when its script runs under ${signal}, at ${String(width)}x${String(height)} with the network section in view`,
+        TAG,
+        async ({ page }) => {
+          await page.setViewportSize({ width, height });
+          const { shifts, before, scrolled } = await shiftsWhenScriptRuns(
+            page,
+            "#tracking-network",
+            { property, value },
           );
-          await expect(page.locator("idg-consent-banner")).toBeVisible();
-          await page.evaluate((place) => {
-            if (place === "top") return;
-            const element = document.querySelector(place);
-            element?.scrollIntoView({ block: "start" });
-          }, target);
-          const before = await page.evaluate(() => scrollY);
-          release();
-          await hydrated(page, "site-tracking-demo-page");
-          await expect(page.locator("idg-event-table")).toHaveClass(/hydrated/);
-          await expect(demoBanner(page).getByRole("button").first()).toBeEnabled();
-          const after = await page.evaluate(async () => {
-            await new Promise((resolve) =>
-              requestAnimationFrame(() => requestAnimationFrame(resolve)),
-            );
-            return {
-              shifts: (window as unknown as { shifts: unknown[] }).shifts,
-              scrolled: scrollY,
-            };
-          });
-          expect(after.shifts).toEqual([]);
-          expect(after.scrolled).toBe(before);
+          expect(shifts).toEqual([]);
+          expect(scrolled).toBe(before);
         },
       );
     }
