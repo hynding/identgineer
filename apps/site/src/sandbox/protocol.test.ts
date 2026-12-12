@@ -343,19 +343,26 @@ describe("the render message of a preview seen differently from the page, as the
     });
   });
 
-  it("is refused by the frame for a preview that holds a look at all: the page sends the component alone, and the frame draws no look of its own", () => {
-    for (const look of [
-      { variation: { theme: "ember" } },
-      { width: 320 },
-      { variation: {}, width: undefined },
-    ]) {
-      expect(
-        readPageMessage(
-          render({ preview: { tag: "idg-button", props: {}, slots: {}, ...look } }),
-          CATALOGUE,
-        ),
-      ).toEqual({ type: "refused", reason: "unknown-state" });
-    }
+  it("is read by the frame, whatever the page puts in the preview, as the component alone: a look in it is checked and not drawn", () => {
+    const message = readPageMessage(
+      render({
+        variation: { theme: "tidal" },
+        preview: {
+          tag: "idg-button",
+          props: {},
+          slots: {},
+          variation: { theme: "ember" },
+          width: 320,
+        },
+      }),
+      CATALOGUE,
+    );
+    expect(message?.type === "render" ? message.variation : undefined).toEqual({ theme: "tidal" });
+    expect(message?.type === "render" ? Object.keys(message.preview).sort() : undefined).toEqual([
+      "props",
+      "slots",
+      "tag",
+    ]);
   });
 
   it.each([
