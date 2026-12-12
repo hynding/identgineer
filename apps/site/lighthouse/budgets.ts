@@ -55,20 +55,20 @@ export const PAGE_BUDGETS: Readonly<Record<string, PageBudget>> = {
       "The page loads a stylesheet of its own besides the tokens, the site's and the table cards' " +
       "(assets/demo.css, 5,596 bytes, 1,161 as gzip). Each file is transferred with the " +
       "response headers the site sends, about 4 KB, so the fourth costs 5.4 KB over the three's " +
-      "38.5 KB: 43,892 bytes in every run (JavaScript 267,784, within the default). The table " +
+      "38.5 KB: 43,892 bytes in every run (JavaScript 265,269, within the default). The table " +
       "cards' file is linked by every page of the shell (checks/built-site.test.ts), and a rule " +
       "added to the site's own stylesheet would be loaded by every page, so the page keeps its own.",
     limits: { cssBytes: 44_000 },
   },
   "/sandbox/tracking/": {
     reason:
-      "The page loads the stylesheet the two demo pages share (assets/demo.css, 5,596 bytes) and one " +
-      "of its own (assets/tracking-demo.css, 1,726 bytes, 572 as gzip) besides the tokens, the site's " +
-      "and the table cards'. Each file is transferred with the response headers the site sends, about " +
-      "4 KB, so the fifth costs 4.6 KB over the identity demo's 43,892: 48,488 bytes in every run " +
-      "(JavaScript 284,895, within the default). The shared file cannot take the page's rules, which " +
-      "would grow the identity demo's, and the site's own stylesheet is loaded by every page.",
-    limits: { cssBytes: 48_600 },
+      "The page loads one stylesheet of its own besides the tokens, the site's and the table cards' " +
+      "(assets/tracking-demo.css, 7,305 bytes: the identity demo's rules, 5,596, then the page's " +
+      "own, in one file built when the page is prerendered). Each file is transferred with the " +
+      "response headers the site sends, about 4 KB, so the fourth costs 5.6 KB over the three's " +
+      "38.5 KB: 44,100 bytes in every run (JavaScript 274,330, within the default). The shared " +
+      "rules are not in the site's own stylesheet, which every page loads.",
+    limits: { cssBytes: 44_200 },
   },
   "/sandbox/": {
     reason: `${SANDBOX_FRAME_LOAD}60 KB of style in all, the frame's 15 KB of it.`,
