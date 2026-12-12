@@ -454,6 +454,62 @@ LAYOUTS.forEach((layout, layoutIndex) => {
   );
 });
 
+/**
+ * The pairs of design and UX mode in which the library's own heading breaks a word of the dialog's
+ * title at 320px and 100%, whatever the title says (the heading's size and hyphenation are the
+ * library's: issue 115 tracks them). The words of every other pair are held whole.
+ */
+const LIBRARY_HEADING_BREAKS = new Set(["pixel/focus", "brutalist/focus"]);
+
+/** The words of the open dialog's title that sit on more than one line. */
+async function brokenTitleWords(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const outer = document
+      .querySelector("#tracking-preferences")
+      ?.shadowRoot?.querySelector("idg-dialog");
+    const heading = outer?.shadowRoot?.querySelector<HTMLElement>("h2.heading");
+    if (!heading) throw new Error("the dialog's title is not drawn");
+    const broken: string[] = [];
+    const walker = document.createTreeWalker(heading, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      for (const word of (node.textContent ?? "").matchAll(/\S+/g)) {
+        const range = document.createRange();
+        range.setStart(node, word.index);
+        range.setEnd(node, word.index + word[0].length);
+        const tops = new Set([...range.getClientRects()].map((rect) => Math.round(rect.top)));
+        if (tops.size > 1) broken.push(word[0]);
+      }
+    }
+    return broken;
+  });
+}
+
+// The title is the dialog's accessible name and is read first, so at the smallest phone, at 100%, in
+// every UX mode (which sets the size of the text) it keeps each of its words whole.
+DESIGNS.forEach((design, designIndex) => {
+  test(
+    `the title of the tracking demo's preferences in ${design} keeps its words whole at 320px and 100% in every UX mode`,
+    TAG,
+    async ({ page }) => {
+      test.setTimeout(120_000);
+      const problems: string[] = [];
+      await page.setViewportSize(NARROW);
+      for (const ux of UX_MODES) {
+        if (LIBRARY_HEADING_BREAKS.has(`${design}/${ux}`)) continue;
+        const layout = LAYOUTS[(designIndex + UX_MODES.indexOf(ux)) % LAYOUTS.length] ?? "top-bar";
+        await openDemo(page, {
+          frozen: false,
+          query: `?idg-design=${design}&idg-layout=${layout}&idg-ux=${ux}`,
+        });
+        await openFrom(page, choicesButton(page));
+        await atRest(page);
+        for (const word of await brokenTitleWords(page)) problems.push(`${design}/${ux}: ${word}`);
+      }
+      expect(problems).toEqual([]);
+    },
+  );
+});
+
 /** Lets the dialog finish rising or fading, in or out, and the page draw. */
 async function atRest(page: Page): Promise<void> {
   await page.evaluate(async () => {
