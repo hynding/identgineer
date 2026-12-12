@@ -28,6 +28,20 @@ export async function openSandbox(page: Page, address = "/sandbox/"): Promise<Fr
   return previewFrame(page);
 }
 
+/**
+ * Opens the variation bar, a disclosure that is closed until opened at every width, and leaves it
+ * as it is when it is open.
+ */
+export async function revealBar(page: Page): Promise<void> {
+  const summary = page.locator(".sandbox-bar > summary");
+  await expect(summary).toBeVisible();
+  if (
+    !(await page.locator("details.sandbox-bar").evaluate((bar) => (bar as HTMLDetailsElement).open))
+  )
+    await summary.click();
+  await expect(page.locator("details.sandbox-bar")).toHaveAttribute("open", "");
+}
+
 /** The booleans of the catalogue's components, with the default each has, if any. */
 const BOOLEANS = sandboxCatalogue(readDocsFile(), BUNDLES).components.flatMap((entry) =>
   entry.props.flatMap((prop) =>

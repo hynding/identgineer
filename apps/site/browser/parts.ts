@@ -77,6 +77,13 @@ export const SANDBOX_SNIPPETS_TAG = "@sandbox-snippets";
 export const SANDBOX_SLOTS_TAG = "@sandbox-slots";
 
 /**
+ * The tag of the sandbox's variation bar and width: the preview's own variation and width, their
+ * address, their fit and their axe sweep: a part of its own, since with the sandbox's other suites
+ * it ran longer than the job's limit allows with room to spare.
+ */
+export const SANDBOX_LOOK_TAG = "@sandbox-look";
+
+/**
  * The tag of the identity demo's suites (its flow, its requests, its fit and its axe sweep): a part
  * of its own.
  */
@@ -134,7 +141,7 @@ const REST_FIRST = "navigation|gallery|tables|rules|balance";
 
 /** What the parts of tagged tests leave out of the last ones. */
 const TAGGED =
-  "@fit-|@examples-|@tables-|@axe-|@account-|@sandbox-fit|@sandbox-height|@sandbox-snippets|@sandbox-slots|@rows-sweep|@identity-demo";
+  "@fit-|@examples-|@tables-|@axe-|@account-|@sandbox-fit|@sandbox-height|@sandbox-snippets|@sandbox-slots|@sandbox-look|@rows-sweep|@identity-demo";
 
 const FIT_TAGS = ENGINE_KEYS.flatMap((engine) =>
   PART_NAMES.map((part) => `@fit-${engine}-${part}`),
@@ -162,6 +169,7 @@ export const PARTS: Readonly<Record<string, readonly string[]>> = {
     "--grep",
     `${SANDBOX_FIT_TAG}|${SANDBOX_HEIGHT_TAG}|${SANDBOX_SNIPPETS_TAG}|${SANDBOX_SLOTS_TAG}`,
   ],
+  "sandbox-look": ["--grep", SANDBOX_LOOK_TAG],
   rows: ["--grep", ROWS_SWEEP_TAG],
   "identity-demo": ["--grep", IDENTITY_DEMO_TAG],
   layouts: ["--grep-invert", TAGGED, LAYOUTS_FILE],

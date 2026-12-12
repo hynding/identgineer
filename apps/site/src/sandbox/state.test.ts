@@ -811,7 +811,8 @@ describe("a state's round trip through the address", () => {
         if (control.generation !== generation) {
           expect(outcome).toEqual({ refused: "gone" });
           counts.stale += 1;
-          if (edit.kind === "prop" || edit.edit.op === "prop") counts.props += 1;
+          if (edit.kind === "prop" || (edit.kind === "content" && edit.edit.op === "prop"))
+            counts.props += 1;
           if (
             edit.kind === "content" &&
             edit.edit.op !== "add" &&

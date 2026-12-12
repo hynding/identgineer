@@ -20,6 +20,7 @@ import {
 } from "../src/routes.ts";
 import { SAMPLE_PICTURES, type Catalogue } from "../src/sandbox/catalogue.ts";
 import { frameCatalogue, sandboxCatalogue } from "../src/sandbox/catalogue-build.ts";
+import { checkShipped, withoutComments } from "./strip-css-comments.ts";
 import { resolveSiteContent } from "./cms-content.ts";
 import { renderDocument, renderFrameDocument, type DocumentAssets } from "./document.ts";
 import {
@@ -39,7 +40,6 @@ import {
 } from "./security-headers.ts";
 import { prepareServerDocument } from "./server-document.ts";
 import { siteUrlFrom } from "./site-url.ts";
-import { withoutComments } from "./strip-css-comments.ts";
 import { robotsTxt, sitemapXml } from "./sitemap.ts";
 
 interface HydrateModule {
@@ -169,12 +169,21 @@ const UNUSED_OUTPUT = ["host.config.json", "build/site.js", "build/index.esm.js"
 
 /**
  * The sandbox page's stylesheet: idg-button's small ghost look for its native Try buttons, made from
- * the component's own rules by the components package, then the page's own rules. One file, since
- * each response carries the site's headers, which are larger than the look.
+ * the component's own rules by the components package, then the page's own rules, without the
+ * comments that are for its editors. One file, since each response carries the site's headers,
+ * which are larger than the look.
  */
 function sandboxStylesheet(): string {
   const look = buttonLookOfComponent({ sizes: ["sm"], variants: ["ghost"] });
-  return `${look}\n${readFileSync(join(SITE, "src/styles/sandbox.css"), "utf8")}`;
+  const source = `${look}\n${readFileSync(join(SITE, "src/styles/sandbox.css"), "utf8")}`;
+  return strippedStylesheet(source);
+}
+
+/** A stylesheet without its comments, checked against its source before it is served. */
+function strippedStylesheet(source: string): string {
+  const shipped = withoutComments(source);
+  checkShipped(source, shipped);
+  return shipped;
 }
 
 function write(file: string, content: string): void {
@@ -239,7 +248,7 @@ async function prerender(): Promise<void> {
   write(SANDBOX_STYLESHEET.slice(1), sandboxStylesheet());
   write(
     IDENTITY_DEMO_STYLESHEET.slice(1),
-    withoutComments(readFileSync(join(SITE, "src/styles/identity-demo.css"), "utf8")),
+    strippedStylesheet(readFileSync(join(SITE, "src/styles/identity-demo.css"), "utf8")),
   );
   write(HEAD_SCRIPT, headScript(headScriptOptions(backend)));
   write("sitemap.xml", sitemapXml(siteUrl, noIndex, generated));
