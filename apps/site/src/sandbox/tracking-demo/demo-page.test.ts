@@ -120,6 +120,7 @@ describe("the browser's signals", () => {
     expect(browserSignals({ doNotTrack: "0", msDoNotTrack: "0" }, { doNotTrack: "0" })).toEqual({
       doNotTrack: "0",
     });
+    vi.stubGlobal("navigator", undefined);
     expect(browserSignals(undefined, { doNotTrack: "1" })).toEqual({});
   });
 

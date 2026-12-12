@@ -33,12 +33,15 @@ export interface Normalised {
 /** The path as camis keeps it with no query parameter allowed: cut at the query and at the fragment. */
 const pathOf = (path: string): string => path.split(/[?#]/)[0] ?? "";
 
-/** The host of a referring origin, in lower case, without its port. */
-const hostOf = (referrer: string): string =>
-  referrer
-    .replace(/^https?:\/\//, "")
-    .replace(/:[0-9]*$/, "")
-    .toLowerCase();
+/** camis' own pattern for a host worth keeping: a name of the shape of a domain, never an address. */
+const HOST_PATTERN = /^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+
+/** The referring origin's host in lower case, or none for an address (a bracketed one fails the pattern as well), a bare name or a port alone, as camis keeps it. */
+const hostOf = (referrer: string): string | undefined => {
+  const authority = referrer.replace(/^https?:\/\//, "");
+  const host = authority.replace(/:[0-9]*$/, "").toLowerCase();
+  return host.length <= 253 && HOST_PATTERN.test(host) ? host : undefined;
+};
 
 const propertiesOf = (
   event: TrackingEvent,
@@ -76,13 +79,14 @@ export const normaliseEvents = (
       skipped += 1;
       continue;
     }
+    const referrerHost = event.referrer === undefined ? undefined : hostOf(event.referrer);
     stored.push({
       id: event.id,
       name: event.name,
       occurredAt,
       ...(event.session === undefined ? {} : { sessionId: event.session }),
       ...(event.path === undefined ? {} : { path: pathOf(event.path) }),
-      ...(event.referrer === undefined ? {} : { referrerHost: hostOf(event.referrer) }),
+      ...(referrerHost === undefined ? {} : { referrerHost }),
       ...(properties === undefined ? {} : { properties }),
     });
   }

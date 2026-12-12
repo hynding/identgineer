@@ -57,23 +57,41 @@ export const createDemoPage = (options: DemoPageOptions): DemoPage => {
 interface NavigatorLike {
   readonly globalPrivacyControl?: unknown;
   readonly doNotTrack?: unknown;
+  readonly msDoNotTrack?: unknown;
 }
 
-/** The signals of the browser's navigator that the tracker honours; none that it does not have. */
-export const browserSignals = (
-  navigatorLike: NavigatorLike | undefined = (globalThis as { navigator?: NavigatorLike })
-    .navigator,
-): NavigatorSignals => {
+const read = <T>(get: () => T): T | undefined => {
   try {
-    const gpc = navigatorLike?.globalPrivacyControl;
-    const dnt = navigatorLike?.doNotTrack;
-    return {
-      ...(gpc === undefined ? {} : { globalPrivacyControl: gpc }),
-      ...(dnt === undefined ? {} : { doNotTrack: dnt }),
-    };
+    return get();
   } catch {
-    return {};
+    return undefined;
   }
+};
+
+/**
+ * The signals of the browser that the tracker honours, read where its own page reads them (the
+ * package does not export that reader): Do Not Track is "1" when the navigator's `doNotTrack`, the
+ * window's `doNotTrack` or the navigator's `msDoNotTrack` says so. None that the browser lacks.
+ */
+export const browserSignals = (
+  navigatorLike: NavigatorLike | undefined = read(
+    () => (globalThis as { navigator?: NavigatorLike }).navigator,
+  ),
+  windowLike: { readonly doNotTrack?: unknown } = globalThis as { doNotTrack?: unknown },
+): NavigatorSignals => {
+  if (navigatorLike === undefined) return {};
+  const gpc = read(() => navigatorLike.globalPrivacyControl);
+  const navigatorDnt = read(() => navigatorLike.doNotTrack);
+  const places = [
+    navigatorDnt,
+    read(() => windowLike.doNotTrack),
+    read(() => navigatorLike.msDoNotTrack),
+  ];
+  const dnt = places.includes("1") ? "1" : navigatorDnt;
+  return {
+    ...(gpc === undefined ? {} : { globalPrivacyControl: gpc }),
+    ...(dnt === undefined ? {} : { doNotTrack: dnt }),
+  };
 };
 
 interface EventTargetLike {
