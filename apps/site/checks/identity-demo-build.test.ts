@@ -5,6 +5,7 @@ import { parseHtmlToDocument } from "@stencil/core/mock-doc";
 import { beforeAll, describe, expect, it } from "vitest";
 import { HEADERS_FILE, type HeadersFile } from "../scripts/security-headers";
 import { DEMO_ACCOUNT } from "../src/sandbox/mock-backend";
+import { ACCOUNTS_PER_PAGE, SESSIONS_PER_ACCOUNT } from "../src/sandbox/mock-backend/limits";
 import { pageFile } from "../src/routes";
 
 const WWW = fileURLToPath(new URL("../www", import.meta.url));
@@ -85,5 +86,12 @@ describe.skipIf(!built)("the identity demo in the built site", () => {
     ]) {
       expect(text).toContain(topic);
     }
+  });
+
+  it("keeps the spaces between its words where a line breaks around an expression", () => {
+    const text = documentOf(DEMO_FILE).body.textContent.replace(/\s+/g, " ");
+    expect(text).toContain(
+      `holds at most ${String(ACCOUNTS_PER_PAGE)} accounts, and ${String(SESSIONS_PER_ACCOUNT)} sessions for each.`,
+    );
   });
 });
