@@ -584,12 +584,44 @@ describe("calling the endpoint by hand", () => {
     expect(session.view().drops).toEqual([]);
   });
 
-  it("is a call that fails like any other while the network is down, without throwing", async () => {
+  it("is a call that fails like any other while the network is down, and says so without throwing", async () => {
     const { session, advance } = setup();
     session.setNetwork("offline");
-    await expect(session.probe("malformed")).resolves.toBeUndefined();
+    await expect(session.probe("malformed")).resolves.toEqual({ kind: "failed" });
     await advance(ANSWER_DELAY_MS);
     expect(session.view().requests).toEqual([]);
+  });
+
+  it("says what the endpoint answered, and why, once it has answered, and not before", async () => {
+    const { session, advance } = setup();
+    const answers = PROBES.map((probe) => session.probe(probe.id));
+    let settled = 0;
+    for (const answer of answers) void answer.then(() => (settled += 1));
+    await advance(ANSWER_DELAY_MS - 1);
+    expect(settled).toBe(0);
+    await advance(1);
+    expect(await Promise.all(answers)).toEqual([
+      { kind: "answered", status: 400, reason: "body: is not JSON" },
+      { kind: "answered", status: 413, reason: "body: over the cap of 65536 bytes" },
+      { kind: "answered", status: 404, reason: "write key: unknown" },
+    ]);
+  });
+
+  it("says each answer for its own call when two are in the air, as the list of requests does", async () => {
+    const { session, advance } = setup();
+    const first = session.probe("wrong-key");
+    const second = session.probe("malformed");
+    await advance(ANSWER_DELAY_MS);
+    expect(await first).toMatchObject({ status: 404, reason: "write key: unknown" });
+    expect(await second).toMatchObject({ status: 400, reason: "body: is not JSON" });
+  });
+
+  it("is a failed call when the demo starts again before the endpoint answers", async () => {
+    const { session, advance } = setup();
+    const answer = session.probe("malformed");
+    session.restart();
+    await advance(ANSWER_DELAY_MS);
+    expect(await answer).toEqual({ kind: "failed" });
   });
 
   it("is a call that the dashboard source's address does not change: the demo's own base address, an answer of its own", async () => {
