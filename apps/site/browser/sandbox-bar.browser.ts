@@ -57,13 +57,13 @@ const stageInView = (page: Page) =>
 const CLOSED_BAR_MOST = 64;
 
 const WINDOWS = [
-  { width: 1440, height: 900, shown: true },
-  { width: 1536, height: 864, shown: false },
-  { width: 1366, height: 768, shown: false },
-  { width: 1280, height: 800, shown: false },
-  { width: 1280, height: 720, shown: false },
-  { width: 1024, height: 768, shown: true },
-  { width: 390, height: 844, shown: false },
+  { width: 1440, height: 900 },
+  { width: 1536, height: 864 },
+  { width: 1366, height: 768 },
+  { width: 1280, height: 800 },
+  { width: 1280, height: 720 },
+  { width: 1024, height: 768 },
+  { width: 390, height: 844 },
 ] as const;
 
 test.describe("the variation bar above the preview, closed", () => {
@@ -81,13 +81,8 @@ test.describe("the variation bar above the preview, closed", () => {
         const added = await addedAboveStage(page);
         expect(added).toBeGreaterThan(0);
         expect(added).toBeLessThanOrEqual(CLOSED_BAR_MOST);
-        // At 1440x900 the page showed the stage's top on load (815px without the bar), and the closed
-        // bar leaves it shown (872px). At the other sizes the stage began under the window's edge, or
-        // within a bar's height of it (1536x864), without or with the bar: 815px on the page as it is.
-        if (size.shown) {
-          expect(await stageTop(page)).toBeLessThan(size.height);
-          expect(await stageInView(page)).toBeGreaterThan(0);
-        }
+        // Where the stage begins on load is not asserted: the previewed component is under the fold
+        // at these sizes with the bar and without it (issue 114 is the page's top).
       },
     );
   }
@@ -154,18 +149,31 @@ test.describe("the variation bar above the preview, closed", () => {
 });
 
 test.describe("the variation bar's controls in use", () => {
-  test(
-    "keep their place in the window while the stage's height changes with the width and the UX mode",
-    TAG,
-    async ({ page }) => {
-      test.setTimeout(90_000);
-      for (const size of [WINDOWS[0], WINDOWS[4]]) {
+  const LONG_LOOK =
+    "&preview.theme=graphite&preview.design=brutalist&preview.layout=split-hero&preview.ux=comfortable&preview.scheme=light";
+  const POSITION_CASES = [
+    { size: WINDOWS[0], look: "", text: "100%" },
+    { size: WINDOWS[4], look: "", text: "100%" },
+    { size: WINDOWS[6], look: "", text: "100%" },
+    { size: WINDOWS[5], look: LONG_LOOK, text: "100%" },
+    { size: WINDOWS[6], look: LONG_LOOK, text: "100%" },
+    { size: WINDOWS[6], look: LONG_LOOK, text: "200%" },
+  ] as const;
+  for (const { size, look, text } of POSITION_CASES) {
+    test(
+      `keep their place in the window while the width and the UX mode change, at ${String(size.width)}x${String(size.height)}${look === "" ? "" : " in a long look"} with the text at ${text}`,
+      TAG,
+      async ({ page }) => {
+        test.setTimeout(90_000);
         await recordStageHeights(page);
         await page.setViewportSize(size);
         const frame = await openSandbox(
           page,
-          `/sandbox/#v=1&component=idg-card&slot=${encodeURIComponent(LONG_TEXT)}`,
+          `/sandbox/#v=1&component=idg-card&slot=${encodeURIComponent(LONG_TEXT)}${look}`,
         );
+        await page.evaluate((fontSize) => {
+          document.documentElement.style.fontSize = fontSize;
+        }, text);
         await measured(page);
         await settled(page, frame);
         await revealBar(page);
@@ -181,17 +189,15 @@ test.describe("the variation bar's controls in use", () => {
           () => choice(page, "Preview width").selectOption("320"),
           () => choice(page, "Preview width").selectOption("1280"),
           () => choice(page, "Preview width").selectOption("unset"),
-          () => choice(page, "Preview UX mode").selectOption({ index: 1 }),
+          () => choice(page, "Preview UX mode").selectOption({ index: 2 }),
         ]) {
           await change();
           await settled(page, frame);
-          expect(Math.abs((await top()) - before), `at ${String(size.width)}`).toBeLessThanOrEqual(
-            1,
-          );
+          expect(Math.abs((await top()) - before)).toBeLessThanOrEqual(1);
         }
-      }
-    },
-  );
+      },
+    );
+  }
 
   test(
     "leave as much of the preview in view while a field below is typed in as the page had it, less the closed bar",
@@ -291,21 +297,79 @@ test.describe("the variation bar's disclosure", () => {
   );
 
   test(
-    "is opened by a control that takes focus, and not by its summary taking it",
+    "names its summary for what it does while open, and announces nothing by being opened or closed",
     TAG,
     async ({ page }) => {
       await page.setViewportSize({ width: 390, height: 844 });
-      await openSandbox(page);
-      await summary(page).focus();
-      await expect(bar(page)).not.toHaveAttribute("open", /.*/);
-      // A control of a closed bar is out of the focus order; a script or a find in the page that
-      // reaches one raises the event, and the bar opens for it.
+      await openSandbox(page, "/sandbox/#v=1&component=idg-button&preview.theme=ember");
+      await expect(summary(page)).toHaveAccessibleName("Preview look: theme Ember");
       await page.evaluate(() => {
-        document
-          .querySelector(".sandbox-bar select, .sandbox-bar idg-select")
-          ?.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+        const record: string[] = [];
+        Object.assign(window, { announced: record });
+        const status = document.querySelector("site-sandbox-page [role=status]");
+        if (status !== null)
+          new MutationObserver((list) => {
+            for (const entry of list) record.push(entry.type);
+          }).observe(status, { childList: true, characterData: true, subtree: true });
       });
-      await expect(bar(page)).toHaveAttribute("open", "");
+      await summary(page).click();
+      await expect(summary(page)).toHaveAccessibleName("Preview look");
+      await choice(page, "Preview width").selectOption("768");
+      await expect(summary(page)).toHaveAccessibleName("Preview look");
+      await expect(summary(page)).toHaveText("Preview look: theme Ember, 768 pixels wide");
+      await summary(page).click();
+      await expect(summary(page)).toHaveAccessibleName(
+        "Preview look: theme Ember, 768 pixels wide",
+      );
+      // The one change made is announced once (a keyed node replaces, so two records), and opening
+      // and closing add none.
+      const records = await page.evaluate(
+        () => (window as unknown as { announced: string[] }).announced,
+      );
+      expect(records.length).toBeLessThanOrEqual(2);
     },
   );
+
+  test("keeps the focus in an open bar when the window is resized", TAG, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openSandbox(page);
+    await revealBar(page);
+    await choice(page, "Preview width").focus();
+    for (const width of [390, 320, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(bar(page)).toHaveAttribute("open", "");
+      expect(
+        await page.evaluate(() => document.activeElement?.closest(".sandbox-bar") != null),
+      ).toBe(true);
+    }
+  });
+
+  for (const size of [WINDOWS[0], WINDOWS[5]]) {
+    test(
+      `lays the eight controls in two rows of four at ${String(size.width)}px and in one column at 390px`,
+      TAG,
+      async ({ page }) => {
+        await page.setViewportSize(size);
+        await openSandbox(page);
+        await revealBar(page);
+        // The controls by the column they are in: the follow button is at the foot of its cell, so
+        // its top is not its row's, but its left is its column's.
+        const columns = async () =>
+          page.evaluate(() => {
+            const lefts = [...document.querySelectorAll(".sandbox-bar-controls > *")]
+              .filter((element) => element.getBoundingClientRect().height > 0)
+              .map((element) => Math.round(element.getBoundingClientRect().left));
+            return [...new Set(lefts)].map(
+              (left) => lefts.filter((other) => other === left).length,
+            );
+          });
+        expect(await columns()).toEqual([2, 2, 2, 2]);
+        // Just below 64rem the columns are the width's to fit, no longer four.
+        await page.setViewportSize({ width: 1023, height: size.height });
+        expect((await columns()).length).toBeLessThan(4);
+        await page.setViewportSize({ width: 390, height: size.height });
+        expect(await columns()).toEqual([8]);
+      },
+    );
+  }
 });

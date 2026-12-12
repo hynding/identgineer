@@ -34,15 +34,21 @@ export async function openSandbox(page: Page, address = "/sandbox/"): Promise<Fr
  */
 export async function revealBar(page: Page): Promise<void> {
   const summary = page.locator(".sandbox-bar > summary");
-  if (await summary.isVisible()) {
-    if (
-      !(await page
-        .locator("details.sandbox-bar")
-        .evaluate((bar) => (bar as HTMLDetailsElement).open))
-    )
-      await summary.click();
-    await expect(page.locator("details.sandbox-bar")).toHaveAttribute("open", "");
-  }
+  await expect(summary).toBeVisible();
+  if (
+    !(await page.locator("details.sandbox-bar").evaluate((bar) => (bar as HTMLDetailsElement).open))
+  )
+    await summary.click();
+  await expect(page.locator("details.sandbox-bar")).toHaveAttribute("open", "");
+}
+
+/** Closes the variation bar, as the visitor does, and leaves it as it is when it is closed. */
+export async function concealBar(page: Page): Promise<void> {
+  const summary = page.locator(".sandbox-bar > summary");
+  await expect(summary).toBeVisible();
+  if (await page.locator("details.sandbox-bar").evaluate((bar) => (bar as HTMLDetailsElement).open))
+    await summary.click();
+  await expect(page.locator("details.sandbox-bar")).not.toHaveAttribute("open", /.*/);
 }
 
 /** The booleans of the catalogue's components, with the default each has, if any. */

@@ -9,6 +9,7 @@ import { encodeState } from "../src/sandbox/state";
 import {
   LONG_TEXT,
   capHeight,
+  concealBar,
   givenHeights,
   measured,
   openSandbox,
@@ -1150,6 +1151,7 @@ DESIGNS.forEach((design, designIndex) => {
             await page.evaluate((fontSize) => {
               document.documentElement.style.fontSize = fontSize;
             }, size);
+            await concealBar(page);
             await laidOut(page);
             const where = `${theme}/${ux}/${scheme} at ${String(window)}px with text at ${size}, width ${String(width)}`;
             problems.push(...(await fitProblems(page, where, size !== "100%")));
@@ -1188,6 +1190,7 @@ DESIGNS.forEach((design, designIndex) => {
             await page.evaluate((fontSize) => {
               document.documentElement.style.fontSize = fontSize;
             }, size);
+            await concealBar(page);
             await laidOut(page);
             const where = `${layout}/${ux}/${theme} with text at ${size}, width ${String(preset)}`;
             problems.push(...(await fitProblems(page, where, size !== "100%")));
