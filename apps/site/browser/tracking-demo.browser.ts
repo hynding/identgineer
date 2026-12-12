@@ -247,7 +247,7 @@ test.describe("the tracking demo", () => {
     async ({ page }) => {
       // Refuses the demo's write of its own consent record while the flag is set: a full or blocked store.
       await page.addInitScript(() => {
-        const set = Map.prototype.set;
+        const set = Reflect.get(Map.prototype, "set") as typeof Map.prototype.set;
         Map.prototype.set = function (key, value) {
           if (key === "idg.tracking.consent.v1" && Reflect.get(window, "refuseConsent") === true) {
             throw new DOMException("refused", "QuotaExceededError");
@@ -288,7 +288,7 @@ test.describe("the tracking demo", () => {
       expect(seen["asked to confirm the withdrawal"]).toContain(
         "erase what analytics stored in this demo's memory",
       );
-      expect(seen["erased"]).toContain("what analytics stored in this demo's memory is erased");
+      expect(seen.erased).toContain("what analytics stored in this demo's memory is erased");
     },
   );
 
