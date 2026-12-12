@@ -15,10 +15,11 @@ const SCROLLED = 700;
 
 /**
  * What only a script draws, after hydration by design: the sandbox's preview, which its frame draws
- * once the page has told it what to. It is masked in both screens, so its place is still compared:
+ * once the page has told it what to, and the identity demo's account block, whose forms need the
+ * client that only the browser creates. It is masked in both screens, so its place is still compared:
  * a mask that moved would change the screen as the element would.
  */
-const DRAWN_BY_SCRIPT = ".sandbox-stage";
+const DRAWN_BY_SCRIPT = ".sandbox-stage, .demo-account";
 
 /** The first screen, and the screen after scrolling down by SCROLLED. */
 async function screens(page: Page): Promise<[Buffer, Buffer]> {

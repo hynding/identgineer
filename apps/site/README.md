@@ -663,6 +663,225 @@ sitemap, asks not to be indexed, and opened on its own says what it is for. Its 
 script and loads its stylesheets with `crossorigin`, as its opaque origin needs (below). The
 sandbox's code and stylesheet load on its two pages only.
 
+### The identity demo
+
+`/sandbox/identity/` runs the whole account flow with the library's own elements (`idg-sign-in`,
+`idg-register`, `idg-password-reset`, `idg-profile`, `idg-user-menu`, `idg-session-guard`) and the
+real `@identgineer/identity` client, against a backend that is a function in the page. The route has
+the sandbox as its `parent`, so it is not in the navigation, the footer or the home page's list (a
+ninth link would change every layout's rows); the sandbox page and the features page link to it (a test of the reading
+pages requires a link to every live page from their text), and it is in the
+sitemap, the prerender, every sweep and Lighthouse. Its stylesheet, `src/styles/identity-demo.css`,
+is linked by that page alone (`assets/identity-demo.css`). The page is served under the site's usual
+policy: no header of its own, `default-src 'none'` and no `connect-src`, so it could not reach a
+server if it tried.
+
+**The mock** (`src/sandbox/mock-backend/`, a TypeScript module of the site, not a package). The page
+uses `createMockBackend()`, which gives a `fetch`-shaped function, `reset`, the request log, the
+mail outbox and a demo helper to sign in another device. The client is given that function as its
+`fetch` option (`src/sandbox/identity-demo/demo-client.ts`); the page's own `fetch` is never replaced
+or patched, and no request is opened. It serves the routes the identity package is tested against:
+register, sign-in, refresh (by cookie or body), sign-out, the session list and revoking a session,
+password reset by mailed code, password change, `users/me` and the profile routes. It answers as
+the identity package's fake of users-permissions does, step by step (below), with these known
+differences and no others:
+
+- a body over 65,536 characters is refused with 413 (the fake has no limit);
+- the throttle is on by camis' defaults (the fake's own default is no throttle);
+- a reset code runs out after 10 minutes (the fake's never does; both take it once and replace it by
+  a newer one);
+- it does not serve the email-confirmation routes (404; the fake does when asked to) and every
+  provider route answers "This provider is disabled" (the fake's providers are a setting; with none,
+  the same);
+- it does not keep a device id: a sign-in's `deviceId` is ignored, the session list does not carry
+  one and a sign-out by device is not a scope it knows (the fake keeps and honours them);
+- it holds at most 20 accounts, and 20 sessions for an account (below);
+- the identifiers of its sessions and tokens, and the dates, are its own, and an access token is not
+  a JWT (the fake's is, in one mode): the tests compare them by shape and by whether they change, not
+  by value.
+
+- _Rules it enforces:_ the validation of each field (including the 72-byte password limit and the
+  length limits in characters), taken names, a bearer token that is checked on each route, sessions
+  that belong to one account (another account's session id is a 404), and a refresh that is refused
+  from another origin. Access tokens live 600 seconds. A reset code is eight characters, lives 10
+  minutes, works once, and a newer code to the same address replaces it. Throttling, as camis'
+  defaults are (`CAMIS_AUTH_THROTTLE_PER_MINUTE`, and the identity package's fake for refreshes and
+  the address): 10 a minute for one name on each of sign-in, registration, recovery, reset and
+  password change, 50 for one address, and 60 failed refreshes, answered 429 with `Retry-After`. They
+  are not smaller than a real backend's, so a wait a visitor sees is one a real backend would ask
+  for; the client throttles itself too, with a backoff after three wrong passwords, so reaching a
+  server's limit takes right ones or other routes (a test says why).
+- _What it keeps, and how much:_ a refresh opens a successor session as the fake and camis do (a new
+  id and secret, the device and sign-in time of the first, the access tokens issued for the first now
+  acting for it; the replaced session is no longer listed, its refresh token is refused, and ending
+  its id still answers 200 and ends nothing, as on the real API), and an account's sessions,
+  replaced ones included, are kept to 20, the replaced dropped first and then the oldest, with their
+  access tokens, but never the session that is in use: a sign-in or a refresh that would go over the
+  limit drops another (a refresh moves the access tokens to its successor first), and the page's
+  "Sign in on another device" is refused at the limit, with the button marked unavailable and the
+  reason said beside it; the access tokens that ran out are dropped whenever one is issued; the page holds at
+  most 20 accounts, and a registration past that is refused with a 507 `InsufficientStorageError`. The client maps a status
+  it does not know to "Something went wrong. Try again later." and never passes on what a server
+  says, so the page says the rest itself: by the register form, "the demo holds 20 accounts" and to
+  choose Start again (a 400 `ApplicationError` would have been read as "check your email", which
+  would say something false). The page lists the limits.
+- _Hostile input:_ a body over 65,536 characters is refused with 413, a body sent as something
+  other than JSON to one of the writes camis' `StrapiJsonBody` guards with 415, and a body of any
+  type that does not parse is read as an empty one, so the route names the fields it lacks (400
+  `ValidationError`), as the fake does; every other route reads the body whatever its type, as the
+  fake does, a route the backend does not have, or a known route under another method, with a 404, and
+  every account name, address and throttle key a visitor can choose is a key of a `Map`, never of an
+  object, so `__proto__` is a name. (Fields are also read as the body's own properties; since no field
+  the backend reads is named like a member of `Object.prototype`, no test can tell that from a plain
+  read, and none claims to.)
+- _Memory only:_ accounts, sessions, tokens, mails and counters are in the closure of the backend
+  and are gone with the page. A password is kept as a salted SHA-256 digest (`crypto.subtle`), never
+  in clear. That is a stand-in for the demo, which only keeps it from ever holding what a visitor
+  typed; it is not how a backend should store passwords (it has no work factor: a real one uses a
+  slow password hash such as bcrypt or argon2), and the page says so. The request log keeps the method, the route template (`/api/auth/sessions/{sessionId}`)
+  and the status of the last 100 requests, and the page lists 30; no body, header, token, code or
+  address is in it. Time and identifiers are injectable (a manual clock and counters in the tests),
+  and throttling waits and code expiry use that clock.
+- _What the client persists, and how the demo is cut off from it._ The identity client stores
+  nothing in the browser itself (its tokens are in its closure), and reaches outside it in four
+  places: the refresh cookie (a `fetch` with `credentials: "include"`), a `BroadcastChannel` (named
+  `identgineer-identity` by default, which every client of the origin shares), `navigator.locks` (the
+  lock that serialises cookie requests across tabs) and the window's `online` event. The demo's client
+  has the mock's `fetch`, so its cookie is the mock's own in-memory jar and no browser cookie is set
+  or read; a channel name of its own with a random part (`identgineer-sandbox-identity-demo-<uuid>`),
+  so that no other client, in this tab or another, hears it or is heard; `locks: null`, so nothing of
+  the demo can hold up a real session's refresh; and `onOnline: null`. A visitor's real session and
+  the demo never touch.
+- _What the page shows._ A notice that this is a demonstration and nothing is sent anywhere, the
+  demo account's credentials (`demo`, `demo@example.test`, `demo-password-1`: public), the forms
+  while nobody is signed in, the profile with its sessions while somebody is, a button that signs in
+  another device (an extra session with a name such as "Safari on iPhone"), the mails (each code
+  with its state: usable, expired, replaced or used), the requests, and "Start again", which
+  disposes the client, resets the backend and starts a new client. Third-party sign-in and passkeys
+  are listed as not in the demo, with the reason: the first sends the browser to another site and
+  back to a real backend, which the page's policy cannot reach, and the second has nothing to run
+  on (the client only detects support, the CMS has no such endpoints, and a function in the page
+  cannot honestly stand in for the device that holds a passkey, or for a server).
+- _In a build with a backend,_ the shell's own account link and tracker still make their requests
+  (restoring the real session, the consent), as on every page; they are not the demo's. The browser
+  test that no request leaves the page runs on the build without a backend.
+
+**What the tests cover.**
+
+- `src/sandbox/mock-backend/*.test.ts`: each rule above, with the whole answer asserted; hostile
+  input (wrong methods, malformed JSON, huge bodies, prototype keys, missing, forged and another
+  account's tokens and session ids, bodies that are not objects, unknown routes, aborts and a reset
+  during a request); the real identity client run against the mock; and a differential test that
+  sends one scenario of about a hundred requests to the mock and to the identity package's fake
+  (`createFakeIdentityApi`) and expects the same statuses and bodies, errors in every word, and
+  sequences (`mock-backend.sequences.test.ts`) that compare, after each step, the session list as
+  the client sees it (how many, which is current, whether each is the one listed before or a new one)
+  besides every status: a sign-in, refresh, list, ending the id from before the refresh and a call
+  with the new token; two sign-ins and ending the other; a refresh token used twice; a refresh while
+  a second device is signed in; a reset, with and without a refresh before it; a password change.
+  That is how the mock is held to the identity package's contract: the differential tests against
+  the package's fake, and the real identity client run against the mock. The mock is therefore held to the CMS only through the fake.
+  The package's own contract test (`camis-contract.test.ts`) reads the strapi-php contract in a
+  checkout of camis (`CAMIS_DIR`) and checks the fake against it, and its live agreement test needs a
+  running server. Both are written against the fake's inspector API and a test harness the package
+  does not export, and the first needs a camis checkout, so neither is run against the mock.
+- `src/sandbox/identity-demo/*.test.ts`: the client touches no global `fetch`, `BroadcastChannel`,
+  `navigator.locks`, storage, `document.cookie` or window listener; the channel name differs for each
+  client; and the states of the mails.
+- `checks/identity-demo-build.test.ts`: the built page, its stylesheet that no other page loads, the
+  link from the sandbox, no header of its own and no `connect-src`.
+- `browser/identity-demo*.browser.ts` (the `identity-demo` part): the whole flow (register, sign out,
+  sign in, edit the profile, add and end a session, reset with the mailed code, the old and the new
+  password) with Playwright's request events on the context, which see every request the browser
+  makes, the site's own origin included. After the page has loaded, the first flow makes only
+  requests that are each a `GET` to the page's own origin for a script `/build/p-<hash>.js` or
+  `/build/p-<hash>.entry.js` (the code of a component, fetched the first time it is drawn), with no
+  query, no body, no `Authorization` or `Cookie` header and the type "script", and there is at least
+  one; a second round of the flow, with every component loaded, makes none at all. The page's notice
+  says the same: nothing is sent to a server, and the browser may still fetch more of the site's own
+  script files the first time it draws a part of the page. Nothing is preloaded to remove those
+  requests, since the build splits one chunk for each component; no password, code or token in the address, the log,
+  the storage or the console; the code's ten minutes, replaced codes, "Start again"; the channel,
+  locks and storage; a hostile name drawn as text; the fit at 320px and at 200% text in every design
+  with every layout and two UX modes of each pair, in the states that fill the page most; the fit at
+  320px, and at 390px for half of the pairs, with the text at 200% as the browser's setting makes it
+  (`setBrowserTextSize`, the default font size, which is how the repository defines 200% text; the
+  sweep above sets the size on the root element, which a rule in `rem` follows and a browser setting
+  is not), for every UX mode in every layout with a design, a theme and a scheme turned with the
+  pair, and for every design in the narrowest column (bento with focus), where no word is broken inside itself and nothing is
+  cut, spilled or overlapped in what the demo draws (the words inside the library's own alerts, the
+  forms, the profile and the menu are the components' reflow suite's); the notice that another
+  device signed in, which is derived from the sessions the account has and so goes when the device's
+  session is ended, is not shown to another account after a sign-out and not after a password reset
+  (`identity-demo-state.browser.ts`); and "Start again" by keyboard: the focus stays on the button,
+  and each restart is announced in a status line made anew, so the same words are heard again; and
+  axe in every layout, light and dark, in five states.
+
+The headings are sized to their column (`17cqi` at most), the lists of what the demo leaves out have
+no indent, and the steps give theirs up for the same rule once the text is enlarged on a phone (a column under 12rem wide, which follows the browser's text size and not a UX mode's), with their text sized to the column where a UX mode's type scale makes a word wider than it, text breaks with `overflow-wrap: break-word` (which, unlike `anywhere`, does not narrow a
+box until its words are cut) and a route or an address offers places to break at (a route after `/` and `-`, an address after `@`
+and each `.`, a time at its space; the reset code, eight characters, at none), the grids and the
+notice may shrink below their longest word, so a word is broken inside itself only where it cannot stand alone on a line, and then rather
+than left to run out of its box. At 320px with
+the browser's text at 200% the whole page, the site's footer, still scrolls sideways (by 31px on
+`/sandbox/`, 92px on `/features/` and 14px on this page); that is the site's and is the same on the
+main branch (a74c93b: 31px and 92px on the two pages that exist there), so it is not held here.
+
+Not covered: Firefox and Safari, and the identity package's contract against a real CMS, which the
+mock is held to only through the fake.
+
+**Its bytes** (`node lighthouse/run.ts --only /sandbox/identity/`, full Chromium, five runs, bytes as
+gzip transfers them): 267,784 of JavaScript in 45 requests (the default allows 295,000 and 55), 43,907
+of CSS, a layout shift of 0, performance 100 and TBT under 70 ms. The CSS is over the default 40,000, so
+the page has its own entry in `PAGE_BUDGETS` (44,000), with the reason beside it: the page loads a
+fourth stylesheet, `identity-demo.css`, 1,175 bytes as gzip (served without the comments of its source, which saved about 1,000 bytes of gzip), and each file costs the site's response
+headers, about 4 KB, on top of the three stylesheets' 38.5 KB. The table cards' stylesheet is linked
+by every page of the shell (a build check holds that), and a rule added to `site.css` would be loaded
+by every page, so the page keeps its own. Two things keep the script small: the prerendered page
+draws none of the forms, the profile or the menu (they are drawn in the browser once the client has
+asked who is signed in, so the page's HTML is 72 KB, not 137 KB, and does not repeat their styles),
+and the page asks for the session through `restoreSession`, as the account's pages do, which keeps
+that module in the chunk it shares with the identity client: the page's first version imported the
+client without it, the bundler split that module into a chunk of its own, and every visit to
+`/sandbox/` fetched one more file (50 requests and 295,060 bytes, over its 295,000). The sandbox is
+now 290,819 bytes of JavaScript in 49 requests and 61,977 of CSS, against 290,485, 49 and 61,977
+before the demo: the 334 bytes are the demo's route in the route table every page's code shares,
+and the sandbox's link to it. No budget was changed.
+
+Because the prerender leaves the account block to the browser, the block (`.demo-account`, the menu
+and the forms or the profile) has a minimum height of 30rem (480px at the browser's size), which is
+a little more than the sign-in form takes at 1280px in the comfortable UX mode (under 480px) and less
+than it takes in the soft and spacious ones (502px) and in glass and focus (600px), where the forms
+arrive a little taller than the minimum and move what is below by the difference, which is below the
+first screen (the layout shift measured is 0 in all eight modes). Where the minimum is enough, the mail, the requests and the rest below it are where they will be once the
+forms arrive. The hydration test (`browser/hydration.browser.ts`) masks `.demo-account` as it masks
+the sandbox's preview, since that is drawn only by a script by design; the mask's place is still
+compared, so a block that grew or moved on hydration fails it. In a narrower column or at larger
+text the forms are taller than the minimum, and the content below them moves down when they arrive.
+
+Mutation checks made by hand (a change to the source, the tests run, the change undone): taking
+out `locks: null`, `onOnline: null`, the channel name, the sign-in throttle, the code's expiry
+instant, the single use of a code, the replacing of an older code, the marking of a used code, the
+digest, the body limit, the refresh cookie's origin check, the used, replaced and expired states of
+a mail, and the rule that a request under way when the backend is reset fails, each made a test fail.
+So did, for the later changes: a refresh that keeps the session id, a replaced session that can
+still refresh, access tokens not moved to the successor, the list showing replaced sessions, no
+purge of expired access tokens, no cap on an account's sessions, a cap that drops the sessions in
+use before the replaced, a reset that leaves the replaced sessions, no account limit (checked before
+the digest and again after it), the limit off by one, the refresh cookie kept from a request that
+did not include credentials, every route insisting on JSON, no route insisting on it, malformed JSON
+refused again, the other-device notice not tied to the account or to the browser's own session, a
+throttle limit of 11, 60 for an address or 30 for refreshes, and in the browser the Start again button
+inside what is remounted, a restart status that is not a new node, a notice that is never cleared,
+headings not sized to their column, code that breaks anywhere, routes with no places to break at, and
+the lists with their indent (the last seven by the browser tests). Four of those survived at first
+and a test was added for each: the reset that leaves the replaced sessions, the account limit checked
+before the digest (a registration past the limit costs no salt), the cookie jar and the second check
+for a taken name (two registrations of one name that arrive together make one account). Two kinds are
+not caught, and cannot be: the own-property reads of fields noted above, which no input can tell from
+plain reads, and each of the four places that check a reset alone, which the others cover (removing
+all of them is caught).
+
 ## How it is built
 
 1. **`stencil build --prod`** compiles the site's components together with the component library.
@@ -922,7 +1141,7 @@ page that needs more is named in `PAGE_BUDGETS` with its reason, and may not be 
 | Total blocking time      | 300 ms | 207 ms at the slowest median (the home page in the bento layout); 251 ms in a run                           |
 | Cumulative layout shift  | 0.02   | 0 in every median; 0.043 in the worst of 1470 runs                                                          |
 | JavaScript               | 295 KB | 290 KB (the sandbox; the home page 280 KB; the brand components' pages: 307 to 343 KB, each its own budget) |
-| CSS                      | 40 KB  | 38.5 KB (the sandbox: 62 KB with its frame's, its own budget)                                               |
+| CSS                      | 40 KB  | 38.5 KB (the sandbox: 62 KB with its frame's, its own budget; the identity demo: 44 KB, its own budget)     |
 | Fonts, images            | 0      | 0                                                                                                           |
 | Requests                 | 55     | 51 (the home page in every layout and two of the brand components' pages)                                   |
 

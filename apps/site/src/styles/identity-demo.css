@@ -1,0 +1,341 @@
+/* The identity demo's page: a stylesheet of its own, linked by that page alone. Every size is a
+   token, as in site.css, and each block takes the room it has, down to a phone with the text
+   enlarged. */
+
+/* A word is broken only when it cannot fit on a line of its own, so the blocks around it make room
+   first. */
+.demo {
+  container: demo / inline-size;
+  overflow-wrap: break-word;
+  padding-block-end: var(--idg-layout-section-gap);
+}
+
+.demo-script-note {
+  margin: 0;
+}
+
+.demo-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--idg-layout-section-gap);
+}
+
+/* What "Start again" draws anew sits in a node of its own that takes no part in the layout. */
+.demo-run {
+  display: contents;
+}
+
+.demo-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(var(--idg-space-m) * var(--idg-density-gap-scale));
+  justify-items: start;
+}
+
+.demo-section > * {
+  max-inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.demo-section h2,
+.demo-section p,
+.demo-section ol,
+.demo-section ul,
+.demo-section dl {
+  margin: 0;
+}
+
+/*
+ * A word is broken inside itself only when it cannot stand alone on a line: `break-word`, unlike
+ * `anywhere`, leaves the width a word asks for alone, so a box is not narrowed until its words
+ * are cut. Where a long name has places it may be broken at, the page marks them (`breakable`).
+ */
+.demo code {
+  font-family: var(--idg-font-family-mono);
+  font-size: 0.9em;
+  overflow-wrap: break-word;
+}
+
+/*
+ * The notice, the credentials and the mails are padded by their column and not by the UX mode's
+ * spacing alone: with text enlarged on a phone a fixed padding leaves less than a word's width.
+ */
+.demo-notice {
+  box-sizing: border-box;
+  display: grid;
+  gap: var(--idg-space-2xs);
+  max-inline-size: min(100%, var(--idg-size-xl));
+  padding: clamp(var(--idg-space-2xs), 4cqi, var(--idg-space-m));
+  border: var(--idg-border-width) var(--idg-border-style) var(--idg-color-border);
+  border-radius: var(--idg-shape-radius-md);
+  background: var(--idg-color-bg-subtle);
+  overflow-wrap: break-word;
+}
+
+.demo-notice p {
+  margin: 0;
+}
+
+/*
+ * A grid item is as narrow as its longest word unless it is allowed to shrink, and then the word
+ * overflows the box; allowed to, a word that cannot stand alone on a line is broken, which is the
+ * lesser fault. Where a word can stand alone it does, because `break-word` does not narrow a box.
+ */
+.demo-notice > *,
+.demo-credentials > div,
+.demo-credentials dd {
+  min-inline-size: 0;
+}
+
+.demo-notice-title {
+  font-weight: var(--idg-font-weight-semibold);
+}
+
+.demo-steps,
+.demo-limits {
+  box-sizing: border-box;
+  display: grid;
+  gap: var(--idg-space-xs);
+  padding-inline-start: var(--idg-space-l);
+  max-inline-size: min(100%, var(--idg-density-measure));
+}
+
+/*
+ * The notes of what the demo leaves out have no indent and no bullets, a rule at their start
+ * instead: with the text enlarged on a phone, an indent leaves a column narrower than "authenticator".
+ */
+.demo-limits {
+  list-style: none;
+  padding-inline-start: 0;
+}
+
+.demo-limits li {
+  padding-inline-start: clamp(var(--idg-space-3xs), 3cqi, var(--idg-space-xs));
+  border-inline-start: var(--idg-border-width-thick, 3px) var(--idg-border-style)
+    var(--idg-color-border);
+}
+
+/*
+ * The steps keep the indent of their numbers while the column is wide for the text. Once the text
+ * is enlarged on a phone, the steps give it up for the rule the notes have, with the numbers
+ * inside: an indent leaves a column narrower than "password". Where the type scale of a UX mode
+ * makes a word of the notes ("Confirming") wider than the column itself, the text is sized to it.
+ */
+/* In rem, so that it follows the browser's text size and not the UX mode's, which enlarges the section's own. */
+@container (inline-size < 12rem) {
+  .demo-steps {
+    list-style-position: inside;
+    padding-inline-start: 0;
+  }
+
+  .demo-steps li,
+  .demo-limits li {
+    font-size: min(1em, 13cqi);
+  }
+
+  .demo-steps li {
+    padding-inline-start: clamp(var(--idg-space-3xs), 3cqi, var(--idg-space-xs));
+    border-inline-start: var(--idg-border-width-thick, 3px) var(--idg-border-style)
+      var(--idg-color-border);
+  }
+}
+
+.demo-steps li,
+.demo-limits li {
+  min-inline-size: 0;
+  overflow-wrap: break-word;
+}
+
+/*
+ * The section's own width is what a heading is sized to: with the text enlarged on a phone the
+ * heading's size in the type scale is wider than the column for "Requests", which would be broken.
+ */
+.demo-section {
+  container-type: inline-size;
+}
+
+.demo .demo-section h2 {
+  font-size: min(calc(var(--idg-font-size-step-3) * var(--idg-ux-type-scale)), 17cqi);
+}
+
+.demo-credentials {
+  display: grid;
+  gap: var(--idg-space-xs);
+  padding: clamp(var(--idg-space-2xs), 4cqi, var(--idg-space-m));
+  border: var(--idg-border-width) var(--idg-border-style) var(--idg-color-border);
+  border-radius: var(--idg-shape-radius-md);
+  background: var(--idg-color-bg-subtle);
+}
+
+.demo-credentials dt {
+  color: var(--idg-color-text-muted);
+  font-size: calc(var(--idg-font-size-step-neg1) * var(--idg-ux-type-scale));
+}
+
+.demo-credentials dd {
+  margin: 0;
+  overflow-wrap: break-word;
+}
+
+/*
+ * What the page draws only once it runs in the browser (the menu, the forms, the profile) is given
+ * the room it takes, so the mail, the requests and the rest below do not move when it arrives. It
+ * is a minimum: a narrow column or larger text gives the forms more. Its width does not depend on
+ * what it holds, which a script adds.
+ */
+.demo-account {
+  inline-size: 100%;
+  min-block-size: 30rem;
+}
+
+/* The signed-out forms and the signed-in profile each read in a column no wider than a form's. */
+.demo-signed-out,
+.demo-signed-in {
+  display: grid;
+  gap: calc(var(--idg-space-m) * var(--idg-density-gap-scale));
+  inline-size: 100%;
+  max-inline-size: min(100%, var(--idg-size-l));
+}
+
+.demo-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--idg-space-xs);
+}
+
+.demo-form,
+.demo-reset {
+  box-sizing: border-box;
+  display: grid;
+  gap: calc(var(--idg-space-m) * var(--idg-density-gap-scale));
+  justify-items: start;
+  /* With the text enlarged on a phone, a padding in rem would leave the form a few pixels. */
+  padding: clamp(
+    var(--idg-space-2xs),
+    4cqi,
+    calc(var(--idg-space-l) * var(--idg-density-gap-scale))
+  );
+  border: var(--idg-border-width) var(--idg-border-style) var(--idg-color-border);
+  border-radius: var(--idg-shape-radius-md);
+  background: var(--idg-color-bg-subtle);
+}
+
+.demo-reset {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.demo-form > *,
+.demo-reset > * {
+  justify-self: stretch;
+  min-inline-size: 0;
+}
+
+.demo-hint {
+  display: grid;
+  gap: var(--idg-space-s);
+  justify-items: start;
+}
+
+.demo-hint p {
+  margin: 0;
+}
+
+.demo-register {
+  display: grid;
+}
+
+.demo-register p {
+  margin: 0;
+}
+
+.demo-register p:empty {
+  block-size: 0;
+}
+
+.demo-register p:not(:empty) {
+  margin-block-end: var(--idg-space-s);
+}
+
+.demo-device {
+  display: grid;
+  justify-items: start;
+}
+
+.demo-device p {
+  margin: 0;
+  color: var(--idg-color-text-muted);
+}
+
+/*
+ * A status with no words yet stays in the accessibility tree, so that the words are announced when
+ * they come, and takes no room: its height is set to nothing, as an empty line would still have
+ * one, and the space beside it comes with the words.
+ */
+.demo-device p:empty {
+  block-size: 0;
+}
+
+.demo-device p:not(:empty) {
+  margin-block-start: var(--idg-space-xs);
+}
+
+.demo-pending,
+.demo-empty,
+.demo-lede {
+  color: var(--idg-color-text-muted);
+}
+
+.demo-lede {
+  max-inline-size: min(100%, var(--idg-density-measure));
+}
+
+.demo-mails,
+.demo-log {
+  display: grid;
+  gap: var(--idg-space-xs);
+  inline-size: 100%;
+  max-inline-size: min(100%, var(--idg-size-xl));
+  padding: 0;
+  list-style: none;
+}
+
+.demo-mail {
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--idg-space-2xs) var(--idg-space-m);
+  align-items: baseline;
+  padding: clamp(var(--idg-space-2xs), 3cqi, var(--idg-space-s))
+    clamp(var(--idg-space-2xs), 4cqi, var(--idg-space-m));
+  border: var(--idg-border-width) var(--idg-border-style) var(--idg-color-border);
+  border-radius: var(--idg-shape-radius-md);
+  background: var(--idg-color-bg-subtle);
+}
+
+/* The address and the time are broken where a line of a phone with enlarged text cannot hold them. */
+.demo-mail > span {
+  min-inline-size: 0;
+  overflow-wrap: break-word;
+}
+
+.demo-state {
+  font-weight: var(--idg-font-weight-semibold);
+}
+
+.demo-state[data-state="usable"] {
+  color: var(--idg-color-text);
+}
+
+.demo-state[data-state="expired"],
+.demo-state[data-state="replaced"],
+.demo-state[data-state="used"] {
+  color: var(--idg-color-text-muted);
+}
+
+.demo-log li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--idg-space-xs);
+}

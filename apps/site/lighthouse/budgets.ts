@@ -50,6 +50,16 @@ const BRAND_CHUNKS =
   "The page's examples run the brand components, whose code is loaded for them: ";
 
 export const PAGE_BUDGETS: Readonly<Record<string, PageBudget>> = {
+  "/sandbox/identity/": {
+    reason:
+      "The page loads a stylesheet of its own besides the tokens, the site's and the table cards' " +
+      "(assets/identity-demo.css, 5,682 bytes, 1,175 as gzip). Each file is transferred with the " +
+      "response headers the site sends, about 4 KB, so the fourth costs 5.4 KB over the three's " +
+      "38.5 KB: 43,907 bytes in every run (JavaScript 267,784, within the default). The table " +
+      "cards' file is linked by every page of the shell (checks/built-site.test.ts), and a rule " +
+      "added to the site's own stylesheet would be loaded by every page, so the page keeps its own.",
+    limits: { cssBytes: 44_000 },
+  },
   "/sandbox/": {
     reason: `${SANDBOX_FRAME_LOAD}60 KB of style in all, the frame's 15 KB of it.`,
     limits: { cssBytes: 62_000 },

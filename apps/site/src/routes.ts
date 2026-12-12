@@ -18,6 +18,7 @@ export type PageComponent =
   | "site-content-page"
   | "site-account-page"
   | "site-sandbox-page"
+  | "site-identity-demo-page"
   | "site-sandbox-frame"
   | "site-not-found";
 
@@ -38,7 +39,8 @@ interface RouteFields {
 
 interface LivePage extends RouteFields {
   readonly status: "live";
-  readonly component: "site-home" | "site-variations" | "site-sandbox-page";
+  readonly component:
+    "site-home" | "site-variations" | "site-sandbox-page" | "site-identity-demo-page";
 }
 
 /** A reading page, drawn by one component from the content page of its slug. */
@@ -267,6 +269,16 @@ export const ROUTES: readonly Route[] = [
       "Try every component live in an isolated frame: set each property, watch its events and share what you made by its address.",
     status: "live",
     component: "site-sandbox-page",
+  },
+  {
+    path: "/sandbox/identity/",
+    parent: "/sandbox/",
+    label: "Identity demo",
+    title: "Identity demo",
+    description:
+      "Register, sign in, edit a profile and reset a password with the real identity components, against a backend that lives only in this page.",
+    status: "live",
+    component: "site-identity-demo-page",
   },
 ];
 
