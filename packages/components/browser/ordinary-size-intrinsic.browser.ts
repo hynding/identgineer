@@ -127,6 +127,15 @@ const COMPONENTS: Readonly<Record<string, Markup>> = {
     element("span", { slot: "title" }, "Card expires soon"),
     "Update the payment method before September.",
   ),
+  // An open dialog, not modal so that the eight copies the probe draws do not wait for one another.
+  // Its box is fixed to the window, so the parents change nothing of it: what is compared is the
+  // box itself, which a rule that changed the dialog's gutters, padding or heading would move.
+  dialog: element(
+    "idg-dialog",
+    { heading: "Demo choices and everything about them", open: "", modal: "false" },
+    element("p", {}, "Choose what this demo may record about what you do in it."),
+  ),
+  "consent banner": element("idg-consent-banner", { placement: "inline", asking: "" }),
   accordion: element(
     "idg-accordion",
     {},
@@ -167,6 +176,7 @@ const CONTEXTS: Readonly<
   },
   "an inline block": { style: "display: inline-block", sized: "content", beside: "none" },
   "a 150px column": { style: "inline-size: 150px", sized: "fixed", beside: "none" },
+  "a 160px column": { style: "inline-size: 160px", sized: "fixed", beside: "none" },
   "a 200px column": { style: "inline-size: 200px", sized: "fixed", beside: "none" },
   "a 260px column": { style: "inline-size: 260px", sized: "fixed", beside: "none" },
 };
@@ -195,6 +205,12 @@ const CONTEXTS: Readonly<
 // - idg-card: the padding's reach, the heading's break-word and the card's break-word up to 40rem
 //   (main: break-word and the smaller padding under 28rem);
 // - idg-select: the padding's, the chevron room's, the invalid mark's and the chevron's reach;
+// - idg-dialog: the body's positioning (main: static) and, under 14rem of window, the gutter, the
+//   padding, the gap and the heading's size, which are set back to the sizes the dialog has at any
+//   window (the rule has no effect at 320px or more at 100% text, so any threshold raised into a
+//   phone's width is seen here);
+// - idg-consent-banner: the buttons' minimum width (main: none, so a long label let a control
+//   overflow its host and overlap its neighbour);
 // - idg-alert: break-word on the content;
 // - idg-accordion-item: break-word on the heading.
 const REFERENCE: Readonly<Record<string, string>> = {
@@ -251,6 +267,15 @@ const REFERENCE: Readonly<Record<string, string>> = {
     .native, .invalid .native { padding-inline-end: calc(1.5em + var(--idg-space-2xs)); }
     .invalid-mark { margin-inline-end: 1.5em; }
     .chevron { inset-inline-end: var(--idg-density-control-padding-inline); }`,
+  "idg-dialog": `
+    .dialog {
+      --_gutter: calc(var(--idg-space-s) * var(--idg-density-gap-scale));
+      --_pad: calc(var(--idg-space-m) * var(--idg-density-gap-scale));
+      --_gap: calc(var(--idg-space-s) * var(--idg-density-gap-scale));
+    }
+    .heading { font-size: calc(var(--idg-font-size-step-2) * var(--idg-ux-type-scale)); }
+    .body { position: static; }`,
+  "idg-consent-banner": `.choices > idg-button { min-inline-size: 0; }`,
   "idg-alert": `.content { overflow-wrap: normal; }`,
   "idg-accordion-item": `.title { overflow-wrap: normal; }`,
 };
@@ -272,6 +297,8 @@ interface Size {
   headingWordWider: boolean;
   /** How far, in pixels, an accordion heading's text runs across its chevron, at most over its lines. */
   overChevron: number;
+  /** A consent banner's buttons: each one's width, and how far its control (the native button) reaches past the button's own box. */
+  buttons: { width: number; controlOver: number }[];
 }
 
 async function place(page: Page, component: Markup): Promise<void> {
@@ -317,6 +344,14 @@ async function place(page: Page, component: Markup): Promise<void> {
   );
   await hydrated(page);
   await settleFrames(page);
+  // A dialog rises and fades in over a fraction of a second, and is measured where it stands.
+  await page.evaluate(() => {
+    for (const dialog of document.querySelectorAll("idg-dialog")) {
+      const native = dialog.shadowRoot?.querySelector(".dialog");
+      if (!native) throw new Error("a dialog of the probe draws no box");
+      for (const animation of native.getAnimations()) animation.finish();
+    }
+  });
 }
 
 function sizes(page: Page): Promise<Size[]> {
@@ -326,8 +361,12 @@ function sizes(page: Page): Promise<Size[]> {
       if (!host) throw new Error(`no component in ${parent.dataset.context ?? ""}`);
       const contentSized =
         parent.dataset.sized === "content" || getComputedStyle(host).display.startsWith("inline");
-      const own = host.getBoundingClientRect();
-      const room = parent.getBoundingClientRect();
+      // A dialog's host draws no box of its own: its box is the native dialog, fixed to the window.
+      const subject =
+        host.localName === "idg-dialog" ? host.shadowRoot?.querySelector(".dialog") : host;
+      if (!subject) throw new Error(`no box to measure in ${parent.dataset.context ?? ""}`);
+      const own = subject.getBoundingClientRect();
+      const room = subject === host ? parent.getBoundingClientRect() : own;
       interface Edges {
         left: number;
         right: number;
@@ -439,6 +478,18 @@ function sizes(page: Page): Promise<Size[]> {
           }
         }
       }
+      const buttons: { width: number; controlOver: number }[] = [];
+      for (const button of host.localName === "idg-consent-banner"
+        ? (host.shadowRoot?.querySelectorAll("idg-button") ?? [])
+        : []) {
+        const control = button.shadowRoot?.querySelector("button, a")?.getBoundingClientRect();
+        if (!control) throw new Error("a banner's button draws no control");
+        const box = button.getBoundingClientRect();
+        buttons.push({
+          width: box.width,
+          controlOver: Math.max(0, control.right - box.right, box.left - control.left),
+        });
+      }
       return {
         context: parent.dataset.context ?? "",
         width: own.width,
@@ -447,31 +498,42 @@ function sizes(page: Page): Promise<Size[]> {
         overflow,
         headingWordWider,
         overChevron,
+        buttons,
       };
     }),
   );
 }
 
+/**
+ * The components whose entry takes back only their own rules: what they draw inside them (the
+ * banner's buttons) keeps the adjustments it has, since those have entries and tests of their own and
+ * the banner's rule is compared by itself.
+ */
+const OWN_RULES_ONLY = new Set(["idg-consent-banner", "idg-dialog"]);
+
 /** Takes the narrow adjustments out of every component in the probe, nested ones too. */
 async function withReference(page: Page): Promise<void> {
-  await page.evaluate((reference) => {
-    const walk = (root: ParentNode): void => {
-      for (const element of root.querySelectorAll("*")) {
-        const inner = element.shadowRoot;
-        if (!inner) continue;
-        const css = reference[element.localName];
-        if (css !== undefined) {
-          const sheet = new CSSStyleSheet();
-          sheet.replaceSync(css);
-          inner.adoptedStyleSheets = [...inner.adoptedStyleSheets, sheet];
+  await page.evaluate(
+    ([reference, ownOnly]) => {
+      const walk = (root: ParentNode): void => {
+        for (const element of root.querySelectorAll("*")) {
+          const inner = element.shadowRoot;
+          if (!inner) continue;
+          const css = reference[element.localName];
+          if (css !== undefined) {
+            const sheet = new CSSStyleSheet();
+            sheet.replaceSync(css);
+            inner.adoptedStyleSheets = [...inner.adoptedStyleSheets, sheet];
+          }
+          if (!ownOnly.includes(element.localName)) walk(inner);
         }
-        walk(inner);
-      }
-    };
-    const probe = document.querySelector("#probe");
-    if (!probe) throw new Error("no probe");
-    walk(probe);
-  }, REFERENCE);
+      };
+      const probe = document.querySelector("#probe");
+      if (!probe) throw new Error("no probe");
+      walk(probe);
+    },
+    [REFERENCE, [...OWN_RULES_ONLY]] as const,
+  );
   await settleFrames(page);
 }
 
@@ -484,10 +546,14 @@ const AT_375 = new Set([
   "short vertical tabs",
   "vertical tabs with an icon and a badge",
 ]);
-for (const width of [320, 375, 768]) {
+// The consent banner's buttons are also compared at 1280px, where a design's own sizes are largest and
+// a column of 160px was once drawn 0.58px wider than it was.
+const AT_1280 = new Set(["consent banner"]);
+for (const width of [320, 375, 768, 1280]) {
   test.describe(`at ${String(width)}px and 100% text a component is the size it was in a parent sized by its content or a narrow column`, () => {
     for (const [name, component] of Object.entries(COMPONENTS)) {
       if (width === 375 && !AT_375.has(name)) continue;
+      if (width === 1280 && !AT_1280.has(name)) continue;
       test(name, async ({ page }) => {
         test.setTimeout(120_000);
         await page.setViewportSize({ width, height: 900 });
@@ -510,6 +576,32 @@ for (const width of [320, 375, 768]) {
           await withReference(page);
           const expected = await sizes(page);
           expect(found.length).toBe(Object.keys(CONTEXTS).length);
+          found.forEach((size, index) => {
+            const reference = expected[index];
+            if (!reference) return;
+            size.buttons.forEach((button, at) => {
+              const before = reference.buttons[at];
+              if (!before) return;
+              // The one difference allowed of a banner's button, which is never narrower than its
+              // longest word and padding now (its host's minimum was zero): where its control was
+              // wider than the button's box, drawn over what was beside it or past the banner's
+              // padding, the button is as wide as the control, and no wider. So a button is the
+              // width it was, but for the width its control reached past it, which is 0.58px in a
+              // 160px column in brutalist at 1280px and wider, and more in a banner squeezed in a
+              // flex row at 320 to 390px. Never narrower, and the control is inside it.
+              const same = Math.abs(button.width - before.width) <= 0.5;
+              const mended =
+                before.controlOver > 0.5 &&
+                button.controlOver <= 0.5 &&
+                button.width >= before.width - 0.5 &&
+                button.width <= before.width + before.controlOver + 0.5;
+              if (!same && !mended) {
+                failures.push(
+                  `${design}, ${size.context}: button ${String(at + 1)} is ${button.width.toFixed(2)}px wide, was ${before.width.toFixed(2)}px, its control ${before.controlOver.toFixed(2)}px past it, now ${button.controlOver.toFixed(2)}px`,
+                );
+              }
+            });
+          });
           found.forEach((size, index) => {
             const reference = expected[index];
             if (!reference) return;

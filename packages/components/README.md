@@ -114,10 +114,11 @@ narrows to make room for the list (about 20 to 135px in the demo's designs: 19 t
 and about 40 to 135px from 400 to 560px, narrowest near 440px).
 
 A card's heading breaks a word wider than its room inside itself at any window width and any text
-size, not only up to 40rem, since a heading's words are the widest a card holds. That is the one
-change at 100% text to a component that fitted: a card whose heading's longest word is wider than
-its content box (in a narrow column) is taller than it was, where that word used to run into the
-padding.
+size, not only up to 40rem, since a heading's words are the widest a card holds. That is one of two changes
+at 100% text to a component that fitted: a card whose heading's longest word is wider
+than its content box (in a narrow column) is taller than it was, where that word used to run into the
+padding. The other is a consent banner's button, which is as wide as its control where the control
+was wider than the button (see `idg-consent-banner`).
 
 At 100% text and ordinary widths a component is otherwise the size it was in any parent, including
 one sized by its content (a `min-content` or `max-content` track, a table cell, a flex row beside
@@ -758,6 +759,16 @@ description, which is why tooltips use the description properties above.
 - **Nested dialogs** stack in the top layer; Escape closes the top one. Closing a dialog closes the
   dialogs open inside it first, innermost first, each reporting the reason `method`, so none is left
   in the top layer once its parent is hidden.
+- **Large text on a narrow screen.** At 320px with the text at 200% the window is 10rem wide, and
+  the dialog's gutter, padding and gap, which grow with the text, would leave a column of a few
+  words. Where the window is under 14rem (`@media (max-width: 14rem)`, which counts in the browser's
+  text size and which no phone reaches at 100%: 320px is 20rem) they take their smallest steps and
+  the heading takes the size of the text, so a word of it keeps its line beside the close button. At
+  100% text a dialog is the size it was in every window a phone has
+  (`browser/ordinary-size-intrinsic.browser.ts`). The body is `position: relative`, so that a control
+  placed out of the flow inside it (the hidden input of a switch) stays inside the scrolling body: its
+  containing block would be the dialog, whose overflow a focused control outside the box scrolls even
+  though it is hidden, taking the heading and the close button out of view.
 - **Looks.** The scrim is the theme's text colour at low opacity, then varies by design through
   style queries: translucent and blurred for glass, a hatch for hard-shadow designs, a checker for
   pixel, a pale frosted veil where a design has no surface border, a paper wash for editorial. The
@@ -1596,6 +1607,14 @@ the DOM and the Tab order) and "Choose". No control closes it, and Escape or ign
 consent. After a choice, focus goes back to the element that had it before the banner, else to
 the page's `<main>` (given `tabindex="-1"` only while it has focus), and a polite live region
 (part `status`) says "Analytics accepted." or "Analytics declined.".
+
+Its buttons never shrink below their longest word and padding (`min-inline-size: min-content`),
+whatever share of the row they are given: where two do not fit side by side the row breaks, and where
+one is in a column narrower than that, it is as wide as its control and no wider than the control
+reaches. A button that was narrower than its own control, which was drawn over what was beside it, is
+therefore as wide as the control: at 100% text that is a banner squeezed in a flex row beside text at
+320 to 390px, and 0.58px in a 160px column in brutalist at 1280px and wider, and nothing else changed
+(`browser/ordinary-size-intrinsic.browser.ts`).
 
 Props `consent`, `labels` (`ConsentBannerLabels`, every string, partial objects merged over the
 English defaults), `placement` (`bottom`, `top`, `inline`), `announce-signal`, `preferences` (the
