@@ -974,7 +974,7 @@ body. The page puts it on the heading of its consent section instead, after a ch
 banner and after one saved in the preferences dialog that the banner opened. The library's defect is
 not fixed here.
 
-**Its bytes** (`node lighthouse/run.ts --only /sandbox/tracking/`, full Chromium, five runs): 274,536 of
+**Its bytes** (`node lighthouse/run.ts --only /sandbox/tracking/`, full Chromium, five runs): 274,624 of
 JavaScript in 47 requests, 44,100 of CSS, a layout shift of 0. The CSS is over the default 40,000, so the
 page has its own entry in `PAGE_BUDGETS` (44,200) with the reason beside it: it loads one stylesheet of its
 own (7,305 bytes: the identity demo's rules followed by its own, built in one file when the page is
