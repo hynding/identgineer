@@ -930,7 +930,7 @@ tracker queues 25 events or 12,288 bytes in a storage of 20,000 characters, and 
 to what a new session says by `initial-state.test.ts`): the consent question (the library's `asking`), the
 network and event buttons, the empty lists, the three figures at zero and the table with no row. The script
 then finds what is there, so no block holds room for what comes later and none moves when it runs. The
-preferences are a dialog (the banner's "Choose" and the page's "Demo analytics choices" open it) drawn by
+preferences are a dialog (the banner's "Choose" and the page's "Demo choices" open it) drawn by
 the script alone, out of the section's flow, so they take no room. Two things are not the same before and
 after the script, and are not hidden: the consent question's three buttons are drawn unavailable until the
 tracker gives them a consent object (the same size, so the hydration screenshot test masks those buttons and

@@ -26,7 +26,7 @@ export const BANNER_LABELS: ConsentBannerLabels = {
 };
 
 export const PREFERENCES_LABELS: ConsentPreferencesLabels = {
-  title: "Demo analytics choices",
+  title: "Demo choices",
   intro:
     "Choose what this demo may record about what you do in it. Nothing changes until you save.",
   necessaryTitle: "Necessary",
@@ -44,7 +44,7 @@ export const PREFERENCES_LABELS: ConsentPreferencesLabels = {
   save: "Save demo preferences",
   erase: "Withdraw and erase demo data",
   eraseQuestion:
-    "Withdraw your consent and erase what analytics stored in this demo's memory? The demo will ask again.",
+    "Withdraw your demo consent and erase what analytics stored in this demo's memory? The demo will ask again.",
   eraseConfirm: "Yes, withdraw and erase demo data",
   eraseCancel: "Keep my demo choice",
   changedElsewhere:
@@ -54,7 +54,8 @@ export const PREFERENCES_LABELS: ConsentPreferencesLabels = {
     "Your choice in this demo was changed elsewhere, so the question about erasing was closed.",
   savedOn: "Demo preferences saved. Analytics are on.",
   savedOff: "Demo preferences saved. Analytics are off.",
-  erased: "Your consent is withdrawn and what analytics stored in this demo's memory is erased.",
+  erased:
+    "Your demo consent is withdrawn and what analytics stored in this demo's memory is erased.",
   saveError:
     "Your preferences could not be saved in the demo's memory, so nothing has changed. Please try again.",
   eraseError: "Your choice could not be erased from the demo's memory. Please try again.",

@@ -54,7 +54,7 @@ export function demoPreferences(page: Page): Locator {
 
 /** Opens the demo's preferences, a dialog, with the button the demo draws for it. */
 export async function openPreferences(page: Page): Promise<void> {
-  await click(page, page.getByRole("button", { name: "Demo analytics choices", exact: true }));
+  await click(page, page.getByRole("button", { name: "Demo choices", exact: true }));
   await expect(demoPreferences(page).getByRole("dialog")).toBeVisible();
 }
 
@@ -245,13 +245,13 @@ export function touchesOf(page: Page): Promise<string[]> {
 
 /** The button that opens the demo's preferences from the page, and the one the consent question draws for it. */
 export function choicesButton(page: Page): Locator {
-  return page.getByRole("button", { name: "Demo analytics choices", exact: true });
+  return page.getByRole("button", { name: "Demo choices", exact: true });
 }
 
 /** The preferences dialog, found by its name, which says it is the demo's. */
 export function preferencesDialog(page: Page): Locator {
   return demoPreferences(page).getByRole("dialog", {
-    name: "Demo analytics choices",
+    name: "Demo choices",
     exact: true,
   });
 }

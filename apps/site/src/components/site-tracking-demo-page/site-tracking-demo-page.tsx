@@ -61,7 +61,7 @@ const STEPS: readonly string[] = [
   "Press an event button before you choose: nothing is recorded, and nothing is stored.",
   "Accept demo analytics, press the buttons, and watch the events wait, leave in one batch and reach the dashboard.",
   "Take the network down, press more buttons, bring it back: the events leave once, in order.",
-  "Make the endpoint ask the tracker to wait, then withdraw consent in the demo's analytics choices and see what the page stored go.",
+  'Make the endpoint ask the tracker to wait, then withdraw your demo consent in "Demo choices" and see what the page stored go.',
 ];
 
 const RESTARTED = "Started again. The tracker, its storage and the endpoint hold nothing.";
@@ -373,7 +373,7 @@ export class SiteTrackingDemoPage {
             labels={BANNER_LABELS}
           />
           <idg-button variant="ghost" size="sm" onClick={this.openPreferences}>
-            Demo analytics choices
+            Demo choices
           </idg-button>
         </div>
         {session === undefined ? null : (

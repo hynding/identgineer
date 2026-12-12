@@ -225,9 +225,7 @@ LAYOUTS.forEach((layout, layoutIndex) => {
         (node) => node.ignored !== true && node.role?.value === "dialog",
       );
       // A design may set the heading in capitals, which the name follows.
-      expect(dialogNodes.map((node) => node.name?.value.toLowerCase())).toEqual([
-        "demo analytics choices",
-      ]);
+      expect(dialogNodes.map((node) => node.name?.value.toLowerCase())).toEqual(["demo choices"]);
       const inDialog = (id: string | undefined): boolean => {
         for (let node = id === undefined ? undefined : byId.get(id); node;) {
           if (node.role?.value === "dialog") return true;
@@ -785,7 +783,7 @@ test(
     await heard();
     await click(page, confirmWithdrawal(page));
     await heard(
-      "Your consent is withdrawn and what analytics stored in this demo's memory is erased.",
+      "Your demo consent is withdrawn and what analytics stored in this demo's memory is erased.",
     );
 
     for (const text of said) expect(text).not.toMatch(THIS_SITE);
