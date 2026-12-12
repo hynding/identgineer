@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { SESSIONS_PER_ACCOUNT } from "./limits.ts";
 import { DEMO_ACCOUNT, MOCK_BACKEND_URL } from "./mock-backend.ts";
 import { START, envelope, setupBackend } from "./test-support.ts";
 
@@ -356,6 +357,34 @@ describe("a session of another device", () => {
     backend.addDevice(1);
     await post("/api/auth/logout", { scope: "all" }, { token });
     expect(backend.hasAddedDevice(1), "after every session was ended").toBe(false);
+  });
+
+  it("is refused for an account that holds the most sessions, and the visitor's own is never dropped for it", async () => {
+    const { backend, get, signInDemo } = setupBackend();
+    const { token } = await signInDemo();
+    for (let n = 1; n < SESSIONS_PER_ACCOUNT; n += 1)
+      expect(backend.addDevice(1), String(n)).toBe(true);
+    expect(backend.canAddDevice(1)).toBe(false);
+    expect(backend.addDevice(1)).toBe(false);
+    const list = (await get(SESSIONS, { token })).body as { data: { current: boolean }[] };
+    expect(list.data).toHaveLength(SESSIONS_PER_ACCOUNT);
+    expect(list.data.some((session) => session.current)).toBe(true);
+    expect((await get("/api/users/me", { token })).status).toBe(200);
+  });
+
+  it("drops the oldest session but never the one a sign-in opens, when the form signs in at the limit", async () => {
+    const { clock, backend, get, signInDemo } = setupBackend();
+    const first = await signInDemo();
+    for (let n = 1; n < SESSIONS_PER_ACCOUNT; n += 1) {
+      clock.advance(1_000);
+      expect(backend.addDevice(1)).toBe(true);
+    }
+    clock.advance(1_000);
+    const again = await signInDemo();
+    expect((await get("/api/users/me", { token: again.token })).status).toBe(200);
+    expect((await get("/api/users/me", { token: first.token })).status).toBe(401);
+    const list = (await get(SESSIONS, { token: again.token })).body as { data: unknown[] };
+    expect(list.data).toHaveLength(SESSIONS_PER_ACCOUNT);
   });
 
   it("is opened for an account by the page, listed under its device's name and not current", async () => {

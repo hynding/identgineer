@@ -53,4 +53,23 @@ describe("what the sessions keep", () => {
     expect(sessions.verify(other.jwt)).toBeDefined();
     expect(sessions.verify(tokens.jwt)).toBeDefined();
   });
+
+  it("moves the access tokens of a refreshed session to its successor before it prunes, so a refresh at the limit costs the device nothing", () => {
+    const { sessions } = setup();
+    const opened = Array.from({ length: SESSIONS_PER_ACCOUNT }, () => sessions.open(1, here));
+    const last = opened.at(-1);
+    const next = sessions.rotate(last?.refreshToken ?? "");
+    expect(sessions.verify(last?.jwt ?? "")).toBeDefined();
+    expect(sessions.verify(next?.jwt ?? "")).toBeDefined();
+    expect(sessions.of(1)).toHaveLength(SESSIONS_PER_ACCOUNT);
+  });
+
+  it("says whether an account has room for another session", () => {
+    const { sessions } = setup();
+    for (let n = 0; n < SESSIONS_PER_ACCOUNT - 1; n += 1) sessions.open(1, here);
+    expect(sessions.hasRoom(1)).toBe(true);
+    sessions.open(1, here);
+    expect(sessions.hasRoom(1)).toBe(false);
+    expect(sessions.hasRoom(2)).toBe(true);
+  });
 });
