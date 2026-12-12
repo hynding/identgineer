@@ -61,6 +61,11 @@ describe("stripping the comments of a stylesheet", () => {
     expect(() => withoutComments("a/**/\u00a0b{color:red}")).toThrow(/line 1.*comment/);
   });
 
+  it("removes a comment that follows a semicolon, which is a boundary before it", () => {
+    expect(withoutComments("a{b:c;/**/d:e}")).toBe("a{b:c;d:e}");
+    expect(() => withoutComments("a{b:c/**/d:e}")).toThrow(/line 1.*comment/);
+  });
+
   it("removes two comments that touch as one, which stand at a boundary only as a pair", () => {
     expect(withoutComments("a/**//**/ b{}")).toBe("a b{}");
     expect(() => withoutComments("a/**//**/b{}")).toThrow(/line 1.*comment/);
@@ -107,6 +112,14 @@ describe("the rules of a stylesheet", () => {
       ),
     ).toBe(4);
   });
+
+  it("are counted past an escaped quote, which does not end its string", () => {
+    expect(ruleCount('a::before { content: "\\"{"; } b { }')).toBe(2);
+    const source = 'a::before { content: "\\"{"; } /* c */ b { }';
+    expect(() => {
+      checkShipped(source, withoutComments(source));
+    }).not.toThrow();
+  });
 });
 
 describe("the stylesheet that is shipped", () => {
@@ -127,10 +140,10 @@ describe("the stylesheet that is shipped", () => {
   it("is refused with a rule less or more than the source has", () => {
     expect(() => {
       checkShipped(source, "a { color: red; }\n");
-    }).toThrow(/1 rule.* 2/);
+    }).toThrow(/has 1 rule, the source 2\./);
     expect(() => {
       checkShipped(source, "a { color: red; }\nb { color: blue; }\nc { }\n");
-    }).toThrow(/3 rules.* 2/);
+    }).toThrow(/has 3 rules, the source 2\./);
   });
 
   it("is refused with any other change to what the source says, with the same rules", () => {

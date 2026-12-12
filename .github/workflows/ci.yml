@@ -80,8 +80,9 @@ jobs:
     # another, the navigation's rows at every width one, the identity demo's flow and sweeps one, the
     # layouts suite another, and every other suite two.
     # Playwright's shards split by the number of tests, not their length, so the parts are chosen
-    # by tag and file (apps/site/browser/parts.ts), each under about six minutes on two workers
-    # after the build. The limit leaves room for a slow runner.
+    # by tag and file (apps/site/browser/parts.ts), each of a few minutes on two workers
+    # after the build, the sandbox's the longest at about thirteen. The limit leaves room for a slow
+    # runner.
     timeout-minutes: 20
     strategy:
       fail-fast: false

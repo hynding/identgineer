@@ -176,6 +176,11 @@ const UNUSED_OUTPUT = ["host.config.json", "build/site.js", "build/index.esm.js"
 function sandboxStylesheet(): string {
   const look = buttonLookOfComponent({ sizes: ["sm"], variants: ["ghost"] });
   const source = `${look}\n${readFileSync(join(SITE, "src/styles/sandbox.css"), "utf8")}`;
+  return strippedStylesheet(source);
+}
+
+/** A stylesheet without its comments, checked against its source before it is served. */
+function strippedStylesheet(source: string): string {
   const shipped = withoutComments(source);
   checkShipped(source, shipped);
   return shipped;
@@ -243,7 +248,7 @@ async function prerender(): Promise<void> {
   write(SANDBOX_STYLESHEET.slice(1), sandboxStylesheet());
   write(
     IDENTITY_DEMO_STYLESHEET.slice(1),
-    withoutComments(readFileSync(join(SITE, "src/styles/identity-demo.css"), "utf8")),
+    strippedStylesheet(readFileSync(join(SITE, "src/styles/identity-demo.css"), "utf8")),
   );
   write(HEAD_SCRIPT, headScript(headScriptOptions(backend)));
   write("sitemap.xml", sitemapXml(siteUrl, noIndex, generated));
