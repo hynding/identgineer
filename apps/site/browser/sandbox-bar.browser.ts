@@ -33,7 +33,7 @@ const bar = (page: Page) => page.locator("details.sandbox-bar");
 const selects = (page: Page) => page.locator(".sandbox-bar idg-select");
 
 /** The bounds, in CSS pixels, that the README states. */
-export const BOUNDS = { wideBar: 152, wide: 168, phone: 72 } as const;
+export const BOUNDS = { wideBar: 144, wide: 160, phone: 72 } as const;
 
 test.describe("the variation bar's size above the preview", () => {
   test(

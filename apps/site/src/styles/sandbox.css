@@ -202,7 +202,7 @@
 
     .sandbox-bar > .sandbox-bar-controls {
       grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: calc(var(--idg-space-xs) * var(--idg-density-gap-scale));
+      gap: calc(var(--idg-space-2xs) * var(--idg-density-gap-scale));
       padding-block-start: 0;
       /* A step smaller and tighter for the labels and the fields in it, which read these tokens. */
       --idg-font-size-step-0: var(--idg-font-size-step-neg1);

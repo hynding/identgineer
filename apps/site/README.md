@@ -494,11 +494,12 @@ events, which the log shows. Setting the control again (off, then on) draws the 
   each of the four axes (the eight values the registry of `@identgineer/variations` has for each)
   and the scheme (system, light, dark), each starting at "Follow the page", which sets nothing;
   "Follow the page" as a button puts every choice back at once. The bar is small, so that the
-  preview is in view while it is used (`browser/sandbox-bar.browser.ts` holds the bounds): from
+  preview is in view while it is used (`browser/sandbox-bar.browser.ts` holds it to 144px for the bar and 160px added above the stage
+  at 1440x900, and to 72px added at 390x844): from
   64rem of window its eight controls are two rows of four with their labels a step smaller, and
-  its bar is 147px tall at 1440x900 with the default look and adds 161px above the stage (the
-  first version was 322px tall and added 357px), the stage starting at 900px where the page had it
-  at 739px; below 64rem it is a native `<details>` disclosure, closed, whose summary says the look
+  its bar is 143px tall (under 9rem) at 1440x900 with the default look and adds 156px above the
+  stage (the first version was 322px tall and added 357px), the stage starting at 895px where the
+  page had it at 739px, so its top is still under a 900px window's edge; below 64rem it is a native `<details>` disclosure, closed, whose summary says the look
   in words ("Preview look: following the page, Fit"; "Preview look: theme Ember, 768 pixels wide"),
   and adds 62px above the stage at 390x844 (the first version added 836px, which put the stage at
   1550px where the page had it at 714px). Whether it is open is the visitor's and is not in the
@@ -1421,8 +1422,8 @@ after "Follow the page"; that each choice sets the frame's root attribute and no
 no other axis; that the system scheme is the frame's no `data-scheme` where the page is dark; that
 an axis left to follow follows a change made with the Appearance control and one the preview sets
 does not, until "Follow the page"; the live region's words; the keyboard alone; each preset and the
-field setting the frame element's width and its window's, Fit filling the stage, a text that is no
-width kept as a draft beside the reason with the width unchanged; a media query and a container
+field (typed key by key, applied on Enter or on leaving it, and nothing while typing, whatever the prefixes: 2561, 3000 and 99999 over 500) setting the frame element's width and its window's, Fit filling the stage, a text that is no
+width refused whole and kept as a draft beside the reason with the width unchanged and no draft over an address opened; a media query and a container
 query inside the preview (`idg-card`, `idg-layout`) answering to the width; the stage scrolling
 sideways to the frame's end, by keyboard too, with the page never scrolling, at 320px with the text
 at 100% and 200%; the address written only where set, opened as shared, changed by another address,
@@ -1431,7 +1432,8 @@ dropped, the bar's, the field's and "Follow the page"; an edit past the address'
 with the reason beside the control; "Start again" and the look kept across another component;
 nothing above the stage or the stage's own width moving with any choice; a width change measured
 from the most, and one height however a width was reached; the bar and a scrolling stage fitting at
-320 and 1920px in every design and UX mode; and axe in the eight layouts. A file of its own
+320 and 1920px in every design and UX mode; and axe in the eight layouts. The bar's size and its disclosure (`browser/sandbox-bar.browser.ts`) are held in a file of their
+own, and the fit sweep runs with the disclosure closed and open, in every layout and UX mode of every design at 320px, with the text at 100% and 200%. A file of its own
 (`browser/sandbox-stage.browser.ts`) runs with scrollbars hidden and shown and holds that nothing
 under the stage moves between widths. The unit tests (`preview-look.test.ts`, `state-look.test.ts`,
 the render message in `protocol.test.ts`) hold the width's range and spelling, the check of a
