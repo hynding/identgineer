@@ -42,6 +42,7 @@ describe("where a sign-in leads", () => {
       "/account/properties/",
       "/dashboard/",
       "/sandbox/",
+      "/sandbox/identity/",
     ]);
   });
 

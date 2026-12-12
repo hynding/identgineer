@@ -20,7 +20,7 @@ import {
 } from "../src/routes.ts";
 import { SAMPLE_PICTURES, type Catalogue } from "../src/sandbox/catalogue.ts";
 import { frameCatalogue, sandboxCatalogue } from "../src/sandbox/catalogue-build.ts";
-import { checkShipped, withoutComments } from "./css-comments.ts";
+import { checkShipped, withoutComments } from "./strip-css-comments.ts";
 import { resolveSiteContent } from "./cms-content.ts";
 import { renderDocument, renderFrameDocument, type DocumentAssets } from "./document.ts";
 import {
@@ -66,12 +66,14 @@ const ICON = "/assets/favicon.svg";
 const TOKENS = "/assets/tokens.css";
 /** The sandbox page's own stylesheet, which no other page loads. */
 const SANDBOX_STYLESHEET = "/assets/sandbox.css";
+/** The identity demo's own stylesheet, which no other page loads. */
+const IDENTITY_DEMO_STYLESHEET = "/assets/identity-demo.css";
 /** The preview frame's stylesheets: the tokens and its own, nothing of the site's pages. */
 const FRAME_STYLESHEETS = [TOKENS, "/assets/sandbox-frame.css"];
 
 /**
  * The files a page loads; the head script is that of a build that tracks itself or not, and the
- * sandbox's page adds its own stylesheet.
+ * sandbox's page and the identity demo's add their own stylesheets.
  */
 function documentAssets(options: HeadScriptOptions, page: PrerenderedPage): DocumentAssets {
   return {
@@ -81,6 +83,7 @@ function documentAssets(options: HeadScriptOptions, page: PrerenderedPage): Docu
       "/assets/site.css",
       "/assets/table-cards.css",
       ...(page.component === "site-sandbox-page" ? [SANDBOX_STYLESHEET] : []),
+      ...(page.component === "site-identity-demo-page" ? [IDENTITY_DEMO_STYLESHEET] : []),
     ],
     moduleScript: MODULE_SCRIPT,
     icon: ICON,
@@ -238,6 +241,10 @@ async function prerender(): Promise<void> {
   // page carries them in its head, as a stylesheet, whichever of its blocks is a table.
   write("assets/table-cards.css", tableCardsCss());
   write(SANDBOX_STYLESHEET.slice(1), sandboxStylesheet());
+  write(
+    IDENTITY_DEMO_STYLESHEET.slice(1),
+    withoutComments(readFileSync(join(SITE, "src/styles/identity-demo.css"), "utf8")),
+  );
   write(HEAD_SCRIPT, headScript(headScriptOptions(backend)));
   write("sitemap.xml", sitemapXml(siteUrl, noIndex, generated));
   write("robots.txt", robotsTxt(siteUrl));
