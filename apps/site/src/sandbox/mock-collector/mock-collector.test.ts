@@ -10,6 +10,7 @@ import {
   MAX_HELD_EVENTS,
   MAX_LOGGED_EVENTS_PER_REQUEST,
   MAX_LOGGED_REQUESTS,
+  MAX_SEEN_EVENT_IDS,
   THROTTLE_RETRY_AFTER_SECONDS,
 } from "./limits.ts";
 import { createMockCollector } from "./mock-collector.ts";
@@ -416,7 +417,23 @@ describe("the mock collector's limits", () => {
     expect(collector.limits).toEqual({
       heldEvents: MAX_HELD_EVENTS,
       loggedRequests: MAX_LOGGED_REQUESTS,
+      seenEventIds: MAX_SEEN_EVENT_IDS,
     });
+  });
+
+  it("does not hold an event again that it let go of, when it is sent again", async () => {
+    const { clock, collector, send } = setup();
+    const answers = Array.from({ length: MAX_HELD_EVENTS + 5 }, (_, index) =>
+      send(fetchBatchText([eventOf(index + 1)])),
+    );
+    clock.advance(ANSWER_DELAY_MS);
+    await Promise.all(answers);
+    const again = send(fetchBatchText([eventOf(1)]));
+    clock.advance(ANSWER_DELAY_MS);
+    expect((await again).status).toBe(202);
+    expect(collector.events()).toHaveLength(MAX_HELD_EVENTS);
+    expect(collector.events()[0]?.id).toBe(idOf(6));
+    expect(collector.events().some((event) => event.id === idOf(1))).toBe(false);
   });
 
   it("lists at most its cap of requests, the newest, numbered as they came", async () => {
