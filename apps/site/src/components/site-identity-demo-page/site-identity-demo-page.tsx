@@ -20,6 +20,11 @@ const SHOWN_REQUESTS = 30;
 const RESTARTED =
   "Started again. Only the demo account is left, and every session and mail is gone.";
 
+/** Said by the page itself: the client reads the backend's refusal of a full demo as a failure it cannot name. */
+const ACCOUNTS_FULL = `The demo holds ${String(ACCOUNTS_PER_PAGE)} accounts and has no room for another. Choose Start again to clear them.`;
+
+const DEVICE_LIMIT = `This account holds ${String(SESSIONS_PER_ACCOUNT)} sessions, the most the demo keeps. End one in the list to add another device.`;
+
 type FormView = "sign-in" | "register" | "reset";
 
 const FORM_VIEWS: readonly { readonly view: FormView; readonly label: string }[] = [
@@ -183,9 +188,17 @@ export class SiteIdentityDemoPage {
   /** True while a device the page added has its session open for the signed-in account: never stale. */
   private deviceNotice(): string {
     const { identity, backend } = this;
-    return identity.status === "signed-in" && backend?.hasAddedDevice(identity.user.id) === true
+    if (identity.status !== "signed-in" || backend === undefined) return "";
+    if (!backend.canAddDevice(identity.user.id)) return DEVICE_LIMIT;
+    return backend.hasAddedDevice(identity.user.id)
       ? "Another device signed in. It is in the list of sessions."
       : "";
+  }
+
+  /** Whether the signed-in account has room for another session, which is what the device button asks. */
+  private hasRoomForDevice(): boolean {
+    const { identity, backend } = this;
+    return identity.status === "signed-in" && backend?.canAddDevice(identity.user.id) === true;
   }
 
   /**
@@ -313,7 +326,12 @@ export class SiteIdentityDemoPage {
       case "sign-in":
         return <idg-sign-in {...clientOf(client)} />;
       case "register":
-        return <idg-register {...clientOf(client)} />;
+        return (
+          <div class="demo-register">
+            {this.backend?.accountsLeft() === 0 ? <p class="demo-full">{ACCOUNTS_FULL}</p> : null}
+            <idg-register {...clientOf(client)} />
+          </div>
+        );
       case "reset":
         return this.renderReset(client);
     }
@@ -330,7 +348,12 @@ export class SiteIdentityDemoPage {
       <div class="demo-signed-in">
         <idg-profile client={client} key={this.profileRun} heading-level={3} />
         <div class="demo-device">
-          <idg-button variant="secondary" onClick={this.addDevice}>
+          <idg-button
+            variant="secondary"
+            unavailable={!this.hasRoomForDevice()}
+            accessibleDescription={this.hasRoomForDevice() ? undefined : DEVICE_LIMIT}
+            onClick={this.addDevice}
+          >
             Sign in on another device
           </idg-button>
           <p role="status">{this.deviceNotice()}</p>
@@ -449,11 +472,11 @@ export class SiteIdentityDemoPage {
             account here is confirmed from the start.
           </li>
           <li>
-            <strong>Many accounts.</strong> The demo holds at most {ACCOUNTS_PER_PAGE} accounts, and
-            {SESSIONS_PER_ACCOUNT} sessions for each. Past the first limit a new account is refused,
-            and past the second the oldest sessions are dropped. The sign-in and reset limits per
-            minute are those of the CMS&apos;s defaults, so a wait you see is one a real backend
-            would ask for.
+            <strong>Many accounts.</strong> The demo holds at most {ACCOUNTS_PER_PAGE} accounts, and{" "}
+            {SESSIONS_PER_ACCOUNT} sessions for each. Past the first limit a new account is refused.
+            At the second, another device is refused, and a sign-in drops the oldest session. The
+            sign-in and reset limits per minute are those of the CMS&apos;s defaults, so a wait you
+            see is one a real backend would ask for.
           </li>
         </ul>
       </section>

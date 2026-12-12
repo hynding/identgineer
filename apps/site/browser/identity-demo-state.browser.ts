@@ -150,7 +150,7 @@ test.describe("what the identity demo does at its limits", () => {
       await expect(add).toHaveAccessibleDescription(/End one in the list/);
       // One press more changes nothing: the visitor is still signed in on this browser, with
       // every session they had.
-      await add.click();
+      await add.click({ force: true });
       await expect(sessions).toHaveCount(SESSIONS);
       await expect(page.locator(".session-current")).toHaveCount(1);
       await expect(page.locator("idg-profile")).toBeVisible();
@@ -171,8 +171,11 @@ test.describe("what the identity demo does at its limits", () => {
     TAG,
     async ({ page }) => {
       test.setTimeout(120_000);
+      // The backend lets ten registrations through in a minute, as camis does. The page's clock is
+      // moved on past that minute, so the test is not made to wait it out.
+      await page.clock.install();
       await openDemo(page);
-      const full = page.locator(".demo-register p");
+      const full = page.locator(".demo-full");
       const register = async (name: string) => {
         await chooseForm(page, "Register");
         await field(page, "username").fill(name);
@@ -182,6 +185,7 @@ test.describe("what the identity demo does at its limits", () => {
       };
       // The demo account is one of the accounts, so one fewer than the most is left to make.
       for (let made = 1; made < ACCOUNTS; made += 1) {
+        if (made % 8 === 0) await page.clock.fastForward(61_000);
         await chooseForm(page, "Register");
         await expect(full).toHaveCount(0);
         await register(`visitor${String(made)}`);
@@ -193,8 +197,8 @@ test.describe("what the identity demo does at its limits", () => {
       await expect(full).toContainText(`holds ${String(ACCOUNTS)} accounts`);
       await expect(full).toContainText("Start again");
       await register("onetoomany");
-      await expect(page.locator("idg-register [role='alert']")).toBeVisible();
-      await expect(page.locator("idg-profile")).toHaveCount(0);
+      await expect(page.locator("idg-register")).toContainText("Something went wrong");
+      await expect(page.locator("idg-profile")).toBeHidden();
       await expect(full).toBeVisible();
       await page.getByRole("button", { name: "Start again" }).click();
       await chooseForm(page, "Register");
