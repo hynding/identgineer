@@ -1130,7 +1130,7 @@ DESIGNS.forEach((design, designIndex) => {
           // scrolled to the bar that was opened, under a header that sticks: a place no visitor
           // measures a fit from.
           await page.evaluate(() => {
-            window.scrollTo(0, 0);
+            scrollTo(0, 0);
           });
           for (const size of sizes) {
             await page.evaluate((fontSize) => {
