@@ -8,17 +8,51 @@ export function withoutComments(css: string): string {
   let index = 0;
   while (index < css.length) {
     if (css.startsWith("/*", index)) {
-      const end = css.indexOf("*/", index + 2);
-      if (end === -1)
-        throw new Error(`A comment starting on line ${lineOf(css, index)} never ends.`);
-      index = end + 2;
+      const end = commentEnd(css, index);
+      refuseJoin(css, index, end, kept);
+      index = end;
       continue;
+    }
+    if (css.charAt(index) === "\\") {
+      throw new Error(
+        `On line ${lineOf(css, index)}, a backslash outside a string may escape what follows; write it another way.`,
+      );
     }
     const end = literalEnd(css, index);
     kept += css.slice(index, end);
     index = end;
   }
   return kept.replace(/\n{2,}/g, "\n").trimStart();
+}
+
+/** The index after the comment at `start`, and after any comment that follows it at once. */
+function commentEnd(css: string, start: number): number {
+  let end = start;
+  while (css.startsWith("/*", end)) {
+    const close = css.indexOf("*/", end + 2);
+    if (close === -1) throw new Error(`A comment starting on line ${lineOf(css, end)} never ends.`);
+    end = close + 2;
+  }
+  return end;
+}
+
+const BOUNDARY_BEFORE = /[\s{};]/;
+const BOUNDARY_AFTER = /[\s}]/;
+
+/** Removing a comment between two tokens would join them (`1px/**\/2px`), so only one at a boundary goes. */
+function refuseJoin(css: string, start: number, end: number, kept: string): void {
+  const before = kept.at(-1);
+  const after = css.charAt(end);
+  const safe =
+    before === undefined ||
+    BOUNDARY_BEFORE.test(before) ||
+    after === "" ||
+    BOUNDARY_AFTER.test(after);
+  if (!safe) {
+    throw new Error(
+      `On line ${lineOf(css, start)}, a comment stands between two tokens that would join once it is removed; put a space beside it.`,
+    );
+  }
 }
 
 /** The index after the string or url() starting at `start`, or after its one character when it starts neither. */

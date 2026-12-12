@@ -53,6 +53,21 @@ describe.skipIf(!built)("the identity demo in the built site", () => {
     expect(served).toContain(".demo-form");
   });
 
+  it("serves the rules of its source: the same tokens, only the comments and the blank lines gone", () => {
+    const served = readFileSync(join(WWW, "assets/identity-demo.css"), "utf8");
+    const source = readFileSync(
+      fileURLToPath(new URL("../src/styles/identity-demo.css", import.meta.url)),
+      "utf8",
+    );
+    const tokens = (css: string) => css.replace(/\s+/g, " ").trim();
+    expect(tokens(served)).toBe(tokens(source.replace(/\/\*[\s\S]*?\*\//g, "")));
+    for (const mark of ["{", "}", ";"]) {
+      expect(served.split(mark).length).toBe(
+        source.replace(/\/\*[\s\S]*?\*\//g, "").split(mark).length,
+      );
+    }
+  });
+
   it("is linked from the sandbox page", () => {
     const links = [...documentOf(pageFile("/sandbox/")).querySelectorAll("a")].map((link) =>
       link.getAttribute("href"),
