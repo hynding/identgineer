@@ -716,10 +716,15 @@ differences and no others:
   acting for it; the replaced session is no longer listed, its refresh token is refused, and ending
   its id still answers 200 and ends nothing, as on the real API), and an account's sessions,
   replaced ones included, are kept to 20, the replaced dropped first and then the oldest, with their
-  access tokens; the access tokens that ran out are dropped whenever one is issued; the page holds at
-  most 20 accounts, and a registration past that is refused with a 507 (the client reads a 400
-  `ApplicationError` as "check your email", which would say something false). The page lists the
-  limits.
+  access tokens, but never the session that is in use: a sign-in or a refresh that would go over the
+  limit drops another (a refresh moves the access tokens to its successor first), and the page's
+  "Sign in on another device" is refused at the limit, with the button marked unavailable and the
+  reason said beside it; the access tokens that ran out are dropped whenever one is issued; the page holds at
+  most 20 accounts, and a registration past that is refused with a 507 `InsufficientStorageError`. The client maps a status
+  it does not know to "Something went wrong. Try again later." and never passes on what a server
+  says, so the page says the rest itself: by the register form, "the demo holds 20 accounts" and to
+  choose Start again (a 400 `ApplicationError` would have been read as "check your email", which
+  would say something false). The page lists the limits.
 - _Hostile input:_ a body over 65,536 characters is refused with 413, a body sent as something
   other than JSON to one of the writes camis' `StrapiJsonBody` guards with 415, and a body of any
   type that does not parse is read as an empty one, so the route names the fields it lacks (400
@@ -799,10 +804,11 @@ differences and no others:
   the storage or the console; the code's ten minutes, replaced codes, "Start again"; the channel,
   locks and storage; a hostile name drawn as text; the fit at 320px and at 200% text in every design
   with every layout and two UX modes of each pair, in the states that fill the page most; the fit at
-  320 and 390px with the text at 200% as the browser's setting makes it (`setBrowserTextSize`, the
-  default font size, which is how the repository defines 200% text; the sweep above sets the size on
-  the root element, which a rule in `rem` follows and a browser setting is not), in every layout with
-  a design, a theme and a UX mode of its own, where no word is broken inside itself and nothing is
+  320px, and at 390px for half of the pairs, with the text at 200% as the browser's setting makes it
+  (`setBrowserTextSize`, the default font size, which is how the repository defines 200% text; the
+  sweep above sets the size on the root element, which a rule in `rem` follows and a browser setting
+  is not), for every UX mode in every layout with a design, a theme and a scheme turned with the
+  pair, and for every design in the narrowest column (bento with focus), where no word is broken inside itself and nothing is
   cut, spilled or overlapped in what the demo draws (the words inside the library's own alerts, the
   forms, the profile and the menu are the components' reflow suite's); the notice that another
   device signed in, which is derived from the sessions the account has and so goes when the device's
@@ -812,7 +818,7 @@ differences and no others:
   axe in every layout, light and dark, in five states.
 
 The headings are sized to their column (`17cqi` at most), the lists of what the demo leaves out have
-no indent, text breaks with `overflow-wrap: break-word` (which, unlike `anywhere`, does not narrow a
+no indent, and the steps give theirs up for the same rule once the text is enlarged on a phone (a column under 15em wide), with both rules thinned there, text breaks with `overflow-wrap: break-word` (which, unlike `anywhere`, does not narrow a
 box until its words are cut) and a route or an address offers places to break at (a route after `/` and `-`, an address after `@`
 and each `.`, a time at its space; the reset code, eight characters, at none), the grids and the
 notice may shrink below their longest word, so a word is broken inside itself only where it cannot stand alone on a line, and then rather
