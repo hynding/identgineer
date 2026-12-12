@@ -21,7 +21,11 @@ describe("the events the collector holds", () => {
       added: 1,
       repeated: 2,
     });
-    expect(held.all().map((event) => event.id)).toEqual([eventOf(1).id, eventOf(2).id, eventOf(3).id]);
+    expect(held.all().map((event) => event.id)).toEqual([
+      eventOf(1).id,
+      eventOf(2).id,
+      eventOf(3).id,
+    ]);
   });
 
   it("drops the oldest when it holds more than its cap, and keeps counting from where it was", () => {
