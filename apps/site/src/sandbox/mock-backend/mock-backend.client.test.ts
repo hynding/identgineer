@@ -8,6 +8,7 @@ import { createManualClock } from "@identgineer/identity/testing";
 import { afterEach, describe, expect, it } from "vitest";
 import { sequentialIds } from "./ids.ts";
 import { createMockBackend, DEMO_ACCOUNT, MOCK_BACKEND_URL } from "./mock-backend.ts";
+import { ACCOUNTS_PER_PAGE } from "./limits.ts";
 import { PASSWORD, START } from "./test-support.ts";
 
 /**
@@ -208,6 +209,23 @@ describe("the identity client against the mock backend", () => {
       client.register({ username: "other", email: DEMO_ACCOUNT.email, password: PASSWORD }),
     ).resolves.toEqual({ outcome: "check-email" });
     expect(client.getState().status).not.toBe("signed-in");
+  });
+
+  it("reads the refusal of a registration past the account limit as a failure, not as the neutral answer of a taken address", async () => {
+    const { clock, client } = setup();
+    for (let n = 1; n < ACCOUNTS_PER_PAGE; n += 1) {
+      await client.register({
+        username: `u${String(n)}`,
+        email: `u${String(n)}@example.test`,
+        password: PASSWORD,
+      });
+      await client.signOut();
+      clock.advance(10_000);
+    }
+    const refused = await failure(
+      client.register({ username: "last", email: "last@example.test", password: PASSWORD }),
+    );
+    expect(refused.code).toBe("unknown");
   });
 
   it("reads a username that names another address as a validation failure of the username", async () => {

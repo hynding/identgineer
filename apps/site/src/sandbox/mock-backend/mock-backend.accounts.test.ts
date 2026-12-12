@@ -200,10 +200,10 @@ describe("how many accounts the page holds", () => {
       password: PASSWORD,
     });
     expect(refused).toMatchObject({
-      status: 400,
+      status: 507,
       body: envelope(
-        400,
-        "ApplicationError",
+        507,
+        "InsufficientStorageError",
         `This demo holds at most ${String(ACCOUNTS_PER_PAGE)} accounts. Choose "Start again" to clear them.`,
       ),
     });
@@ -227,7 +227,7 @@ describe("how many accounts the page holds", () => {
         post(REGISTER, { username: name, email: `${name}@example.test`, password: PASSWORD }),
       ),
     );
-    expect(both.map((reply) => reply.status).sort()).toEqual([200, 400]);
+    expect(both.map((reply) => reply.status).sort()).toEqual([200, 507]);
   });
 
   it("lets two registrations of one name that arrive together make only one account", async () => {

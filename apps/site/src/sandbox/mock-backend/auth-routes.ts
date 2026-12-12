@@ -87,7 +87,10 @@ const register: Route = {
       );
     }
     const taken = applicationError("Email or Username are already taken");
-    const full = applicationError(
+    // Not an ApplicationError, which the client reads as the neutral "check your email" of a taken name.
+    const full = strapiError(
+      507,
+      "InsufficientStorageError",
       `This demo holds at most ${String(ACCOUNTS_PER_PAGE)} accounts. Choose "Start again" to clear them.`,
     );
     const refusal = (): Answer | undefined => {
