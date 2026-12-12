@@ -50,6 +50,8 @@ export interface MockBackend {
   readonly outbox: () => readonly MockMail[];
   /** Opens a session of another device for the account, so the session list has another to end. */
   readonly addDevice: (userId: number) => boolean;
+  /** Whether a device `addDevice` signed in still has its session open for the account. */
+  readonly hasAddedDevice: (userId: number) => boolean;
   /** Calls the listener after each request answered and each reset; returns the function that stops it. */
   readonly subscribe: (listener: () => void) => () => void;
 }
@@ -174,6 +176,10 @@ export const createMockBackend = (options: MockBackendOptions = {}): MockBackend
       notify();
       return true;
     },
+    hasAddedDevice: (userId) =>
+      current.sessions
+        .of(userId)
+        .some((session) => DEVICE_NAMES.some((name) => name === session.deviceName)),
     subscribe: (listener) => {
       listeners.add(listener);
       return () => {

@@ -14,6 +14,10 @@ import { SiteShell } from "../../shell/site-shell";
 /** The newest requests the page lists; the backend keeps more. */
 const SHOWN_REQUESTS = 30;
 
+/** Said after each "Start again", by a node made anew each time so the same words are heard again. */
+const RESTARTED =
+  "Started again. Only the demo account is left, and every session and mail is gone.";
+
 type FormView = "sign-in" | "register" | "reset";
 
 const FORM_VIEWS: readonly { readonly view: FormView; readonly label: string }[] = [
@@ -73,9 +77,8 @@ export class SiteIdentityDemoPage {
   @State() private now = Date.now();
   /** Remounts the profile, which lists the sessions once when it is drawn. */
   @State() private profileRun = 0;
-  /** Remounts the whole stage after "Start again", so every element starts with the new client. */
+  /** Remounts what the demo shows after "Start again", so every element starts with the new client. */
   @State() private run = 0;
-  @State() private deviceNotice = "";
   /** Whether the client has found out who is signed in, which is what the account section waits for. */
   @State() private restored = false;
 
@@ -155,7 +158,6 @@ export class SiteIdentityDemoPage {
     this.release();
     backend.reset();
     this.showFirstForm();
-    this.deviceNotice = "";
     this.run += 1;
     this.start();
   };
@@ -163,10 +165,16 @@ export class SiteIdentityDemoPage {
   private readonly addDevice = (): void => {
     const { identity, backend } = this;
     if (identity.status !== "signed-in" || backend === undefined) return;
-    const added = backend.addDevice(identity.user.id);
-    this.deviceNotice = added ? "Another device signed in. It is in the list of sessions." : "";
-    if (added) this.profileRun += 1;
+    if (backend.addDevice(identity.user.id)) this.profileRun += 1;
   };
+
+  /** True while a device the page added has its session open for the signed-in account: never stale. */
+  private deviceNotice(): string {
+    const { identity, backend } = this;
+    return identity.status === "signed-in" && backend?.hasAddedDevice(identity.user.id) === true
+      ? "Another device signed in. It is in the list of sessions."
+      : "";
+  }
 
   private renderNotice() {
     return (
@@ -212,6 +220,9 @@ export class SiteIdentityDemoPage {
         <idg-button variant="secondary" onClick={this.startAgain}>
           Start again
         </idg-button>
+        <p role="status" class="demo-restarted">
+          {this.run === 0 ? null : <span key={this.run}>{RESTARTED}</span>}
+        </p>
       </section>
     );
   }
@@ -302,7 +313,7 @@ export class SiteIdentityDemoPage {
           <idg-button variant="secondary" onClick={this.addDevice}>
             Sign in on another device
           </idg-button>
-          <p role="status">{this.deviceNotice}</p>
+          <p role="status">{this.deviceNotice()}</p>
         </div>
       </div>,
       <div slot="fallback" class="demo-signed-out">
@@ -437,13 +448,15 @@ export class SiteIdentityDemoPage {
           <p class="demo-script-note script-note">
             The demo needs JavaScript: the backend it talks to runs in your browser.
           </p>
-          <div class="needs-script demo-stage" key={this.run}>
+          <div class="needs-script demo-stage">
             {this.renderNotice()}
             {this.renderIntroduction()}
-            {this.renderAccount()}
-            {this.renderMail()}
-            {this.renderRequests()}
-            {this.renderLimits()}
+            <div class="demo-run" key={this.run}>
+              {this.renderAccount()}
+              {this.renderMail()}
+              {this.renderRequests()}
+              {this.renderLimits()}
+            </div>
           </div>
         </div>
       </SiteShell>

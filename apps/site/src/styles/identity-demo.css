@@ -20,6 +20,11 @@
   gap: var(--idg-layout-section-gap);
 }
 
+/* What "Start again" draws anew sits in a node of its own that takes no part in the layout. */
+.demo-run {
+  display: contents;
+}
+
 .demo-section {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

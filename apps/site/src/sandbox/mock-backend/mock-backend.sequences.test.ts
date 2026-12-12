@@ -59,7 +59,10 @@ const run = async (
   return transcript;
 };
 
-const signIn = (identifier = DEMO_ACCOUNT.email, password = DEMO_ACCOUNT.password) => ({
+const signIn = (
+  identifier: string = DEMO_ACCOUNT.email,
+  password: string = DEMO_ACCOUNT.password,
+) => ({
   body: { identifier, password },
 });
 
