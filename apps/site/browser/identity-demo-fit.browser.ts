@@ -84,46 +84,83 @@ DESIGNS.forEach((design, designIndex) => {
 const WIDTHS = [320, 390] as const;
 const LIBRARY_ELEMENTS =
   "idg-alert, idg-profile, idg-sign-in, idg-register, idg-password-reset, idg-user-menu";
+// Every UX mode meets every layout, as a mode changes what a column holds (focus drops chrome,
+// spacious adds room) and a layout changes how wide the column is: a sample that pairs them by a
+// fixed step never met focus with bento. The design, theme and scheme turn with the pair.
 LAYOUTS.forEach((layout, layoutIndex) => {
-  for (const width of WIDTHS) {
-    test(
-      `the identity demo in ${layout} at ${String(width)}px with the browser's text size at 200%: nothing cut or spilled, no word broken, no controls over each other`,
-      { tag: IDENTITY_DEMO_TAG },
-      async ({ page }) => {
-        test.setTimeout(90_000);
-        const design = DESIGNS[(layoutIndex + width) % DESIGNS.length] ?? "classic";
-        const theme = THEMES[(layoutIndex * 3 + width) % THEMES.length] ?? "aurora";
-        const ux = UX_MODES[(layoutIndex * 5 + width) % UX_MODES.length] ?? "comfortable";
-        const scheme = layoutIndex % 2 === 0 ? "light" : "dark";
-        await page.setViewportSize({ width, height: 900 });
-        await openDemo(
-          page,
-          `?idg-design=${design}&idg-theme=${theme}&idg-layout=${layout}&idg-ux=${ux}&idg-scheme=${scheme}`,
-        );
-        await setBrowserTextSize(page, 200);
-        const problems: string[] = [];
-        const check = async (state: string) => {
-          await settled(page);
-          const where = `${design}/${theme}/${ux}/${scheme} ${state}`;
-          // The words inside the library's own elements (a form's error, the profile's headings
-          // and buttons) are the components' reflow suite's (packages/components/browser), where
-          // their text size is theirs to meet. What the demo draws around them is held here.
-          const { brokenWords, cut, spilled, overlapping } = await misfitsOf(
+  UX_MODES.forEach((ux, uxIndex) => {
+    const pair = layoutIndex * UX_MODES.length + uxIndex;
+    for (const width of WIDTHS) {
+      // The narrowest width is where every pair is held; the wider one takes half of them.
+      if (width !== WIDTHS[0] && pair % 2 === 1) continue;
+      test(
+        `the identity demo in ${layout} with ${ux} at ${String(width)}px with the browser's text size at 200%: nothing cut or spilled, no word broken, no controls over each other`,
+        { tag: IDENTITY_DEMO_TAG },
+        async ({ page }) => {
+          test.setTimeout(90_000);
+          const design = DESIGNS[pair % DESIGNS.length] ?? "classic";
+          const theme = THEMES[(pair * 3) % THEMES.length] ?? "aurora";
+          const scheme = pair % 3 === 0 ? "dark" : "light";
+          await page.setViewportSize({ width, height: 900 });
+          await openDemo(
             page,
-            ".demo",
-            LIBRARY_ELEMENTS,
+            `?idg-design=${design}&idg-theme=${theme}&idg-layout=${layout}&idg-ux=${ux}&idg-scheme=${scheme}`,
           );
-          for (const word of brokenWords) problems.push(`${where}: "${word}" broken`);
-          for (const what of cut) problems.push(`${where}: ${what} cut`);
-          for (const what of spilled) problems.push(`${where}: ${what} spilled`);
-          for (const pair of overlapping) problems.push(`${where}: ${pair} overlap`);
-        };
-        await askForCode(page, "demo@example.test");
-        await check("with a code asked for");
-        await signInWithAnotherDevice(page);
-        await check("signed in");
-        expect(problems).toEqual([]);
-      },
-    );
-  }
+          await setBrowserTextSize(page, 200);
+          const problems: string[] = [];
+          const check = async (state: string) => {
+            await settled(page);
+            const where = `${design}/${theme}/${ux}/${scheme} ${state}`;
+            // The words inside the library's own elements (a form's error, the profile's headings
+            // and buttons) are the components' reflow suite's (packages/components/browser), where
+            // their text size is theirs to meet. What the demo draws around them is held here.
+            const { brokenWords, cut, spilled, overlapping } = await misfitsOf(
+              page,
+              ".demo",
+              LIBRARY_ELEMENTS,
+            );
+            for (const word of brokenWords) problems.push(`${where}: "${word}" broken`);
+            for (const what of cut) problems.push(`${where}: ${what} cut`);
+            for (const what of spilled) problems.push(`${where}: ${what} spilled`);
+            for (const pair of overlapping) problems.push(`${where}: ${pair} overlap`);
+          };
+          await askForCode(page, "demo@example.test");
+          await check("with a code asked for");
+          await signInWithAnotherDevice(page);
+          await check("signed in");
+          expect(problems).toEqual([]);
+        },
+      );
+    }
+  });
+});
+
+// The narrowest column the demo has: the bento layout with the focus mode, at the smallest phone,
+// with the browser's text at 200%, in every design. What a design spends on spacing is what the
+// column loses, and a sweep that gives each pair one design can miss the one that breaks a word.
+DESIGNS.forEach((design) => {
+  test(
+    `the identity demo in ${design}, in bento with focus at 320px with the browser's text size at 200%: no word broken, nothing cut or spilled`,
+    { tag: IDENTITY_DEMO_TAG },
+    async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 900 });
+      await openDemo(
+        page,
+        `?idg-design=${design}&idg-theme=aurora&idg-layout=bento&idg-ux=focus&idg-scheme=light`,
+      );
+      await setBrowserTextSize(page, 200);
+      await settled(page);
+      const { brokenWords, cut, spilled, overlapping } = await misfitsOf(
+        page,
+        ".demo",
+        LIBRARY_ELEMENTS,
+      );
+      expect({ brokenWords, cut, spilled, overlapping }).toEqual({
+        brokenWords: [],
+        cut: [],
+        spilled: [],
+        overlapping: [],
+      });
+    },
+  );
 });
