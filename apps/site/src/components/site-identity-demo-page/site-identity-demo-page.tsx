@@ -1,5 +1,6 @@
 import { Build, Component, Prop, State, h } from "@stencil/core";
 import type { IdentityClient, IdentityState } from "@identgineer/identity";
+import { restoreSession } from "../../account/session";
 import { createDemoClient } from "../../sandbox/identity-demo/demo-client";
 import { mailStates, nextChange } from "../../sandbox/identity-demo/mail-state";
 import {
@@ -75,6 +76,8 @@ export class SiteIdentityDemoPage {
   /** Remounts the whole stage after "Start again", so every element starts with the new client. */
   @State() private run = 0;
   @State() private deviceNotice = "";
+  /** Whether the client has found out who is signed in, which is what the account section waits for. */
+  @State() private restored = false;
 
   private backend: MockBackend | undefined;
   private client: IdentityClient | undefined;
@@ -111,6 +114,11 @@ export class SiteIdentityDemoPage {
       if (state.status === "signed-in") this.showFirstForm();
       this.identity = state;
     });
+    // The page asks once, as the account's pages do, and draws the elements after the answer, so
+    // the guard finds the state known and asks nothing again.
+    void restoreSession(client).then(() => {
+      if (this.client === client) this.restored = true;
+    });
   }
 
   private release(): void {
@@ -118,6 +126,7 @@ export class SiteIdentityDemoPage {
     this.unsubscribe = undefined;
     this.client?.dispose();
     this.client = undefined;
+    this.restored = false;
   }
 
   /** Draws the mails again when the code that expires next does, so its state is never stale. */
@@ -279,30 +288,44 @@ export class SiteIdentityDemoPage {
     }
   }
 
+  /**
+   * What the guard shows once the client knows who is signed in. The prerendered page has no client
+   * and draws none of it: each element here repeats its styles in the page, which would count the
+   * forms, the profile and their inputs against the page's bytes for a visitor who sees only the
+   * wait.
+   */
+  private renderSessionParts(client: IdentityClient) {
+    return [
+      <div class="demo-signed-in">
+        <idg-profile client={client} key={this.profileRun} heading-level={3} />
+        <div class="demo-device">
+          <idg-button variant="secondary" onClick={this.addDevice}>
+            Sign in on another device
+          </idg-button>
+          <p role="status">{this.deviceNotice}</p>
+        </div>
+      </div>,
+      <div slot="fallback" class="demo-signed-out">
+        {this.renderFormChoice()}
+        <div class="demo-form">{this.renderForm(client)}</div>
+      </div>,
+    ];
+  }
+
   private renderAccount() {
-    const { client } = this;
+    const client = this.restored ? this.client : undefined;
     return (
       <section class="demo-section" aria-labelledby="demo-account">
         <h2 id="demo-account">Account</h2>
-        <div class="demo-menu">
-          <idg-user-menu {...clientOf(client)}>
-            <span slot="signed-out">Not signed in</span>
-          </idg-user-menu>
-        </div>
+        {client === undefined ? null : (
+          <div class="demo-menu">
+            <idg-user-menu client={client}>
+              <span slot="signed-out">Not signed in</span>
+            </idg-user-menu>
+          </div>
+        )}
         <idg-session-guard {...clientOf(client)}>
-          <div class="demo-signed-in">
-            <idg-profile {...clientOf(client)} key={this.profileRun} heading-level={3} />
-            <div class="demo-device">
-              <idg-button variant="secondary" onClick={this.addDevice}>
-                Sign in on another device
-              </idg-button>
-              <p role="status">{this.deviceNotice}</p>
-            </div>
-          </div>
-          <div slot="fallback" class="demo-signed-out">
-            {this.renderFormChoice()}
-            <div class="demo-form">{this.renderForm(client)}</div>
-          </div>
+          {client === undefined ? null : this.renderSessionParts(client)}
           <p slot="pending" class="demo-pending">
             Starting the demo…
           </p>

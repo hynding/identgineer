@@ -768,6 +768,24 @@ routes answer "This provider is disabled".
 Not covered: Firefox and Safari, and the identity package's contract against a real CMS, which the
 mock is held to only through the fake.
 
+**Its bytes** (`node lighthouse/run.ts --only /sandbox/identity/`, full Chromium, five runs, bytes as
+gzip transfers them): 266,895 of JavaScript in 45 requests (the default allows 295,000 and 55), 43,955
+of CSS, a layout shift of 0, performance 100 and TBT 56 ms. The CSS is over the default 40,000, so
+the page has its own entry in `PAGE_BUDGETS` (44,000), with the reason beside it: the page loads a
+fourth stylesheet, `identity-demo.css`, 1,231 bytes as gzip, and each file costs the site's response
+headers, about 4 KB, on top of the three stylesheets' 38.5 KB. The table cards' stylesheet is linked
+by every page of the shell (a build check holds that), and a rule added to `site.css` would be loaded
+by every page, so the page keeps its own. Two things keep the script small: the prerendered page
+draws none of the forms, the profile or the menu (they are drawn in the browser once the client has
+asked who is signed in, so the page's HTML is 76 KB, not 137 KB, and does not repeat their styles),
+and the page asks for the session through `restoreSession`, as the account's pages do, which keeps
+that module in the chunk it shares with the identity client: the page's first version imported the
+client without it, the bundler split that module into a chunk of its own, and every visit to
+`/sandbox/` fetched one more file (50 requests and 295,060 bytes, over its 295,000). The sandbox is
+now 290,836 bytes of JavaScript in 49 requests and 61,977 of CSS, against 290,485, 49 and 61,977
+before the demo: the 351 bytes are the demo's route in the route table every page's code shares,
+and the sandbox's link to it. No budget was changed.
+
 Mutation checks made by hand (a change to the source, the unit tests run, the change undone): taking
 out `locks: null`, `onOnline: null`, the channel name, the sign-in throttle, the code's expiry
 instant, the single use of a code, the replacing of an older code, the marking of a used code, the
@@ -1036,7 +1054,7 @@ page that needs more is named in `PAGE_BUDGETS` with its reason, and may not be 
 | Total blocking time      | 300 ms | 207 ms at the slowest median (the home page in the bento layout); 251 ms in a run                           |
 | Cumulative layout shift  | 0.02   | 0 in every median; 0.043 in the worst of 1470 runs                                                          |
 | JavaScript               | 295 KB | 290 KB (the sandbox; the home page 280 KB; the brand components' pages: 307 to 343 KB, each its own budget) |
-| CSS                      | 40 KB  | 38.5 KB (the sandbox: 62 KB with its frame's, its own budget)                                               |
+| CSS                      | 40 KB  | 38.5 KB (the sandbox: 62 KB with its frame's, its own budget; the identity demo: 44 KB, its own budget)     |
 | Fonts, images            | 0      | 0                                                                                                           |
 | Requests                 | 55     | 51 (the home page in every layout and two of the brand components' pages)                                   |
 
