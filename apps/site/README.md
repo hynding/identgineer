@@ -831,7 +831,7 @@ Not covered: Firefox and Safari, and the identity package's contract against a r
 mock is held to only through the fake.
 
 **Its bytes** (`node lighthouse/run.ts --only /sandbox/identity/`, full Chromium, five runs, bytes as
-gzip transfers them): 265,269 of JavaScript in 45 requests (the default allows 295,000 and 55), 43,892
+gzip transfers them): 265,307 of JavaScript in 45 requests (the default allows 295,000 and 55), 43,892
 of CSS, a layout shift of 0, performance 100 and TBT under 70 ms. The CSS is over the default 40,000, so
 the page has its own entry in `PAGE_BUDGETS` (44,000), with the reason beside it: the page loads a
 fourth stylesheet, `demo.css` (named `identity-demo.css` until the tracking demo shared it), 1,161 bytes as gzip (served without the comments of its source, which saved about 1,000 bytes of gzip), and each file costs the site's response
@@ -844,9 +844,10 @@ and the page asks for the session through `restoreSession`, as the account's pag
 that module in the chunk it shares with the identity client: the page's first version imported the
 client without it, the bundler split that module into a chunk of its own, and every visit to
 `/sandbox/` fetched one more file (50 requests and 295,060 bytes, over its 295,000). The sandbox is
-now 290,819 bytes of JavaScript in 49 requests and 61,977 of CSS, against 290,485, 49 and 61,977
-before the demo: the 334 bytes are the demo's route in the route table every page's code shares,
-and the sandbox's link to it. No budget was changed.
+now 291,016 bytes of JavaScript in 49 requests and 61,977 of CSS, against 290,485, 49 and 61,977
+before the demo: the 531 bytes are the demo's route in the route table every page's code shares,
+the sandbox's link to it, and the dialog's and the consent banner's rules, which this branch changed
+in the library (40 of them). No budget was changed.
 
 Because the prerender leaves the account block to the browser, the block (`.demo-account`, the menu
 and the forms or the profile) has a minimum height of 30rem (480px at the browser's size), which is
@@ -956,10 +957,11 @@ nowhere at 100% text in any of the 512 looks at 320px, and a layout shift of 0.
 
 The consent components return focus to the page's main landmark after a choice, and look for it with
 `document.querySelector`, which does not see into the layout's shadow tree; so focus fell to the
-body. The page puts it on the heading of its consent section instead. The library's defect is not
-fixed here.
+body. The page puts it on the heading of its consent section instead, after a choice made in the
+banner and after one saved in the preferences dialog that the banner opened. The library's defect is
+not fixed here.
 
-**Its bytes** (`node lighthouse/run.ts --only /sandbox/tracking/`, full Chromium, five runs): 274,330 of
+**Its bytes** (`node lighthouse/run.ts --only /sandbox/tracking/`, full Chromium, five runs): 274,366 of
 JavaScript in 47 requests, 44,100 of CSS, a layout shift of 0. The CSS is over the default 40,000, so the
 page has its own entry in `PAGE_BUDGETS` (44,200) with the reason beside it: it loads one stylesheet of its
 own (7,305 bytes: the identity demo's rules followed by its own, built in one file when the page is
