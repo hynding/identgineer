@@ -249,6 +249,15 @@ describe("an edit of the preview's look", () => {
     }
   });
 
+  it("leaves the state as it is for a text typed for the width that is no width, but only from a control of the state open", () => {
+    const refused = edit({ kind: "width-refused", text: "2561" });
+    expect(made(ALL, refused)).toEqual(ALL);
+    expect(made(OPEN, refused)).toEqual(OPEN);
+    expect(made(OPEN, { ...refused, drawnIn: 2 } as StateEdit, 3)).toEqual({ refused: "gone" });
+    expect(made(OPEN, { ...refused, tag: "idg-icon" } as StateEdit)).toEqual({ refused: "gone" });
+    expect(made(undefined, refused)).toEqual({ refused: "gone" });
+  });
+
   it("is a mistake in the page, and throws, for a value the bar never offers", () => {
     const throws = (change: StateEdit) => {
       expect(() => tryEdit(OPEN, change, CATALOGUE, 0)).toThrow(
