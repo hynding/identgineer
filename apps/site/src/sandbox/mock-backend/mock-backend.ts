@@ -50,6 +50,8 @@ export interface MockBackend {
   readonly outbox: () => readonly MockMail[];
   /** Opens a session of another device for the account, so the session list has another to end. */
   readonly addDevice: (userId: number) => boolean;
+  /** Whether the account has room for another device: the demo never drops a session for one. */
+  readonly canAddDevice: (userId: number) => boolean;
   /** Whether a device `addDevice` signed in still has its session open for the account. */
   readonly hasAddedDevice: (userId: number) => boolean;
   /** Calls the listener after each request answered and each reset; returns the function that stops it. */
@@ -169,13 +171,14 @@ export const createMockBackend = (options: MockBackendOptions = {}): MockBackend
     outbox: () => current.store.mails(),
     addDevice: (userId) => {
       const user = current.store.users.get(userId);
-      if (user === undefined) return false;
+      if (user === undefined || !current.sessions.hasRoom(userId)) return false;
       const deviceName = DEVICE_NAMES[current.devices % DEVICE_NAMES.length] ?? THIS_BROWSER;
       current.devices += 1;
       current.sessions.open(user.id, { deviceName, loginAt: clock.now() });
       notify();
       return true;
     },
+    canAddDevice: (userId) => current.store.users.has(userId) && current.sessions.hasRoom(userId),
     hasAddedDevice: (userId) =>
       current.sessions
         .of(userId)

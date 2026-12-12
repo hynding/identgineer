@@ -84,10 +84,13 @@ export const createSessions = ({ clock, ids }: SessionsOptions) => {
   const of = (userId: number): SessionRecord[] =>
     held(userId).filter((session) => session.status === "active");
 
-  /** Keeps an account to `SESSIONS_PER_ACCOUNT` records: the replaced sessions go first, then the oldest. */
-  const prune = (userId: number): void => {
-    const records = held(userId);
-    const surplus = records.length - SESSIONS_PER_ACCOUNT;
+  /**
+   * Keeps an account to `SESSIONS_PER_ACCOUNT` records: the replaced sessions go first, then the
+   * oldest. The session `keep` names, the one just opened, is never one of them.
+   */
+  const prune = (userId: number, keep: string): void => {
+    const records = held(userId).filter((session) => session.id !== keep);
+    const surplus = held(userId).length - SESSIONS_PER_ACCOUNT;
     if (surplus <= 0) return;
     const rotatedFirst = [
       ...records.filter((session) => session.status === "rotated"),
@@ -111,7 +114,6 @@ export const createSessions = ({ clock, ids }: SessionsOptions) => {
       lastActiveAt: clock.now(),
     };
     sessions.set(session.id, session);
-    prune(userId);
     return {
       session,
       tokens: { jwt: issueAccessToken(userId, session.id), refreshToken: refreshTokenOf(session) },
@@ -119,8 +121,17 @@ export const createSessions = ({ clock, ids }: SessionsOptions) => {
   };
 
   return {
-    open: (userId: number, metadata: SessionMetadata | null): Tokens =>
-      start(userId, metadata?.deviceName ?? null, metadata?.loginAt ?? null).tokens,
+    open: (userId: number, metadata: SessionMetadata | null): Tokens => {
+      const { session, tokens } = start(
+        userId,
+        metadata?.deviceName ?? null,
+        metadata?.loginAt ?? null,
+      );
+      prune(userId, session.id);
+      return tokens;
+    },
+    /** Whether the account can hold another session without one being dropped. */
+    hasRoom: (userId: number): boolean => of(userId).length < SESSIONS_PER_ACCOUNT,
     /**
      * As camis' StrapiSessions::rotate: the session is marked replaced and a successor opens with a
      * new id, a new secret and the device and sign-in time of the first; the access tokens issued
@@ -134,6 +145,8 @@ export const createSessions = ({ clock, ids }: SessionsOptions) => {
       for (const record of accessTokens.values()) {
         if (record.sessionId === current.id) record.sessionId = session.id;
       }
+      // Only now: the replaced session is among those dropped first, and its tokens have moved.
+      prune(current.userId, session.id);
       return tokens;
     },
     /** The access token's record while it is unexpired. */
