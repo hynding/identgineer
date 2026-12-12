@@ -20,5 +20,5 @@ export function splitAfter(text: string, marks: string): string[] {
 export function timeOf(milliseconds: number): string {
   return new Date(milliseconds)
     .toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })
-    .replace(/[  ]/g, " ");
+    .replace(/[\u202f\u00a0]/g, " ");
 }

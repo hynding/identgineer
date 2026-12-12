@@ -37,7 +37,7 @@ describe("splitAfter", () => {
 describe("timeOf", () => {
   it("writes the time of day with seconds, and a plain space where the browser writes a no-break one", () => {
     const written = timeOf(Date.UTC(2026, 0, 1, 15, 4, 5));
-    expect(written).not.toMatch(/[  ]/);
+    expect(written).not.toMatch(/[\u202f\u00a0]/);
     expect(written).toMatch(/\d{1,2}[:.]\d{2}[:.]\d{2}/);
   });
 });
