@@ -53,12 +53,22 @@ export const PAGE_BUDGETS: Readonly<Record<string, PageBudget>> = {
   "/sandbox/identity/": {
     reason:
       "The page loads a stylesheet of its own besides the tokens, the site's and the table cards' " +
-      "(assets/identity-demo.css, 5,596 bytes, 1,161 as gzip). Each file is transferred with the " +
+      "(assets/demo.css, 5,596 bytes, 1,161 as gzip). Each file is transferred with the " +
       "response headers the site sends, about 4 KB, so the fourth costs 5.4 KB over the three's " +
       "38.5 KB: 43,892 bytes in every run (JavaScript 267,784, within the default). The table " +
       "cards' file is linked by every page of the shell (checks/built-site.test.ts), and a rule " +
       "added to the site's own stylesheet would be loaded by every page, so the page keeps its own.",
     limits: { cssBytes: 44_000 },
+  },
+  "/sandbox/tracking/": {
+    reason:
+      "The page loads the stylesheet the two demo pages share (assets/demo.css, 5,596 bytes) and one " +
+      "of its own (assets/tracking-demo.css, 1,701 bytes, 561 as gzip) besides the tokens, the site's " +
+      "and the table cards'. Each file is transferred with the response headers the site sends, about " +
+      "4 KB, so the fifth costs 4.6 KB over the identity demo's 43,892: 48,477 bytes in every run " +
+      "(JavaScript 284,898, within the default). The shared file cannot take the page's rules, which " +
+      "would grow the identity demo's, and the site's own stylesheet is loaded by every page.",
+    limits: { cssBytes: 48_600 },
   },
   "/sandbox/": {
     reason: `${SANDBOX_FRAME_LOAD}60 KB of style in all, the frame's 15 KB of it.`,
