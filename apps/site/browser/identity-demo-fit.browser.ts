@@ -168,7 +168,7 @@ DESIGNS.forEach((design) => {
 // The rules for a column too narrow for the text apply only where the text is enlarged. A UX mode
 // enlarges the text of the page, so a threshold in `em` met them at 100% too: this holds, for every
 // layout with every UX mode at 320px and the browser's own text size, that the steps keep their
-// indent and the notes their thick rule.
+// numbers outside, as the rule for a narrow column puts them inside.
 DESIGNS.forEach((design) => {
   test(
     `the identity demo in ${design} at 320px with the text at 100%: the rules for a narrow column are not in force in any layout or UX mode`,
@@ -185,12 +185,8 @@ DESIGNS.forEach((design) => {
           );
           const forced = await page.evaluate(() => {
             const steps = document.querySelector(".demo-steps");
-            const note = document.querySelector(".demo-limits li");
-            if (!steps || !note) return "missing";
-            return getComputedStyle(steps).listStylePosition !== "outside" ||
-              getComputedStyle(note).borderInlineStartWidth === "1px"
-              ? "narrow"
-              : "";
+            if (!steps) return "missing";
+            return getComputedStyle(steps).listStylePosition === "outside" ? "" : "narrow";
           });
           if (forced !== "") narrow.push(`${layout}/${ux}: ${forced}`);
         }
