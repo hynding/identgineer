@@ -496,21 +496,31 @@ events, which the log shows. Setting the control again (off, then on) draws the 
   "Follow the page", which sets nothing; "Follow the page" as a button puts every choice back at
   once. The bar is a native disclosure, closed until opened, at every width: closed it is one row
   whose summary says the look in words ("Preview look: following the page, Fit"; "Preview look:
-  theme Ember, 768 pixels wide"), and it adds 56 to 61px above the stage (the row, 47px, and the gap
-  after it: 61px at 1440x900, 58px at 1024x768, 56px at 390x844; `browser/sandbox-bar.browser.ts`
-  holds it to 64px at 1440x900, 1536x864, 1366x768, 1280x800, 1280x720, 1024x768 and 390x844). The
-  page's stage began 815px down at 1440x900 and 701px at 1024x768 before the bar, so it is still in
-  the window on load there (876px and 759px); at 1536x864 the bar puts it 12px past the edge, and
-  where the page had it past the edge already (1366x768, 1280x800, 1280x720, 390x844: 806px) it is
-  still. Opened, its eight controls are two rows of four from 64rem of window, with their labels a
-  step smaller, and stacked below, and the stage is pushed down by their height (about 143px wide),
-  which is the visitor's own doing. The bar is above the stage, in the page and on the screen, so a
-  change of the stage's height (a width, a UX mode) cannot move a control in use, and a test holds
-  that with a card of long text at 1440x900 and 1280x720. Typing in a field of the properties
+  theme Ember, 768 pixels wide"), and in the default look it adds 56 to 61px above the stage (the
+  row, 44 to 47px, and the gap after it: 61px at 1440x900, 58px at 1024x768, 56px at 390x844;
+  `browser/sandbox-bar.browser.ts` holds it to 64px at 1440x900, 1536x864, 1366x768, 1280x800,
+  1280x720, 1024x768 and 390x844). Another look is a longer row: from 50 to 100px at 390px and 51 to
+  76px at 1440px across the variations, and more with the text at 200%. The previewed component
+  starts at or below the fold at laptop sizes, with the bar and, on main, without it (main showed 46,
+  21, 40 and 13px of it at 1440x900, 1536x864, 1024x768 and 390x844, and none at the other three), so
+  the bar does not change whether it is in view on load, and no test says it is; the page's top is
+  issue 114. Opened, its eight controls are two rows of four from 64rem of window, with their
+  labels a step smaller, and below that in as many columns as fit, one at a phone's width, and the stage
+  is pushed down by their height (156px at 1440px, 155px at 1024px), which is the visitor's own
+  doing. The bar is above the stage, in the page and on the screen, so a change of the stage's height
+  (a width, a UX mode) cannot move a control in use. Open, the summary is only "Preview look", not
+  the look in words, so a look that wraps a closed row (23 to 28px more at 390px and at 1024px, 51px
+  at 200% text) cannot move a control in use either; the words are for the closed bar, and the stage
+  does not move with any choice made with the bar open. A test holds that with a card of long text at
+  1440x900, 1280x720, 1024x768 and 390x844, in a long look (graphite, brutalist, split-hero,
+  comfortable, light) and at 200% text. Typing in a field of the properties
   leaves as much of the preview in view as the page did, less the closed bar's height. The served
   page and the hydrated one draw the bar at the same height (the summary of the default look is
-  known at build time), and a layout-shift observer sees nothing of the bar move. A control that
-  takes focus without the summary being pressed (a script) opens the bar. Whether it is open is
+  known at build time), and a layout-shift observer sees nothing of the bar move; but a shared
+  address that sets a look is served with the summary of the default look, which becomes the
+  address's words once hydrated, and the row can wrap then (the stage moves 27px at 600 to 768px;
+  main moves more for the same address). A control of a closed bar is out of the focus order, and
+  the browser's find in the page opens the details itself. Whether it is open is
   the visitor's and is not in the address. The labels say "Preview theme", "Preview design", "Preview layout",
   "Preview UX mode" and "Preview scheme", so none is the name of a control of the site's own
   Appearance panel on the same page. The options are made from the registry, so a value added to it
@@ -1657,9 +1667,9 @@ at 100% and 200%; the address written only where set, opened as shared, changed 
 and 19 hostile settings refused and counted; an edit from a control drawn before an opening
 dropped, the bar's, the field's and "Follow the page"; an edit past the address's length undone
 with the reason beside the control; "Start again" and the look kept across another component;
-nothing above the stage or the stage's own width moving with any choice; a width change measured
+nothing above the stage or the stage's own width moving with any choice made with the bar open (the closed bar's words can wrap its row); a width change measured
 from the most, and one height however a width was reached; the bar and a scrolling stage fitting at
-320 and 1920px in every design and UX mode; and axe in the eight layouts. The closed bar's height above the stage, the stage in view on load, the controls in use not moving, the hydration and the disclosure (`browser/sandbox-bar.browser.ts`) are held in a file of their
+320 and 1920px in every design and UX mode; and axe in the eight layouts. The closed bar's height above the stage, the controls in use not moving, the eight controls in two rows of four, the hydration and the disclosure (`browser/sandbox-bar.browser.ts`) are held in a file of their
 own, and the fit sweep runs with the disclosure closed and open, in every layout and UX mode of every design at 320px, with the text at 100% and 200%, and at 1920px. A file of its own
 (`browser/sandbox-stage.browser.ts`) runs with scrollbars hidden and shown and holds that nothing
 under the stage moves between widths. The unit tests (`preview-look.test.ts`, `state-look.test.ts`,
