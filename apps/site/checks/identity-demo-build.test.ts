@@ -62,7 +62,7 @@ describe.skipIf(!built)("the identity demo in the built site", () => {
 
   it("says it is a demonstration and shows the credentials of the demo account", () => {
     const text = documentOf(DEMO_FILE).body.textContent ?? "";
-    expect(text).toContain("Nothing on this page is sent anywhere");
+    expect(text).toContain("Nothing you do here is sent to any server");
     for (const value of [DEMO_ACCOUNT.username, DEMO_ACCOUNT.email, DEMO_ACCOUNT.password]) {
       expect(text).toContain(value);
     }
@@ -70,7 +70,12 @@ describe.skipIf(!built)("the identity demo in the built site", () => {
 
   it("says what it leaves out", () => {
     const text = documentOf(DEMO_FILE).body.textContent ?? "";
-    for (const topic of ["Third-party sign-in", "Passkeys", "Email confirmation"]) {
+    for (const topic of [
+      "Third-party sign-in",
+      "Passkeys",
+      "Real password storage",
+      "Email confirmation",
+    ]) {
       expect(text).toContain(topic);
     }
   });

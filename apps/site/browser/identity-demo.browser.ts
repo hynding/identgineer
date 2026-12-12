@@ -104,19 +104,37 @@ test.describe("the identity demo", () => {
       await signInAs(page, { email: NEW_ACCOUNT.email, password: NEW_PASSWORD });
       await expect(page.locator("idg-profile")).toBeVisible();
 
-      // Only the first drawing of a component asks for anything, and what it asks for is a file of
-      // the site's own code: no request to the demo's backend, none with a body, none to another host.
+      // Only the first drawing of a component asks for anything, and what it asks for is exact: a
+      // script of the site's own code, from its own origin, under /build/, by GET, with no query,
+      // no body and no authorization or cookie. None goes to the demo's backend or to another host.
       const origin = new URL(page.url()).origin;
-      expect(
-        sent
-          .filter(
-            (request) =>
-              request.method() !== "GET" ||
-              request.postData() !== null ||
-              !request.url().startsWith(`${origin}/build/`),
-          )
-          .map((request) => `${request.method()} ${request.url()}`),
-      ).toEqual([]);
+      const described = await Promise.all(
+        sent.map(async (request) => {
+          const url = new URL(request.url());
+          const headers = await request.allHeaders();
+          return {
+            method: request.method(),
+            origin: url.origin,
+            pathPattern: /^\/build\/p-[\w-]+(\.entry)?\.js$/.test(url.pathname),
+            search: url.search,
+            body: request.postData(),
+            type: request.resourceType(),
+            credentials: ["authorization", "cookie"].filter((name) => name in headers),
+          };
+        }),
+      );
+      expect(described.length).toBeGreaterThan(0);
+      for (const request of described) {
+        expect(request).toEqual({
+          method: "GET",
+          origin,
+          pathPattern: true,
+          search: "",
+          body: null,
+          type: "script",
+          credentials: [],
+        });
+      }
 
       // With every component loaded, a second round of the flow sends nothing at all.
       sent.length = 0;

@@ -153,8 +153,10 @@ export class SiteIdentityDemoPage {
     return (
       <idg-alert variant="info" class="demo-notice">
         <span slot="title">A demonstration</span>
-        Nothing on this page is sent anywhere. The accounts, sessions and mails below are made by a
-        small program in this page, and they are gone when you close it or start again.
+        Nothing you do here is sent to any server. The accounts, sessions and mails below are made
+        by a small program in this page, and they are gone when you close it or start again. The
+        browser may still fetch more of this site&apos;s own script files the first time it draws a
+        part of the page.
       </idg-alert>
     );
   }
@@ -370,6 +372,11 @@ export class SiteIdentityDemoPage {
             <strong>Passkeys.</strong> The client can tell whether the browser supports them, but
             the CMS has no endpoints for them, and a program in the page cannot honestly stand in
             for an authenticator and a server.
+          </li>
+          <li>
+            <strong>Real password storage.</strong> The demo keeps a salted SHA-256 digest of a
+            password, only so that it never holds what you typed. That is a stand-in for the demo: a
+            real backend stores passwords with a slow password hash.
           </li>
           <li>
             <strong>Email confirmation.</strong> The mock does not serve those routes, so every
