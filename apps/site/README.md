@@ -669,7 +669,8 @@ sandbox's code and stylesheet load on its two pages only.
 `idg-register`, `idg-password-reset`, `idg-profile`, `idg-user-menu`, `idg-session-guard`) and the
 real `@identgineer/identity` client, against a backend that is a function in the page. The route has
 the sandbox as its `parent`, so it is not in the navigation, the footer or the home page's list (a
-ninth link would change every layout's rows); the sandbox page links to it, and it is in the
+ninth link would change every layout's rows); the sandbox page and the features page link to it (a test of the reading
+pages requires a link to every live page from their text), and it is in the
 sitemap, the prerender, every sweep and Lighthouse. Its stylesheet, `src/styles/identity-demo.css`,
 is linked by that page alone (`assets/identity-demo.css`). The page is served under the site's usual
 policy: no header of its own, `default-src 'none'` and no `connect-src`, so it could not reach a

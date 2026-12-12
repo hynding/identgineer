@@ -62,6 +62,11 @@ export const FEATURES = page({
       link("/sandbox/", "sandbox"),
       " draws any component live in a frame of its own, isolated from the site: set each of its properties, give it text and read the events it fires. The address keeps what you set, so a link shares it.",
     ),
+    p(
+      "The ",
+      link("/sandbox/identity/", "identity demo"),
+      " runs the whole account flow with the identity components: register, sign in, edit a profile, end a session and reset a password with a code the page shows. Its backend is a program in the page, so nothing you do there is sent to a server.",
+    ),
     h2("Still to come"),
     p(
       "Packages on npm and a deployment are later work. Every component is already documented in the ",
