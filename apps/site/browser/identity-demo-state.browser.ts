@@ -140,6 +140,12 @@ test.describe("what the identity demo does at its limits", () => {
       const sessions = page.locator("bdi.session-device-name");
       const add = page.getByRole("button", { name: "Sign in on another device" });
       await expect(add).not.toHaveAttribute("aria-disabled", "true");
+      // The status is in the accessibility tree before it has words, so that the words are
+      // announced when they come, and it takes no room while it has none.
+      await expect(page.locator(".demo-device").getByRole("status")).toHaveCount(1);
+      const room = await page.locator(".demo-device").boundingBox();
+      const button = await add.boundingBox();
+      expect(room?.height).toBeCloseTo(button?.height ?? 0, 0);
       for (let held = 1; held < SESSIONS; held += 1) {
         await expect(sessions).toHaveCount(held);
         await add.click();
@@ -176,6 +182,7 @@ test.describe("what the identity demo does at its limits", () => {
       await page.clock.install();
       await openDemo(page);
       const full = page.locator(".demo-full");
+      const form = page.getByRole("group", { name: "Register" });
       const register = async (name: string) => {
         await chooseForm(page, "Register");
         await field(page, "username").fill(name);
@@ -187,7 +194,7 @@ test.describe("what the identity demo does at its limits", () => {
       for (let made = 1; made < ACCOUNTS; made += 1) {
         if (made % 8 === 0) await page.clock.fastForward(61_000);
         await chooseForm(page, "Register");
-        await expect(full).toHaveCount(0);
+        await expect(full).toHaveText("");
         await register(`visitor${String(made)}`);
         await expect(page.locator("idg-profile")).toBeVisible();
         await page.getByRole("button", { name: "Sign out everywhere" }).click();
@@ -195,6 +202,8 @@ test.describe("what the identity demo does at its limits", () => {
       }
       await chooseForm(page, "Register");
       await expect(full).toContainText(`holds ${String(ACCOUNTS)} accounts`);
+      await expect(full).toHaveRole("status");
+      await expect(form).toHaveAccessibleDescription(/holds 20 accounts/);
       await expect(full).toContainText("Start again");
       await register("onetoomany");
       await expect(page.locator("idg-register")).toContainText("Something went wrong");
@@ -202,7 +211,8 @@ test.describe("what the identity demo does at its limits", () => {
       await expect(full).toBeVisible();
       await page.getByRole("button", { name: "Start again" }).click();
       await chooseForm(page, "Register");
-      await expect(full).toHaveCount(0);
+      await expect(full).toHaveText("");
+      await expect(form).toHaveAccessibleDescription("");
       await register("onetoomany");
       await expect(page.locator("idg-profile")).toBeVisible();
     },
