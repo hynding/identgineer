@@ -312,9 +312,7 @@ describe("the dashboard source, answered by the mock", () => {
 
     it("reads a call with no options as a GET, as a browser's fetch does", async () => {
       const { fetch } = setup();
-      const response = await (fetch as (input: string) => Promise<Response>)(
-        `${DASHBOARD_BASE_URL}/api/properties`,
-      );
+      const response = await fetch(`${DASHBOARD_BASE_URL}/api/properties`);
       expect(response.status).toBe(200);
     });
   });
