@@ -305,7 +305,7 @@ describe("the dashboard source, answered by the mock", () => {
       ).rejects.toThrow(TypeError);
     });
 
-    it("never throws for an address that is not one, and answers it as no route", async () => {
+    it("fails as a refused connection for an address that is not one, as a browser's fetch does", async () => {
       const { fetch } = setup();
       await expect(fetch("not a url", { method: "GET" })).rejects.toThrow(TypeError);
     });
