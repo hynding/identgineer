@@ -1,5 +1,6 @@
 import { createManualClock } from "@identgineer/identity/testing";
 import { describe, expect, it } from "vitest";
+import { ADDRESS_THROTTLE_PER_MINUTE, THROTTLE_PER_MINUTE } from "./limits.ts";
 import { createThrottle } from "./throttle.ts";
 
 const setup = () => {
@@ -57,5 +58,19 @@ describe("the throttle", () => {
     clock.advance(60_000);
     throttle.take("later", 1);
     expect(throttle.size()).toBe(1);
+  });
+});
+
+describe("the limits the mock enforces", () => {
+  it("are camis' defaults: 10 a minute for each group of credential routes, 60 for refreshes and 50 for an address", () => {
+    expect(THROTTLE_PER_MINUTE).toEqual({
+      "sign-in": 10,
+      register: 10,
+      recovery: 10,
+      "password-reset": 10,
+      "password-change": 10,
+      refresh: 60,
+    });
+    expect(ADDRESS_THROTTLE_PER_MINUTE).toBe(50);
   });
 });
