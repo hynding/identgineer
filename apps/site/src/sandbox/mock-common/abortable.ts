@@ -1,4 +1,5 @@
-export const abortError = (): DOMException => new DOMException("The operation was aborted.", "AbortError");
+export const abortError = (): DOMException =>
+  new DOMException("The operation was aborted.", "AbortError");
 
 /** Rejects as `fetch` does when the signal aborts while the work is under way. */
 export const abortable = <T>(
