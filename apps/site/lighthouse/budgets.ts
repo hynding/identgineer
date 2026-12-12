@@ -66,7 +66,7 @@ export const PAGE_BUDGETS: Readonly<Record<string, PageBudget>> = {
       "(assets/tracking-demo.css, 7,305 bytes: the identity demo's rules, 5,596, then the page's " +
       "own, in one file built when the page is prerendered). Each file is transferred with the " +
       "response headers the site sends, about 4 KB, so the fourth costs 5.6 KB over the three's " +
-      "38.5 KB: 44,100 bytes in every run (JavaScript 274,366, within the default). The shared " +
+      "38.5 KB: 44,100 bytes in every run (JavaScript 274,536, within the default). The shared " +
       "rules are not in the site's own stylesheet, which every page loads.",
     limits: { cssBytes: 44_200 },
   },
