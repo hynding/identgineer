@@ -115,6 +115,25 @@
     var(--idg-color-border);
 }
 
+/*
+ * The steps keep the indent of their numbers while the column is wide for the text. Once the text
+ * is enlarged on a phone, the steps give it up for the rule the notes have, with the numbers
+ * inside, and both lists thin that rule: an indent leaves a column narrower than "password", and
+ * even the notes' thick rule leaves one a pixel short of "Confirming" in the widest design.
+ */
+@container (inline-size < 15em) {
+  .demo-steps {
+    list-style-position: inside;
+    padding-inline-start: 0;
+  }
+
+  .demo-steps li,
+  .demo-limits li {
+    padding-inline-start: clamp(0px, 1.5cqi, var(--idg-space-xs));
+    border-inline-start: var(--idg-border-width) var(--idg-border-style) var(--idg-color-border);
+  }
+}
+
 .demo-steps li,
 .demo-limits li {
   min-inline-size: 0;
@@ -214,6 +233,15 @@
 }
 
 .demo-hint p {
+  margin: 0;
+}
+
+.demo-register {
+  display: grid;
+  gap: var(--idg-space-s);
+}
+
+.demo-register p {
   margin: 0;
 }
 
