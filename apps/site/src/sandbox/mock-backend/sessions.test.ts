@@ -72,4 +72,26 @@ describe("what the sessions keep", () => {
     expect(sessions.hasRoom(1)).toBe(false);
     expect(sessions.hasRoom(2)).toBe(true);
   });
+
+  it("keeps the records of an account, replaced ones included, to the limit through any number of refreshes at the limit", () => {
+    const { sessions } = setup();
+    for (let n = 0; n < SESSIONS_PER_ACCOUNT - 1; n += 1) sessions.open(1, here);
+    let tokens = sessions.open(1, here);
+    for (let n = 0; n < 25; n += 1) {
+      tokens = sessions.rotate(tokens.refreshToken) ?? tokens;
+      expect(sessions.recordsHeld(1)).toBeLessThanOrEqual(SESSIONS_PER_ACCOUNT);
+    }
+    expect(sessions.of(1)).toHaveLength(SESSIONS_PER_ACCOUNT);
+    expect(sessions.verify(tokens.jwt)).toBeDefined();
+  });
+
+  it("has room while the listed sessions are fewer than the limit, whatever replaced records it still holds", () => {
+    const { sessions } = setup();
+    let tokens = sessions.open(1, here);
+    for (let n = 0; n < SESSIONS_PER_ACCOUNT - 2; n += 1) sessions.open(1, here);
+    for (let n = 0; n < 4; n += 1) tokens = sessions.rotate(tokens.refreshToken) ?? tokens;
+    expect(sessions.of(1)).toHaveLength(SESSIONS_PER_ACCOUNT - 1);
+    expect(sessions.recordsHeld(1)).toBe(SESSIONS_PER_ACCOUNT);
+    expect(sessions.hasRoom(1)).toBe(true);
+  });
 });

@@ -130,6 +130,8 @@ export const createSessions = ({ clock, ids }: SessionsOptions) => {
       prune(userId, session.id);
       return tokens;
     },
+    /** How many records the account holds, the replaced ones included: what the limit bounds. */
+    recordsHeld: (userId: number): number => held(userId).length,
     /** Whether the account can hold another session without one being dropped. */
     hasRoom: (userId: number): boolean => of(userId).length < SESSIONS_PER_ACCOUNT,
     /**
