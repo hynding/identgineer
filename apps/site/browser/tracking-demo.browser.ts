@@ -247,7 +247,7 @@ test.describe("the tracking demo", () => {
     async ({ page }) => {
       // Refuses the demo's write of its own consent record while the flag is set: a full or blocked store.
       await page.addInitScript(() => {
-        const set = Reflect.get(Map.prototype, "set") as typeof Map.prototype.set;
+        const set = Reflect.get<Map<unknown, unknown>, "set">(Map.prototype, "set");
         Map.prototype.set = function (key, value) {
           if (key === "idg.tracking.consent.v1" && Reflect.get(window, "refuseConsent") === true) {
             throw new DOMException("refused", "QuotaExceededError");
