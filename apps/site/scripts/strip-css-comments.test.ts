@@ -32,4 +32,26 @@ describe("stripping the comments of a stylesheet", () => {
   it("fails on a comment that never ends", () => {
     expect(() => withoutComments(".a {}\n/* open")).toThrow(/line 2.*never ends/);
   });
+
+  it("fails on a comment between two tokens that would run together once it is gone", () => {
+    expect(() => withoutComments(".a{margin:1px/**/2px}")).toThrow(/line 1.*comment/);
+    expect(() => withoutComments(".a {}\nb/**/c {}")).toThrow(/line 2.*comment/);
+  });
+
+  it("keeps the comments that stand at a boundary, as the next to a brace, a semicolon or a space", () => {
+    expect(withoutComments(".a{/*x*/color:red;/*y*/}/*z*/.b{}")).toBe(".a{color:red;}.b{}");
+    expect(withoutComments("a/**/ b{}")).toBe("a b{}");
+    expect(withoutComments(".a { x: 1 }/* one *//* two */\n.b {}")).toBe(".a { x: 1 }\n.b {}");
+  });
+
+  it("fails on a backslash outside a string, which can escape a quote or the start of a comment", () => {
+    expect(() => withoutComments('.a\\" {} .b { content: "/* x */"; }')).toThrow(
+      /line 1.*backslash/,
+    );
+  });
+
+  it("recognises url( in any case and with spaces after it", () => {
+    expect(() => withoutComments(".a { background: URL(/x/*.png); }")).toThrow(/url/);
+    expect(() => withoutComments(".a { background: url(   /x/*.png); }")).toThrow(/url/);
+  });
 });
