@@ -17,6 +17,15 @@
   justify-self: start;
 }
 
+/*
+ * The preferences are a dialog, drawn over the page, but until the component has its own styles its
+ * element is a block of the section's grid with a gap above it. Out of the flow it has none, so the
+ * section is the height it is drawn on the server.
+ */
+#tracking-preferences {
+  position: absolute;
+}
+
 .tracking-list {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

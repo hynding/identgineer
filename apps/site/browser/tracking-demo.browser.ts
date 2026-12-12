@@ -3,8 +3,10 @@ import { THROTTLE_RETRY_AFTER_SECONDS } from "../src/sandbox/mock-collector/limi
 import { BACKEND_SITE, fakeBackend } from "./backend";
 import { BACKEND_ORIGIN } from "./port";
 import { expect, test } from "./fixtures";
+import { hydrated } from "./pages";
 import { TRACKING_DEMO_TAG } from "./parts";
 import {
+  DEMO_PATH,
   advance,
   click,
   consentButton,
@@ -497,42 +499,78 @@ test.describe("the tracking demo", () => {
     );
   });
 
-  for (const width of [390, 1440]) {
-    test(
-      `draws the page at ${String(width)}px without moving anything that was already drawn`,
-      TAG,
-      async ({ page }) => {
-        await page.setViewportSize({ width, height: 900 });
-        // Only the shifts of what the demo draws or sits below: the site's own shell has one of its
-        // own at a phone's width in a slow run (a button at the top grows by 4px), on every page alike.
-        await page.addInitScript(() => {
-          const shifts: number[] = [];
-          Object.assign(window, { shifts });
-          new PerformanceObserver((list) => {
-            for (const entry of list.getEntries()) {
-              const shift = entry as PerformanceEntry & {
-                value: number;
-                hadRecentInput: boolean;
-                sources: { node: Node | null }[];
-              };
-              const inDemo = shift.sources.some(
-                (source) => source.node instanceof Element && source.node.closest(".demo") !== null,
-              );
-              if (!shift.hadRecentInput && inDemo) shifts.push(shift.value);
-            }
-          }).observe({ type: "layout-shift", buffered: true });
-        });
-        await openDemo(page, { frozen: false });
-        await expect(page.locator(".dashboard-figures > li")).toHaveCount(3);
-        await expect(page.locator("idg-event-table")).toHaveClass(/hydrated/);
-        const shifts = await page.evaluate(async () => {
-          await new Promise((resolve) =>
-            requestAnimationFrame(() => requestAnimationFrame(resolve)),
+  // The page's own scripts are held back until the page has been painted and scrolled to the place
+  // being watched, so that what the script draws is drawn where a visitor could be looking at it.
+  for (const [width, height] of [
+    [390, 844],
+    [1024, 768],
+    [1440, 900],
+  ] as const) {
+    for (const target of ["top", "#tracking-consent", "#tracking-dashboard", "footer"] as const) {
+      test(
+        `moves nothing when its script runs, at ${String(width)}x${String(height)} with ${target === "top" ? "the top" : target} in view: not a block, not the footer`,
+        TAG,
+        async ({ page }) => {
+          await page.setViewportSize({ width, height });
+          // Every shift of the whole page counts, whatever its source: the entries are kept as they come.
+          await page.addInitScript(() => {
+            const shifts: { value: number; sources: string[] }[] = [];
+            Object.assign(window, { shifts });
+            new PerformanceObserver((list) => {
+              for (const entry of list.getEntries()) {
+                const shift = entry as PerformanceEntry & {
+                  value: number;
+                  hadRecentInput: boolean;
+                  sources: { node: Node | null }[];
+                };
+                if (shift.hadRecentInput) continue;
+                shifts.push({
+                  value: shift.value,
+                  sources: shift.sources.map((source) =>
+                    source.node instanceof Element
+                      ? source.node.localName + (source.node.id === "" ? "" : `#${source.node.id}`)
+                      : "none",
+                  ),
+                });
+              }
+            }).observe({ type: "layout-shift", buffered: true });
+          });
+          let release = (): void => undefined;
+          const held = new Promise<void>((resolve) => {
+            release = resolve;
+          });
+          await page.route("**/build/**", async (route) => {
+            await held;
+            await route.continue();
+          });
+          await page.goto(DEMO_PATH, { waitUntil: "commit" });
+          await page.waitForFunction(
+            () => performance.getEntriesByName("first-contentful-paint").length > 0,
           );
-          return (window as unknown as { shifts: number[] }).shifts;
-        });
-        expect(shifts).toEqual([]);
-      },
-    );
+          await expect(page.locator("idg-consent-banner")).toBeVisible();
+          await page.evaluate((place) => {
+            if (place === "top") return;
+            const element = document.querySelector(place);
+            element?.scrollIntoView({ block: "start" });
+          }, target);
+          const before = await page.evaluate(() => scrollY);
+          release();
+          await hydrated(page, "site-tracking-demo-page");
+          await expect(page.locator("idg-event-table")).toHaveClass(/hydrated/);
+          await expect(demoBanner(page).getByRole("button").first()).toBeEnabled();
+          const after = await page.evaluate(async () => {
+            await new Promise((resolve) =>
+              requestAnimationFrame(() => requestAnimationFrame(resolve)),
+            );
+            return {
+              shifts: (window as unknown as { shifts: unknown[] }).shifts,
+              scrolled: scrollY,
+            };
+          });
+          expect(after.shifts).toEqual([]);
+          expect(after.scrolled).toBe(before);
+        },
+      );
+    }
   }
 });
