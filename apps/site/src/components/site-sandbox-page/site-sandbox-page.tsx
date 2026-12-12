@@ -722,10 +722,11 @@ export class SiteSandboxPage {
   }
 
   /**
-   * The bar below the preview: how the preview is seen, apart from the page around it: each axis
+   * The bar above the preview: how the preview is seen, apart from the page around it: each axis
    * of the variation and the scheme (which follow the page until chosen) and the width of the frame.
-   * A disclosure that is closed until opened where the window is narrow, and where it is wide its
-   * controls are shown at once in two rows (see sandbox.css), so that the preview is in view.
+   * A disclosure, closed until opened at every width, whose summary says the look in words, so that
+   * the preview is in view on load; above the preview, the controls in use do not move when the
+   * preview's height changes.
    */
   private renderBar(state: SandboxState) {
     const drawnIn = this.generation;
@@ -735,9 +736,8 @@ export class SiteSandboxPage {
         class="sandbox-bar"
         role="group"
         aria-label="Preview look"
-        // Where the window is wide its controls are shown whether it is open or not, and a window
-        // narrowed from there would hide the one in use with its focus: so a control that takes
-        // focus opens it, and it stays as the visitor left it.
+        // A control that takes focus without the summary being pressed (find in page, a script) is
+        // in view, and the bar is open for it.
         onFocusin={(event: FocusEvent) => {
           const inSummary = (event.target as Element).closest("summary") !== null;
           if (!inSummary) (event.currentTarget as HTMLDetailsElement).open = true;
@@ -1447,6 +1447,7 @@ export class SiteSandboxPage {
           </p>
         </div>
         <div class="sandbox-preview">
+          {this.renderBar(state)}
           <div
             class={{
               "sandbox-stage": true,
@@ -1488,7 +1489,6 @@ export class SiteSandboxPage {
                   : "Loading the preview…"}
             </p>
           </div>
-          {this.renderBar(state)}
         </div>
         <div class="sandbox-panels">
           <section class="sandbox-panel" aria-labelledby="sandbox-properties">

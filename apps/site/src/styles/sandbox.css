@@ -152,17 +152,18 @@
   gap: calc(var(--idg-space-m) * var(--idg-density-gap-scale));
 }
 
-/* The bar and the stage are one block of the workbench, close, so that the bar follows the stage at
-   a small gap, and not a section's gap. */
+/* The bar and the stage are one block of the workbench, close, so that the bar adds its own height
+   and a small gap to what is above the preview, and not a section's gap too. */
 .sandbox-preview {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: calc(var(--idg-space-xs) * var(--idg-density-gap-scale));
 }
 
-/* The bar is small below the preview, so that it is read after the preview it changes: where the
-   window is wide its controls are columns of two rows and its summary is not shown; where it is
-   not, it is a disclosure, closed until opened, and its summary says the look in words. */
+/* The bar is a disclosure above the preview, closed until opened at every width: closed it is one
+   row that says the look in words, so the preview is in view on load; opened it pushes the preview
+   down by its controls, which is the visitor's own doing. Above the preview, no change of the
+   preview's height can move the controls in use. */
 .sandbox-bar {
   justify-self: stretch;
   min-inline-size: 0;
@@ -172,7 +173,7 @@
   display: list-item;
   box-sizing: border-box;
   min-block-size: 2.75rem;
-  padding-block: var(--idg-space-xs);
+  padding-block: var(--idg-space-2xs);
   cursor: pointer;
   overflow-wrap: anywhere;
 }
@@ -190,24 +191,14 @@
   justify-self: start;
 }
 
+/* Opened in a wide window, the eight controls are two rows of four. */
 @media (min-width: 64rem) {
-  @supports selector(::details-content) {
-    .sandbox-bar > summary {
-      display: none;
-    }
-
-    .sandbox-bar::details-content {
-      content-visibility: visible;
-    }
-
-    .sandbox-bar > .sandbox-bar-controls {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: calc(var(--idg-space-2xs) * var(--idg-density-gap-scale));
-      padding-block-start: 0;
-      /* A step smaller and tighter for the labels and the fields in it, which read these tokens. */
-      --idg-font-size-step-0: var(--idg-font-size-step-neg1);
-      --idg-font-body-line-height: 1.25;
-    }
+  .sandbox-bar > .sandbox-bar-controls {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: calc(var(--idg-space-2xs) * var(--idg-density-gap-scale));
+    /* A step smaller and tighter for the labels and the fields in it, which read these tokens. */
+    --idg-font-size-step-0: var(--idg-font-size-step-neg1);
+    --idg-font-body-line-height: 1.25;
   }
 }
 

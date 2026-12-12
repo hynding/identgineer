@@ -29,8 +29,8 @@ export async function openSandbox(page: Page, address = "/sandbox/"): Promise<Fr
 }
 
 /**
- * Opens the variation bar where it is a disclosure, closed until opened, and leaves it as it is
- * where it is not: a window wide enough shows its controls at once and has no summary to click.
+ * Opens the variation bar, a disclosure that is closed until opened at every width, and leaves it
+ * as it is when it is open.
  */
 export async function revealBar(page: Page): Promise<void> {
   const summary = page.locator(".sandbox-bar > summary");

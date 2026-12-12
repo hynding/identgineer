@@ -22,6 +22,13 @@ import {
 // not what the page is, the width is the frame's own, the stage scrolls sideways inside itself and
 // the page never does, and both are kept in the address, which is read as untrusted text.
 
+/** Opens the sandbox with its bar open, which every test of its controls needs: it is closed until opened. */
+async function openWithBar(page: Page, address?: string): Promise<Frame> {
+  const frame = await openSandbox(page, address);
+  await revealBar(page);
+  return frame;
+}
+
 const TAG = { tag: SANDBOX_LOOK_TAG };
 const AXES = ["theme", "design", "layout", "ux", "scheme"] as const;
 type Axis = (typeof AXES)[number];
@@ -128,7 +135,7 @@ test.describe("the variation bar", () => {
     "offers every value the registry has for each axis and the scheme, after Follow the page",
     TAG,
     async ({ page }) => {
-      await openSandbox(page);
+      await openWithBar(page);
       for (const axis of AXES) {
         const options = await choice(page, axis).evaluate((select) =>
           Array.from((select as HTMLSelectElement).options, (option) => [
@@ -154,7 +161,7 @@ test.describe("the variation bar", () => {
     TAG,
     async ({ page }) => {
       test.setTimeout(90_000);
-      const frame = await openSandbox(page);
+      const frame = await openWithBar(page);
       const pageBefore = await rootVariation(page);
       const frameBefore = await drawnIn(frame);
       expect(frameBefore).toEqual(await drawnIn(page));
@@ -182,7 +189,7 @@ test.describe("the variation bar", () => {
     "sets the system scheme in the frame as none, where the page is dark, and the page keeps its own",
     TAG,
     async ({ page }) => {
-      const frame = await openSandbox(page, "/sandbox/?idg-scheme=dark");
+      const frame = await openWithBar(page, "/sandbox/?idg-scheme=dark");
       expect((await rootVariation(frame)).scheme).toBe("dark");
       await choice(page, "scheme").selectOption("system");
       await expect.poll(async () => (await rootVariation(frame)).scheme).toBeNull();
@@ -197,7 +204,7 @@ test.describe("the variation bar", () => {
     "follows the page in an axis left unset, through a change made with the Appearance control, and not in one the preview sets",
     TAG,
     async ({ page }) => {
-      const frame = await openSandbox(page);
+      const frame = await openWithBar(page);
       await choice(page, "theme").selectOption("ember");
       await expect.poll(async () => (await rootVariation(frame)).theme).toBe("ember");
       // The site's own control changes the page's design, and its theme as well.
@@ -231,7 +238,7 @@ test.describe("the variation bar", () => {
     "returns every axis to the page's with Follow the page, and writes none of them in the address",
     TAG,
     async ({ page }) => {
-      const frame = await openSandbox(page);
+      const frame = await openWithBar(page);
       const before = await drawnIn(frame);
       await expect(followButton(page)).toBeDisabled();
       for (const [axis, value] of [
@@ -255,7 +262,7 @@ test.describe("the variation bar", () => {
   );
 
   test("says each change in the page's live region", TAG, async ({ page }) => {
-    await openSandbox(page);
+    await openWithBar(page);
     await choice(page, "theme").selectOption("ember");
     await expect(said(page)).toHaveText("Preview theme: Ember.");
     await choice(page, "ux").selectOption("focus");
@@ -272,7 +279,7 @@ test.describe("the variation bar", () => {
   });
 
   test("is used by the keyboard alone", TAG, async ({ page }) => {
-    const frame = await openSandbox(page);
+    const frame = await openWithBar(page);
     await choice(page, "design").focus();
     await page.keyboard.press("ArrowDown");
     const first = REGISTRY.design.variations[0]?.id;
@@ -299,7 +306,7 @@ test.describe("the preview's width", () => {
     async ({ page }) => {
       test.setTimeout(90_000);
       await page.setViewportSize({ width: 1440, height: 900 });
-      const frame = await openSandbox(page);
+      const frame = await openWithBar(page);
       const fit = await fitted(page, frame);
       const stage = await stageMeasures(page);
       expect(fit.element).toBe(stage.client);
@@ -334,7 +341,7 @@ test.describe("the preview's width", () => {
     "applies nothing, refuses nothing and says nothing while a width is typed, whatever its prefixes are",
     TAG,
     async ({ page }) => {
-      const frame = await openSandbox(page);
+      const frame = await openWithBar(page);
       await typeWidth(page, "500");
       await expect.poll(() => widths(page, frame)).toEqual({ element: 500, inside: 500 });
       const address = hash(page);
@@ -363,7 +370,7 @@ test.describe("the preview's width", () => {
       `refuses ${text} whole when it is committed, and the preview and address keep the width they had`,
       TAG,
       async ({ page }) => {
-        const frame = await openSandbox(page);
+        const frame = await openWithBar(page);
         await typeWidth(page, "500");
         await expect.poll(() => widths(page, frame)).toEqual({ element: 500, inside: 500 });
         const address = hash(page);
@@ -383,7 +390,7 @@ test.describe("the preview's width", () => {
     "keeps the width it has for a text that is no width, committed by Enter or by leaving the field, and says why beside it",
     TAG,
     async ({ page }) => {
-      const frame = await openSandbox(page);
+      const frame = await openWithBar(page);
       await typeWidth(page, "500");
       await expect.poll(() => widths(page, frame)).toEqual({ element: 500, inside: 500 });
       const address = hash(page);
@@ -415,7 +422,7 @@ test.describe("the preview's width", () => {
     "applies a width typed when it is committed by Enter or by leaving the field, and says so once; empty fits the stage",
     TAG,
     async ({ page }) => {
-      const frame = await openSandbox(page);
+      const frame = await openWithBar(page);
       const fit = await fitted(page, frame);
       const live = said(page);
       // What the live region is made to say, one entry for each time its text is set.
@@ -459,7 +466,7 @@ test.describe("the preview's width", () => {
     async ({ page }) => {
       test.setTimeout(90_000);
       await page.setViewportSize({ width: 1440, height: 900 });
-      const frame = await openSandbox(
+      const frame = await openWithBar(
         page,
         "/sandbox/#v=1&component=idg-card&prop.heading=Title&slot=Text",
       );
@@ -487,7 +494,7 @@ test.describe("the preview's width", () => {
       await expect.poll(narrow).toBe(false);
       await expect.poll(padding).toBe(roomy);
       // A container query: the layout's bar is inline from 72rem of its own width, a menu below.
-      const layout = await openSandbox(
+      const layout = await openWithBar(
         page,
         "/sandbox/#v=1&component=idg-layout&preview.width=390",
       );
@@ -515,7 +522,7 @@ test.describe("the frame's height at a width", () => {
       test.setTimeout(90_000);
       await page.setViewportSize({ width: 1440, height: 900 });
       await recordStageHeights(page);
-      const frame = await openSandbox(
+      const frame = await openWithBar(
         page,
         `/sandbox/#v=1&component=idg-card&slot=${encodeURIComponent(LONG_TEXT)}`,
       );
@@ -540,7 +547,7 @@ test.describe("the frame's height at a width", () => {
       await widthChoice(page).selectOption("320");
       await measured(page);
       expect(await settled(page, frame)).toBe(narrow);
-      const direct = await openSandbox(
+      const direct = await openWithBar(
         page,
         `/sandbox/#v=1&component=idg-card&slot=${encodeURIComponent(LONG_TEXT)}&preview.width=320`,
       );
@@ -556,7 +563,7 @@ test.describe("the frame's height at a width", () => {
       test.setTimeout(90_000);
       await page.setViewportSize({ width: 1440, height: 900 });
       await recordStageHeights(page);
-      const frame = await openSandbox(
+      const frame = await openWithBar(
         page,
         "/sandbox/#v=1&component=idg-cover&prop.minHeight=screen",
       );
@@ -580,7 +587,7 @@ test.describe("the stage a wide preview scrolls in", () => {
       async ({ page }) => {
         test.setTimeout(60_000);
         await page.setViewportSize({ width: 320, height: 900 });
-        await openSandbox(page, "/sandbox/#v=1&component=idg-button&preview.width=1280");
+        await openWithBar(page, "/sandbox/#v=1&component=idg-button&preview.width=1280");
         await page.evaluate((fontSize) => {
           document.documentElement.style.fontSize = fontSize;
         }, size);
@@ -645,7 +652,7 @@ test.describe("the stage a wide preview scrolls in", () => {
     TAG,
     async ({ page }) => {
       await page.setViewportSize({ width: 1440, height: 900 });
-      const frame = await openSandbox(page);
+      const frame = await openWithBar(page);
       const stage = page.locator(".sandbox-stage");
       await expect(stage).not.toHaveClass(/has-width/);
       await expect(stage).not.toHaveAttribute("tabindex", /.*/);
@@ -670,7 +677,7 @@ test.describe("the look in the address", () => {
     "is written as it is set, only where it is not the default, and opens as it was shared",
     TAG,
     async ({ page }) => {
-      const frame = await openSandbox(page);
+      const frame = await openWithBar(page);
       expect(hash(page)).toBe("");
       await choice(page, "theme").selectOption("tidal");
       await choice(page, "design").selectOption("glass");
@@ -685,7 +692,7 @@ test.describe("the look in the address", () => {
       await choice(page, "ux").selectOption("focus");
       await expect.poll(() => hash(page)).toBe(EVERYTHING);
       // Opened afresh, as a shared link is: each control, the frame and its width are as written.
-      const opened = await openSandbox(page, `/sandbox/${EVERYTHING}`);
+      const opened = await openWithBar(page, `/sandbox/${EVERYTHING}`);
       for (const [axis, value] of [
         ["theme", "tidal"],
         ["design", "glass"],
@@ -708,7 +715,7 @@ test.describe("the look in the address", () => {
     "is opened by a change of the address, as that address gives it, and is forgotten where it gives none",
     TAG,
     async ({ page }) => {
-      const frame = await openSandbox(page, `/sandbox/${EVERYTHING}`);
+      const frame = await openWithBar(page, `/sandbox/${EVERYTHING}`);
       await page.evaluate(() => {
         window.location.hash =
           "v=1&component=idg-button&preview.layout=immersive&preview.width=500";
@@ -754,7 +761,7 @@ test.describe("the look in the address", () => {
       `refuses ${what}, counts it in the note and draws the preview as the page`,
       TAG,
       async ({ page }) => {
-        const frame = await openSandbox(page, `/sandbox/#v=1&component=idg-button&${setting}`);
+        const frame = await openWithBar(page, `/sandbox/#v=1&component=idg-button&${setting}`);
         const note = page.locator(".sandbox-address-note");
         await expect(note).toHaveText(
           `${String(count)} setting${count === 1 ? "" : "s"} in the address could not be used and ${count === 1 ? "was" : "were"} left out.`,
@@ -776,7 +783,7 @@ test.describe("the look in the address", () => {
     "uses what is valid beside what is not, from a change of the address too",
     TAG,
     async ({ page }) => {
-      const frame = await openSandbox(page);
+      const frame = await openWithBar(page);
       await page.evaluate(() => {
         window.location.hash =
           "v=1&component=idg-button&preview.theme=nope&preview.design=glass&preview.width=99&preview.scheme=dark";
@@ -798,7 +805,7 @@ test.describe("an edit of the look", () => {
     "from a control drawn before an address was opened edits nothing, and the address opened is shown",
     TAG,
     async ({ page }) => {
-      const frame = await openSandbox(page);
+      const frame = await openWithBar(page);
       const marked = [
         ["theme", choice(page, "theme")],
         ["width", widthChoice(page)],
@@ -839,7 +846,7 @@ test.describe("an edit of the look", () => {
     "from Follow the page drawn before an address was opened edits nothing either",
     TAG,
     async ({ page }) => {
-      const frame = await openSandbox(
+      const frame = await openWithBar(
         page,
         "/sandbox/#v=1&component=idg-button&preview.theme=ember",
       );
@@ -865,7 +872,7 @@ test.describe("an edit of the look", () => {
     "takes a width with spaces about it as the width, and a text of spaces alone as none",
     TAG,
     async ({ page }) => {
-      const frame = await openSandbox(page);
+      const frame = await openWithBar(page);
       await typeWidth(page, "  640  ");
       await expect.poll(() => widths(page, frame)).toEqual({ element: 640, inside: 640 });
       await expect(alerts(page)).toHaveCount(0);
@@ -881,7 +888,7 @@ test.describe("an edit of the look", () => {
     "says each refusal of the width, a second and a third alike, though the words beside the field are the same",
     TAG,
     async ({ page }) => {
-      await openSandbox(page);
+      await openWithBar(page);
       const words = "Not used: a whole number of pixels from 240 to 2560.";
       await typeWidth(page, "abc");
       await expect(alerts(page)).toContainText(words);
@@ -909,7 +916,7 @@ test.describe("an edit of the look", () => {
   );
 
   test("leaves no draft of the width field over an address opened", TAG, async ({ page }) => {
-    await openSandbox(page);
+    await openWithBar(page);
     await typeWidth(page, "abc");
     const field = page.locator("idg-field", { has: widthField(page) });
     await expect(field).toContainText("Not used");
@@ -938,7 +945,7 @@ test.describe("an edit of the look", () => {
       const letters = 8_000 - 10 - holding(0).length;
       const address = `#${holding(letters)}`;
       expect(address.length - 1).toBe(7_990);
-      const frame = await openSandbox(page, `/sandbox/${address}`);
+      const frame = await openWithBar(page, `/sandbox/${address}`);
       await widthChoice(page).selectOption("320");
       const field = page.locator("idg-field", { has: widthChoice(page) });
       await expect(field).toContainText(
@@ -960,7 +967,7 @@ test.describe("an edit of the look", () => {
     "is taken back to the default by Start again, with the properties",
     TAG,
     async ({ page }) => {
-      const frame = await openSandbox(page);
+      const frame = await openWithBar(page);
       await choice(page, "theme").selectOption("ember");
       await choice(page, "scheme").selectOption("dark");
       await widthChoice(page).selectOption("390");
@@ -980,7 +987,7 @@ test.describe("an edit of the look", () => {
     "is kept when another component is chosen or tried, as the viewport is the visitor's",
     TAG,
     async ({ page }) => {
-      const frame = await openSandbox(page);
+      const frame = await openWithBar(page);
       await choice(page, "design").selectOption("glass");
       await typeWidth(page, "500");
       await expect.poll(() => widths(page, frame)).toEqual({ element: 500, inside: 500 });
@@ -1004,9 +1011,8 @@ test.describe("an edit of the look", () => {
 test.describe("what stays where it is when the look changes", () => {
   /**
    * The boxes of what is above the stage, in the page's own coordinates, and the stage's left and
-   * width. Of the bar, which follows the stage and goes down or up with its height, and of what is in
-   * it, only the places across: its summary says the look in words, which take more or fewer lines
-   * as the look changes.
+   * width. Of the bar, its place and width, and of what is in it only the places across: its summary says the look in words, which
+   * take more or fewer lines as the look changes, and the controls under it go down or up with them.
    */
   const placed = (page: Page) =>
     page.evaluate(() => {
@@ -1016,6 +1022,14 @@ test.describe("what stays where it is when the look changes", () => {
         .filter((element) => element.localName !== "option")
         .map((element) => {
           const box = element.getBoundingClientRect();
+          if (element.localName === "details") {
+            return [
+              element.localName,
+              box.left + window.scrollX,
+              box.top + window.scrollY,
+              box.width,
+            ];
+          }
           return element.closest(".sandbox-bar") !== null
             ? [element.localName, box.left + window.scrollX, box.width]
             : [
@@ -1029,19 +1043,19 @@ test.describe("what stays where it is when the look changes", () => {
       const stage = document.querySelector(".sandbox-stage")?.getBoundingClientRect();
       return {
         boxes,
-        stage: [stage?.left, (stage?.top ?? 0) + window.scrollY, stage?.width],
+        stage: [stage?.left, stage?.width],
         scrollY: window.scrollY,
         scrollX: window.scrollX,
       };
     });
 
   test(
-    "keeps the bar's places across, what is above the stage and the stage's own width where they are, and the page from scrolling sideways, for every change of the look",
+    "keeps the bar's places across, the heading and the stage's own width where they are, and the page from scrolling sideways, for every change of the look",
     TAG,
     async ({ page }) => {
       test.setTimeout(90_000);
       await page.setViewportSize({ width: 600, height: 900 });
-      await openSandbox(page);
+      await openWithBar(page);
       await hydrated(page, "site-sandbox-page");
       await revealBar(page);
       const start = await placed(page);
@@ -1126,9 +1140,9 @@ DESIGNS.forEach((design, designIndex) => {
           );
           await hydrated(page, "site-sandbox-page");
           await expect(page.locator(".sandbox-stage")).toHaveClass(/is-shown/);
-          // An address that differs from the last in its fragment alone is the same document, still
-          // scrolled to the bar that was opened, under a header that sticks: a place no visitor
-          // measures a fit from.
+          // The address differs from the last in its fragment alone, so this is the same document,
+          // still scrolled to the summary that was pressed at 320px: under a sticky header, which
+          // covers a link there, and no place a fit is measured from.
           await page.evaluate(() => {
             scrollTo(0, 0);
           });
@@ -1139,12 +1153,10 @@ DESIGNS.forEach((design, designIndex) => {
             await laidOut(page);
             const where = `${theme}/${ux}/${scheme} at ${String(window)}px with text at ${size}, width ${String(width)}`;
             problems.push(...(await fitProblems(page, where, size !== "100%")));
-            // Where the bar is a disclosure it is closed above, and open now.
-            if (window < 1024) {
-              await revealBar(page);
-              await laidOut(page);
-              problems.push(...(await fitProblems(page, `${where}, bar open`, size !== "100%")));
-            }
+            // The bar is a disclosure at every width: closed above, and open now.
+            await revealBar(page);
+            await laidOut(page);
+            problems.push(...(await fitProblems(page, `${where}, bar open`, size !== "100%")));
           }
         }
       }
@@ -1200,7 +1212,7 @@ test.describe("the variation bar's accessibility", () => {
       async ({ page }) => {
         test.setTimeout(60_000);
         await page.setViewportSize({ width: 900, height: 900 });
-        await openSandbox(
+        await openWithBar(
           page,
           `/sandbox/?idg-layout=${layout}&idg-scheme=${scheme}#v=1&component=idg-card&prop.heading=Title&slot=Text&preview.width=1280&preview.theme=tidal&preview.scheme=${scheme === "dark" ? "light" : "dark"}`,
         );
