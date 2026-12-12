@@ -11,6 +11,7 @@ import {
   click,
   consentButton,
   demoBanner,
+  key,
   demoPreferences,
   openPreferences,
   itemsOf,
@@ -461,6 +462,37 @@ test.describe("the tracking demo", () => {
       ]);
       // The privacy signals are read, as the tracker must, and read only.
       expect(touched.some((use) => SIGNAL_READS.test(use))).toBe(true);
+      expect(sent.filter((request) => !OWN_FILE.test(request))).toEqual([]);
+    },
+  );
+
+  test(
+    "touches nothing of the page's under Global Privacy Control either, from the first script to the last: the held consent block, an event, a probe, the network, the preferences and starting again",
+    TAG,
+    async ({ page, context }) => {
+      await page.addInitScript(() => {
+        Object.defineProperty(Navigator.prototype, "globalPrivacyControl", {
+          configurable: true,
+          get: () => true,
+        });
+      });
+      await watchTouches(page);
+      const sent = recordRequests(context);
+      await openDemo(page);
+      await expect(demoBanner(page).locator('[part="signal-note"]')).toBeVisible();
+      await click(page, press(page, "Events", "Choose the Pro plan"));
+      await click(page, press(page, "Network", "Offline"));
+      await click(page, press(page, "Network", "Online"));
+      await openPreferences(page);
+      await key(page, "Escape");
+      await click(page, section(page, "What to try").getByRole("button", { name: "Start again" }));
+      await hideThePage(page);
+      await settle(page);
+      const touched = await touchesOf(page);
+      expect(touched.filter((use) => !SIGNAL_READS.test(use))).toEqual([
+        "get localStorage",
+        "Storage.getItem(idg:variations:v1)",
+      ]);
       expect(sent.filter((request) => !OWN_FILE.test(request))).toEqual([]);
     },
   );
