@@ -361,27 +361,29 @@ test.describe("the variation bar's disclosure", () => {
       await page.evaluate(() => {
         const record: string[] = [];
         Object.assign(window, { announced: record });
-        const status = document.querySelector("site-sandbox-page [role=status]");
-        if (status !== null)
-          new MutationObserver((list) => {
-            for (const entry of list) record.push(entry.type);
-          }).observe(status, { childList: true, characterData: true, subtree: true });
+        const status = document.querySelector("p.visually-hidden[role=status]");
+        if (status === null) throw new Error("no live region");
+        new MutationObserver((list) => {
+          for (const entry of list) record.push(entry.type);
+        }).observe(status, { childList: true, characterData: true, subtree: true });
       });
+      const announced = () =>
+        page.evaluate(() => (window as unknown as { announced: string[] }).announced.length);
       await summary(page).click();
       await expect(summary(page)).toHaveAccessibleName("Preview look");
+      expect(await announced()).toBe(0);
       await choice(page, "Preview width").selectOption("768");
       await expect(summary(page)).toHaveAccessibleName("Preview look");
       await expect(summary(page)).toHaveText("Preview look: theme Ember, 768 pixels wide");
+      await expect.poll(announced).toBeGreaterThan(0);
+      const afterChange = await announced();
       await summary(page).click();
       await expect(summary(page)).toHaveAccessibleName(
         "Preview look: theme Ember, 768 pixels wide",
       );
-      // The one change made is announced once (a keyed node replaces, so two records), and opening
-      // and closing add none.
-      const records = await page.evaluate(
-        () => (window as unknown as { announced: string[] }).announced,
-      );
-      expect(records.length).toBeLessThanOrEqual(2);
+      // Opening and closing announce nothing; the one change made was announced by the live region.
+      await page.waitForTimeout(300);
+      expect(await announced()).toBe(afterChange);
     },
   );
 
