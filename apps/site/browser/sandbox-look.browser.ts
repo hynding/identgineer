@@ -9,7 +9,6 @@ import { encodeState } from "../src/sandbox/state";
 import {
   LONG_TEXT,
   capHeight,
-  concealBar,
   givenHeights,
   measured,
   openSandbox,
@@ -1147,18 +1146,20 @@ DESIGNS.forEach((design, designIndex) => {
           await page.evaluate(() => {
             scrollTo(0, 0);
           });
-          for (const size of sizes) {
-            await page.evaluate((fontSize) => {
-              document.documentElement.style.fontSize = fontSize;
-            }, size);
-            await concealBar(page);
-            await laidOut(page);
-            const where = `${theme}/${ux}/${scheme} at ${String(window)}px with text at ${size}, width ${String(width)}`;
-            problems.push(...(await fitProblems(page, where, size !== "100%")));
-            // The bar is a disclosure at every width: closed above, and open now.
-            await revealBar(page);
-            await laidOut(page);
-            problems.push(...(await fitProblems(page, `${where}, bar open`, size !== "100%")));
+          // The bar is a disclosure: measured closed at each size of text, then opened once and measured
+          // at each, so that it is pressed once however the page was left.
+          for (const open of [false, true]) {
+            if (open) await revealBar(page);
+            for (const size of sizes) {
+              await page.evaluate((fontSize) => {
+                document.documentElement.style.fontSize = fontSize;
+              }, size);
+              await laidOut(page);
+              const where = `${theme}/${ux}/${scheme} at ${String(window)}px with text at ${size}, width ${String(width)}`;
+              problems.push(
+                ...(await fitProblems(page, open ? `${where}, bar open` : where, size !== "100%")),
+              );
+            }
           }
         }
       }
@@ -1186,18 +1187,20 @@ DESIGNS.forEach((design, designIndex) => {
           );
           await hydrated(page, "site-sandbox-page");
           await expect(page.locator(".sandbox-stage")).toHaveClass(/is-shown/);
-          for (const size of ["100%", "200%"]) {
-            await page.evaluate((fontSize) => {
-              document.documentElement.style.fontSize = fontSize;
-            }, size);
-            await concealBar(page);
-            await laidOut(page);
-            const where = `${layout}/${ux}/${theme} with text at ${size}, width ${String(preset)}`;
-            problems.push(...(await fitProblems(page, where, size !== "100%")));
-            // The bar is a disclosure at this width: closed above, and open now.
-            await revealBar(page);
-            await laidOut(page);
-            problems.push(...(await fitProblems(page, `${where}, bar open`, size !== "100%")));
+          // The bar is a disclosure: measured closed at each size of text, then opened once and measured
+          // at each, so that it is pressed once however the page was left.
+          for (const open of [false, true]) {
+            if (open) await revealBar(page);
+            for (const size of ["100%", "200%"]) {
+              await page.evaluate((fontSize) => {
+                document.documentElement.style.fontSize = fontSize;
+              }, size);
+              await laidOut(page);
+              const where = `${layout}/${ux}/${theme} with text at ${size}, width ${String(preset)}`;
+              problems.push(
+                ...(await fitProblems(page, open ? `${where}, bar open` : where, size !== "100%")),
+              );
+            }
           }
         }
       }

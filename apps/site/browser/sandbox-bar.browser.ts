@@ -8,6 +8,7 @@ import {
   recordStageHeights,
   revealBar,
   settled,
+  sizeReports,
 } from "./sandbox-page";
 
 // The variation bar is a disclosure above the preview at every width, closed until opened: closed it
@@ -52,6 +53,27 @@ const stageInView = (page: Page) =>
     if (box === undefined) return 0;
     return Math.max(0, Math.min(box.bottom, innerHeight) - Math.max(box.top, 0));
   });
+
+/**
+ * Waits until the page has stopped reacting: no measure under way, and the frame reporting nothing
+ * for a second. Not `settled`, which also holds the stage to the frame's height, and at 200% text
+ * the stage's note is taller than a short frame.
+ */
+async function quiet(page: Page): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        const reports = await sizeReports(page);
+        await page.waitForTimeout(1_000);
+        return (
+          (await sizeReports(page)) === reports &&
+          (await page.locator(".sandbox-stage.is-measuring").count()) === 0
+        );
+      },
+      { intervals: [0], timeout: 10_000 },
+    )
+    .toBe(true);
+}
 
 /** What the closed bar may add above the stage at 100% text: its one row and the gap after it. */
 const CLOSED_BAR_MOST = 64;
@@ -185,6 +207,7 @@ test.describe("the variation bar's controls in use", () => {
         const top = () =>
           width.evaluate((element) => Math.round(element.getBoundingClientRect().top));
         const before = await top();
+        const scrolled = await page.evaluate(() => window.scrollY);
         for (const change of [
           () => choice(page, "Preview width").selectOption("320"),
           () => choice(page, "Preview width").selectOption("1280"),
@@ -192,7 +215,13 @@ test.describe("the variation bar's controls in use", () => {
           () => choice(page, "Preview UX mode").selectOption({ index: 2 }),
         ]) {
           await change();
-          await settled(page, frame);
+          // A frame is laid out only in view: where the open bar is as tall as the window, the stage
+          // is brought into view to settle and the page is put back, as the visitor's scroll was.
+          await page.locator(".sandbox-stage").scrollIntoViewIfNeeded();
+          await quiet(page);
+          await page.evaluate((y) => {
+            window.scrollTo(0, y);
+          }, scrolled);
           expect(Math.abs((await top()) - before)).toBeLessThanOrEqual(1);
         }
       },
