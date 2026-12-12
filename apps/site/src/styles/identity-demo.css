@@ -45,14 +45,39 @@
   margin: 0;
 }
 
+/*
+ * A word is broken inside itself only when it cannot stand alone on a line: `break-word`, unlike
+ * `anywhere`, leaves the width a word asks for alone, so a box is not narrowed until its words
+ * are cut. Where a long name has places it may be broken at, the page marks them (`breakable`).
+ */
 .demo code {
   font-family: var(--idg-font-family-mono);
   font-size: 0.9em;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
+/*
+ * The notice, the credentials and the mails are padded by their column and not by the UX mode's
+ * spacing alone: with text enlarged on a phone a fixed padding leaves less than a word's width.
+ */
 .demo-notice {
+  box-sizing: border-box;
+  display: grid;
+  gap: var(--idg-space-2xs);
   max-inline-size: min(100%, var(--idg-size-xl));
+  padding: clamp(var(--idg-space-2xs), 4cqi, var(--idg-space-m));
+  border: var(--idg-border-width) var(--idg-border-style) var(--idg-color-border);
+  border-radius: var(--idg-shape-radius-md);
+  background: var(--idg-color-bg-subtle);
+  overflow-wrap: break-word;
+}
+
+.demo-notice p {
+  margin: 0;
+}
+
+.demo-notice-title {
+  font-weight: var(--idg-font-weight-semibold);
 }
 
 .demo-steps,
@@ -64,17 +89,43 @@
   max-inline-size: min(100%, var(--idg-density-measure));
 }
 
-/* With the text enlarged on a phone the column is narrower than a word, so a word is broken. */
+/*
+ * The notes of what the demo leaves out have no indent and no bullets, a rule at their start
+ * instead: with the text enlarged on a phone, an indent leaves a column narrower than "authenticator".
+ */
+.demo-limits {
+  list-style: none;
+  padding-inline-start: 0;
+}
+
+.demo-limits li {
+  padding-inline-start: clamp(var(--idg-space-3xs), 3cqi, var(--idg-space-xs));
+  border-inline-start: var(--idg-border-width-thick, 3px) var(--idg-border-style)
+    var(--idg-color-border);
+}
+
 .demo-steps li,
 .demo-limits li {
   min-inline-size: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+}
+
+/*
+ * The section's own width is what a heading is sized to: with the text enlarged on a phone the
+ * heading's size in the type scale is wider than the column for "Requests", which would be broken.
+ */
+.demo-section {
+  container-type: inline-size;
+}
+
+.demo .demo-section h2 {
+  font-size: min(calc(var(--idg-font-size-step-3) * var(--idg-ux-type-scale)), 17cqi);
 }
 
 .demo-credentials {
   display: grid;
   gap: var(--idg-space-xs);
-  padding: var(--idg-space-m);
+  padding: clamp(var(--idg-space-2xs), 4cqi, var(--idg-space-m));
   border: var(--idg-border-width) var(--idg-border-style) var(--idg-color-border);
   border-radius: var(--idg-shape-radius-md);
   background: var(--idg-color-bg-subtle);
@@ -195,7 +246,8 @@
   flex-wrap: wrap;
   gap: var(--idg-space-2xs) var(--idg-space-m);
   align-items: baseline;
-  padding: var(--idg-space-s) var(--idg-space-m);
+  padding: clamp(var(--idg-space-2xs), 3cqi, var(--idg-space-s))
+    clamp(var(--idg-space-2xs), 4cqi, var(--idg-space-m));
   border: var(--idg-border-width) var(--idg-border-style) var(--idg-color-border);
   border-radius: var(--idg-shape-radius-md);
   background: var(--idg-color-bg-subtle);
@@ -204,7 +256,7 @@
 /* The address and the time are broken where a line of a phone with enlarged text cannot hold them. */
 .demo-mail > span {
   min-inline-size: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .demo-state {

@@ -4,8 +4,10 @@ import { restoreSession } from "../../account/session";
 import { createDemoClient } from "../../sandbox/identity-demo/demo-client";
 import { mailStates, nextChange } from "../../sandbox/identity-demo/mail-state";
 import {
+  ACCOUNTS_PER_PAGE,
   DEMO_ACCOUNT,
   RESET_CODE_MINUTES,
+  SESSIONS_PER_ACCOUNT,
   createMockBackend,
   type MockBackend,
 } from "../../sandbox/mock-backend";
@@ -46,6 +48,16 @@ function addressParts(address: string) {
   const at = address.indexOf("@");
   if (at < 0) return address;
   return [address.slice(0, at + 1), <wbr />, address.slice(at + 1)];
+}
+
+/**
+ * A route with a break offered after each `/` and `-`, so a template too long for its line is
+ * broken between its segments, and each segment stays whole where it can.
+ */
+function breakable(route: string) {
+  return route
+    .split(/(?<=[/-])/)
+    .flatMap((part, index) => (index === 0 ? [part] : [<wbr />, part]));
 }
 
 function timeOf(milliseconds: number): string {
@@ -176,15 +188,23 @@ export class SiteIdentityDemoPage {
       : "";
   }
 
+  /**
+   * Drawn here and not with the library's alert: an alert keeps room for its icon and padding that
+   * the UX modes enlarge, and with text enlarged on a phone leaves a column narrower than a word.
+   */
   private renderNotice() {
     return (
-      <idg-alert variant="info" class="demo-notice">
-        <span slot="title">A demo</span>
-        Nothing you do here is sent to any server. The accounts, sessions and mails below are made
-        by a small program in this page, and they are gone when you close it or start again. The
-        browser may still fetch more of this site&apos;s own script files the first time it draws a
-        part of the page.
-      </idg-alert>
+      <aside class="demo-notice" aria-labelledby="demo-notice-title">
+        <p class="demo-notice-title" id="demo-notice-title">
+          A demo
+        </p>
+        <p>
+          Nothing you do here is sent to any server. The accounts, sessions and mails below are made
+          by a small program in this page, and they are gone when you close it or start again. The
+          browser may still fetch more of this site&apos;s own script files the first time it draws
+          a part of the page.
+        </p>
+      </aside>
     );
   }
 
@@ -207,7 +227,7 @@ export class SiteIdentityDemoPage {
           <div>
             <dt>Email</dt>
             <dd>
-              <code>{DEMO_ACCOUNT.email}</code>
+              <code>{addressParts(DEMO_ACCOUNT.email)}</code>
             </dd>
           </div>
           <div>
@@ -394,7 +414,7 @@ export class SiteIdentityDemoPage {
           <ol class="demo-log">
             {requests.map((request) => (
               <li>
-                <code>{request.method}</code> <code>{request.route}</code>{" "}
+                <code>{request.method}</code> <code>{breakable(request.route)}</code>{" "}
                 <span>{request.status}</span>
               </li>
             ))}
@@ -417,7 +437,7 @@ export class SiteIdentityDemoPage {
           <li>
             <strong>Passkeys.</strong> The client can tell whether the browser supports them, but
             the CMS has no endpoints for them, and a program in the page cannot honestly stand in
-            for an authenticator and a server.
+            for the device that holds a passkey, or for a server.
           </li>
           <li>
             <strong>Real password storage.</strong> The demo keeps a salted SHA-256 digest of a
@@ -425,8 +445,15 @@ export class SiteIdentityDemoPage {
             real backend stores passwords with a slow password hash.
           </li>
           <li>
-            <strong>Email confirmation.</strong> The mock does not serve those routes, so every
+            <strong>Confirming an email.</strong> The mock does not serve those routes, so every
             account here is confirmed from the start.
+          </li>
+          <li>
+            <strong>Many accounts.</strong> The demo holds at most {ACCOUNTS_PER_PAGE} accounts, and
+            {SESSIONS_PER_ACCOUNT} sessions for each. Past the first limit a new account is refused,
+            and past the second the oldest sessions are dropped. The sign-in and reset limits per
+            minute are those of the CMS&apos;s defaults, so a wait you see is one a real backend
+            would ask for.
           </li>
         </ul>
       </section>

@@ -74,7 +74,8 @@ describe.skipIf(!built)("the identity demo in the built site", () => {
       "Third-party sign-in",
       "Passkeys",
       "Real password storage",
-      "Email confirmation",
+      "Confirming an email",
+      "Many accounts",
     ]) {
       expect(text).toContain(topic);
     }

@@ -726,7 +726,7 @@ routes answer "This provider is disabled".
   are listed as not in the demo, with the reason: the first sends the browser to another site and
   back to a real backend, which the page's policy cannot reach, and the second has nothing to run
   on (the client only detects support, the CMS has no such endpoints, and a function in the page
-  cannot honestly stand in for an authenticator and a server).
+  cannot honestly stand in for the device that holds a passkey, or for a server).
 - _In a build with a backend,_ the shell's own account link and tracker still make their requests
   (restoring the real session, the consent), as on every page; they are not the demo's. The browser
   test that no request leaves the page runs on the build without a backend.

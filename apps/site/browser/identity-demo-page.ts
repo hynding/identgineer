@@ -77,3 +77,19 @@ export async function signInWithAnotherDevice(page: Page): Promise<void> {
     page.locator("bdi.session-device-name", { hasText: "Safari on iPhone" }),
   ).toBeVisible();
 }
+
+/**
+ * Sets the text size as a reader does in the browser's settings, by the default font size, which is
+ * how this repository defines 200% text (`packages/components/browser/text-size.ts`), and not on
+ * the page's root element. It lasts until the page navigates, so it is set after the page is open.
+ */
+export async function setBrowserTextSize(page: Page, percent: number): Promise<void> {
+  const session = await page.context().newCDPSession(page);
+  await session.send("Page.setFontSizes", {
+    fontSizes: {
+      standard: Math.round((16 * percent) / 100),
+      fixed: Math.round((13 * percent) / 100),
+    },
+  });
+  await session.detach();
+}
