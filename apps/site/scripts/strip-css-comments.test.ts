@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { withoutComments } from "./strip-css-comments";
+import { checkShipped, ruleCount, withoutComments } from "./strip-css-comments";
 
 describe("stripping the comments of a stylesheet", () => {
   it("removes block comments and the blank lines they leave, and nothing else", () => {
@@ -61,6 +61,11 @@ describe("stripping the comments of a stylesheet", () => {
     expect(() => withoutComments("a/**/\u00a0b{color:red}")).toThrow(/line 1.*comment/);
   });
 
+  it("removes a comment that follows a semicolon, which is a boundary before it", () => {
+    expect(withoutComments("a{b:c;/**/d:e}")).toBe("a{b:c;d:e}");
+    expect(() => withoutComments("a{b:c/**/d:e}")).toThrow(/line 1.*comment/);
+  });
+
   it("removes two comments that touch as one, which stand at a boundary only as a pair", () => {
     expect(withoutComments("a/**//**/ b{}")).toBe("a b{}");
     expect(() => withoutComments("a/**//**/b{}")).toThrow(/line 1.*comment/);
@@ -69,5 +74,84 @@ describe("stripping the comments of a stylesheet", () => {
   it("removes a comment before a closing brace and at the end of the file", () => {
     expect(withoutComments(".a{color:red/**/}")).toBe(".a{color:red}");
     expect(withoutComments(".a{}\n.b/**/")).toBe(".a{}\n.b");
+  });
+
+  it("fails on a comment between a name and a parenthesis, which would turn `and (` into `and(`", () => {
+    expect(() => withoutComments("@media screen and/**/(min-width: 1px) {}")).toThrow(
+      /line 1.*comment/,
+    );
+    expect(() => withoutComments("@supports not/**/(display: grid) {}")).toThrow(/comment/);
+    expect(() => withoutComments("@container card/**/(min-width: 1px) {}")).toThrow(/comment/);
+    expect(() => withoutComments(".a { background: url/**/(x); }")).toThrow(/comment/);
+  });
+
+  it("fails on an escaped space before a comment, which a stripped comment would make part of the name", () => {
+    expect(() => withoutComments(".a\\ /**/b {}")).toThrow(/backslash/);
+  });
+
+  it("fails on a carriage return, which stripping would leave bare once the lines are joined", () => {
+    expect(() => withoutComments("a {}\r\n/* x */\r\nb {}\r\n")).toThrow(/line 1.*carriage return/);
+  });
+
+  it("keeps a no-break space at the start of the stylesheet, as it is no whitespace of CSS", () => {
+    expect(withoutComments("/* x */\u00a0a{}")).toBe("\u00a0a{}");
+  });
+
+  it("keeps a string that ends at its own quote, not at an escaped one", () => {
+    expect(withoutComments('a::before { content: "\\"" } /* c */')).toBe(
+      'a::before { content: "\\"" } ',
+    );
+  });
+});
+
+describe("the rules of a stylesheet", () => {
+  it("are counted outside comments and strings", () => {
+    expect(
+      ruleCount(
+        "a { color: red; } /* b { } */ @media x { c { d: e; } } f::before { content: '{'; }",
+      ),
+    ).toBe(4);
+  });
+
+  it("are counted past an escaped quote, which does not end its string", () => {
+    expect(ruleCount('a::before { content: "\\"{"; } b { }')).toBe(2);
+    const source = 'a::before { content: "\\"{"; } /* c */ b { }';
+    expect(() => {
+      checkShipped(source, withoutComments(source));
+    }).not.toThrow();
+  });
+});
+
+describe("the stylesheet that is shipped", () => {
+  const source = "/* why */ a { color: red; }\n/* and why */ b { color: blue; }\n";
+
+  it("is the source without comments", () => {
+    expect(() => {
+      checkShipped(source, withoutComments(source));
+    }).not.toThrow();
+  });
+
+  it("is refused with a comment left in", () => {
+    expect(() => {
+      checkShipped(source, "/* why */ a { color: red; }\nb { color: blue; }\n");
+    }).toThrow(/comment/);
+  });
+
+  it("is refused with a rule less or more than the source has", () => {
+    expect(() => {
+      checkShipped(source, "a { color: red; }\n");
+    }).toThrow(/has 1 rule, the source 2\./);
+    expect(() => {
+      checkShipped(source, "a { color: red; }\nb { color: blue; }\nc { }\n");
+    }).toThrow(/has 3 rules, the source 2\./);
+  });
+
+  it("is refused with any other change to what the source says, with the same rules", () => {
+    expect(() => {
+      checkShipped(source, "a { color: red; }\nb { color: green; }\n");
+    }).toThrow(/differs/);
+    expect(() => {
+      checkShipped("@media a and (b) {}", "@media a and(b) {}");
+    }).toThrow(/differs/);
   });
 });

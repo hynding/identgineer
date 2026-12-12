@@ -4,6 +4,7 @@
  * ambiguous to a stripper this small, so it fails the build instead of risking a damaged rule.
  */
 export function withoutComments(css: string): string {
+  refuseCarriageReturn(css);
   let kept = "";
   let index = 0;
   while (index < css.length) {
@@ -22,7 +23,7 @@ export function withoutComments(css: string): string {
     kept += css.slice(index, end);
     index = end;
   }
-  return kept.replace(/\n{2,}/g, "\n").trimStart();
+  return tidy(kept);
 }
 
 /** The index after the comment at `start`, and after any comment that follows it at once. */
@@ -36,10 +37,16 @@ function commentEnd(css: string, start: number): number {
   return end;
 }
 
-// CSS whitespace is these five characters; JavaScript's `\s` adds no-break and ideographic spaces,
-// which CSS reads as part of a name.
-const BOUNDARY_BEFORE = /[ \t\n\r\f{};]/;
-const BOUNDARY_AFTER = /[ \t\n\r\f}]/;
+/** CSS's whitespace: JavaScript's `\s` also takes no-break and ideographic spaces, which CSS reads as name characters. */
+const CSS_SPACE = "[ \\t\\n\\r\\f]";
+
+/** The text with its runs of blank lines made one line break and the whitespace of CSS cut from its start. */
+function tidy(text: string): string {
+  return text.replace(/\n{2,}/g, "\n").replace(new RegExp(`^${CSS_SPACE}+`), "");
+}
+
+const BOUNDARY_BEFORE = new RegExp(`^(?:${CSS_SPACE}|[{};])$`);
+const BOUNDARY_AFTER = new RegExp(`^(?:${CSS_SPACE}|[}])$`);
 
 /** Removing a comment between two tokens would join them (`1px/**\/2px`), so only one at a boundary goes. */
 function refuseJoin(css: string, start: number, end: number, kept: string): void {
@@ -91,4 +98,71 @@ function rejectOpener(css: string, start: number, end: number, what: string): nu
 
 function lineOf(css: string, index: number): string {
   return String(css.slice(0, index).split("\n").length);
+}
+
+/** A bare carriage return would stay behind where a line ends in a comment, so a Windows source fails the build. */
+function refuseCarriageReturn(css: string): void {
+  const index = css.indexOf("\r");
+  if (index !== -1) {
+    throw new Error(
+      `On line ${lineOf(css, index)}, a carriage return: save the stylesheet with line feeds only.`,
+    );
+  }
+}
+
+/** What a scan of a stylesheet sees outside its strings: each comment as one step, every other character as itself. */
+function* scan(css: string): Generator<{ character: string; comment: boolean }> {
+  let index = 0;
+  while (index < css.length) {
+    const character = css.charAt(index);
+    if (character === '"' || character === "'") {
+      let end = index + 1;
+      while (end < css.length && css.charAt(end) !== character)
+        end += css.charAt(end) === "\\" ? 2 : 1;
+      yield { character: css.slice(index, end + 1), comment: false };
+      index = end + 1;
+    } else if (css.startsWith("/*", index)) {
+      const close = css.indexOf("*/", index + 2);
+      index = close === -1 ? css.length : close + 2;
+      yield { character: "", comment: true };
+    } else {
+      yield { character, comment: false };
+      index += 1;
+    }
+  }
+}
+
+/** The rules of a stylesheet, at any depth: each block that a selector or an at-rule opens. */
+export function ruleCount(css: string): number {
+  let count = 0;
+  for (const { character, comment } of scan(css)) if (!comment && character === "{") count += 1;
+  return count;
+}
+
+function commentsLeft(css: string): number {
+  let count = 0;
+  for (const { comment } of scan(css)) if (comment) count += 1;
+  return count;
+}
+
+/** The source with each comment cut out and nothing else changed but the blank lines they leave. */
+function plainRemoval(source: string): string {
+  let text = "";
+  for (const { character } of scan(source)) text += character;
+  return tidy(text);
+}
+
+/** Throws if the stylesheet shipped holds a comment, or is not the source's text with the comments cut out. */
+export function checkShipped(source: string, shipped: string): void {
+  if (commentsLeft(shipped) > 0) throw new Error("The shipped stylesheet holds a comment.");
+  const had = ruleCount(source);
+  const has = ruleCount(shipped);
+  if (has !== had) {
+    throw new Error(
+      `The shipped stylesheet has ${String(has)} rule${has === 1 ? "" : "s"}, the source ${String(had)}.`,
+    );
+  }
+  if (shipped !== plainRemoval(source)) {
+    throw new Error("The shipped stylesheet differs from the source as the stripper leaves it.");
+  }
 }

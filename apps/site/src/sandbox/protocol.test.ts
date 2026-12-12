@@ -8,6 +8,8 @@ import {
   readPageMessage,
   sandboxMessage,
 } from "./protocol.ts";
+import { renderMessage } from "./render-message.ts";
+import { checkState, startState } from "./state.ts";
 
 const BUTTON: CatalogueEntry = {
   tag: "idg-button",
@@ -311,5 +313,69 @@ describe("an event's detail as text", () => {
       },
     });
     expect(detailText({ hostile })).toBe('{"hostile": (unreadable)}');
+  });
+});
+
+describe("the render message of a preview seen differently from the page, as the frame reads it", () => {
+  const PAGE = {
+    theme: "aurora",
+    design: "flat",
+    layout: "top-bar",
+    ux: "comfortable",
+    scheme: "light",
+  } as const;
+  const OPEN = startState(BUTTON);
+  const seen = (look: object) => ({ ...OPEN, ...look });
+
+  it("is read by the frame as the variation it carries, whole, and a preview it draws", () => {
+    const message = renderMessage(
+      PAGE,
+      seen({ variation: { theme: "ember", layout: "bento" } }),
+      9,
+      true,
+    );
+    expect(readPageMessage(message, CATALOGUE)).toEqual({
+      type: "render",
+      variation: { ...PAGE, theme: "ember", layout: "bento" },
+      preview: checkState({ tag: "idg-button", props: {}, slots: {} }, CATALOGUE),
+      draw: 9,
+      fresh: true,
+    });
+  });
+
+  it("is read by the frame, whatever the page puts in the preview, as the component alone: a look in it is checked and not drawn", () => {
+    const message = readPageMessage(
+      render({
+        variation: { theme: "tidal" },
+        preview: {
+          tag: "idg-button",
+          props: {},
+          slots: {},
+          variation: { theme: "ember" },
+          width: 320,
+        },
+      }),
+      CATALOGUE,
+    );
+    expect(message?.type === "render" ? message.variation : undefined).toEqual({ theme: "tidal" });
+    expect(message?.type === "render" ? Object.keys(message.preview).sort() : undefined).toEqual([
+      "props",
+      "slots",
+      "tag",
+    ]);
+  });
+
+  it.each([
+    ["a width below the range", { width: 100 }],
+    ["a width as text", { width: "320" }],
+    ["a variation that is not a registry value", { variation: { theme: "nope" } }],
+    ["a variation that is a list", { variation: [] }],
+  ])("is refused by the frame for a preview with %s", (_what, look) => {
+    expect(
+      readPageMessage(
+        render({ preview: { tag: "idg-button", props: {}, slots: {}, ...look } }),
+        CATALOGUE,
+      ),
+    ).toEqual({ type: "refused", reason: "unknown-state" });
   });
 });
