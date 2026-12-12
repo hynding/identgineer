@@ -5,6 +5,7 @@ import {
   askForCode,
   chooseForm,
   openDemo,
+  signInAs,
   signInWithAnotherDevice,
 } from "./identity-demo-page";
 import { IDENTITY_DEMO_TAG } from "./parts";
@@ -13,6 +14,9 @@ const TAG = { tag: IDENTITY_DEMO_TAG };
 
 /** What the demo says of the other device, which is a status line that is empty when there is none. */
 const DEVICE_NOTICE = ".demo-device [role='status']";
+/** The most sessions an account holds and the most accounts the demo holds (mock-backend/limits.ts). */
+const SESSIONS = 20;
+const ACCOUNTS = 20;
 const NOTICE_TEXT = "Another device signed in. It is in the list of sessions.";
 
 test.describe("what the identity demo says of the other device", () => {
@@ -121,6 +125,82 @@ test.describe("starting the identity demo again", () => {
       await expect(page.locator("idg-sign-in")).toBeVisible();
       await expect(page.locator(DEVICE_NOTICE)).toHaveText("");
       await expect(page.locator(".demo-restarted")).toContainText("Started again");
+    },
+  );
+});
+
+test.describe("what the identity demo does at its limits", () => {
+  test(
+    "keeps the visitor's own session at the most sessions, and says why no device is added",
+    TAG,
+    async ({ page }) => {
+      await openDemo(page);
+      await signInAs(page, DEMO);
+      await expect(page.locator("idg-profile")).toBeVisible();
+      const sessions = page.locator("bdi.session-device-name");
+      const add = page.getByRole("button", { name: "Sign in on another device" });
+      await expect(add).not.toHaveAttribute("aria-disabled", "true");
+      for (let held = 1; held < SESSIONS; held += 1) {
+        await expect(sessions).toHaveCount(held);
+        await add.click();
+      }
+      await expect(sessions).toHaveCount(SESSIONS);
+      await expect(page.locator(DEVICE_NOTICE)).toContainText(`holds ${String(SESSIONS)} sessions`);
+      await expect(add).toHaveAttribute("aria-disabled", "true");
+      await expect(add).toHaveAccessibleDescription(/End one in the list/);
+      // One press more changes nothing: the visitor is still signed in on this browser, with
+      // every session they had.
+      await add.click();
+      await expect(sessions).toHaveCount(SESSIONS);
+      await expect(page.locator(".session-current")).toHaveCount(1);
+      await expect(page.locator("idg-profile")).toBeVisible();
+      // Ending one from the list makes room, and the notice and the button follow.
+      await page
+        .locator("idg-profile")
+        .getByRole("button", { name: /Sign out.*Safari on iPhone/ })
+        .first()
+        .click();
+      await expect(sessions).toHaveCount(SESSIONS - 1);
+      await expect(add).not.toHaveAttribute("aria-disabled", "true");
+      await expect(page.locator(DEVICE_NOTICE)).not.toContainText("holds");
+    },
+  );
+
+  test(
+    "says that it is full by the register form, where the client can only say that something went wrong",
+    TAG,
+    async ({ page }) => {
+      test.setTimeout(120_000);
+      await openDemo(page);
+      const full = page.locator(".demo-register p");
+      const register = async (name: string) => {
+        await chooseForm(page, "Register");
+        await field(page, "username").fill(name);
+        await field(page, "email").fill(`${name}@example.test`);
+        await field(page, "password").fill(`${name}-password-1`);
+        await page.getByRole("button", { name: "Create account" }).click();
+      };
+      // The demo account is one of the accounts, so one fewer than the most is left to make.
+      for (let made = 1; made < ACCOUNTS; made += 1) {
+        await chooseForm(page, "Register");
+        await expect(full).toHaveCount(0);
+        await register(`visitor${String(made)}`);
+        await expect(page.locator("idg-profile")).toBeVisible();
+        await page.getByRole("button", { name: "Sign out everywhere" }).click();
+        await expect(page.locator("idg-sign-in")).toBeVisible();
+      }
+      await chooseForm(page, "Register");
+      await expect(full).toContainText(`holds ${String(ACCOUNTS)} accounts`);
+      await expect(full).toContainText("Start again");
+      await register("onetoomany");
+      await expect(page.locator("idg-register [role='alert']")).toBeVisible();
+      await expect(page.locator("idg-profile")).toHaveCount(0);
+      await expect(full).toBeVisible();
+      await page.getByRole("button", { name: "Start again" }).click();
+      await chooseForm(page, "Register");
+      await expect(full).toHaveCount(0);
+      await register("onetoomany");
+      await expect(page.locator("idg-profile")).toBeVisible();
     },
   );
 });
