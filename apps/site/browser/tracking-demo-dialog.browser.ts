@@ -465,7 +465,7 @@ test(
     await expect(demoPreferences(page)).toBeAttached();
     await choices.evaluate((button) => {
       (document.activeElement as HTMLElement | null)?.blur();
-      button.click();
+      (button as HTMLElement).click();
     });
     await settle(page);
     await drawn(page);
