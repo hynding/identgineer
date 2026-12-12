@@ -693,11 +693,16 @@ routes answer "This provider is disabled".
   minute for one name and 20 for the address, recovery 3, register, reset and password change 10,
   failed refreshes 30, answered 429 with `Retry-After`. The client throttles itself too.
 - _Hostile input:_ a body over 65,536 characters is refused with 413, a body that is not JSON with
-  415 or 400, a method or route the backend has not with its own answer, and every name a visitor
-  chooses is a key of a `Map`, never of an object, so `__proto__` is a name.
+  415 or 400, a route the backend does not have, or a known route under another method, with a 404, and
+  every account name, address and throttle key a visitor can choose is a key of a `Map`, never of an
+  object, so `__proto__` is a name. (Fields are also read as the body's own properties; since no field
+  the backend reads is named like a member of `Object.prototype`, no test can tell that from a plain
+  read, and none claims to.)
 - _Memory only:_ accounts, sessions, tokens, mails and counters are in the closure of the backend
   and are gone with the page. A password is kept as a salted SHA-256 digest (`crypto.subtle`), never
-  in clear. The request log keeps the method, the route template (`/api/auth/sessions/{sessionId}`)
+  in clear. That is a stand-in for the demo, which only keeps it from ever holding what a visitor
+  typed; it is not how a backend should store passwords (it has no work factor: a real one uses a
+  slow password hash such as bcrypt or argon2), and the page says so. The request log keeps the method, the route template (`/api/auth/sessions/{sessionId}`)
   and the status of the last 100 requests, and the page lists 30; no body, header, token, code or
   address is in it. Time and identifiers are injectable (a manual clock and counters in the tests),
   and throttling waits and code expiry use that clock.
@@ -732,9 +737,13 @@ routes answer "This provider is disabled".
   account's tokens and session ids, bodies that are not objects, unknown routes, aborts and a reset
   during a request); the real identity client run against the mock; and a differential test that
   sends one scenario of about a hundred requests to the mock and to the identity package's fake
-  (`createFakeIdentityApi`) and expects the same statuses and bodies. The package's contract test
-  against the CMS (`camis-contract.test.ts`) could not be reused: it needs a CAMIS_DIR checkout and
-  is bound to the fake's inspector API and a test harness that the package does not export.
+  (`createFakeIdentityApi`) and expects the same statuses and bodies. That is how the mock is held to
+  the identity package's contract: the differential test against the package's fake, and the real
+  identity client run against the mock. The mock is therefore held to the CMS only through the fake.
+  The package's own contract test (`camis-contract.test.ts`) reads the strapi-php contract in a
+  checkout of camis (`CAMIS_DIR`) and checks the fake against it, and its live agreement test needs a
+  running server. Both are written against the fake's inspector API and a test harness the package
+  does not export, and the first needs a camis checkout, so neither is run against the mock.
 - `src/sandbox/identity-demo/*.test.ts`: the client touches no global `fetch`, `BroadcastChannel`,
   `navigator.locks`, storage, `document.cookie` or window listener; the channel name differs for each
   client; and the states of the mails.
@@ -742,9 +751,15 @@ routes answer "This provider is disabled".
   link from the sandbox, no header of its own and no `connect-src`.
 - `browser/identity-demo*.browser.ts` (the `identity-demo` part): the whole flow (register, sign out,
   sign in, edit the profile, add and end a session, reset with the mailed code, the old and the new
-  password) with Playwright's request events on the context, which record that after the page has
-  loaded the only requests are `GET`s of the site's own code for components drawn the first time, and
-  that a second round of the flow sends none; no password, code or token in the address, the log,
+  password) with Playwright's request events on the context, which see every request the browser
+  makes, the site's own origin included. After the page has loaded, the first flow makes only
+  requests that are each a `GET` to the page's own origin for a script `/build/p-<hash>.js` or
+  `/build/p-<hash>.entry.js` (the code of a component, fetched the first time it is drawn), with no
+  query, no body, no `Authorization` or `Cookie` header and the type "script", and there is at least
+  one; a second round of the flow, with every component loaded, makes none at all. The page's notice
+  says the same: nothing is sent to a server, and the browser may still fetch more of the site's own
+  script files the first time it draws a part of the page. Nothing is preloaded to remove those
+  requests, since the build splits one chunk for each component; no password, code or token in the address, the log,
   the storage or the console; the code's ten minutes, replaced codes, "Start again"; the channel,
   locks and storage; a hostile name drawn as text; the fit at 320px and at 200% text in every design
   with every layout and two UX modes of each pair, in the states that fill the page most; and axe in
@@ -752,6 +767,15 @@ routes answer "This provider is disabled".
 
 Not covered: Firefox and Safari, and the identity package's contract against a real CMS, which the
 mock is held to only through the fake.
+
+Mutation checks made by hand (a change to the source, the unit tests run, the change undone): taking
+out `locks: null`, `onOnline: null`, the channel name, the sign-in throttle, the code's expiry
+instant, the single use of a code, the replacing of an older code, the marking of a used code, the
+digest, the body limit, the refresh cookie's origin check, the used, replaced and expired states of
+a mail, and the rule that a request under way when the backend is reset fails, each made a test fail.
+Two kinds are not caught, and cannot be: the own-property reads of fields noted above, which no
+input can tell from plain reads, and each of the four places that check a reset alone, which the
+others cover (removing all of them is caught).
 
 ## How it is built
 

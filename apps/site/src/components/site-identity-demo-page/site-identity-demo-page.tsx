@@ -33,6 +33,16 @@ function clientOf(client: IdentityClient | undefined): { client: IdentityClient 
   return client === undefined ? {} : { client };
 }
 
+/**
+ * An address with a break offered after its `@`, so one too wide for its column wraps between the
+ * mailbox and the domain before it is broken inside a word.
+ */
+function addressParts(address: string) {
+  const at = address.indexOf("@");
+  if (at < 0) return address;
+  return [address.slice(0, at + 1), <wbr />, address.slice(at + 1)];
+}
+
 function timeOf(milliseconds: number): string {
   return new Date(milliseconds).toLocaleTimeString([], {
     hour: "2-digit",
@@ -152,7 +162,7 @@ export class SiteIdentityDemoPage {
   private renderNotice() {
     return (
       <idg-alert variant="info" class="demo-notice">
-        <span slot="title">A demonstration</span>
+        <span slot="title">A demo</span>
         Nothing you do here is sent to any server. The accounts, sessions and mails below are made
         by a small program in this page, and they are gone when you close it or start again. The
         browser may still fetch more of this site&apos;s own script files the first time it draws a
@@ -202,7 +212,7 @@ export class SiteIdentityDemoPage {
       <div class="demo-choice" role="group" aria-label="Form">
         {FORM_VIEWS.map(({ view, label }) => (
           <idg-button
-            variant={this.form === view ? "primary" : "secondary"}
+            variant={this.form === view ? "secondary" : "ghost"}
             size="sm"
             onClick={() => {
               this.form = view;
@@ -317,7 +327,7 @@ export class SiteIdentityDemoPage {
             {entries.map(({ mail, state }) => (
               <li class="demo-mail">
                 <span>
-                  To <bdi>{mail.to}</bdi> at {timeOf(mail.sentAt)}
+                  To <bdi>{addressParts(mail.to)}</bdi> at {timeOf(mail.sentAt)}
                 </span>
                 <span>
                   Code <code>{mail.code}</code>

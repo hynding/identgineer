@@ -28,9 +28,20 @@ export async function signInAs(
   await page.locator("idg-sign-in").getByRole("button", { name: "Sign in", exact: true }).click();
 }
 
-/** Chooses one of the three forms the demo shows while nobody is signed in. */
-export async function chooseForm(page: Page, name: "Sign in" | "Register" | "Reset password") {
+const FORM_ELEMENTS = {
+  "Sign in": "idg-sign-in",
+  Register: "idg-register",
+  "Reset password": "idg-password-reset",
+} as const;
+
+/**
+ * Chooses one of the three forms the demo shows while nobody is signed in, and waits until its
+ * element has loaded and hydrated: the first time a form is drawn its code is fetched, and a field
+ * filled before that is cleared when the element takes over.
+ */
+export async function chooseForm(page: Page, name: keyof typeof FORM_ELEMENTS) {
   await page.locator(".demo-choice").getByRole("button", { name }).click();
+  await expect(page.locator(FORM_ELEMENTS[name])).toHaveClass(/hydrated/);
 }
 
 /** The requests the page lists, as `METHOD route status`. */
