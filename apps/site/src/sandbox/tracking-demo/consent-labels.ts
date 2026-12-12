@@ -26,7 +26,7 @@ export const BANNER_LABELS: ConsentBannerLabels = {
 };
 
 export const PREFERENCES_LABELS: ConsentPreferencesLabels = {
-  title: "Demo analytics preferences",
+  title: "Demo analytics choices",
   intro:
     "Choose what this demo may record about what you do in it. Nothing changes until you save.",
   necessaryTitle: "Necessary",

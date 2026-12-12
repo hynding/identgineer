@@ -299,10 +299,11 @@ export class SiteTrackingDemoPage {
   };
 
   /**
-   * The consent question goes away once it is answered, and the library gives focus back to the
-   * page's main landmark, which this page's layout draws inside a shadow tree the library cannot
-   * search. When that leaves focus on the body, it goes to the heading of the section the question
-   * was in, after the frame in which the library moves it.
+   * The consent question goes away once it is answered, by its own buttons or by saving in the
+   * preferences it opened, and the library gives focus back to what had it, or else to the page's
+   * main landmark, which this page's layout draws inside a shadow tree the library cannot search.
+   * When that leaves focus on the body, it goes to the heading of the section the question was in,
+   * after the frame in which the library moves it.
    */
   private readonly choiceMade = (): void => {
     requestAnimationFrame(() => {
@@ -380,6 +381,7 @@ export class SiteTrackingDemoPage {
             id={PREFERENCES_ID}
             consent={session.consent()}
             modal
+            onIdgConsentChange={this.choiceMade}
             labels={PREFERENCES_LABELS}
             ref={(element) => {
               this.preferences = element;
