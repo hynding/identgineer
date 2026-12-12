@@ -1,0 +1,647 @@
+import { Build, Component, Prop, State, h } from "@stencil/core";
+import {
+  type DashboardErrorCode,
+  type EventPage,
+  type EventSort,
+  type StatSummary,
+} from "@identgineer/components";
+import { createCmsDashboardSource } from "@identgineer/tracking/dashboard";
+import {
+  FAILURE_TEXT,
+  RANGE_LABELS,
+  failureCode,
+  latestOnly,
+  statFigures,
+} from "../../account/dashboard-state";
+import {
+  DEMO_PROPERTY,
+  MAX_HELD_EVENTS,
+  MAX_LOGGED_REQUESTS,
+} from "../../sandbox/mock-collector/limits";
+import type { HeldEvent } from "../../sandbox/mock-collector/held-events";
+import type { LoggedRequest, NetworkMode } from "../../sandbox/mock-collector/mock-collector";
+import { splitAfter, timeOf } from "../../sandbox/mock-common/text-breaks";
+import { DEMO_ACTIONS, DEMO_EVENTS } from "../../sandbox/tracking-demo/demo-events";
+import {
+  DEMO_SETTINGS,
+  DROPS_SHOWN,
+  PROBES,
+  createDemoSession,
+  type DemoSession,
+  type DemoView,
+  type Outcome,
+} from "../../sandbox/tracking-demo/demo-session";
+import { STORAGE_QUOTA_CHARACTERS } from "../../sandbox/tracking-demo/demo-storage";
+import type { QueuedEvent } from "../../sandbox/tracking-demo/queue-view";
+import { SiteShell } from "../../shell/site-shell";
+
+/** The range the demo's dashboard shows: events are minutes old, so a day is the one that has bars. */
+const DASHBOARD_RANGE = "24h" as const;
+const EVENTS_PER_PAGE = 10;
+
+const STEPS: readonly string[] = [
+  "Press an event button before you choose: nothing is recorded, and nothing is stored.",
+  "Accept analytics, press the buttons, and watch the events wait, leave in one batch and reach the dashboard.",
+  "Take the network down, press more buttons, bring it back: the events leave once, in order.",
+  "Make the endpoint ask the tracker to wait, then withdraw consent and see what the page stored go.",
+];
+
+const RESTARTED = "Started again. The tracker, its storage and the endpoint hold nothing.";
+
+const NETWORKS: readonly {
+  readonly mode: NetworkMode;
+  readonly label: string;
+  readonly said: string;
+}[] = [
+  { mode: "online", label: "Online", said: "The network is up." },
+  { mode: "offline", label: "Offline", said: "The network is down. Events are held and not sent." },
+  {
+    mode: "throttled",
+    label: "Asked to wait",
+    said: "The endpoint answers 429 and asks the tracker to wait 10 seconds.",
+  },
+];
+
+/** What a press did, in words. */
+function outcomeText(name: string, outcome: Outcome): string {
+  switch (outcome.kind) {
+    case "ignored":
+      return outcome.reason === undefined
+        ? `Nothing was recorded for ${name}: ${outcome.state === "unknown" ? "you have not chosen yet" : "you declined"}.`
+        : `Nothing was recorded for ${name}: your browser's ${outcome.reason === "gpc" ? "Global Privacy Control" : "Do Not Track"} setting denies consent.`;
+    case "recorded":
+      return outcome.dropped.length === 0
+        ? `Recorded ${name}. It is waiting in the queue.`
+        : `Recorded ${name}, and dropped: ${outcome.dropped.map((drop) => drop.message).join(" ")}`;
+    case "dropped":
+      return `Not recorded ${name}: ${outcome.dropped.map((drop) => drop.message).join(" ")}`;
+  }
+}
+
+function withBreaks(pieces: readonly string[]) {
+  return pieces.flatMap((part, index) => (index === 0 ? [part] : [<wbr />, part]));
+}
+
+/** A name or key with a break offered after each `_`, `.`, `-` and `/`. */
+function breakable(text: string) {
+  return withBreaks(splitAfter(text, "_.-/"));
+}
+
+/** The properties of an event as `key: value` text nodes; a value is never read as markup. */
+function propertiesText(
+  properties: Readonly<Record<string, string | number | boolean>> | undefined,
+): string {
+  if (properties === undefined) return "";
+  return Object.entries(properties)
+    .map(([key, value]) => `${key}: ${String(value)}`)
+    .join(", ");
+}
+
+function eventLine(event: {
+  readonly name: string;
+  readonly path?: string;
+  readonly properties?: Readonly<Record<string, string | number | boolean>>;
+}) {
+  const properties = propertiesText(event.properties);
+  return (
+    <span class="tracking-event">
+      <code>{breakable(event.name)}</code>
+      {event.path === undefined ? null : <span>{breakable(event.path)}</span>}
+      {properties === "" ? null : <span>{properties}</span>}
+    </span>
+  );
+}
+
+type Load<T> =
+  | { readonly kind: "loading" }
+  | { readonly kind: "loaded"; readonly value: T }
+  | { readonly kind: "failed"; readonly code: DashboardErrorCode };
+
+/**
+ * The demonstration of the tracker: the library's consent components over a real tracker whose
+ * `fetch`, beacon, storage and clock are the ones the page gives it, so what it sends goes to a
+ * function in this page (`createMockCollector`), and what the dashboard reads comes from what that
+ * function holds. Nothing leaves the page, and the site's own consent and tracker are not touched.
+ * It is made in the browser only, so the prerendered page is the text without it.
+ */
+@Component({ tag: "site-tracking-demo-page" })
+export class SiteTrackingDemoPage {
+  /** The labels the CMS gives the navigation's pages, as JSON, from the prerenderer. */
+  @Prop() readonly navigation: string = "";
+
+  /** Counts what changed in the demo, so the page is drawn again. */
+  @State() private revision = 0;
+  @State() private run = 0;
+  @State() private actionSaid: { readonly serial: number; readonly text: string } | undefined;
+  @State() private networkSaid: { readonly serial: number; readonly text: string } | undefined;
+  @State() private summary: Load<StatSummary> = { kind: "loading" };
+  @State() private events: {
+    readonly page: number;
+    readonly sort: EventSort | undefined;
+    readonly loading: boolean;
+    readonly answer: EventPage | undefined;
+    readonly error: DashboardErrorCode | undefined;
+  } = { page: 1, sort: undefined, loading: true, answer: undefined, error: undefined };
+
+  private session: DemoSession | undefined;
+  private stop: (() => void) | undefined;
+  private heard = "";
+  private said = 0;
+  private readonly summaries = latestOnly();
+  private readonly eventRequests = latestOnly();
+
+  connectedCallback(): void {
+    if (!Build.isBrowser) return;
+    const session = createDemoSession();
+    this.session = session;
+    this.stop = session.subscribe(() => {
+      this.revision += 1;
+      this.refreshDashboard(session);
+    });
+    this.refreshDashboard(session);
+  }
+
+  disconnectedCallback(): void {
+    this.stop?.();
+    this.stop = undefined;
+    this.session?.dispose();
+    this.session = undefined;
+  }
+
+  private source(session: DemoSession) {
+    return createCmsDashboardSource({
+      baseUrl: session.dashboard.baseUrl,
+      fetch: session.dashboard.fetch,
+    });
+  }
+
+  /** The dashboard asks again when what the endpoint holds changes, never on a timer. */
+  private refreshDashboard(session: DemoSession): void {
+    const signature =
+      session
+        .view()
+        .delivered.map((event) => event.id)
+        .join(",") || "-";
+    if (signature === this.heard) return;
+    this.heard = signature;
+    void this.loadSummary(session);
+    void this.loadEvents(session, this.events.page, this.events.sort);
+  }
+
+  private async loadSummary(session: DemoSession): Promise<void> {
+    const current = this.summaries();
+    try {
+      const value = await this.source(session).summary(DEMO_PROPERTY.documentId, DASHBOARD_RANGE);
+      if (current()) this.summary = { kind: "loaded", value };
+    } catch (error) {
+      if (current()) this.summary = { kind: "failed", code: failureCode(error) };
+    }
+  }
+
+  private async loadEvents(
+    session: DemoSession,
+    page: number,
+    sort: EventSort | undefined,
+  ): Promise<void> {
+    const current = this.eventRequests();
+    this.events = { ...this.events, loading: true, error: undefined };
+    try {
+      const answer = await this.source(session).listEvents(DEMO_PROPERTY.documentId, {
+        page,
+        pageSize: EVENTS_PER_PAGE,
+        ...(sort === undefined ? {} : { sort }),
+      });
+      if (current()) this.events = { page, sort, loading: false, answer, error: undefined };
+    } catch (error) {
+      if (current()) this.events = { ...this.events, loading: false, error: failureCode(error) };
+    }
+  }
+
+  private say(text: string): { readonly serial: number; readonly text: string } {
+    this.said += 1;
+    return { serial: this.said, text };
+  }
+
+  private readonly startAgain = (): void => {
+    const { session } = this;
+    if (session === undefined) return;
+    session.restart();
+    this.heard = "";
+    this.actionSaid = undefined;
+    this.networkSaid = undefined;
+    this.summary = { kind: "loading" };
+    this.events = { page: 1, sort: undefined, loading: true, answer: undefined, error: undefined };
+    this.run += 1;
+    this.refreshDashboard(session);
+  };
+
+  private renderNotice() {
+    return (
+      <aside class="demo-notice" aria-labelledby="demo-notice-title">
+        <p class="demo-notice-title" id="demo-notice-title">
+          A demo
+        </p>
+        <p>
+          Nothing you do here is sent to any server. The tracker is the library&apos;s own, and the
+          endpoint it sends to and the dashboard it feeds are small programs in this page. What they
+          hold is gone when you close the page or start again, and this site&apos;s own consent
+          choice is neither read nor changed. The browser may still fetch more of this site&apos;s
+          own script files the first time it draws a part of the page.
+        </p>
+      </aside>
+    );
+  }
+
+  private renderIntroduction() {
+    return (
+      <section class="demo-section" aria-labelledby="demo-try">
+        <h2 id="demo-try">What to try</h2>
+        <ol class="demo-steps">
+          {STEPS.map((step) => (
+            <li>{step}</li>
+          ))}
+        </ol>
+        <idg-button variant="secondary" onClick={this.startAgain}>
+          Start again
+        </idg-button>
+        <p role="status" class="demo-restarted">
+          {this.run === 0 ? null : <span key={this.run}>{RESTARTED}</span>}
+        </p>
+      </section>
+    );
+  }
+
+  private renderConsent(session: DemoSession) {
+    const consent = session.consent();
+    return (
+      <section class="demo-section" aria-labelledby="tracking-consent">
+        <h2 id="tracking-consent">Consent</h2>
+        <p class="demo-lede">
+          The tracker records nothing until the visitor accepts, and a browser&apos;s Global Privacy
+          Control or Do Not Track setting denies it whatever was chosen. The choice is kept in this
+          demo&apos;s own storage, not in your browser&apos;s.
+        </p>
+        <div class="tracking-consent">
+          <idg-consent-banner
+            consent={consent}
+            placement="inline"
+            announce-signal
+            labels={{ region: "Analytics in this demo" }}
+          />
+          <idg-consent-preferences consent={consent} heading-level={3} />
+        </div>
+      </section>
+    );
+  }
+
+  private renderNetwork(session: DemoSession, view: DemoView) {
+    return (
+      <section class="demo-section" aria-labelledby="tracking-network">
+        <h2 id="tracking-network">Network</h2>
+        <div class="demo-choice" role="group" aria-label="Network">
+          {NETWORKS.map(({ mode, label, said }) => (
+            <idg-button
+              variant={view.network === mode ? "secondary" : "ghost"}
+              size="sm"
+              onClick={() => {
+                session.setNetwork(mode);
+                this.networkSaid = this.say(said);
+              }}
+            >
+              {label}
+              {view.network === mode ? <span class="visually-hidden"> (shown)</span> : null}
+            </idg-button>
+          ))}
+        </div>
+        <p role="status" class="tracking-said">
+          {this.networkSaid === undefined ? null : (
+            <span key={this.networkSaid.serial}>{this.networkSaid.text}</span>
+          )}
+        </p>
+      </section>
+    );
+  }
+
+  private renderActions(session: DemoSession) {
+    return (
+      <section class="demo-section" aria-labelledby="tracking-actions">
+        <h2 id="tracking-actions">Events</h2>
+        <p class="demo-lede">
+          The tracker is told to record these events. It declares {Object.keys(DEMO_EVENTS).length}{" "}
+          of them, and drops what is not declared or allowed; the queue holds at most{" "}
+          {DEMO_SETTINGS.maxQueueEvents} events and {DEMO_SETTINGS.maxQueueBytes} bytes, and it
+          sends after {DEMO_SETTINGS.flushInterval / 1000} seconds or {DEMO_SETTINGS.maxBatchSize}{" "}
+          events.
+        </p>
+        <div class="demo-choice">
+          {DEMO_ACTIONS.map((action) => (
+            <idg-button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                const name = action.kind === "page" ? "a page view" : action.name;
+                this.actionSaid = this.say(outcomeText(name, session.perform(action)));
+              }}
+            >
+              {action.label}
+            </idg-button>
+          ))}
+          <idg-button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              session.flush();
+              this.actionSaid = this.say(
+                "Sent what was waiting, without waiting for the interval.",
+              );
+            }}
+          >
+            Send now
+          </idg-button>
+        </div>
+        <p role="status" class="tracking-said">
+          {this.actionSaid === undefined ? null : (
+            <span key={this.actionSaid.serial}>{this.actionSaid.text}</span>
+          )}
+        </p>
+      </section>
+    );
+  }
+
+  private eventList(
+    title: string,
+    empty: string,
+    events: readonly QueuedEvent[] | readonly HeldEvent[],
+  ) {
+    return (
+      <div class="tracking-list">
+        <h3>
+          {title} ({events.length})
+        </h3>
+        {events.length === 0 ? (
+          <p class="demo-empty">{empty}</p>
+        ) : (
+          <ol class="demo-log">
+            {events.map((event) => (
+              <li>
+                {eventLine({
+                  name: event.name,
+                  ...(event.path === undefined ? {} : { path: event.path }),
+                  ...(event.properties === undefined ? {} : { properties: event.properties }),
+                })}
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
+    );
+  }
+
+  private renderQueue(view: DemoView) {
+    const { storage } = view;
+    const stored = [...storage.local, ...storage.session];
+    return (
+      <section class="demo-section" aria-labelledby="tracking-queue">
+        <h2 id="tracking-queue">Where the events are</h2>
+        <div class="tracking-list">
+          <h3>Stored by the tracker</h3>
+          {stored.length === 0 ? (
+            <p class="demo-empty">Nothing is stored.</p>
+          ) : (
+            <ul class="demo-log">
+              {stored.map((entry) => (
+                <li>
+                  <code>{breakable(entry.key)}</code> <span>{entry.characters} characters</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p class="demo-lede">
+            {storage.counts.writes} writes and {storage.counts.removals} removals so far.
+          </p>
+        </div>
+        {this.eventList("Waiting", "No event is waiting.", view.waiting)}
+        {this.eventList("In flight", "No request is waiting for an answer.", view.inFlight)}
+        {this.eventList("Held by the endpoint", "The endpoint holds no event.", view.delivered)}
+        <div class="tracking-list">
+          <h3>Dropped ({view.drops.length})</h3>
+          {view.drops.length === 0 ? (
+            <p class="demo-empty">The tracker has dropped nothing.</p>
+          ) : (
+            <ol class="demo-log">
+              {view.drops.map((drop) => (
+                <li>
+                  <code>{breakable(drop.code)}</code> <span>{drop.message}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+      </section>
+    );
+  }
+
+  private requestLine(request: LoggedRequest) {
+    return (
+      <li>
+        <span>
+          <code>{request.via}</code> at {timeOf(request.receivedAt)}:{" "}
+          <strong>{request.status}</strong>
+          {request.reason === undefined ? null : <span> {request.reason}</span>}
+        </span>
+        <span>
+          {request.eventCount} events, {request.stored} stored, {request.repeated} repeated,{" "}
+          {request.skipped} skipped
+        </span>
+        {request.events.length === 0 ? null : (
+          <ul class="demo-log">
+            {request.events.map((event) => (
+              <li>{eventLine(event)}</li>
+            ))}
+          </ul>
+        )}
+      </li>
+    );
+  }
+
+  private renderRequests(session: DemoSession, view: DemoView) {
+    return (
+      <section class="demo-section" aria-labelledby="tracking-requests">
+        <h2 id="tracking-requests">Requests</h2>
+        <p class="demo-lede">
+          Each request the endpoint received, newest last, with the answer it gave. The events are
+          as the tracker minimised them: no visitor, and a referrer reduced to its host.
+        </p>
+        {view.requests.length === 0 ? (
+          <p class="demo-empty">No request yet.</p>
+        ) : (
+          <ol class="demo-log tracking-requests">
+            {view.requests.map((request) => this.requestLine(request))}
+          </ol>
+        )}
+        <h3>Call the endpoint by hand</h3>
+        <div class="demo-choice">
+          {PROBES.map((probe) => (
+            <idg-button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                void session.probe(probe.id);
+              }}
+            >
+              {probe.label}
+            </idg-button>
+          ))}
+        </div>
+      </section>
+    );
+  }
+
+  private renderDashboard() {
+    const { summary, events } = this;
+    return (
+      <section class="demo-section" aria-labelledby="tracking-dashboard">
+        <h2 id="tracking-dashboard">Dashboard</h2>
+        <p class="demo-lede">
+          The library&apos;s dashboard source reads the endpoint for {DEMO_PROPERTY.name}, over the{" "}
+          {RANGE_LABELS[DASHBOARD_RANGE].toLowerCase()}. Its range is fixed: events here are minutes
+          old.
+        </p>
+        {summary.kind === "loaded" ? (
+          <ul class="dashboard-figures" aria-label="Figures">
+            {statFigures(summary.value).map((figure) => (
+              <li>
+                <idg-card variant="outlined" padding="sm">
+                  <idg-stat
+                    label={figure.label}
+                    value={figure.value}
+                    direction={figure.direction}
+                    {...(figure.delta === undefined ? {} : { delta: figure.delta })}
+                    {...(figure.period === undefined ? {} : { period: figure.period })}
+                  >
+                    <idg-sparkline
+                      slot="chart"
+                      values={[...figure.series]}
+                      label={figure.seriesLabel}
+                      area
+                    />
+                  </idg-stat>
+                </idg-card>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p class="demo-empty">
+            {summary.kind === "failed" ? FAILURE_TEXT[summary.code] : "Loading the figures…"}
+          </p>
+        )}
+        <idg-event-table
+          caption="Events the endpoint holds, newest first unless sorted"
+          sortable
+          page={events.page}
+          pageSize={EVENTS_PER_PAGE}
+          total={events.answer?.total ?? 0}
+          events={events.answer === undefined ? undefined : [...events.answer.events]}
+          loading={events.loading}
+          sortKey={events.sort?.key ?? ""}
+          sortDirection={events.sort?.direction ?? "descending"}
+          {...(events.error === undefined ? {} : { error: FAILURE_TEXT[events.error] })}
+          onIdgPageChange={(event: CustomEvent<{ readonly page: number }>) => {
+            event.preventDefault();
+            if (this.session !== undefined) {
+              void this.loadEvents(this.session, event.detail.page, this.events.sort);
+            }
+          }}
+          onIdgSort={(event: CustomEvent<EventSort>) => {
+            if (this.session !== undefined) {
+              void this.loadEvents(this.session, 1, {
+                key: event.detail.key,
+                direction: event.detail.direction,
+              });
+            }
+          }}
+        />
+      </section>
+    );
+  }
+
+  private renderLimits() {
+    return (
+      <section class="demo-section" aria-labelledby="demo-limits">
+        <h2 id="demo-limits">Not in this demo</h2>
+        <ul class="demo-limits">
+          <li>
+            <strong>A real network.</strong> The endpoint is a function in this page: this
+            page&apos;s policy lets it connect to nothing, so the tracker&apos;s requests and the
+            dashboard&apos;s reads never leave it.
+          </li>
+          <li>
+            <strong>Your own consent.</strong> The tracker here keeps its choice, queue and session
+            in memory, so a choice made here is gone when the page is, and has no effect on this
+            site.
+          </li>
+          <li>
+            <strong>Unlimited memory.</strong> Everything the demo holds is capped. The endpoint
+            holds at most {MAX_HELD_EVENTS} events and lists its newest {MAX_LOGGED_REQUESTS}{" "}
+            requests. The tracker queues at most {DEMO_SETTINGS.maxQueueEvents} events or{" "}
+            {DEMO_SETTINGS.maxQueueBytes} bytes, in a storage that takes at most{" "}
+            {STORAGE_QUOTA_CHARACTERS} characters, and this page lists the newest {DROPS_SHOWN}{" "}
+            drops.
+          </li>
+          <li>
+            <strong>Several tabs.</strong> The real tracker shares one queue between the tabs of a
+            browser; this demo has one tab and no channel between tabs.
+          </li>
+          <li>
+            <strong>Many properties and ranges.</strong> There is one property, and the dashboard
+            shows its last 24 hours.
+          </li>
+          <li>
+            <strong>Time passing.</strong> Nothing here is inferred from how long the page has been
+            open: a request is answered after a fixed short delay, and a wait the endpoint asks for
+            is the one it sent.
+          </li>
+        </ul>
+      </section>
+    );
+  }
+
+  render() {
+    const { session } = this;
+    const view = session?.view();
+    return (
+      <SiteShell current="/sandbox/tracking/" navigation={this.navigation}>
+        <div slot="hero" class="page-hero">
+          <p class="eyebrow">Sandbox</p>
+          <h1 id="page-title">Tracking demo</h1>
+          <p class="lede">
+            Record events with the library&apos;s tracker behind its consent components, and watch
+            them reach an endpoint and a dashboard that live only in this page.
+          </p>
+        </div>
+        <div class="demo">
+          <p class="demo-script-note script-note">
+            The demo needs JavaScript: the tracker and the endpoint it talks to run in your browser.
+          </p>
+          <div class="needs-script demo-stage">
+            {this.renderNotice()}
+            {this.renderIntroduction()}
+            <div class="demo-run" key={this.run}>
+              {session === undefined || view === undefined
+                ? null
+                : [
+                    this.renderConsent(session),
+                    this.renderNetwork(session, view),
+                    this.renderActions(session),
+                    this.renderQueue(view),
+                    this.renderRequests(session, view),
+                    this.renderDashboard(),
+                  ]}
+              {this.renderLimits()}
+            </div>
+          </div>
+        </div>
+      </SiteShell>
+    );
+  }
+}
