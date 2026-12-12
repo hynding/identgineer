@@ -490,19 +490,22 @@ events, which the log shows. Setting the control again (off, then on) draws the 
   many as before, so a block's properties left open stay open where the same element is in its
   place; over another element they start folded away.
 - **The variation bar and the width** (`src/sandbox/preview-look.ts`, the bar in
-  `site-sandbox-page`). Above the preview, a group named "Preview look" with a labelled choice for
-  each of the four axes (the eight values the registry of `@identgineer/variations` has for each)
-  and the scheme (system, light, dark), each starting at "Follow the page", which sets nothing;
-  "Follow the page" as a button puts every choice back at once. The bar is small, so that the
-  preview is in view while it is used (`browser/sandbox-bar.browser.ts` holds it to 144px for the bar and 160px added above the stage
-  at 1440x900, and to 72px added at 390x844): from
-  64rem of window its eight controls are two rows of four with their labels a step smaller, and
-  its bar is 143px tall (under 9rem) at 1440x900 with the default look and adds 156px above the
-  stage (the first version was 322px tall and added 357px), the stage starting at 895px where the
-  page had it at 739px, so its top is still under a 900px window's edge; below 64rem it is a native `<details>` disclosure, closed, whose summary says the look
-  in words ("Preview look: following the page, Fit"; "Preview look: theme Ember, 768 pixels wide"),
-  and adds 62px above the stage at 390x844 (the first version added 836px, which put the stage at
-  1550px where the page had it at 714px). Whether it is open is the visitor's and is not in the
+  `site-sandbox-page`). Below the preview it changes, in the page and on the screen, a group named
+  "Preview look" with a labelled choice for each of the four axes (the eight values the registry of
+  `@identgineer/variations` has for each) and the scheme (system, light, dark), each starting at
+  "Follow the page", which sets nothing; "Follow the page" as a button puts every choice back at
+  once. The bar follows the preview, as the properties below it do, so nothing above the stage is
+  its and the stage starts where it did before the bar, at every size of window (739px at
+  1440x900 and 714px at 390x844, which `browser/sandbox-bar.browser.ts` holds, with the bar's
+  opening, closing and every choice not moving it): the bar's own height (143px at 1440x900 with
+  the default look) is under the preview, where the controls that change it are read after it,
+  and the keyboard reaches them after the preview's stage. From 64rem of window its eight controls
+  are two rows of four with their labels a step smaller; below 64rem it is a native `<details>`
+  disclosure, closed, whose summary says the look in words ("Preview look: following the page,
+  Fit"; "Preview look: theme Ember, 768 pixels wide"). The group is the `<details>`, named once,
+  and a control that takes focus opens it, so that a window narrowed with focus in the bar keeps
+  the control in use, and the bar open. Where a bar below the preview follows a frame whose height
+  changes with a width, it goes down or up with it, and the page keeps the control in view. Whether it is open is the visitor's and is not in the
   address. Where a browser has no `::details-content` the summary stays, wide too, and opens it. The labels say "Preview theme", "Preview design", "Preview layout",
   "Preview UX mode" and "Preview scheme", so none is the name of a control of the site's own
   Appearance panel on the same page. The options are made from the registry, so a value added to it
@@ -528,7 +531,7 @@ events, which the log shows. Setting the control again (off, then on) draws the 
   with its scrollbar always there, wide enough to scroll or not, so the stage is as tall at every
   width and the width moves nothing below it; from Fit to a width it gains the scrollbar's thickness
   once, where scrollbars take room (overlay scrollbars take none). What is above the stage (the
-  heading, the picker, the bar) and the stage's own width do not move with any choice. A width is a
+  heading and the picker) and the stage's own width do not move with any choice. A width is a
   structural change, measured from the most like a property (above): the page sends the frame the
   state again, measured, with the frame at its new width, and the frame's own reports of its window
   and its content, which it makes whenever either changes, give the height; nothing is inferred
@@ -1432,7 +1435,7 @@ dropped, the bar's, the field's and "Follow the page"; an edit past the address'
 with the reason beside the control; "Start again" and the look kept across another component;
 nothing above the stage or the stage's own width moving with any choice; a width change measured
 from the most, and one height however a width was reached; the bar and a scrolling stage fitting at
-320 and 1920px in every design and UX mode; and axe in the eight layouts. The bar's size and its disclosure (`browser/sandbox-bar.browser.ts`) are held in a file of their
+320 and 1920px in every design and UX mode; and axe in the eight layouts. The bar's place after the stage, the stage's top where it was, and its disclosure (`browser/sandbox-bar.browser.ts`) are held in a file of their
 own, and the fit sweep runs with the disclosure closed and open, in every layout and UX mode of every design at 320px, with the text at 100% and 200%. A file of its own
 (`browser/sandbox-stage.browser.ts`) runs with scrollbars hidden and shown and holds that nothing
 under the stage moves between widths. The unit tests (`preview-look.test.ts`, `state-look.test.ts`,

@@ -152,15 +152,15 @@
   gap: calc(var(--idg-space-m) * var(--idg-density-gap-scale));
 }
 
-/* The bar and the stage are one block of the workbench, close, so that the bar adds its own height
-   and a small gap to what is above the preview, and not a section's gap too. */
+/* The bar and the stage are one block of the workbench, close, so that the bar follows the stage at
+   a small gap, and not a section's gap. */
 .sandbox-preview {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: calc(var(--idg-space-xs) * var(--idg-density-gap-scale));
 }
 
-/* The bar is small above the preview, so that the preview is in view while it is used: where the
+/* The bar is small below the preview, so that it is read after the preview it changes: where the
    window is wide its controls are columns of two rows and its summary is not shown; where it is
    not, it is a disclosure, closed until opened, and its summary says the look in words. */
 .sandbox-bar {
