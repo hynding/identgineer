@@ -471,13 +471,19 @@ test.describe("the preview's width", () => {
             ? ""
             : getComputedStyle(header).paddingInlineStart;
         });
-      await widthChoice(page).selectOption("1024");
+      // Each width is waited for in the window inside the frame before anything is read from it:
+      // at Fit, which is wider, the query does not match either, and the padding is another's.
+      const atWidth = async (width: number) => {
+        await widthChoice(page).selectOption(String(width));
+        await expect.poll(() => widths(page, frame)).toEqual({ element: width, inside: width });
+      };
+      await atWidth(1024);
       await expect.poll(narrow).toBe(false);
       const roomy = await padding();
-      await widthChoice(page).selectOption("320");
+      await atWidth(320);
       await expect.poll(narrow).toBe(true);
       await expect.poll(padding).not.toBe(roomy);
-      await widthChoice(page).selectOption("1024");
+      await atWidth(1024);
       await expect.poll(narrow).toBe(false);
       await expect.poll(padding).toBe(roomy);
       // A container query: the layout's bar is inline from 72rem of its own width, a menu below.
