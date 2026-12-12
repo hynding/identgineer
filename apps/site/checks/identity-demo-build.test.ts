@@ -11,7 +11,6 @@ import { pageFile } from "../src/routes";
 const WWW = fileURLToPath(new URL("../www", import.meta.url));
 const built = existsSync(join(WWW, HEADERS_FILE));
 const DEMO_FILE = pageFile("/sandbox/identity/");
-const TRACKING_FILE = pageFile("/sandbox/tracking/");
 const DEMO_STYLESHEET = "/assets/demo.css";
 
 function htmlFilesIn(directory: string): string[] {
