@@ -17,11 +17,14 @@ async function addedAboveStage(page: Page): Promise<number> {
       return (stage?.getBoundingClientRect().top ?? 0) + window.scrollY;
     });
   const withBar = await top();
-  const style = await page.addStyleTag({ content: ".sandbox-bar { display: none !important; }" });
+  const hide = (hidden: boolean) =>
+    page.evaluate((value) => {
+      const element = document.querySelector(".sandbox-bar");
+      if (element instanceof HTMLElement) element.hidden = value;
+    }, hidden);
+  await hide(true);
   const without = await top();
-  await style.evaluate((element) => {
-    element.remove();
-  });
+  await hide(false);
   return Math.round(withBar - without);
 }
 
@@ -30,7 +33,7 @@ const bar = (page: Page) => page.locator("details.sandbox-bar");
 const selects = (page: Page) => page.locator(".sandbox-bar idg-select");
 
 /** The bounds, in CSS pixels, that the README states. */
-export const BOUNDS = { wide: 160, phone: 64 } as const;
+export const BOUNDS = { wideBar: 152, wide: 168, phone: 72 } as const;
 
 test.describe("the variation bar's size above the preview", () => {
   test(
@@ -48,7 +51,7 @@ test.describe("the variation bar's size above the preview", () => {
       expect(added).toBeLessThanOrEqual(BOUNDS.wide);
       expect(
         await bar(page).evaluate((element) => element.getBoundingClientRect().height),
-      ).toBeLessThanOrEqual(BOUNDS.wide);
+      ).toBeLessThanOrEqual(BOUNDS.wideBar);
     },
   );
 
@@ -93,7 +96,7 @@ test.describe("the variation bar's size above the preview", () => {
   );
 
   test(
-    "is closed again by an address opened, and is opened by the keyboard",
+    "says the look of an address in words, and is opened and closed by the keyboard",
     TAG,
     async ({ page }) => {
       await page.setViewportSize({ width: 390, height: 844 });

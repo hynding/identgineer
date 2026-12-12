@@ -13,6 +13,7 @@ import {
   measured,
   openSandbox,
   recordStageHeights,
+  revealBar,
   settled,
   shownHeight,
 } from "./sandbox-page";
@@ -952,7 +953,11 @@ test.describe("an edit of the look", () => {
 });
 
 test.describe("what stays where it is when the look changes", () => {
-  /** The boxes of what is above the stage, in the page's own coordinates, and the stage's left and width. */
+  /**
+   * The boxes of what is above the stage, in the page's own coordinates, and the stage's left and
+   * width. Of the bar, its place and width, and of what is in it only the places across: its summary says the look in words, which
+   * take more or fewer lines as the look changes, and the controls under it go down or up with them.
+   */
   const placed = (page: Page) =>
     page.evaluate(() => {
       const boxes = [
@@ -961,13 +966,23 @@ test.describe("what stays where it is when the look changes", () => {
         .filter((element) => element.localName !== "option")
         .map((element) => {
           const box = element.getBoundingClientRect();
-          return [
-            element.localName,
-            box.left + window.scrollX,
-            box.top + window.scrollY,
-            box.width,
-            box.height,
-          ];
+          if (element.localName === "details") {
+            return [
+              element.localName,
+              box.left + window.scrollX,
+              box.top + window.scrollY,
+              box.width,
+            ];
+          }
+          return element.closest(".sandbox-bar") !== null
+            ? [element.localName, box.left + window.scrollX, box.width]
+            : [
+                element.localName,
+                box.left + window.scrollX,
+                box.top + window.scrollY,
+                box.width,
+                box.height,
+              ];
         });
       const stage = document.querySelector(".sandbox-stage")?.getBoundingClientRect();
       return {
@@ -979,13 +994,14 @@ test.describe("what stays where it is when the look changes", () => {
     });
 
   test(
-    "keeps the bar, the heading and the stage's own width where they are, and the page from scrolling sideways, for every change of the look",
+    "keeps the bar's places across, the heading and the stage's own width where they are, and the page from scrolling sideways, for every change of the look",
     TAG,
     async ({ page }) => {
       test.setTimeout(90_000);
       await page.setViewportSize({ width: 600, height: 900 });
       await openSandbox(page);
       await hydrated(page, "site-sandbox-page");
+      await revealBar(page);
       const start = await placed(page);
       expect(start.boxes.length).toBeGreaterThan(20);
       const changes: [string, () => Promise<unknown>][] = [
@@ -1075,6 +1091,12 @@ DESIGNS.forEach((design, designIndex) => {
             await laidOut(page);
             const where = `${theme}/${ux}/${scheme} at ${String(window)}px with text at ${size}, width ${String(width)}`;
             problems.push(...(await fitProblems(page, where, size !== "100%")));
+            // Where the bar is a disclosure it is closed above, and open now.
+            if (window < 1024) {
+              await revealBar(page);
+              await laidOut(page);
+              problems.push(...(await fitProblems(page, `${where}, bar open`, size !== "100%")));
+            }
           }
         }
       }
@@ -1109,6 +1131,10 @@ DESIGNS.forEach((design, designIndex) => {
             await laidOut(page);
             const where = `${layout}/${ux}/${theme} with text at ${size}, width ${String(preset)}`;
             problems.push(...(await fitProblems(page, where, size !== "100%")));
+            // The bar is a disclosure at this width: closed above, and open now.
+            await revealBar(page);
+            await laidOut(page);
+            problems.push(...(await fitProblems(page, `${where}, bar open`, size !== "100%")));
           }
         }
       }
@@ -1132,7 +1158,8 @@ test.describe("the variation bar's accessibility", () => {
         );
         await laidOut(page);
         await expectNoAxeViolations(page);
-        // And with a refusal and a draft showing beside the field.
+        // And open, with a refusal and a draft showing beside the field.
+        await revealBar(page);
         await typeWidth(page, "12");
         await expect(page.locator(".sandbox-bar")).toContainText("Not used");
         await expectNoAxeViolations(page);

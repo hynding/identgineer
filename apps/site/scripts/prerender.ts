@@ -20,7 +20,7 @@ import {
 } from "../src/routes.ts";
 import { SAMPLE_PICTURES, type Catalogue } from "../src/sandbox/catalogue.ts";
 import { frameCatalogue, sandboxCatalogue } from "../src/sandbox/catalogue-build.ts";
-import { withoutComments } from "./css-comments.ts";
+import { checkShipped, withoutComments } from "./css-comments.ts";
 import { resolveSiteContent } from "./cms-content.ts";
 import { renderDocument, renderFrameDocument, type DocumentAssets } from "./document.ts";
 import {
@@ -172,7 +172,10 @@ const UNUSED_OUTPUT = ["host.config.json", "build/site.js", "build/index.esm.js"
  */
 function sandboxStylesheet(): string {
   const look = buttonLookOfComponent({ sizes: ["sm"], variants: ["ghost"] });
-  return withoutComments(`${look}\n${readFileSync(join(SITE, "src/styles/sandbox.css"), "utf8")}`);
+  const source = `${look}\n${readFileSync(join(SITE, "src/styles/sandbox.css"), "utf8")}`;
+  const shipped = withoutComments(source);
+  checkShipped(source, shipped);
+  return shipped;
 }
 
 function write(file: string, content: string): void {

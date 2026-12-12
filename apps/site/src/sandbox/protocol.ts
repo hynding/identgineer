@@ -1,7 +1,6 @@
 import { parseVariations, type VariationState } from "@identgineer/variations";
 import { SANDBOX_LIMITS, type Catalogue, type CatalogueEntry } from "./catalogue.ts";
 import type { HeightReport } from "./frame-height.ts";
-import { shownVariation } from "./preview-look.ts";
 import { checkState, withoutLook, type SandboxState } from "./state.ts";
 
 /**
@@ -22,7 +21,7 @@ import { checkState, withoutLook, type SandboxState } from "./state.ts";
  *
  * A preview seen differently from the page (its own variation, its own width: `PreviewLook`) needs
  * no message of its own and no new field: the page sends the variation the preview is to be drawn
- * in, its own with the axes the preview sets (`renderMessage`), and gives its frame the width,
+ * in, its own with the axes the preview sets (`render-message.ts`), and gives its frame the width,
  * which the frame learns as the width of its window. The preview in a `render` is the component
  * alone.
  */
@@ -43,25 +42,6 @@ export interface RenderMessage {
   readonly draw: number;
   /** Whether to draw a new element, as the example starts, rather than update the one drawn. */
   readonly fresh: boolean;
-}
-
-/**
- * The render the page posts: the variation to draw in, which is the page's with each axis the
- * preview sets, and the component alone, without the look the page keeps beside it in its state.
- */
-export function renderMessage(
-  page: VariationState,
-  state: SandboxState,
-  draw: number,
-  fresh: boolean,
-) {
-  return sandboxMessage({
-    type: "render",
-    variation: shownVariation(page, state.variation),
-    preview: withoutLook(state),
-    draw,
-    fresh,
-  } satisfies RenderMessage);
 }
 
 /** A request for the frame's height again, numbered as a render is, which changes nothing in it. */

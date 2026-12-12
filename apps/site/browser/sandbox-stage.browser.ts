@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { SANDBOX_LOOK_TAG } from "./parts";
-import { measured, openSandbox, recordStageHeights, settled } from "./sandbox-page";
+import { measured, openSandbox, recordStageHeights, revealBar, settled } from "./sandbox-page";
 
 // The stage of a preview given a width scrolls sideways inside itself. Its scrollbar is a box of the
 // stage's, so it is the one place where the preview's width could move what is below it: the suite
@@ -33,6 +33,7 @@ test(
     await page.setViewportSize({ width: 900, height: 900 });
     await recordStageHeights(page);
     const frame = await openSandbox(page);
+    await revealBar(page);
     await measured(page);
     await settled(page, frame);
     const fit = await below(page);

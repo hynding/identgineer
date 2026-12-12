@@ -152,9 +152,63 @@
   gap: calc(var(--idg-space-m) * var(--idg-density-gap-scale));
 }
 
-/* The bar's seven controls are columns where there is room, not a tall stack above the preview. */
+/* The bar and the stage are one block of the workbench, close, so that the bar adds its own height
+   and a small gap to what is above the preview, and not a section's gap too. */
+.sandbox-preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(var(--idg-space-xs) * var(--idg-density-gap-scale));
+}
+
+/* The bar is small above the preview, so that the preview is in view while it is used: where the
+   window is wide its controls are columns of two rows and its summary is not shown; where it is
+   not, it is a disclosure, closed until opened, and its summary says the look in words. */
+.sandbox-bar {
+  justify-self: stretch;
+  min-inline-size: 0;
+}
+
+.sandbox-bar > summary {
+  display: list-item;
+  box-sizing: border-box;
+  min-block-size: 2.75rem;
+  padding-block: var(--idg-space-xs);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
 .sandbox-bar-controls {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--idg-size-s)), 1fr));
+}
+
+.sandbox-bar > .sandbox-bar-controls {
+  padding-block-start: var(--idg-space-xs);
+}
+
+.sandbox-bar-follow {
+  align-self: end;
+  justify-self: start;
+}
+
+@media (min-width: 64rem) {
+  @supports selector(::details-content) {
+    .sandbox-bar > summary {
+      display: none;
+    }
+
+    .sandbox-bar::details-content {
+      content-visibility: visible;
+    }
+
+    .sandbox-bar > .sandbox-bar-controls {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: calc(var(--idg-space-xs) * var(--idg-density-gap-scale));
+      padding-block-start: 0;
+      /* A step smaller and tighter for the labels and the fields in it, which read these tokens. */
+      --idg-font-size-step-0: var(--idg-font-size-step-neg1);
+      --idg-font-body-line-height: 1.25;
+    }
+  }
 }
 
 .sandbox-note {

@@ -34,7 +34,8 @@ import {
   variationChoices,
   type VariationChoice,
 } from "../../sandbox/preview-look";
-import { readFrameMessage, renderMessage, sandboxMessage } from "../../sandbox/protocol";
+import { readFrameMessage, sandboxMessage } from "../../sandbox/protocol";
+import { renderMessage } from "../../sandbox/render-message";
 import {
   blockOf,
   newBlock,
@@ -218,6 +219,8 @@ export class SiteSandboxPage {
   @State() drafts: Readonly<Record<string, string>> = {};
   /** Text typed in the width field while it is not a width: the preview keeps the width it had. */
   @State() widthDraft: string | undefined;
+  /** Whether the bar is open where it is a disclosure; the visitor's, and not in the address. */
+  @State() barOpen = false;
   @State() frameShown = false;
   @State() refused = false;
   /** Whether the frame has said nothing since the page was hydrated, for longer than it should. */
@@ -569,6 +572,7 @@ export class SiteSandboxPage {
         {...(refused === undefined ? {} : { error: refused })}
       >
         <idg-select
+          size="sm"
           value={value ?? UNSET}
           onIdgChange={(event: CustomEvent<{ readonly value: string }>) => {
             const next = event.detail.value === UNSET ? undefined : event.detail.value;
@@ -633,6 +637,7 @@ export class SiteSandboxPage {
         {...(refused === undefined ? {} : { error: refused })}
       >
         <idg-select
+          size="sm"
           value={choice}
           onIdgChange={(event: CustomEvent<{ readonly value: string }>) => {
             const chosen = event.detail.value;
@@ -662,7 +667,6 @@ export class SiteSandboxPage {
       <idg-field
         class="sandbox-control"
         label="Preview width in CSS pixels"
-        hint={`${String(WIDTH_MIN)} to ${String(WIDTH_MAX)}. Empty fits the stage.`}
         {...(refusedField === undefined && this.widthDraft === undefined
           ? {}
           : {
@@ -672,8 +676,12 @@ export class SiteSandboxPage {
             })}
       >
         <idg-input
+          size="sm"
           type="text"
           inputmode="numeric"
+          // The range is in the field and its description, not a hint line under it: the bar is two rows.
+          placeholder={`${String(WIDTH_MIN)} to ${String(WIDTH_MAX)}`}
+          accessibleDescription={`${String(WIDTH_MIN)} to ${String(WIDTH_MAX)} CSS pixels. Empty fits the stage.`}
           value={this.widthDraft ?? held()}
           invalid={this.widthDraft !== undefined}
           onIdgChange={(event: CustomEvent<{ readonly value: string }>) => {
@@ -696,36 +704,59 @@ export class SiteSandboxPage {
     ];
   }
 
+  /** The look in words, for the bar's summary: what is chosen, or that the page's look is followed. */
+  private lookInWords(state: SandboxState): string {
+    const chosen = BAR_CONTROLS.flatMap((choice) => {
+      const value = state.variation?.[choice.key];
+      const named = choice.options.find((option) => option.value === value)?.label;
+      return named === undefined
+        ? []
+        : [`${choice.key === "ux" ? "UX mode" : choice.key} ${named}`];
+    });
+    const width = state.width === undefined ? "Fit" : `${String(state.width)} pixels wide`;
+    if (chosen.length === 0) return `following the page, ${width}`;
+    return state.width === undefined ? chosen.join(", ") : `${chosen.join(", ")}, ${width}`;
+  }
+
   /**
    * The bar above the preview: how the preview is seen, apart from the page around it: each axis
    * of the variation and the scheme (which follow the page until chosen) and the width of the frame.
+   * A disclosure that is closed until opened where the window is narrow, and where it is wide its
+   * controls are shown at once in two rows (see sandbox.css), so that the preview is in view.
    */
   private renderBar(state: SandboxState) {
     const drawnIn = this.generation;
     const follows = state.variation === undefined;
     return (
-      <section class="sandbox-bar sandbox-panel" aria-labelledby="sandbox-bar-title">
-        <h3 id="sandbox-bar-title">Preview</h3>
-        <div class="sandbox-bar-controls">
+      <details
+        class="sandbox-bar"
+        open={this.barOpen}
+        onToggle={(event: Event) => {
+          this.barOpen = (event.target as HTMLDetailsElement).open;
+        }}
+      >
+        <summary>Preview look: {this.lookInWords(state)}</summary>
+        <div class="sandbox-bar-controls" role="group" aria-label="Preview look">
           {BAR_CONTROLS.map((choice) => this.renderLookChoice(choice, state))}
           {this.renderWidth(state)}
+          <idg-button
+            class="sandbox-bar-follow"
+            variant="secondary"
+            size="sm"
+            unavailable={follows}
+            onClick={() => {
+              this.editLook(
+                { tag: state.tag, drawnIn, kind: "follow" },
+                "look/follow",
+                "The preview follows the page in every choice.",
+                () => undefined,
+              );
+            }}
+          >
+            Follow the page<span class="visually-hidden"> in every choice of the preview</span>
+          </idg-button>
         </div>
-        <idg-button
-          variant="secondary"
-          size="sm"
-          unavailable={follows}
-          onClick={() => {
-            this.editLook(
-              { tag: state.tag, drawnIn, kind: "follow" },
-              "look/follow",
-              "The preview follows the page in every choice.",
-              () => undefined,
-            );
-          }}
-        >
-          Follow the page<span class="visually-hidden"> in every choice of the preview</span>
-        </idg-button>
-      </section>
+      </details>
     );
   }
 
@@ -1407,47 +1438,49 @@ export class SiteSandboxPage {
               : `${plural(this.dropped, "setting")} in the address could not be used and ${this.dropped === 1 ? "was" : "were"} left out.`}
           </p>
         </div>
-        {this.renderBar(state)}
-        <div
-          class={{
-            "sandbox-stage": true,
-            "is-shown": this.frameShown,
-            "is-measuring": this.sizing.measuring,
-            "has-width": state.width !== undefined,
-          }}
-          // A stage that may scroll sideways is a region the keyboard reaches and names.
-          {...(state.width === undefined
-            ? {}
-            : { role: "region", tabindex: 0, "aria-label": "Preview stage" })}
-          // While the frame is measured at its most, the stage keeps the height it showed.
-          style={
-            this.sizing.measuring
-              ? { blockSize: `${String(shownHeight(this.sizing, this.bounds))}px` }
-              : undefined
-          }
-        >
-          <iframe
-            class="sandbox-frame"
-            // No address until the page is idle (loadFrameWhenIdle).
-            sandbox="allow-scripts"
-            title={`Preview of ${entry.tag}`}
-            height={String(frameHeight(this.sizing, this.bounds))}
-            // The frame takes the width chosen, and its window is that wide: the preview's media and
-            // container queries answer to it. The stage scrolls sideways when the frame is wider.
-            style={
-              state.width === undefined ? undefined : { inlineSize: `${String(state.width)}px` }
-            }
-            ref={(element) => {
-              this.frame = element;
+        <div class="sandbox-preview">
+          {this.renderBar(state)}
+          <div
+            class={{
+              "sandbox-stage": true,
+              "is-shown": this.frameShown,
+              "is-measuring": this.sizing.measuring,
+              "has-width": state.width !== undefined,
             }}
-          />
-          <p class="sandbox-stage-note" aria-hidden={this.frameShown ? "true" : undefined}>
-            {this.refused
-              ? "The preview could not draw these settings."
-              : this.frameSilent
-                ? "The preview has not started: it needs a browser that runs scripts in a sandboxed frame. Each component's reference page shows it with an example."
-                : "Loading the preview…"}
-          </p>
+            // A stage that may scroll sideways is a region the keyboard reaches and names.
+            {...(state.width === undefined
+              ? {}
+              : { role: "region", tabindex: 0, "aria-label": "Preview stage" })}
+            // While the frame is measured at its most, the stage keeps the height it showed.
+            style={
+              this.sizing.measuring
+                ? { blockSize: `${String(shownHeight(this.sizing, this.bounds))}px` }
+                : undefined
+            }
+          >
+            <iframe
+              class="sandbox-frame"
+              // No address until the page is idle (loadFrameWhenIdle).
+              sandbox="allow-scripts"
+              title={`Preview of ${entry.tag}`}
+              height={String(frameHeight(this.sizing, this.bounds))}
+              // The frame takes the width chosen, and its window is that wide: the preview's media and
+              // container queries answer to it. The stage scrolls sideways when the frame is wider.
+              style={
+                state.width === undefined ? undefined : { inlineSize: `${String(state.width)}px` }
+              }
+              ref={(element) => {
+                this.frame = element;
+              }}
+            />
+            <p class="sandbox-stage-note" aria-hidden={this.frameShown ? "true" : undefined}>
+              {this.refused
+                ? "The preview could not draw these settings."
+                : this.frameSilent
+                  ? "The preview has not started: it needs a browser that runs scripts in a sandboxed frame. Each component's reference page shows it with an example."
+                  : "Loading the preview…"}
+            </p>
+          </div>
         </div>
         <div class="sandbox-panels">
           <section class="sandbox-panel" aria-labelledby="sandbox-properties">
