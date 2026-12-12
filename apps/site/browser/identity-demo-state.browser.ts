@@ -95,13 +95,16 @@ test.describe("starting the identity demo again", () => {
         (node as HTMLElement & { heard?: boolean }).heard = true;
       });
       await page.keyboard.press("Enter");
+      // The page draws the restart a moment after the key, so the marked node is waited out.
+      await expect
+        .poll(() =>
+          said
+            .locator("span")
+            .evaluate((node) => (node as HTMLElement & { heard?: boolean }).heard ?? false),
+        )
+        .toBe(false);
       await expect(said).toContainText("Started again");
       await expect(again).toBeFocused();
-      expect(
-        await said
-          .locator("span")
-          .evaluate((node) => (node as HTMLElement & { heard?: boolean }).heard),
-      ).toBeUndefined();
       await expect(page.locator("idg-sign-in")).toBeVisible();
       await page.keyboard.press("Tab");
       expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe("BODY");
