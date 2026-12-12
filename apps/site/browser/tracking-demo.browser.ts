@@ -255,9 +255,9 @@ test.describe("the tracking demo", () => {
         };
         for (const storage of [localStorage, sessionStorage]) {
           for (const method of ["getItem", "setItem", "removeItem", "clear", "key"] as const) {
-            const original = storage[method].bind(storage);
+            const original = storage[method].bind(storage) as (...args: string[]) => unknown;
             Object.defineProperty(storage, method, {
-              value: (...args: [string, string]) => {
+              value: (...args: string[]) => {
                 note(`${storage === localStorage ? "local" : "session"}Storage.${method}`);
                 return original(...args);
               },

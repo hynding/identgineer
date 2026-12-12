@@ -72,7 +72,7 @@ test.describe("what the tracking demo tells a screen reader", () => {
         Object.assign(window, { heard });
         new MutationObserver((records) => {
           for (const record of records) {
-            for (const added of record.addedNodes) heard.push(added.textContent);
+            for (const added of record.addedNodes) heard.push(added.textContent ?? "");
           }
         }).observe(node, { childList: true, subtree: true });
       });
