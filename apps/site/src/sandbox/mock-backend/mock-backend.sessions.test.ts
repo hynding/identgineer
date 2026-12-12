@@ -338,6 +338,26 @@ describe("logging out", () => {
 });
 
 describe("a session of another device", () => {
+  it("is told of by the backend only while a device the page added is signed in for the account", async () => {
+    const { backend, get, post, send, signInDemo, register } = setupBackend();
+    const { token } = await signInDemo();
+    expect(backend.hasAddedDevice(1)).toBe(false);
+    backend.addDevice(1);
+    expect(backend.hasAddedDevice(1)).toBe(true);
+    const other = await register("bob");
+    expect(backend.hasAddedDevice(2), "another account's").toBe(false);
+    expect(other.token).toBeDefined();
+    const list = (await get(SESSIONS, { token })).body as {
+      data: { id: string; current: boolean }[];
+    };
+    const device = list.data.find((session) => !session.current);
+    await send("DELETE", `${SESSIONS}/${device?.id ?? ""}`, { token });
+    expect(backend.hasAddedDevice(1), "after its session was ended").toBe(false);
+    backend.addDevice(1);
+    await post("/api/auth/logout", { scope: "all" }, { token });
+    expect(backend.hasAddedDevice(1), "after every session was ended").toBe(false);
+  });
+
   it("is opened for an account by the page, listed under its device's name and not current", async () => {
     const { backend, get, signInDemo } = setupBackend();
     const { token } = await signInDemo();
