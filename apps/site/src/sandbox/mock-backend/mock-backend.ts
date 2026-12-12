@@ -1,6 +1,7 @@
 import type { Clock } from "@identgineer/identity";
 import { THIS_BROWSER } from "./auth-routes.ts";
 import { randomIds, type IdSource } from "./ids.ts";
+import { ACCOUNTS_PER_PAGE } from "./limits.ts";
 import { digestPassword } from "./password-digest.ts";
 import { readRequest } from "./read-request.ts";
 import { createRequestLog, type LoggedRequest } from "./request-log.ts";
@@ -50,6 +51,8 @@ export interface MockBackend {
   readonly outbox: () => readonly MockMail[];
   /** Opens a session of another device for the account, so the session list has another to end. */
   readonly addDevice: (userId: number) => boolean;
+  /** How many more accounts can be registered before a registration is refused. */
+  readonly accountsLeft: () => number;
   /** Whether the account has room for another device: the demo never drops a session for one. */
   readonly canAddDevice: (userId: number) => boolean;
   /** Whether a device `addDevice` signed in still has its session open for the account. */
@@ -178,6 +181,7 @@ export const createMockBackend = (options: MockBackendOptions = {}): MockBackend
       notify();
       return true;
     },
+    accountsLeft: () => Math.max(0, ACCOUNTS_PER_PAGE - current.store.users.size),
     canAddDevice: (userId) => current.store.users.has(userId) && current.sessions.hasRoom(userId),
     hasAddedDevice: (userId) =>
       current.sessions

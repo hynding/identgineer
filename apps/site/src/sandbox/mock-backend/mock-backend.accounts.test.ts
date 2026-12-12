@@ -254,6 +254,18 @@ describe("how many accounts the page holds", () => {
     expect(salts).toHaveLength(before);
   });
 
+  it("says how many places are left, which the page shows when there are none", async () => {
+    const { backend, get, post } = setupBackend();
+    // The demo account is made when the first request waits for it.
+    await get("/api/nothing");
+    expect(backend.accountsLeft()).toBe(ACCOUNTS_PER_PAGE - 1);
+    await post(REGISTER, { username: "ada", email: "ada@example.test", password: PASSWORD });
+    expect(backend.accountsLeft()).toBe(ACCOUNTS_PER_PAGE - 2);
+    backend.reset();
+    await get("/api/nothing");
+    expect(backend.accountsLeft()).toBe(ACCOUNTS_PER_PAGE - 1);
+  });
+
   it("lets two registrations that arrive together take only the places left", async () => {
     const { clock, post } = setupBackend();
     for (let n = 2; n < ACCOUNTS_PER_PAGE; n += 1) {
