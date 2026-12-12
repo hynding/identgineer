@@ -134,6 +134,22 @@ describe("a body the mock reads as its untrusted peer", () => {
     ).toBe(413);
   });
 
+  it("refuses a body that is not JSON on every write camis' StrapiJsonBody guards, a sign-out included", async () => {
+    const { send, signInDemo } = setupBackend();
+    const { token } = await signInDemo();
+    for (const path of [
+      "/api/auth/local",
+      "/api/auth/forgot-password",
+      "/api/auth/reset-password",
+      "/api/auth/refresh",
+      "/api/auth/change-password",
+      "/api/auth/logout",
+    ]) {
+      const reply = await send("POST", path, { raw: "a=b", contentType: "text/plain", token });
+      expect(reply.status, path).toBe(415);
+    }
+  });
+
   it("refuses a body that is not JSON by its type, as camis' StrapiJsonBody does", async () => {
     const { send } = setupBackend();
     for (const contentType of ["text/plain", "application/x-www-form-urlencoded", "", "json"]) {
