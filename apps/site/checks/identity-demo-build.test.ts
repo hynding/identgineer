@@ -53,18 +53,21 @@ describe.skipIf(!built)("the identity demo in the built site", () => {
     expect(served).toContain(".demo-form");
   });
 
+  // An independent check of the stripper on the shipped file: with CSS whitespace folded, the served
+  // text is the source with its comments cut out by a plain pattern, which is exact because the
+  // stripper refuses a comment opener in a string or url(). It proves that the stripper took
+  // nothing but comments and blank space, not that the rules are valid.
   it("serves the rules of its source: the same tokens, only the comments and the blank lines gone", () => {
     const served = readFileSync(join(WWW, "assets/identity-demo.css"), "utf8");
     const source = readFileSync(
       fileURLToPath(new URL("../src/styles/identity-demo.css", import.meta.url)),
       "utf8",
     );
-    const tokens = (css: string) => css.replace(/\s+/g, " ").trim();
-    expect(tokens(served)).toBe(tokens(source.replace(/\/\*[\s\S]*?\*\//g, "")));
+    const withoutComments = source.replace(/\/\*[\s\S]*?\*\//g, "");
+    const tokens = (css: string) => css.replace(/[ \t\n\r\f]+/g, " ").trim();
+    expect(tokens(served)).toBe(tokens(withoutComments));
     for (const mark of ["{", "}", ";"]) {
-      expect(served.split(mark).length).toBe(
-        source.replace(/\/\*[\s\S]*?\*\//g, "").split(mark).length,
-      );
+      expect(served.split(mark).length).toBe(withoutComments.split(mark).length);
     }
   });
 

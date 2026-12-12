@@ -36,8 +36,10 @@ function commentEnd(css: string, start: number): number {
   return end;
 }
 
-const BOUNDARY_BEFORE = /[\s{};]/;
-const BOUNDARY_AFTER = /[\s}]/;
+// CSS whitespace is these five characters; JavaScript's `\s` adds no-break and ideographic spaces,
+// which CSS reads as part of a name.
+const BOUNDARY_BEFORE = /[ \t\n\r\f{};]/;
+const BOUNDARY_AFTER = /[ \t\n\r\f}]/;
 
 /** Removing a comment between two tokens would join them (`1px/**\/2px`), so only one at a boundary goes. */
 function refuseJoin(css: string, start: number, end: number, kept: string): void {
