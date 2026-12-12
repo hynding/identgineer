@@ -724,26 +724,20 @@ export class SiteSandboxPage {
   /**
    * The bar above the preview: how the preview is seen, apart from the page around it: each axis
    * of the variation and the scheme (which follow the page until chosen) and the width of the frame.
-   * A disclosure, closed until opened at every width, whose summary says the look in words, so that
-   * the preview is in view on load; above the preview, the controls in use do not move when the
-   * preview's height changes.
+   * A disclosure, closed until opened at every width. Closed, its summary says the look in words;
+   * open, it is only the bar's name, so that the controls in use do not move when the look changes
+   * (above the preview, they do not move when its height does).
    */
   private renderBar(state: SandboxState) {
     const drawnIn = this.generation;
     const follows = state.variation === undefined;
     return (
-      <details
-        class="sandbox-bar"
-        role="group"
-        aria-label="Preview look"
-        // A control that takes focus without the summary being pressed (find in page, a script) is
-        // in view, and the bar is open for it.
-        onFocusin={(event: FocusEvent) => {
-          const inSummary = (event.target as Element).closest("summary") !== null;
-          if (!inSummary) (event.currentTarget as HTMLDetailsElement).open = true;
-        }}
-      >
-        <summary>Preview look: {this.lookInWords(state)}</summary>
+      <details class="sandbox-bar" role="group" aria-label="Preview look">
+        {/* The words are for the closed bar; open, the controls say the look and the summary is
+            only its name, so no change of the look can wrap it and move a control in use. */}
+        <summary>
+          Preview look<span class="sandbox-bar-words">: {this.lookInWords(state)}</span>
+        </summary>
         <div class="sandbox-bar-controls">
           {BAR_CONTROLS.map((choice) => this.renderLookChoice(choice, state))}
           {this.renderWidth(state)}

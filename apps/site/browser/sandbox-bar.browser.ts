@@ -93,7 +93,7 @@ test.describe("the variation bar above the preview, closed", () => {
     async ({ page, browser, baseURL }) => {
       const viewport = { width: 1920, height: 1080 };
       const html = await (await page.request.get("/sandbox/")).text();
-      expect(html).toContain("Preview look: following the page, Fit");
+      expect(html).toContain(": following the page, Fit</span>");
       const heights = () =>
         [".sandbox-bar", ".sandbox-bar > summary"].map(
           (selector) => document.querySelector(selector)?.getBoundingClientRect().height ?? 0,
@@ -194,6 +194,32 @@ test.describe("the variation bar's controls in use", () => {
           await change();
           await settled(page, frame);
           expect(Math.abs((await top()) - before)).toBeLessThanOrEqual(1);
+        }
+      },
+    );
+  }
+
+  for (const size of [WINDOWS[5], WINDOWS[6]]) {
+    test(
+      `leave the stage where it is at ${String(size.width)}x${String(size.height)} when every choice of the look and the width is made with the bar open`,
+      TAG,
+      async ({ page }) => {
+        test.setTimeout(90_000);
+        await page.setViewportSize(size);
+        await openSandbox(page);
+        await revealBar(page);
+        const before = await stageTop(page);
+        for (const [name, value] of [
+          ["Preview theme", "graphite"],
+          ["Preview design", "brutalist"],
+          ["Preview layout", "split-hero"],
+          ["Preview UX mode", "comfortable"],
+          ["Preview scheme", "light"],
+          ["Preview width", "320"],
+          ["Preview width", "1280"],
+        ] as const) {
+          await choice(page, name).selectOption(value);
+          expect(await stageTop(page), `${name} ${value}`).toBe(before);
         }
       },
     );

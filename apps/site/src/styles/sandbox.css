@@ -178,6 +178,12 @@
   overflow-wrap: anywhere;
 }
 
+/* Open, the controls say the look; the summary is only its name, so a longer look cannot wrap it and
+   move the controls under it. */
+.sandbox-bar[open] > summary > .sandbox-bar-words {
+  display: none;
+}
+
 .sandbox-bar-controls {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--idg-size-s)), 1fr));
 }
