@@ -164,3 +164,38 @@ DESIGNS.forEach((design) => {
     },
   );
 });
+
+// The rules for a column too narrow for the text apply only where the text is enlarged. A UX mode
+// enlarges the text of the page, so a threshold in `em` met them at 100% too: this holds, for every
+// layout with every UX mode at 320px and the browser's own text size, that the steps keep their
+// indent and the notes their thick rule.
+DESIGNS.forEach((design) => {
+  test(
+    `the identity demo in ${design} at 320px with the text at 100%: the rules for a narrow column are not in force in any layout or UX mode`,
+    { tag: IDENTITY_DEMO_TAG },
+    async ({ page }) => {
+      test.setTimeout(240_000);
+      await page.setViewportSize({ width: 320, height: 900 });
+      const narrow: string[] = [];
+      for (const layout of LAYOUTS) {
+        for (const ux of UX_MODES) {
+          await openDemo(
+            page,
+            `?idg-design=${design}&idg-theme=aurora&idg-layout=${layout}&idg-ux=${ux}&idg-scheme=light`,
+          );
+          const forced = await page.evaluate(() => {
+            const steps = document.querySelector(".demo-steps");
+            const note = document.querySelector(".demo-limits li");
+            if (!steps || !note) return "missing";
+            return getComputedStyle(steps).listStylePosition !== "outside" ||
+              getComputedStyle(note).borderInlineStartWidth === "1px"
+              ? "narrow"
+              : "";
+          });
+          if (forced !== "") narrow.push(`${layout}/${ux}: ${forced}`);
+        }
+      }
+      expect(narrow).toEqual([]);
+    },
+  );
+});
