@@ -61,6 +61,16 @@ describe("the demo's storage", () => {
     expect(storage.counts().writes).toBe(1);
   });
 
+  it("holds exactly its quota and refuses a character more", () => {
+    const storage = createDemoStorage();
+    storage.setItem("k", "x".repeat(STORAGE_QUOTA_CHARACTERS - 1));
+    expect(storage.entries()).toEqual([{ key: "k", characters: STORAGE_QUOTA_CHARACTERS - 1 }]);
+    expect(() => {
+      storage.setItem("z", "");
+    }).toThrow(expect.objectContaining({ name: "QuotaExceededError" }));
+    expect(storage.entries()).toHaveLength(1);
+  });
+
   it("allows a write that replaces a value with one that fits, even when the old and new together would not", () => {
     const storage = createDemoStorage();
     const half = "x".repeat(STORAGE_QUOTA_CHARACTERS / 2 - 1);
