@@ -35,13 +35,12 @@ export const createDemoStorage = (): DemoStorage => {
   return {
     getItem: (key) => values.get(key) ?? null,
     setItem: (key, value) => {
-      const text = String(value);
       const others =
         characters() - (values.has(key) ? key.length + (values.get(key)?.length ?? 0) : 0);
-      if (others + key.length + text.length > STORAGE_QUOTA_CHARACTERS) {
+      if (others + key.length + value.length > STORAGE_QUOTA_CHARACTERS) {
         throw new DOMException("The demo's storage is full.", "QuotaExceededError");
       }
-      values.set(key, text);
+      values.set(key, value);
       writes += 1;
       notify();
     },

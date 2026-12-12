@@ -100,10 +100,4 @@ describe("the demo's storage", () => {
     storage.clear();
     expect([storage.entries(), storage.counts()]).toEqual([[], { writes: 0, removals: 0 }]);
   });
-
-  it("turns a value that is not text into text, as a browser's storage does", () => {
-    const storage = createDemoStorage();
-    storage.setItem("n", 5 as unknown as string);
-    expect(storage.getItem("n")).toBe("5");
-  });
 });

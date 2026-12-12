@@ -10,7 +10,7 @@ const DAY = 24 * HOUR;
 /** Twelve minutes into the hour, so a bucket's edge is not at hand. */
 const NOW = Date.UTC(2026, 0, 15, 14, 12, 0);
 
-const held = (rows: ReadonlyArray<ReturnType<typeof rowOf>>): readonly HeldEvent[] =>
+const held = (rows: readonly ReturnType<typeof rowOf>[]): readonly HeldEvent[] =>
   rows.map((row, index) => ({ ...row, serial: index + 1, receivedAt: NOW }));
 
 const setup = (rows: readonly HeldEvent[] = []) => {

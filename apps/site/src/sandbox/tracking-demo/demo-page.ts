@@ -84,10 +84,8 @@ interface EventTargetLike {
 /** The page becoming hidden (`visibilitychange` to hidden) or being unloaded (`pagehide`). */
 export const browserHidden =
   (
-    win: EventTargetLike = globalThis as unknown as EventTargetLike,
-    doc: EventTargetLike & { readonly visibilityState: string } = (
-      globalThis as unknown as { document: EventTargetLike & { readonly visibilityState: string } }
-    ).document,
+    win: EventTargetLike = globalThis,
+    doc: EventTargetLike & { readonly visibilityState: string } = globalThis.document,
   ) =>
   (listener: () => void): Unsubscribe => {
     const onVisibility = (): void => {

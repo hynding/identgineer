@@ -25,13 +25,13 @@ describe("the demo's page environment", () => {
   });
 
   it("reads the browser's signals afresh at each use, so a change of setting is seen", () => {
-    let gpc: boolean | undefined;
+    const setting: { gpc: boolean | undefined } = { gpc: undefined };
     const page = createDemoPage({
-      signals: () => ({ globalPrivacyControl: gpc }),
+      signals: () => ({ globalPrivacyControl: setting.gpc }),
       hidden: hiddenNever,
     });
     expect(page.signals().globalPrivacyControl).toBeUndefined();
-    gpc = true;
+    setting.gpc = true;
     expect(page.signals().globalPrivacyControl).toBe(true);
   });
 
@@ -99,7 +99,8 @@ describe("the demo's page environment", () => {
 
 describe("the browser's signals", () => {
   it("are the Global Privacy Control and Do Not Track of the navigator, and nothing it does not have", () => {
-    expect(browserSignals({ globalPrivacyControl: true, doNotTrack: "1", onLine: false })).toEqual({
+    const navigatorLike = { globalPrivacyControl: true, doNotTrack: "1", onLine: false };
+    expect(browserSignals(navigatorLike)).toEqual({
       globalPrivacyControl: true,
       doNotTrack: "1",
     });

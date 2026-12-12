@@ -160,7 +160,7 @@ describe("once the visitor accepts", () => {
     ]);
   });
 
-  it("sends what it holds by beacon when the page is hidden", async () => {
+  it("sends what it holds by beacon when the page is hidden", () => {
     const { session, hide } = setup();
     session.consent().grant();
     session.perform(action("plan"));
@@ -224,7 +224,7 @@ describe("once the visitor accepts", () => {
     expect(drops.at(-1)?.id).toBe(6);
   });
 
-  it("holds at most its queue cap while offline, and reports each event it let go of", async () => {
+  it("holds at most its queue cap while offline, and reports each event it let go of", () => {
     const { session } = setup();
     session.consent().grant();
     session.setNetwork("offline");
@@ -510,7 +510,7 @@ describe("what the demo's tracker leaves alone", () => {
     expect(touched).toEqual([]);
   });
 
-  it("is a tracker of its own: one on the page's storage under another endpoint is neither shared nor disturbed", () => {
+  it("gives each session a tracker, a consent and storage of its own, as the page's own tracker never shares them", () => {
     const { session } = setup();
     session.consent().grant();
     const again = createDemoSession({

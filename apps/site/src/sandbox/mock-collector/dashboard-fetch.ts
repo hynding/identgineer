@@ -70,13 +70,14 @@ const eventsQueryOf = (query: URLSearchParams): EventsQuery | undefined => {
  */
 export const createDashboardFetch =
   (options: DashboardFetchOptions) =>
-  async (input: string, init: RequestInit): Promise<Response> => {
+  (input: string, init: RequestInit): Promise<Response> => {
     // An address that is not one is refused as a connection to another host is: a failed fetch.
-    const url = URL.canParse(input) ? new URL(input) : undefined;
-    if (url === undefined || url.origin !== new URL(DASHBOARD_BASE_URL).origin) {
-      throw new TypeError("Failed to fetch");
+    if (!URL.canParse(input)) return Promise.reject(new TypeError("Failed to fetch"));
+    const url = new URL(input);
+    if (url.origin !== new URL(DASHBOARD_BASE_URL).origin) {
+      return Promise.reject(new TypeError("Failed to fetch"));
     }
-    return answer((init.method ?? "GET").toUpperCase(), url, options);
+    return Promise.resolve(answer((init.method ?? "GET").toUpperCase(), url, options));
   };
 
 const PROPERTY_ROUTE = /^\/api\/properties\/([^/]+)(\/summary)?$/;
@@ -105,7 +106,7 @@ const answer = (method: string, url: URL, options: DashboardFetchOptions): Respo
     return json(200, eventsPage(rows, events));
   }
   const property = PROPERTY_ROUTE.exec(pathname);
-  if (property === null || property[1] !== DEMO_PROPERTY.documentId) return notFound();
+  if (property?.[1] !== DEMO_PROPERTY.documentId) return notFound();
   if (property[2] === undefined) {
     return json(200, { data: { documentId: DEMO_PROPERTY.documentId, name: DEMO_PROPERTY.name } });
   }

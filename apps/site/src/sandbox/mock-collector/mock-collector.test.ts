@@ -496,7 +496,7 @@ describe("what the mock collector tells its listeners", () => {
     });
     const stop = collector.subscribe(() =>
       heard.push(
-        `${collector.requests().length}:${String(collector.inFlight().size)}:${collector.mode()}`,
+        `${String(collector.requests().length)}:${String(collector.inFlight().size)}:${collector.mode()}`,
       ),
     );
     const answer = send(fetchBatchText([eventOf(1)]));
