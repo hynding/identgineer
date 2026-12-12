@@ -69,6 +69,17 @@ const setup = (initial: NavigatorSignals = {}) => {
   };
 };
 
+describe("the settings the page states", () => {
+  it("are the interval, batch size and caps of the tracker's queue, which the page and its tests name", () => {
+    expect(DEMO_SETTINGS).toEqual({
+      flushInterval: 3000,
+      maxBatchSize: 10,
+      maxQueueEvents: 25,
+      maxQueueBytes: 12_288,
+    });
+  });
+});
+
 describe("before the visitor has chosen", () => {
   it("records, stores and sends nothing, whatever the page asks, and says why each press did nothing", async () => {
     const { session, advance, keys } = setup();

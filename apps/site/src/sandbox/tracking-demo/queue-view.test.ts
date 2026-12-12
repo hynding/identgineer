@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { QUEUE_KEY, queuedEvents } from "./queue-view.ts";
-import { createDemoStorage } from "./demo-storage.ts";
+import { STORAGE_QUOTA_CHARACTERS, createDemoStorage } from "./demo-storage.ts";
 
 const event = (n: number) => ({
   id: `event${String(n).padStart(17, "0")}`,
@@ -47,7 +47,11 @@ describe("the events the tracker holds in the demo's storage", () => {
   });
 
   it("are none for a text no tracker could have written under its caps, which is not parsed", () => {
-    const huge = JSON.stringify({ v: 1, events: [event(1)], pad: "x".repeat(1_000_000) });
+    const huge = JSON.stringify({
+      v: 1,
+      events: Array.from({ length: 300 }, (_, index) => event(index)),
+    });
+    expect(huge.length).toBeGreaterThan(STORAGE_QUOTA_CHARACTERS);
     expect(queuedEvents({ getItem: () => huge })).toEqual([]);
   });
 });

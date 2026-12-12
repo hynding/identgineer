@@ -132,6 +132,16 @@ describe("the dashboard source, answered by the mock", () => {
       });
     });
 
+    it("lists no event for a property the demo does not have, as the content API's filter does", async () => {
+      const { fetch } = setup(held([rowOf(1)]));
+      const answer = await get(
+        fetch,
+        "/api/events?filters[property][documentId][$eq]=other&pagination[page]=1&pagination[pageSize]=5",
+      );
+      expect(answer.status).toBe(200);
+      expect(JSON.stringify(answer.body)).not.toContain("plan_selected");
+    });
+
     describe("a query that no client of the content API would make", () => {
       const events = (query: string) =>
         `/api/events?filters[property][documentId][$eq]=${DEMO_PROPERTY.documentId}&${query}`;
