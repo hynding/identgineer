@@ -14,7 +14,7 @@ describe("stripping the comments of a stylesheet", () => {
 
   it("keeps an escaped quote inside a string, and a quote inside a comment", () => {
     const css = '/* it\'s */ .a { content: "a\\"b"; } /* "x */\n.b { content: \'\'; }\n';
-    expect(withoutComments(css)).toBe(' .a { content: "a\\"b"; } \n.b { content: \'\'; }\n');
+    expect(withoutComments(css)).toBe('.a { content: "a\\"b"; } \n.b { content: \'\'; }\n');
   });
 
   it("fails on a comment opener inside a string, which it cannot strip safely", () => {
@@ -23,7 +23,9 @@ describe("stripping the comments of a stylesheet", () => {
   });
 
   it("fails on a comment opener inside an unquoted url(), naming the line", () => {
-    expect(() => withoutComments(".a {}\n.b { background: url(/x/*.png); }")).toThrow(/line 2.*url/);
+    expect(() => withoutComments(".a {}\n.b { background: url(/x/*.png); }")).toThrow(
+      /line 2.*url/,
+    );
     expect(() => withoutComments('.b { background: url("/x/*.png"); }')).toThrow(/string/);
   });
 

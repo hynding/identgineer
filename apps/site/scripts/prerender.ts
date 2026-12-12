@@ -39,6 +39,7 @@ import {
 } from "./security-headers.ts";
 import { prepareServerDocument } from "./server-document.ts";
 import { siteUrlFrom } from "./site-url.ts";
+import { withoutComments } from "./strip-css-comments.ts";
 import { robotsTxt, sitemapXml } from "./sitemap.ts";
 
 interface HydrateModule {
@@ -165,14 +166,6 @@ async function render(hydrate: HydrateModule, input: PageInput): Promise<string>
  * browsers without modules, and an empty entry for the app's own index, which has no exports.
  */
 const UNUSED_OUTPUT = ["host.config.json", "build/site.js", "build/index.esm.js"];
-
-/** A stylesheet's rules without its comments and the blank lines they leave: the comments are for the source, not for the visitor's bytes. */
-function withoutComments(css: string): string {
-  return css
-    .replace(/\/\*[\s\S]*?\*\//g, "")
-    .replace(/\n{2,}/g, "\n")
-    .trimStart();
-}
 
 /**
  * The sandbox page's stylesheet: idg-button's small ghost look for its native Try buttons, made from
