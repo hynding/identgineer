@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { BACKEND_SITE, fakeBackend } from "./backend";
 import { expect, test } from "./fixtures";
 import { TRACKING_DEMO_TAG } from "./parts";
@@ -6,6 +6,8 @@ import {
   advance,
   click,
   consentButton,
+  demoBanner,
+  demoPreferences,
   itemsOf,
   listed,
   openDemo,
@@ -13,6 +15,7 @@ import {
   said,
   section,
   settle,
+  wordsOf,
 } from "./tracking-demo-page";
 
 const TAG = { tag: TRACKING_DEMO_TAG };
@@ -49,7 +52,7 @@ test.describe("the tracking demo", () => {
 
   test("keeps only the record of a refusal, and still records nothing", TAG, async ({ page }) => {
     await openDemo(page);
-    await click(page, consentButton(page, "Decline"));
+    await click(page, consentButton(page, "Decline demo analytics"));
     await expect(listed(page, "Stored by the tracker")).toContainText(CONSENT_KEY);
     await click(page, press(page, "Events", "Start checkout"));
     await expect(section(page, "Events").getByRole("status")).toHaveText(
@@ -66,7 +69,7 @@ test.describe("the tracking demo", () => {
     TAG,
     async ({ page }) => {
       await openDemo(page);
-      await click(page, consentButton(page, "Accept analytics"));
+      await click(page, consentButton(page, "Accept demo analytics"));
       await click(page, press(page, "Events", "Choose the Pro plan"));
       await click(page, press(page, "Events", "Join the newsletter"));
       await expect(section(page, "Events").getByRole("status")).toHaveText(
@@ -110,7 +113,7 @@ test.describe("the tracking demo", () => {
     TAG,
     async ({ page }) => {
       await openDemo(page);
-      await click(page, consentButton(page, "Accept analytics"));
+      await click(page, consentButton(page, "Accept demo analytics"));
       await click(page, press(page, "Events", "Record an event that was never declared"));
       await expect(section(page, "Events").getByRole("status")).toContainText(
         "Not recorded gift_card_viewed",
@@ -133,7 +136,7 @@ test.describe("the tracking demo", () => {
     TAG,
     async ({ page }) => {
       await openDemo(page);
-      await click(page, consentButton(page, "Accept analytics"));
+      await click(page, consentButton(page, "Accept demo analytics"));
       await click(page, press(page, "Network", "Offline"));
       await expect(section(page, "Network").getByRole("status")).toHaveText(
         "The network is down. Events are held and not sent.",
@@ -155,7 +158,7 @@ test.describe("the tracking demo", () => {
     TAG,
     async ({ page }) => {
       await openDemo(page);
-      await click(page, consentButton(page, "Accept analytics"));
+      await click(page, consentButton(page, "Accept demo analytics"));
       await click(page, press(page, "Network", "Asked to wait"));
       await click(page, press(page, "Events", "Choose the Pro plan"));
       await deliver(page);
@@ -182,12 +185,18 @@ test.describe("the tracking demo", () => {
     TAG,
     async ({ page }) => {
       await openDemo(page);
-      await click(page, consentButton(page, "Accept analytics"));
+      await click(page, consentButton(page, "Accept demo analytics"));
       await click(page, press(page, "Events", "Choose the Pro plan"));
       await expect.poll(() => itemsOf(listed(page, "Waiting"))).toEqual([PLAN]);
-      await click(page, page.getByRole("button", { name: "Withdraw consent and erase" }));
-      await click(page, page.getByRole("button", { name: "Yes, withdraw and erase" }));
-      await expect(consentButton(page, "Accept analytics")).toBeVisible();
+      await click(
+        page,
+        demoPreferences(page).getByRole("button", { name: "Withdraw and erase demo data" }),
+      );
+      await click(
+        page,
+        demoPreferences(page).getByRole("button", { name: "Yes, withdraw and erase demo data" }),
+      );
+      await expect(consentButton(page, "Accept demo analytics")).toBeVisible();
       await expect(listed(page, "Waiting")).toContainText("No event is waiting.");
       await expect(listed(page, "Stored by the tracker")).toContainText("Nothing is stored.");
       await advance(page, 60_000);
@@ -197,7 +206,7 @@ test.describe("the tracking demo", () => {
 
   test("starts again with nothing held, and announces it each time", TAG, async ({ page }) => {
     await openDemo(page);
-    await click(page, consentButton(page, "Accept analytics"));
+    await click(page, consentButton(page, "Accept demo analytics"));
     await click(page, press(page, "Events", "Choose the Pro plan"));
     await deliver(page);
     await expect.poll(() => itemsOf(listed(page, "Held by the endpoint"))).toEqual([PLAN]);
@@ -206,7 +215,7 @@ test.describe("the tracking demo", () => {
     await expect(status).toHaveText(
       "Started again. The tracker, its storage and the endpoint hold nothing.",
     );
-    await expect(consentButton(page, "Accept analytics")).toBeVisible();
+    await expect(consentButton(page, "Accept demo analytics")).toBeVisible();
     await expect(listed(page, "Held by the endpoint")).toContainText(
       "The endpoint holds no event.",
     );
@@ -231,6 +240,57 @@ test.describe("the tracking demo", () => {
     await expect(lines.nth(1)).toContainText("413 body: over the cap of 65536 bytes");
     await expect(lines.nth(2)).toContainText("404 write key: unknown");
   });
+
+  test(
+    "words both consent components for the demo, in every state they take",
+    TAG,
+    async ({ page }) => {
+      // Refuses the demo's write of its own consent record while the flag is set: a full or blocked store.
+      await page.addInitScript(() => {
+        const set = Map.prototype.set;
+        Map.prototype.set = function (key, value) {
+          if (key === "idg.tracking.consent.v1" && Reflect.get(window, "refuseConsent") === true) {
+            throw new DOMException("refused", "QuotaExceededError");
+          }
+          return set.call(this, key, value);
+        };
+      });
+      await openDemo(page);
+      const seen: Record<string, string> = {};
+      const record = async (state: string) => {
+        seen[state] = await wordsOf(page.locator(".tracking-consent"));
+      };
+
+      await record("asking");
+      await page.evaluate(() => Reflect.set(window, "refuseConsent", true));
+      await click(page, consentButton(page, "Accept demo analytics"));
+      await record("the banner could not save");
+      await page.evaluate(() => Reflect.set(window, "refuseConsent", false));
+      await click(page, consentButton(page, "Accept demo analytics"));
+      await record("accepted");
+      await click(
+        page,
+        demoPreferences(page).getByRole("button", { name: "Withdraw and erase demo data" }),
+      );
+      await record("asked to confirm the withdrawal");
+      await click(
+        page,
+        demoPreferences(page).getByRole("button", { name: "Yes, withdraw and erase demo data" }),
+      );
+      await record("erased");
+
+      for (const [state, words] of Object.entries(seen)) {
+        expect(words, state).not.toMatch(/this site|your browser|this browser/i);
+      }
+      expect(seen["the banner could not save"]).toContain(
+        "could not be saved in the demo's memory",
+      );
+      expect(seen["asked to confirm the withdrawal"]).toContain(
+        "erase what analytics stored in this demo's memory",
+      );
+      expect(seen["erased"]).toContain("what analytics stored in this demo's memory is erased");
+    },
+  );
 
   test(
     "touches nothing of the page's: no request but its own scripts, and no use of fetch, beacon or storage",
@@ -280,7 +340,7 @@ test.describe("the tracking demo", () => {
       await page.evaluate(() => {
         (window as unknown as { armed: boolean }).armed = true;
       });
-      await click(page, consentButton(page, "Accept analytics"));
+      await click(page, consentButton(page, "Accept demo analytics"));
       await click(page, press(page, "Events", "Choose the Pro plan"));
       await click(page, press(page, "Events", "Start checkout"));
       await deliver(page);
@@ -292,8 +352,14 @@ test.describe("the tracking demo", () => {
       ).toHaveCount(1);
       await click(page, press(page, "Requests", "Send text that is not JSON"));
       await advance(page, ANSWER_MS);
-      await click(page, page.getByRole("button", { name: "Withdraw consent and erase" }));
-      await click(page, page.getByRole("button", { name: "Yes, withdraw and erase" }));
+      await click(
+        page,
+        demoPreferences(page).getByRole("button", { name: "Withdraw and erase demo data" }),
+      );
+      await click(
+        page,
+        demoPreferences(page).getByRole("button", { name: "Yes, withdraw and erase demo data" }),
+      );
       await click(page, section(page, "What to try").getByRole("button", { name: "Start again" }));
 
       expect(
@@ -320,7 +386,7 @@ test.describe("the tracking demo", () => {
           session: Object.entries(sessionStorage),
         }));
         sent.length = 0;
-        await click(page, consentButton(page, "Accept analytics"));
+        await click(page, consentButton(page, "Accept demo analytics"));
         await click(page, press(page, "Events", "Choose the Pro plan"));
         await deliver(page);
         await expect.poll(() => itemsOf(listed(page, "Held by the endpoint"))).toEqual([PLAN]);
@@ -334,6 +400,36 @@ test.describe("the tracking demo", () => {
         // The site's own banner still asks: the demo's choice is not the visitor's choice here.
         await expect(page.locator("idg-consent-banner.site-consent")).toHaveAttribute("asking", "");
         expect(sent.filter((request) => /\.invalid|\/api\/ingest/.test(request))).toEqual([]);
+      },
+    );
+  });
+
+  test.describe("beside the site's own banner", () => {
+    test.use({ baseURL: BACKEND_SITE });
+
+    test(
+      "names the demo's banner and its buttons so that they tell the two apart",
+      TAG,
+      async ({ page, context }) => {
+        await fakeBackend(context);
+        await openDemo(page);
+        const site = page.locator("idg-consent-banner.site-consent");
+        const names = async (banner: Locator) => {
+          const tree = await banner.ariaSnapshot();
+          return {
+            region: /region "([^"]+)"/.exec(tree)?.[1],
+            buttons: [...tree.matchAll(/button "([^"]+)"/g)].map((match) => match[1]),
+          };
+        };
+        const [own, theirs] = [await names(demoBanner(page)), await names(site)];
+        expect(own.region).toBe("Analytics in this demo");
+        expect(theirs.region).toBe("Analytics choice");
+        expect([...own.buttons].sort()).toEqual([
+          "Accept demo analytics",
+          "Choose for the demo",
+          "Decline demo analytics",
+        ]);
+        expect([...theirs.buttons].sort()).toEqual(["Accept analytics", "Choose", "Decline"]);
       },
     );
   });

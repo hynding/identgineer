@@ -134,7 +134,7 @@ DESIGNS.forEach((design) => {
       for (const layout of LAYOUTS) {
         for (const ux of UX_MODES) {
           await openDemo(page, look(design, "aurora", layout, ux, "light"));
-          await click(page, consentButton(page, "Accept analytics"));
+          await click(page, consentButton(page, "Accept demo analytics"));
           await click(page, press(page, "Events", "Start checkout"));
           const forced = await page.evaluate(() => {
             const steps = document.querySelector(".demo-steps");

@@ -6,6 +6,7 @@ import { TRACKING_DEMO_TAG } from "./parts";
 import {
   click,
   consentButton,
+  demoPreferences,
   openDemo,
   press,
   section,
@@ -65,7 +66,7 @@ test.describe("what the tracking demo tells a screen reader", () => {
     TAG,
     async ({ page }) => {
       await openDemo(page);
-      await click(page, consentButton(page, "Accept analytics"));
+      await click(page, consentButton(page, "Accept demo analytics"));
       const region = section(page, "Events").getByRole("status");
       await region.evaluate((node) => {
         const heard: string[] = [];
@@ -99,8 +100,8 @@ test.describe("what the tracking demo tells a screen reader", () => {
           const active = document.activeElement;
           return active === document.body ? "body" : (active?.textContent.trim() ?? "none");
         });
-      await consentButton(page, "Accept analytics").focus();
-      await click(page, consentButton(page, "Accept analytics"));
+      await consentButton(page, "Accept demo analytics").focus();
+      await click(page, consentButton(page, "Accept demo analytics"));
       // The question goes away with the choice: focus is on the heading of its section, not the body.
       await expect.poll(focused).toBe("Consent");
       for (const [heading, name] of [
@@ -113,8 +114,14 @@ test.describe("what the tracking demo tells a screen reader", () => {
         await click(page, press(page, heading, name));
         expect(await focused(), name).toContain(name.slice(0, 8));
       }
-      await click(page, page.getByRole("button", { name: "Withdraw consent and erase" }));
-      await click(page, page.getByRole("button", { name: "Yes, withdraw and erase" }));
+      await click(
+        page,
+        demoPreferences(page).getByRole("button", { name: "Withdraw and erase demo data" }),
+      );
+      await click(
+        page,
+        demoPreferences(page).getByRole("button", { name: "Yes, withdraw and erase demo data" }),
+      );
       expect(await focused()).not.toBe("body");
       await click(page, section(page, "What to try").getByRole("button", { name: "Start again" }));
       await settle(page);

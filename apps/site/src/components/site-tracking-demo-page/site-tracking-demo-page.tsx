@@ -21,6 +21,7 @@ import {
 import type { HeldEvent } from "../../sandbox/mock-collector/held-events";
 import type { LoggedRequest, NetworkMode } from "../../sandbox/mock-collector/mock-collector";
 import { splitAfter, timeOf } from "../../sandbox/mock-common/text-breaks";
+import { BANNER_LABELS, PREFERENCES_LABELS } from "../../sandbox/tracking-demo/consent-labels";
 import { DEMO_ACTIONS, DEMO_EVENTS } from "../../sandbox/tracking-demo/demo-events";
 import {
   DEMO_SETTINGS,
@@ -41,7 +42,7 @@ const EVENTS_PER_PAGE = 10;
 
 const STEPS: readonly string[] = [
   "Press an event button before you choose: nothing is recorded, and nothing is stored.",
-  "Accept analytics, press the buttons, and watch the events wait, leave in one batch and reach the dashboard.",
+  "Accept demo analytics, press the buttons, and watch the events wait, leave in one batch and reach the dashboard.",
   "Take the network down, press more buttons, bring it back: the events leave once, in order.",
   "Make the endpoint ask the tracker to wait, then withdraw consent and see what the page stored go.",
 ];
@@ -314,11 +315,12 @@ export class SiteTrackingDemoPage {
             placement="inline"
             announceSignal
             onIdgConsentChange={this.choiceMade}
-            labels={{ regionName: "Analytics in this demo" }}
+            labels={BANNER_LABELS}
           />
           <idg-consent-preferences
             consent={consent}
             headingLevel={3}
+            labels={PREFERENCES_LABELS}
             onIdgConsentChange={this.choiceMade}
           />
         </div>

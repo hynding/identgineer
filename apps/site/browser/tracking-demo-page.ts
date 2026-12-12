@@ -47,6 +47,11 @@ export function demoBanner(page: Page): Locator {
   return page.locator(".tracking-consent idg-consent-banner");
 }
 
+/** The demo's own preferences, and not the site's, which a build with a backend draws as well. */
+export function demoPreferences(page: Page): Locator {
+  return page.locator(".tracking-consent idg-consent-preferences");
+}
+
 /** The section the heading names, which is where a test looks for what the page lists. */
 export function section(page: Page, heading: string): Locator {
   return page.locator("section.demo-section").filter({
@@ -85,7 +90,7 @@ export function press(page: Page, heading: string, name: string): Locator {
 
 /** What a visitor does to fill every part of the page: accept, record, send, fail, throttle and call by hand. */
 export async function visitEverything(page: Page): Promise<void> {
-  await click(page, consentButton(page, "Accept analytics"));
+  await click(page, consentButton(page, "Accept demo analytics"));
   for (const label of [
     "Choose the Pro plan",
     "Join the newsletter",
@@ -105,4 +110,24 @@ export async function visitEverything(page: Page): Promise<void> {
   await click(page, press(page, "Network", "Offline"));
   await click(page, press(page, "Events", "Join the newsletter"));
   await click(page, press(page, "Requests", "Send text that is not JSON"));
+}
+
+/** Every word an element and the shadow trees below it hold, announcements and accessible names included. */
+export function wordsOf(target: Locator): Promise<string> {
+  return target.evaluate((root) => {
+    const words: string[] = [];
+    const visit = (node: Node): void => {
+      if (node instanceof Text) words.push(node.data);
+      if (node instanceof Element) {
+        for (const name of ["aria-label", "title", "label"]) {
+          const value = node.getAttribute(name);
+          if (value !== null) words.push(value);
+        }
+        if (node.shadowRoot !== null) visit(node.shadowRoot);
+      }
+      for (const child of node.childNodes) visit(child);
+    };
+    visit(root);
+    return words.join(" ").replace(/\s+/g, " ");
+  });
 }
