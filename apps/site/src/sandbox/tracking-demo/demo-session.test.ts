@@ -584,7 +584,9 @@ describe("calling the endpoint by hand", () => {
   it("is a call that the dashboard source's address does not change: the demo's own base address, an answer of its own", async () => {
     const { session } = setup();
     expect(session.dashboard.baseUrl).toBe("https://cms.demo.invalid");
-    const response = await session.dashboard.fetch("https://cms.demo.invalid/api/properties");
+    const response = await session.dashboard.fetch("https://cms.demo.invalid/api/properties", {
+      method: "GET",
+    });
     expect(response.status).toBe(200);
   });
 });

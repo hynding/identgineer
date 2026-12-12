@@ -268,6 +268,11 @@ export const createDemoSession = (options: DemoSessionOptions = {}): DemoSession
       try {
         await collector.fetch(collector.endpoint, {
           method: "POST",
+          credentials: "omit",
+          mode: "cors",
+          referrerPolicy: "no-referrer",
+          cache: "no-store",
+          redirect: "error",
           headers: {
             "Content-Type": "application/json",
             "X-Idg-Write-Key": id === "wrong-key" ? "not_the_demo_key_000000" : collector.writeKey,
