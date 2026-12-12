@@ -60,6 +60,30 @@ describe("the events a collector keeps of a batch it accepted", () => {
     expect(JSON.stringify(stored)).not.toContain("visitor_1");
   });
 
+  // The CMS keeps a referrer's host only when it is a name of the shape of a domain; elsewhere null.
+  it.each([
+    ["https://Search.Example.com:8443", "search.example.com"],
+    ["http://a.b.example.org", "a.b.example.org"],
+    ["https://xn--bcher-kva.example", "xn--bcher-kva.example"],
+    ["https://192.168.0.1", undefined],
+    ["https://192.168.0.1:3000", undefined],
+    ["https://[::1]:8080", undefined],
+    ["http://localhost", undefined],
+    ["http://intranet:8080", undefined],
+    ["https://-bad.example.com", undefined],
+    ["https://bad-.example.com", undefined],
+    ["https://under_score.example.com", undefined],
+    ["https://example.c", undefined],
+    ["https://:8080", undefined],
+    ["", undefined],
+    [`https://${"a".repeat(64)}.example.com`, undefined],
+    [`https://${"a.".repeat(127)}com`, undefined],
+  ])("keeps the host of the referrer %s as %s", (referrer, host) => {
+    const { stored } = normaliseEvents([eventOf(1, { referrer })], context, POLICY);
+    expect(stored[0]?.referrerHost).toBe(host);
+    expect(stored[0] !== undefined && "referrerHost" in stored[0]).toBe(host !== undefined);
+  });
+
   it("skips an event the policy does not list, and counts it", () => {
     const result = normaliseEvents(
       [eventOf(1, { name: "gift_card_viewed" }), eventOf(2)],

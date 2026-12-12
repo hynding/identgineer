@@ -108,6 +108,32 @@ describe("the browser's signals", () => {
     expect(browserSignals(undefined)).toEqual({});
   });
 
+  it.each([
+    ["the navigator's msDoNotTrack", { doNotTrack: "0", msDoNotTrack: "1" }, {}],
+    ["the window's doNotTrack", { doNotTrack: "unspecified" }, { doNotTrack: "1" }],
+    ["the window's doNotTrack, with none on the navigator", {}, { doNotTrack: "1" }],
+  ])("count %s, as the tracker's own page does", (_where, navigatorLike, windowLike) => {
+    expect(browserSignals(navigatorLike, windowLike)).toEqual({ doNotTrack: "1" });
+  });
+
+  it('keep the navigator\'s Do Not Track when no other place says "1"', () => {
+    expect(browserSignals({ doNotTrack: "0", msDoNotTrack: "0" }, { doNotTrack: "0" })).toEqual({
+      doNotTrack: "0",
+    });
+    expect(browserSignals(undefined, { doNotTrack: "1" })).toEqual({});
+  });
+
+  it("survive a window that throws when it is read", () => {
+    const windowLike = {
+      get doNotTrack(): string {
+        throw new Error("blocked");
+      },
+    };
+    expect(browserSignals({ globalPrivacyControl: true }, windowLike)).toEqual({
+      globalPrivacyControl: true,
+    });
+  });
+
   it("are read from the navigator of the page, when none is given", () => {
     vi.stubGlobal("navigator", { globalPrivacyControl: true });
     expect(browserSignals()).toEqual({ globalPrivacyControl: true });
