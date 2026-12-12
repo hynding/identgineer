@@ -154,6 +154,17 @@ export type StateEdit =
       readonly kind: "width";
       /** A whole number of pixels in range, or undefined for the preview to fit the stage. */
       readonly value: number | undefined;
+    }
+  | {
+      readonly tag: string;
+      readonly drawnIn: number;
+      /**
+       * A text typed for the width that is no width. It changes nothing in the state; it is an edit
+       * so that it is made, or dropped as gone, by the same rule as every other, and the page keeps
+       * the text as a draft only when it is made.
+       */
+      readonly kind: "width-refused";
+      readonly text: string;
     };
 
 /** The slots with one slot's nodes replaced, in the catalogue's order, an empty slot left out. */
@@ -243,6 +254,8 @@ export function tryEdit(
     }
     if (edit.value !== undefined) props[edit.name] = edit.value;
     next = { ...current, props };
+  } else if (edit.kind === "width-refused") {
+    return { state: current };
   } else {
     next = { ...withoutLook(current), ...lookAfter(current, edit) };
   }

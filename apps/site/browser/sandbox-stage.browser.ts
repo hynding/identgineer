@@ -46,9 +46,9 @@ test(
       await settled(page, frame);
       expect(await below(page), `at ${width}`).toEqual(first);
     }
-    await page
-      .getByRole("textbox", { name: "Preview width in CSS pixels", exact: true })
-      .fill("2560");
+    const field = page.getByRole("textbox", { name: "Preview width in CSS pixels", exact: true });
+    await field.fill("2560");
+    await field.press("Enter");
     await measured(page);
     await settled(page, frame);
     expect(await below(page)).toEqual(first);

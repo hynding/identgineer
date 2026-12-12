@@ -487,6 +487,10 @@ export class SiteSandboxPage {
       return false;
     }
     this.refusal = undefined;
+    if (edit.kind === "width-refused") {
+      this.widthDraft = edit.text;
+      return true;
+    }
     if (edit.kind === "prop") {
       const drafts = Object.fromEntries(
         Object.entries(this.drafts).filter(([name]) => name !== edit.name),
@@ -609,8 +613,10 @@ export class SiteSandboxPage {
 
   /**
    * The preview's width: a choice of the presets and fit, which is the default, and a field for any
-   * whole number of CSS pixels in range. Each width the field is typed is set as it is typed, and
-   * a text that is no width is kept as a draft beside the reason, the preview keeping its width.
+   * whole number of CSS pixels in range. What is typed in the field is applied when it is committed
+   * (Enter, or leaving the field), never as it is typed, so that no prefix of a width is ever
+   * taken for one: a width then is set and announced once, empty fits the stage, and a text that
+   * is no width is refused whole, kept as a draft beside the reason, the preview keeping its width.
    */
   private renderWidth(state: SandboxState) {
     const { tag, width } = state;
@@ -670,12 +676,15 @@ export class SiteSandboxPage {
           inputmode="numeric"
           value={this.widthDraft ?? held()}
           invalid={this.widthDraft !== undefined}
-          onIdgInput={(event: CustomEvent<{ readonly value: string }>) => {
+          onIdgChange={(event: CustomEvent<{ readonly value: string }>) => {
             const text = event.detail.value.trim();
             const next = parseWidth(text);
             const field = event.target as FieldElement;
             if (text !== "" && next === undefined) {
-              this.widthDraft = event.detail.value;
+              this.edit(
+                { tag, drawnIn, kind: "width-refused", text: event.detail.value },
+                "look/width-field",
+              );
               return;
             }
             this.setWidth(tag, drawnIn, next, "look/width-field", () => {

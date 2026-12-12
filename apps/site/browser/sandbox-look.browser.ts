@@ -47,6 +47,18 @@ const widthChoice = (page: Page) =>
   page.getByRole("combobox", { name: "Preview width", exact: true });
 const widthField = (page: Page) =>
   page.getByRole("textbox", { name: "Preview width in CSS pixels", exact: true });
+/**
+ * Types a width into the field key by key, as a visitor does, and commits it as one does: Enter, or
+ * leaving the field. An empty text clears the field.
+ */
+async function typeWidth(page: Page, text: string, commit: "Enter" | "Tab" | "none" = "Enter") {
+  const field = widthField(page);
+  await field.click();
+  await field.press("ControlOrMeta+a");
+  if (text === "") await field.press("Backspace");
+  else await field.pressSequentially(text);
+  if (commit !== "none") await field.press(commit);
+}
 const followButton = (page: Page) =>
   page.getByRole("button", { name: "Follow the page in every choice of the preview", exact: true });
 const hash = (page: Page) => new URL(page.url()).hash;
@@ -78,6 +90,17 @@ async function widths(page: Page, frame: Frame) {
   const element = await page.locator(".sandbox-frame").boundingBox();
   const inside = await frame.evaluate(() => window.innerWidth);
   return { element: Math.round(element?.width ?? 0), inside };
+}
+
+/** The widths of a frame that fits the stage: as wide as the window inside it, once laid out. */
+async function fitted(page: Page, frame: Frame) {
+  await expect
+    .poll(async () => {
+      const now = await widths(page, frame);
+      return now.element === now.inside && now.element > 0;
+    })
+    .toBe(true);
+  return widths(page, frame);
 }
 
 /** The stage's own measures: its width, what it holds, and how far it is scrolled. */
@@ -251,6 +274,7 @@ test.describe("the variation bar", () => {
     await expect.poll(async () => (await rootVariation(frame)).design).toBe(first);
     await widthField(page).focus();
     await page.keyboard.type("640");
+    await page.keyboard.press("Enter");
     await expect.poll(() => widths(page, frame)).toEqual({ element: 640, inside: 640 });
     await followButton(page).focus();
     await page.keyboard.press("Enter");
@@ -271,8 +295,7 @@ test.describe("the preview's width", () => {
       test.setTimeout(90_000);
       await page.setViewportSize({ width: 1440, height: 900 });
       const frame = await openSandbox(page);
-      const fit = await widths(page, frame);
-      expect(fit.element).toBe(fit.inside);
+      const fit = await fitted(page, frame);
       const stage = await stageMeasures(page);
       expect(fit.element).toBe(stage.client);
       for (const preset of PRESETS) {
@@ -283,7 +306,7 @@ test.describe("the preview's width", () => {
         expect(hash(page)).toContain(`&preview.width=${String(preset)}`);
       }
       for (const typed of [240, 500, 1999, 2560]) {
-        await widthField(page).fill(String(typed));
+        await typeWidth(page, String(typed));
         await expect.poll(() => widths(page, frame)).toEqual({ element: typed, inside: typed });
         await expect(widthChoice(page)).toHaveValue(
           PRESETS.includes(typed as never) ? String(typed) : "custom",
@@ -293,36 +316,80 @@ test.describe("the preview's width", () => {
       await expect.poll(() => widths(page, frame)).toEqual(fit);
       await expect(widthField(page)).toHaveValue("");
       expect(hash(page)).not.toContain("preview.");
-      await widthField(page).fill("390");
+      await typeWidth(page, "390");
       await expect.poll(() => widths(page, frame)).toEqual({ element: 390, inside: 390 });
-      await widthField(page).fill("");
+      await typeWidth(page, "");
       await expect.poll(() => widths(page, frame)).toEqual(fit);
       await expect(widthChoice(page)).toHaveValue("unset");
       expect(hash(page)).not.toContain("preview.");
     },
   );
 
+  /** The alerts showing in the bar. */
+  const alerts = (page: Page) =>
+    page.locator(".sandbox-bar [role='alert']").filter({ hasText: /\S/ });
+
   test(
-    "keeps the width it has for a text that is no width, and says why beside the field",
+    "applies nothing, refuses nothing and says nothing while a width is typed, whatever its prefixes are",
     TAG,
     async ({ page }) => {
       const frame = await openSandbox(page);
-      await widthField(page).fill("500");
+      await typeWidth(page, "500");
+      await expect.poll(() => widths(page, frame)).toEqual({ element: 500, inside: 500 });
+      const address = hash(page);
+      const heard = await said(page).innerText();
+      expect(heard).toBe("Preview width: 500 pixels.");
+      const field = widthField(page);
+      for (const text of ["2561", "3000", "99999", "12", "7"]) {
+        await field.click();
+        await field.press("ControlOrMeta+a");
+        for (const key of text) {
+          await field.press(key);
+          // Every prefix is a text of its own that nothing has taken yet, valid or not.
+          expect(hash(page), `${text} at ${key}`).toBe(address);
+          await expect(alerts(page), `${text} at ${key}`).toHaveCount(0);
+          await expect(field).not.toHaveAttribute("aria-invalid", "true");
+          expect(await widths(page, frame)).toEqual({ element: 500, inside: 500 });
+        }
+        await expect(said(page)).toHaveText(heard);
+      }
+      await field.blur();
+    },
+  );
+
+  for (const text of ["2561", "3000", "99999"]) {
+    test(
+      `refuses ${text} whole when it is committed, and the preview and address keep the width they had`,
+      TAG,
+      async ({ page }) => {
+        const frame = await openSandbox(page);
+        await typeWidth(page, "500");
+        await expect.poll(() => widths(page, frame)).toEqual({ element: 500, inside: 500 });
+        const address = hash(page);
+        await typeWidth(page, text);
+        const field = page.locator("idg-field", { has: widthField(page) });
+        await expect(field).toContainText("Not used: a whole number of pixels from 240 to 2560.");
+        await expect(widthField(page)).toHaveAttribute("aria-invalid", "true");
+        await expect(widthField(page)).toHaveValue(text);
+        expect(await widths(page, frame)).toEqual({ element: 500, inside: 500 });
+        expect(hash(page)).toBe(address);
+        await expect(said(page)).toHaveText("Preview width: 500 pixels.");
+      },
+    );
+  }
+
+  test(
+    "keeps the width it has for a text that is no width, committed by Enter or by leaving the field, and says why beside it",
+    TAG,
+    async ({ page }) => {
+      const frame = await openSandbox(page);
+      await typeWidth(page, "500");
       await expect.poll(() => widths(page, frame)).toEqual({ element: 500, inside: 500 });
       const address = hash(page);
       const field = page.locator("idg-field", { has: widthField(page) });
-      for (const text of [
-        "239",
-        "2561",
-        "12e1",
-        "-300",
-        "3.5",
-        "abc",
-        "0500",
-        "1".repeat(9),
-        "5 0",
-      ]) {
-        await widthField(page).fill(text);
+      const refusals = ["239", "12e1", "-300", "3.5", "abc", "0500", "1".repeat(9), "5 0"];
+      for (const [index, text] of refusals.entries()) {
+        await typeWidth(page, text, index % 2 === 0 ? "Enter" : "Tab");
         await expect(field, text).toContainText(
           "Not used: a whole number of pixels from 240 to 2560.",
         );
@@ -330,15 +397,58 @@ test.describe("the preview's width", () => {
         expect(await widths(page, frame), text).toEqual({ element: 500, inside: 500 });
         expect(hash(page), text).toBe(address);
       }
-      // A width typed after takes it back, and the reason goes.
-      await widthField(page).fill("501");
+      // A width committed after takes it back, and the reason goes.
+      await typeWidth(page, "501");
       await expect(field).not.toContainText("Not used");
+      await expect(widthField(page)).not.toHaveAttribute("aria-invalid", "true");
       await expect.poll(() => widths(page, frame)).toEqual({ element: 501, inside: 501 });
-      await widthField(page).fill("2561");
+      await typeWidth(page, "2561");
       await expect(field).toContainText("Not used");
       await widthChoice(page).selectOption("320");
       await expect(field).not.toContainText("Not used");
       await expect(widthField(page)).toHaveValue("320");
+    },
+  );
+
+  test(
+    "applies a width typed when it is committed by Enter or by leaving the field, and says so once; empty fits the stage",
+    TAG,
+    async ({ page }) => {
+      const frame = await openSandbox(page);
+      const fit = await fitted(page, frame);
+      const live = said(page);
+      // What the live region is made to say, one entry for each time its text is set.
+      await live.evaluate((region) => {
+        const log: string[] = [];
+        new MutationObserver(() => log.push(region.textContent)).observe(region, {
+          childList: true,
+          characterData: true,
+          subtree: true,
+        });
+        (window as unknown as { __said: string[] }).__said = log;
+      });
+      await typeWidth(page, "640", "none");
+      expect(hash(page)).not.toContain("preview.width");
+      await widthField(page).press("Enter");
+      await expect.poll(() => widths(page, frame)).toEqual({ element: 640, inside: 640 });
+      await expect(live).toHaveText("Preview width: 640 pixels.");
+      expect(hash(page)).toContain("&preview.width=640");
+      await typeWidth(page, "700", "none");
+      expect(hash(page)).toContain("&preview.width=640");
+      await widthField(page).press("Tab");
+      await expect.poll(() => widths(page, frame)).toEqual({ element: 700, inside: 700 });
+      await expect(live).toHaveText("Preview width: 700 pixels.");
+      await typeWidth(page, "");
+      await expect.poll(() => widths(page, frame)).toEqual(fit);
+      await expect(live).toHaveText("Preview width: fit to the stage.");
+      const log = await page.evaluate(() =>
+        (window as unknown as { __said: string[] }).__said.filter((text) => text !== ""),
+      );
+      expect(log).toEqual([
+        "Preview width: 640 pixels.",
+        "Preview width: 700 pixels.",
+        "Preview width: fit to the stage.",
+      ]);
     },
   );
 
@@ -470,6 +580,7 @@ test.describe("the stage a wide preview scrolls in", () => {
         const stage = page.locator(".sandbox-stage");
         await expect(stage).toHaveClass(/has-width/);
         await expect(stage).toHaveAttribute("aria-label", "Preview stage");
+        await expect(stage).toHaveAttribute("tabindex", "0");
         expect(
           await page
             .locator(".sandbox-frame")
@@ -486,6 +597,18 @@ test.describe("the stage a wide preview scrolls in", () => {
         await expect.poll(async () => (await stageMeasures(page)).left).toBeGreaterThan(0);
         await page.keyboard.press("ArrowLeft");
         await expect.poll(async () => (await stageMeasures(page)).left).toBe(0);
+        // Focused, it shows a ring drawn inside its own box, so that no side of it is clipped.
+        const ring = await stage.evaluate((element) => {
+          const style = getComputedStyle(element);
+          return {
+            style: style.outlineStyle,
+            width: parseFloat(style.outlineWidth),
+            offset: parseFloat(style.outlineOffset),
+          };
+        });
+        expect(ring.style).not.toBe("none");
+        expect(ring.width).toBeGreaterThan(0);
+        expect(ring.offset).toBeLessThanOrEqual(-ring.width);
         // And as far as the frame goes: its end is reached, as a wheel or a drag would.
         await stage.evaluate((element) => {
           element.scrollLeft = element.scrollWidth;
@@ -515,13 +638,15 @@ test.describe("the stage a wide preview scrolls in", () => {
     TAG,
     async ({ page }) => {
       await page.setViewportSize({ width: 1440, height: 900 });
-      await openSandbox(page);
+      const frame = await openSandbox(page);
       const stage = page.locator(".sandbox-stage");
       await expect(stage).not.toHaveClass(/has-width/);
       await expect(stage).not.toHaveAttribute("tabindex", /.*/);
+      await fitted(page, frame);
       const fit = await stageMeasures(page);
       expect(fit.scroll).toBe(fit.client);
       await widthChoice(page).selectOption("320");
+      await expect.poll(() => widths(page, frame)).toEqual({ element: 320, inside: 320 });
       const narrow = await stageMeasures(page);
       expect(narrow.scroll).toBe(narrow.client);
       await widthChoice(page).selectOption("unset");
@@ -631,8 +756,7 @@ test.describe("the look in the address", () => {
         await expect(widthChoice(page)).toHaveValue("unset");
         await expect(widthField(page)).toHaveValue("");
         expect(await drawnIn(frame)).toEqual(await drawnIn(page));
-        const fit = await widths(page, frame);
-        expect(fit.element).toBe(fit.inside);
+        await fitted(page, frame);
         await expect(page.locator(".sandbox-stage")).not.toHaveClass(/has-width/);
         // Left out, it is not written back, and the rest of the page works.
         await choice(page, "design").selectOption("glass");
@@ -680,15 +804,18 @@ test.describe("an edit of the look", () => {
       }
       // Each control drawn before fires in the same task as the opening, before the page draws it.
       await page.evaluate(() => {
-        const fire = (mark: string, type: string, detail: unknown) =>
-          document
-            .querySelector(`[data-drawn-before="${mark}"]`)
-            ?.dispatchEvent(new CustomEvent(type, { detail }));
+        const fire = (mark: string, type: string, detail: unknown) => {
+          const control = document.querySelector(`[data-drawn-before="${mark}"]`);
+          // A control not found would send nothing, and the test would hold of anything.
+          if (control === null) throw new Error(`No control is marked ${mark}`);
+          control.dispatchEvent(new CustomEvent(type, { detail }));
+        };
         history.replaceState(null, "", "#v=1&component=idg-button&preview.layout=bento");
         window.dispatchEvent(new HashChangeEvent("hashchange"));
         fire("theme", "idgChange", { value: "ember" });
         fire("width", "idgChange", { value: "320" });
-        fire("field", "idgInput", { value: "500" });
+        fire("field", "idgChange", { value: "500" });
+        fire("field", "idgChange", { value: "abc" });
       });
       await expect(choice(page, "layout")).toHaveValue("bento");
       await expect.poll(async () => (await rootVariation(frame)).layout).toBe("bento");
@@ -696,8 +823,7 @@ test.describe("an edit of the look", () => {
       await expect(choice(page, "theme")).toHaveValue("unset");
       await expect(widthChoice(page)).toHaveValue("unset");
       await expect(widthField(page)).toHaveValue("");
-      const fit = await widths(page, frame);
-      expect(fit.element).toBe(fit.inside);
+      await fitted(page, frame);
       await expect(page.locator(".sandbox-stage")).not.toHaveClass(/has-width/);
     },
   );
@@ -710,17 +836,41 @@ test.describe("an edit of the look", () => {
         page,
         "/sandbox/#v=1&component=idg-button&preview.theme=ember",
       );
+      // The mark goes on idg-button itself, which the page listens to, not on the native button
+      // inside its shadow root, which a query of the document does not find.
       await followButton(page).evaluate((button) => {
-        button.dataset.drawnBefore = "follow";
+        ((button.getRootNode() as ShadowRoot).host as HTMLElement).dataset.drawnBefore = "follow";
       });
       await page.evaluate(() => {
         history.replaceState(null, "", "#v=1&component=idg-button&preview.theme=tidal");
         window.dispatchEvent(new HashChangeEvent("hashchange"));
-        document.querySelector('[data-drawn-before="follow"]')?.dispatchEvent(new Event("click"));
+        const control = document.querySelector('[data-drawn-before="follow"]');
+        if (control === null) throw new Error("No control is marked follow");
+        control.dispatchEvent(new Event("click"));
       });
       await expect(choice(page, "theme")).toHaveValue("tidal");
       await expect.poll(async () => (await rootVariation(frame)).theme).toBe("tidal");
       expect(hash(page)).toBe("#v=1&component=idg-button&preview.theme=tidal");
+    },
+  );
+
+  test(
+    "leaves no draft of the width field over an address opened, nor one from a field drawn before",
+    TAG,
+    async ({ page }) => {
+      await openSandbox(page);
+      await typeWidth(page, "abc");
+      const field = page.locator("idg-field", { has: widthField(page) });
+      await expect(field).toContainText("Not used");
+      await expect(widthField(page)).toHaveValue("abc");
+      await page.evaluate(() => {
+        history.replaceState(null, "", "#v=1&component=idg-button&preview.layout=bento");
+        window.dispatchEvent(new HashChangeEvent("hashchange"));
+      });
+      await expect(choice(page, "layout")).toHaveValue("bento");
+      await expect(widthField(page)).toHaveValue("");
+      await expect(field).not.toContainText("Not used");
+      await expect(widthField(page)).not.toHaveAttribute("aria-invalid", "true");
     },
   );
 
@@ -751,8 +901,7 @@ test.describe("an edit of the look", () => {
       );
       await expect(choice(page, "theme")).toHaveValue("unset");
       expect(hash(page)).toBe(address);
-      const fit = await widths(page, frame);
-      expect(fit.element).toBe(fit.inside);
+      await fitted(page, frame);
       expect((await rootVariation(frame)).theme).toBe(REGISTRY.theme.defaultId);
     },
   );
@@ -783,7 +932,7 @@ test.describe("an edit of the look", () => {
     async ({ page }) => {
       const frame = await openSandbox(page);
       await choice(page, "design").selectOption("glass");
-      await widthField(page).fill("500");
+      await typeWidth(page, "500");
       await expect.poll(() => widths(page, frame)).toEqual({ element: 500, inside: 500 });
       await page.getByRole("combobox", { name: "Component", exact: true }).selectOption("idg-card");
       await expect.poll(() => hash(page)).toContain("component=idg-card");
@@ -847,14 +996,16 @@ test.describe("what stays where it is when the look changes", () => {
         ["a dark scheme", () => choice(page, "scheme").selectOption("dark")],
         ["a width wider than the stage", () => widthChoice(page).selectOption("1280")],
         ["a width narrower than the stage", () => widthChoice(page).selectOption("320")],
-        ["the narrowest width", () => widthField(page).fill("240")],
-        ["the widest width", () => widthField(page).fill("2560")],
+        ["the narrowest width", () => typeWidth(page, "240")],
+        ["the widest width", () => typeWidth(page, "2560")],
         ["fit", () => widthChoice(page).selectOption("unset")],
         ["the page's look again", () => followButton(page).click()],
       ];
       for (const [what, change] of changes) {
+        const before = hash(page);
         await change();
-        await expect.poll(() => hash(page).length).toBeGreaterThanOrEqual(0);
+        // Every change of the list changes the address, so this is the change having been made.
+        await expect.poll(() => hash(page), what).not.toBe(before);
         await laidOut(page);
         const now = await placed(page);
         const moved = now.boxes.filter(
@@ -982,7 +1133,7 @@ test.describe("the variation bar's accessibility", () => {
         await laidOut(page);
         await expectNoAxeViolations(page);
         // And with a refusal and a draft showing beside the field.
-        await widthField(page).fill("12");
+        await typeWidth(page, "12");
         await expect(page.locator(".sandbox-bar")).toContainText("Not used");
         await expectNoAxeViolations(page);
       },

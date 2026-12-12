@@ -253,8 +253,8 @@ describe("an edit of the preview's look", () => {
     const refused = edit({ kind: "width-refused", text: "2561" });
     expect(made(ALL, refused)).toEqual(ALL);
     expect(made(OPEN, refused)).toEqual(OPEN);
-    expect(made(OPEN, { ...refused, drawnIn: 2 } as StateEdit, 3)).toEqual({ refused: "gone" });
-    expect(made(OPEN, { ...refused, tag: "idg-icon" } as StateEdit)).toEqual({ refused: "gone" });
+    expect(made(OPEN, { ...refused, drawnIn: 2 }, 3)).toEqual({ refused: "gone" });
+    expect(made(OPEN, { ...refused, tag: "idg-icon" })).toEqual({ refused: "gone" });
     expect(made(undefined, refused)).toEqual({ refused: "gone" });
   });
 
