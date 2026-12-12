@@ -162,6 +162,6 @@ export function checkShipped(source: string, shipped: string): void {
     );
   }
   if (shipped !== plainRemoval(source)) {
-    throw new Error("The shipped stylesheet differs from the source with its comments cut out.");
+    throw new Error("The shipped stylesheet differs from the source as the stripper leaves it.");
   }
 }

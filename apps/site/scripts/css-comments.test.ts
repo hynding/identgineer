@@ -95,6 +95,8 @@ describe("stripping the comments of a stylesheet", () => {
   it("drops comments that stand together as one", () => {
     expect(withoutComments("a {}/**//**/b {}")).toBe("a {}b {}");
     expect(withoutComments("a {} /* x *//* y */ b {}")).toBe("a {}  b {}");
+    expect(withoutComments("a/**//**/ b {}")).toBe("a b {}");
+    expect(() => withoutComments("a/**//**/b {}")).toThrow(/comment/);
   });
 
   it("keeps a string that ends at its own quote, not at an escaped one", () => {
