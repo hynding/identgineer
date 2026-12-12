@@ -770,10 +770,10 @@ Not covered: Firefox and Safari, and the identity package's contract against a r
 mock is held to only through the fake.
 
 **Its bytes** (`node lighthouse/run.ts --only /sandbox/identity/`, full Chromium, five runs, bytes as
-gzip transfers them): 266,895 of JavaScript in 45 requests (the default allows 295,000 and 55), 43,955
+gzip transfers them): 266,904 of JavaScript in 45 requests (the default allows 295,000 and 55), 44,143
 of CSS, a layout shift of 0, performance 100 and TBT 56 ms. The CSS is over the default 40,000, so
-the page has its own entry in `PAGE_BUDGETS` (44,000), with the reason beside it: the page loads a
-fourth stylesheet, `identity-demo.css`, 1,231 bytes as gzip, and each file costs the site's response
+the page has its own entry in `PAGE_BUDGETS` (44,300), with the reason beside it: the page loads a
+fourth stylesheet, `identity-demo.css`, 1,420 bytes as gzip, and each file costs the site's response
 headers, about 4 KB, on top of the three stylesheets' 38.5 KB. The table cards' stylesheet is linked
 by every page of the shell (a build check holds that), and a rule added to `site.css` would be loaded
 by every page, so the page keeps its own. Two things keep the script small: the prerendered page
@@ -783,9 +783,17 @@ and the page asks for the session through `restoreSession`, as the account's pag
 that module in the chunk it shares with the identity client: the page's first version imported the
 client without it, the bundler split that module into a chunk of its own, and every visit to
 `/sandbox/` fetched one more file (50 requests and 295,060 bytes, over its 295,000). The sandbox is
-now 290,836 bytes of JavaScript in 49 requests and 61,977 of CSS, against 290,485, 49 and 61,977
-before the demo: the 351 bytes are the demo's route in the route table every page's code shares,
+now 290,835 bytes of JavaScript in 49 requests and 61,977 of CSS, against 290,485, 49 and 61,977
+before the demo: the 350 bytes are the demo's route in the route table every page's code shares,
 and the sandbox's link to it. No budget was changed.
+
+Because the prerender leaves the account block to the browser, the block (`.demo-account`, the menu
+and the forms or the profile) has a minimum height of 30rem, a little more than the sign-in form
+takes at 1280px, so the mail, the requests and the rest below it are where they will be once the
+forms arrive. The hydration test (`browser/hydration.browser.ts`) masks `.demo-account` as it masks
+the sandbox's preview, since that is drawn only by a script by design; the mask's place is still
+compared, so a block that grew or moved on hydration fails it. In a narrower column or at larger
+text the forms are taller than the minimum, and the content below them moves down when they arrive.
 
 Mutation checks made by hand (a change to the source, the unit tests run, the change undone): taking
 out `locks: null`, `onOnline: null`, the channel name, the sign-in throttle, the code's expiry

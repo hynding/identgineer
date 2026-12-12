@@ -317,19 +317,21 @@ export class SiteIdentityDemoPage {
     return (
       <section class="demo-section" aria-labelledby="demo-account">
         <h2 id="demo-account">Account</h2>
-        {client === undefined ? null : (
-          <div class="demo-menu">
-            <idg-user-menu client={client}>
-              <span slot="signed-out">Not signed in</span>
-            </idg-user-menu>
-          </div>
-        )}
-        <idg-session-guard {...clientOf(client)}>
-          {client === undefined ? null : this.renderSessionParts(client)}
-          <p slot="pending" class="demo-pending">
-            Starting the demo…
-          </p>
-        </idg-session-guard>
+        <div class="demo-account">
+          {client === undefined ? null : (
+            <div class="demo-menu">
+              <idg-user-menu client={client}>
+                <span slot="signed-out">Not signed in</span>
+              </idg-user-menu>
+            </div>
+          )}
+          <idg-session-guard {...clientOf(client)}>
+            {client === undefined ? null : this.renderSessionParts(client)}
+            <p slot="pending" class="demo-pending">
+              Starting the demo…
+            </p>
+          </idg-session-guard>
+        </div>
       </section>
     );
   }

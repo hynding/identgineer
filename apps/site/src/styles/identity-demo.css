@@ -84,6 +84,17 @@
   margin: 0;
 }
 
+/*
+ * What the page draws only once it runs in the browser (the menu, the forms, the profile) is given
+ * the room it takes, so the mail, the requests and the rest below do not move when it arrives. It
+ * is a minimum: a narrow column or larger text gives the forms more. Its width does not depend on
+ * what it holds, which a script adds.
+ */
+.demo-account {
+  inline-size: 100%;
+  min-block-size: 30rem;
+}
+
 /* The signed-out forms and the signed-in profile each read in a column no wider than a form's. */
 .demo-signed-out,
 .demo-signed-in {
