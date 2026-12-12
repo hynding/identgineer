@@ -118,10 +118,10 @@ describe("refreshing a session", () => {
     expect((await post(REFRESH, { refreshToken }, { token: "forged" })).status).toBe(401);
   });
 
-  it("counts only the refreshes that fail, thirty a minute, and never refuses a good one for them", async () => {
+  it("counts only the refreshes that fail, sixty a minute, and never refuses a good one for them", async () => {
     const { clock, post, register } = setupBackend();
     const { refreshToken } = await register("ada");
-    for (let n = 0; n < 30; n += 1) {
+    for (let n = 0; n < 60; n += 1) {
       expect((await post(REFRESH, { refreshToken: "bad.token" })).status).toBe(401);
     }
     const refused = await post(REFRESH, { refreshToken: "bad.token" });

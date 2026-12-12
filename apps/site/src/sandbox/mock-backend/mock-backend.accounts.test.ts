@@ -263,11 +263,11 @@ describe("signing in", () => {
     expect(ok.status).toBe(200);
   });
 
-  it("refuses the sixth attempt at one account in a minute, whatever the earlier ones were, and says when to come back", async () => {
+  it("refuses the eleventh attempt at one account in a minute, whatever the earlier ones were, and says when to come back", async () => {
     const { clock, post } = setupBackend();
     const attempt = (password: string) =>
       post(SIGN_IN, { identifier: DEMO_ACCOUNT.email, password });
-    for (let n = 0; n < 4; n += 1) expect((await attempt("wrong")).status).toBe(400);
+    for (let n = 0; n < 9; n += 1) expect((await attempt("wrong")).status).toBe(400);
     expect((await attempt(DEMO_ACCOUNT.password)).status).toBe(200);
     clock.advance(20_000);
     const refused = await attempt(DEMO_ACCOUNT.password);
@@ -281,18 +281,21 @@ describe("signing in", () => {
   it("counts an account by its folded name, so another spelling gets no turns of its own", async () => {
     const { post } = setupBackend();
     const spellings = ["demo", "DEMO", " demo ", "ｄｅｍｏ", "démo".normalize("NFD")];
-    for (const identifier of spellings) await post(SIGN_IN, { identifier, password: "wrong" });
-    const sixth = await post(SIGN_IN, { identifier: "Demo", password: "wrong" });
-    expect(sixth.status).toBe(429);
+    for (let n = 0; n < 10; n += 1) {
+      const identifier = spellings[n % spellings.length] ?? "demo";
+      await post(SIGN_IN, { identifier, password: "wrong" });
+    }
+    const eleventh = await post(SIGN_IN, { identifier: "Demo", password: "wrong" });
+    expect(eleventh.status).toBe(429);
   });
 
-  it("keeps each account's turns apart, under a ceiling of twenty for the address", async () => {
+  it("keeps each account's turns apart, under a ceiling of fifty for the address", async () => {
     const { post } = setupBackend();
-    for (let n = 0; n < 20; n += 1) {
+    for (let n = 0; n < 50; n += 1) {
       const reply = await post(SIGN_IN, { identifier: `name${String(n)}`, password: "x" });
       expect(reply.status, String(n)).toBe(400);
     }
-    const reply = await post(SIGN_IN, { identifier: "name20", password: "x" });
+    const reply = await post(SIGN_IN, { identifier: "name50", password: "x" });
     expect(reply.status).toBe(429);
   });
 });
@@ -329,9 +332,9 @@ describe("asking for a password reset", () => {
     expect((await post(FORGOT, { email: ["a@b.test"] })).status).toBe(400);
   });
 
-  it("takes three requests a minute for one address", async () => {
+  it("takes ten requests a minute for one address", async () => {
     const { clock, post } = setupBackend();
-    for (let n = 0; n < 3; n += 1)
+    for (let n = 0; n < 10; n += 1)
       expect((await post(FORGOT, { email: DEMO_ACCOUNT.email })).status).toBe(200);
     const refused = await post(FORGOT, { email: DEMO_ACCOUNT.email });
     expect(refused).toMatchObject({ status: 429, body: TOO_MANY });

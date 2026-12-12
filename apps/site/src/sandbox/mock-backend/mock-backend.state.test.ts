@@ -159,7 +159,7 @@ describe("starting again", () => {
 
   it("starts the throttle's windows over", async () => {
     const { backend, post } = setupBackend();
-    for (let n = 0; n < 5; n += 1) await post(SIGN_IN, { identifier: "demo", password: "wrong" });
+    for (let n = 0; n < 10; n += 1) await post(SIGN_IN, { identifier: "demo", password: "wrong" });
     expect((await post(SIGN_IN, { identifier: "demo", password: "wrong" })).status).toBe(429);
     backend.reset();
     expect((await post(SIGN_IN, { identifier: "demo", password: "wrong" })).status).toBe(400);

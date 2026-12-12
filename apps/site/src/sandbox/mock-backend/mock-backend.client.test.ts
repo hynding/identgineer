@@ -224,11 +224,11 @@ describe("the identity client against the mock backend", () => {
 
   it("is told to wait by the server's throttle, with the seconds it names", async () => {
     const { clock, client } = setup();
-    for (let attempt = 0; attempt < 5; attempt += 1) {
-      expect((await failure(client.signIn({ identifier: "demo", password: "wrong" }))).code).toBe(
-        "invalid-credentials",
-      );
-      clock.advance(10_000);
+    // Good sign-ins, since after a few wrong ones the client holds itself back with a backoff of
+    // its own and the server's turn count would not be reached within the minute.
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      await client.signIn({ identifier: "demo", password: DEMO_ACCOUNT.password });
+      clock.advance(5_000);
     }
     const refused = await failure(client.signIn({ identifier: "demo", password: "wrong" }));
     expect(refused.code).toBe("throttled");
@@ -244,7 +244,7 @@ describe("the identity client against the mock backend", () => {
 
   it("is told by the throttle on password resets, which the page shows as a countdown", async () => {
     const { client } = setup();
-    for (let attempt = 0; attempt < 3; attempt += 1) {
+    for (let attempt = 0; attempt < 10; attempt += 1) {
       await client.requestPasswordReset({ email: DEMO_ACCOUNT.email });
     }
     const refused = await failure(client.requestPasswordReset({ email: DEMO_ACCOUNT.email }));

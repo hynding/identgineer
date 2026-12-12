@@ -19,20 +19,24 @@ export const MAIL_LIMIT = 10;
 /** Throttle turns are counted in fixed windows of a minute, from the window's first turn. */
 export const THROTTLE_WINDOW_MS = 60_000;
 
-/** The groups of routes that count turns, and how many a minute each takes (per account named where it names one). */
+/**
+ * The groups of routes that count turns, and how many a minute each takes (per account named where
+ * it names one): camis' `CAMIS_AUTH_THROTTLE_PER_MINUTE` default for the credential routes and the
+ * identity package's fake's for refreshes.
+ */
 export const THROTTLE_PER_MINUTE = {
-  "sign-in": 5,
+  "sign-in": 10,
   register: 10,
-  recovery: 3,
+  recovery: 10,
   "password-reset": 10,
   "password-change": 10,
-  refresh: 30,
+  refresh: 60,
 } as const;
 
 export type ThrottleGroup = keyof typeof THROTTLE_PER_MINUTE;
 
 /** The ceiling for one client address across every account a sign-in or recovery names. */
-export const ADDRESS_THROTTLE_PER_MINUTE = 20;
+export const ADDRESS_THROTTLE_PER_MINUTE = 50;
 
 /** The sessions an account holds, those a refresh replaced included: the replaced go first, then the oldest. */
 export const SESSIONS_PER_ACCOUNT = 20;
