@@ -77,7 +77,7 @@ jobs:
     # component page, in Chromium and without container style queries, two parts each. The axe sweep
     # of every page in every look is two parts, the account's flows and their axe sweep one, the
     # sandbox's sweep of every look at 320px and with enlarged text one, the navigation's rows at
-    # every width one, the layouts suite another, and every other suite two.
+    # every width one, the identity demo's flow and sweeps one, the layouts suite another, and every other suite two.
     # Playwright's shards split by the number of tests, not their length, so the parts are chosen
     # by tag and file (apps/site/browser/parts.ts), each under about six minutes on two workers
     # after the build. The limit leaves room for a slow runner.
@@ -125,6 +125,7 @@ jobs:
           - account
           - sandbox
           - rows
+          - identity-demo
           - layouts
           - rest-1
           - rest-2
