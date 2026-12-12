@@ -53,12 +53,12 @@ export const PAGE_BUDGETS: Readonly<Record<string, PageBudget>> = {
   "/sandbox/identity/": {
     reason:
       "The page loads a stylesheet of its own besides the tokens, the site's and the table cards' " +
-      "(assets/identity-demo.css, 4,977 bytes, 1,420 as gzip). Each file is transferred with the " +
-      "response headers the site sends, about 4 KB, so the fourth costs 5.6 KB over the three's " +
-      "38.5 KB: 44,143 bytes in every run (JavaScript 266,904, within the default). The table " +
+      "(assets/identity-demo.css, 5,036 bytes, 1,054 as gzip). Each file is transferred with the " +
+      "response headers the site sends, about 4 KB, so the fourth costs 5.3 KB over the three's " +
+      "38.5 KB: 43,790 bytes in every run (JavaScript 267,498, within the default). The table " +
       "cards' file is linked by every page of the shell (checks/built-site.test.ts), and a rule " +
       "added to the site's own stylesheet would be loaded by every page, so the page keeps its own.",
-    limits: { cssBytes: 44_300 },
+    limits: { cssBytes: 44_000 },
   },
   "/sandbox/": {
     reason: `${SANDBOX_FRAME_LOAD}60 KB of style in all, the frame's 15 KB of it.`,
