@@ -296,9 +296,12 @@ LAYOUTS.forEach((layout, layoutIndex) => {
         await openDemo(page, lookOf(layout, layoutIndex + schemeIndex, scheme, false));
         await click(page, consentButton(page, "Accept demo analytics"));
         await openFrom(page, choicesButton(page));
+        // A dialog still fading in has the page's colours mixed into its own, which is not what is held.
+        await atRest(page);
         await expectNoAxeViolations(page);
         await click(page, withdraw(page));
         await expect(confirmWithdrawal(page)).toBeVisible();
+        await atRest(page);
         await expectNoAxeViolations(page);
       }
     },
