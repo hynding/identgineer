@@ -102,6 +102,9 @@ const INVALID: Readonly<Record<"number" | UrlKind, string>> = {
  */
 const TWO_UNITS = "and some characters, such as emoji, count as two";
 
+/** Why a text typed in the width field is not used. */
+const WIDTH_REFUSED = `Not used: a whole number of pixels from ${String(WIDTH_MIN)} to ${String(WIDTH_MAX)}. The preview keeps the width it has.`;
+
 /** Why an edit was not made, or a block cannot be added, by the bound it would pass. */
 const REFUSED: Readonly<Record<Exclude<EditRefusal, "gone">, string>> = {
   nodes: `The slots hold at most ${String(CONTENT_LIMITS.nodes)} blocks and pieces of text, all of them together.`,
@@ -220,7 +223,6 @@ export class SiteSandboxPage {
   /** Text typed in the width field while it is not a width: the preview keeps the width it had. */
   @State() widthDraft: string | undefined;
   /** Whether the bar is open where it is a disclosure; the visitor's, and not in the address. */
-  @State() barOpen = false;
   @State() frameShown = false;
   @State() refused = false;
   /** Whether the frame has said nothing since the page was hydrated, for longer than it should. */
@@ -491,6 +493,9 @@ export class SiteSandboxPage {
     }
     this.refusal = undefined;
     if (edit.kind === "width-refused") {
+      // The field's alert is announced when its text appears; one more refusal leaves its text as
+      // it is, so that one is said again here.
+      if (this.widthDraft !== undefined) this.announce(WIDTH_REFUSED);
       this.widthDraft = edit.text;
       return true;
     }
@@ -670,9 +675,7 @@ export class SiteSandboxPage {
         {...(refusedField === undefined && this.widthDraft === undefined
           ? {}
           : {
-              error:
-                refusedField ??
-                `Not used: a whole number of pixels from ${String(WIDTH_MIN)} to ${String(WIDTH_MAX)}. The preview keeps the width it has.`,
+              error: refusedField ?? WIDTH_REFUSED,
             })}
       >
         <idg-input
@@ -719,7 +722,7 @@ export class SiteSandboxPage {
   }
 
   /**
-   * The bar above the preview: how the preview is seen, apart from the page around it: each axis
+   * The bar below the preview: how the preview is seen, apart from the page around it: each axis
    * of the variation and the scheme (which follow the page until chosen) and the width of the frame.
    * A disclosure that is closed until opened where the window is narrow, and where it is wide its
    * controls are shown at once in two rows (see sandbox.css), so that the preview is in view.
@@ -730,13 +733,18 @@ export class SiteSandboxPage {
     return (
       <details
         class="sandbox-bar"
-        open={this.barOpen}
-        onToggle={(event: Event) => {
-          this.barOpen = (event.target as HTMLDetailsElement).open;
+        role="group"
+        aria-label="Preview look"
+        // Where the window is wide its controls are shown whether it is open or not, and a window
+        // narrowed from there would hide the one in use with its focus: so a control that takes
+        // focus opens it, and it stays as the visitor left it.
+        onFocusin={(event: FocusEvent) => {
+          const inSummary = (event.target as Element).closest("summary") !== null;
+          if (!inSummary) (event.currentTarget as HTMLDetailsElement).open = true;
         }}
       >
         <summary>Preview look: {this.lookInWords(state)}</summary>
-        <div class="sandbox-bar-controls" role="group" aria-label="Preview look">
+        <div class="sandbox-bar-controls">
           {BAR_CONTROLS.map((choice) => this.renderLookChoice(choice, state))}
           {this.renderWidth(state)}
           <idg-button
@@ -1439,7 +1447,6 @@ export class SiteSandboxPage {
           </p>
         </div>
         <div class="sandbox-preview">
-          {this.renderBar(state)}
           <div
             class={{
               "sandbox-stage": true,
@@ -1481,6 +1488,7 @@ export class SiteSandboxPage {
                   : "Loading the preview…"}
             </p>
           </div>
+          {this.renderBar(state)}
         </div>
         <div class="sandbox-panels">
           <section class="sandbox-panel" aria-labelledby="sandbox-properties">

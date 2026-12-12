@@ -116,6 +116,10 @@ function stageMeasures(page: Page) {
   });
 }
 
+/** The alerts showing in the bar. */
+const alerts = (page: Page) =>
+  page.locator(".sandbox-bar [role='alert']").filter({ hasText: /\S/ });
+
 /** The live region's words: the page's one, in the Content panel. */
 const said = (page: Page): Locator => page.locator('p.visually-hidden[role="status"]').first();
 
@@ -325,10 +329,6 @@ test.describe("the preview's width", () => {
       expect(hash(page)).not.toContain("preview.");
     },
   );
-
-  /** The alerts showing in the bar. */
-  const alerts = (page: Page) =>
-    page.locator(".sandbox-bar [role='alert']").filter({ hasText: /\S/ });
 
   test(
     "applies nothing, refuses nothing and says nothing while a width is typed, whatever its prefixes are",
@@ -862,24 +862,67 @@ test.describe("an edit of the look", () => {
   );
 
   test(
-    "leaves no draft of the width field over an address opened, nor one from a field drawn before",
+    "takes a width with spaces about it as the width, and a text of spaces alone as none",
+    TAG,
+    async ({ page }) => {
+      const frame = await openSandbox(page);
+      await typeWidth(page, "  640  ");
+      await expect.poll(() => widths(page, frame)).toEqual({ element: 640, inside: 640 });
+      await expect(alerts(page)).toHaveCount(0);
+      expect(hash(page)).toContain("preview.width=640");
+      await typeWidth(page, "   ");
+      await expect(widthChoice(page)).toHaveValue("unset");
+      expect(hash(page)).not.toContain("preview.width");
+      await expect(alerts(page)).toHaveCount(0);
+    },
+  );
+
+  test(
+    "says each refusal of the width, a second and a third alike, though the words beside the field are the same",
     TAG,
     async ({ page }) => {
       await openSandbox(page);
+      const words = "Not used: a whole number of pixels from 240 to 2560.";
       await typeWidth(page, "abc");
-      const field = page.locator("idg-field", { has: widthField(page) });
-      await expect(field).toContainText("Not used");
-      await expect(widthField(page)).toHaveValue("abc");
-      await page.evaluate(() => {
-        history.replaceState(null, "", "#v=1&component=idg-button&preview.layout=bento");
-        window.dispatchEvent(new HashChangeEvent("hashchange"));
-      });
-      await expect(choice(page, "layout")).toHaveValue("bento");
-      await expect(widthField(page)).toHaveValue("");
-      await expect(field).not.toContainText("Not used");
-      await expect(widthField(page)).not.toHaveAttribute("aria-invalid", "true");
+      await expect(alerts(page)).toContainText(words);
+      // A first refusal is said by the alert, once: the status holds nothing of it.
+      await expect(said(page)).not.toContainText(words);
+      await typeWidth(page, "abd");
+      await expect(said(page)).toContainText(words);
+      const mark = () =>
+        page.evaluate(() => {
+          const span = document.querySelector('p.visually-hidden[role="status"] > span');
+          if (span !== null) Object.assign(span, { heard: true });
+        });
+      await mark();
+      await typeWidth(page, "abe");
+      // The status draws a new element for each thing it says, which a reader announces again.
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const span = document.querySelector('p.visually-hidden[role="status"] > span');
+            return span !== null && !("heard" in span) && span.textContent;
+          }),
+        )
+        .toContain(words);
     },
   );
+
+  test("leaves no draft of the width field over an address opened", TAG, async ({ page }) => {
+    await openSandbox(page);
+    await typeWidth(page, "abc");
+    const field = page.locator("idg-field", { has: widthField(page) });
+    await expect(field).toContainText("Not used");
+    await expect(widthField(page)).toHaveValue("abc");
+    await page.evaluate(() => {
+      history.replaceState(null, "", "#v=1&component=idg-button&preview.layout=bento");
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    await expect(choice(page, "layout")).toHaveValue("bento");
+    await expect(widthField(page)).toHaveValue("");
+    await expect(field).not.toContainText("Not used");
+    await expect(widthField(page)).not.toHaveAttribute("aria-invalid", "true");
+  });
 
   test(
     "is undone, with the reason beside the control, where it would take the address past its length",
@@ -961,8 +1004,9 @@ test.describe("an edit of the look", () => {
 test.describe("what stays where it is when the look changes", () => {
   /**
    * The boxes of what is above the stage, in the page's own coordinates, and the stage's left and
-   * width. Of the bar, its place and width, and of what is in it only the places across: its summary says the look in words, which
-   * take more or fewer lines as the look changes, and the controls under it go down or up with them.
+   * width. Of the bar, which follows the stage and goes down or up with its height, and of what is in
+   * it, only the places across: its summary says the look in words, which take more or fewer lines
+   * as the look changes.
    */
   const placed = (page: Page) =>
     page.evaluate(() => {
@@ -972,14 +1016,6 @@ test.describe("what stays where it is when the look changes", () => {
         .filter((element) => element.localName !== "option")
         .map((element) => {
           const box = element.getBoundingClientRect();
-          if (element.localName === "details") {
-            return [
-              element.localName,
-              box.left + window.scrollX,
-              box.top + window.scrollY,
-              box.width,
-            ];
-          }
           return element.closest(".sandbox-bar") !== null
             ? [element.localName, box.left + window.scrollX, box.width]
             : [
@@ -993,14 +1029,14 @@ test.describe("what stays where it is when the look changes", () => {
       const stage = document.querySelector(".sandbox-stage")?.getBoundingClientRect();
       return {
         boxes,
-        stage: [stage?.left, stage?.width],
+        stage: [stage?.left, (stage?.top ?? 0) + window.scrollY, stage?.width],
         scrollY: window.scrollY,
         scrollX: window.scrollX,
       };
     });
 
   test(
-    "keeps the bar's places across, the heading and the stage's own width where they are, and the page from scrolling sideways, for every change of the look",
+    "keeps the bar's places across, what is above the stage and the stage's own width where they are, and the page from scrolling sideways, for every change of the look",
     TAG,
     async ({ page }) => {
       test.setTimeout(90_000);
