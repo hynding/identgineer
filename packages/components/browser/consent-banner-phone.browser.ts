@@ -129,3 +129,66 @@ for (const window of WINDOWS) {
     expect(problems).toEqual([]);
   });
 }
+
+// A translation, or a page that names its banner for a purpose, gives Accept and Decline longer
+// words than the defaults. Two buttons in a row share its room equally, and a button's smallest
+// size is its longest word and its padding, so where the share is smaller the row must break into
+// two lines rather than draw one button over the other.
+for (const design of ["flat", "pixel", "brutalist"]) {
+  test(`keeps Accept and Decline apart when their words are long for the room, in every UX mode, in ${design}`, async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("/fixtures/button.html");
+    await hydrated(page);
+    await page.evaluate(() => {
+      const holder = document.createElement("div");
+      holder.id = "wide-box";
+      const banner = document.createElement("idg-consent-banner") as HTMLElement & {
+        consent: unknown;
+        labels: unknown;
+      };
+      banner.setAttribute("placement", "inline");
+      banner.labels = { accept: "Accept demo analytics", decline: "Decline demo analytics" };
+      banner.consent = {
+        get: () => ({ state: "unknown", decidedAt: null }),
+        grant: () => true,
+        deny: () => true,
+        reset: () => true,
+        onChange: () => () => undefined,
+      };
+      holder.append(banner);
+      document.body.prepend(holder);
+    });
+    await hydrated(page);
+    const problems: string[] = [];
+    for (const ux of UX_MODES) {
+      await applyAxes(page, { design, ux, theme: "terminal", scheme: "light" });
+      for (const width of [340, 380, 420, 460, 500, 560]) {
+        await page.evaluate((inlineSize) => {
+          const holder = document.getElementById("wide-box");
+          if (!holder) throw new Error("no box");
+          holder.style.inlineSize = `${String(inlineSize)}px`;
+        }, width);
+        await settleFrames(page);
+        const overlap = await page.evaluate(() => {
+          const banner = document.querySelector("#wide-box idg-consent-banner");
+          const controls = [".decline", ".accept"].map((name) => {
+            const button = banner?.shadowRoot?.querySelector(`idg-button${name}`);
+            const control = button?.shadowRoot?.querySelector(".control");
+            if (!control) throw new Error(`${name} is not drawn`);
+            return control.getBoundingClientRect();
+          });
+          const [first, second] = controls;
+          if (!first || !second) throw new Error("the banner has no two buttons");
+          const across = Math.min(first.right, second.right) - Math.max(first.left, second.left);
+          const down = Math.min(first.bottom, second.bottom) - Math.max(first.top, second.top);
+          return across > 1 && down > 1 ? `${String(Math.round(across))}px across` : "";
+        });
+        if (overlap !== "") problems.push(`${ux} in a ${String(width)}px box: ${overlap}`);
+      }
+    }
+    expect(problems).toEqual([]);
+  });
+}
