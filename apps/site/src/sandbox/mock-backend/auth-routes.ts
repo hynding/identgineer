@@ -1,4 +1,4 @@
-import { MAX_IDENTIFIER_CHARACTERS, RESET_CODE_MINUTES } from "./limits.ts";
+import { ACCOUNTS_PER_PAGE, MAX_IDENTIFIER_CHARACTERS, RESET_CODE_MINUTES } from "./limits.ts";
 import type { Route, RouteContext } from "./route.ts";
 import { applicationError, ok, strapiError, type Answer } from "./strapi-answer.ts";
 import type { UserRecord } from "./store.ts";
@@ -87,11 +87,20 @@ const register: Route = {
       );
     }
     const taken = applicationError("Email or Username are already taken");
-    if (store.nameTaken(email) || store.nameTaken(username)) return taken;
+    const full = applicationError(
+      `This demo holds at most ${String(ACCOUNTS_PER_PAGE)} accounts. Choose "Start again" to clear them.`,
+    );
+    const refusal = (): Answer | undefined => {
+      if (store.nameTaken(email) || store.nameTaken(username)) return taken;
+      return store.users.size >= ACCOUNTS_PER_PAGE ? full : undefined;
+    };
+    const early = refusal();
+    if (early !== undefined) return early;
     const salt = context.ids.next("salt");
     const digest = await context.digest(salt, text(field(body, "password")));
-    // Another registration may have taken the name while the digest was computed.
-    if (store.nameTaken(email) || store.nameTaken(username)) return taken;
+    // Another registration may have taken the name, or the last place, while the digest was computed.
+    const late = refusal();
+    if (late !== undefined) return late;
     const user = store.addUser({ username, email, salt, digest, createdAt: context.clock.now() });
     const tokens = context.world.sessions.open(user.id, {
       deviceName: THIS_BROWSER,
