@@ -188,18 +188,45 @@ export class SiteTrackingDemoPage {
   private readonly summaries = latestOnly();
   private readonly eventRequests = latestOnly();
   private preferences: HTMLIdgConsentPreferencesElement | undefined;
+  private releaseConsentBlock: (() => void) | undefined;
 
   connectedCallback(): void {
     if (!Build.isBrowser) return;
     const session = createDemoSession();
     this.session = session;
+    if (session.consent().get().reason !== undefined) this.keepConsentBlockHeight();
     this.stop = session.subscribe(() => {
       this.revision += 1;
       this.refreshDashboard(session);
     });
   }
 
+  /**
+   * Under a browser privacy signal the consent question the server drew is replaced, when the script
+   * runs, by one line saying the signal is honoured, and everything below would move up by the
+   * difference. The server cannot draw that line from the first paint: the head script reads the
+   * signals only in the build that tracks itself, and only to withhold the site's own question, so a
+   * rule keyed on what it sets would be missing from the other build, and reading them in every
+   * page's head script would cost every page its bytes. The block keeps the height it was drawn with
+   * instead, until the window is resized and the page lays itself out again. A style rule cannot
+   * hold a height it has not measured and the policy forbids a style attribute, so it is set through
+   * the style object.
+   */
+  private keepConsentBlockHeight(): void {
+    const block = document.querySelector<HTMLElement>(".tracking-consent");
+    if (block === null) return;
+    block.style.minBlockSize = `${String(block.getBoundingClientRect().height)}px`;
+    const release = (): void => {
+      block.style.minBlockSize = "";
+      window.removeEventListener("resize", release);
+      this.releaseConsentBlock = undefined;
+    };
+    window.addEventListener("resize", release);
+    this.releaseConsentBlock = release;
+  }
+
   disconnectedCallback(): void {
+    this.releaseConsentBlock?.();
     this.stop?.();
     this.stop = undefined;
     this.session?.dispose();
