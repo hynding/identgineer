@@ -82,6 +82,15 @@ function withBreaks(pieces: readonly string[]) {
   return pieces.flatMap((part, index) => (index === 0 ? [part] : [<wbr />, part]));
 }
 
+/**
+ * A sentence with a break offered after each `_` and `.`, so that an event's name or a property's
+ * path in it (`newsletter_joined`, `options.events`) is cut between its parts before it is broken
+ * inside one.
+ */
+function breakingText(text: string) {
+  return withBreaks(splitAfter(text, "_."));
+}
+
 /** A name or key with a break offered after each `_`, `.`, `-` and `/`. */
 function breakable(text: string) {
   return withBreaks(splitAfter(text, "_.-/"));
@@ -107,7 +116,7 @@ function eventLine(event: {
     <span class="tracking-event">
       <code>{breakable(event.name)}</code>
       {event.path === undefined ? null : <span> {breakable(event.path)}</span>}
-      {properties === "" ? null : <span> {properties}</span>}
+      {properties === "" ? null : <span> {breakingText(properties)}</span>}
     </span>
   );
 }
@@ -338,7 +347,7 @@ export class SiteTrackingDemoPage {
         </div>
         <p role="status" class="tracking-said">
           {this.networkSaid === undefined ? null : (
-            <span key={this.networkSaid.serial}>{this.networkSaid.text}</span>
+            <span key={this.networkSaid.serial}>{breakingText(this.networkSaid.text)}</span>
           )}
         </p>
       </section>
@@ -384,7 +393,7 @@ export class SiteTrackingDemoPage {
         </div>
         <p role="status" class="tracking-said">
           {this.actionSaid === undefined ? null : (
-            <span key={this.actionSaid.serial}>{this.actionSaid.text}</span>
+            <span key={this.actionSaid.serial}>{breakingText(this.actionSaid.text)}</span>
           )}
         </p>
       </section>
@@ -454,7 +463,7 @@ export class SiteTrackingDemoPage {
             <ol class="demo-log">
               {view.drops.map((drop) => (
                 <li>
-                  <code>{breakable(drop.code)}</code> <span>{drop.message}</span>
+                  <code>{breakable(drop.code)}</code> <span>{breakingText(drop.message)}</span>
                 </li>
               ))}
             </ol>
@@ -470,11 +479,11 @@ export class SiteTrackingDemoPage {
         <span>
           <code>{request.via}</code> at {timeOf(request.receivedAt)}:{" "}
           <strong>{request.status}</strong>
-          {request.reason === undefined ? null : <span> {request.reason}</span>}
+          {request.reason === undefined ? null : <span> {breakingText(request.reason)}</span>}
         </span>
         <span>
-          {request.eventCount} events, {request.stored} stored, {request.repeated} repeated,{" "}
-          {request.skipped} skipped
+          {request.eventCount} {request.eventCount === 1 ? "event" : "events"}, {request.stored}{" "}
+          stored, {request.repeated} repeated, {request.skipped} skipped
         </span>
         {request.events.length === 0 ? null : (
           <ul class="demo-log">

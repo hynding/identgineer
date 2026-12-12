@@ -22,6 +22,7 @@
 
 .tracking-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--idg-space-xs);
   inline-size: 100%;
   min-inline-size: 0;
@@ -49,6 +50,7 @@
 .tracking-requests > li {
   box-sizing: border-box;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--idg-space-2xs);
   padding: clamp(var(--idg-space-2xs), 3cqi, var(--idg-space-s))
     clamp(var(--idg-space-2xs), 4cqi, var(--idg-space-m));
@@ -63,6 +65,39 @@
 }
 
 /* A status with no words yet is an empty paragraph: in the accessibility tree and with no height. */
-.tracking-said {
+/* The site's rule for a paragraph in a layout (a measure) outranks the demo sections' own, so a status
+   names its column here: the column, down to the width of the longest event name, is what it fills. */
+.demo .tracking-said {
+  max-inline-size: min(100%, var(--idg-density-measure));
   color: var(--idg-color-text-muted);
+}
+
+/* A heading's size is held to its column, as the demo pages' is, with a little more room for the longest word of this page's headings ("Dashboard"). */
+.demo .demo-section h2 {
+  font-size: min(calc(var(--idg-font-size-step-3) * var(--idg-ux-type-scale)), 14cqi);
+}
+
+/* A row of a list is as narrow as its column, so what it holds is broken where it cannot fit. */
+.demo-log {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* A name or a message a visitor could not set is still broken where it cannot stand on a line of its own. */
+.demo-log li > * {
+  min-inline-size: 0;
+  overflow-wrap: break-word;
+}
+
+/*
+ * An event's name is one word to a line however it is cut at its underscores ("newsletter_"), and
+ * in a mono face with the text enlarged on a phone a column can be narrower than it. Then, and only
+ * then, the name is sized to the column. The threshold is in rem, so it follows the browser's text
+ * size and not a UX mode's, which enlarges the section's own: at 100% text no column of a phone is
+ * this narrow.
+ */
+@container (inline-size < 14rem) {
+  .tracking-event code,
+  .demo-log li > code {
+    font-size: min(0.9em, 11cqi);
+  }
 }
