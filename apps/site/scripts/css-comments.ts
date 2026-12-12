@@ -23,7 +23,7 @@ export function withoutComments(css: string): string {
     kept += css.slice(index, end);
     index = end;
   }
-  return kept.replace(/\n{2,}/g, "\n").trimStart();
+  return tidy(kept);
 }
 
 /** The index after the comment at `start`, and after any comment that follows it at once. */
@@ -37,8 +37,15 @@ function commentEnd(css: string, start: number): number {
   return end;
 }
 
-const BOUNDARY_BEFORE = /[\s{};]/;
-const BOUNDARY_AFTER = /[\s}]/;
+/** CSS's whitespace: JavaScript's `\s` also takes no-break and ideographic spaces, which CSS reads as name characters. */
+const CSS_SPACE = "[ \\t\\n\\r\\f]";
+const BOUNDARY_BEFORE = new RegExp(`^(?:${CSS_SPACE}|[{};])$`);
+const BOUNDARY_AFTER = new RegExp(`^(?:${CSS_SPACE}|[}])$`);
+
+/** The text with its runs of blank lines made one line break and the whitespace of CSS cut from its start. */
+function tidy(text: string): string {
+  return text.replace(/\n{2,}/g, "\n").replace(new RegExp(`^${CSS_SPACE}+`), "");
+}
 
 /** Removing a comment between two tokens would join them (`1px/**\/2px`), so only one at a boundary goes. */
 function refuseJoin(css: string, start: number, end: number, kept: string): void {
@@ -141,7 +148,7 @@ function commentsLeft(css: string): number {
 function plainRemoval(source: string): string {
   let text = "";
   for (const { character } of scan(source)) text += character;
-  return text.replace(/\n{2,}/g, "\n").trimStart();
+  return tidy(text);
 }
 
 /** Throws if the stylesheet shipped holds a comment, or is not the source's text with the comments cut out. */

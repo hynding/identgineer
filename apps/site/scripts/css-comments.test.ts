@@ -44,6 +44,26 @@ describe("stripping the comments of a stylesheet", () => {
     expect(withoutComments(".a { x: 1 }/* one *//* two */\n.b {}")).toBe(".a { x: 1 }\n.b {}");
   });
 
+  it("takes only CSS whitespace for a boundary: a no-break space or an ideographic space is part of a name", () => {
+    for (const space of ["\u00a0", "\u2003", "\u3000", "\ufeff"]) {
+      expect(() => withoutComments(`a${space}/**/b{}`)).toThrow(/line 1.*comment/);
+      expect(() => withoutComments(`a/**/${space}b{}`)).toThrow(/line 1.*comment/);
+    }
+    for (const space of [" ", "\t", "\n", "\f"]) {
+      expect(withoutComments(`a${space}/**/b{}`)).toBe(`a${space}b{}`);
+    }
+  });
+
+  it("keeps a no-break space at the start of the stylesheet, as it is no whitespace of CSS", () => {
+    expect(withoutComments("/* x */\u00a0a{}")).toBe("\u00a0a{}");
+  });
+
+  it("takes a closing brace after a comment, or the end of the file, for a boundary", () => {
+    expect(withoutComments("a{b:c/**/}")).toBe("a{b:c}");
+    expect(withoutComments("a{}b/**/")).toBe("a{}b");
+    expect(withoutComments("a{}\nb/* x */")).toBe("a{}\nb");
+  });
+
   it("fails on a backslash outside a string, which can escape a quote or the start of a comment", () => {
     expect(() => withoutComments('.a\\" {} .b { content: "/* x */"; }')).toThrow(
       /line 1.*backslash/,
