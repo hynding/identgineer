@@ -33,3 +33,6 @@ export const THROTTLE_RETRY_AFTER_SECONDS = 10;
  * would come before the page could draw the request as in flight.
  */
 export const ANSWER_DELAY_MS = 600;
+
+/** Events of one request the log keeps in full: the count of the rest is kept. */
+export const MAX_LOGGED_EVENTS_PER_REQUEST = 20;
