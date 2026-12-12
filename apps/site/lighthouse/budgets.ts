@@ -51,8 +51,8 @@ const BRAND_CHUNKS =
 
 export const PAGE_BUDGETS: Readonly<Record<string, PageBudget>> = {
   "/sandbox/": {
-    reason: `${SANDBOX_FRAME_LOAD}60 KB of style in all, the frame's 15 KB of it. The variation bar and the preview width added 174 bytes (61,977 to 62,151: a container for the bar's controls, the stage's sideways scroll and its focus ring), so the limit went from 62,000 to 62,175, the 24 bytes over the measurement that it had before.`,
-    limits: { cssBytes: 62_175 },
+    reason: `${SANDBOX_FRAME_LOAD}60 KB of style in all, the frame's 15 KB of it.`,
+    limits: { cssBytes: 62_000 },
   },
   "/components/idg-brand-editor/": {
     reason: `${BRAND_CHUNKS}the editor is the largest, at 343 KB.`,

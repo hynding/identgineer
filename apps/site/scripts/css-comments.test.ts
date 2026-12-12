@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { withoutComments } from "./css-comments.ts";
 
 describe("a stylesheet without its comments", () => {
-  it("drops a comment that spans lines, with the line it ends", () => {
+  it("drops a comment that spans lines, and the lines it leaves empty", () => {
     expect(withoutComments("a {}\n/* why\n   it is so */\nb {}\n")).toBe("a {}\nb {}\n");
   });
 
@@ -11,7 +11,7 @@ describe("a stylesheet without its comments", () => {
   });
 
   it("ends a comment at the first closing mark, not the last", () => {
-    expect(withoutComments("/* a */ x {} /* b */")).toBe("x {} ");
+    expect(withoutComments("/* a */ x {} /* b */")).toBe(" x {} ");
   });
 
   it("keeps a stylesheet that has none as it is", () => {

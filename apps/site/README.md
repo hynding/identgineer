@@ -973,7 +973,7 @@ page that needs more is named in `PAGE_BUDGETS` with its reason, and may not be 
 | Requests                 | 55     | 51 (the home page in every layout and two of the brand components' pages)                                   |
 
 The sandbox's snippets and accessibility notes, with the slot editor, are held to the default 295,000
-bytes of JavaScript and the sandbox's own 62,175 of CSS. Built whole into the page, the writers,
+bytes of JavaScript and the sandbox's own 62,000 of CSS. Built whole into the page, the writers,
 the panel and `idg-tabs` with its two elements took its JavaScript from 281 KB to 294,706
 bytes (CSS from 60 KB to 60,527) over five Lighthouse runs, so the panel is mounted only when it
 nears the window (`site-sandbox-snippets-gate`: the heading, the note and a stand-in with a "Show
@@ -981,14 +981,14 @@ snippets" button for a visitor who asks), or at once where the browser has no
 `IntersectionObserver`, and a visit that does not scroll down to it does not fetch its scripts.
 Measured with `node lighthouse/run.ts --only /sandbox/` on the merged head (bytes as gzip
 transfers them, the same in every run; the slot editor alone: 288,619 and 60,414), the sandbox's
-JavaScript is 290,485 bytes in 49 requests and its CSS 61,977, so no budget was changed then (the
+JavaScript is 290,485 bytes in 49 requests and its CSS 61,977, so no budget was changed (the
 stand-in's list, which has the tabs' own measures, and the panel's fixed box are most of what the
 CSS gained). The variation bar and the preview width (below) took the script to 292,861 bytes (2,376
 more, still in 49 requests: they import nothing of the registry's package that the page and the frame
-did not already) and the style to 62,151 (174 more: the container of the bar's controls, the stage's
-sideways scroll and its focus ring, which shares the snippet box's rule), which is 151 over the
-sandbox's 62,000, so that limit is 62,175 now, the 24 bytes over the measurement it had before; the
-script is within the default. A panel built whole into the page, with the real `idg-tabs` and the Copy row there
+did not already) and the style's rules 174 bytes further, which was 151 over the sandbox's 62,000,
+so the page's stylesheet is now shipped without its comments (`scripts/css-comments.ts`: they are for
+whoever edits it, and each was transferred to every visitor), which took the style to 60,210 bytes,
+with no budget changed; the script is within the default. A panel built whole into the page, with the real `idg-tabs` and the Copy row there
 from the first paint, was measured first and cost 296,845 and then 296,739 bytes of JavaScript,
 over the budget, so the tabs are drawn as labels until the panel mounts, and a test holds them to
 the real list's measures. Requests, not code, are what the snippets cost here: each script the
@@ -1033,10 +1033,10 @@ the look), five runs on a busier machine (its calibration page's work 634 to 106
 of 120ms and 98, and 60 KB of style. It still counts the load of the frame, a document of its own
 whose script and stylesheets are transferred again: the frame asks for them anonymously from its
 opaque origin, and the browser keeps what such a document loads apart from what the page loaded,
-from any host, cached or not: 64 KB of script and 15 KB of style of the page's 293 KB and 62 KB. Its
+from any host, cached or not: 64 KB of script and 15 KB of style of the page's 293 KB and 60 KB. Its
 script is within the default budget, and the most of any page held to it (292,861 bytes with the
 bar and the snippets; the slot editor alone took it from 282,857 to 288,619); its style has a budget of its own,
-62 KB, and is 62,151 bytes (60,414 with the slot editor alone, the snippets' stand-in and box the rest). The frame's page,
+62 KB, and is 60,210 bytes (61,977 before the comments left it, 60,414 with the slot editor alone, the snippets' stand-in and box the rest). The frame's page,
 measured alone, is within the default. The sandbox's two components show and follow the variation
 with the registry of `@identgineer/variations` alone (`src/sandbox/variation-root.ts`), and its
 summaries' wrap points are written at build time: a part of a shared package that the sandbox alone

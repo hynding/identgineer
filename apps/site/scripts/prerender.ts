@@ -20,6 +20,7 @@ import {
 } from "../src/routes.ts";
 import { SAMPLE_PICTURES, type Catalogue } from "../src/sandbox/catalogue.ts";
 import { frameCatalogue, sandboxCatalogue } from "../src/sandbox/catalogue-build.ts";
+import { withoutComments } from "./css-comments.ts";
 import { resolveSiteContent } from "./cms-content.ts";
 import { renderDocument, renderFrameDocument, type DocumentAssets } from "./document.ts";
 import {
@@ -165,12 +166,13 @@ const UNUSED_OUTPUT = ["host.config.json", "build/site.js", "build/index.esm.js"
 
 /**
  * The sandbox page's stylesheet: idg-button's small ghost look for its native Try buttons, made from
- * the component's own rules by the components package, then the page's own rules. One file, since
- * each response carries the site's headers, which are larger than the look.
+ * the component's own rules by the components package, then the page's own rules, without the
+ * comments that are for its editors. One file, since each response carries the site's headers,
+ * which are larger than the look.
  */
 function sandboxStylesheet(): string {
   const look = buttonLookOfComponent({ sizes: ["sm"], variants: ["ghost"] });
-  return `${look}\n${readFileSync(join(SITE, "src/styles/sandbox.css"), "utf8")}`;
+  return withoutComments(`${look}\n${readFileSync(join(SITE, "src/styles/sandbox.css"), "utf8")}`);
 }
 
 function write(file: string, content: string): void {
