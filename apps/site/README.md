@@ -983,7 +983,7 @@ page that needs more is named in `PAGE_BUDGETS` with its reason, and may not be 
 | Total blocking time      | 300 ms | 207 ms at the slowest median (the home page in the bento layout); 251 ms in a run                           |
 | Cumulative layout shift  | 0.02   | 0 in every median; 0.043 in the worst of 1470 runs                                                          |
 | JavaScript               | 295 KB | 293 KB (the sandbox; the home page 280 KB; the brand components' pages: 307 to 343 KB, each its own budget) |
-| CSS                      | 40 KB  | 38.5 KB (the sandbox: 60.2 KB with its frame's, under its own budget of 62 KB)                             |
+| CSS                      | 40 KB  | 38.5 KB (the sandbox: 60.2 KB with its frame's, under its own budget of 62 KB)                              |
 | Fonts, images            | 0      | 0                                                                                                           |
 | Requests                 | 55     | 51 (the home page in every layout and two of the brand components' pages)                                   |
 
