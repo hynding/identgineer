@@ -395,3 +395,34 @@ describe("the route type", () => {
     expect(rejected.status).toBe("live");
   });
 });
+
+describe("the identity demo", () => {
+  const demo = live.find((route) => route.path === "/sandbox/identity/");
+
+  it("is a live page of the sandbox's section, drawn by a component of its own", () => {
+    expect(demo).toMatchObject({
+      parent: "/sandbox/",
+      component: "site-identity-demo-page",
+      label: "Identity demo",
+    });
+    expect(sectionOf("/sandbox/").map((route) => route.path)).toEqual([
+      "/sandbox/",
+      "/sandbox/identity/",
+    ]);
+    expect(neighboursOf("/sandbox/identity/").previous?.path).toBe("/sandbox/");
+  });
+
+  it("is in no navigation, footer or list of the home page, whose links are the top-level pages", () => {
+    expect(navigationRoutes().map((route) => route.path)).not.toContain("/sandbox/identity/");
+    expect(linkableRoutes().map((route) => route.path)).not.toContain("/sandbox/identity/");
+  });
+
+  it("is prerendered to its own page, and is not an account page, which are one visitor's", () => {
+    expect(prerenderedPages().find((page) => page.path === "/sandbox/identity/")).toMatchObject({
+      file: "sandbox/identity/index.html",
+      component: "site-identity-demo-page",
+    });
+    expect(isAccountPath("/sandbox/identity/")).toBe(false);
+    expect(livePaths().has("/sandbox/identity/")).toBe(true);
+  });
+});

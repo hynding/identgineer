@@ -1332,6 +1332,10 @@ export class SiteSandboxPage {
             Try every component in a frame of its own: set its properties, give it text and watch
             the events it fires. The address keeps what you set, so a link shares it.
           </p>
+          <p class="lede">
+            The <a href="/sandbox/identity/">identity demo</a> runs the whole account flow in the
+            page, against a backend that lives only there.
+          </p>
         </div>
         <div class="sandbox">
           <p class="sandbox-script-note">
