@@ -1,6 +1,7 @@
-import type { Locator, Page } from "@playwright/test";
+import type { BrowserContext, Locator, Page } from "@playwright/test";
 import { THROTTLE_RETRY_AFTER_SECONDS } from "../src/sandbox/mock-collector/limits";
 import { BACKEND_SITE, fakeBackend } from "./backend";
+import { BACKEND_ORIGIN } from "./port";
 import { expect, test } from "./fixtures";
 import { TRACKING_DEMO_TAG } from "./parts";
 import {
@@ -17,6 +18,9 @@ import {
   said,
   section,
   settle,
+  touchesOf,
+  visitEverything,
+  watchTouches,
   wordsOf,
 } from "./tracking-demo-page";
 
@@ -26,6 +30,16 @@ const PLAN = "plan_selected /shop/ plan: pro";
 const NEWSLETTER = "newsletter_joined /shop/";
 const CONSENT_KEY = "idg.tracking.consent.v1";
 
+/** The page becomes hidden, as it does when the visitor leaves it: the tracker sends what it holds by beacon. */
+async function hideThePage(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
+    document.dispatchEvent(new Event("visibilitychange"));
+    window.dispatchEvent(new Event("pagehide"));
+    Reflect.deleteProperty(document, "visibilityState");
+  });
+}
+
 /** The tracker's flush interval and the endpoint's delay before it answers, which the page states. */
 const FLUSH_MS = 3000;
 const ANSWER_MS = 600;
@@ -34,6 +48,71 @@ const ANSWER_MS = 600;
 async function deliver(page: Page): Promise<void> {
   await advance(page, FLUSH_MS);
   await advance(page, ANSWER_MS);
+}
+
+/** Reads of what the browser says of the visitor's wishes: the one global read the tracker is meant to make. */
+const SIGNAL_READS =
+  /^get (navigator\.(doNotTrack|globalPrivacyControl|msDoNotTrack)|window\.doNotTrack)$/;
+
+/** A request for a file of the site's own: its page, its stylesheets and scripts, and its icon. */
+const OWN_FILE =
+  /^GET http:\/\/127\.0\.0\.1:\d+(\/sandbox\/tracking\/|\/assets\/[\w.-]+|\/build\/[\w.-]+\.js)$/;
+
+/** What the site's own tracker, consent and sign-in use on a page of the build that tracks itself. */
+const SITE_TRACKER_USES = [
+  "get localStorage",
+  "get sessionStorage",
+  "get navigator.onLine",
+  "get navigator.locks",
+  "Storage.getItem(idg:variations:v1)",
+  "Storage.getItem(idg.tracking.consent.v1)",
+  "Storage.getItem(idg.tracking.session.v1)",
+  "Storage.getItem(idg.tracking.queue.v1)",
+  "Storage.getItem(idg.tracking.delivered.v1)",
+  "new BroadcastChannel(identgineer-tracking)",
+  "new BroadcastChannel(identgineer-identity)",
+  "window.fetch",
+];
+
+/** A use that leaves a trace or sends something. */
+const WRITES = /setItem|removeItem|clear|cookie|history|console|sendBeacon|XMLHttpRequest/;
+
+/** Every request the browser makes from now on, as `METHOD origin+path`, for the whole of a test. */
+function recordRequests(context: BrowserContext): string[] {
+  const sent: string[] = [];
+  context.on("request", (request) => {
+    const { origin, pathname } = new URL(request.url());
+    sent.push(`${request.method()} ${origin}${pathname}`);
+  });
+  return sent;
+}
+
+/** Everything a visitor does in the demo, from the first accept to starting again, with the page hidden twice. */
+async function wholeVisit(page: Page): Promise<void> {
+  await openDemo(page);
+  await visitEverything(page);
+  await click(page, press(page, "Network", "Online"));
+  // What waited out the throttle and the network that was down leaves, and one more event is left waiting.
+  await advance(page, THROTTLE_RETRY_AFTER_SECONDS * 1000);
+  await deliver(page);
+  await click(page, press(page, "Events", "Join the newsletter"));
+  await hideThePage(page);
+  await settle(page);
+  await expect(
+    section(page, "Requests").locator(".tracking-requests > li").filter({ hasText: "beacon" }),
+  ).not.toHaveCount(0);
+  await openPreferences(page);
+  await click(
+    page,
+    demoPreferences(page).getByRole("button", { name: "Withdraw and erase demo data" }),
+  );
+  await click(
+    page,
+    demoPreferences(page).getByRole("button", { name: "Yes, withdraw and erase demo data" }),
+  );
+  await click(page, section(page, "What to try").getByRole("button", { name: "Start again" }));
+  await hideThePage(page);
+  await settle(page);
 }
 
 test.describe("the tracking demo", () => {
@@ -313,86 +392,49 @@ test.describe("the tracking demo", () => {
   );
 
   test(
-    "touches nothing of the page's: no request but its own scripts, and no use of fetch, beacon or storage",
+    "touches nothing of the page's, from the first script to the last: no request but its own files, and no use of fetch, beacon, storage, cookies, channels, locks, history or console",
     TAG,
     async ({ page, context }) => {
-      // Wraps what a tracker would use, from before any script runs; what is wrapped still works.
-      await page.addInitScript(() => {
-        const touched: string[] = [];
-        Object.assign(window, { touched, armed: false });
-        const note = (name: string) => {
-          if ((window as unknown as { armed: boolean }).armed) touched.push(name);
-        };
-        const wrapped = window.fetch.bind(window);
-        window.fetch = (...args) => {
-          note("fetch");
-          return wrapped(...args);
-        };
-        const beacon = navigator.sendBeacon.bind(navigator);
-        navigator.sendBeacon = (...args) => {
-          note("sendBeacon");
-          return beacon(...args);
-        };
-        for (const storage of [localStorage, sessionStorage]) {
-          for (const method of ["getItem", "setItem", "removeItem", "clear", "key"] as const) {
-            const original = storage[method].bind(storage) as (...args: string[]) => unknown;
-            Object.defineProperty(storage, method, {
-              value: (...args: string[]) => {
-                note(`${storage === localStorage ? "local" : "session"}Storage.${method}`);
-                return original(...args);
-              },
-            });
-          }
-        }
-        const channel = window.BroadcastChannel;
-        window.BroadcastChannel = class extends channel {
-          constructor(name: string) {
-            note("BroadcastChannel");
-            super(name);
-          }
-        };
-      });
-      const sent: string[] = [];
-      await openDemo(page);
-      context.on("request", (request) =>
-        sent.push(`${request.method()} ${new URL(request.url()).pathname}`),
-      );
-      await page.evaluate(() => {
-        (window as unknown as { armed: boolean }).armed = true;
-      });
-      await click(page, consentButton(page, "Accept demo analytics"));
-      await click(page, press(page, "Events", "Choose the Pro plan"));
-      await click(page, press(page, "Events", "Start checkout"));
-      await deliver(page);
-      await click(page, press(page, "Events", "Join the newsletter"));
-      await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
-      await settle(page);
-      await expect(
-        section(page, "Requests").locator(".tracking-requests > li").filter({ hasText: "beacon" }),
-      ).toHaveCount(1);
-      await click(page, press(page, "Requests", "Send text that is not JSON"));
-      await advance(page, ANSWER_MS);
-      await openPreferences(page);
-      await click(
-        page,
-        demoPreferences(page).getByRole("button", { name: "Withdraw and erase demo data" }),
-      );
-      await click(
-        page,
-        demoPreferences(page).getByRole("button", { name: "Yes, withdraw and erase demo data" }),
-      );
-      await click(page, section(page, "What to try").getByRole("button", { name: "Start again" }));
+      await watchTouches(page);
+      const sent = recordRequests(context);
+      await wholeVisit(page);
 
-      expect(
-        await page.evaluate(() => (window as unknown as { touched: string[] }).touched),
-      ).toEqual([]);
-      // Only the first drawing of a component asks for anything: its script, from the site's own build.
-      expect(sent.filter((request) => !/^GET \/build\/[\w.-]+\.js$/.test(request))).toEqual([]);
+      const touched = await touchesOf(page);
+      // The one read of the page's storage is the variations bootstrap's, before the demo exists.
+      expect(touched.filter((use) => !SIGNAL_READS.test(use))).toEqual([
+        "get localStorage",
+        "Storage.getItem(idg:variations:v1)",
+      ]);
+      // The privacy signals are read, as the tracker must, and read only.
+      expect(touched.some((use) => SIGNAL_READS.test(use))).toBe(true);
+      expect(sent.filter((request) => !OWN_FILE.test(request))).toEqual([]);
     },
   );
 
   test.describe("in the build that tracks itself", () => {
     test.use({ baseURL: BACKEND_SITE });
+
+    test(
+      "touches only what the site's own tracker does, from the first script to the last, and sends nothing of its own",
+      TAG,
+      async ({ page, context }) => {
+        await fakeBackend(context);
+        await watchTouches(page);
+        const sent = recordRequests(context);
+        await wholeVisit(page);
+        const touched = await touchesOf(page);
+        const own = touched.filter((use) => !SIGNAL_READS.test(use));
+        // What the site's own tracker, consent and sign-in do on any page of this build, listed by name.
+        expect([...new Set(own)].sort()).toEqual([...SITE_TRACKER_USES].sort());
+        // Nothing is written or sent by the page's own means, by the demo or by the site: it is the
+        // site's one refresh of its session, which a request below accounts for, and no more.
+        expect(own.filter((use) => WRITES.test(use))).toEqual([]);
+        expect(sent.filter((request) => !OWN_FILE.test(request))).toEqual([
+          `POST ${BACKEND_ORIGIN}/api/auth/refresh`,
+        ]);
+        expect(own.filter((use) => use === "window.fetch")).toHaveLength(1);
+      },
+    );
 
     test(
       "leaves the site's own consent, queue and requests alone",

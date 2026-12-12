@@ -137,3 +137,108 @@ export function wordsOf(target: Locator): Promise<string> {
     return words.join(" ").replace(/\s+/g, " ");
   });
 }
+
+/**
+ * Wraps, before any script of the page runs, everything a tracker could use to leave a trace or
+ * reach the network, so that each use is listed in `window.touched` in the order it happened. What
+ * is wrapped still works, so the page behaves as it would unwatched. Nothing is excluded here: the
+ * test says which uses it expects.
+ */
+export async function watchTouches(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const touched: string[] = [];
+    Object.assign(window, { touched });
+    const note = (what: string) => touched.push(what);
+
+    type Getter = (this: unknown) => unknown;
+    type Setter = (this: unknown, value: unknown) => void;
+    type Method = (this: unknown, ...args: unknown[]) => unknown;
+    const accessors = (target: object, name: string) => {
+      const descriptor = Object.getOwnPropertyDescriptor(target, name);
+      if (descriptor === undefined) return undefined;
+      return {
+        descriptor,
+        get: Reflect.get(descriptor, "get") as Getter | undefined,
+        set: Reflect.get(descriptor, "set") as Setter | undefined,
+      };
+    };
+    const wrapMethod = (
+      target: object,
+      name: string,
+      label: string,
+      detail?: (a: unknown[]) => string,
+    ) => {
+      const original = Reflect.get(target, name) as Method;
+      Object.defineProperty(target, name, {
+        configurable: true,
+        writable: true,
+        value: function (this: unknown, ...args: unknown[]) {
+          note(`${label}.${name}${detail === undefined ? "" : `(${detail(args)})`}`);
+          return original.apply(this, args);
+        },
+      });
+    };
+    const wrapGetter = (target: object, name: string, label: string) => {
+      const found = accessors(target, name);
+      if (found?.get === undefined) return;
+      const original = found.get;
+      Object.defineProperty(target, name, {
+        ...found.descriptor,
+        get(this: unknown) {
+          note(`get ${label}`);
+          return original.call(this);
+        },
+      });
+    };
+
+    for (const name of ["getItem", "setItem", "removeItem", "clear", "key"]) {
+      wrapMethod(Storage.prototype, name, "Storage", (args) =>
+        typeof args[0] === "string" ? args[0] : "",
+      );
+    }
+    wrapGetter(Storage.prototype, "length", "Storage.length");
+    wrapGetter(window, "localStorage", "localStorage");
+    wrapGetter(window, "sessionStorage", "sessionStorage");
+    const cookie = accessors(Document.prototype, "cookie");
+    if (cookie?.get !== undefined && cookie.set !== undefined) {
+      const { get, set } = cookie;
+      Object.defineProperty(Document.prototype, "cookie", {
+        ...cookie.descriptor,
+        get(this: unknown) {
+          note("get document.cookie");
+          return get.call(this);
+        },
+        set(this: unknown, value: unknown) {
+          note("set document.cookie");
+          set.call(this, value);
+        },
+      });
+    }
+    wrapGetter(Navigator.prototype, "locks", "navigator.locks");
+    for (const name of ["doNotTrack", "globalPrivacyControl", "msDoNotTrack", "onLine"]) {
+      wrapGetter(Navigator.prototype, name, `navigator.${name}`);
+    }
+    wrapGetter(window, "doNotTrack", "window.doNotTrack");
+    wrapMethod(History.prototype, "pushState", "history");
+    wrapMethod(History.prototype, "replaceState", "history");
+    for (const name of ["log", "info", "warn", "error", "debug", "trace"] as const) {
+      wrapMethod(console, name, "console");
+    }
+    wrapMethod(window, "fetch", "window");
+    wrapMethod(Navigator.prototype, "sendBeacon", "navigator");
+    wrapMethod(XMLHttpRequest.prototype, "open", "XMLHttpRequest");
+    wrapMethod(XMLHttpRequest.prototype, "send", "XMLHttpRequest");
+    const Channel = window.BroadcastChannel;
+    window.BroadcastChannel = class extends Channel {
+      constructor(name: string) {
+        note(`new BroadcastChannel(${name})`);
+        super(name);
+      }
+    };
+  });
+}
+
+/** What was listed by `watchTouches`, in order. */
+export function touchesOf(page: Page): Promise<string[]> {
+  return page.evaluate(() => (window as unknown as { touched: string[] }).touched);
+}
