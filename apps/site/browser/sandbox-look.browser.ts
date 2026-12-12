@@ -1126,6 +1126,12 @@ DESIGNS.forEach((design, designIndex) => {
           );
           await hydrated(page, "site-sandbox-page");
           await expect(page.locator(".sandbox-stage")).toHaveClass(/is-shown/);
+          // An address that differs from the last in its fragment alone is the same document, still
+          // scrolled to the bar that was opened, under a header that sticks: a place no visitor
+          // measures a fit from.
+          await page.evaluate(() => {
+            window.scrollTo(0, 0);
+          });
           for (const size of sizes) {
             await page.evaluate((fontSize) => {
               document.documentElement.style.fontSize = fontSize;
