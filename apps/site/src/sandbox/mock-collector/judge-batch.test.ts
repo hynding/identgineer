@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { loadBatchVectors } from "../../../../../packages/tracking/src/testing/batch-vectors.ts";
 import { judgeBatch, type BatchRequest } from "./judge-batch.ts";
 import { DEMO_WRITE_KEY } from "./limits.ts";
-import { beaconBatchText, eventOf, fetchBatchText } from "./test-support.ts";
+import { START, beaconBatchText, eventOf, fetchBatchText } from "./test-support.ts";
 
 const anyKey = (): boolean => true;
 const demoKey = (key: string): boolean => key === DEMO_WRITE_KEY;
@@ -33,6 +33,7 @@ describe("a batch judged as the real endpoint's validator would", () => {
         expect(parsed.ok).toBe(true);
         expect(verdict).toEqual({
           status: 202,
+          sentAt: parsed.ok ? parsed.value.sentAt : -1,
           events: parsed.ok ? parsed.value.events : [],
         });
       } else {
@@ -49,6 +50,7 @@ describe("a batch judged as the real endpoint's validator would", () => {
     const verdict = judgeBatch(fetched(fetchBatchText(events)), demoKey);
     expect(verdict).toEqual({
       status: 202,
+      sentAt: START,
       events: [eventOf(1), { ...eventOf(2, { name: "newsletter_joined" }), properties: {} }],
     });
   });
@@ -232,6 +234,7 @@ describe("a batch judged as the real endpoint's validator would", () => {
       const verdict = judgeBatch(fetched(body), demoKey);
       expect(verdict).toEqual({
         status: 202,
+        sentAt: START,
         events: [eventOf(1, { properties: { constructor: "x", tostring: "y" } })],
       });
     });
