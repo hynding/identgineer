@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { THROTTLE_RETRY_AFTER_SECONDS } from "../src/sandbox/mock-collector/limits";
 import { BACKEND_SITE, fakeBackend } from "./backend";
 import { expect, test } from "./fixtures";
 import { TRACKING_DEMO_TAG } from "./parts";
@@ -160,6 +161,9 @@ test.describe("the tracking demo", () => {
       await openDemo(page);
       await click(page, consentButton(page, "Accept demo analytics"));
       await click(page, press(page, "Network", "Asked to wait"));
+      await expect(section(page, "Network").getByRole("status")).toHaveText(
+        `The endpoint answers 429 and asks the tracker to wait ${String(THROTTLE_RETRY_AFTER_SECONDS)} seconds.`,
+      );
       await click(page, press(page, "Events", "Choose the Pro plan"));
       await deliver(page);
       const requests = section(page, "Requests").locator(".tracking-requests > li");
@@ -171,9 +175,9 @@ test.describe("the tracking demo", () => {
 
       // Lifting the throttle does not shorten the wait the tracker was told.
       await click(page, press(page, "Network", "Online"));
-      await advance(page, 5000);
+      await advance(page, THROTTLE_RETRY_AFTER_SECONDS * 1000 - 1);
       await expect(requests).toHaveCount(1);
-      await advance(page, 5000);
+      await advance(page, 1);
       await advance(page, ANSWER_MS);
       await expect.poll(() => itemsOf(listed(page, "Held by the endpoint"))).toEqual([PLAN]);
       await expect(requests).toHaveCount(2);

@@ -4,7 +4,11 @@ import { fileURLToPath } from "node:url";
 import { parseHtmlToDocument } from "@stencil/core/mock-doc";
 import { beforeAll, describe, expect, it } from "vitest";
 import { HEADERS_FILE, type HeadersFile } from "../scripts/security-headers";
-import { MAX_HELD_EVENTS, MAX_LOGGED_REQUESTS } from "../src/sandbox/mock-collector/limits";
+import {
+  MAX_HELD_EVENTS,
+  MAX_LOGGED_REQUESTS,
+  MAX_SEEN_EVENT_IDS,
+} from "../src/sandbox/mock-collector/limits";
 import { DEMO_SETTINGS, DROPS_SHOWN } from "../src/sandbox/tracking-demo/demo-session";
 import { STORAGE_QUOTA_CHARACTERS } from "../src/sandbox/tracking-demo/demo-storage";
 import { pageFile } from "../src/routes";
@@ -108,7 +112,7 @@ describe.skipIf(!built)("the tracking demo in the built site", () => {
   it("states the caps on what it holds, with the spaces between its words where a line breaks around an expression", () => {
     const text = documentOf(DEMO_FILE).body.textContent.replace(/\s+/g, " ");
     expect(text).toContain(
-      `The endpoint holds at most ${String(MAX_HELD_EVENTS)} events and lists its newest ${String(MAX_LOGGED_REQUESTS)} requests. The tracker queues at most ${String(DEMO_SETTINGS.maxQueueEvents)} events or ${String(DEMO_SETTINGS.maxQueueBytes)} bytes, in a storage that takes at most ${String(STORAGE_QUOTA_CHARACTERS)} characters, and this page lists the newest ${String(DROPS_SHOWN)} drops.`,
+      `The endpoint holds at most ${String(MAX_HELD_EVENTS)} events and lists its newest ${String(MAX_LOGGED_REQUESTS)} requests. The tracker queues at most ${String(DEMO_SETTINGS.maxQueueEvents)} events or ${String(DEMO_SETTINGS.maxQueueBytes)} bytes, in a storage that takes at most ${String(STORAGE_QUOTA_CHARACTERS)} characters, and this page lists the newest ${String(DROPS_SHOWN)} drops. The endpoint also remembers the ids of the newest ${String(MAX_SEEN_EVENT_IDS)} events it has seen, so that an event sent again is held once; the real endpoint refuses every id it ever stored.`,
     );
   });
 

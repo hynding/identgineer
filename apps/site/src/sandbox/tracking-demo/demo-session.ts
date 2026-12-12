@@ -86,6 +86,7 @@ export interface DemoView {
   readonly limits: {
     readonly heldEvents: number;
     readonly loggedRequests: number;
+    readonly seenEventIds: number;
     readonly shownDrops: number;
   };
 }

@@ -20,6 +20,7 @@ import {
   MAX_HELD_EVENTS,
   MAX_LOGGED_EVENTS_PER_REQUEST,
   MAX_LOGGED_REQUESTS,
+  MAX_SEEN_EVENT_IDS,
   THROTTLE_RETRY_AFTER_SECONDS,
 } from "./limits.ts";
 import { normaliseEvents, type IngestPolicy } from "./normalise.ts";
@@ -77,7 +78,11 @@ export interface MockCollector {
   readonly events: () => readonly HeldEvent[];
   /** The ids of the events of requests the collector has received and not yet answered. */
   readonly inFlight: () => ReadonlySet<string>;
-  readonly limits: { readonly heldEvents: number; readonly loggedRequests: number };
+  readonly limits: {
+    readonly heldEvents: number;
+    readonly loggedRequests: number;
+    readonly seenEventIds: number;
+  };
   /** "Start again": every event and request is gone, the network is up, and an unanswered request fails. */
   readonly reset: () => void;
   /** Calls the listener after each change; returns the function that stops it. */
@@ -115,7 +120,7 @@ const summarised = (events: readonly TrackingEvent[]): readonly LoggedEvent[] =>
  */
 export const createMockCollector = (options: MockCollectorOptions): MockCollector => {
   const { clock, policy } = options;
-  const held = createHeldEvents(MAX_HELD_EVENTS);
+  const held = createHeldEvents(MAX_HELD_EVENTS, MAX_SEEN_EVENT_IDS);
   const { subscribe, notify } = createNotifier();
   let log: readonly LoggedRequest[] = [];
   let serial = 0;
@@ -239,7 +244,11 @@ export const createMockCollector = (options: MockCollectorOptions): MockCollecto
     requests: () => log,
     events: held.all,
     inFlight: () => new Set([...unanswered.values()].flatMap((ids) => [...ids])),
-    limits: { heldEvents: MAX_HELD_EVENTS, loggedRequests: MAX_LOGGED_REQUESTS },
+    limits: {
+      heldEvents: MAX_HELD_EVENTS,
+      loggedRequests: MAX_LOGGED_REQUESTS,
+      seenEventIds: MAX_SEEN_EVENT_IDS,
+    },
     reset: () => {
       epoch += 1;
       held.clear();

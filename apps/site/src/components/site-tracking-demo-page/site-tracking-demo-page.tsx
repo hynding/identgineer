@@ -17,6 +17,7 @@ import {
   DEMO_PROPERTY,
   MAX_HELD_EVENTS,
   MAX_LOGGED_REQUESTS,
+  THROTTLE_RETRY_AFTER_SECONDS,
 } from "../../sandbox/mock-collector/limits";
 import type { HeldEvent } from "../../sandbox/mock-collector/held-events";
 import type { LoggedRequest, NetworkMode } from "../../sandbox/mock-collector/mock-collector";
@@ -59,7 +60,7 @@ const NETWORKS: readonly {
   {
     mode: "throttled",
     label: "Asked to wait",
-    said: "The endpoint answers 429 and asks the tracker to wait 10 seconds.",
+    said: `The endpoint answers 429 and asks the tracker to wait ${String(THROTTLE_RETRY_AFTER_SECONDS)} seconds.`,
   },
 ];
 

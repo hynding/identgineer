@@ -22,6 +22,12 @@ export const DEMO_PROPERTY = Object.freeze({
 /** Events the collector holds: past it the oldest are dropped, so a long visit stays small. */
 export const MAX_HELD_EVENTS = 100;
 
+/**
+ * Event ids the collector remembers having seen, newest first to be kept. The real endpoint refuses
+ * an id it ever stored; this one forgets the oldest ids past the cap, so memory stays bounded.
+ */
+export const MAX_SEEN_EVENT_IDS = 1000;
+
 /** Requests the collector lists: the oldest are dropped past it. */
 export const MAX_LOGGED_REQUESTS = 50;
 
