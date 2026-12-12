@@ -231,7 +231,11 @@
   color: var(--idg-color-text);
 }
 
+/* Positioned, so that a control placed out of the flow (the hidden input of a switch) stays inside the
+   scrolling body: its containing block would otherwise be the dialog, whose overflow a focused control
+   outside the box scrolls even though it is hidden, taking the heading and the close button out of it. */
 .body {
+  position: relative;
   flex: 1 1 auto;
   min-block-size: 0;
   padding: var(--_gap) var(--_pad) var(--_pad);
@@ -252,6 +256,23 @@
   border-block-start-style: var(--idg-border-style);
   border-block-start-color: var(--idg-border-color);
   background: color-mix(in srgb, var(--idg-color-bg-subtle) 55%, transparent);
+}
+
+/* Large text on a narrow screen (320px at 200%) leaves a column of a few words once the gutters and
+   the padding, which grow with the text, are taken out of the window. A media query measures in the
+   browser's own text size, and no phone is below 14rem at normal size (320px is 20rem), so below it
+   they shrink to the smallest steps, and no dialog changes size at 100%. */
+@media (max-width: 14rem) {
+  .dialog {
+    --_gutter: var(--idg-space-3xs);
+    --_pad: var(--idg-space-xs);
+    --_gap: var(--idg-space-xs);
+  }
+
+  /* The heading takes the size of the text, so that a word of it keeps its line in what is left beside the close button. */
+  .heading {
+    font-size: calc(var(--idg-font-size-step-0) * var(--idg-ux-type-scale));
+  }
 }
 
 @media (forced-colors: active) {
