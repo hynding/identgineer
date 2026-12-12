@@ -187,8 +187,21 @@ DESIGNS.forEach((design) => {
           );
           const forced = await page.evaluate(() => {
             const steps = document.querySelector(".demo-steps");
-            if (!steps) return "missing";
-            return getComputedStyle(steps).listStylePosition === "outside" ? "" : "narrow";
+            const heading = document.querySelector(".demo .demo-section h2");
+            if (!steps || !heading?.parentElement) return "missing";
+            if (getComputedStyle(steps).listStylePosition !== "outside") return "narrow";
+            // A heading has the size of the type scale and the UX mode, until its column is too narrow for it.
+            const size = (element: Element) =>
+              Number.parseFloat(getComputedStyle(element).fontSize);
+            const uncapped = document.createElement("span");
+            uncapped.style.fontSize =
+              "calc(var(--idg-font-size-step-3) * var(--idg-ux-type-scale))";
+            heading.parentElement.append(uncapped);
+            const scaled = size(uncapped);
+            uncapped.remove();
+            return size(heading) === scaled
+              ? ""
+              : `narrow heading ${String(size(heading))} of ${String(scaled)}`;
           });
           if (forced !== "") narrow.push(`${layout}/${ux}: ${forced}`);
         }
