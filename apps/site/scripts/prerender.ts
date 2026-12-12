@@ -166,6 +166,14 @@ async function render(hydrate: HydrateModule, input: PageInput): Promise<string>
  */
 const UNUSED_OUTPUT = ["host.config.json", "build/site.js", "build/index.esm.js"];
 
+/** A stylesheet's rules without its comments and the blank lines they leave: the comments are for the source, not for the visitor's bytes. */
+function withoutComments(css: string): string {
+  return css
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/\n{2,}/g, "\n")
+    .trimStart();
+}
+
 /**
  * The sandbox page's stylesheet: idg-button's small ghost look for its native Try buttons, made from
  * the component's own rules by the components package, then the page's own rules. One file, since
@@ -238,7 +246,7 @@ async function prerender(): Promise<void> {
   write(SANDBOX_STYLESHEET.slice(1), sandboxStylesheet());
   write(
     IDENTITY_DEMO_STYLESHEET.slice(1),
-    readFileSync(join(SITE, "src/styles/identity-demo.css"), "utf8"),
+    withoutComments(readFileSync(join(SITE, "src/styles/identity-demo.css"), "utf8")),
   );
   write(HEAD_SCRIPT, headScript(headScriptOptions(backend)));
   write("sitemap.xml", sitemapXml(siteUrl, noIndex, generated));
