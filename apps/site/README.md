@@ -818,7 +818,7 @@ differences and no others:
   axe in every layout, light and dark, in five states.
 
 The headings are sized to their column (`17cqi` at most), the lists of what the demo leaves out have
-no indent, and the steps give theirs up for the same rule once the text is enlarged on a phone (a column under 15em wide), with both rules thinned there, text breaks with `overflow-wrap: break-word` (which, unlike `anywhere`, does not narrow a
+no indent, and the steps give theirs up for the same rule once the text is enlarged on a phone (a column under 15em wide), with both rules thinned there and their text sized to the column where a UX mode's type scale makes a word wider than it, text breaks with `overflow-wrap: break-word` (which, unlike `anywhere`, does not narrow a
 box until its words are cut) and a route or an address offers places to break at (a route after `/` and `-`, an address after `@`
 and each `.`, a time at its space; the reset code, eight characters, at none), the grids and the
 notice may shrink below their longest word, so a word is broken inside itself only where it cannot stand alone on a line, and then rather
@@ -831,10 +831,10 @@ Not covered: Firefox and Safari, and the identity package's contract against a r
 mock is held to only through the fake.
 
 **Its bytes** (`node lighthouse/run.ts --only /sandbox/identity/`, full Chromium, five runs, bytes as
-gzip transfers them): 267,498 of JavaScript in 45 requests (the default allows 295,000 and 55), 43,790
+gzip transfers them): 267,746 of JavaScript in 45 requests (the default allows 295,000 and 55), 43,880
 of CSS, a layout shift of 0, performance 100 and TBT under 70 ms. The CSS is over the default 40,000, so
 the page has its own entry in `PAGE_BUDGETS` (44,000), with the reason beside it: the page loads a
-fourth stylesheet, `identity-demo.css`, 1,054 bytes as gzip (served without the comments of its source, which saved about 1,000 bytes of gzip), and each file costs the site's response
+fourth stylesheet, `identity-demo.css`, 1,148 bytes as gzip (served without the comments of its source, which saved about 1,000 bytes of gzip), and each file costs the site's response
 headers, about 4 KB, on top of the three stylesheets' 38.5 KB. The table cards' stylesheet is linked
 by every page of the shell (a build check holds that), and a rule added to `site.css` would be loaded
 by every page, so the page keeps its own. Two things keep the script small: the prerendered page
