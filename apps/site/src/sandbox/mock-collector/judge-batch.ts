@@ -16,6 +16,8 @@ export interface BatchRequest {
 
 export interface Accepted {
   readonly status: 202;
+  /** When the sender's clock said it sent the batch, which the events' times are corrected by. */
+  readonly sentAt: number;
   readonly events: readonly TrackingEvent[];
 }
 
@@ -62,8 +64,8 @@ export const judgeBatch = (request: BatchRequest, knownKey: (key: string) => boo
   }
   const parsed = parseTrackingBatchText(request.body);
   if (!parsed.ok) return { status: 400, reason: parsed.error };
-  const { transport, writeKey, events } = parsed.value;
+  const { transport, writeKey, sentAt, events } = parsed.value;
   const key = transport === "beacon" ? writeKey : request.writeKeyHeader;
   if (key === undefined || !knownKey(key)) return { status: 404, reason: "write key: unknown" };
-  return { status: 202, events };
+  return { status: 202, sentAt, events };
 };
