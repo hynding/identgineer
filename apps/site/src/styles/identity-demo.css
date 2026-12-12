@@ -118,9 +118,8 @@
 /*
  * The steps keep the indent of their numbers while the column is wide for the text. Once the text
  * is enlarged on a phone, the steps give it up for the rule the notes have, with the numbers
- * inside, and both lists thin that rule: an indent leaves a column narrower than "password", and
- * the notes' thick rule leaves one a pixel short of "Confirming" in the widest design. Where the
- * type scale of a UX mode makes that word wider than the column itself, the text is sized to it.
+ * inside: an indent leaves a column narrower than "password". Where the type scale of a UX mode
+ * makes a word of the notes ("Confirming") wider than the column itself, the text is sized to it.
  */
 /* In rem, so that it follows the browser's text size and not the UX mode's, which enlarges the section's own. */
 @container (inline-size < 12rem) {
@@ -131,9 +130,13 @@
 
   .demo-steps li,
   .demo-limits li {
-    padding-inline-start: clamp(0px, 1.5cqi, var(--idg-space-xs));
     font-size: min(1em, 13cqi);
-    border-inline-start: var(--idg-border-width) var(--idg-border-style) var(--idg-color-border);
+  }
+
+  .demo-steps li {
+    padding-inline-start: clamp(var(--idg-space-3xs), 3cqi, var(--idg-space-xs));
+    border-inline-start: var(--idg-border-width-thick, 3px) var(--idg-border-style)
+      var(--idg-color-border);
   }
 }
 
