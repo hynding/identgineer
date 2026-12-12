@@ -18,6 +18,7 @@ import {
   measured,
   openSandbox,
   recordStageHeights,
+  settled,
 } from "./sandbox-page";
 
 // The sandbox's slot editor: each slot's content a list of blocks, each text or one allowlisted
@@ -200,6 +201,10 @@ test.describe("the sandbox's slot editor", () => {
         .getByRole("button", { name: "Move down block 1 of the default slot" })
         .press("Space");
       await expect.poll(() => drawn(frame)).toContain("One<code>Three</code><em>Two</em>");
+      // The editor is drawn again, with its buttons named for the blocks as they are now, when its
+      // status says so; the frame can draw before the page does, and a key pressed in between
+      // would go to a button of the order before.
+      await expect(status).toHaveText("Moved block 1 of the default slot down: it is block 2 now.");
       await page.getByRole("button", { name: "Remove block 2 of the default slot" }).press("Enter");
       await expect.poll(() => drawn(frame)).toContain("One<em>Two</em>");
       await expect(status).toHaveText("Removed block 2 of the default slot, code: 2 blocks left.");
@@ -353,6 +358,9 @@ test.describe("the sandbox's slot editor", () => {
             (document.querySelector("idg-checkbox") as HTMLElement & { checked: boolean }).checked,
         );
       expect(await checked()).toBe(true);
+      // The stage has stopped changing its height, so that nothing under the pointer moves between
+      // its being found and its being pressed.
+      await settled(page, checkbox);
       await checkbox.locator("idg-checkbox").click();
       await expect.poll(checked).toBe(false);
       await addBlock(page, "", "default slot", "strong");
