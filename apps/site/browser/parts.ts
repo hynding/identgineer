@@ -78,7 +78,8 @@ export const SANDBOX_SLOTS_TAG = "@sandbox-slots";
 
 /**
  * The tag of the sandbox's variation bar and width: the preview's own variation and width, their
- * address, their fit and their axe sweep, in the sandbox's part as well.
+ * address, their fit and their axe sweep: a part of its own, since with the sandbox's other suites
+ * it ran longer than the job's limit allows with room to spare.
  */
 export const SANDBOX_LOOK_TAG = "@sandbox-look";
 
@@ -160,8 +161,9 @@ export const PARTS: Readonly<Record<string, readonly string[]>> = {
   account: ["--grep", ACCOUNT_TAG],
   sandbox: [
     "--grep",
-    `${SANDBOX_FIT_TAG}|${SANDBOX_HEIGHT_TAG}|${SANDBOX_SNIPPETS_TAG}|${SANDBOX_SLOTS_TAG}|${SANDBOX_LOOK_TAG}`,
+    `${SANDBOX_FIT_TAG}|${SANDBOX_HEIGHT_TAG}|${SANDBOX_SNIPPETS_TAG}|${SANDBOX_SLOTS_TAG}`,
   ],
+  "sandbox-look": ["--grep", SANDBOX_LOOK_TAG],
   rows: ["--grep", ROWS_SWEEP_TAG],
   layouts: ["--grep-invert", TAGGED, LAYOUTS_FILE],
   "rest-1": ["--grep-invert", TAGGED, `/browser/(${REST_FIRST})`],

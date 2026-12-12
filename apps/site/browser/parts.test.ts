@@ -42,6 +42,7 @@ describe("the browser suite's parts", () => {
       "axe-b",
       "account",
       "sandbox",
+      "sandbox-look",
       "rows",
       "layouts",
       "rest-1",
@@ -53,8 +54,9 @@ describe("the browser suite's parts", () => {
     expect(PARTS.account).toEqual(["--grep", "@account-"]);
     expect(PARTS.sandbox).toEqual([
       "--grep",
-      "@sandbox-fit|@sandbox-height|@sandbox-snippets|@sandbox-slots|@sandbox-look",
+      "@sandbox-fit|@sandbox-height|@sandbox-snippets|@sandbox-slots",
     ]);
+    expect(PARTS["sandbox-look"]).toEqual(["--grep", "@sandbox-look"]);
     expect(PARTS.rows).toEqual(["--grep", "@rows-sweep"]);
     expect(PARTS["no-style-queries-signed-in"]).toEqual([
       "--grep",

@@ -1416,8 +1416,8 @@ the text enlarged only what the sandbox draws is held, nothing of it past the wi
 may break where a phone's line cannot hold them: the site's footer is wider than a phone in some
 looks at that size, on every page alike (a component's page scrolls sideways by the same amount).
 
-The variation bar's suite (`browser/sandbox-look.browser.ts`, tagged `@sandbox-look`, in the
-sandbox's part) holds that the bar offers every value the registry has for each axis and the scheme
+The variation bar's suite (`browser/sandbox-look.browser.ts`, tagged `@sandbox-look`, a part of
+its own, `sandbox-look`) holds that the bar offers every value the registry has for each axis and the scheme
 after "Follow the page"; that each choice sets the frame's root attribute and not the page's, and
 no other axis; that the system scheme is the frame's no `data-scheme` where the page is dark; that
 an axis left to follow follows a change made with the Appearance control and one the preview sets
