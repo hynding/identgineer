@@ -1,7 +1,7 @@
-import type { TrackingEvent } from "@identgineer/tracking";
+import type { StoredEvent } from "./normalise.ts";
 
 /** An event as the collector stored it: what arrived, in what order, and when. */
-export interface HeldEvent extends TrackingEvent {
+export interface HeldEvent extends StoredEvent {
   /** From 1, in the order the events arrived. */
   readonly serial: number;
   readonly receivedAt: number;
@@ -11,7 +11,7 @@ export interface HeldEvents {
   readonly limit: number;
   /** Stores what is new by its id; says how many were and how many the collector already held. */
   readonly add: (
-    events: readonly TrackingEvent[],
+    events: readonly StoredEvent[],
     receivedAt: number,
   ) => { readonly added: number; readonly repeated: number };
   readonly all: () => readonly HeldEvent[];

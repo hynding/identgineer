@@ -145,12 +145,11 @@ describe("the events a collector keeps of a batch it accepted", () => {
       });
     });
 
-    it("skips an event at the end of time, which no ISO date of four digits could hold", () => {
+    it("skips an event whose correction lands at the end of time or before the epoch, which no ISO date could hold", () => {
       const end = 8_640_000_000_000_000;
-      expect(
-        normaliseEvents([eventOf(1, { at: end })], { sentAt: end, now: NOW }, POLICY).skipped,
-      ).toBe(1);
-      expect(normaliseEvents([eventOf(1, { at: 0 })], { sentAt: 0, now: NOW }, POLICY).skipped).toBe(1);
+      const ahead = normaliseEvents([eventOf(1, { at: end })], { sentAt: 0, now: NOW }, POLICY);
+      const behind = normaliseEvents([eventOf(1, { at: 0 })], { sentAt: end, now: NOW }, POLICY);
+      expect([ahead.skipped, behind.skipped]).toEqual([1, 1]);
     });
   });
 });

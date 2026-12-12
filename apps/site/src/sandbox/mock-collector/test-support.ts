@@ -1,5 +1,6 @@
 import type { TrackingBatch, TrackingEvent } from "@identgineer/tracking";
 import { DEMO_WRITE_KEY } from "./limits.ts";
+import type { StoredEvent } from "./normalise.ts";
 
 export const START = Date.UTC(2026, 0, 1, 12, 0, 0);
 
@@ -30,3 +31,14 @@ export const beaconBatchText = (
   sentAt = START,
 ): string =>
   JSON.stringify({ v: 1, sentAt, transport: "beacon", writeKey, events } satisfies TrackingBatch);
+
+/** The row the collector would keep of `eventOf(serial)`. */
+export const rowOf = (serial: number, fields: Partial<StoredEvent> = {}): StoredEvent => ({
+  id: idOf(serial),
+  name: "plan_selected",
+  occurredAt: START + serial * 1000,
+  sessionId: SESSION,
+  path: "/shop/",
+  properties: { plan: "pro" },
+  ...fields,
+});
