@@ -72,14 +72,21 @@
    from the first paint and nothing moves when the frame is shown. The frame is hidden until it has
    drawn what the page sent, in the page's theme, so it never shows a flash of another one. While
    the frame is measured at its most height, the page gives the stage the height it showed, and the
-   stage cuts the frame to it (src/sandbox/frame-height.ts). */
+   stage cuts the frame to it (src/sandbox/frame-height.ts). A frame given a width wider than the
+   stage is reached by the stage's own sideways scroll, never the page's. */
 .sandbox-stage {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   border: var(--idg-border-width) var(--idg-border-style) var(--idg-color-border);
   border-radius: var(--idg-shape-radius-md);
   background: var(--idg-color-bg);
-  overflow: hidden;
+  overflow: auto hidden;
+}
+
+/* Its scrollbar is there from the first width chosen, wide enough to scroll or not, so that the
+   stage is as tall at every width and nothing below it moves when the width does. */
+.sandbox-stage.has-width {
+  overflow-x: scroll;
 }
 
 .sandbox-stage > * {
@@ -127,19 +134,81 @@
 }
 
 .sandbox-panel > *,
-.sandbox-controls > * {
+.sandbox-controls > *,
+.sandbox-bar-controls > * {
   max-inline-size: 100%;
 }
 
 .sandbox-controls,
+.sandbox-bar-controls,
 .sandbox-control {
   justify-self: stretch;
 }
 
-.sandbox-controls {
+.sandbox-controls,
+.sandbox-bar-controls {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: calc(var(--idg-space-m) * var(--idg-density-gap-scale));
+}
+
+/* The bar and the stage are one block of the workbench, close, so that the bar adds its own height
+   and a small gap to what is above the preview, and not a section's gap too. */
+.sandbox-preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(var(--idg-space-xs) * var(--idg-density-gap-scale));
+}
+
+/* The bar is small above the preview, so that the preview is in view while it is used: where the
+   window is wide its controls are columns of two rows and its summary is not shown; where it is
+   not, it is a disclosure, closed until opened, and its summary says the look in words. */
+.sandbox-bar {
+  justify-self: stretch;
+  min-inline-size: 0;
+}
+
+.sandbox-bar > summary {
+  display: list-item;
+  box-sizing: border-box;
+  min-block-size: 2.75rem;
+  padding-block: var(--idg-space-xs);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.sandbox-bar-controls {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--idg-size-s)), 1fr));
+}
+
+.sandbox-bar > .sandbox-bar-controls {
+  padding-block-start: var(--idg-space-xs);
+}
+
+.sandbox-bar-follow {
+  align-self: end;
+  justify-self: start;
+}
+
+@media (min-width: 64rem) {
+  @supports selector(::details-content) {
+    .sandbox-bar > summary {
+      display: none;
+    }
+
+    .sandbox-bar::details-content {
+      content-visibility: visible;
+    }
+
+    .sandbox-bar > .sandbox-bar-controls {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: calc(var(--idg-space-2xs) * var(--idg-density-gap-scale));
+      padding-block-start: 0;
+      /* A step smaller and tighter for the labels and the fields in it, which read these tokens. */
+      --idg-font-size-step-0: var(--idg-font-size-step-neg1);
+      --idg-font-body-line-height: 1.25;
+    }
+  }
 }
 
 .sandbox-note {
@@ -459,7 +528,8 @@
 }
 
 /* The ring is drawn inside the box: this box clips what is drawn outside it, to the sides too. */
-.sandbox-snippet-scroll:focus-visible {
+.sandbox-snippet-scroll:focus-visible,
+.sandbox-stage:focus-visible {
   outline: calc(var(--idg-focus-ring-width) * var(--idg-focus-emphasis)) var(--idg-focus-ring-style)
     var(--idg-color-focus-ring);
   outline-offset: calc(var(--idg-focus-ring-width) * var(--idg-focus-emphasis) * -1);

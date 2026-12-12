@@ -416,9 +416,10 @@ events, which the log shows. Setting the control again (off, then on) draws the 
   string is parsed), and a link or form in the preview is not followed, so the frame stays on its
   page.
 - **They talk by messages only**, a typed and versioned protocol (`src/sandbox/protocol.ts`,
-  `idg-sandbox`, version 2). The page sends `render`: the page's variation (the four axes and the
-  scheme), the preview as a tag, property values and each slot's content (`slots`, below), the
-  render's number, and whether to draw a new element (`fresh`) or update the one drawn; and
+  `idg-sandbox`, version 2). The page sends `render`: the variation to draw in (the four axes and
+  the scheme: the page's, with each axis the preview sets itself, below), the preview as a tag,
+  property values and each slot's content (`slots`, below), the render's number, and whether to
+  draw a new element (`fresh`) or update the one drawn; and
   `measure`, a number alone,
   which asks for the frame's height again and changes nothing in it. The frame answers `ready`,
   `rendered`, `size` (the height its preview needs, its own height and the number of the last
@@ -488,6 +489,52 @@ events, which the log shows. Setting the control again (off, then on) draws the 
   opened, its controls edit it. The same component's blocks keep their keys where a slot holds as
   many as before, so a block's properties left open stay open where the same element is in its
   place; over another element they start folded away.
+- **The variation bar and the width** (`src/sandbox/preview-look.ts`, the bar in
+  `site-sandbox-page`). Above the preview, a group named "Preview look" with a labelled choice for
+  each of the four axes (the eight values the registry of `@identgineer/variations` has for each)
+  and the scheme (system, light, dark), each starting at "Follow the page", which sets nothing;
+  "Follow the page" as a button puts every choice back at once. The bar is small, so that the
+  preview is in view while it is used (`browser/sandbox-bar.browser.ts` holds it to 144px for the bar and 160px added above the stage
+  at 1440x900, and to 72px added at 390x844): from
+  64rem of window its eight controls are two rows of four with their labels a step smaller, and
+  its bar is 143px tall (under 9rem) at 1440x900 with the default look and adds 156px above the
+  stage (the first version was 322px tall and added 357px), the stage starting at 895px where the
+  page had it at 739px, so its top is still under a 900px window's edge; below 64rem it is a native `<details>` disclosure, closed, whose summary says the look
+  in words ("Preview look: following the page, Fit"; "Preview look: theme Ember, 768 pixels wide"),
+  and adds 62px above the stage at 390x844 (the first version added 836px, which put the stage at
+  1550px where the page had it at 714px). Whether it is open is the visitor's and is not in the
+  address. Where a browser has no `::details-content` the summary stays, wide too, and opens it. The labels say "Preview theme", "Preview design", "Preview layout",
+  "Preview UX mode" and "Preview scheme", so none is the name of a control of the site's own
+  Appearance panel on the same page. The options are made from the registry, so a value added to it
+  is in the bar, and a test names every value of it and the "Follow the page" before. The choice
+  is the preview's alone: the page sends the frame the variation to draw in, which is the page's
+  (`getVariations()`) with each axis the preview sets, so an axis left to follow the page follows a
+  change made with the Appearance control, and one the preview sets does not; a value set to the
+  registry's default (the system scheme included, which the frame draws as no `data-scheme`, where
+  the page may be dark) is set, not followed. The frame gets no new message and no new field: the
+  render carries the variation as before, and the preview in it is the component alone, without the
+  look the page keeps beside it in its state. The width is a choice of 320, 390, 768, 1024, 1280 and
+  Fit (the default: the frame fills the stage as it always did), and a field for any whole number of
+  CSS pixels from 240 to 2560, set when it is committed (Enter, or leaving the field) and never as it
+  is typed, so that no prefix of a width is taken for one (from 500, typing 2561 passes 256 and
+  would have left the preview at 256); nothing is applied, refused or announced while typing; a
+  width committed is set and announced once, and a text that is no width (a number past the range,
+  one with a sign, a zero before it, a fraction, an exponent, any other text) is refused whole,
+  kept in the field as a draft with the reason beside it and `aria-invalid`, and the preview and
+  the address keep the width they had; an empty field is Fit. The page sets the frame element's width, so the frame's window is that wide, to within a device pixel at a fractional zoom, where the browser rounds a window to device pixels, and the media
+  and container queries inside the preview answer to it. The stage (`.sandbox-stage`) scrolls
+  sideways inside itself where the frame is wider than it, and the page never does: from the first
+  width chosen the stage is a region the keyboard reaches (`tabindex="0"`, named "Preview stage"),
+  with its scrollbar always there, wide enough to scroll or not, so the stage is as tall at every
+  width and the width moves nothing below it; from Fit to a width it gains the scrollbar's thickness
+  once, where scrollbars take room (overlay scrollbars take none). What is above the stage (the
+  heading, the picker, the bar) and the stage's own width do not move with any choice. A width is a
+  structural change, measured from the most like a property (above): the page sends the frame the
+  state again, measured, with the frame at its new width, and the frame's own reports of its window
+  and its content, which it makes whenever either changes, give the height; nothing is inferred
+  from when they arrive. Choosing another component, or trying one from the catalogue, keeps the
+  look (the viewport is the visitor's, not the component's); "Start again", and any address opened,
+  give the look they hold, which is none unless the address names it.
 - **No flash of another look.** The frame is hidden until it says it has drawn what the page sent,
   in the page's variation; until then a note says the preview is loading, or that it could not draw
   the settings. The frame's own note goes in the same change that draws the preview, by its
@@ -559,7 +606,22 @@ events, which the log shows. Setting the control again (off, then on) draws the 
   the first one, and a property the component has not, a value its control refuses, or a slot's
   content it does not take or past the bounds is left out, and the page says how many settings it
   left out. A property-based test writes and reads back 2000 random trees exactly. `component=`
-  alone opens that component as its example starts. A link shares
+  alone opens that component as its example starts. The preview's look follows the content, only
+  where it is set: `preview.theme`, `preview.design`, `preview.layout`, `preview.ux` and
+  `preview.scheme` (each a value the registry has for it) and `preview.width` (a whole number from
+  240 to 2560, written as digits alone: `0320`, `320.0`, `3e2`, `+320` and ` 320` are not widths),
+  as in `#v=1&component=idg-card&preview.design=glass&preview.width=390`. Fit and following the
+  page are the default and are not written; the format is still version 1, and an older link opens
+  as it did. Each key is read on its own, as every other: one given twice, with a value the registry
+  has not (another axis's, or in another case), or out of range is left out and counted in the note
+  of settings that could not be used, and the rest are kept; a hostile value never throws, and
+  nothing read is written back in another spelling, so the address a state writes reads back as the
+  state. Every control of the bar goes through `tryEdit` with the opening it was drawn in, so a
+  control drawn before an opening edits nothing, and an edit that would take the address past its
+  length is not made and says so beside the control. The width field's refused text is an edit of
+  the kind `width-refused`, which changes nothing in the state and is made or dropped by the same
+  rule, so that a field drawn before an opening leaves no draft in the one opened, and an opening
+  clears the draft. A link shares
   a state. The fragment is read in the browser, so the page is prerendered with the first
   component's workbench, and a link that names another component replaces it as the page hydrates,
   which moves what is under it once (a layout shift of 0.011 to 0.038 at 320px and 0.002 to 0.026 at
@@ -921,8 +983,8 @@ page that needs more is named in `PAGE_BUDGETS` with its reason, and may not be 
 | Largest contentful paint | 2.5 s  | 1356 ms at the slowest median; a single run up to 3.5 s                                                     |
 | Total blocking time      | 300 ms | 207 ms at the slowest median (the home page in the bento layout); 251 ms in a run                           |
 | Cumulative layout shift  | 0.02   | 0 in every median; 0.043 in the worst of 1470 runs                                                          |
-| JavaScript               | 295 KB | 290 KB (the sandbox; the home page 280 KB; the brand components' pages: 307 to 343 KB, each its own budget) |
-| CSS                      | 40 KB  | 38.5 KB (the sandbox: 62 KB with its frame's, its own budget)                                               |
+| JavaScript               | 295 KB | 293 KB (the sandbox; the home page 280 KB; the brand components' pages: 307 to 343 KB, each its own budget) |
+| CSS                      | 40 KB  | 38.5 KB (the sandbox: 60.2 KB with its frame's, under its own budget of 62 KB)                              |
 | Fonts, images            | 0      | 0                                                                                                           |
 | Requests                 | 55     | 51 (the home page in every layout and two of the brand components' pages)                                   |
 
@@ -937,7 +999,12 @@ Measured with `node lighthouse/run.ts --only /sandbox/` on the merged head (byte
 transfers them, the same in every run; the slot editor alone: 288,619 and 60,414), the sandbox's
 JavaScript is 290,485 bytes in 49 requests and its CSS 61,977, so no budget was changed (the
 stand-in's list, which has the tabs' own measures, and the panel's fixed box are most of what the
-CSS gained). A panel built whole into the page, with the real `idg-tabs` and the Copy row there
+CSS gained). The variation bar and the preview width (above, in the sandbox's workbench) took the script to 293,126 bytes (2,641
+more, still in 49 requests: they import nothing of the registry's package that the page and the frame
+did not already) and the style's rules 174 bytes further, which was 151 over the sandbox's 62,000,
+so the page's stylesheet is now shipped without its comments (`scripts/css-comments.ts`: they are for
+whoever edits it, and each was transferred to every visitor), which took the style to 60,395 bytes with the bar's two layouts in it,
+with no budget changed; the script is within the default. A panel built whole into the page, with the real `idg-tabs` and the Copy row there
 from the first paint, was measured first and cost 296,845 and then 296,739 bytes of JavaScript,
 over the budget, so the tabs are drawn as labels until the panel mounts, and a test holds them to
 the real list's measures. Requests, not code, are what the snippets cost here: each script the
@@ -982,11 +1049,11 @@ the look), five runs on a busier machine (its calibration page's work 634 to 106
 of 120ms and 98, and 60 KB of style. It still counts the load of the frame, a document of its own
 whose script and stylesheets are transferred again: the frame asks for them anonymously from its
 opaque origin, and the browser keeps what such a document loads apart from what the page loaded,
-from any host, cached or not: 64 KB of script and 15 KB of style of the page's 290 KB and 62 KB. Its
-script is within the default budget, and the most of any page held to it (290,485 bytes with the
-snippets; the slot editor alone took it from 282,857 to 288,619); its style has a budget of its own,
-62 KB, and is 61,977 bytes (60,414 with the slot editor alone, the snippets' stand-in and box the rest). The frame's page,
-measured alone, is within the default. The sandbox's two components show and follow the variation
+from any host, cached or not: 64 KB of script and 15 KB of style of the page's 293 KB and 60 KB. Its
+script is within the default budget, and the most of any page held to it (293,126 bytes with the
+bar and the snippets; the slot editor alone took it from 282,857 to 288,619); its style has a budget of its own,
+62 KB, and is 60,395 bytes (61,977 before the comments left it, 60,414 with the slot editor alone, the snippets' stand-in and box the rest). The frame's page,
+measured alone, is within the default, at 53,672 bytes of script where it was 52,896 before the variation bar (776 more): the page and the frame share one chunk of the sandbox's code, the state's among it, which now holds the look's address, checks and edits, and the frame, which does not use them, loads it too; a split to keep them from the frame would be a request of its own, with the site's headers (about 4 KB), which is more than they weigh. Its style is 16,406 bytes as before. The sandbox's two components show and follow the variation
 with the registry of `@identgineer/variations` alone (`src/sandbox/variation-root.ts`), and its
 summaries' wrap points are written at build time: a part of a shared package that the sandbox alone
 took would be split by the bundler into a chunk of its own on every page, each one a request with
@@ -1348,6 +1415,30 @@ each pair (each UX mode meeting each design and each layout at that size across 
 the text enlarged only what the sandbox draws is held, nothing of it past the window, and its words
 may break where a phone's line cannot hold them: the site's footer is wider than a phone in some
 looks at that size, on every page alike (a component's page scrolls sideways by the same amount).
+
+The variation bar's suite (`browser/sandbox-look.browser.ts`, tagged `@sandbox-look`, in the
+sandbox's part) holds that the bar offers every value the registry has for each axis and the scheme
+after "Follow the page"; that each choice sets the frame's root attribute and not the page's, and
+no other axis; that the system scheme is the frame's no `data-scheme` where the page is dark; that
+an axis left to follow follows a change made with the Appearance control and one the preview sets
+does not, until "Follow the page"; the live region's words; the keyboard alone; each preset and the
+field (typed key by key, applied on Enter or on leaving it, and nothing while typing, whatever the prefixes: 2561, 3000 and 99999 over 500) setting the frame element's width and its window's, Fit filling the stage, a text that is no
+width refused whole and kept as a draft beside the reason with the width unchanged and no draft over an address opened; a media query and a container
+query inside the preview (`idg-card`, `idg-layout`) answering to the width; the stage scrolling
+sideways to the frame's end, by keyboard too, with the page never scrolling, at 320px with the text
+at 100% and 200%; the address written only where set, opened as shared, changed by another address,
+and 19 hostile settings refused and counted; an edit from a control drawn before an opening
+dropped, the bar's, the field's and "Follow the page"; an edit past the address's length undone
+with the reason beside the control; "Start again" and the look kept across another component;
+nothing above the stage or the stage's own width moving with any choice; a width change measured
+from the most, and one height however a width was reached; the bar and a scrolling stage fitting at
+320 and 1920px in every design and UX mode; and axe in the eight layouts. The bar's size and its disclosure (`browser/sandbox-bar.browser.ts`) are held in a file of their
+own, and the fit sweep runs with the disclosure closed and open, in every layout and UX mode of every design at 320px, with the text at 100% and 200%. A file of its own
+(`browser/sandbox-stage.browser.ts`) runs with scrollbars hidden and shown and holds that nothing
+under the stage moves between widths. The unit tests (`preview-look.test.ts`, `state-look.test.ts`,
+the render message in `protocol.test.ts`) hold the width's range and spelling, the check of a
+variation, the registry's values in the bar's choices, the address read and written key by key, the
+edits and the generation rule, and the render message's variation and its preview without a look.
 
 The snippets' suite (`browser/sandbox-snippets.browser.ts`, tagged `@sandbox-snippets`, in the
 sandbox's part) holds the whole snippet of a button in each framework against the writers and in

@@ -77,6 +77,12 @@ export const SANDBOX_SNIPPETS_TAG = "@sandbox-snippets";
 export const SANDBOX_SLOTS_TAG = "@sandbox-slots";
 
 /**
+ * The tag of the sandbox's variation bar and width: the preview's own variation and width, their
+ * address, their fit and their axe sweep, in the sandbox's part as well.
+ */
+export const SANDBOX_LOOK_TAG = "@sandbox-look";
+
+/**
  * The title of the one test of the frame's heights run on a screen of two device pixels to a CSS
  * pixel, in a project of its own (playwright.config.ts), and only there: the page zoomed to 0.25
  * on it, its frame has half a device pixel to one.
@@ -128,7 +134,7 @@ const REST_FIRST = "navigation|gallery|tables|rules|balance";
 
 /** What the parts of tagged tests leave out of the last ones. */
 const TAGGED =
-  "@fit-|@examples-|@tables-|@axe-|@account-|@sandbox-fit|@sandbox-height|@sandbox-snippets|@sandbox-slots|@rows-sweep";
+  "@fit-|@examples-|@tables-|@axe-|@account-|@sandbox-fit|@sandbox-height|@sandbox-snippets|@sandbox-slots|@sandbox-look|@rows-sweep";
 
 const FIT_TAGS = ENGINE_KEYS.flatMap((engine) =>
   PART_NAMES.map((part) => `@fit-${engine}-${part}`),
@@ -154,7 +160,7 @@ export const PARTS: Readonly<Record<string, readonly string[]>> = {
   account: ["--grep", ACCOUNT_TAG],
   sandbox: [
     "--grep",
-    `${SANDBOX_FIT_TAG}|${SANDBOX_HEIGHT_TAG}|${SANDBOX_SNIPPETS_TAG}|${SANDBOX_SLOTS_TAG}`,
+    `${SANDBOX_FIT_TAG}|${SANDBOX_HEIGHT_TAG}|${SANDBOX_SNIPPETS_TAG}|${SANDBOX_SLOTS_TAG}|${SANDBOX_LOOK_TAG}`,
   ],
   rows: ["--grep", ROWS_SWEEP_TAG],
   layouts: ["--grep-invert", TAGGED, LAYOUTS_FILE],

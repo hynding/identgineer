@@ -1,7 +1,7 @@
 import { parseVariations, type VariationState } from "@identgineer/variations";
 import { SANDBOX_LIMITS, type Catalogue, type CatalogueEntry } from "./catalogue.ts";
 import type { HeightReport } from "./frame-height.ts";
-import { checkState, type SandboxState } from "./state.ts";
+import { checkState, withoutLook, type SandboxState } from "./state.ts";
 
 /**
  * The messages the sandbox page and its preview frame exchange through `postMessage`, the only
@@ -18,6 +18,12 @@ import { checkState, type SandboxState } from "./state.ts";
  * has drawn a state, `size` when the height its preview needs or its own height changes, with the
  * number of the last message it answers (`frame-height.ts`), `event` for each event of the element
  * and `refused` for a `render` it would not draw.
+ *
+ * A preview seen differently from the page (its own variation, its own width: `PreviewLook`) needs
+ * no message of its own and no new field: the page sends the variation the preview is to be drawn
+ * in, its own with the axes the preview sets (`render-message.ts`), and gives its frame the width,
+ * which the frame learns as the width of its window. The preview in a `render` is the component
+ * alone.
  */
 export const SANDBOX_PROTOCOL = "idg-sandbox";
 /**
@@ -115,7 +121,15 @@ export function readPageMessage(
   }
   const state = checkState(preview, catalogue);
   if (state === undefined) return { type: "refused", reason: "unknown-state" };
-  return { type: "render", variation: parseVariations(variation), preview: state, draw, fresh };
+  // A look the page left in the preview is checked, with the rest, and not drawn: the frame is
+  // given the variation to draw in, and its width is its window's.
+  return {
+    type: "render",
+    variation: parseVariations(variation),
+    preview: withoutLook(state),
+    draw,
+    fresh,
+  };
 }
 
 const REFUSALS: readonly RefusalReason[] = ["malformed", "unknown-state"];

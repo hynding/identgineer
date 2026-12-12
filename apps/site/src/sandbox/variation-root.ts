@@ -10,14 +10,15 @@ import { REGISTRY, type VariationState } from "@identgineer/variations";
  * frame (the variation switcher) notices a change of these attributes as it does any other.
  */
 
-const KEYS = ["theme", "design", "layout", "ux", "scheme"] as const;
+/** The axes and the scheme, in the registry's order. */
+export const VARIATION_KEYS = ["theme", "design", "layout", "ux", "scheme"] as const;
 
 /** The attributes the variation is written in on a document's root. */
-const ATTRIBUTES = KEYS.map((key) => REGISTRY[key].attribute);
+const ATTRIBUTES = VARIATION_KEYS.map((key) => REGISTRY[key].attribute);
 
 /** Writes the variation on the root as the package does: each axis's attribute, a system scheme as none. */
 export function showVariation(root: Element, state: VariationState): void {
-  for (const key of KEYS) {
+  for (const key of VARIATION_KEYS) {
     const { attribute } = REGISTRY[key];
     if (key === "scheme" && state.scheme === "system") root.removeAttribute(attribute);
     else root.setAttribute(attribute, state[key]);

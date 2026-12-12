@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ENGINE_KEYS, PARTS, accountFitTag, fitTag, partProblems } from "./parts";
 
 describe("the browser suite's parts", () => {
-  it("are each engine's fit sweep in eight, by page, the narrow-window sweep of the examples in each engine, the axe sweep of the looks, the account's suites, the sandbox's sweep, its frame with scrollbars shown and its slot editor, the navigation's rows at every width, the layouts and the rest", () => {
+  it("are each engine's fit sweep in eight, by page, the narrow-window sweep of the examples in each engine, the axe sweep of the looks, the account's suites, the sandbox's sweep, its frame with scrollbars shown, its slot editor and its variation bar, the navigation's rows at every width, the layouts and the rest", () => {
     expect(Object.keys(PARTS)).toEqual([
       "chromium-home",
       "chromium-identity",
@@ -53,7 +53,7 @@ describe("the browser suite's parts", () => {
     expect(PARTS.account).toEqual(["--grep", "@account-"]);
     expect(PARTS.sandbox).toEqual([
       "--grep",
-      "@sandbox-fit|@sandbox-height|@sandbox-snippets|@sandbox-slots",
+      "@sandbox-fit|@sandbox-height|@sandbox-snippets|@sandbox-slots|@sandbox-look",
     ]);
     expect(PARTS.rows).toEqual(["--grep", "@rows-sweep"]);
     expect(PARTS["no-style-queries-signed-in"]).toEqual([
@@ -63,12 +63,12 @@ describe("the browser suite's parts", () => {
     expect(PARTS["examples-no-calc-size-b"]).toEqual(["--grep", "@examples-no-calc-size-b"]);
     expect(PARTS.layouts).toEqual([
       "--grep-invert",
-      "@fit-|@examples-|@tables-|@axe-|@account-|@sandbox-fit|@sandbox-height|@sandbox-snippets|@sandbox-slots|@rows-sweep",
+      "@fit-|@examples-|@tables-|@axe-|@account-|@sandbox-fit|@sandbox-height|@sandbox-snippets|@sandbox-slots|@sandbox-look|@rows-sweep",
       "layouts.browser",
     ]);
     expect(PARTS["rest-1"]).toEqual([
       "--grep-invert",
-      "@fit-|@examples-|@tables-|@axe-|@account-|@sandbox-fit|@sandbox-height|@sandbox-snippets|@sandbox-slots|@rows-sweep",
+      "@fit-|@examples-|@tables-|@axe-|@account-|@sandbox-fit|@sandbox-height|@sandbox-snippets|@sandbox-slots|@sandbox-look|@rows-sweep",
       "/browser/(navigation|gallery|tables|rules|balance)",
     ]);
   });
