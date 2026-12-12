@@ -357,6 +357,20 @@ test.describe("the tracking demo", () => {
       await record("accepted");
       await openPreferences(page);
       await record("showing the preferences");
+      const preferences = demoPreferences(page);
+      await click(page, preferences.getByRole("switch"));
+      await click(page, preferences.getByRole("button", { name: "Save demo preferences" }));
+      await record("saved with analytics off");
+      await openPreferences(page);
+      await click(page, preferences.getByRole("switch"));
+      await click(page, preferences.getByRole("button", { name: "Save demo preferences" }));
+      await record("saved with analytics on");
+      await openPreferences(page);
+      await click(page, preferences.getByRole("switch"));
+      await page.keyboard.press("Escape");
+      await settle(page);
+      await record("a change dropped");
+      await openPreferences(page);
       await click(
         page,
         demoPreferences(page).getByRole("button", { name: "Withdraw and erase demo data" }),
@@ -380,6 +394,13 @@ test.describe("the tracking demo", () => {
         expect(words, state).not.toMatch(/this site|your browser|this browser/i);
       }
       expect(seen["showing the preferences"]).toContain("what this demo may record");
+      expect(seen["saved with analytics off"]).toContain(
+        "Demo preferences saved. Analytics are off.",
+      );
+      expect(seen["saved with analytics on"]).toContain(
+        "Demo preferences saved. Analytics are on.",
+      );
+      expect(seen["a change dropped"]).toContain("Changes were not saved.");
       expect(seen["the banner could not save"]).toContain(
         "could not be saved in the demo's memory",
       );
@@ -392,6 +413,37 @@ test.describe("the tracking demo", () => {
       );
     },
   );
+
+  for (const [signal, property, value] of [
+    ["Global Privacy Control", "globalPrivacyControl", true],
+    ["Do Not Track", "doNotTrack", "1"],
+  ] as const) {
+    test(
+      `words what both consent components say of the ${signal} signal for the demo`,
+      TAG,
+      async ({ page }) => {
+        await page.addInitScript(
+          ([name, answer]) => {
+            Object.defineProperty(Navigator.prototype, name, {
+              configurable: true,
+              get: () => answer,
+            });
+          },
+          [property, value] as const,
+        );
+        await openDemo(page);
+        await openPreferences(page);
+        const words = `${await wordsOf(demoBanner(page))} ${await wordsOf(demoPreferences(page))}`;
+        expect(words).not.toMatch(/this site|your browser|this browser/i);
+        expect(words).toContain(
+          `The browser's ${signal} signal is on, so analytics in this demo are off.`,
+        );
+        expect(words).toContain(
+          `Analytics in this demo are off because the browser's ${signal} signal is on.`,
+        );
+      },
+    );
+  }
 
   test(
     "touches nothing of the page's, from the first script to the last: no request but its own files, and no use of fetch, beacon, storage, cookies, channels, locks, history or console",

@@ -242,3 +242,105 @@ export async function watchTouches(page: Page): Promise<void> {
 export function touchesOf(page: Page): Promise<string[]> {
   return page.evaluate(() => (window as unknown as { touched: string[] }).touched);
 }
+
+/** The button that opens the demo's preferences from the page, and the one the consent question draws for it. */
+export function choicesButton(page: Page): Locator {
+  return page.getByRole("button", { name: "Demo analytics choices", exact: true });
+}
+
+/** The preferences dialog, found by its name, which says it is the demo's. */
+export function preferencesDialog(page: Page): Locator {
+  return demoPreferences(page).getByRole("dialog", {
+    name: "Demo analytics choices",
+    exact: true,
+  });
+}
+
+/** Presses a key and lets the page draw what it changed. */
+export async function key(page: Page, name: string): Promise<void> {
+  await page.keyboard.press(name);
+  await settle(page);
+}
+
+/** Whether the element a locator finds is the one that has focus, through every shadow root. */
+export function isFocused(target: Locator): Promise<boolean> {
+  return target.evaluate((element) => {
+    let active: Element | null = document.activeElement;
+    while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+    return active === element;
+  });
+}
+
+/** Where focus is, as the chain of elements that hold it from the page down, for a message. */
+export function whereIsFocus(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    const chain: string[] = [];
+    let active: Element | null = document.activeElement;
+    while (active) {
+      const words = active.textContent.replace(/\s+/g, " ").trim().slice(0, 30);
+      chain.push(
+        `${active.localName}${active.id ? `#${active.id}` : ""}${words ? ` "${words}"` : ""}`,
+      );
+      active = active.shadowRoot?.activeElement ?? null;
+    }
+    return chain.join(" > ");
+  });
+}
+
+/** Whether focus is inside the demo's preferences, shadow trees included. */
+export function focusIsInPreferences(page: Page): Promise<boolean> {
+  return page.evaluate(() => {
+    let active: Element | null = document.activeElement;
+    while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+    for (let node: Node | null = active; node;) {
+      if (node instanceof Element && node.id === "tracking-preferences") return true;
+      const root: Node = node.getRootNode();
+      node = root instanceof ShadowRoot ? root.host : node.parentNode;
+    }
+    return false;
+  });
+}
+
+/**
+ * Lists, from before any script of the page runs, every text a live region of the page, in any
+ * shadow tree, is given, in order: each is what a screen reader is told. Read with `announced`.
+ */
+export async function watchAnnouncements(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const heard: string[] = [];
+    Object.assign(window, { heard });
+    const LIVE = "[role='status'], [role='alert'], [aria-live]";
+    const regionOf = (node: Node): boolean => {
+      for (let current: Node | null = node; current;) {
+        if (current instanceof Element && current.matches(LIVE)) return true;
+        const root: Node = current.getRootNode();
+        current = current.parentNode ?? (root instanceof ShadowRoot ? root.host : null);
+      }
+      return false;
+    };
+    const watch = (root: Node) => {
+      new MutationObserver((records) => {
+        for (const record of records) {
+          if (!regionOf(record.target)) continue;
+          const added =
+            record.type === "characterData"
+              ? [record.target.textContent ?? ""]
+              : [...record.addedNodes].map((node) => node.textContent ?? "");
+          for (const text of added) if (text.trim() !== "") heard.push(text.trim());
+        }
+      }).observe(root, { childList: true, subtree: true, characterData: true });
+    };
+    const attach = Reflect.get<Element, "attachShadow">(Element.prototype, "attachShadow");
+    Element.prototype.attachShadow = function (init) {
+      const root = attach.call(this, init);
+      watch(root);
+      return root;
+    };
+    watch(document);
+  });
+}
+
+/** What was told by `watchAnnouncements`, in order. */
+export function announced(page: Page): Promise<string[]> {
+  return page.evaluate(() => (window as unknown as { heard: string[] }).heard);
+}

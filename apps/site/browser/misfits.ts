@@ -194,6 +194,8 @@ export function misfitsOf(page: Page, scope?: string, breaksWords?: string): Pro
       const scoped = within === undefined ? null : document.querySelector(within);
       if (within !== undefined && scoped === null) throw new Error(`nothing matches ${within}`);
       visit(scoped ?? document);
+      // The walk below an element starts at its children, so a scope that is itself a host has its own shadow tree walked here.
+      if (scoped?.shadowRoot) visit(scoped.shadowRoot);
 
       const contains = (outer: Element, inner: Element) => {
         for (let current: Element | null = inner; current; current = parentOf(current)) {
