@@ -54,4 +54,20 @@ describe("stripping the comments of a stylesheet", () => {
     expect(() => withoutComments(".a { background: URL(/x/*.png); }")).toThrow(/url/);
     expect(() => withoutComments(".a { background: url(   /x/*.png); }")).toThrow(/url/);
   });
+
+  it("takes the spaces that CSS does not as part of a name, so a comment beside one joins tokens", () => {
+    expect(() => withoutComments("a\u00a0/**/b{color:red}")).toThrow(/line 1.*comment/);
+    expect(() => withoutComments("a\u3000/**/b{color:red}")).toThrow(/line 1.*comment/);
+    expect(() => withoutComments("a/**/\u00a0b{color:red}")).toThrow(/line 1.*comment/);
+  });
+
+  it("removes two comments that touch as one, which stand at a boundary only as a pair", () => {
+    expect(withoutComments("a/**//**/ b{}")).toBe("a b{}");
+    expect(() => withoutComments("a/**//**/b{}")).toThrow(/line 1.*comment/);
+  });
+
+  it("removes a comment before a closing brace and at the end of the file", () => {
+    expect(withoutComments(".a{color:red/**/}")).toBe(".a{color:red}");
+    expect(withoutComments(".a{}\n.b{}/**/")).toBe(".a{}\n.b{}");
+  });
 });
