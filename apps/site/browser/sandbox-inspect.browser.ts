@@ -1012,7 +1012,6 @@ test.describe("the token inspector's resolved values", () => {
             element.remove();
             return found;
           }, RESOLVABLE);
-          const shown = await shownValues(page);
           expect(Object.keys(made ?? {})).toHaveLength(RESOLVABLE.length);
           // What the browser resolved, in the form to read; a plain hex is shown as it is written.
           const hand = expectedTokens({ ...look, scheme });
@@ -1025,9 +1024,14 @@ test.describe("the token inspector's resolved values", () => {
               ];
             }),
           );
-          expect(Object.fromEntries(RESOLVABLE.map(({ name }) => [name, shown[name]]))).toEqual(
-            expectedShown,
-          );
+          // The panel reads the look when it is handed it, which may be after the frame has it.
+          await expect
+            .poll(async () => {
+              const now = await shownValues(page);
+              return Object.fromEntries(RESOLVABLE.map(({ name }) => [name, now[name]]));
+            })
+            .toEqual(expectedShown);
+          const shown = await shownValues(page);
           // A plain hex is the colour the frame resolved, in another notation.
           for (const { name } of RESOLVABLE) {
             const writtenAs = hand.get(name) ?? "";
