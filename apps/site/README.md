@@ -1188,24 +1188,38 @@ frame-ancestors 'self'; require-trusted-types-for 'script'; trusted-types 'none'
   `Cross-Origin-Resource-Policy: cross-origin`. An image is asked for without CORS, so from the
   frame's opaque origin `same-origin` would block it; no other file of the site has that value.
 
-The brand demo draws a kit's logo, which `idg-brand-logo` gives an `<img>` as a `data:` address
-holding the sanitised SVG, so it has a policy of its own as well:
+A visitor's logo comes in through the brand editor's file fields and is drawn by `idg-brand-logo`
+as an `<img>` whose address is `data:`, holding the sanitised SVG. The pages that take one have a
+policy of their own as well, the site's with `img-src 'self' data:` in place of `img-src 'self'`
+and nothing else changed: no `blob:`, no other origin, and `script-src`, `style-src`, `connect-src`
+and `default-src` as the site's. They are chosen by a rule, not a list (`scripts/prerender.ts`):
 
-- `sandbox/brand/index.html` has the site's policy with `img-src 'self' data:` in place of
-  `img-src 'self'`, and nothing else changed: no `blob:`, no other origin, and `script-src`,
-  `style-src`, `connect-src` and `default-src` as the site's. It is the only page that draws a kit's
-  logo; the brand components' own pages show none (their examples have no logo), so they keep the
-  site's policy, as does every other page, byte for byte, and no page states a policy in its markup
-  (`checks/built-site.test.ts` holds both).
+- `sandbox/brand/index.html`, the brand demo, which draws its editor when a visitor asks for it, so
+  its markup holds none;
+- every other page whose markup, shadow roots included, holds `idg-brand-editor`
+  (`drawsVisitorsLogo`). Today that is `components/idg-brand-editor/index.html`, whose live example
+  is an editor with a logo and a mark field.
+
+The other brand components' pages (`idg-brand-logo`, `idg-brand-guidelines`, `idg-brand-swatches`,
+`idg-brand-export`) have no file field and no example with a logo, so no visitor's logo can reach
+them, and they keep the site's policy. So does every other page, byte for byte, and no page states
+a policy in its markup. `checks/built-site.test.ts` holds that a page has the logo policy if and only
+if its markup holds the editor or it is the demo, and that the files with a policy of their own are
+exactly the sandbox's page, its preview frame and those two.
 
 `data:` images add no script and no network reach. An SVG drawn through `<img>` is a picture in a
 document of its own, which runs no script and requests nothing, not even what it names by address
 (an `<image>`, a `<use>`, a stylesheet, a font), and a `data:` address holds its picture, so showing
 it sends nothing. The brand package's sanitiser is still the first defence: `idg-brand-logo` draws
 only text that the sanitiser returns unchanged, and the policy is the second. The browser suite
-draws the package's hostile corpus through the page twice, once as the editor cleans it and once as
-it is, without the sanitiser, with hand-written drawings that try every way out, and holds that
-nothing runs, no request leaves the page, no dialog opens and the page does not navigate.
+uploads the package's whole hostile corpus (382 files) through the demo's editor, each file the
+sanitiser cleans drawn; draws, through images of the demo's page and without the sanitiser, the
+corpus's files that try a way out (about 130: a script, a handler, an outside address, a style, a
+font, a foreign object, an animation; those refused for what drawing them would cost are left out)
+and hand-written drawings that try every other; and uploads a clean SVG and hostile ones (a script,
+an outside image, an outside `<use>`) to the editor on each page that holds one. Each run holds that
+nothing runs, no request leaves the page, no dialog opens, the page does not navigate and the
+console says nothing.
 
 A deployment (Feature 14) must send these per-file headers as written.
 
@@ -1397,7 +1411,8 @@ the visitor's press caused; the hydration shift test above holds 0 at load.
 
 **The logo.** The package hands a logo to `idg-brand-logo` as an image whose address holds the
 cleaned file (`data:`), and the page's policy is the site's with `img-src 'self' data:` (see "The
-policy"), so an uploaded logo or mark is drawn, in the editor's preview, the live guidelines and the
+policy": the demo and the editor's component page are the pages that carry it, as the two that take
+a visitor's logo), so an uploaded logo or mark is drawn, in the editor's preview, the live guidelines and the
 saved kit, with no console message. The guide's third step uploads a logo with a script in it: the
 sanitiser removes the script and lists what it removed, and the cleaned logo is drawn, inert.
 
@@ -1433,8 +1448,10 @@ uploaded logo drawn in the editor's preview, the live guidelines and the saved k
 hostile SVG files through the editor (cleaned or refused as its corpus says, each it cleans drawn, and
 nothing run, loaded or drawn as markup: every request is routed and one that is not for the site's own
 files fails the test, as does a dialog, a navigation, a policy violation or a call to a tripwire), its
-files that try a way out and hand-written drawings that try every other drawn through images of the
-page without the sanitiser, under the same watch, axe in every
+files that try a way out (about 130, those refused for what drawing them would cost left out) and
+hand-written drawings that try every other drawn through images of the page without the sanitiser,
+under the same watch, a clean and three hostile SVGs uploaded to the editor of each other page that
+holds one (`/components/idg-brand-editor/`), drawn under the same watch, axe in every
 layout, light and dark, and in the preview in every design with the example kit and extreme kits, the
 hydration shift test above, and the fit at 320px at 100% and at the browser's 200% text size in every
 one of the 512 combinations of design, layout and UX mode (one page load for each design and text
