@@ -39,6 +39,11 @@ const made = (current: SandboxState | undefined, change: StateEdit, generation =
   const outcome = tryEdit(current, change, CATALOGUE, generation);
   return "state" in outcome ? outcome.state : outcome;
 };
+/** The second look an edit leaves, where it is made. */
+const comparedAfter = (current: SandboxState, change: StateEdit) => {
+  const outcome = tryEdit(current, change, CATALOGUE, 0);
+  return "state" in outcome ? outcome.state.compare : outcome;
+};
 
 describe("the compare view in the address", () => {
   it("is written after the first look and its width, the second look's axes in the registry's order, before the inspector", () => {
@@ -241,13 +246,15 @@ describe("edits of the compare view", () => {
 
   it("keeps the compare view through every edit of the first look, the width, the inspector and the content", () => {
     expect(made(BOTH, edit({ kind: "width", value: 768 }))).toEqual({ ...BOTH, width: 768 });
-    expect(made(BOTH, edit({ kind: "inspect", open: false })).compare).toEqual(BOTH.compare);
-    expect(made(BOTH, edit({ kind: "prop", name: "variant", value: "primary" })).compare).toEqual(
+    expect(comparedAfter(BOTH, edit({ kind: "inspect", open: false }))).toEqual(BOTH.compare);
+    expect(comparedAfter(BOTH, edit({ kind: "prop", name: "variant", value: "primary" }))).toEqual(
       BOTH.compare,
     );
     expect(
-      made(BOTH, edit({ kind: "content", slot: "", edit: { op: "text", index: 0, text: "Go" } }))
-        .compare,
+      comparedAfter(
+        BOTH,
+        edit({ kind: "content", slot: "", edit: { op: "text", index: 0, text: "Go" } }),
+      ),
     ).toEqual(BOTH.compare);
   });
 

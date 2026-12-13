@@ -1,6 +1,7 @@
 import { TOKEN_MANIFEST } from "@identgineer/tokens/manifest";
 import type { VariationState } from "@identgineer/variations";
 import { Build, Component, Element, Host, Prop, State, Watch, h } from "@stencil/core";
+import { differingNames, onlyNamed } from "../../sandbox/inspector/differing";
 import { filterGroups, type TokenEntry } from "../../sandbox/inspector/filter-tokens";
 import { withBreaks } from "../../sandbox/inspector/with-breaks";
 import { loadStylesheet } from "../../sandbox/inspector/load-stylesheet";
@@ -31,6 +32,21 @@ const breakable = (value: string) =>
 /** A name's pieces, each ending at a hyphen that has a letter before it: where a name may break. */
 const NAME_PIECES = /-*[^-]+-?/g;
 
+/** A look to show the tokens in, and the look in words. */
+export interface ComparedLook {
+  readonly look: VariationState;
+  readonly words: string;
+}
+
+/** The values read in each look, and the tokens whose values differ between the two. */
+interface ReadValues {
+  readonly first: ReadonlyMap<string, TokenValue>;
+  readonly second?: ReadonlyMap<string, TokenValue>;
+  readonly differing: ReadonlySet<string>;
+}
+
+const NONE_READ: ReadValues = { first: new Map(), differing: new Set() };
+
 /**
  * The sandbox's token inspector: every design token of `@identgineer/tokens`, grouped as the
  * sources group them, with the value it has in the look the preview is shown in. The values are
@@ -51,11 +67,21 @@ export class SiteSandboxInspector {
   @Prop() readonly look!: VariationState;
   /** The look in words, to say which combination the values are those of. */
   @Prop() readonly words!: string;
+  /**
+   * The compare view's second look and its words, while the preview is compared: the tokens are
+   * shown in either look, and those whose values differ between the two are marked.
+   */
+  @Prop() readonly compared: ComparedLook | undefined;
 
   @Element() host!: HTMLElement;
 
   @State() styles: "loading" | "ready" | "failed" = "loading";
-  @State() values: ReadonlyMap<string, TokenValue> = new Map();
+  @State() values: ReadValues = NONE_READ;
+  /** Which look's values are shown while compared, and whether only those that differ are. */
+  @State() view: { readonly second: boolean; readonly only: boolean } = {
+    second: false,
+    only: false,
+  };
   /** The filter's text, which is not kept in the address. */
   @State() query = "";
   /** What the visitor was last told of a copy, and how many things have been said. */
@@ -94,8 +120,26 @@ export class SiteSandboxInspector {
     if (LOOKS.some((key) => next[key] !== previous[key])) this.read();
   }
 
+  @Watch("compared")
+  comparedChanged(next: ComparedLook | undefined, previous: ComparedLook | undefined) {
+    if (next === undefined) this.view = { second: false, only: false };
+    if (
+      next === undefined ||
+      previous === undefined ||
+      LOOKS.some((key) => next.look[key] !== previous.look[key])
+    ) {
+      this.read();
+    }
+  }
+
   private readonly read = () => {
-    this.values = readTokenValues(this.host, this.look, TOKENS);
+    const first = readTokenValues(this.host, this.look, TOKENS);
+    if (this.compared === undefined) {
+      this.values = { first, differing: new Set() };
+      return;
+    }
+    const second = readTokenValues(this.host, this.compared.look, TOKENS);
+    this.values = { first, second, differing: differingNames(first, second) };
   };
 
   private say(status: string) {
@@ -125,7 +169,10 @@ export class SiteSandboxInspector {
   }
 
   private row({ name, kind }: TokenEntry) {
-    const { shown, written, alsoWritten } = this.values.get(name) ?? {
+    const shownLook =
+      this.view.second && this.values.second !== undefined ? this.values.second : this.values.first;
+    const differs = this.values.differing.has(name);
+    const { shown, written, alsoWritten } = shownLook.get(name) ?? {
       shown: "",
       written: "",
       alsoWritten: false,
@@ -157,6 +204,13 @@ export class SiteSandboxInspector {
                 <code>{breakable(written)}</code>
               </span>
             ) : null}
+            {differs ? (
+              // A word, not a colour alone, and read with the value.
+              <span class="inspect-differs">
+                <span class="visually-hidden">,</span> differs
+                <span class="visually-hidden"> between the two looks</span>
+              </span>
+            ) : null}
           </span>
         </dd>
         <dd class="inspect-copy">
@@ -172,6 +226,46 @@ export class SiteSandboxInspector {
             </span>
           </button>
         </dd>
+      </div>
+    );
+  }
+
+  /**
+   * While compared: which look's values are shown, which look that is in words, and the choice to
+   * show only the tokens whose values differ, with how many do.
+   */
+  private renderCompared(compared: ComparedLook) {
+    const { second, only } = this.view;
+    const differing = this.values.differing.size;
+    const choose = (next: boolean) => () => {
+      this.view = { ...this.view, second: next };
+    };
+    return (
+      <div class="inspect-compare">
+        <fieldset class="inspect-sides">
+          <legend>Show the values of</legend>
+          <label>
+            <input type="radio" name="inspect-side" checked={!second} onChange={choose(false)} />
+            the first look
+          </label>
+          <label>
+            <input type="radio" name="inspect-side" checked={second} onChange={choose(true)} />
+            the second look
+          </label>
+        </fieldset>
+        <p class="inspect-look">
+          Values in the {second ? "second" : "first"} look: {second ? compared.words : this.words}.
+        </p>
+        <label class="inspect-only">
+          <input
+            type="checkbox"
+            checked={only}
+            onChange={(event) => {
+              this.view = { ...this.view, only: (event.target as HTMLInputElement).checked };
+            }}
+          />
+          Only the tokens that differ between the two looks ({String(differing)})
+        </label>
       </div>
     );
   }
@@ -194,10 +288,17 @@ export class SiteSandboxInspector {
         </Host>
       );
     }
-    const { groups, count } = filterGroups(TOKEN_MANIFEST, this.query);
+    const compared = this.compared;
+    const filtered = filterGroups(TOKEN_MANIFEST, this.query);
+    const only = compared !== undefined && this.view.only;
+    const { groups, count } = only ? onlyNamed(filtered, this.values.differing) : filtered;
     return (
       <Host>
-        <p class="inspect-look">Values in the preview's look: {this.words}.</p>
+        {compared === undefined ? (
+          <p class="inspect-look">Values in the preview's look: {this.words}.</p>
+        ) : (
+          this.renderCompared(compared)
+        )}
         <div class="inspect-filter">
           <label class="inspect-field">
             <span>Filter by name</span>
@@ -216,7 +317,13 @@ export class SiteSandboxInspector {
             </p>
           </div>
         </div>
-        {count === 0 ? <p>No token has a name with every word of the filter in it.</p> : null}
+        {count === 0 ? (
+          <p>
+            {only
+              ? "No token that differs between the two looks has a name with every word of the filter in it."
+              : "No token has a name with every word of the filter in it."}
+          </p>
+        ) : null}
         {groups.map((group) => (
           <div class="inspect-group">
             <h3>{group.label}</h3>

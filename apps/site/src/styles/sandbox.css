@@ -164,12 +164,14 @@
    row that says the look in words, so the preview is in view on load; opened it pushes the preview
    down by its controls, which is the visitor's own doing. Above the preview, no change of the
    preview's height can move the controls in use. */
-.sandbox-bar {
+.sandbox-bar,
+.sandbox-bar-second {
   justify-self: stretch;
   min-inline-size: 0;
 }
 
 .sandbox-bar > summary,
+.sandbox-bar-second > summary,
 .sandbox-inspect-body > summary {
   display: list-item;
   box-sizing: border-box;
@@ -181,7 +183,8 @@
 
 /* Open, the controls say the look; the summary is only its name, so a longer look cannot wrap it and
    move the controls under it. */
-.sandbox-bar[open] > summary > .sandbox-bar-words {
+.sandbox-bar[open] > summary > .sandbox-bar-words,
+.sandbox-bar-second[open] > summary > .sandbox-bar-words {
   display: none;
 }
 
@@ -189,13 +192,72 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--idg-size-s)), 1fr));
 }
 
-.sandbox-bar > .sandbox-bar-controls {
+.sandbox-bar > .sandbox-bar-controls,
+.sandbox-bar-second > .sandbox-bar-controls {
   padding-block-start: var(--idg-space-xs);
 }
 
-.sandbox-bar-follow {
+.sandbox-bar-follow,
+.sandbox-bar-actions {
   align-self: end;
   justify-self: start;
+}
+
+/* The follow button and the compare view's switch share a cell, side by side where they fit. */
+.sandbox-bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--idg-space-2xs) var(--idg-space-m);
+}
+
+/* Compared, the second bar and stage follow the first stage, under it. Where the sandbox has room
+   for two, the stages are side by side, and the bars too while the first is closed, each summary
+   its bar's name alone, so the row is as tall as the first bar was; open, the first bar spans both
+   and the second is over its stage. So turning the view on, which is done in the open first bar,
+   moves nothing above the first stage, and nor does a link that turns it on as the page hydrates. */
+@container sandbox (min-width: 44rem) {
+  .sandbox-preview.is-comparing {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    column-gap: calc(var(--idg-space-m) * var(--idg-density-gap-scale));
+  }
+
+  .is-comparing > .sandbox-bar {
+    grid-area: 1 / 1;
+  }
+
+  .is-comparing > .sandbox-bar-second {
+    grid-area: 1 / 2;
+  }
+
+  .is-comparing > .sandbox-bar + .sandbox-stage {
+    grid-area: 2 / 1;
+  }
+
+  .is-comparing > .sandbox-bar-second + .sandbox-stage {
+    grid-area: 2 / 2;
+  }
+
+  .is-comparing > .sandbox-bar[open] {
+    grid-column: 1 / -1;
+  }
+
+  .is-comparing:has(> .sandbox-bar[open]) > .sandbox-bar + .sandbox-stage {
+    grid-row: 2 / span 2;
+  }
+
+  .is-comparing:has(> .sandbox-bar[open]) > .sandbox-bar-second {
+    grid-row: 2;
+  }
+
+  .is-comparing:has(> .sandbox-bar[open]) > .sandbox-bar-second + .sandbox-stage {
+    grid-row: 3;
+  }
+
+  .is-comparing > * > summary > .sandbox-bar-words {
+    display: none;
+  }
 }
 
 /* Opened in a wide window, the eight controls are two rows of four. */
