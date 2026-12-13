@@ -266,10 +266,10 @@ export class SiteBrandDemoPage {
           <idg-card heading={kit.name} headingLevel={3} variant="outlined">
             <p class="brand-tagline">{kit.tagline ?? ""}</p>
             <div class="brand-row">
-              <idg-button variant="primary">Primary</idg-button>
-              <idg-button variant="secondary">Secondary</idg-button>
-              <idg-button variant="ghost">Ghost</idg-button>
-              <idg-button variant="danger">Danger</idg-button>
+              <idg-button variant="primary">Save</idg-button>
+              <idg-button variant="secondary">Cancel</idg-button>
+              <idg-button variant="ghost">Skip</idg-button>
+              <idg-button variant="danger">Delete</idg-button>
             </div>
           </idg-card>
           <idg-alert variant="info">
