@@ -76,9 +76,9 @@ describe("the values of the tokens in a look", () => {
       reader,
     );
     expect([...values]).toEqual([
-      ["--idg-space-m", { shown: "1rem", written: "1rem" }],
-      ["--idg-color-bg", { shown: "#1b1410", written: "#1b1410" }],
-      ["--idg-x", { shown: "", written: "" }],
+      ["--idg-space-m", { shown: "1rem", written: "1rem", alsoWritten: false }],
+      ["--idg-color-bg", { shown: "#1b1410", written: "#1b1410", alsoWritten: false }],
+      ["--idg-x", { shown: "", written: "", alsoWritten: false }],
     ]);
   });
 
@@ -156,7 +156,7 @@ describe("the values of the tokens in a look", () => {
     };
     const MADE = {
       "var(--idg-surface-border-color)": "rgba(255, 255, 255, 0.22)",
-      "var(--idg-elevation-sm)": "rgb(61, 56, 55) 4px 4px 8px 0px",
+      "var(--idg-elevation-sm)": "color(srgb 0.239216 0.219608 0.215686 / 0.4) 4px 4px 8px 0px",
       "var(--idg-gradient-brand)":
         "linear-gradient(135deg, rgb(20, 184, 166) 0%, rgb(79, 70, 229) 100%)",
     };
@@ -179,16 +179,19 @@ describe("the values of the tokens in a look", () => {
         "--idg-surface-border-color": {
           shown: "rgba(255, 255, 255, 0.22)",
           written: WRITTEN["--idg-surface-border-color"],
+          alsoWritten: true,
         },
         "--idg-elevation-sm": {
-          shown: "rgb(61, 56, 55) 4px 4px 8px 0px",
+          shown: "rgb(61 56 55 / 0.4) 4px 4px 8px 0px",
           written: WRITTEN["--idg-elevation-sm"],
+          alsoWritten: true,
         },
         "--idg-gradient-brand": {
           shown: MADE["var(--idg-gradient-brand)"],
           written: WRITTEN["--idg-gradient-brand"],
+          alsoWritten: false,
         },
-        "--idg-space-m": { shown: "1rem", written: "1rem" },
+        "--idg-space-m": { shown: "1rem", written: "1rem", alsoWritten: false },
       });
       expect(asked).toEqual([
         "color: var(--idg-surface-border-color)",
@@ -206,7 +209,11 @@ describe("the values of the tokens in a look", () => {
         [{ name: "--idg-elevation-sm", kind: "shadow" }],
         reader,
       );
-      expect(values.get("--idg-elevation-sm")).toEqual({ shown: "", written: "" });
+      expect(values.get("--idg-elevation-sm")).toEqual({
+        shown: "",
+        written: "",
+        alsoWritten: false,
+      });
       expect(asked).toEqual([]);
     });
 
@@ -222,6 +229,61 @@ describe("the values of the tokens in a look", () => {
       expect(values.get("--idg-elevation-sm")).toEqual({
         shown: WRITTEN["--idg-elevation-sm"],
         written: WRITTEN["--idg-elevation-sm"],
+        alsoWritten: false,
+      });
+    });
+
+    it("are shown as a plain hex is written, and with no second form where it is only another notation of the same colour", () => {
+      const { host } = page();
+      const { reader } = resolving(
+        {
+          "--idg-color-bg": "#1c1210",
+          "--idg-color-text": "rgb(28 18 16)",
+          "--idg-color-link": "light-dark(#111111, #eeeeee)",
+          "--idg-border-color": "color-mix(in srgb, #1c1210 60%, transparent)",
+          "--idg-shape-radius-md": "calc(1rem * 2)",
+        },
+        {
+          "var(--idg-color-bg)": "rgb(28, 18, 16)",
+          "var(--idg-color-text)": "rgb(28, 18, 16)",
+          "var(--idg-color-link)": "rgb(238, 238, 238)",
+          "var(--idg-border-color)": "color(srgb 0.109804 0.0705882 0.0627451 / 0.6)",
+        },
+      );
+      const values = readTokenValues(
+        host,
+        LOOK,
+        [
+          { name: "--idg-color-bg", kind: "colour" },
+          { name: "--idg-color-text", kind: "colour" },
+          { name: "--idg-color-link", kind: "colour" },
+          { name: "--idg-border-color", kind: "colour" },
+          { name: "--idg-shape-radius-md" },
+        ],
+        reader,
+      );
+      expect(Object.fromEntries(values)).toEqual({
+        "--idg-color-bg": { shown: "#1c1210", written: "#1c1210", alsoWritten: false },
+        "--idg-color-text": {
+          shown: "rgb(28, 18, 16)",
+          written: "rgb(28 18 16)",
+          alsoWritten: false,
+        },
+        "--idg-color-link": {
+          shown: "rgb(238, 238, 238)",
+          written: "light-dark(#111111, #eeeeee)",
+          alsoWritten: true,
+        },
+        "--idg-border-color": {
+          shown: "rgb(28 18 16 / 0.6)",
+          written: "color-mix(in srgb, #1c1210 60%, transparent)",
+          alsoWritten: true,
+        },
+        "--idg-shape-radius-md": {
+          shown: "calc(1rem * 2)",
+          written: "calc(1rem * 2)",
+          alsoWritten: false,
+        },
       });
     });
   });
