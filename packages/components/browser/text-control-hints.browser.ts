@@ -14,11 +14,11 @@ async function mount(page: Page, tag: string, attributes: string): Promise<void>
   await page.goto(PAGE);
   await expect(page.locator("idg-field:not(.hydrated), idg-input:not(.hydrated)")).toHaveCount(0);
   await page.evaluate(
-    ([name, attrs]) => {
-      const element = document.createElement(name as string);
+    ([name = "", attrs = ""]) => {
+      const element = document.createElement(name);
       element.id = "subject";
       element.setAttribute("name", "subject");
-      for (const pair of (attrs as string).split(" ").filter(Boolean)) {
+      for (const pair of attrs.split(" ").filter(Boolean)) {
         const [key = "", value = ""] = pair.split("=");
         element.setAttribute(key, value.replaceAll('"', ""));
       }
