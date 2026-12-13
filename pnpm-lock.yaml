@@ -44,6 +44,9 @@ importers:
 
   apps/site:
     dependencies:
+      '@identgineer/brand':
+        specifier: workspace:*
+        version: link:../../packages/brand
       '@identgineer/components':
         specifier: workspace:*
         version: link:../../packages/components
