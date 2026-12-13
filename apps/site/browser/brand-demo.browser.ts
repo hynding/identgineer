@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { generateBrandTheme, parseBrandKit } from "@identgineer/brand/edit";
 import { emitBrandThemeCss } from "@identgineer/brand/emit";
-import { contrastRatio } from "@identgineer/tokens";
+import { contrastRatio, relativeLuminance } from "@identgineer/tokens";
 import { REGISTRY } from "@identgineer/variations";
 import { expect, test } from "./fixtures";
 import { hydrated } from "./pages";
@@ -252,11 +252,23 @@ test.describe("the generated theme on the page", () => {
         await openDemo(page);
         await choose(page, "Colour scheme of the preview", scheme);
         const problems: string[] = [];
+        // The example's own page colour, which a kit of another primary colour does not share: if
+        // the saved theme did not reach the region, every ratio below would be the example's.
+        const example = (await drawnColours(page)).properties["bg"];
         for (const primary of EXTREME_PRIMARIES) {
           await saveWithPrimary(page, primary);
           await expect(region(page)).toHaveAttribute("data-scheme", scheme);
           await arrived(page);
           const drawn = await drawnColours(page);
+          if (drawn.properties["bg"] === example)
+            problems.push(`${primary}: the region still wears the example's page colour`);
+          const pageLight = relativeLuminance(drawn.properties["bg"] ?? "#000000");
+          const text = relativeLuminance(drawn.properties["text"] ?? "#000000");
+          if ((scheme === "dark") !== pageLight < text) {
+            problems.push(
+              `${primary}: the ${scheme} scheme draws text ${text < pageLight ? "darker" : "lighter"} than its page`,
+            );
+          }
           const check = (what: string, first: string, second: string, minimum: number) => {
             const ratio = contrastRatio(first, second);
             if (ratio < minimum) {
