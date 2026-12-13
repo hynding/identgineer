@@ -57,10 +57,10 @@ describe("the Node versions the workspace supports", () => {
 
   // A published package states its engines, so it must not state an older Node than the repository
   // tests: what a package says is the root's, never its own.
-  it("are the same wherever a package states them, so no package can claim an older one", () => {
+  it("are the same wherever a package states them, so no package can claim an older Node or add an engine of its own", () => {
     const stating = listWorkspacePackages().filter(({ manifest }) => "engines" in manifest);
-    expect(stating.map(({ manifest: { engines } }) => engines?.node)).toEqual(
-      stating.map(() => manifest.engines?.node),
+    expect(stating.map(({ manifest: { engines } }) => engines)).toEqual(
+      stating.map(() => manifest.engines),
     );
   });
 });
