@@ -504,8 +504,11 @@ events, which the log shows. Setting the control again (off, then on) draws the 
   wraps it further, and so does text at 200%. The closed bar pushes the previewed component below
   the fold on load at 1440x900, 1536x864, 1024x768 and 390x844, where main showed 46, 21, 40 and 13px
   of it (main showed none at 1366x768, 1280x800 and 1280x720), and no test says it is in view; the
-  page's top is issue 114. Opened, its eight controls are two rows of four from 64rem of window, with their
-  labels a step smaller, and below that in as many columns as fit, one at a phone's width, and the stage
+  page's top is issue 114. Opened, its eight controls are two rows of four from 64rem of window where
+  the sandbox's column is 40rem or more (so each cell holds the follow button's longest word and its
+  padding, near 9rem in a design that writes it in capitals at a UX mode's larger text), with their
+  labels a step smaller, and below that, or in a narrower column (a split hero's, at a window of 64
+  to 80rem), in as many columns as fit, one at a phone's width, and the stage
   is pushed down by their height (156px at 1440px, 155px at 1024px), which is the visitor's own
   doing. The bar is above the stage, in the page and on the screen, so a change of the stage's height
   (a width, a UX mode) cannot move a control in use. Open, the summary is only "Preview look", not
@@ -836,9 +839,19 @@ look, tokens)`), so another look can be read the same way. The tokens' styleshee
   between the two with a bordered mark whose text is ", differs between the two looks" (read by a
   screen reader, not a colour alone), and has a switch to list only the tokens that differ, with
   their number. Turning Compare off returns it to the single look.
-  Nothing above the stage moves as Compare is turned on or off, and the page has no layout shift of
-  its own at load with `compare=1` (the stage's note is placed at the start of its box, not centred,
-  so that hydration does not move it).
+  Nothing above the stage moves as Compare is turned on or off. Where the two looks stand side by
+  side, the page has no layout shift of its own at load with `compare=1` (the stage's note is placed
+  at the start of its box, not centred, so that hydration does not move it). Where they are stacked
+  (a sandbox column under 44rem: a phone, or a split hero's column at windows of 1024 to 1440px),
+  the second look is drawn above the panels as the page hydrates and moves them down, which is not
+  solved: a shift of about 0.02 in a split hero at 1024x768 and 1440x900 (0.0287 and 0.0247 with
+  `compare=1`, 0.0067 and 0.0031 without), and none in view on a phone, where the panels are below
+  the fold. Tests that hold the panels' boxes through the page's arrival fail in those cases.
+  The panels under the preview (properties, content, events and the accessibility notes) take as
+  many columns as the width holds, up to four, and the same number however many of them the browser
+  has yet (`auto-fill`, each column at least the wider of `--idg-size-m` and a quarter of the row),
+  so a page painted while it is still arriving, as on a slow connection, puts each panel where it
+  stays; an `auto-fit` grid spread the first two across the row, then moved them as the third came.
 
 The frame's page is prerendered like the 404 page, outside the route table: it is not in the
 sitemap, asks not to be indexed, and opened on its own says what it is for. Its document has no head
@@ -1689,8 +1702,8 @@ build whole when the inspector's imports change.
 The compare view (above) is held to the same budgets with no change to any. Measured with
 `node lighthouse/run.ts --only <path>` (full Chromium, five runs) on the branch that adds it:
 `/sandbox/` 291,154 bytes of JavaScript (289,505 before, 1,649 more: the second bar, the side keying
-and the state's compare keys, in the page's chunk and the state's) and 60,671 of CSS (60,498 before,
-173 more), a layout shift of 0; `/sandbox/brand/` 295,189 of its 295,300 (12 more, the loader map's
+and the state's compare keys, in the page's chunk and the state's) and 60,733 of CSS (60,498 before,
+235 more, the bar's and the panels' columns among them), a layout shift of 0; `/sandbox/brand/` 295,189 of its 295,300 (12 more, the loader map's
 entries for the page's and the inspector's changed members), leaving 111 bytes; `/` 279,633 and
 38,723; `/sandbox/identity/` 264,091 and 43,892; `/sandbox/tracking/` 273,426 and 44,100. It adds no
 component, so no entry to the loader map but those members. The second frame costs nothing until
@@ -2138,7 +2151,20 @@ equal to the values read from each frame's own document, its list of only those 
 either side's values equal to a page of that look alone; that it fits from 320 to 1920px in every
 design, layout and UX mode at 100% and 200% text with both bars open; and axe in the eight
 layouts, light and dark. Unit tests hold the address (`state-compare.test.ts`), the side keying and
-each side's view (`frame-sides.test.ts`) and the differing tokens (`differing.test.ts`).
+each side's view (`frame-sides.test.ts`) and the differing tokens (`differing.test.ts`). The same
+suite serves the page in two parts, split just before the events panel, from a server of its own in
+front of the suite's (`browser/served-in-two.ts`), and holds that the two panels painted first keep
+their boxes once the rest arrives, that no layout shift touches the panels and that the panels fill
+their row, in four layouts at four window sizes, with the compare view off and on.
+
+The look bar's fit at the widths between a phone's and a wide desktop's
+(`browser/sandbox-bar-fit.browser.ts`, tagged `@sandbox-bar-fit`, a part of its own,
+`sandbox-bar-fit`) opens the bar with the compare view off at 320, 480, 768, 1024, 1280, 1440 and
+1920px, in every design, layout and UX mode, at 100% and 200% text, and holds that nothing in it is
+cut, spilled or over another, with no sideways scroll and no word broken at 100%. Main's sweeps of
+the bar ran at 320 and 1920px only; at 1024px in a split hero, Brutalist's follow button (its
+capitals at the focus mode's size, 137px at least without Inter) reached 2px past the window from
+a 100px cell, which the bar's 40rem condition (above) ends.
 
 The browser suite also visits every component's page (`browser/reference.browser.ts`): its
 example and snippet are there, it does not scroll sideways at 320 and 1440px and passes axe;
