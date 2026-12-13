@@ -61,11 +61,6 @@ export namespace Components {
      */
     interface SiteBrandDemoPage {
         /**
-          * How the generator and the editor's session are loaded, when they are first asked for. A seam for a test to make the loading fail, which the page must meet by saying so and letting the visitor ask again.
-          * @default () =>     import("../../sandbox/brand-demo/brand-demo-live")
-         */
-        "loadLive": () => Promise<typeof BrandDemoLive>;
-        /**
           * The labels the CMS gives the navigation's pages, as JSON, from the prerenderer.
           * @default ""
          */
@@ -553,11 +548,6 @@ declare namespace LocalJSX {
      * script is theirs.
      */
     interface SiteBrandDemoPage {
-        /**
-          * How the generator and the editor's session are loaded, when they are first asked for. A seam for a test to make the loading fail, which the page must meet by saying so and letting the visitor ask again.
-          * @default () =>     import("../../sandbox/brand-demo/brand-demo-live")
-         */
-        "loadLive"?: () => Promise<typeof BrandDemoLive>;
         /**
           * The labels the CMS gives the navigation's pages, as JSON, from the prerenderer.
           * @default ""

@@ -76,7 +76,7 @@
 }
 
 .brand-region p {
-  margin: 0;
+  margin: 0 0 var(--idg-space-xs);
 }
 
 .brand-row {

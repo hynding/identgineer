@@ -99,6 +99,15 @@ describe("reading a stylesheet that is not the emitter's", () => {
     expect(readThemeCss(CSS, id)).toEqual(themeProperties(EXAMPLE_THEME));
   });
 
+  it("refuses a property of the right shape that has no rule for its value, which the name alone would let through", () => {
+    refuse(
+      CSS.replace(
+        /--idg-brand-radius-sm: [^;]+;/,
+        "--idg-brand-backdrop: url(https://evil.example/x);",
+      ),
+    );
+  });
+
   it("refuses a property the emitter does not write", () => {
     refuse(CSS.replace("--idg-color-bg:", "background:"));
     refuse(CSS.replace("--idg-color-bg:", "--other-color-bg:"));

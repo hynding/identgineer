@@ -4,9 +4,10 @@ import { EXAMPLE_DOCUMENT_ID } from "./demo-limits.ts";
 import { DEFAULT_REGION_LOOK } from "./region-look.ts";
 
 /**
- * The example kit, as the package parses it (a colour is its red, green and blue), written out, so that the page can draw it without the generator or the parser
- * of the package: the page loads those only when the editor is asked for. `initial-state.test.ts`
- * holds it equal to the example kit.
+ * The example kit, as the package parses it (a colour is its red, green and blue), written out so
+ * that the page can draw it without the generator or the parser of the package: the page loads
+ * those only when the editor is asked for. `initial-state.test.ts` holds it equal to the example
+ * kit.
  */
 export const INITIAL_KIT: BrandKit = {
   id: "harbour-coffee",

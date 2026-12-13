@@ -134,6 +134,10 @@ describe.skipIf(!built)("the brand demo in the built site", () => {
     );
     expect(asking).toHaveLength(1);
     expect(asking[0]?.getAttribute("variant")).toBe("primary");
+    // No editor is open, so no kit is the one being edited: its button is the quiet one and says nothing of editing.
+    const kitButton = document.querySelector(".brand-kits idg-button");
+    expect(kitButton?.getAttribute("variant")).toBe("ghost");
+    expect(kitButton?.textContent).not.toContain("(editing)");
     const region = document.querySelector(".brand-region");
     expect(region?.getAttribute("data-theme")).toBe(EXAMPLE_THEME.id);
     expect(document.querySelectorAll(".brand-kits > li")).toHaveLength(1);

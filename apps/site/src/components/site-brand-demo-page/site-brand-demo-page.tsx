@@ -20,9 +20,9 @@ interface Said {
 }
 
 const LOADING_EDITOR = "Loading the editor.";
-const EDITOR_NOT_LOADED = "The editor could not be loaded. Press the button to try again.";
+const EDITOR_NOT_LOADED = "The editor could not be loaded. Reload the page to try again.";
 const THEME_NOT_LOADED =
-  "The theme of the saved kit could not be loaded. Close this and open it again to try again.";
+  "The theme of the saved kit could not be loaded. Reload the page to try again.";
 const RESTARTED = "Started again. Only the example kit is left, and the preview is as it was.";
 
 const STEPS: readonly string[] = [
@@ -56,14 +56,6 @@ export class SiteBrandDemoPage {
    * show and say so.
    */
   @Prop() readonly themeGuard?: (theme: BrandTheme) => void;
-
-  /**
-   * How the generator and the editor's session are loaded, when they are first asked for. A seam
-   * for a test to make the loading fail, which the page must meet by saying so and letting the
-   * visitor ask again.
-   */
-  @Prop() readonly loadLive: () => Promise<typeof BrandDemoLive> = () =>
-    import("../../sandbox/brand-demo/brand-demo-live");
 
   /** Counts what changed in the session, so the page is drawn again. */
   @State() private revision = 0;
@@ -128,7 +120,7 @@ export class SiteBrandDemoPage {
 
   private async loadSession(): Promise<BrandSession | undefined> {
     try {
-      const live = await this.loadLive();
+      const live = await import("../../sandbox/brand-demo/brand-demo-live");
       if (!this.connected) return undefined;
       const session = live.createBrandSession({
         readTheme: (theme) => {
@@ -170,15 +162,13 @@ export class SiteBrandDemoPage {
   }
 
   private readonly startAgain = (): void => {
-    const { session } = this;
-    if (session === undefined) return;
     this.look = INITIAL_LOOK;
     this.guidelines = false;
     this.colours = false;
     this.exporting = false;
     this.kitSaid = undefined;
     this.restartSaid = this.say(RESTARTED);
-    session.restart();
+    this.session?.restart();
   };
 
   /**
@@ -275,6 +265,9 @@ export class SiteBrandDemoPage {
     // Read the shown kit first: a theme that could not be read is found out by that, and said below.
     session?.shown();
     const problem = session?.problem();
+    const open = this.editing && session !== undefined;
+    // The kit the editor is on is the current one only once there is an editor.
+    const current = (documentId: string): boolean => open && view.editor.documentId === documentId;
     return (
       <section class="demo-section" aria-labelledby="brand-kits">
         <h2 id="brand-kits">Brand kits</h2>
@@ -289,16 +282,14 @@ export class SiteBrandDemoPage {
               <span class="brand-kit-name">{kit.name}</span>
               <idg-button
                 size="sm"
-                variant={view.editor.documentId === kit.documentId ? "secondary" : "ghost"}
+                variant={current(kit.documentId) ? "secondary" : "ghost"}
                 onClick={() => {
                   void this.askForEditor(this.editKit(kit.documentId, kit.name));
                 }}
               >
                 Edit
                 <span class="visually-hidden"> {kit.name}</span>
-                {view.editor.documentId === kit.documentId ? (
-                  <span class="visually-hidden"> (editing)</span>
-                ) : null}
+                {current(kit.documentId) ? <span class="visually-hidden"> (editing)</span> : null}
               </idg-button>
             </li>
           ))}
@@ -306,6 +297,34 @@ export class SiteBrandDemoPage {
         <idg-button variant="secondary" disabled={view.full} onClick={this.startNew}>
           New kit
         </idg-button>
+        <h3
+          id="brand-editor-title"
+          tabindex={-1}
+          ref={(element) => {
+            this.heading = element;
+          }}
+        >
+          Brand kit editor
+        </h3>
+        {open ? null : (
+          <Fragment>
+            <p>
+              The editor, and the generator behind it, load when you ask for them. Edit the kit
+              shown, or start a new one.
+            </p>
+            <idg-button
+              variant="primary"
+              loading={this.loadingEditor}
+              onClick={() => {
+                const shown = view.kits.find((kit) => kit.documentId === view.shown);
+                if (shown !== undefined)
+                  void this.askForEditor(this.editKit(shown.documentId, shown.name));
+              }}
+            >
+              Edit this brand
+            </idg-button>
+          </Fragment>
+        )}
         <p role="status" class="brand-said">
           {problem === undefined ? (
             this.kitSaid === undefined ? null : (
@@ -315,17 +334,7 @@ export class SiteBrandDemoPage {
             <span key="problem">{problem}</span>
           )}
         </p>
-        <h3
-          id="brand-editor-title"
-
-          tabindex={-1}
-          ref={(element) => {
-            this.heading = element;
-          }}
-        >
-          Brand kit editor
-        </h3>
-        {this.editing && session !== undefined ? (
+        {open ? (
           <Fragment>
             <idg-button
               variant="secondary"
@@ -348,25 +357,7 @@ export class SiteBrandDemoPage {
               }}
             />
           </Fragment>
-        ) : (
-          <Fragment>
-            <p>
-              The editor, and the generator behind it, load when you ask for them. Edit the kit
-              shown, or start a new one.
-            </p>
-            <idg-button
-              variant="primary"
-              loading={this.loadingEditor}
-              onClick={() => {
-                const shown = view.kits.find((kit) => kit.documentId === view.shown);
-                if (shown !== undefined)
-                  void this.askForEditor(this.editKit(shown.documentId, shown.name));
-              }}
-            >
-              Edit this brand
-            </idg-button>
-          </Fragment>
-        )}
+        ) : null}
       </section>
     );
   }

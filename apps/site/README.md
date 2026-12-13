@@ -1367,9 +1367,13 @@ editor's script and the session cost the page nothing: a test lists the site's s
 for at load and after the press, and holds that neither the editor's nor the generator's is among the
 first. While it loads the button shows it is working and the status says "Loading the editor."; then
 the editor is drawn and focus moves to its heading ("Brand kit editor", drawn from the first, with
-`tabindex="-1"`). If the module cannot be loaded the status says so, the button is as it was and
-pressing it again tries again (a test seam, the component's `loadLive` property, makes the loading
-fail; `themeGuard` makes a theme be refused). The editor appearing pushes the preview down, which
+`tabindex="-1"`). If the module cannot be fetched the status says so, and says that a reload is what tries again:
+the browser keeps a module whose fetch failed, so pressing the button again cannot fetch it, and the page does
+not pretend it can (a test aborts the real request, and a reload then works). The status sits under the
+heading, the sentence and the button, so that its words, which make room for themselves, do not push the
+button that was pressed from under the pointer; while the editor loads the button gets its spinner, which
+widens it, to the right of where it began. (`themeGuard`, a property of the page for a test, makes a
+theme be refused.) The editor appearing pushes the preview down, which
 the visitor's press caused; the hydration shift test above holds 0 at load.
 
 **Not done, and why.** The page's policy has `img-src 'self'`, and the package hands a logo to
@@ -1411,16 +1415,16 @@ browser's refusal of the logo's picture (`browser/brand-demo-logo-refusal.ts`), 
 not given, so that the allowance goes when a logo is drawn.
 
 **Its bytes and its time** (`node lighthouse/run.ts --only /sandbox/brand/`, full Chromium, five runs
-each): 295,240 of JavaScript in 46 requests, 45,266 of CSS (a stylesheet of 12,996 bytes of its own), a
+each): 295,213 of JavaScript in 46 requests, 45,269 of CSS (a stylesheet of 13,018 bytes of its own), a
 layout shift of 0, a largest paint at 1,355 ms. In six invocations of five runs each the median
 performance score was 100 every time and the median total blocking time 50, 75, 75, 64, 68 and 76 ms.
-The page has its own entry in `PAGE_BUDGETS` (295,300 of JavaScript, which is 240 over the default's
+The page has its own entry in `PAGE_BUDGETS` (295,300 of JavaScript, which is 213 over the default's
 295,000, and 45,300 of CSS) with the reason beside it; its scores are the default's. Before the editor
 was drawn on request the same page transferred 349,905 bytes in 50 requests and its median performance
 score was 93 to 95 with a blocking time of 238 to 311 ms, below the budget in three of six invocations:
 the editor and the generator behind it, hydrated and evaluated at load, were what blocked the main
-thread. Each component the server draws also repeats its own stylesheet in the page (227 KB of
-the page's 289 KB of HTML, `idg-button` alone 11 times 6 KB), which is the follow-up the sandbox's
+thread. Each component the server draws also repeats its own stylesheet in the page (155 KB of
+the page's 194 KB of HTML, `idg-button` alone 10 times 6 KB), which is the follow-up the sandbox's
 notes name. `/sandbox/` is as before, plus a link.
 
 ### The budgets
