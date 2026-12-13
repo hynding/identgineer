@@ -102,20 +102,22 @@ async function watchImages(page: Page): Promise<void> {
     const given: string[] = [];
     Object.assign(window, { given });
     const descriptor = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src");
-    const setter = descriptor?.set;
+    const setter =
+      descriptor &&
+      (Reflect.get(descriptor, "set") as
+        ((this: HTMLImageElement, value: string) => void) | undefined);
     if (descriptor === undefined || setter === undefined) throw new Error("no src to watch");
     Object.defineProperty(HTMLImageElement.prototype, "src", {
       ...descriptor,
       set(value: unknown) {
         given.push(String(value));
-        setter.call(this, value);
+        setter.call(this as HTMLImageElement, String(value));
       },
     });
-    const setAttribute = Element.prototype.setAttribute;
+    const original = Reflect.get<Element, "setAttribute">(Element.prototype, "setAttribute");
     Element.prototype.setAttribute = function (name: string, value: string) {
-      if (this instanceof HTMLImageElement && name.toLowerCase() === "src")
-        given.push(String(value));
-      setAttribute.call(this, name, value);
+      if (this instanceof HTMLImageElement && name.toLowerCase() === "src") given.push(value);
+      original.call(this, name, value);
     };
   });
 }
@@ -150,7 +152,7 @@ function inertnessOf(reader: Page, source: string): Promise<string[]> {
         const name = attribute.name.toLowerCase();
         if (name.startsWith("on")) found.push(`handler ${attribute.name}`);
         if (name === "style") found.push("style attribute");
-        if (/href$/.test(name) && !attribute.value.startsWith("#"))
+        if (name.endsWith("href") && !attribute.value.startsWith("#"))
           found.push(`address ${attribute.value}`);
         if (/javascript:|data:|url\(\s*["']?(?!#)/i.test(attribute.value))
           found.push(`value ${attribute.value}`);
@@ -182,11 +184,11 @@ for (let shard = 0; shard < SHARDS; shard += 1) {
       for (const file of files) {
         await startNewKit(page);
         await uploadLogo(page, `${CORPUS}${file}`);
-        seen[file] = await outcomeOf(page);
+        const outcome = await outcomeOf(page);
+        seen[file] = outcome;
         const given = await givenToImages(page);
         // A file that was cleaned is drawn, so there is something here to look at.
-        if (seen[file]?.startsWith("accepted") === true)
-          expect(given.length, file).toBeGreaterThan(0);
+        if (outcome.startsWith("accepted")) expect(given.length, file).toBeGreaterThan(0);
         for (const source of given) {
           expect(source, file).toMatch(/^data:image\/svg\+xml/);
           expect(await inertnessOf(reader, source), file).toEqual([]);

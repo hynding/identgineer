@@ -80,7 +80,7 @@ describe.skipIf(!built)("the brand demo in the built site", () => {
   });
 
   it("is linked from the sandbox page, the identity demo and the tracking demo", () => {
-    for (const from of ["/sandbox/", "/sandbox/identity/", "/sandbox/tracking/"]) {
+    for (const from of ["/sandbox/", "/sandbox/identity/", "/sandbox/tracking/"] as const) {
       expect(linksOf(pageFile(from))).toContain("/sandbox/brand/");
     }
   });
