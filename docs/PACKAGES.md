@@ -58,6 +58,14 @@ stale `dist` to trip over. Each package also has a `publishConfig` with the `exp
 dependencies turned into version ranges (exactly `0.0.0` today). Nothing in the tarball points at
 source.
 
+The `sideEffects` flags are for the bundlers of the projects that install a package. The site and
+the components build bundle the workspace source through `stencil-workspace-sources.ts`, which
+resolves those modules as ones that may have side effects, as they were before the flags existed:
+Stencil groups its lazy bundles after the modules a bundler keeps, and a bundler that read
+`sideEffects: false` regrouped them and made `/sandbox/` and `/sandbox/brand/` load 12 to 16 kB more
+JavaScript, over their budgets. A change to that plugin is a change to the bytes the site loads;
+run the site's Lighthouse check before and after.
+
 The one exception is `@identgineer/components`, whose `.` and `./loader` entries already point at
 built files in the workspace, because Stencil's output is what the site consumes.
 
