@@ -48,4 +48,34 @@ describe("the checked-in token manifest", () => {
       expect(group.label).not.toBe("");
     }
   });
+
+  it("says of a token that is a colour, a shadow or a gradient that it is, by what the source declares and not by its name alone", () => {
+    const kinds = Object.fromEntries(
+      TOKEN_MANIFEST.flatMap((group) => group.tokens).map((token) => [token.name, token.kind]),
+    );
+    const typeOf = new Map(
+      SHARED_TOKENS.map((token) => [`--idg-${token.path.replaceAll(".", "-")}`, token.type]),
+    );
+    for (const [name, type] of typeOf) {
+      const expected =
+        type === "color"
+          ? "colour"
+          : type === "shadow"
+            ? "shadow"
+            : type === "gradient"
+              ? "gradient"
+              : undefined;
+      // Four tokens of type string hold a single colour each, in every design that sets them.
+      const colourStrings = [
+        "--idg-border-color",
+        "--idg-border-control-color",
+        "--idg-surface-background",
+        "--idg-surface-border-color",
+      ];
+      expect(kinds[name], name).toBe(colourStrings.includes(name) ? "colour" : expected);
+    }
+    expect(Object.values(kinds).filter((kind) => kind === "colour")).toHaveLength(35 + 4);
+    expect(Object.values(kinds).filter((kind) => kind === "shadow")).toHaveLength(3);
+    expect(Object.values(kinds).filter((kind) => kind === "gradient")).toHaveLength(1);
+  });
 });
