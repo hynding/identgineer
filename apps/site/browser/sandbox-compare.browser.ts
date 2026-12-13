@@ -594,6 +594,20 @@ test.describe("the panels as the document arrives", () => {
               const after = await panelBoxes(page);
               expect(after.length).toBeGreaterThanOrEqual(3);
               expect(after.slice(0, 2)).toEqual(before);
+              // And the whole row is the panels': no column is left empty beside them, however
+              // wide the row is, as an auto-fit grid of the four had none.
+              const reach = await page.evaluate(() => {
+                const panels = document.querySelector(".sandbox-panels");
+                if (panels === null) throw new Error("no panels");
+                const rights = [...panels.children].map(
+                  (panel) => panel.getBoundingClientRect().right,
+                );
+                return {
+                  panels: Math.round(Math.max(...rights)),
+                  row: Math.round(panels.getBoundingClientRect().right),
+                };
+              });
+              expect(reach.panels).toBe(reach.row);
               const movedPanels = await page.evaluate(() =>
                 (
                   window as unknown as {
