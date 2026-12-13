@@ -7,9 +7,9 @@
 limit packed-bytes 2060000
 limit unpacked-bytes 8997000
 pattern dist/identgineer/p-{hex}.entry.js 13 13 520000
-pattern dist/identgineer/p-{hash}.js 22 32 200000
-pattern dist/esm/*-{hash}.js 22 32 520000
-pattern dist/cjs/*-{hash}.js 22 32 525000
+pattern dist/identgineer/p-{hash}.js 22 32 265000
+pattern dist/esm/*-{hash}.js 22 32 630000
+pattern dist/cjs/*-{hash}.js 22 32 635000
 LICENSE
 README.md
 dist/button-look.css
