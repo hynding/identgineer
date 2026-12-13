@@ -500,7 +500,12 @@ test.describe("the compare view moves nothing", () => {
         // What the compare view could move is the preview and what is under it. The page reports
         // two things of its own there with nothing in the address, which are left out: a stage's
         // note as it is hidden, its frame shown (in the window before, nowhere after), and a box of
-        // the bottom of the window with no element named, before the page has hydrated.
+        // the bottom of the window with no element named, before the page has hydrated. A browser
+        // that paints the document while it is still arriving also moves a panel sideways as the
+        // third arrives beside the two before it (seen with and without the compare view, on a
+        // loaded machine); the panels' columns are set by the room the page gives them, which the
+        // compare view does not change, so a panel moved along its row is left out and one moved up
+        // or down is kept.
         const moved = await page.evaluate(() => {
           const preview = document.querySelector(".sandbox-preview");
           if (preview === null) throw new Error("no preview");
@@ -512,6 +517,8 @@ test.describe("the compare view moves nothing", () => {
           const hiddenNote = ({ element, after }: (typeof recorded)[number]) =>
             element?.matches(".sandbox-stage.is-shown > .sandbox-stage-note") === true &&
             after.every((measure) => measure === 0);
+          const panelAlongItsRow = ({ element, before, after }: (typeof recorded)[number]) =>
+            element?.matches(".sandbox-panels > *") === true && before[1] === after[1];
           return recorded
             .filter(
               ({ element }) =>
@@ -520,7 +527,7 @@ test.describe("the compare view moves nothing", () => {
                   (preview.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING) !==
                     0),
             )
-            .filter((source) => !hiddenNote(source))
+            .filter((source) => !hiddenNote(source) && !panelAlongItsRow(source))
             .map(({ element, before, after }) => ({
               element: `${element?.localName ?? ""}.${element?.className ?? ""}`,
               before,
