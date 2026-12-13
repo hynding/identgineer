@@ -1,0 +1,81 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { request, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { createStaticServer, STRICT_POLICY } from "./static-server.ts";
+
+let root: string;
+let server: Server;
+let origin: string;
+
+beforeEach(async () => {
+  root = mkdtempSync(join(tmpdir(), "static-server-test-"));
+  mkdirSync(join(root, "site/assets"), { recursive: true });
+  writeFileSync(join(root, "site/index.html"), "<!doctype html><title>x</title>");
+  writeFileSync(join(root, "site/assets/app.js"), "export {};");
+  writeFileSync(join(root, "site/assets/app.css"), "a{}");
+  writeFileSync(join(root, "secret.txt"), "secret");
+  server = createStaticServer(join(root, "site"));
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  origin = `http://127.0.0.1:${String((server.address() as AddressInfo).port)}`;
+});
+
+afterEach(async () => {
+  await new Promise((resolve) => server.close(resolve));
+  rmSync(root, { recursive: true, force: true });
+});
+
+describe("the static server of the smoke test", () => {
+  it("serves the index at the root, with the strict policy and the type of the file", async () => {
+    const response = await fetch(`${origin}/`);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("text/html; charset=utf-8");
+    expect(response.headers.get("content-security-policy")).toBe(STRICT_POLICY);
+    expect(await response.text()).toContain("<title>x</title>");
+  });
+
+  it("types scripts and stylesheets, and gives each the policy", async () => {
+    const script = await fetch(`${origin}/assets/app.js`);
+    expect(script.headers.get("content-type")).toBe("text/javascript; charset=utf-8");
+    expect(script.headers.get("content-security-policy")).toBe(STRICT_POLICY);
+    const style = await fetch(`${origin}/assets/app.css`);
+    expect(style.headers.get("content-type")).toBe("text/css; charset=utf-8");
+  });
+
+  it("holds the policy of the site: scripts and styles of its own origin, trusted types", () => {
+    expect(STRICT_POLICY).toBe(
+      "default-src 'self'; style-src 'self'; script-src 'self'; require-trusted-types-for 'script'",
+    );
+  });
+
+  it("answers 404 for a file it does not have, and for a folder", async () => {
+    expect((await fetch(`${origin}/missing.js`)).status).toBe(404);
+    expect((await fetch(`${origin}/assets/`)).status).toBe(404);
+  });
+
+  it("does not leave its folder", async () => {
+    const response = await fetch(`${origin}/%2e%2e/secret.txt`);
+    expect(response.status).toBe(404);
+    expect(await response.text()).not.toContain("secret");
+  });
+
+  it("does not leave its folder by a path sent as it is, which fetch would have normalised", async () => {
+    const { port } = server.address() as AddressInfo;
+    const answer = await new Promise<{ status: number | undefined; body: string }>((resolve) => {
+      request({ host: "127.0.0.1", port, path: "/../secret.txt" }, (response) => {
+        let body = "";
+        response.on("data", (chunk: Buffer) => (body += chunk.toString()));
+        response.on("end", () => {
+          resolve({ status: response.statusCode, body });
+        });
+      }).end();
+    });
+    expect(answer).toEqual({ status: 404, body: "" });
+  });
+
+  it("serves only GET and HEAD", async () => {
+    expect((await fetch(`${origin}/`, { method: "POST" })).status).toBe(405);
+  });
+});

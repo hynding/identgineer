@@ -74,6 +74,18 @@ with custom elements and shadow DOM.
   `data-*`, `slot`, `title`), and so are `style` and React's own event props such as `onClick`.
   `className` adds its classes to the element without taking away the ones the element gives itself.
 
+## An element that script makes
+
+`toast()` of `@identgineer/components` makes its `<idg-toast>` elements itself, so no wrapper names
+them, and a wrapper defines only its own element and the ones its template uses: `IdgToastRegion`
+does not define `idg-toast`. Define it with the entry the wrappers are built on, once:
+
+```ts
+import { defineCustomElement } from "@identgineer/components/custom-elements/idg-toast";
+
+defineCustomElement();
+```
+
 ## Only what you use
 
 The package has one entry, `@identgineer/react`, and `"sideEffects": false`. Each wrapper is in its

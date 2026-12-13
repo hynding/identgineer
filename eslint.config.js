@@ -19,6 +19,10 @@ export default tseslint.config(
       "**/test-results/",
       "**/playwright-report/",
       "cms/generated/",
+      // The example is built from the packed tarballs in a copy outside the workspace
+      // (scripts/react-example), where its imports resolve; here they would not, and every
+      // typed lint rule would read them as errors. The job that builds it type-checks it strictly.
+      "examples/",
     ],
   },
   js.configs.recommended,
