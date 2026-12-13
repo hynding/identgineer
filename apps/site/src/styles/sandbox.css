@@ -118,13 +118,20 @@
   visibility: hidden;
 }
 
-/* The controls, the content and the events: side by side where each has room for a column of
-   fields, one under another where not. */
+/* The controls, the content, the events and the accessibility notes: side by side where each has
+   room for a column of fields, one under another where not. The columns are as many as the width
+   holds, up to the four panels, and are the same however many panels the browser has yet: a page
+   painted while it is still arriving puts each panel in the column it keeps once the next arrives
+   (an auto-fit grid would spread the first two across the row, then move them as a third came). */
 .sandbox-panels {
+  --_panels-gap: calc(var(--idg-space-l) * var(--idg-density-gap-scale));
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--idg-size-m)), 1fr));
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(max(min(100%, var(--idg-size-m)), (100% - 3 * var(--_panels-gap)) / 4), 1fr)
+  );
   align-items: start;
-  gap: calc(var(--idg-space-l) * var(--idg-density-gap-scale));
+  gap: var(--_panels-gap);
 }
 
 .sandbox-panel {
