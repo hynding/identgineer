@@ -104,6 +104,8 @@ packages/tracking     Tracking domain
 apps/site             Project website and sandbox
 cms/                  camis project (Strapi / strapi-php)
 docs/PLAN.md          Feature plan and working process
+docs/PACKAGES.md      What each package publishes, and the tarball gate
+scripts/              Build tooling (package build, tarball gate)
 ```
 
 ## Prerequisites
@@ -120,6 +122,7 @@ pnpm lint          # ESLint with type-aware typescript-eslint
 pnpm typecheck     # tsc across every workspace package
 pnpm test          # Vitest
 pnpm build         # build every package that defines a build script
+pnpm tarball-gate  # pack each package and check the tarball (after building the packages)
 pnpm --filter @identgineer/site dev  # build the website and serve it locally
 pnpm cms:generate  # camis dry run for the CMS (also cms:validate, cms:build); needs CAMIS_DIR
 pnpm contract:live # the identity SDK and brand kit store against a generated strapi-php backend; needs CAMIS_DIR and PHP 8.3 (Composer for the first run)

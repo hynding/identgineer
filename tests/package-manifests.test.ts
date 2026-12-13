@@ -90,3 +90,27 @@ describe.each(SHIPPED_PACKAGE_DIRECTORIES)("the manifest of %s", (directory) => 
     expect(manifest.engines?.node).toBe(root.engines?.node);
   });
 });
+
+// The page that lists what users can import is held to the manifests, so it cannot drift from them.
+describe("docs/PACKAGES.md", () => {
+  const page = readFileSync(join(ROOT, "docs/PACKAGES.md"), "utf8");
+
+  it.each(SHIPPED_PACKAGE_DIRECTORIES)("lists every published entry of %s", (directory) => {
+    const manifest = manifestOf(directory);
+    for (const key of Object.keys(manifest.publishConfig?.exports ?? {})) {
+      const specifier = `@identgineer/${directory}${key === "." ? "" : key.slice(1)}`;
+      expect(page, specifier).toContain(`\`${specifier}\``);
+    }
+  });
+
+  it.each(SHIPPED_PACKAGE_DIRECTORIES)("lists every workspace-only entry of %s", (directory) => {
+    for (const key of WORKSPACE_ONLY_ENTRIES[directory] ?? []) {
+      expect(page, key).toContain(`\`@identgineer/${directory}${key.slice(1)}\``);
+    }
+  });
+
+  it("says the scope is a placeholder and what the licence decision is", () => {
+    expect(page).toMatch(/placeholder/i);
+    expect(page).toMatch(/Open decisions/);
+  });
+});

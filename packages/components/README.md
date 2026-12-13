@@ -234,7 +234,10 @@ strings and `url()`, whose whitespace it keeps, and never an escaped one. A page
 some sizes and variants can make the look with those alone, at its own build, with
 `buttonLookOfComponent({ sizes: ["sm"], variants: ["ghost"] })` from
 `@identgineer/components/button-look`, and write it into a stylesheet it already loads (the site's
-sandbox does, since each file it serves carries headers larger than the look).
+sandbox does, since each file it serves carries headers larger than the look). That entry is for
+this repository's own builds: it reads the component's stylesheets from `src`, so it is not in the
+published package (see [docs/PACKAGES.md](../../docs/PACKAGES.md)); a project outside the repository
+uses the finished `button-look.css`.
 
 ```html
 <link rel="stylesheet" href="button-look.css" />
@@ -2134,7 +2137,7 @@ pnpm --filter @identgineer/components test:browser   # real-browser tests agains
 - **Variations in the build.** `@identgineer/variations` is TypeScript source with `.ts` import
   specifiers. Stencil only compiles its own `src`, so `stencil.config.ts` uses a small rollup
   plugin, `stencil-workspace-sources.ts` (exported as
-  `@identgineer/components/stencil-workspace-sources` for `apps/site`'s build), that transpiles
+  `@identgineer/components/stencil-workspace-sources` for `apps/site`'s build, and not published), that transpiles
   that package's files (and nothing else), and `tsconfig.json` allows `.ts`
   import specifiers for the type check while `tsconfig.build.json` turns that off again, which
   emit requires. The `variation-switcher.html` fixture loads the bootstrap script from
