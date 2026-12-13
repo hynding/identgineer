@@ -94,6 +94,15 @@ describe("checkTarball", () => {
     );
   });
 
+  it("fails a packed README with a relative link that leaves the package", () => {
+    const result = problems(
+      tarball((t) => t.texts.set("README.md", "See [the tokens](../tokens/README.md).")),
+    );
+    expect(result).toEqual([
+      "README.md links to ../tokens/README.md, which is outside the package: link the repository's url instead",
+    ]);
+  });
+
   it("fails a secret-looking string in a packed file", () => {
     const result = problems(
       tarball((t) =>

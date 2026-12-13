@@ -3,6 +3,7 @@ import { bareImports } from "./bare-imports.ts";
 import { findDeniedFiles } from "./deny-patterns.ts";
 import { checkManifest, type PackedManifest } from "./manifest-check.ts";
 import type { PackedFile, Problem } from "./problem.ts";
+import { relativeLinkProblems } from "./readme-links.ts";
 import { scanText } from "./text-scan.ts";
 
 export interface TarballContents {
@@ -38,6 +39,9 @@ export function checkTarball(
     ...findDeniedFiles(paths),
     ...compareWithAllowlist(contents.files, contents.packedBytes, allowlist),
     ...[...contents.texts].flatMap(([path, text]) => scanText(path, text, options.buildRoots)),
+    ...[...contents.texts]
+      .filter(([path]) => path.endsWith(".md"))
+      .flatMap(([path, text]) => relativeLinkProblems(path, text, paths)),
     ...checkManifest(contents.manifest, paths, {
       importedFrom,
       workspacePackages: options.workspacePackages,
