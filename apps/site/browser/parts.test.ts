@@ -45,6 +45,7 @@ describe("the browser suite's parts", () => {
       "sandbox-look",
       "sandbox-inspect",
       "sandbox-compare",
+      "sandbox-bar-fit",
       "rows",
       "identity-demo",
       "tracking-demo",
@@ -64,6 +65,7 @@ describe("the browser suite's parts", () => {
     expect(PARTS["sandbox-look"]).toEqual(["--grep", "@sandbox-look"]);
     expect(PARTS["sandbox-inspect"]).toEqual(["--grep", "@sandbox-inspect"]);
     expect(PARTS["sandbox-compare"]).toEqual(["--grep", "@sandbox-compare"]);
+    expect(PARTS["sandbox-bar-fit"]).toEqual(["--grep", "@sandbox-bar-fit"]);
     expect(PARTS.rows).toEqual(["--grep", "@rows-sweep"]);
     expect(PARTS["identity-demo"]).toEqual(["--grep", "@identity-demo"]);
     expect(PARTS["tracking-demo"]).toEqual(["--grep", "@tracking-demo"]);
@@ -75,12 +77,12 @@ describe("the browser suite's parts", () => {
     expect(PARTS["examples-no-calc-size-b"]).toEqual(["--grep", "@examples-no-calc-size-b"]);
     expect(PARTS.layouts).toEqual([
       "--grep-invert",
-      "@fit-|@examples-|@tables-|@axe-|@account-|@sandbox-fit|@sandbox-height|@sandbox-snippets|@sandbox-slots|@sandbox-look|@sandbox-inspect|@sandbox-compare|@rows-sweep|@identity-demo|@tracking-demo|@brand-demo",
+      "@fit-|@examples-|@tables-|@axe-|@account-|@sandbox-fit|@sandbox-height|@sandbox-snippets|@sandbox-slots|@sandbox-look|@sandbox-inspect|@sandbox-compare|@sandbox-bar-fit|@rows-sweep|@identity-demo|@tracking-demo|@brand-demo",
       "layouts.browser",
     ]);
     expect(PARTS["rest-1"]).toEqual([
       "--grep-invert",
-      "@fit-|@examples-|@tables-|@axe-|@account-|@sandbox-fit|@sandbox-height|@sandbox-snippets|@sandbox-slots|@sandbox-look|@sandbox-inspect|@sandbox-compare|@rows-sweep|@identity-demo|@tracking-demo|@brand-demo",
+      "@fit-|@examples-|@tables-|@axe-|@account-|@sandbox-fit|@sandbox-height|@sandbox-snippets|@sandbox-slots|@sandbox-look|@sandbox-inspect|@sandbox-compare|@sandbox-bar-fit|@rows-sweep|@identity-demo|@tracking-demo|@brand-demo",
       "/browser/(navigation|gallery|tables|rules|balance)",
     ]);
   });
