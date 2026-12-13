@@ -36,6 +36,9 @@ const ALL_TOKENS = TOKEN_MANIFEST.flatMap((group) =>
 
 const TAG = { tag: SANDBOX_COMPARE_TAG };
 
+const DESIGNS = REGISTRY.design.variations.map((variation) => variation.id);
+const UX_MODES = REGISTRY.ux.variations.map((variation) => variation.id);
+
 const CARD = "/sandbox/#v=1&component=idg-card&prop.heading=Title&slot=Text";
 const LOOKS =
   "&preview.theme=tidal&compare=1&compare.theme=ember&compare.design=glass&compare.scheme=dark";
@@ -844,6 +847,92 @@ test.describe("the compare mark", () => {
   );
 });
 
+// The place the compare mark holds is the second look's exactly, whatever the look and the text
+// size: in every design, each UX mode in turn, at 100% and 200% text, with the two looks stacked
+// (a phone, a split hero) and side by side, the panels painted before the page hydrates are where
+// they are once it has.
+test.describe("the place held for the second look", () => {
+  test.use({ baseURL: SERVED_IN_TWO_ORIGIN });
+  const EVENTS_PANEL = '<section class="sandbox-panel" aria-labelledby="sandbox-events"';
+  const PLACES = [
+    { layout: "top-bar", width: 390, height: 844 },
+    { layout: "split-hero", width: 1024, height: 768 },
+    { layout: "top-bar", width: 1440, height: 900 },
+  ] as const;
+
+  for (const design of DESIGNS) {
+    test(
+      `is the second look's in ${design}, in every UX mode, at 100% and 200% text`,
+      TAG,
+      async ({ page }) => {
+        test.setTimeout(180_000);
+        const problems: string[] = [];
+        let index = DESIGNS.indexOf(design);
+        for (const enlarged of [false, true]) {
+          if (enlarged) await setBrowserTextSize(page, 200);
+          for (const { layout, width, height } of PLACES) {
+            const ux = UX_MODES[index % UX_MODES.length] ?? "comfortable";
+            index += 1;
+            const where = `${layout} ${String(width)}px ${ux} ${enlarged ? "200%" : "100%"}`;
+            const served = await serveInTwo("/sandbox/", EVENTS_PANEL);
+            try {
+              await page.setViewportSize({ width, height });
+              await page.goto(
+                `/sandbox/?idg-design=${design}&idg-layout=${layout}&idg-ux=${ux}#v=1&component=idg-button&compare=1&compare.theme=ember`,
+                { waitUntil: "commit" },
+              );
+              await page.waitForFunction(
+                () =>
+                  document.querySelector('[aria-labelledby="sandbox-slots"]') !== null &&
+                  document.querySelector('[aria-labelledby="sandbox-events"]') === null,
+              );
+              await page.evaluate(
+                () =>
+                  new Promise((resolve) =>
+                    requestAnimationFrame(() => requestAnimationFrame(resolve)),
+                  ),
+              );
+              // The first stage and the first two panels, which are there before and after.
+              const boxes = () =>
+                page.evaluate(() =>
+                  [
+                    document.querySelector(".sandbox-stage"),
+                    ...document.querySelectorAll(".sandbox-panels > *"),
+                  ]
+                    .slice(0, 3)
+                    .map((element) => {
+                      const {
+                        x,
+                        y,
+                        width: wide,
+                      } = element?.getBoundingClientRect() ?? new DOMRect();
+                      return [x, y, wide].map(Math.round).join(",");
+                    }),
+                );
+              const expected = await boxes();
+              served.release();
+              await hydrated(page, "site-sandbox-page");
+              await expect(page.locator(".sandbox-stage")).toHaveCount(2);
+              const actual = await boxes();
+              if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+                problems.push(
+                  `${where}: ${JSON.stringify(expected)} became ${JSON.stringify(actual)}`,
+                );
+              }
+            } finally {
+              served.release();
+              // Off the page before its server closes, so that nothing it still asks for is refused.
+              await page.goto("about:blank");
+              await served.close();
+            }
+          }
+        }
+        expect(problems).toEqual([]);
+      },
+    );
+  }
+});
+
 test.describe("the token inspector, compared", () => {
   const FIRST_LOOK = "&preview.theme=tidal&preview.scheme=light";
   const SECOND_LOOK = "&compare.theme=ember&compare.design=glass&compare.scheme=dark";
@@ -968,8 +1057,6 @@ test.describe("the token inspector, compared", () => {
   });
 });
 
-const DESIGNS = REGISTRY.design.variations.map((variation) => variation.id);
-const UX_MODES = REGISTRY.ux.variations.map((variation) => variation.id);
 const FIT_WIDTHS = [320, 390, 768, 1024, 1440, 1920] as const;
 
 // The compare view on, both bars open and the inspector open with its compare controls, in each
