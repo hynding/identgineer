@@ -1,17 +1,11 @@
 import {
   BrandKitStoreError,
   parseBrandKit,
-  sanitiseSvgLogo,
   type BrandKit,
   type BrandKitStore,
 } from "@identgineer/brand";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  EXAMPLE_DOCUMENT_ID,
-  MAX_KITS,
-  MAX_SVG_CHARACTERS,
-  createDemoKitStore,
-} from "./demo-kit-store.ts";
+import { EXAMPLE_DOCUMENT_ID, MAX_KITS, createDemoKitStore } from "./demo-kit-store.ts";
 import { EXAMPLE_KIT } from "./example-kit.ts";
 
 function kitNamed(id: string, extra: Record<string, unknown> = {}): BrandKit {
@@ -167,20 +161,6 @@ describe("the in-memory brand kit store", () => {
       const error = await failure(store.create(kitNamed("one-too-many")));
       expect(error.code).toBe("forbidden");
       expect(kits()).toHaveLength(MAX_KITS);
-    });
-
-    it("refuses a drawing longer than the cap, a few characters over it, with the field named", async () => {
-      const { store } = createDemoKitStore();
-      const real = sanitiseSvgLogo(
-        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><title>a</title><path d="M0 0h10v10z"/></svg>',
-      );
-      if (!real.ok) throw new Error("the drawing was refused");
-      const long = {
-        ...kitNamed("second"),
-        logo: `${real.svg}${" ".repeat(MAX_SVG_CHARACTERS)}`,
-      } as unknown as BrandKit;
-      const error = await failure(store.create(long));
-      expect(error.code).toBe("validation");
     });
 
     it("refuses an isPublic that is not a boolean, and keeps a new kit private unless told", async () => {

@@ -1,4 +1,9 @@
-import { emitBrandThemeCss, generateBrandTheme, parseBrandKit } from "@identgineer/brand";
+import {
+  emitBrandThemeCss,
+  generateBrandTheme,
+  parseBrandKit,
+  type BrandThemeDocument,
+} from "@identgineer/brand";
 import { describe, expect, it } from "vitest";
 import { EXAMPLE_THEME } from "./example-kit.ts";
 import {
@@ -9,6 +14,12 @@ import {
 } from "./theme-properties.ts";
 
 const CSS = emitBrandThemeCss(EXAMPLE_THEME);
+
+/** The value of a colour role in a scheme of a theme's document. */
+function colourOf(scheme: BrandThemeDocument["light"], role: string): string | undefined {
+  const token = scheme.color[role];
+  return typeof token === "object" ? token.$value : undefined;
+}
 
 /** A style object that records what is set on it, as the CSSOM would hold it. */
 function recordingStyle() {
@@ -41,10 +52,10 @@ describe("the properties of a generated theme", () => {
     expect(dark).toContainEqual(["color-scheme", "dark"]);
     expect(light).toContainEqual(["--idg-brand-radius-md", "0.5rem"]);
     expect(Object.fromEntries(light)["--idg-color-accent"]).toBe(
-      EXAMPLE_THEME.document.light.color.accent.$value,
+      colourOf(EXAMPLE_THEME.document.light, "accent"),
     );
     expect(Object.fromEntries(dark)["--idg-color-bg"]).toBe(
-      EXAMPLE_THEME.document.dark.color.bg.$value,
+      colourOf(EXAMPLE_THEME.document.dark, "bg"),
     );
   });
 
