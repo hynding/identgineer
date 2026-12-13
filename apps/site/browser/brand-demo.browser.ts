@@ -4,7 +4,10 @@ import { emitBrandThemeCss } from "@identgineer/brand/emit";
 import { contrastRatio } from "@identgineer/tokens";
 import { REGISTRY } from "@identgineer/variations";
 import { expect, test } from "./fixtures";
+import { hydrated } from "./pages";
 import {
+  DEMO_PATH,
+  arrived,
   choose,
   editor,
   editorField,
@@ -219,14 +222,13 @@ test.describe("the generated theme on the page", () => {
       TAG,
       async ({ page }) => {
         test.setTimeout(90_000);
-        // The components fade between colours; the colours read are the ones they arrive at.
-        await page.emulateMedia({ reducedMotion: "reduce" });
         await openDemo(page);
         await choose(page, "Colour scheme of the preview", scheme);
         const problems: string[] = [];
         for (const primary of EXTREME_PRIMARIES) {
           await saveWithPrimary(page, primary);
           await expect(region(page)).toHaveAttribute("data-scheme", scheme);
+          await arrived(page);
           const drawn = await drawnColours(page);
           const check = (what: string, first: string, second: string, minimum: number) => {
             const ratio = contrastRatio(first, second);
@@ -358,3 +360,89 @@ test.describe("what the demo touches", () => {
     },
   );
 });
+
+const CLIENT_BUILD = "**/build/site.esm.js";
+const TARGETS = [
+  ".brand-kits",
+  "idg-brand-editor",
+  "idg-brand-swatches.brand-demo-colours",
+  "idg-brand-export",
+  ".brand-controls",
+  ".brand-region",
+  ".demo-section:last-of-type",
+] as const;
+
+async function recordShifts(page: import("@playwright/test").Page): Promise<void> {
+  await page.addInitScript(() => {
+    const shifts: number[] = [];
+    Object.assign(window, { shifts });
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) {
+        const shift = entry as PerformanceEntry & { value: number; hadRecentInput: boolean };
+        if (!shift.hadRecentInput) shifts.push(shift.value);
+      }
+    }).observe({ type: "layout-shift", buffered: true });
+  });
+}
+
+function boxes(page: import("@playwright/test").Page): Promise<Record<string, number[] | null>> {
+  return page.evaluate(async (targets) => {
+    await document.fonts.ready;
+    return Object.fromEntries(
+      targets.map((selector) => {
+        const element = document.querySelector(selector);
+        if (element === null) return [selector, null];
+        const box = element.getBoundingClientRect();
+        return [selector, [box.x, box.y + window.scrollY, box.width, box.height].map(Math.round)];
+      }),
+    );
+  }, TARGETS);
+}
+
+// The page is drawn on the server as a new session shows it. What the script does when it takes the
+// page over (the editor and the other components load, the region is given its properties) shifts
+// nothing in the page's first screens and registers no layout shift. Two components finish their
+// own drawing when they load, and each is far below the first screens: the editor's preview grows by
+// a few pixels, and the preview's table (`idg-table`) gains the padding of its cells, which the
+// component adopts as a stylesheet only once it has loaded. So the blocks are held to the same
+// columns throughout, and to the same places down to the editor's end, where the page is long.
+for (const [width, height] of [
+  [390, 844],
+  [1024, 768],
+  [1440, 900],
+] as const) {
+  test(
+    `keeps the first screens and every column where the server drew them when the script takes over, at ${String(width)}px, with no layout shift`,
+    TAG,
+    async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await recordShifts(page);
+      await page.route(CLIENT_BUILD, (route) =>
+        route.fulfill({ contentType: "text/javascript", body: "" }),
+      );
+      await page.goto(DEMO_PATH);
+      const drawn = await boxes(page);
+      await page.unroute(CLIENT_BUILD);
+      await page.goto(DEMO_PATH);
+      const before = await page.evaluate(
+        () => (window as unknown as { shifts: number[] }).shifts.length,
+      );
+      await hydrated(page, "site-brand-demo-page");
+      await expect(editor(page).getByRole("button", { name: "Save brand kit" })).toBeVisible();
+      const taken = await boxes(page);
+      const columns = (all: Record<string, number[] | null>) =>
+        Object.fromEntries(
+          Object.entries(all).map(([name, box]) => [name, box === null ? null : [box[0], box[2]]]),
+        );
+      expect(columns(taken)).toEqual(columns(drawn));
+      for (const name of [".brand-kits", "idg-brand-editor"]) {
+        expect(taken[name]?.slice(0, 3), name).toEqual(drawn[name]?.slice(0, 3));
+      }
+      const total = await page.evaluate(() =>
+        (window as unknown as { shifts: number[] }).shifts.reduce((sum, value) => sum + value, 0),
+      );
+      expect(before).toBeGreaterThanOrEqual(0);
+      expect(total).toBe(0);
+    },
+  );
+}

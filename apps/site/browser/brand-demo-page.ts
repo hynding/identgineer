@@ -88,3 +88,29 @@ export async function startNewKit(page: Page): Promise<void> {
   await page.getByRole("button", { name: "New kit", exact: true }).click();
   await expect(editorField(page, "Name")).toHaveValue("");
 }
+
+/**
+ * Waits until every transition running in the region, in the shadow trees of its components too,
+ * has arrived: what a test reads after a change is then the colour the components end on and not
+ * one on the way. Frames are awaited first so that a transition the change started has begun.
+ */
+export async function arrived(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    for (let frame = 0; frame < 3; frame += 1) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+    const running: Animation[] = [];
+    const visit = (root: Element | ShadowRoot): void => {
+      for (const element of root.querySelectorAll("*")) {
+        running.push(...element.getAnimations());
+        if (element.shadowRoot !== null) visit(element.shadowRoot);
+      }
+    };
+    const target = document.querySelector(".brand-region");
+    if (target !== null) {
+      running.push(...target.getAnimations());
+      visit(target);
+    }
+    await Promise.allSettled(running.map((animation) => animation.finished));
+  });
+}
