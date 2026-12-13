@@ -24,6 +24,7 @@ import {
   type FrameBounds,
 } from "../../sandbox/frame-height";
 import { FIRST_VIEW, sideOf, viewAfter, type FrameView } from "../../sandbox/frame-sides";
+import { COMPARE_MARK } from "../../sandbox/compare-mark";
 import {
   PRESET_WIDTHS,
   WIDTH_MAX,
@@ -328,6 +329,18 @@ export class SiteSandboxPage {
     });
   }
 
+  /**
+   * The root's compare mark (`COMPARE_MARK`), which the head's script sets from the address before
+   * the first paint and the stylesheet holds the second look's place by, is the page's state from
+   * the first render on: set while the second look is drawn and taken off while it is not, before
+   * the render that draws or removes it, so no place is held for a look that is not drawn.
+   */
+  componentWillRender() {
+    const root = document.documentElement;
+    if (this.second === undefined) root.removeAttribute(COMPARE_MARK);
+    else root.setAttribute(COMPARE_MARK, "");
+  }
+
   componentDidLoad() {
     this.loaded = true;
     for (const side of SIDES) this.loadFrameWhenIdle(side);
@@ -385,6 +398,7 @@ export class SiteSandboxPage {
   }
 
   disconnectedCallback() {
+    document.documentElement.removeAttribute(COMPARE_MARK);
     for (const side of SIDES) clearTimeout(this.silenceTimers[side]);
     window.removeEventListener("message", this.received);
     window.removeEventListener("hashchange", this.addressChanged);
@@ -1695,7 +1709,7 @@ export class SiteSandboxPage {
         </div>
         {/* Compared, the second bar and stage follow the first stage: beside it where there is room
             for two, the bars side by side while the first is closed, and under it where not. */}
-        <div class={{ "sandbox-preview": true, "is-comparing": this.second !== undefined }}>
+        <div class="sandbox-preview">
           {this.renderBar(state)}
           {this.renderStage("first", entry, state, this.first)}
           {this.second === undefined

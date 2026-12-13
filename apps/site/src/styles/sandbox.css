@@ -224,47 +224,107 @@
    for two, the stages are side by side, and the bars too while the first is closed, each summary
    its bar's name alone, so the row is as tall as the first bar was; open, the first bar spans both
    and the second is over its stage. So turning the view on, which is done in the open first bar,
-   moves nothing above the first stage, and nor does a link that turns it on as the page hydrates. */
+   moves nothing above the first stage.
+
+   The arrangement follows the root's compare mark (`data-sandbox-compare`), not the page's own
+   markup: a script in the head sets it before the first paint when the address turns the view on,
+   and the page keeps it equal to its state from then on. Until the page has drawn the second look,
+   its place is held by two boxes of the preview's own (its `::before` and `::after`), each as large
+   as the closed second bar and the second stage the page then draws in their place: the bar its
+   name alone, closed, in every arrangement, and the stage its frame's least height (128px, as the
+   first stage is drawn) or its note's, whichever is the more. So a link that turns the view on
+   moves nothing as the page hydrates, the two looks stacked or side by side. */
+.sandbox-bar-second:not([open]) > summary > .sandbox-bar-words {
+  display: none;
+}
+
+:root[data-sandbox-compare] .sandbox-preview:not(:has(> .sandbox-bar-second))::before,
+:root[data-sandbox-compare] .sandbox-preview:not(:has(> .sandbox-bar-second))::after {
+  display: block;
+  box-sizing: border-box;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The second bar, closed: its summary's box, with its name. */
+:root[data-sandbox-compare] .sandbox-preview:not(:has(> .sandbox-bar-second))::before {
+  content: "Second look";
+  grid-row: 3;
+  min-block-size: 2.75rem;
+  padding-block: var(--idg-space-2xs);
+  visibility: hidden;
+}
+
+/* The second stage, its frame not yet shown: the stage's border around the frame's least height,
+   or around the note, as the stage holds both in one cell. */
+:root[data-sandbox-compare] .sandbox-preview:not(:has(> .sandbox-bar-second))::after {
+  content: "Loading the preview…";
+  grid-row: 4;
+  display: flex;
+  align-items: center;
+  min-block-size: calc(128px + 2 * var(--idg-border-width));
+  padding: var(--idg-space-m);
+  border: var(--idg-border-width) var(--idg-border-style) var(--idg-color-border);
+  border-radius: var(--idg-shape-radius-md);
+  background: var(--idg-color-bg);
+  color: var(--idg-color-text-muted);
+}
+
 @container sandbox (min-width: 44rem) {
-  .sandbox-preview.is-comparing {
+  :root[data-sandbox-compare] .sandbox-preview {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
     column-gap: calc(var(--idg-space-m) * var(--idg-density-gap-scale));
   }
 
-  .is-comparing > .sandbox-bar {
+  :root[data-sandbox-compare] .sandbox-preview > .sandbox-bar {
     grid-area: 1 / 1;
   }
 
-  .is-comparing > .sandbox-bar-second {
+  :root[data-sandbox-compare] .sandbox-preview > .sandbox-bar-second,
+  :root[data-sandbox-compare] .sandbox-preview:not(:has(> .sandbox-bar-second))::before {
     grid-area: 1 / 2;
   }
 
-  .is-comparing > .sandbox-bar + .sandbox-stage {
+  :root[data-sandbox-compare] .sandbox-preview > .sandbox-bar + .sandbox-stage {
     grid-area: 2 / 1;
   }
 
-  .is-comparing > .sandbox-bar-second + .sandbox-stage {
+  :root[data-sandbox-compare] .sandbox-preview > .sandbox-bar-second + .sandbox-stage,
+  :root[data-sandbox-compare] .sandbox-preview:not(:has(> .sandbox-bar-second))::after {
     grid-area: 2 / 2;
   }
 
-  .is-comparing > .sandbox-bar[open] {
+  /* Side by side, each box of the place held is as tall as its row: the first bar's, closed, and
+     the first stage's, which the second's are as they are drawn. */
+  :root[data-sandbox-compare] .sandbox-preview:not(:has(> .sandbox-bar-second))::before,
+  :root[data-sandbox-compare] .sandbox-preview:not(:has(> .sandbox-bar-second))::after {
+    align-self: stretch;
+  }
+
+  :root[data-sandbox-compare] .sandbox-preview > .sandbox-bar[open] {
     grid-column: 1 / -1;
   }
 
-  .is-comparing:has(> .sandbox-bar[open]) > .sandbox-bar + .sandbox-stage {
+  :root[data-sandbox-compare]
+    .sandbox-preview:has(> .sandbox-bar[open])
+    > .sandbox-bar
+    + .sandbox-stage {
     grid-row: 2 / span 2;
   }
 
-  .is-comparing:has(> .sandbox-bar[open]) > .sandbox-bar-second {
+  :root[data-sandbox-compare] .sandbox-preview:has(> .sandbox-bar[open]) > .sandbox-bar-second {
     grid-row: 2;
   }
 
-  .is-comparing:has(> .sandbox-bar[open]) > .sandbox-bar-second + .sandbox-stage {
+  :root[data-sandbox-compare]
+    .sandbox-preview:has(> .sandbox-bar[open])
+    > .sandbox-bar-second
+    + .sandbox-stage {
     grid-row: 3;
   }
 
-  .is-comparing > * > summary > .sandbox-bar-words {
+  :root[data-sandbox-compare] .sandbox-preview > * > summary > .sandbox-bar-words {
     display: none;
   }
 }
