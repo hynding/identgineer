@@ -400,88 +400,110 @@ test.describe("what the demo touches", () => {
   );
 });
 
-const CLIENT_BUILD = "**/build/site.esm.js";
-const TARGETS = [
-  ".brand-kits",
-  "idg-brand-editor",
-  "idg-brand-swatches.brand-demo-colours",
-  "idg-brand-export",
-  ".brand-controls",
-  ".brand-region",
-  ".demo-section:last-of-type",
+// The page's own scripts are held back until the page has been painted and scrolled to the place
+// being watched, so that what the script draws is drawn where a visitor could be looking at it.
+const PLACES = [
+  ["the top", "top"],
+  ["the editor", "idg-brand-editor"],
+  ["the preview region", ".brand-region"],
+  ["the saved kit", "#brand-saved"],
+  ["the bottom", "bottom"],
 ] as const;
 
-async function recordShifts(page: import("@playwright/test").Page): Promise<void> {
+/**
+ * Opens the page with its script held back, scrolls to `target` and lets the script run. Returns
+ * every layout shift of the whole page from that moment, whatever its source, and how far the page
+ * was scrolled before and after.
+ */
+async function shiftsWhenScriptRuns(
+  page: import("@playwright/test").Page,
+  target: string,
+): Promise<{ shifts: unknown[]; before: number; scrolled: number }> {
   await page.addInitScript(() => {
-    const shifts: number[] = [];
+    const shifts: { at: number; value: number; sources: string[] }[] = [];
     Object.assign(window, { shifts });
     new PerformanceObserver((list) => {
       for (const entry of list.getEntries()) {
-        const shift = entry as PerformanceEntry & { value: number; hadRecentInput: boolean };
-        if (!shift.hadRecentInput) shifts.push(shift.value);
+        const shift = entry as PerformanceEntry & {
+          value: number;
+          hadRecentInput: boolean;
+          sources: { node: Node | null }[];
+        };
+        if (shift.hadRecentInput) continue;
+        shifts.push({
+          at: entry.startTime,
+          value: shift.value,
+          sources: shift.sources.map((source) =>
+            source.node instanceof Element
+              ? source.node.localName + (source.node.id === "" ? "" : `#${source.node.id}`)
+              : "none",
+          ),
+        });
       }
     }).observe({ type: "layout-shift", buffered: true });
   });
-}
-
-function boxes(page: import("@playwright/test").Page): Promise<Record<string, number[] | null>> {
-  return page.evaluate(async (targets) => {
+  let release = (): void => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/build/**", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto(DEMO_PATH, { waitUntil: "commit" });
+  await page.waitForFunction(
+    () => performance.getEntriesByName("first-contentful-paint").length > 0,
+  );
+  await expect(page.locator("footer")).toBeAttached();
+  await expect(page.locator(".brand-region idg-table")).toBeAttached();
+  await page.evaluate(async (place) => {
     await document.fonts.ready;
-    return Object.fromEntries(
-      targets.map((selector) => {
-        const element = document.querySelector(selector);
-        if (element === null) return [selector, null];
-        const box = element.getBoundingClientRect();
-        return [selector, [box.x, box.y + window.scrollY, box.width, box.height].map(Math.round)];
-      }),
-    );
-  }, TARGETS);
+    if (place === "top") return;
+    if (place === "bottom") window.scrollTo(0, document.documentElement.scrollHeight);
+    else document.querySelector(place)?.scrollIntoView({ block: "start" });
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  }, target);
+  const before = await page.evaluate(() => scrollY);
+  // The scroll happened, wherever the place is: a place that stays at the top watches nothing.
+  if (target === "top") expect(before).toBe(0);
+  else expect(before, `the page scrolled to ${target}`).toBeGreaterThan(0);
+  await page.evaluate(() => {
+    Object.assign(window, { released: performance.now() });
+  });
+  release();
+  await hydrated(page, "site-brand-demo-page");
+  await expect(editor(page).getByRole("button", { name: "Save brand kit" })).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(page.locator(".brand-region idg-table")).toHaveClass(/hydrated/);
+  await expect(page.locator(".brand-controls idg-select").first()).toHaveClass(/hydrated/);
+  const after = await page.evaluate(async () => {
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const seen = window as unknown as { shifts: { at: number }[]; released: number };
+    return { shifts: seen.shifts.filter((shift) => shift.at >= seen.released), scrolled: scrollY };
+  });
+  return { shifts: after.shifts, before, scrolled: after.scrolled };
 }
 
-// The page is drawn on the server as a new session shows it. What the script does when it takes the
-// page over (the editor and the other components load, the region is given its properties) shifts
-// nothing in the page's first screens and registers no layout shift. Two components finish their
-// own drawing when they load, and each is far below the first screens: the editor's preview grows by
-// a few pixels, and the preview's table (`idg-table`) gains the padding of its cells, which the
-// component adopts as a stylesheet only once it has loaded. So the blocks are held to the same
-// columns throughout, and to the same places down to the editor's end, where the page is long.
+// The page is drawn on the server as a new session shows it, and the script takes over from that
+// drawing: nothing a visitor is looking at moves when it does, wherever on the page that is. Every
+// layout shift of the whole page counts, and a block that was drawn smaller than it ends up is one.
 for (const [width, height] of [
   [390, 844],
   [1024, 768],
   [1440, 900],
 ] as const) {
-  test(
-    `keeps the first screens and every column where the server drew them when the script takes over, at ${String(width)}px, with no layout shift`,
-    TAG,
-    async ({ page }) => {
-      await page.setViewportSize({ width, height });
-      await recordShifts(page);
-      await page.route(CLIENT_BUILD, (route) =>
-        route.fulfill({ contentType: "text/javascript", body: "" }),
-      );
-      await page.goto(DEMO_PATH);
-      const drawn = await boxes(page);
-      await page.unroute(CLIENT_BUILD);
-      await page.goto(DEMO_PATH);
-      const before = await page.evaluate(
-        () => (window as unknown as { shifts: number[] }).shifts.length,
-      );
-      await hydrated(page, "site-brand-demo-page");
-      await expect(editor(page).getByRole("button", { name: "Save brand kit" })).toBeVisible();
-      const taken = await boxes(page);
-      const columns = (all: Record<string, number[] | null>) =>
-        Object.fromEntries(
-          Object.entries(all).map(([name, box]) => [name, box === null ? null : [box[0], box[2]]]),
-        );
-      expect(columns(taken)).toEqual(columns(drawn));
-      for (const name of [".brand-kits", "idg-brand-editor"]) {
-        expect(taken[name]?.slice(0, 3), name).toEqual(drawn[name]?.slice(0, 3));
-      }
-      const total = await page.evaluate(() =>
-        (window as unknown as { shifts: number[] }).shifts.reduce((sum, value) => sum + value, 0),
-      );
-      expect(before).toBeGreaterThanOrEqual(0);
-      expect(total).toBe(0);
-    },
-  );
+  for (const [name, target] of PLACES) {
+    test(
+      `moves nothing when its script runs, at ${String(width)}x${String(height)} with ${name} in view`,
+      TAG,
+      async ({ page }) => {
+        test.setTimeout(60_000);
+        await page.setViewportSize({ width, height });
+        const { shifts, before, scrolled } = await shiftsWhenScriptRuns(page, target);
+        expect(shifts).toEqual([]);
+        expect(scrolled).toBe(before);
+      },
+    );
+  }
 }
