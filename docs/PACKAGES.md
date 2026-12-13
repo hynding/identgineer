@@ -192,7 +192,7 @@ did not at first, for two reasons:
 What changes for a user of the components: nothing at run time. In declarations, `el.spellcheck` and
 `el.autocapitalize` are the component's strings, which they already were for a consumer who skips
 the check of libraries, and `HTMLIdgInputElement` and `HTMLIdgTextareaElement` are not assignable to
-`HTMLElement`, which they were not before either (the same two properties differ). `RadioGroupOrientation`
+`HTMLElement`, which they were not before either (the same two properties differ). For the same reason `if (el instanceof HTMLElement)` narrows such an element to `never`: write `el instanceof Element`, or check `el.localName === "idg-input"`, instead. `RadioGroupOrientation`
 is a new export. The gate holds a consumer file to this under both resolutions: it reads and
 assigns the strings, takes the element from `document.querySelector`, and builds the `JSX`
 and `Components` props. It does not check Stencil's `JSX.IntrinsicElements`, which is declared in

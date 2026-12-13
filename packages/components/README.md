@@ -406,7 +406,7 @@ turns spell checking off. Both are string properties of the element (`input.spel
 as they are attributes, and the same holds for `idg-textarea`. The declarations say so: `HTMLElement`
 types them differently (`spellcheck` is a boolean), so the element interfaces of these two
 components leave those two properties of `HTMLElement` out, which means a `HTMLIdgInputElement`
-is not assignable to `HTMLElement` for a compiler, though it is one at run time.
+is not assignable to `HTMLElement` for a compiler, though it is one at run time. For the same reason `if (el instanceof HTMLElement)` narrows such an element to `never`: write `el instanceof Element`, or check `el.localName === "idg-input"`, instead.
 
 **Autofill and password managers.** Everything a password manager reads is on the native input:
 `type`, `name`, `autocomplete` (use `username` and `current-password` or `new-password`) and
