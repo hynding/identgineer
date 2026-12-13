@@ -33,6 +33,21 @@ export function coloursDisclosure(page: Page): Locator {
   return page.locator("details.brand-colours");
 }
 
+/** The disclosure that holds the saved kit's export, closed until it is asked for. */
+export function exportDisclosure(page: Page): Locator {
+  return page.locator("details.brand-export");
+}
+
+/** The saved kit's export, which the page draws only while its disclosure is open: this opens it and waits for it. */
+export async function openExport(page: Page): Promise<Locator> {
+  if ((await exportDisclosure(page).getAttribute("open")) === null) {
+    await exportDisclosure(page).locator("summary").click();
+  }
+  const drawn = exportDisclosure(page).locator("idg-brand-export");
+  await expect(drawn.getByRole("button", { name: /^Download.*(stylesheet|CSS)/i })).toBeVisible();
+  return drawn;
+}
+
 /** The text field of the editor with this name, which is one of its colours. */
 export function editorField(page: Page, name: string): Locator {
   return editor(page).getByRole("textbox", { name, exact: true });

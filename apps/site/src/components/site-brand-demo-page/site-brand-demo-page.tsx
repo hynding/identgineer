@@ -26,7 +26,7 @@ const STEPS: readonly string[] = [
   "Save a very pale primary colour: the generator moves it as far as it must, and the live guidelines (shown on request) report the adjustment.",
   "Upload an SVG logo with a script in it: the sanitiser removes the script and lists what it removed. The logo is only ever handled as an image.",
   "Choose another design, layout, UX mode and colour scheme for the preview: they change the preview alone, never this page.",
-  "Download the theme from the export, as a stylesheet or as design tokens.",
+  "Open the export of the saved kit and download the theme, as a stylesheet or as design tokens.",
 ];
 
 /**
@@ -50,6 +50,8 @@ export class SiteBrandDemoPage {
   @State() private guidelines = false;
   /** Whether the saved kit's colours are drawn: 68 chips, which are most of the page's height and work, so on request. */
   @State() private colours = false;
+  /** Whether the saved kit's export is drawn: two long listings of the theme, so on request as well. */
+  @State() private exporting = false;
   @State() private restartSaid: Said | undefined;
   @State() private kitSaid: Said | undefined;
 
@@ -105,6 +107,7 @@ export class SiteBrandDemoPage {
     this.look = INITIAL_LOOK;
     this.guidelines = false;
     this.colours = false;
+    this.exporting = false;
     this.kitSaid = undefined;
     this.restartSaid = this.say(RESTARTED);
     session.restart();
@@ -229,7 +232,18 @@ export class SiteBrandDemoPage {
           <idg-brand-logo logo={kit.logo} name={kit.name} variant="logo" size="lg" />
           <idg-brand-logo logo={kit.mark} name={kit.name} variant="mark" size="lg" decorative />
         </div>
-        <idg-brand-export theme={theme} headingLevel={3} label="Export the saved kit" />
+        <details
+          class="brand-export"
+          open={this.exporting}
+          onToggle={(event: Event) => {
+            this.exporting = (event.currentTarget as HTMLDetailsElement).open;
+          }}
+        >
+          <summary>Export the saved kit</summary>
+          {this.exporting ? (
+            <idg-brand-export theme={theme} headingLevel={3} label="Export the saved kit" />
+          ) : null}
+        </details>
         <details
           class="brand-colours"
           open={this.colours}

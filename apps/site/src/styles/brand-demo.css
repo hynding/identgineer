@@ -121,19 +121,23 @@
 }
 
 /*
- * The colours are drawn only while the disclosure is open. The disclosure and the swatches in it
- * take the column as the editor does, so the grid of chips is as wide as it is given.
+ * The colours and the export are drawn only while their disclosure is open. The disclosure and what
+ * is in it take the column as the editor does, so the grid of chips is as wide as it is given.
  */
 .brand-colours,
-.brand-colours > idg-brand-swatches {
+.brand-export,
+.brand-colours > idg-brand-swatches,
+.brand-export > idg-brand-export {
   inline-size: 100%;
 }
 
-.brand-colours > summary {
+.brand-colours > summary,
+.brand-export > summary {
   padding-block: var(--idg-space-xs);
   cursor: pointer;
 }
 
-.brand-colours[open] > summary {
+.brand-colours[open] > summary,
+.brand-export[open] > summary {
   margin-block-end: var(--idg-space-s);
 }

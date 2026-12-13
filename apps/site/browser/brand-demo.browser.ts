@@ -20,6 +20,8 @@ import {
   startNewKit,
   savedSwatches,
   coloursDisclosure,
+  exportDisclosure,
+  openExport,
 } from "./brand-demo-page";
 import { EXAMPLE_KIT, EXAMPLE_THEME } from "../src/sandbox/brand-demo/example-kit";
 import { BRAND_DEMO_TAG } from "./parts";
@@ -93,6 +95,24 @@ test.describe("the brand demo", () => {
   );
 
   test(
+    "draws the saved kit's export on request only, and closes it again when the demo starts again",
+    TAG,
+    async ({ page }) => {
+      await openDemo(page);
+      await expect(exportDisclosure(page)).not.toHaveAttribute("open", "");
+      await expect(page.locator("idg-brand-export")).toHaveCount(0);
+      await exportDisclosure(page).locator("summary").click();
+      await expect(page.locator("idg-brand-export")).toBeVisible();
+      await exportDisclosure(page).locator("summary").click();
+      await expect(page.locator("idg-brand-export")).toHaveCount(0);
+      await openExport(page);
+      await page.getByRole("button", { name: "Start again", exact: true }).click();
+      await expect(exportDisclosure(page)).not.toHaveAttribute("open", "");
+      await expect(page.locator("idg-brand-export")).toHaveCount(0);
+    },
+  );
+
+  test(
     "draws the saved kit's colours on request only, across the column, and closes them again when the demo starts again",
     TAG,
     async ({ page }) => {
@@ -129,7 +149,7 @@ test.describe("the brand demo", () => {
         Object.keys(after).every((name) => name.startsWith("--idg-") || name === "color-scheme"),
       ).toBe(true);
       await expect(page.locator(".brand-kits li")).toHaveCount(1);
-      await expect(page.locator("idg-brand-export")).toContainText("#7c3aed");
+      await expect(await openExport(page)).toContainText("#7c3aed");
       await coloursDisclosure(page).locator("summary").click();
       await expect(savedSwatches(page)).toContainText("#7c3aed");
 
@@ -339,8 +359,7 @@ test.describe("the export of the saved kit", () => {
       await openDemo(page);
       const saved = async (): Promise<{ name: string; text: string }> => {
         const download = page.waitForEvent("download");
-        await page
-          .locator("idg-brand-export")
+        await (await openExport(page))
           .getByRole("button", { name: /^Download.*(stylesheet|CSS)/i })
           .click();
         const taken = await download;
@@ -408,8 +427,7 @@ test.describe("what the demo touches", () => {
         await choose(page, control, value);
       }
       const download = page.waitForEvent("download");
-      await page
-        .locator("idg-brand-export")
+      await (await openExport(page))
         .getByRole("button", { name: /^Download.*(stylesheet|CSS)/i })
         .click();
       await download;
