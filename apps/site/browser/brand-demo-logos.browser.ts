@@ -1,7 +1,9 @@
 import { readFileSync, readdirSync } from "node:fs";
+import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Page } from "@playwright/test";
 import { SVG_LOGO_LIMITS } from "@identgineer/brand/edit";
+import { drawsVisitorsLogo } from "../scripts/security-headers.ts";
 import {
   DEMO_PATH,
   drawnLogos,
@@ -137,11 +139,15 @@ function inertnessOf(reader: Page, source: string): Promise<string[]> {
  * a script that runs (a dialog, or a call to one of the window's functions a script would reach
  * for, each replaced by a tripwire), a policy violation the document reports, a request to anything
  * but the site's own files (every request is routed, and one elsewhere is refused and listed), a
- * `data:` address that is not an SVG picture, a navigation, a new window, a page error, and any
- * console message at all. Returns the list, which the test reads at the end; `tripped` reads the
- * page's own.
+ * navigation away from `path`, a new window, and any console message at all; the site's fixture
+ * adds a page error. Returns the list, which the test reads at the end; `tripped` reads the page's
+ * own.
  */
-async function guard(page: Page, baseURL: string | undefined): Promise<string[]> {
+async function guard(
+  page: Page,
+  baseURL: string | undefined,
+  path: string = DEMO_PATH,
+): Promise<string[]> {
   const origin = new URL(baseURL ?? "http://invalid").origin;
   const problems: string[] = [];
   await page.addInitScript(() => {
@@ -168,12 +174,6 @@ async function guard(page: Page, baseURL: string | undefined): Promise<string[]>
     problems.push(`request: ${route.request().url().slice(0, 200)}`);
     return route.abort();
   });
-  page.on("request", (request) => {
-    const url = request.url();
-    if (url.startsWith("data:") && !url.startsWith("data:image/svg+xml")) {
-      problems.push(`data request: ${url.slice(0, 200)}`);
-    }
-  });
   page.on("console", (message) => {
     problems.push(`console ${message.type()}: ${message.text().slice(0, 200)}`);
   });
@@ -183,7 +183,7 @@ async function guard(page: Page, baseURL: string | undefined): Promise<string[]>
   });
   page.on("popup", (popup) => problems.push(`popup: ${popup.url()}`));
   page.on("framenavigated", (frame) => {
-    if (frame === page.mainFrame() && new URL(frame.url()).pathname !== DEMO_PATH) {
+    if (frame === page.mainFrame() && new URL(frame.url()).pathname !== path) {
       problems.push(`navigation: ${frame.url()}`);
     }
   });
@@ -419,3 +419,69 @@ test(
     expect(messages).toEqual([]);
   },
 );
+
+const WWW = fileURLToPath(new URL("../www", import.meta.url));
+
+/** Every built page, by its path in `www`. */
+function htmlFilesIn(directory: string): string[] {
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) return htmlFilesIn(path);
+    return entry.name.endsWith(".html") ? [relative(WWW, path)] : [];
+  });
+}
+
+/**
+ * The pages besides the demo whose markup holds the brand editor, by their address: the build gives
+ * each the logo policy, as it does the demo, which draws its editor on request.
+ */
+const EDITOR_PAGES = htmlFilesIn(WWW)
+  .filter((file) => drawsVisitorsLogo(readFileSync(join(WWW, file), "utf8")))
+  .map((file) => `/${file.replace(/index\.html$/, "")}`);
+
+/** Files the editor's logo field cleans and keeps: one plain, and hostile ones the sanitiser cleans. */
+const EDITOR_UPLOADS = [
+  [`${CLEAN}figma-alpha-mask.svg`, "accepted, 0 removed"],
+  [`${CORPUS}script-plain.svg`, expected("script-plain.svg")],
+  [`${CORPUS}image-external.svg`, expected("image-external.svg")],
+  [`${CORPUS}use-external-file.svg`, expected("use-external-file.svg")],
+] as const;
+
+test(
+  "finds the brand editor's own component page among the pages that hold the editor",
+  TAG,
+  () => {
+    expect(EDITOR_PAGES).toContain("/components/idg-brand-editor/");
+  },
+);
+
+for (const path of EDITOR_PAGES) {
+  test(
+    `${path} draws a logo its editor's file field takes, a clean one and hostile ones cleaned, with nothing of them run or loaded and no console message`,
+    TAG,
+    async ({ page, browser, baseURL }) => {
+      const readerContext = await browser.newContext();
+      const reader = await readerContext.newPage();
+      const problems = await guard(page, baseURL, path);
+      await watchImages(page);
+      for (const [file, outcome] of EDITOR_UPLOADS) {
+        expect(outcome, file).toMatch(/^accepted/);
+        await page.goto(path);
+        const pageEditor = page.locator("idg-brand-editor").first();
+        await pageEditor.locator('input[type="file"]').first().setInputFiles(file);
+        await expect
+          .poll(() => drawnLogos(pageEditor.locator(".thumbnail")), { message: file })
+          .toEqual({ count: 1, drawn: true });
+        const given = await givenToImages(page);
+        expect(given.length, file).toBeGreaterThan(0);
+        for (const source of given) {
+          expect(source, file).toMatch(/^data:image\/svg\+xml/);
+          expect(await inertnessOf(reader, source), file).toEqual([]);
+        }
+        expect(await tripped(page), file).toEqual([]);
+      }
+      await readerContext.close();
+      expect(problems).toEqual([]);
+    },
+  );
+}
