@@ -43,6 +43,44 @@ const jsx: JSX.IdgInput = { spellcheck: "false", autocapitalize: "none" };
 void [spellcheck, capitalize, fromQuery, props, jsx];
 export {};
 `;
+// What a React project writes against the wrappers: a ref typed with the element (which is not an
+// HTMLElement for the compiler), an event handler typed by its detail, a string property and a
+// boolean one, and what a wrapper must refuse. A line that stops being an error fails the gate too.
+const REACT_USAGE = `
+import { createElement, createRef, type Ref } from "react";
+import { IdgButton, IdgInput, IdgDialog, type IdgInputProps } from "@identgineer/react";
+const input = createRef<HTMLIdgInputElement>();
+const callback: Ref<HTMLIdgInputElement> = (node) => {
+  const spellcheck: string | undefined = node?.spellcheck;
+  void spellcheck;
+};
+const onIdgInput: IdgInputProps["onIdgInput"] = (event) => {
+  const text: string = event.detail.value;
+  const target: HTMLIdgInputElement = event.target;
+  void [text, target];
+};
+const field = createElement(IdgInput, {
+  ref: input,
+  spellcheck: "false",
+  disabled: false,
+  className: "wide",
+  "aria-label": "Name",
+  "data-test": "name",
+  onIdgInput,
+});
+const other = createElement(IdgInput, { ref: callback }, "text");
+const dialog = createElement(IdgDialog, { onIdgClose: (event) => void event.detail }, "body");
+const button = createElement(IdgButton, { variant: "primary", onClick: () => undefined }, "Go");
+// @ts-expect-error spellcheck is a string, as the attribute is
+createElement(IdgInput, { spellcheck: false });
+// @ts-expect-error an element has no event it does not dispatch
+createElement(IdgInput, { onIdgNothing: () => undefined });
+// @ts-expect-error a ref is of the element the wrapper is for
+createElement(IdgInput, { ref: createRef<HTMLIdgButtonElement>() });
+// @ts-expect-error disabled is a boolean
+createElement(IdgInput, { disabled: "false" });
+void [field, other, dialog, button];
+`;
 const UPDATE = process.argv.includes("--update");
 
 const NOTES: Partial<Record<ShippedPackageDirectory, readonly string[]>> = {
@@ -113,6 +151,7 @@ try {
       resolveOnly: RESOLVE_ONLY,
       workspacePackages: names,
       usage: COMPONENTS_USAGE,
+      usageFiles: { "react-usage.ts": REACT_USAGE },
       define: [
         {
           specifier: "@identgineer/components/custom-elements/idg-button",

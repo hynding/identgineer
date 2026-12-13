@@ -19,6 +19,8 @@ export interface EntryPointOptions {
   readonly define?: readonly ElementDefinition[];
   /** TypeScript a consumer writes against the entries, checked with them (`usage.ts`). */
   readonly usage?: string;
+  /** More TypeScript a consumer writes, by file name, each checked with the entries like `usage`. */
+  readonly usageFiles?: Readonly<Record<string, string>>;
 }
 
 export interface ElementDefinition {
@@ -233,7 +235,15 @@ export function checkEntryPoints(
   if (options.define !== undefined && options.define.length > 0) {
     problems.push(...checkDefinitions(options.define, consumerDirectory));
   }
-  problems.push(...checkTypes(entries, consumerDirectory, typescriptCompiler, options.usage));
+  problems.push(
+    ...checkTypes(
+      entries,
+      consumerDirectory,
+      typescriptCompiler,
+      options.usage,
+      options.usageFiles,
+    ),
+  );
   return problems;
 }
 
@@ -269,6 +279,7 @@ function checkTypes(
   consumerDirectory: string,
   compiler: string,
   usage: string | undefined,
+  usageFiles: Readonly<Record<string, string>> = {},
 ): Problem[] {
   const typed = entries.filter((entry) => entry.typed);
   const lines = typed.map(
@@ -280,6 +291,14 @@ function checkTypes(
     [...lines, ...uses, "export {};", ""].join("\n"),
   );
   if (usage !== undefined) writeFileSync(join(consumerDirectory, "usage.ts"), usage);
+  for (const [name, text] of Object.entries(usageFiles)) {
+    writeFileSync(join(consumerDirectory, name), text);
+  }
+  const consumerFiles = [
+    "types.ts",
+    ...(usage === undefined ? [] : ["usage.ts"]),
+    ...Object.keys(usageFiles),
+  ];
   return RESOLUTIONS.flatMap(({ name, module, moduleResolution }) => {
     writeFileSync(
       join(consumerDirectory, `tsconfig.${name}.json`),
@@ -294,7 +313,7 @@ function checkTypes(
           noEmit: true,
           types: [],
         },
-        files: usage === undefined ? ["types.ts"] : ["types.ts", "usage.ts"],
+        files: consumerFiles,
       }),
     );
     const result = run(
