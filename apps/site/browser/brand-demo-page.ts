@@ -127,28 +127,39 @@ export async function startNewKit(page: Page): Promise<void> {
 }
 
 /**
- * Waits until every transition running in the region, in the shadow trees of its components too,
- * has arrived: what a test reads after a change is then the colour the components end on and not
- * one on the way. Frames are awaited first so that a transition the change started has begun.
+ * Waits until no transition or animation is running anywhere in the page, in the shadow trees of its
+ * components too: what a test reads or checks after a change is then the colour the components end
+ * on and not one on the way. A change made by the page's script can start a transition outside the
+ * region too, as a button the script draws does, which starts in another look than its own and moves
+ * to it. Frames are awaited first so that a transition the change started has begun, and again after
+ * each wait, so that one started meanwhile is waited for as well. An animation that never ends (a
+ * spinner) is not waited for.
  */
 export async function arrived(page: Page): Promise<void> {
   await page.evaluate(async () => {
-    for (let frame = 0; frame < 3; frame += 1) {
-      await new Promise((resolve) => requestAnimationFrame(resolve));
-    }
-    const running: Animation[] = [];
-    const visit = (root: Element | ShadowRoot): void => {
-      for (const element of root.querySelectorAll("*")) {
-        running.push(...element.getAnimations());
-        if (element.shadowRoot !== null) visit(element.shadowRoot);
-      }
+    const running = (): Animation[] => {
+      const found: Animation[] = [];
+      const visit = (root: Document | ShadowRoot): void => {
+        for (const element of root.querySelectorAll("*")) {
+          found.push(...element.getAnimations());
+          if (element.shadowRoot !== null) visit(element.shadowRoot);
+        }
+      };
+      visit(document);
+      return found.filter(
+        (animation) =>
+          (animation.playState === "running" || animation.pending) &&
+          animation.effect?.getComputedTiming().endTime !== Infinity,
+      );
     };
-    const target = document.querySelector(".brand-region");
-    if (target !== null) {
-      running.push(...target.getAnimations());
-      visit(target);
+    for (;;) {
+      for (let frame = 0; frame < 3; frame += 1) {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      }
+      const now = running();
+      if (now.length === 0) return;
+      await Promise.allSettled(now.map((animation) => animation.finished));
     }
-    await Promise.allSettled(running.map((animation) => animation.finished));
   });
 }
 

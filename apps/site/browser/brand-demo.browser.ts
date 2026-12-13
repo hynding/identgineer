@@ -627,6 +627,7 @@ test.describe("the generated theme on the page", () => {
         test.setTimeout(90_000);
         await openDemo(page);
         await choose(page, "Colour scheme of the preview", scheme);
+        await arrived(page);
         const problems: string[] = [];
         // The example's own page colour, which a kit of another primary colour does not share: if
         // the saved theme did not reach the region, every ratio below would be the example's.
