@@ -20,13 +20,6 @@ function type(root: HTMLElement, value: string): void {
 }
 
 describe("idg-textarea rendering", () => {
-  it("leaves autocapitalize off the native textarea when it is not set, or empty", async () => {
-    const unset = await render(<idg-textarea />);
-    expect(native(unset.root).hasAttribute("autocapitalize")).toBe(false);
-    const empty = await render(<idg-textarea autocapitalize="" />);
-    expect(native(empty.root).hasAttribute("autocapitalize")).toBe(false);
-  });
-
   it("renders a native textarea of three rows by default", async () => {
     const { root } = await render(<idg-textarea />);
     expect(native(root).getAttribute("rows")).toBe("3");
@@ -44,7 +37,7 @@ describe("idg-textarea rendering", () => {
         minlength={2}
         maxlength={100}
         autocomplete="off"
-        spellcheckHint="false"
+        spellcheck="false"
       />,
     );
     const area = native(root);

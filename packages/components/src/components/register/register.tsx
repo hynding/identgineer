@@ -258,7 +258,7 @@ export class IdgRegister {
               type="text"
               autocomplete="username"
               autocapitalize="none"
-              spellcheckHint="false"
+              spellcheck="false"
               required
               ref={(element) => (this.controls.username = element)}
             />
@@ -269,7 +269,7 @@ export class IdgRegister {
               type="email"
               autocomplete="email"
               autocapitalize="none"
-              spellcheckHint="false"
+              spellcheck="false"
               required
               ref={(element) => (this.controls.email = element)}
             />
@@ -280,7 +280,7 @@ export class IdgRegister {
               type="password"
               autocomplete="new-password"
               autocapitalize="none"
-              spellcheckHint="false"
+              spellcheck="false"
               required
               reveal
               revealLabel={labels.showPassword}

@@ -270,7 +270,7 @@ export class IdgPasswordReset {
           type="email"
           autocomplete="email"
           autocapitalize="none"
-          spellcheckHint="false"
+          spellcheck="false"
           required
           ref={(element) => (this.controls.email = element)}
         />
@@ -288,7 +288,7 @@ export class IdgPasswordReset {
             type="text"
             autocomplete="one-time-code"
             autocapitalize="none"
-            spellcheckHint="false"
+            spellcheck="false"
             required
             ref={(element) => (this.controls.code = element)}
           />
@@ -300,7 +300,7 @@ export class IdgPasswordReset {
           type="password"
           autocomplete="new-password"
           autocapitalize="none"
-          spellcheckHint="false"
+          spellcheck="false"
           required
           reveal
           revealLabel={labels.showPassword}
@@ -315,7 +315,7 @@ export class IdgPasswordReset {
           type="password"
           autocomplete="new-password"
           autocapitalize="none"
-          spellcheckHint="false"
+          spellcheck="false"
           required
           reveal
           revealLabel={labels.showPassword}

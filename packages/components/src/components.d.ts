@@ -1307,10 +1307,7 @@ export namespace Components {
           * Set by idg-field: the control's accessible name.
          */
         "accessibleLabel"?: string;
-        /**
-          * @default ""
-         */
-        "autocapitalize": string;
+        "autocapitalize"?: string;
         "autocomplete"?: string;
         /**
           * Whether the value satisfies its constraints. Fires no UI.
@@ -1372,7 +1369,7 @@ export namespace Components {
           * @default "md"
          */
         "size": InputSize;
-        "spellcheckHint"?: string;
+        "spellcheck"?: string;
         "step"?: string;
         /**
           * What kind of text the control takes. Unknown values fall back to `text`.
@@ -2658,10 +2655,7 @@ export namespace Components {
           * Set by idg-field: the control's accessible name.
          */
         "accessibleLabel"?: string;
-        /**
-          * @default ""
-         */
-        "autocapitalize": string;
+        "autocapitalize"?: string;
         "autocomplete"?: string;
         /**
           * Grows with its content, using `field-sizing` where it exists and a hidden twin elsewhere.
@@ -2715,7 +2709,7 @@ export namespace Components {
           * @default "md"
          */
         "size": InputSize;
-        "spellcheckHint"?: string;
+        "spellcheck"?: string;
         /**
           * The current value. Reset restores the value the element started with.
           * @default ""
@@ -6057,9 +6051,6 @@ declare namespace LocalJSX {
           * Set by idg-field: the control's accessible name.
          */
         "accessibleLabel"?: string;
-        /**
-          * @default ""
-         */
         "autocapitalize"?: string;
         "autocomplete"?: string;
         /**
@@ -6118,7 +6109,7 @@ declare namespace LocalJSX {
           * @default "md"
          */
         "size"?: InputSize;
-        "spellcheckHint"?: string;
+        "spellcheck"?: string;
         "step"?: string;
         /**
           * What kind of text the control takes. Unknown values fall back to `text`.
@@ -7444,9 +7435,6 @@ declare namespace LocalJSX {
           * Set by idg-field: the control's accessible name.
          */
         "accessibleLabel"?: string;
-        /**
-          * @default ""
-         */
         "autocapitalize"?: string;
         "autocomplete"?: string;
         /**
@@ -7501,7 +7489,7 @@ declare namespace LocalJSX {
           * @default "md"
          */
         "size"?: InputSize;
-        "spellcheckHint"?: string;
+        "spellcheck"?: string;
         /**
           * The current value. Reset restores the value the element started with.
           * @default ""
@@ -7946,7 +7934,7 @@ declare namespace LocalJSX {
         "autocomplete": string;
         "inputmode": string;
         "enterkeyhint": string;
-        "spellcheckHint": string;
+        "spellcheck": string;
         "autocapitalize": string;
         "size": InputSize;
         "reveal": boolean;
@@ -8150,7 +8138,7 @@ declare namespace LocalJSX {
         "minlength": number;
         "maxlength": number;
         "autocomplete": string;
-        "spellcheckHint": string;
+        "spellcheck": string;
         "autocapitalize": string;
         "size": InputSize;
         "autogrow": boolean;

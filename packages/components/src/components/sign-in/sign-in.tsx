@@ -254,7 +254,7 @@ export class IdgSignIn {
               type="text"
               autocomplete="username webauthn"
               autocapitalize="none"
-              spellcheckHint="false"
+              spellcheck="false"
               inputmode="email"
               required
               ref={(element) => (this.controls.identifier = element)}
@@ -266,7 +266,7 @@ export class IdgSignIn {
               type="password"
               autocomplete="current-password"
               autocapitalize="none"
-              spellcheckHint="false"
+              spellcheck="false"
               required
               reveal
               revealLabel={labels.showPassword}

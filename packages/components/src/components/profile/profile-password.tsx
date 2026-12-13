@@ -174,7 +174,7 @@ export class PasswordSection {
             type="text"
             autocomplete="username"
             autocapitalize="none"
-            spellcheckHint="false"
+            spellcheck="false"
             value={user.username}
             readonly
             tabindex="-1"
@@ -187,7 +187,7 @@ export class PasswordSection {
             type="password"
             autocomplete="current-password"
             autocapitalize="none"
-            spellcheckHint="false"
+            spellcheck="false"
             required
             reveal
             revealLabel={labels.showPassword}
@@ -200,7 +200,7 @@ export class PasswordSection {
             type="password"
             autocomplete="new-password"
             autocapitalize="none"
-            spellcheckHint="false"
+            spellcheck="false"
             required
             reveal
             revealLabel={labels.showPassword}
@@ -215,7 +215,7 @@ export class PasswordSection {
             type="password"
             autocomplete="new-password"
             autocapitalize="none"
-            spellcheckHint="false"
+            spellcheck="false"
             required
             reveal
             revealLabel={labels.showPassword}

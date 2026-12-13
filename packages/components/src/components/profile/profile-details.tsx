@@ -212,7 +212,7 @@ export class DetailsSection {
             type="text"
             autocomplete="language"
             autocapitalize="none"
-            spellcheckHint="false"
+            spellcheck="false"
             value={profile?.locale ?? ""}
             ref={(element) => (this.controls.locale = element)}
           />

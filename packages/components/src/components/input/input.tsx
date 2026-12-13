@@ -69,14 +69,8 @@ export class IdgInput {
   @Prop() autocomplete?: string;
   @Prop() inputmode?: string;
   @Prop() enterkeyhint?: string;
-  // Not named spellcheck: HTMLElement.spellcheck is a boolean that reflects the attribute, and the
-  // element's own interface extends both, so a prop of that name could only be a boolean. Stencil
-  // would then read the attribute "false" of a form-associated element as true. The attribute is
-  // still observed, and the element's own spellcheck property sets it.
-  @Prop({ attribute: "spellcheck" }) spellcheckHint?: string;
-  // A string that is empty when not set, not optional: an optional one cannot be the type of
-  // HTMLElement.autocapitalize, which the element's own interface also extends.
-  @Prop() autocapitalize = "";
+  @Prop() spellcheck?: string;
+  @Prop() autocapitalize?: string;
 
   /** Control size. Never smaller than the design's minimum target size. */
   @Prop({ reflect: true }) size: InputSize = "md";
@@ -284,8 +278,8 @@ export class IdgInput {
           inputMode={this.inputmode}
           enterKeyHint={this.enterkeyhint}
           // As an attribute: the renderer would set the boolean property, and "false" would be true.
-          {...{ "attr:spellcheck": this.spellcheckHint }}
-          autocapitalize={this.autocapitalize === "" ? undefined : this.autocapitalize}
+          {...{ "attr:spellcheck": this.spellcheck }}
+          autocapitalize={this.autocapitalize}
           aria-label={this.accessibleLabel}
           aria-describedby={description ? "description" : undefined}
           aria-invalid={this.invalid ? "true" : undefined}
