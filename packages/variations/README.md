@@ -5,11 +5,11 @@ scheme. The attributes are the real interface: everything here is sugar on top o
 that never loads this package still works.
 
 Adoption guides, each self-contained and using only what exists today (framework wrappers are a
-later feature): [plain HTML](../../docs/variations/plain-html.md),
-[React](../../docs/variations/react.md), [Vue](../../docs/variations/vue.md) and
-[Angular](../../docs/variations/angular.md). A test holds every import in them to the package's real
+later feature): [plain HTML](https://github.com/hynding/identgineer/blob/main/docs/variations/plain-html.md),
+[React](https://github.com/hynding/identgineer/blob/main/docs/variations/react.md), [Vue](https://github.com/hynding/identgineer/blob/main/docs/variations/vue.md) and
+[Angular](https://github.com/hynding/identgineer/blob/main/docs/variations/angular.md). A test holds every import in them to the package's real
 exports. The ready-made control panel is `<idg-variation-switcher>` of
-[`@identgineer/components`](../components/README.md#idg-variation-switcher).
+[`@identgineer/components`](https://github.com/hynding/identgineer/blob/main/packages/components/README.md#idg-variation-switcher).
 
 ## Use the attributes alone (no JavaScript)
 
@@ -30,7 +30,7 @@ Set the attributes on the root element. Each axis defaults when its attribute is
 | `data-ux`     | `UX_MODE_IDS`                                                         | `comfortable` |
 | `data-scheme` | `light`, `dark`; absent means follow the system                       | system        |
 
-See [`@identgineer/tokens`](../tokens/README.md) for what each value looks like.
+See [`@identgineer/tokens`](https://github.com/hynding/identgineer/blob/main/packages/tokens/README.md) for what each value looks like.
 
 ## API
 
@@ -93,7 +93,7 @@ shuffleVariations(() => 0.5); // inject the random source for deterministic test
 
 ## Generated themes
 
-Themes generated from a brand kit by [`@identgineer/brand`](../brand/README.md) are extra
+Themes generated from a brand kit by [`@identgineer/brand`](https://github.com/hynding/identgineer/blob/main/packages/brand/README.md) are extra
 `data-theme` values. The theme check refuses any id it does not know, so register a generated
 theme's id before applying it:
 

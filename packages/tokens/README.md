@@ -18,9 +18,11 @@ web-safe stacks only.
 ></html>
 ```
 
-- `dist/index.css` has everything. `dist/tokens.css` is the base alone; add
-  `dist/themes/<id>.css`, `dist/designs/<id>.css`, `dist/layouts/<id>.css` and `dist/ux/<id>.css` for each value you ship,
-  and `dist/preferences.css` last.
+- `@identgineer/tokens/css` has everything. `@identgineer/tokens/tokens.css` is the base alone; add
+  `@identgineer/tokens/themes/<id>.css`, `@identgineer/tokens/designs/<id>.css`,
+  `@identgineer/tokens/layouts/<id>.css` and `@identgineer/tokens/ux/<id>.css` for each value you ship,
+  and `@identgineer/tokens/preferences.css` last. Those are the package's export specifiers: a
+  bundler or an import map resolves them, and nothing else of the package's files can be imported.
 - Four independent axes, each set by an attribute and combinable with the others freely. Every
   one defaults when its attribute is absent.
 
@@ -35,7 +37,7 @@ web-safe stacks only.
   `prefers-color-scheme`.
 - Layers are declared as `@layer idg.tokens, idg.theme, idg.design, idg.layout, idg.ux, idg.brand, idg.preferences;`.
   Unlayered CSS always wins over all of them. `idg.brand` is empty here: it holds the corner
-  preference of a theme generated from a brand kit by [`@identgineer/brand`](../brand/README.md)
+  preference of a theme generated from a brand kit by [`@identgineer/brand`](https://github.com/hynding/identgineer/blob/main/packages/brand/README.md)
   (see [Brand corners](#brand-corners)).
 - Put `data-design` and `data-ux` on the same element as `data-theme`, or on a descendant of it.
   Shadows and borders are built from theme colours with `var()`, which resolves where the rule
@@ -110,7 +112,7 @@ Wherever the accent already reaches 3:1 against all four page backgrounds, a the
 nothing changes visually (the theme tests check this for every built-in theme). Among the built-in
 themes only citrus light differs: its indicator is a darker lime, `#5c7d00` with white on it, and
 the same colour edges its fill, so the lime has one darker partner. Which component reads which role is listed
-in the [components README](../components/README.md#accent-fills-and-state-indicators).
+in the [components README](https://github.com/hynding/identgineer/blob/main/packages/components/README.md#accent-fills-and-state-indicators).
 
 ## Design languages, layouts and UX modes
 
@@ -204,7 +206,7 @@ mode.
 
 ## Preferences
 
-`dist/preferences.css` is emitted once into the last layer, `idg.preferences`, so it beats every
+`@identgineer/tokens/preferences.css` is emitted once into the last layer, `idg.preferences`, so it beats every
 design language and UX mode whatever the specificity. It applies to the root and to any element
 carrying an axis attribute.
 
