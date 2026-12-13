@@ -26,8 +26,9 @@
   overflow-wrap: break-word;
 }
 
-/* A status with no words yet is an empty paragraph: in the accessibility tree and with no height. */
-.demo .brand-said {
+/* A status with no words yet is an empty paragraph: in the accessibility tree and with no height. The caption is as quiet. */
+.demo .brand-said,
+.demo .brand-caption {
   max-inline-size: min(100%, var(--idg-density-measure));
   color: var(--idg-color-text-muted);
 }
@@ -37,11 +38,6 @@
   flex-wrap: wrap;
   gap: var(--idg-space-m);
   align-items: center;
-}
-
-.demo .brand-caption {
-  max-inline-size: min(100%, var(--idg-density-measure));
-  color: var(--idg-color-text-muted);
 }
 
 .brand-controls {
@@ -127,13 +123,4 @@
 .demo-section > details,
 .demo-section > details > :is(idg-brand-swatches, idg-brand-export) {
   inline-size: 100%;
-}
-
-.demo-section > details > summary {
-  padding-block: var(--idg-space-xs);
-  cursor: pointer;
-}
-
-.demo-section > details[open] > summary {
-  margin-block-end: var(--idg-space-s);
 }
