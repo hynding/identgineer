@@ -8,7 +8,6 @@ import { join } from "node:path";
 import { rewriteDeclarationSpecifiers } from "./rewrite-declaration-specifiers.ts";
 
 const DIST = "dist";
-const DECLARATION_FILE = /\.d\.ts$/;
 
 function declarationFiles(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {

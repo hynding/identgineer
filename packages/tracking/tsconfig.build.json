@@ -1,0 +1,19 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": "dist",
+    "rootDir": "src",
+    "declaration": true,
+    "sourceMap": false,
+    "rewriteRelativeImportExtensions": true
+  },
+  "include": [],
+  "files": [
+    "src/index.ts",
+    "src/consent-bootstrap.ts",
+    "src/dashboard.ts",
+    "src/wire.ts",
+    "src/testing/index.ts"
+  ]
+}
