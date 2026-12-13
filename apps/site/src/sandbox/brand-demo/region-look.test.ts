@@ -36,9 +36,7 @@ describe("the look of the preview region", () => {
       "scheme",
     ]);
     const values = (key: string) =>
-      REGION_CONTROLS.find((control) => control.key === key)?.options.map(
-        (option) => option.value,
-      );
+      REGION_CONTROLS.find((control) => control.key === key)?.options.map((option) => option.value);
     expect(values("design")).toEqual(REGISTRY.design.variations.map(({ id }) => id));
     expect(values("layout")).toEqual(REGISTRY.layout.variations.map(({ id }) => id));
     expect(values("ux")).toEqual(REGISTRY.ux.variations.map(({ id }) => id));
