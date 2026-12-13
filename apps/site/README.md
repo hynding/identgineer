@@ -804,6 +804,41 @@ look, tokens)`), so another look can be read the same way. The tokens' styleshee
   file not arriving, "Loading the token inspector…" stays; the values under the visitor's own
   reduced-motion, more-contrast or forced-colors setting are those the browser gives with it on, as
   the preview has them, and are not read for a setting the visitor has not made.
+- **Compare** (`src/sandbox/frame-sides.ts`, `src/sandbox/inspector/differing.ts`, the compare
+  parts of `src/sandbox/state.ts`). A "Compare" switch in the look bar's panel, beside "Follow the
+  page", draws the preview a second time in a second look: a second bar ("Second look", with the
+  same five choices and its own "Follow the page") and a second stage, showing the same component,
+  properties and slots. Where the preview's column is `44rem` wide or more (a container query on
+  the sandbox, in rem) the two stages stand side by side, each under its own bar; under it the
+  second bar and stage are stacked below the first. The width is shared: both frames take the bar's
+  width, or fit. The second frame is the same document as the first (`/sandbox/frame/`,
+  `sandbox="allow-scripts"`, no `allow-same-origin`, the policy as it was) and is not in the page,
+  and nothing of it is fetched, until Compare is on; turning it off takes the element out. Its code
+  is in the page's own chunk (the state, the side keying and the second bar), and the inspector's
+  part is in the inspector's chunk, fetched as before when it is opened.
+  The page hears the frames through one handler and the same typed messages: `sideOf` takes the
+  message's `event.source` and its origin, which must be `null`, and finds the side whose frame's
+  `contentWindow` it is; a message from any other window (a third frame of the same document, the
+  page itself, a frame removed) is dropped before it is read. Each side has its own view (shown,
+  refused, silent, and its height in the same bounded design, `reported` and the measure), so a
+  frame's `ready`, `rendered`, `refused`, `size` and `event` change only its own side: one frame
+  cannot draw, size, refuse or log for the other. Each frame is sent only its own look
+  (`frameState(state, side)`), never the other's or the compare setting. While comparing, each
+  logged event says its side ("First look: …", "Second look: …").
+  In the address, `compare=1` turns it on, and `compare.theme`, `compare.design`,
+  `compare.layout`, `compare.ux` and `compare.scheme` are the second look's choices, read like the
+  `preview.*` keys (one value the registry has, given once; any other spelling, `compare=0` or
+  `compare=true` among them, is dropped and counted); `compare.*` without `compare=1` is dropped and
+  counted too. They are written after `preview.width` and before `inspect=1`, so a state's address
+  reads back as the state; reload, a shared link, and back and forward restore both looks.
+  The token inspector, while comparing, shows the values of either look (two radios, "the first
+  look" and "the second look", and the look in words), marks each token whose shown value differs
+  between the two with a bordered mark whose text is ", differs between the two looks" (read by a
+  screen reader, not a colour alone), and has a switch to list only the tokens that differ, with
+  their number. Turning Compare off returns it to the single look.
+  Nothing above the stage moves as Compare is turned on or off, and the page has no layout shift of
+  its own at load with `compare=1` (the stage's note is placed at the start of its box, not centred,
+  so that hydration does not move it).
 
 The frame's page is prerendered like the 404 page, outside the route table: it is not in the
 sitemap, asks not to be indexed, and opened on its own says what it is for. Its document has no head
@@ -1651,6 +1686,16 @@ and alert chunks, and `variation-root.ts` became a chunk of its own, 268 bytes a
 more), so the page hands it the look and its words as properties. `lighthouse/` should be run on the
 build whole when the inspector's imports change.
 
+The compare view (above) is held to the same budgets with no change to any. Measured with
+`node lighthouse/run.ts --only <path>` (full Chromium, five runs) on the branch that adds it:
+`/sandbox/` 291,154 bytes of JavaScript (289,505 before, 1,649 more: the second bar, the side keying
+and the state's compare keys, in the page's chunk and the state's) and 60,671 of CSS (60,498 before,
+173 more), a layout shift of 0; `/sandbox/brand/` 295,189 of its 295,300 (12 more, the loader map's
+entries for the page's and the inspector's changed members), leaving 111 bytes; `/` 279,633 and
+38,723; `/sandbox/identity/` 264,091 and 43,892; `/sandbox/tracking/` 273,426 and 44,100. It adds no
+component, so no entry to the loader map but those members. The second frame costs nothing until
+Compare is on, as it is not in the page before.
+
 **Excluded audits** are named per page in `budgets.ts`, each with its reason, and a test fails for
 one that excludes a page it should not; the run fails for one that excludes nothing (the audit
 passes in every run). The score of a page is then worked out without that audit and held to the
@@ -2075,6 +2120,25 @@ the registry, its element taken out again, equal to `showVariation`'s attributes
 `inspect` and the manifest against the token names, and that the inspector's stylesheet has no rule
 for a narrow window or box (a row is laid out by the room it is given) and its code none that
 writes markup or runs text.
+
+The compare view's suite (`browser/sandbox-compare.browser.ts`, with `browser/sandbox-compare-page.ts`,
+tagged `@sandbox-compare`, a part of its own, `sandbox-compare`) holds that both frames draw the
+same markup in their own looks, read from each frame's own root; that a property's and a slot's
+change reaches both; that each bar changes its own frame only, an axis not set following the page,
+and the width both; that a checkbox's event in either frame is logged with its side; that a frame's
+`ready`, `rendered`, `refused`, `size` and `event` act for its own side only, in both directions,
+and that a third frame of `/sandbox/frame/` and the page's own window are not heard; that the second
+frame is not in the page or fetched until Compare is on and is gone when it is off; the address
+(written, reloaded, shared into a new context) and back and forward; that nothing above the stage,
+fixed and sticky elements and the shell's shadow root among them, moves in window coordinates as
+Compare is turned on and off, at six window sizes; that the page has no layout shift at the preview
+or below as it loads with `compare=1`, at seven window sizes (the stage note of a single preview
+collapsing as its frame is shown, issue 127, is main's and is left out); the inspector's marks,
+equal to the values read from each frame's own document, its list of only those that differ, and
+either side's values equal to a page of that look alone; that it fits from 320 to 1920px in every
+design, layout and UX mode at 100% and 200% text with both bars open; and axe in the eight
+layouts, light and dark. Unit tests hold the address (`state-compare.test.ts`), the side keying and
+each side's view (`frame-sides.test.ts`) and the differing tokens (`differing.test.ts`).
 
 The browser suite also visits every component's page (`browser/reference.browser.ts`): its
 example and snippet are there, it does not scroll sideways at 320 and 1440px and passes axe;
