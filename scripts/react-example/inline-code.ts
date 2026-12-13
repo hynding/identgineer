@@ -17,12 +17,59 @@ interface DomWindow {
   };
   readonly happyDOM: { close(): Promise<void> };
 }
-/** The value as a URL parser reads its scheme: without the spaces and control characters before and inside it. */
-function withoutSpaces(value: string): string {
-  return Array.from(value)
-    .filter((character) => character.charCodeAt(0) > 0x20)
-    .join("")
-    .toLowerCase();
+/** What a document holds that the rules read: its scripts, and every element's attributes. A browser reports the same. */
+export interface DocumentSnapshot {
+  readonly scripts: readonly { readonly hasSrc: boolean; readonly text: string }[];
+  readonly elements: readonly {
+    readonly tag: string;
+    readonly attributes: readonly { readonly name: string; readonly value: string }[];
+  }[];
+}
+
+// Attributes that load or navigate to what their value names.
+const URL_ATTRIBUTES = ["href", "src", "action", "formaction", "xlink:href", "poster"];
+
+/**
+ * Why an attribute is not allowed, if it is not. A value that names a URL must resolve, against the
+ * page, to the page's own origin over http or https (a relative value and a fragment do): that is
+ * an allowlist, so `javascript:`, `data:`, `vbscript:`, `blob:` and every scheme not thought of are
+ * refused alike. A handler, `style` and `srcdoc` are refused whatever they hold.
+ */
+export function attributeProblem(
+  tag: string,
+  attribute: string,
+  value: string,
+  base: string,
+): string | undefined {
+  const name = attribute.toLowerCase();
+  if (name.startsWith("on")) return `the handler attribute ${name} on <${tag}>`;
+  if (name === "style") return `a style attribute on <${tag}>`;
+  if (name === "srcdoc") return `a srcdoc attribute on <${tag}>`;
+  if (!URL_ATTRIBUTES.includes(name) && !(name === "data" && tag === "object")) return undefined;
+  try {
+    const resolved = new URL(value, base);
+    const own = resolved.origin === new URL(base).origin;
+    if (own && (resolved.protocol === "http:" || resolved.protocol === "https:")) return undefined;
+  } catch {
+    // A value that is not a URL is no more allowed than one of another origin.
+  }
+  return `${name} on <${tag}> holds ${JSON.stringify(value)}, which is not a URL of the page's own origin`;
+}
+
+/** The rules applied to a document, however it was read. */
+export function snapshotProblems(snapshot: DocumentSnapshot, base: string): string[] {
+  const problems: string[] = [];
+  for (const script of snapshot.scripts) {
+    if (!script.hasSrc || script.text.trim() !== "") problems.push("an inline script");
+  }
+  for (const { tag, attributes } of snapshot.elements) {
+    if (tag === "style") problems.push("a style element");
+    for (const { name, value } of attributes) {
+      const problem = attributeProblem(tag, name, value, base);
+      if (problem !== undefined) problems.push(problem);
+    }
+  }
+  return problems;
 }
 
 const END_MARKER = "end-of-page-marker";
@@ -36,7 +83,10 @@ const HAPPY_DOM = createRequire(
  * must name its file and hold no text; no element has a handler attribute, a `javascript:` URL or an
  * inline style. A comment is not read, as in a browser.
  */
-export async function inlineCodeProblems(html: string): Promise<string[]> {
+export async function inlineCodeProblems(
+  html: string,
+  base = "https://page.test/",
+): Promise<string[]> {
   const { Window } = (await import(pathToFileURL(HAPPY_DOM).href)) as {
     Window: new (options: object) => DomWindow;
   };
@@ -55,25 +105,25 @@ export async function inlineCodeProblems(html: string): Promise<string[]> {
     if (window.document.querySelector(`#${END_MARKER}`) === null) {
       problems.push("markup that does not close, so that the rest of the page was not read");
     }
-    for (const element of window.document.querySelectorAll("*")) {
-      const tag = element.localName;
-      if (
-        tag === "script" &&
-        (!element.hasAttribute("src") || (element.textContent ?? "").trim() !== "")
-      ) {
-        problems.push("an inline script");
-      }
-      if (tag === "style") problems.push("a style element");
-      for (const { name, value } of Array.from(element.attributes)) {
-        const lower = name.toLowerCase();
-        if (lower.startsWith("on")) problems.push(`the handler attribute ${lower} on <${tag}>`);
-        if (lower === "style") problems.push(`a style attribute on <${tag}>`);
-        if (withoutSpaces(value).startsWith("javascript:")) {
-          problems.push(`a javascript: URL in ${lower} on <${tag}>`);
-        }
-      }
-    }
-    return problems;
+    const elements = [...window.document.querySelectorAll("*")];
+    return [
+      ...problems,
+      ...snapshotProblems(
+        {
+          scripts: elements
+            .filter((element) => element.localName === "script")
+            .map((element) => ({
+              hasSrc: element.hasAttribute("src"),
+              text: element.textContent ?? "",
+            })),
+          elements: elements.map((element) => ({
+            tag: element.localName,
+            attributes: Array.from(element.attributes),
+          })),
+        },
+        base,
+      ),
+    ];
   } finally {
     await window.happyDOM.close();
   }

@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test as base, type Page } from "@playwright/test";
-import { inlineCodeProblems } from "./inline-code.ts";
+import { inlineCodeProblems, snapshotProblems } from "./inline-code.ts";
 import { BUILT_EXAMPLE } from "./paths.ts";
 import { STRICT_POLICY } from "./static-server.ts";
 
@@ -62,32 +62,22 @@ function token(page: Page, name: string): Promise<string> {
   );
 }
 
-test("the loaded document has no inline script, handler attribute or javascript: URL", async ({
+test("the loaded document has no inline script, handler, style or URL outside its own origin", async ({
   page,
 }) => {
   await open(page);
-  const found = await page.evaluate(() => {
-    const problems: string[] = [];
-    for (const script of document.scripts) {
-      if (!script.hasAttribute("src") || script.textContent.trim() !== "") {
-        problems.push("inline script");
-      }
-    }
-    for (const element of document.querySelectorAll("*")) {
-      for (const { name, value } of Array.from(element.attributes)) {
-        if (name.toLowerCase().startsWith("on")) problems.push(`${name} on ${element.localName}`);
-        if (
-          Array.from(value)
-            .filter((c) => c.charCodeAt(0) > 0x20)
-            .join("")
-            .toLowerCase()
-            .startsWith("javascript:")
-        )
-          problems.push(`javascript: in ${name}`);
-      }
-    }
-    return problems;
-  });
+  // The browser reports what its document holds; the rules are the ones the built file is held to.
+  const snapshot = await page.evaluate(() => ({
+    scripts: Array.from(document.scripts, (script) => ({
+      hasSrc: script.hasAttribute("src"),
+      text: script.textContent,
+    })),
+    elements: Array.from(document.querySelectorAll("*"), (element) => ({
+      tag: element.localName,
+      attributes: Array.from(element.attributes, ({ name, value }) => ({ name, value })),
+    })),
+  }));
+  const found = snapshotProblems(snapshot, page.url());
   expect(found).toEqual([]);
 });
 

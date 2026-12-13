@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inlineCodeProblems } from "./inline-code.ts";
+import { attributeProblem, inlineCodeProblems, snapshotProblems } from "./inline-code.ts";
 
 const page = (body: string) => `<!doctype html><html><head></head><body>${body}</body></html>`;
 
@@ -50,7 +50,7 @@ describe("inlineCodeProblems", () => {
     "refuses a javascript: URL (%j)",
     async (url) => {
       expect(await inlineCodeProblems(page(`<a href="${url}">x</a>`))).toEqual([
-        expect.stringContaining("javascript:"),
+        expect.stringContaining("own origin"),
       ]);
     },
   );
@@ -66,5 +66,97 @@ describe("inlineCodeProblems", () => {
   it("refuses a style element and a style attribute, which the policy would block", async () => {
     expect(await inlineCodeProblems(page("<style>a{}</style>"))).toHaveLength(1);
     expect(await inlineCodeProblems(page('<p style="color:red">x</p>'))).toHaveLength(1);
+  });
+});
+
+const BASE = "https://page.test/app/";
+
+describe("attributeProblem, the allowlist of URLs", () => {
+  it.each([
+    ["a path relative to the page", "href", "other.html"],
+    ["a path from the root", "src", "/assets/a.js"],
+    ["a fragment", "href", "#top"],
+    ["an empty value", "action", ""],
+    ["an absolute URL of the page's own origin", "href", "https://page.test/x"],
+    ["a query", "formaction", "?a=1"],
+    ["xlink:href to a fragment", "xlink:href", "#shape"],
+    ["a value of an attribute that is no URL", "title", "javascript:not-a-url"],
+  ])("accepts %s", (_name, attribute, value) => {
+    expect(attributeProblem("a", attribute, value, BASE)).toBeUndefined();
+  });
+
+  it.each([
+    ["javascript:alert(1)"],
+    ["JaVaScRiPt:alert(1)"],
+    ["java\tscript:alert(1)"],
+    ["java\nscript:alert(1)"],
+    ["  javascript:alert(1)"],
+    ["data:text/html,<script>alert(1)</script>"],
+    ["vbscript:msgbox(1)"],
+    ["blob:https://page.test/1234"],
+    ["https://other.test/x"],
+    ["http://page.test/x"],
+    ["//other.test/x"],
+    ["ftp://page.test/x"],
+  ])("refuses %j in an href", (value) => {
+    expect(attributeProblem("a", "href", value, BASE)).toEqual(expect.stringContaining("href"));
+  });
+
+  it("reads the same attributes in any case, on every element that has them", () => {
+    for (const name of ["SRC", "Action", "FORMACTION", "poster", "xlink:href"]) {
+      expect(attributeProblem("x", name, "data:text/plain,1", BASE), name).toBeDefined();
+    }
+  });
+
+  it("reads data only on an object, and refuses srcdoc and a handler whatever they hold", () => {
+    expect(attributeProblem("object", "data", "data:text/html,x", BASE)).toBeDefined();
+    expect(attributeProblem("div", "data", "data:text/html,x", BASE)).toBeUndefined();
+    expect(attributeProblem("iframe", "srcdoc", "", BASE)).toEqual(
+      expect.stringContaining("srcdoc"),
+    );
+    expect(attributeProblem("div", "onclick", "", BASE)).toEqual(
+      expect.stringContaining("onclick"),
+    );
+    expect(attributeProblem("p", "STYLE", "", BASE)).toEqual(expect.stringContaining("style"));
+  });
+
+  it("refuses a value that cannot be a URL at all", () => {
+    expect(attributeProblem("a", "href", "http://[", BASE)).toBeDefined();
+  });
+});
+
+describe("inlineCodeProblems, with the allowlist", () => {
+  it("refuses data:, vbscript: and blob: URLs and other origins in a page", async () => {
+    for (const markup of [
+      '<a href="data:text/html,<b>x</b>">x</a>',
+      '<a href="vbscript:x">x</a>',
+      '<form action="blob:https://page.test/1"></form>',
+      '<img src="https://other.test/a.png">',
+      '<object data="data:text/html,x"></object>',
+      '<iframe srcdoc="<b>x</b>"></iframe>',
+    ]) {
+      expect(await inlineCodeProblems(page(markup)), markup).toHaveLength(1);
+    }
+  });
+
+  it("accepts relative URLs and fragments in a page", async () => {
+    expect(await inlineCodeProblems(page('<a href="#a">x</a><a href="b/c">y</a>'))).toEqual([]);
+  });
+});
+
+describe("snapshotProblems, which the browser's document is read through", () => {
+  it("applies the same rules to what a browser reports", () => {
+    expect(
+      snapshotProblems(
+        {
+          scripts: [{ hasSrc: true, text: "" }],
+          elements: [{ tag: "a", attributes: [{ name: "href", value: "data:text/html,x" }] }],
+        },
+        BASE,
+      ),
+    ).toHaveLength(1);
+    expect(
+      snapshotProblems({ scripts: [{ hasSrc: false, text: "" }], elements: [] }, BASE),
+    ).toEqual(["an inline script"]);
   });
 });
