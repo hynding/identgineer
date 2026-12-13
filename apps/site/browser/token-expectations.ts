@@ -93,14 +93,21 @@ export function expectedTokens(look: Look): ReadonlyMap<string, string> {
     ...declared(sheet(`layouts/${look.layout}.css`), `[data-layout="${look.layout}"]`),
     ...declared(sheet(`ux/${look.ux}.css`), `[data-ux="${look.ux}"]`),
   ]);
+  // A design that follows a brand's corners reads `var(--idg-brand-radius-md, 0.5rem)`: no theme of
+  // the package sets that property, so the fallback is the value.
   const resolve = (value: string, trail: readonly string[]): string =>
-    value.replace(/var\((--[\w-]+)\)/g, (_match, name: string) => {
-      const target = cascade.get(name);
-      if (target === undefined || trail.includes(name)) {
-        throw new Error(`${name} is not a token of the look, or refers to itself`);
-      }
-      return resolve(target, [...trail, name]);
-    });
+    value.replace(
+      /var\((--[\w-]+)(?:,\s*([^()]*))?\)/g,
+      (_match, name: string, fallback?: string) => {
+        const target = cascade.get(name);
+        if (target === undefined) {
+          if (fallback === undefined) throw new Error(`${name} is not a token of the look`);
+          return fallback;
+        }
+        if (trail.includes(name)) throw new Error(`${name} refers to itself`);
+        return resolve(target, [...trail, name]);
+      },
+    );
   return new Map(
     [...cascade]
       .filter(([name]) => name.startsWith("--idg-"))

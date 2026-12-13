@@ -1,0 +1,61 @@
+import type { Locator, Page } from "@playwright/test";
+import { expect } from "./fixtures";
+import { hydrated } from "./pages";
+import type { Look } from "./token-expectations";
+
+// What the token inspector's browser suites share: opening the page with the inspector open or
+// closed, and reading what it shows.
+
+/** The sandbox's address with the inspector open, in the first component's start. */
+export const INSPECTING = "/sandbox/#v=1&component=idg-button&inspect=1";
+/** The same with the inspector closed, which is the default. */
+export const CLOSED = "/sandbox/#v=1&component=idg-button";
+
+export const disclosure = (page: Page): Locator => page.locator("details.sandbox-inspect-body");
+export const box = (page: Page): Locator => page.locator(".sandbox-inspect-box");
+export const rows = (page: Page): Locator => box(page).locator(".inspect-row");
+
+/** Opens the sandbox at an address and waits until the page has hydrated, without waiting for the frame. */
+export async function openPage(page: Page, address: string): Promise<void> {
+  await page.goto(address);
+  await hydrated(page, "site-sandbox-page");
+}
+
+/** Opens the sandbox with the inspector open and waits until its tokens are drawn. */
+export async function openInspector(page: Page, address = INSPECTING): Promise<void> {
+  await openPage(page, address);
+  await expect(rows(page).first()).toBeVisible();
+}
+
+/** The address of the sandbox with the preview in a look, and the inspector open. */
+export function inspectingIn(look: Look): string {
+  const axes = Object.entries(look)
+    .map(([axis, value]) => `preview.${axis}=${value}`)
+    .join("&");
+  return `/sandbox/#v=1&component=idg-button&${axes}&inspect=1`;
+}
+
+/** The value each token is shown with, by its name. */
+export function shownValues(page: Page): Promise<Record<string, string>> {
+  return page.evaluate(() =>
+    Object.fromEntries(
+      [...document.querySelectorAll(".sandbox-inspect-box .inspect-row")].map((row) => [
+        row.querySelector("dt")?.textContent ?? "",
+        row.querySelector(".inspect-value code")?.textContent ?? "",
+      ]),
+    ),
+  );
+}
+
+/** The groups shown, each with its heading and the names under it. */
+export function shownGroups(page: Page): Promise<{ label: string; names: string[] }[]> {
+  return page.evaluate(() =>
+    [...document.querySelectorAll(".sandbox-inspect-box .inspect-group")].map((group) => ({
+      label: group.querySelector("h4")?.textContent ?? "",
+      names: [...group.querySelectorAll("dt")].map((name) => name.textContent ?? ""),
+    })),
+  );
+}
+
+/** The look in words the inspector says its values are those of. */
+export const saidLook = (page: Page): Promise<string> => page.locator(".inspect-look").innerText();
