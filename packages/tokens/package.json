@@ -24,6 +24,7 @@
     "./contrast": "./src/contrast.ts",
     "./theme-pipeline": "./src/theme-pipeline.ts",
     "./css": "./dist/index.css",
+    "./manifest": "./src/generated/token-manifest.ts",
     "./tokens.css": "./dist/tokens.css",
     "./themes/*.css": "./dist/themes/*.css",
     "./designs/*.css": "./dist/designs/*.css",
@@ -47,6 +48,10 @@
         "types": "./dist/theme-pipeline.d.ts",
         "default": "./dist/theme-pipeline.js"
       },
+      "./manifest": {
+        "types": "./dist/generated/token-manifest.d.ts",
+        "default": "./dist/generated/token-manifest.js"
+      },
       "./css": "./dist/index.css",
       "./tokens.css": "./dist/tokens.css",
       "./themes/*.css": "./dist/themes/*.css",
@@ -58,6 +63,7 @@
   },
   "scripts": {
     "build": "node ../../scripts/build-package.ts && node scripts/build.ts",
+    "generate": "node scripts/generate.ts",
     "typecheck": "tsc -p tsconfig.json"
   }
 }
