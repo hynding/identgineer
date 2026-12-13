@@ -57,8 +57,11 @@ export class IdgTextarea {
   @Prop() minlength?: number;
   @Prop() maxlength?: number;
   @Prop() autocomplete?: string;
-  // A boolean, as HTMLElement.spellcheck is (see idg-input); unset stays unset.
-  @Prop() spellcheck: boolean = undefined as never;
+  // Not named spellcheck: HTMLElement.spellcheck is a boolean that reflects the attribute, and the
+  // element's own interface extends both, so a prop of that name could only be a boolean. Stencil
+  // would then read the attribute "false" of a form-associated element as true. The attribute is
+  // still observed, and the element's own spellcheck property sets it.
+  @Prop({ attribute: "spellcheck" }) spellcheckHint?: string;
   // A string that is empty when not set, not optional: an optional one cannot be the type of
   // HTMLElement.autocapitalize, which the element's own interface also extends.
   @Prop() autocapitalize = "";
@@ -159,8 +162,6 @@ export class IdgTextarea {
 
   render() {
     const size = oneOf(INPUT_SIZES, this.size, "md");
-    // Unset is undefined at run time though the property is typed as HTMLElement types it.
-    const spellcheck = this.spellcheck as boolean | undefined;
     const description = this.accessibleDescription;
     const disabled = this.disabled || this.formDisabled;
     const length = this.value.length;
@@ -197,9 +198,7 @@ export class IdgTextarea {
               minLength={this.minlength}
               maxLength={this.maxlength}
               autocomplete={this.autocomplete}
-              {...{
-                "attr:spellcheck": spellcheck === undefined ? undefined : String(spellcheck),
-              }}
+              {...{ "attr:spellcheck": this.spellcheckHint }}
               autocapitalize={this.autocapitalize === "" ? undefined : this.autocapitalize}
               aria-label={this.accessibleLabel}
               aria-describedby={description ? "description" : undefined}

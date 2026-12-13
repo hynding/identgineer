@@ -653,7 +653,7 @@ export class IdgBrandEditor {
           maxlength={options.maxlength}
           required={options.required}
           autocomplete={options.autocomplete ?? "off"}
-          spellcheck={field === "id" ? false : undefined}
+          spellcheckHint={field === "id" ? "false" : undefined}
           autocapitalize={field === "id" ? "none" : undefined}
           ref={(element) => (this.controls[field] = element)}
           onIdgInput={(event: CustomEvent<{ value: string }>) => {
@@ -685,7 +685,7 @@ export class IdgBrandEditor {
           maxlength={7}
           required={required}
           autocomplete="off"
-          spellcheck={false}
+          spellcheckHint="false"
           autocapitalize="none"
           ref={(element) => (this.controls[field] = element)}
           onIdgInput={(event: CustomEvent<{ value: string }>) => {

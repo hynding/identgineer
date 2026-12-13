@@ -44,7 +44,7 @@ describe("idg-textarea rendering", () => {
         minlength={2}
         maxlength={100}
         autocomplete="off"
-        spellcheck={false}
+        spellcheckHint="false"
       />,
     );
     const area = native(root);

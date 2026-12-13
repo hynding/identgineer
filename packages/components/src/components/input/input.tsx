@@ -69,10 +69,11 @@ export class IdgInput {
   @Prop() autocomplete?: string;
   @Prop() inputmode?: string;
   @Prop() enterkeyhint?: string;
-  // A boolean, as HTMLElement.spellcheck is, since the element's own interface extends both and a
-  // property cannot have two types there. Unset stays unset (no attribute on the native input): the
-  // initializer only gives the property the type, and the attribute "false" still reads as false.
-  @Prop() spellcheck: boolean = undefined as never;
+  // Not named spellcheck: HTMLElement.spellcheck is a boolean that reflects the attribute, and the
+  // element's own interface extends both, so a prop of that name could only be a boolean. Stencil
+  // would then read the attribute "false" of a form-associated element as true. The attribute is
+  // still observed, and the element's own spellcheck property sets it.
+  @Prop({ attribute: "spellcheck" }) spellcheckHint?: string;
   // A string that is empty when not set, not optional: an optional one cannot be the type of
   // HTMLElement.autocapitalize, which the element's own interface also extends.
   @Prop() autocapitalize = "";
@@ -246,8 +247,6 @@ export class IdgInput {
   render() {
     const type = oneOf(INPUT_TYPES, this.type, "text");
     const size = oneOf(INPUT_SIZES, this.size, "md");
-    // Unset is undefined at run time though the property is typed as HTMLElement types it.
-    const spellcheck = this.spellcheck as boolean | undefined;
     const showReveal = this.reveal && type === "password";
     const description = this.accessibleDescription;
     const disabled = this.disabled || this.formDisabled;
@@ -285,9 +284,7 @@ export class IdgInput {
           inputMode={this.inputmode}
           enterKeyHint={this.enterkeyhint}
           // As an attribute: the renderer would set the boolean property, and "false" would be true.
-          {...{
-            "attr:spellcheck": spellcheck === undefined ? undefined : String(spellcheck),
-          }}
+          {...{ "attr:spellcheck": this.spellcheckHint }}
           autocapitalize={this.autocapitalize === "" ? undefined : this.autocapitalize}
           aria-label={this.accessibleLabel}
           aria-describedby={description ? "description" : undefined}

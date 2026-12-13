@@ -56,7 +56,7 @@ describe("idg-input rendering", () => {
         autocomplete="email"
         inputmode="email"
         enterkeyhint="next"
-        spellcheck={false}
+        spellcheckHint="false"
         autocapitalize="none"
       />,
     );

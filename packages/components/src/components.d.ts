@@ -1372,10 +1372,7 @@ export namespace Components {
           * @default "md"
          */
         "size": InputSize;
-        /**
-          * @default undefined
-         */
-        "spellcheck": boolean;
+        "spellcheckHint"?: string;
         "step"?: string;
         /**
           * What kind of text the control takes. Unknown values fall back to `text`.
@@ -2718,10 +2715,7 @@ export namespace Components {
           * @default "md"
          */
         "size": InputSize;
-        /**
-          * @default undefined
-         */
-        "spellcheck": boolean;
+        "spellcheckHint"?: string;
         /**
           * The current value. Reset restores the value the element started with.
           * @default ""
@@ -6124,10 +6118,7 @@ declare namespace LocalJSX {
           * @default "md"
          */
         "size"?: InputSize;
-        /**
-          * @default undefined
-         */
-        "spellcheck"?: boolean;
+        "spellcheckHint"?: string;
         "step"?: string;
         /**
           * What kind of text the control takes. Unknown values fall back to `text`.
@@ -7510,10 +7501,7 @@ declare namespace LocalJSX {
           * @default "md"
          */
         "size"?: InputSize;
-        /**
-          * @default undefined
-         */
-        "spellcheck"?: boolean;
+        "spellcheckHint"?: string;
         /**
           * The current value. Reset restores the value the element started with.
           * @default ""
@@ -7958,7 +7946,7 @@ declare namespace LocalJSX {
         "autocomplete": string;
         "inputmode": string;
         "enterkeyhint": string;
-        "spellcheck": boolean;
+        "spellcheckHint": string;
         "autocapitalize": string;
         "size": InputSize;
         "reveal": boolean;
@@ -8162,7 +8150,7 @@ declare namespace LocalJSX {
         "minlength": number;
         "maxlength": number;
         "autocomplete": string;
-        "spellcheck": boolean;
+        "spellcheckHint": string;
         "autocapitalize": string;
         "size": InputSize;
         "autogrow": boolean;

@@ -180,17 +180,21 @@ did not at first, for two reasons that were in the source and are now fixed ther
 - `RadioGroupOrientation` was named in a prop of `idg-radio-group` and never exported. It is now
   declared in `radio-group-options.ts` and exported from the package.
 - `idg-input` and `idg-textarea` declared `autocapitalize` and `spellcheck` as types that
-  `HTMLElement` declares differently, so `HTMLIdgInputElement` could not extend both. They now have
-  `HTMLElement`'s types.
+  `HTMLElement` declares differently, so `HTMLIdgInputElement` could not extend both. `autocapitalize`
+  now has `HTMLElement`'s type, and `spellcheck` is left to `HTMLElement` (see below).
 
 What changes for a user of the components:
 
 - `autocapitalize` is a `string`, `""` until set, where it was `string | undefined`. The native
   control still has no `autocapitalize` attribute unless a value is set.
-- `spellcheck` is a `boolean`, as `HTMLElement.spellcheck`, where it was a string. The HTML attribute
-  is unchanged (`spellcheck="false"` still turns checking off), but in JSX and in a property
-  assignment write `spellcheck={false}`, not `"false"`. It stays `undefined` until set and then
-  leaves the native attribute off.
+- `spellcheck` is `HTMLElement`'s property, a `boolean` that reflects the attribute, where it was
+  a string property of the component. The HTML attribute is unchanged (`spellcheck="false"` still
+  turns checking off, on the host and then on the native control). In JSX and in a property
+  assignment write `spellcheck={false}`, not `"false"` (which a boolean property reads as true).
+  The component's own string is now the property `spellcheckHint` (attribute `spellcheck`), for a
+  binding that wants a string; it is `undefined` until set and then leaves the native attribute off.
+  A boolean property named `spellcheck` on the component would have read the attribute
+  `spellcheck="false"` of a form-associated element as true, which is why it is not one.
 - `RadioGroupOrientation` is a new export; `idg-radio-group` behaves as before.
 
 ### Changing an allowlist on purpose

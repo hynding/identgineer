@@ -402,10 +402,13 @@ native control is inside its own shadow root, so it cannot be the form's submitt
 button's value some other way. A native submit button is the submitter as usual.
 
 `spellcheck` is given to the native input as an attribute, so `spellcheck="false"` turns spell
-checking off. Its property is a boolean, as `HTMLElement.spellcheck` is (`input.spellcheck = false`;
-in JSX `spellcheck={false}`, not `spellcheck="false"`), and it is `undefined` until set, which leaves
-the attribute off the native input. `autocapitalize` is a string, `""` until set, and an empty
-value leaves the attribute off the native input too. The same holds for `idg-textarea`.
+checking off. On the element, `spellcheck` is `HTMLElement`'s own property, a boolean that reflects
+the attribute (`input.spellcheck = false`, or `spellcheck={false}` in JSX, sets `spellcheck="false"`);
+it was a string property of the component before. The component's own string is the property
+`spellcheckHint`, which a string-typed binding can set (`<idg-input spellcheckHint="false">`), and it
+is `undefined` until set, which leaves the attribute off the native input. `autocapitalize` is a
+string, `""` until set, and an empty value leaves the attribute off the native input too. The same
+holds for `idg-textarea`.
 
 **Autofill and password managers.** Everything a password manager reads is on the native input:
 `type`, `name`, `autocomplete` (use `username` and `current-password` or `new-password`) and
