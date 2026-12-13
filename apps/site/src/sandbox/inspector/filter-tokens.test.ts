@@ -30,7 +30,7 @@ describe("filtering the tokens by name", () => {
 
   it("matches a part of the name, without regard to case", () => {
     expect(names("BG")).toEqual([["color", ["--idg-color-bg", "--idg-color-bg-subtle"]]]);
-    expect(names("-m")).toEqual([["space", ["--idg-space-m"]]]);
+    expect(names("e-m")).toEqual([["space", ["--idg-space-m"]]]);
   });
 
   it("matches the whole custom property as it is written, with or without var( )", () => {

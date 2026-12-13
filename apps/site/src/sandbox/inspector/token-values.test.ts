@@ -68,7 +68,12 @@ describe("the values of the tokens in a look", () => {
       "--idg-color-bg": " #1b1410",
       "--idg-space-m": "1rem ",
     });
-    const values = readTokenValues(host, LOOK, ["--idg-space-m", "--idg-color-bg", "--idg-x"], reader);
+    const values = readTokenValues(
+      host,
+      LOOK,
+      ["--idg-space-m", "--idg-color-bg", "--idg-x"],
+      reader,
+    );
     expect([...values]).toEqual([
       ["--idg-space-m", "1rem"],
       ["--idg-color-bg", "#1b1410"],
@@ -93,9 +98,8 @@ describe("the values of the tokens in a look", () => {
     const { reader, seen } = recorder({});
     readTokenValues(host, LOOK, ["--idg-color-bg"], reader);
     readTokenValues(host, { ...LOOK, theme: "tidal", design: "flat" }, ["--idg-color-bg"], reader);
-    expect(seen.map((one) => `${one.attributes["data-theme"]}/${one.attributes["data-design"]}`)).toEqual([
-      "ember/glass",
-      "tidal/flat",
-    ]);
+    expect(
+      seen.map((one) => `${one.attributes["data-theme"]}/${one.attributes["data-design"]}`),
+    ).toEqual(["ember/glass", "tidal/flat"]);
   });
 });
