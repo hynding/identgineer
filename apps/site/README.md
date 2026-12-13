@@ -1346,14 +1346,31 @@ is the variations bootstrap's read).
 `emitBrandThemeCss(EXAMPLE_THEME)`, through the one comment stripper `scripts/strip-css-comments.ts`)
 holds the emitted rules, so the script sets the same values on the region and moves nothing. The page
 draws on the server what a new session shows, and nothing that the brand components would write as a
-style attribute: the saved kit's colours (68 chips) and its export are drawn on request, inside closed
-`<details>`, and the prerender refuses any style attribute it would drop, so none can reach the page
-unnoticed. Hydration moves nothing a visitor is looking at: the shift test holds the page's script
+style attribute: the editor's place (its heading, a sentence and the button "Edit this brand"), the
+saved kit's logo, and the preview, with the saved kit's colours (68 chips) and its export drawn on
+request inside closed `<details>`. The prerender refuses any style attribute it would drop, so none
+can reach the page unnoticed. Hydration moves nothing a visitor is looking at: the shift test holds the page's script
 back until the page is painted and scrolled to each of five places (the top, the editor, the preview
 region, the saved kit, the bottom), at 390x844, 1024x768 and 1440x900, checks that each place really
 scrolled, lets the script run, and counts every layout shift of the whole page from then on, which is 0. (The preview first drew a table, whose cell rules the component adopts only when it has loaded, so
 the server drew it about 100 px shorter than it ended up; a stat, whose size is the same before and
 after, is drawn in its place. The hydration screenshot test needs no mask on this page.)
+
+**The editor on request.** The editor is not in the page until a visitor presses "Edit this brand",
+"Edit" on a kit or "New kit", and the generator is not loaded either. The page's component holds no
+value import from `@identgineer/brand`: the example kit it draws is written out
+(`initial-state.ts`, held equal to the parsed example kit by a test), the limits it states are in
+`demo-limits.ts` (the logo limit held equal to the sanitiser's), and the session, the generator and the
+strict reader of themes are one module (`brand-demo-live.ts`) that the page fetches with `import()`
+when it is first asked for the editor, the export or the colours. Until then the generator, the
+editor's script and the session cost the page nothing: a test lists the site's scripts the page asks
+for at load and after the press, and holds that neither the editor's nor the generator's is among the
+first. While it loads the button shows it is working and the status says "Loading the editor."; then
+the editor is drawn and focus moves to its heading ("Brand kit editor", drawn from the first, with
+`tabindex="-1"`). If the module cannot be loaded the status says so, the button is as it was and
+pressing it again tries again (a test seam, the component's `loadLive` property, makes the loading
+fail; `themeGuard` makes a theme be refused). The editor appearing pushes the preview down, which
+the visitor's press caused; the hydration shift test above holds 0 at load.
 
 **Not done, and why.** The page's policy has `img-src 'self'`, and the package hands a logo to
 `idg-brand-logo` as an image whose address holds the cleaned file (`data:`). The browser therefore
@@ -1361,23 +1378,26 @@ refuses to draw an uploaded logo or mark and says so in its console, and the com
 in its place. Allowing `data:` images would change the site's policy, which this task may not do; the
 example kit has no logo, the editor still cleans an upload and lists what it removed, and the page says
 so under "Not in this demo". The tests that upload a file allow that one console message and nothing
-else.
+else. How a logo is to be drawn under the site's policy is issue 119.
 
 **Caps** (stated on the page): the store holds 5 kits, and a logo or mark is at most 512 KB
 (the sanitiser's limit); the editor's own limits on names and taglines apply. "Start again" restores the
-example kit and the preview's look. The editor's live guidelines are drawn on request ("Show the live
-guidelines"): drawn at once they were about 140 ms of the page's blocking time on a phone, which took the
-performance score below its floor.
+example kit and the preview's look. The editor's live guidelines are drawn on request ("Show the
+live guidelines"), as the editor is: the editor and the preview drawn at load were about 160 ms of the page's
+blocking time on a phone, which kept its performance score below the budget.
 
 **Tests.** `src/sandbox/brand-demo/*.test.ts` (the example kit, the strict reader of the theme with one
 refusal for each of its value rules and structural checks, the store with its caps and refusals, the
 region's look, the session, including a theme its reader refuses, and the first-paint state held equal
 to a new session); `scripts/brand-demo-stylesheet.test.ts`; `checks/brand-demo-build.test.ts`; and
-`browser/brand-demo*.browser.ts` (the `brand-demo` part, about five minutes on two workers): a save
+`browser/brand-demo*.browser.ts` (the `brand-demo` part, about ten minutes on two workers, since the fit and axe
+sweeps run twice, in the page as a visitor finds it and with the editor asked for): a save
 reaching the region, the list, the export and the download (the stylesheet byte for byte as the
 package emits it), the cap, the region's own look leaving the page's alone and starting again
 bringing it back, the contrast of every pair of colours as the browser draws them (computed colours,
-in both schemes, for extreme primaries), the guide's whole flow (a pale colour, the guidelines, an SVG
+in both schemes, for extreme primaries), the editor on request (none in the page at load, none of its scripts or the generator's asked for, then
+drawn with focus on its heading, a status while loading and when loading fails, the export and the colours
+without it), the guide's whole flow (the press that draws the editor, a pale colour, the guidelines, an SVG
 with a script in it, a second kit, the preview's four controls, the download) touching nothing of the
 page's and sending no request but the site's own files, the package's 382 hostile SVG files through the
 editor (cleaned or refused as its corpus says, nothing run, loaded or drawn as markup), axe in every
@@ -1391,18 +1411,15 @@ browser's refusal of the logo's picture (`browser/brand-demo-logo-refusal.ts`), 
 not given, so that the allowance goes when a logo is drawn.
 
 **Its bytes and its time** (`node lighthouse/run.ts --only /sandbox/brand/`, full Chromium, five runs
-each): 349,905 of JavaScript in 50 requests, 45,266 of CSS (a stylesheet of 12,996 bytes of its own), a
-layout shift of 0. The page has its own entry in `PAGE_BUDGETS` (350,000 and 45,300) with the reason
-beside it, as the editor needs 343 KB of the JavaScript by itself; its scores are the default's, and
-**it does not meet them reliably**. In six invocations of five runs each (the median performance
-score and total blocking time of each): 93 and 311 ms, 94 and 274 ms, 95 and 257 ms, 95 and 258 ms,
-95 and 238 ms and 94 and 268 ms; three of the six broke the performance budget of 95 (the fifth did so
-in its first measurement and passed its second). Drawing the colours of the saved kit and its export
-on request, and a progress bar and a stat in the preview where it drew tabs and a table, did not change
-that: what blocks the main thread on a phone is the editor and the preview themselves, hydrated at
-once. Measured with the CPU slowed four times, as Lighthouse does, without the editor the page's
-blocking time is about two thirds of what it is with it, and with neither the editor nor the preview
-about a third. Each component the server draws also repeats its own stylesheet in the page (227 KB of
+each): 295,240 of JavaScript in 46 requests, 45,266 of CSS (a stylesheet of 12,996 bytes of its own), a
+layout shift of 0, a largest paint at 1,355 ms. In six invocations of five runs each the median
+performance score was 100 every time and the median total blocking time 50, 75, 75, 64, 68 and 76 ms.
+The page has its own entry in `PAGE_BUDGETS` (295,300 of JavaScript, which is 240 over the default's
+295,000, and 45,300 of CSS) with the reason beside it; its scores are the default's. Before the editor
+was drawn on request the same page transferred 349,905 bytes in 50 requests and its median performance
+score was 93 to 95 with a blocking time of 238 to 311 ms, below the budget in three of six invocations:
+the editor and the generator behind it, hydrated and evaluated at load, were what blocked the main
+thread. Each component the server draws also repeats its own stylesheet in the page (227 KB of
 the page's 289 KB of HTML, `idg-button` alone 11 times 6 KB), which is the follow-up the sandbox's
 notes name. `/sandbox/` is as before, plus a link.
 
@@ -1413,17 +1430,17 @@ page that needs more is named in `PAGE_BUDGETS` with its reason, and may not be 
 
 | Measurement              | Budget | Most any page measured                                                                                                                                    |
 | ------------------------ | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Performance              | 95     | 97 at the lowest median (the home page in three layouts), 90 in the lowest single run; the brand demo's medians are 93 to 95 (see its section)            |
+| Performance              | 95     | 97 at the lowest median (the home page in three layouts), 90 in the lowest single run; the brand demo's medians are 100 (see its section)                 |
 | Accessibility            | 95     | 100 in every run                                                                                                                                          |
 | Best practices           | 95     | 96 in every run of the pages with a backend (the CMS's 401) and of the 404 pages (their 404)                                                              |
 | SEO                      | 95     | 100 in every run, the noindex pages without `is-crawlable` (below)                                                                                        |
 | Largest contentful paint | 2.5 s  | 1356 ms at the slowest median; a single run up to 3.5 s                                                                                                   |
-| Total blocking time      | 300 ms | 207 ms at the slowest median (the home page in the bento layout); 251 ms in a run; the brand demo's medians are 238 to 311 ms                             |
+| Total blocking time      | 300 ms | 207 ms at the slowest median (the home page in the bento layout); 251 ms in a run; the brand demo's medians are 50 to 76 ms                               |
 | Cumulative layout shift  | 0.02   | 0 in every median; 0.043 in the worst of 1470 runs                                                                                                        |
-| JavaScript               | 295 KB | 293 KB (the sandbox; the home page 280 KB; the brand components' pages: 307 to 343 KB, the brand demo 350 KB, each its own budget)                        |
+| JavaScript               | 295 KB | 293 KB (the sandbox; the home page 280 KB; the brand components' pages: 307 to 343 KB, the brand demo 295.2 KB, each its own budget)                      |
 | CSS                      | 40 KB  | 38.5 KB (the sandbox: 60.3 KB, its own budget of 62 KB; the identity demo: 44 KB, the tracking demo 44.2 KB, the brand demo 45.3 KB, each its own budget) |
 | Fonts, images            | 0      | 0                                                                                                                                                         |
-| Requests                 | 55     | 50 (the brand demo; the home page in every layout 51)                                                                                                     |
+| Requests                 | 55     | 51 (the home page in every layout; the brand demo 46)                                                                                                     |
 
 The sandbox's snippets and accessibility notes, with the slot editor, are held to the default 295,000
 bytes of JavaScript and the sandbox's own 62,000 of CSS. Built whole into the page, the writers,
