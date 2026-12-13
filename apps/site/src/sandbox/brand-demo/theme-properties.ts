@@ -107,7 +107,7 @@ function readBlocks(css: string, selectorsAllowed: readonly string[]): Block[] {
       context.pop();
       continue;
     }
-    if (!line.startsWith(indent) || body.startsWith(" ")) throw new Error(`${where}: bad indent`);
+    if (!line.startsWith(indent)) throw new Error(`${where}: bad indent`);
     if (declarations !== undefined) {
       const match = /^(--idg-[a-z0-9-]+|color-scheme): (.+);$/.exec(body);
       if (match?.[1] === undefined || match[2] === undefined) {
