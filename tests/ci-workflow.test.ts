@@ -18,3 +18,21 @@ describe("the verify job", () => {
     expect(steps.indexOf("pnpm build")).toBeLessThan(steps.indexOf("pnpm test"));
   });
 });
+
+// The gate packs what is built, so with no build it would find every dist missing, or, worse, stale.
+describe("the tarballs job", () => {
+  const steps = commands("tarballs");
+
+  it("builds the packages before it runs the gate", () => {
+    expect(steps).toContain('pnpm --filter "./packages/*" build');
+    expect(steps).toContain("pnpm tarball-gate");
+    expect(steps.indexOf('pnpm --filter "./packages/*" build')).toBeLessThan(
+      steps.indexOf("pnpm tarball-gate"),
+    );
+  });
+
+  it("runs on its own, so the other jobs are not slowed by it and it fails alone", () => {
+    expect(WORKFLOW).toMatch(/^ {2}tarballs:\n(?: {4}.*\n| *\n)* {4}runs-on: ubuntu-latest/m);
+    expect(commands("verify")).not.toContain("pnpm tarball-gate");
+  });
+});

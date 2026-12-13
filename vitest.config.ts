@@ -6,7 +6,7 @@ export default defineConfig({
       {
         test: {
           name: "workspace",
-          include: ["tests/**/*.test.ts"],
+          include: ["tests/**/*.test.ts", "scripts/**/*.test.ts"],
         },
       },
       {

@@ -2,12 +2,41 @@
   "name": "@identgineer/identity",
   "version": "0.0.0",
   "private": true,
+  "description": "A typed, framework-free browser client for the CMS users-permissions API: sign-in, registration, password recovery, sessions, providers and the owner's profile.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hynding/identgineer.git",
+    "directory": "packages/identity"
+  },
   "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22.13"
+  },
+  "files": [
+    "dist"
+  ],
   "exports": {
     ".": "./src/index.ts",
     "./testing": "./src/testing/index.ts"
   },
+  "publishConfig": {
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./testing": {
+        "types": "./dist/testing/index.d.ts",
+        "default": "./dist/testing/index.js"
+      }
+    }
+  },
   "scripts": {
+    "build": "node ../../scripts/build-package.ts",
     "typecheck": "tsc -p tsconfig.json"
   }
 }

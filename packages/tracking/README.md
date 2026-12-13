@@ -391,8 +391,8 @@ event ids are unique within a batch: the validator refuses a duplicate id, a sch
   read it. It can only append events; it reads nothing. It identifies a property (a site), not a
   person, and is not a secret.
 - **What the server must enforce**, since the key alone proves nothing (the CMS's ingestion
-  handlers do all of it, held to the same request vectors as `parseTrackingBatch`,
-  `src/testing/batch-vectors.json`):
+  handlers do all of it, held to the same request vectors as `parseTrackingBatch`, which the
+  repository keeps in `src/testing/batch-vectors.json` and this package does not ship):
   - an **origin allowlist**: accept a request only when `Origin` is one of the property's
     origins. The CMS answers the CORS preflight for any origin (a key's origins are only known
     once the body is read) and then refuses an absent or unlisted `Origin` with `403`;

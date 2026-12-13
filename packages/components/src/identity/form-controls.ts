@@ -1,5 +1,5 @@
 /** A control of an identity form: an idg-input, idg-textarea, idg-select or idg-switch. */
-// Not an HTMLElement: idg-input types `spellcheck` as the attribute's string, unlike HTMLElement.
+// Not an HTMLElement: only what the identity forms use of a control.
 export interface ValueControl {
   value: string;
   setFocus?: () => Promise<void>;

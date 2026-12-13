@@ -2,7 +2,7 @@
 
 A typed, framework-free browser client for the CMS's users-permissions API: sign-in, registration,
 password recovery, email confirmation, sessions, provider sign-in and the owner's `Profile`. It
-works against both CMS targets (see [cms/README.md](../../cms/README.md)): strapi-php on shared
+works against both CMS targets (see [cms/README.md](https://github.com/hynding/identgineer/blob/main/cms/README.md)): strapi-php on shared
 hosting and Strapi 5 locally. It has no runtime dependencies and keeps tokens in memory only.
 
 ## Use it
@@ -353,7 +353,7 @@ request is aborted after `requestTimeoutMs`.
 
 ## Backend configuration this client needs
 
-[`cms/.env.example`](../../cms/.env.example) lists every strapi-php setting below with its value
+[`cms/.env.example`](https://github.com/hynding/identgineer/blob/main/cms/.env.example) lists every strapi-php setting below with its value
 and a one-line reason; copy its strapi-php section into the deployment's `.env`.
 
 - **Sessions:** `CAMIS_JWT_MANAGEMENT=refresh` on strapi-php (`jwtManagement: 'refresh'` on
@@ -503,7 +503,7 @@ strapi-php emitter and route golden when `CAMIS_DIR` names a camis checkout (as 
 `pnpm contract:live` (from the repository root, with `CAMIS_DIR` set and PHP 8.3; Composer only
 for the first run, which scaffolds the app)
 generates strapi-php from `cms/`, boots it on 127.0.0.1 with the settings of
-`cms/.env.example` (see [cms/README.md](../../cms/README.md#live-contract-test)) and runs the
+`cms/.env.example` (see [cms/README.md](https://github.com/hynding/identgineer/blob/main/cms/README.md#live-contract-test)) and runs the
 `identity-live` Vitest project against it. The live tests (`src/live-contract/*.live.test.ts`) are
 skipped unless `IDENTITY_LIVE_BACKEND` names the description the boot script writes, so
 `pnpm test` and CI skip them. They run the real `createIdentityClient` through a browser-like

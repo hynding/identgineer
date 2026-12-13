@@ -64,7 +64,7 @@ export default tseslint.config(
   },
   {
     // The demo pages' script runs in the browser.
-    files: ["packages/components/src/demo.js", "packages/components/fixtures/*.js"],
+    files: ["packages/components/demo/demo.js", "packages/components/fixtures/*.js"],
     languageOptions: { globals: globals.browser },
   },
   prettier,

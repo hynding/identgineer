@@ -1,5 +1,8 @@
 import type { Config } from "@stencil/core";
-import { transpileWorkspaceSources } from "@identgineer/components/stencil-workspace-sources";
+import {
+  keepWorkspaceSideEffects,
+  transpileWorkspaceSources,
+} from "@identgineer/components/stencil-workspace-sources";
 
 export const config: Config = {
   namespace: "site",
@@ -12,7 +15,7 @@ export const config: Config = {
   // the components the sandbox's page draws at load (with the snippet gate), which it would make
   // the page fetch at once; alone, it has no component of the library to regroup.
   bundles: [{ components: ["site-sandbox-inspector"] }],
-  rollupPlugins: { before: [transpileWorkspaceSources] },
+  rollupPlugins: { before: [transpileWorkspaceSources, keepWorkspaceSideEffects] },
   outputTargets: [
     {
       type: "www",

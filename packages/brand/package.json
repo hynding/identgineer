@@ -2,7 +2,21 @@
   "name": "@identgineer/brand",
   "version": "0.0.0",
   "private": true,
+  "description": "Brand identity: turns a brand kit (name, colours, font pairing, corners, tone) into a checked colour theme for a project, with a logo sanitiser and a CMS-backed kit store.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hynding/identgineer.git",
+    "directory": "packages/brand"
+  },
   "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22.13"
+  },
+  "files": [
+    "dist"
+  ],
   "exports": {
     ".": "./src/index.ts",
     "./logo": "./src/logo-entry.ts",
@@ -10,7 +24,34 @@
     "./emit": "./src/emit-entry.ts",
     "./edit": "./src/edit-entry.ts"
   },
+  "publishConfig": {
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./logo": {
+        "types": "./dist/logo-entry.d.ts",
+        "default": "./dist/logo-entry.js"
+      },
+      "./presets": {
+        "types": "./dist/presets-entry.d.ts",
+        "default": "./dist/presets-entry.js"
+      },
+      "./emit": {
+        "types": "./dist/emit-entry.d.ts",
+        "default": "./dist/emit-entry.js"
+      },
+      "./edit": {
+        "types": "./dist/edit-entry.d.ts",
+        "default": "./dist/edit-entry.js"
+      }
+    }
+  },
   "scripts": {
+    "build": "node ../../scripts/build-package.ts",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {

@@ -192,7 +192,8 @@ export class IdgTextarea {
               minLength={this.minlength}
               maxLength={this.maxlength}
               autocomplete={this.autocomplete}
-              spellcheck={this.spellcheck}
+              // As an attribute: the renderer would set the boolean property, and "false" would be true.
+              {...{ "attr:spellcheck": this.spellcheck }}
               autocapitalize={this.autocapitalize}
               aria-label={this.accessibleLabel}
               aria-describedby={description ? "description" : undefined}

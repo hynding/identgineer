@@ -37,6 +37,26 @@ jobs:
       - run: git diff --exit-code
       - run: pnpm audit --audit-level=high
 
+  tarballs:
+    # What users would receive: every shipped package is packed as a publish would pack it, and the
+    # files are held to a committed allowlist per package (scripts/tarball-gate/allowlists), checked for
+    # strays, build-machine paths and secrets, and every entry is imported from a clean project.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # The packages and what they are built from, not the site: a tarball is of a package.
+      - run: pnpm --filter "./packages/*" build
+      - run: pnpm tarball-gate
+
   browser:
     runs-on: ubuntu-latest
     # The whole suite takes about 37 minutes on one runner, so it runs as two halves side by side,

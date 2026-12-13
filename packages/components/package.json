@@ -2,7 +2,22 @@
   "name": "@identgineer/components",
   "version": "0.0.0",
   "private": true,
+  "description": "Stencil web components with the idg- tag prefix: controls, forms, overlays, data display, identity, consent, dashboard and brand components, styled only by the tokens of @identgineer/tokens.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hynding/identgineer.git",
+    "directory": "packages/components"
+  },
   "type": "module",
+  "sideEffects": true,
+  "engines": {
+    "node": ">=22.13"
+  },
+  "files": [
+    "dist",
+    "loader"
+  ],
   "main": "dist/index.cjs.js",
   "module": "dist/index.js",
   "types": "dist/types/index.d.ts",
@@ -10,15 +25,19 @@
   "exports": {
     ".": {
       "types": "./dist/types/index.d.ts",
-      "import": "./dist/index.js"
+      "default": "./dist/index.js"
     },
     "./loader": {
       "types": "./loader/index.d.ts",
-      "import": "./loader/index.js"
+      "default": "./loader/index.js"
     },
     "./custom-elements": {
       "types": "./dist/components/index.d.ts",
-      "import": "./dist/components/index.js"
+      "default": "./dist/components/index.js"
+    },
+    "./custom-elements/idg-*": {
+      "types": "./dist/components/idg-*.d.ts",
+      "default": "./dist/components/idg-*.js"
     },
     "./docs.json": "./dist/docs.json",
     "./button-look.css": "./dist/button-look.css",
@@ -28,8 +47,31 @@
     "./browser/without-calc-size": "./browser/without-calc-size.ts",
     "./browser/without-style-queries": "./browser/without-style-queries.ts"
   },
+  "publishConfig": {
+    "main": "dist/index.js",
+    "exports": {
+      ".": {
+        "types": "./dist/types/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./loader": {
+        "types": "./loader/index.d.ts",
+        "default": "./loader/index.js"
+      },
+      "./custom-elements": {
+        "types": "./dist/components/index.d.ts",
+        "default": "./dist/components/index.js"
+      },
+      "./custom-elements/idg-*": {
+        "types": "./dist/components/idg-*.d.ts",
+        "default": "./dist/components/idg-*.js"
+      },
+      "./docs.json": "./dist/docs.json",
+      "./button-look.css": "./dist/button-look.css"
+    }
+  },
   "scripts": {
-    "build": "stencil build --prod && node scripts/button-look.ts && node scripts/build-sdk-fixtures.ts",
+    "build": "stencil build --prod && node ../../scripts/finish-declarations.ts dist loader && node scripts/button-look.ts && node scripts/build-sdk-fixtures.ts",
     "dev": "stencil build --dev --watch --serve",
     "typecheck": "tsc -p tsconfig.json",
     "test:browser": "playwright test --trace off"
