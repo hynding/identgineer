@@ -19,6 +19,7 @@ export type PageComponent =
   | "site-account-page"
   | "site-sandbox-page"
   | "site-identity-demo-page"
+  | "site-tracking-demo-page"
   | "site-sandbox-frame"
   | "site-not-found";
 
@@ -40,7 +41,11 @@ interface RouteFields {
 interface LivePage extends RouteFields {
   readonly status: "live";
   readonly component:
-    "site-home" | "site-variations" | "site-sandbox-page" | "site-identity-demo-page";
+    | "site-home"
+    | "site-variations"
+    | "site-sandbox-page"
+    | "site-identity-demo-page"
+    | "site-tracking-demo-page";
 }
 
 /** A reading page, drawn by one component from the content page of its slug. */
@@ -279,6 +284,16 @@ export const ROUTES: readonly Route[] = [
       "Register, sign in, edit a profile and reset a password with the real identity components, against a backend that lives only in this page.",
     status: "live",
     component: "site-identity-demo-page",
+  },
+  {
+    path: "/sandbox/tracking/",
+    parent: "/sandbox/",
+    label: "Tracking demo",
+    title: "Tracking demo",
+    description:
+      "Record events with the real tracker, behind consent, and watch them reach an ingest and a dashboard that live only in this page.",
+    status: "live",
+    component: "site-tracking-demo-page",
   },
 ];
 

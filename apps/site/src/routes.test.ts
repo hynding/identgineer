@@ -408,6 +408,7 @@ describe("the identity demo", () => {
     expect(sectionOf("/sandbox/").map((route) => route.path)).toEqual([
       "/sandbox/",
       "/sandbox/identity/",
+      "/sandbox/tracking/",
     ]);
     expect(neighboursOf("/sandbox/identity/").previous?.path).toBe("/sandbox/");
   });
@@ -424,5 +425,34 @@ describe("the identity demo", () => {
     });
     expect(isAccountPath("/sandbox/identity/")).toBe(false);
     expect(livePaths().has("/sandbox/identity/")).toBe(true);
+  });
+});
+
+describe("the tracking demo", () => {
+  const demo = live.find((route) => route.path === "/sandbox/tracking/");
+
+  it("is a live page of the sandbox's section, drawn by a component of its own", () => {
+    expect(demo).toMatchObject({
+      parent: "/sandbox/",
+      component: "site-tracking-demo-page",
+      label: "Tracking demo",
+    });
+    expect(neighboursOf("/sandbox/tracking/")).toMatchObject({
+      previous: { path: "/sandbox/identity/" },
+    });
+  });
+
+  it("is in no navigation, footer or list of the home page, whose links are the top-level pages", () => {
+    expect(navigationRoutes().map((route) => route.path)).not.toContain("/sandbox/tracking/");
+    expect(linkableRoutes().map((route) => route.path)).not.toContain("/sandbox/tracking/");
+  });
+
+  it("is prerendered to its own page, and is not an account page, which are one visitor's", () => {
+    expect(prerenderedPages().find((page) => page.path === "/sandbox/tracking/")).toMatchObject({
+      file: "sandbox/tracking/index.html",
+      component: "site-tracking-demo-page",
+    });
+    expect(isAccountPath("/sandbox/tracking/")).toBe(false);
+    expect(livePaths().has("/sandbox/tracking/")).toBe(true);
   });
 });

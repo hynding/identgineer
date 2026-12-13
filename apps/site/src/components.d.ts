@@ -221,6 +221,22 @@ export namespace Components {
         "state": SandboxState;
     }
     /**
+     * The demonstration of the tracker: the library's consent components over a real tracker whose
+     * `fetch`, beacon, storage and clock are the ones the page gives it, so what it sends goes to a
+     * function in this page (`createMockCollector`), and what the dashboard reads comes from what that
+     * function holds. Nothing leaves the page, and the site's own consent and tracker are not touched.
+     * The tracker is made in the browser only. The page is drawn on the server as a new session shows
+     * it (`INITIAL_VIEW`), the question and the figures included, so the script finds what is there and
+     * nothing moves when it runs; the preferences are a dialog, which takes no room in the page.
+     */
+    interface SiteTrackingDemoPage {
+        /**
+          * The labels the CMS gives the navigation's pages, as JSON, from the prerenderer.
+          * @default ""
+         */
+        "navigation": string;
+    }
+    /**
      * The variations gallery: every value of the four axes on a tile, drawn from the registries of
      * `@identgineer/variations`, each tile a link that applies it. The page reads as links without a
      * script. With one, a tile applies its value in place, as the appearance panel does, and the
@@ -402,6 +418,21 @@ declare global {
         new (): HTMLSiteSandboxSnippetsGateElement;
     };
     /**
+     * The demonstration of the tracker: the library's consent components over a real tracker whose
+     * `fetch`, beacon, storage and clock are the ones the page gives it, so what it sends goes to a
+     * function in this page (`createMockCollector`), and what the dashboard reads comes from what that
+     * function holds. Nothing leaves the page, and the site's own consent and tracker are not touched.
+     * The tracker is made in the browser only. The page is drawn on the server as a new session shows
+     * it (`INITIAL_VIEW`), the question and the figures included, so the script finds what is there and
+     * nothing moves when it runs; the preferences are a dialog, which takes no room in the page.
+     */
+    interface HTMLSiteTrackingDemoPageElement extends Components.SiteTrackingDemoPage, HTMLStencilElement {
+    }
+    var HTMLSiteTrackingDemoPageElement: {
+        prototype: HTMLSiteTrackingDemoPageElement;
+        new (): HTMLSiteTrackingDemoPageElement;
+    };
+    /**
      * The variations gallery: every value of the four axes on a tile, drawn from the registries of
      * `@identgineer/variations`, each tile a link that applies it. The page reads as links without a
      * script. With one, a tile applies its value in place, as the appearance panel does, and the
@@ -426,6 +457,7 @@ declare global {
         "site-sandbox-page": HTMLSiteSandboxPageElement;
         "site-sandbox-snippets": HTMLSiteSandboxSnippetsElement;
         "site-sandbox-snippets-gate": HTMLSiteSandboxSnippetsGateElement;
+        "site-tracking-demo-page": HTMLSiteTrackingDemoPageElement;
         "site-variations": HTMLSiteVariationsElement;
     }
 }
@@ -635,6 +667,22 @@ declare namespace LocalJSX {
         "state": SandboxState;
     }
     /**
+     * The demonstration of the tracker: the library's consent components over a real tracker whose
+     * `fetch`, beacon, storage and clock are the ones the page gives it, so what it sends goes to a
+     * function in this page (`createMockCollector`), and what the dashboard reads comes from what that
+     * function holds. Nothing leaves the page, and the site's own consent and tracker are not touched.
+     * The tracker is made in the browser only. The page is drawn on the server as a new session shows
+     * it (`INITIAL_VIEW`), the question and the figures included, so the script finds what is there and
+     * nothing moves when it runs; the preferences are a dialog, which takes no room in the page.
+     */
+    interface SiteTrackingDemoPage {
+        /**
+          * The labels the CMS gives the navigation's pages, as JSON, from the prerenderer.
+          * @default ""
+         */
+        "navigation"?: string;
+    }
+    /**
      * The variations gallery: every value of the four axes on a tile, drawn from the registries of
      * `@identgineer/variations`, each tile a link that applies it. The page reads as links without a
      * script. With one, a tile applies its value in place, as the appearance panel does, and the
@@ -675,6 +723,9 @@ declare namespace LocalJSX {
     interface SiteSandboxSnippetsAttributes {
         "takeFocus": boolean;
     }
+    interface SiteTrackingDemoPageAttributes {
+        "navigation": string;
+    }
     interface SiteVariationsAttributes {
         "navigation": string;
     }
@@ -692,6 +743,7 @@ declare namespace LocalJSX {
         "site-sandbox-page": Omit<SiteSandboxPage, keyof SiteSandboxPageAttributes> & { [K in keyof SiteSandboxPage & keyof SiteSandboxPageAttributes]?: SiteSandboxPage[K] } & { [K in keyof SiteSandboxPage & keyof SiteSandboxPageAttributes as `attr:${K}`]?: SiteSandboxPageAttributes[K] } & { [K in keyof SiteSandboxPage & keyof SiteSandboxPageAttributes as `prop:${K}`]?: SiteSandboxPage[K] };
         "site-sandbox-snippets": Omit<SiteSandboxSnippets, keyof SiteSandboxSnippetsAttributes> & { [K in keyof SiteSandboxSnippets & keyof SiteSandboxSnippetsAttributes]?: SiteSandboxSnippets[K] } & { [K in keyof SiteSandboxSnippets & keyof SiteSandboxSnippetsAttributes as `attr:${K}`]?: SiteSandboxSnippetsAttributes[K] } & { [K in keyof SiteSandboxSnippets & keyof SiteSandboxSnippetsAttributes as `prop:${K}`]?: SiteSandboxSnippets[K] };
         "site-sandbox-snippets-gate": SiteSandboxSnippetsGate;
+        "site-tracking-demo-page": Omit<SiteTrackingDemoPage, keyof SiteTrackingDemoPageAttributes> & { [K in keyof SiteTrackingDemoPage & keyof SiteTrackingDemoPageAttributes]?: SiteTrackingDemoPage[K] } & { [K in keyof SiteTrackingDemoPage & keyof SiteTrackingDemoPageAttributes as `attr:${K}`]?: SiteTrackingDemoPageAttributes[K] } & { [K in keyof SiteTrackingDemoPage & keyof SiteTrackingDemoPageAttributes as `prop:${K}`]?: SiteTrackingDemoPage[K] };
         "site-variations": Omit<SiteVariations, keyof SiteVariationsAttributes> & { [K in keyof SiteVariations & keyof SiteVariationsAttributes]?: SiteVariations[K] } & { [K in keyof SiteVariations & keyof SiteVariationsAttributes as `attr:${K}`]?: SiteVariationsAttributes[K] } & { [K in keyof SiteVariations & keyof SiteVariationsAttributes as `prop:${K}`]?: SiteVariations[K] };
     }
 }
@@ -805,6 +857,16 @@ declare module "@stencil/core" {
              * page never holds a panel half drawn. The gate gives the panel's element its class as it mounts it.
              */
             "site-sandbox-snippets-gate": LocalJSX.IntrinsicElements["site-sandbox-snippets-gate"] & JSXBase.HTMLAttributes<HTMLSiteSandboxSnippetsGateElement>;
+            /**
+             * The demonstration of the tracker: the library's consent components over a real tracker whose
+             * `fetch`, beacon, storage and clock are the ones the page gives it, so what it sends goes to a
+             * function in this page (`createMockCollector`), and what the dashboard reads comes from what that
+             * function holds. Nothing leaves the page, and the site's own consent and tracker are not touched.
+             * The tracker is made in the browser only. The page is drawn on the server as a new session shows
+             * it (`INITIAL_VIEW`), the question and the figures included, so the script finds what is there and
+             * nothing moves when it runs; the preferences are a dialog, which takes no room in the page.
+             */
+            "site-tracking-demo-page": LocalJSX.IntrinsicElements["site-tracking-demo-page"] & JSXBase.HTMLAttributes<HTMLSiteTrackingDemoPageElement>;
             /**
              * The variations gallery: every value of the four axes on a tile, drawn from the registries of
              * `@identgineer/variations`, each tile a link that applies it. The page reads as links without a

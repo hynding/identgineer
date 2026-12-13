@@ -1,4 +1,6 @@
 import type { Clock } from "@identgineer/identity";
+import { abortError, abortable } from "../mock-common/abortable.ts";
+import { createNotifier } from "../mock-common/notifier.ts";
 import { THIS_BROWSER } from "./auth-routes.ts";
 import { randomIds, type IdSource } from "./ids.ts";
 import { ACCOUNTS_PER_PAGE } from "./limits.ts";
@@ -61,8 +63,6 @@ export interface MockBackend {
   readonly subscribe: (listener: () => void) => () => void;
 }
 
-const abortError = (): DOMException => new DOMException("The operation was aborted.", "AbortError");
-
 /** The answer as a Response. Nothing but JSON and a Retry-After header ever leaves it. */
 const toResponse = (answer: Answer): Response =>
   new Response(answer.body === undefined ? null : JSON.stringify(answer.body), {
@@ -71,18 +71,6 @@ const toResponse = (answer: Answer): Response =>
       ...(answer.body === undefined ? {} : { "Content-Type": "application/json" }),
       ...answer.headers,
     },
-  });
-
-/** Rejects as `fetch` does when the signal aborts while the work is under way. */
-const abortable = <T>(work: Promise<T>, signal: AbortSignal | null | undefined): Promise<T> =>
-  new Promise<T>((resolve, reject) => {
-    const abort = (): void => {
-      reject(abortError());
-    };
-    signal?.addEventListener("abort", abort, { once: true });
-    work.then(resolve, reject).finally(() => {
-      signal?.removeEventListener("abort", abort);
-    });
   });
 
 /**
@@ -98,17 +86,7 @@ export const createMockBackend = (options: MockBackendOptions = {}): MockBackend
   const ids = options.ids ?? randomIds();
   const origin = new URL(MOCK_BACKEND_URL).origin;
   const log = createRequestLog();
-  const listeners = new Set<() => void>();
-
-  const notify = (): void => {
-    for (const listener of listeners) {
-      try {
-        listener();
-      } catch {
-        // A listener's fault is its own: the backend and the other listeners go on.
-      }
-    }
-  };
+  const { subscribe, notify } = createNotifier();
 
   const seed = async (world: World): Promise<void> => {
     const salt = ids.next("salt");
@@ -187,11 +165,6 @@ export const createMockBackend = (options: MockBackendOptions = {}): MockBackend
       current.sessions
         .of(userId)
         .some((session) => DEVICE_NAMES.some((name) => name === session.deviceName)),
-    subscribe: (listener) => {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
+    subscribe,
   };
 };

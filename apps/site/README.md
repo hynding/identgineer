@@ -753,8 +753,8 @@ real `@identgineer/identity` client, against a backend that is a function in the
 the sandbox as its `parent`, so it is not in the navigation, the footer or the home page's list (a
 ninth link would change every layout's rows); the sandbox page and the features page link to it (a test of the reading
 pages requires a link to every live page from their text), and it is in the
-sitemap, the prerender, every sweep and Lighthouse. Its stylesheet, `src/styles/identity-demo.css`,
-is linked by that page alone (`assets/identity-demo.css`). The page is served under the site's usual
+sitemap, the prerender, every sweep and Lighthouse. Its stylesheet, `src/styles/demo.css`,
+is linked by this page alone (`assets/demo.css`); the tracking demo's is that file's rules followed by its own, in one file. The page is served under the site's usual
 policy: no header of its own, `default-src 'none'` and no `connect-src`, so it could not reach a
 server if it tried.
 
@@ -913,10 +913,10 @@ Not covered: Firefox and Safari, and the identity package's contract against a r
 mock is held to only through the fake.
 
 **Its bytes** (`node lighthouse/run.ts --only /sandbox/identity/`, full Chromium, five runs, bytes as
-gzip transfers them): 267,784 of JavaScript in 45 requests (the default allows 295,000 and 55), 43,892
+gzip transfers them): 265,307 of JavaScript in 45 requests (the default allows 295,000 and 55), 43,892
 of CSS, a layout shift of 0, performance 100 and TBT under 70 ms. The CSS is over the default 40,000, so
 the page has its own entry in `PAGE_BUDGETS` (44,000), with the reason beside it: the page loads a
-fourth stylesheet, `identity-demo.css`, 1,161 bytes as gzip (served without the comments of its source, which saved about 1,000 bytes of gzip), and each file costs the site's response
+fourth stylesheet, `demo.css` (named `identity-demo.css` until the tracking demo shared it), 1,161 bytes as gzip (served without the comments of its source, which saved about 1,000 bytes of gzip), and each file costs the site's response
 headers, about 4 KB, on top of the three stylesheets' 38.5 KB. The table cards' stylesheet is linked
 by every page of the shell (a build check holds that), and a rule added to `site.css` would be loaded
 by every page, so the page keeps its own. Two things keep the script small: the prerendered page
@@ -926,9 +926,10 @@ and the page asks for the session through `restoreSession`, as the account's pag
 that module in the chunk it shares with the identity client: the page's first version imported the
 client without it, the bundler split that module into a chunk of its own, and every visit to
 `/sandbox/` fetched one more file (50 requests and 295,060 bytes, over its 295,000). The sandbox is
-now 290,819 bytes of JavaScript in 49 requests and 61,977 of CSS, against 290,485, 49 and 61,977
-before the demo: the 334 bytes are the demo's route in the route table every page's code shares,
-and the sandbox's link to it. No budget was changed.
+now 291,016 bytes of JavaScript in 49 requests and 61,977 of CSS, against 290,485, 49 and 61,977
+before the demo: the 531 bytes are the demo's route in the route table every page's code shares,
+the sandbox's link to it, and the dialog's and the consent banner's rules, which this branch changed
+in the library (40 of them). No budget was changed.
 
 Because the prerender leaves the account block to the browser, the block (`.demo-account`, the menu
 and the forms or the profile) has a minimum height of 30rem (480px at the browser's size), which is
@@ -963,6 +964,103 @@ for a taken name (two registrations of one name that arrive together make one ac
 not caught, and cannot be: the own-property reads of fields noted above, which no input can tell from
 plain reads, and each of the four places that check a reset alone, which the others cover (removing
 all of them is caught).
+
+### The tracking demo
+
+`/sandbox/tracking/` runs the library's tracker behind its consent components, against an ingest
+endpoint and a dashboard source that are functions in the page. It is built as the identity demo is:
+the route has the sandbox as its `parent` (in no navigation, footer or list of the home page), the
+sandbox, the identity demo and the features page link to it, and it is in the sitemap, the prerender,
+every sweep and Lighthouse. It is served under the site's usual policy (no header of its own,
+`default-src 'none'`, no `connect-src`).
+
+**What is real.** `createTracker` from `@identgineer/tracking` records, queues, batches, retries and
+withdraws; `idg-consent-banner` and `idg-consent-preferences` ask and record the choice;
+`createCmsDashboardSource` reads the figures and the events; `idg-stat`, `idg-sparkline` and
+`idg-event-table` draw them. **What is a stand-in** (`src/sandbox/mock-collector/`, a module of the
+site): the endpoint judges a batch in the order the CMS's ingest does (media type, size, batch, key),
+against the package's 120 shared batch vectors; keeps the events it accepts, de-duplicated by id (it remembers the newest 1,000 ids it has seen, and the real endpoint refuses every id it ever stored), with
+the time corrected for the sender's clock, the visitor's `user` never kept, a referrer's host only where the CMS keeps one (a name of the shape of a domain, never an address), and only the declared
+events and properties; and answers the dashboard's three reads in the CMS's shapes, with its
+summary's buckets and counts. The tracker is given the endpoint's `fetch` and `sendBeacon`, its own
+in-memory storages and page environment (`src/sandbox/tracking-demo/`), no cross-tab channel and a
+clock it is told about: it never touches the page's `fetch`, `sendBeacon`, `localStorage`,
+`sessionStorage`, `BroadcastChannel`, locks or cookies, and the site's own consent choice and tracker
+are neither read nor changed. A browser privacy signal (Global Privacy Control, Do Not Track) is the
+visitor's own and is honoured, read where the tracker's own page reads it (the navigator's `doNotTrack` and
+`msDoNotTrack`, the window's `doNotTrack`, the navigator's `globalPrivacyControl`). The page's address is fixed
+(`https://shop.demo.example/shop/`). Both consent components are given every label (`consent-labels.ts`), so
+none of them says "this site" or "your browser" of what the demo keeps in its own memory, and the demo's
+buttons are named so that they differ from the site's own banner's in a build that tracks itself.
+
+**What the page shows is read, not inferred.** The waiting events are those in the tracker's stored
+queue, which `queue-view.ts` reads back from the key the tracker writes; the events in flight are those
+of requests the endpoint has received and not answered (the answer is delayed by a fixed 600 ms of the
+tracker's clock); the delivered are those the endpoint holds that are no longer in the queue; the
+drops are what `onDrop` reported. The visitor can take the network down (the tracker holds events and
+does not try), have the endpoint answer 429 with `Retry-After: 10` (the tracker waits as told, even if
+the throttle is lifted at once), withdraw consent (the queue and everything stored go, and nothing
+waiting is sent), call the endpoint by hand with text that is not JSON, a batch over the cap and a key
+it does not know (each answered as the real endpoint does, and the answer said once in a status under the
+buttons, or that the call failed while the network is down), and "Start again". The dashboard is
+fixed to one property and the last 24 hours, since the events are minutes old.
+
+**Caps** (stated on the page): the endpoint holds 100 events, remembers 1,000 ids and lists 50 requests, the
+tracker queues 25 events or 12,288 bytes in a storage of 20,000 characters, and the page lists 20 drops.
+
+**Hydration.** The page is drawn on the server as a new session shows it (`initial-state.ts`, held equal
+to what a new session says by `initial-state.test.ts`): the consent question (the library's `asking`), the
+network and event buttons, the empty lists, the three figures at zero and the table with no row. The script
+then finds what is there, so no block holds room for what comes later and none moves when it runs. The
+preferences are a dialog (the banner's "Choose" and the page's "Demo choices" open it) drawn by
+the script alone, out of the section's flow, so they take no room. Two things are not the same before and
+after the script, and are not hidden: the consent question's three buttons are drawn unavailable until the
+tracker gives them a consent object (the same size, so the hydration screenshot test masks those buttons and
+nothing else), and under a browser privacy signal (Global Privacy Control or Do Not Track) the question is
+replaced by a line saying the signal is honoured. That line is shorter, so the banner keeps the height it was
+drawn with (its own, not its block's, so that the "Demo choices" button beside it stays where it was drawn;
+set through the style object, as the policy forbids a style attribute), and nothing below it moves. The hold
+is let go only when the window's width changes, which lays the page out again; a change in height alone, as a
+phone's address bar makes, keeps it, since the shell does not anchor the scroll and a release above the view
+would move what is in it. Start again draws a new banner and gives it the same height. The site's head script
+could draw the line from the first paint
+instead, but it reads the signals only in the build that tracks itself and only to withhold the site's own
+question, so a page that relied on it would move in the other build, and reading them in every build would
+add bytes to every page's head script and so to every page's budget. The cost is blank space under the line:
+about 190 to 210px at 100% text (about 360px in the pixel design's focus mode), 361px at 1440x900 at 200% text, and 695 to 798px at 200% text on a phone. The shift test holds the
+page's script back until the page has been painted and scrolled to the top, the consent block, the dashboard
+and the bottom of the page (each of which it checks has scrolled), and, with each of the two signals on, to
+the network section and the consent block. It then counts every layout-shift entry of the whole page,
+whatever its source, from the moment the script is let go (what the shell moves while it loads before that is
+issue 112's), at 390x844, 1024x768 and 1440x900.
+
+**Tests.** `src/sandbox/mock-collector/*.test.ts` and `src/sandbox/tracking-demo/*.test.ts` (judgement
+against the shared vectors and hostile input: huge bodies, malformed JSON, the wrong media type,
+prototype keys, lone surrogates and control characters; the session with a manual clock);
+`checks/tracking-demo-build.test.ts`; and `browser/tracking-demo*.browser.ts` (the `tracking-demo`
+part, about five minutes on two workers): the flow with a frozen page clock moved by the test, what
+the page leaves alone (from before its first script, in both builds: the storage methods and getters,
+cookies, channels, locks, history, console, `fetch`, `sendBeacon` and XHR are wrapped and listed, the only
+use being the variations bootstrap's one read, the privacy signals' reads, and in the build with a backend
+the site tracker's own, named; and no request but the site's own files), the consent components' words in
+every state, the site's own consent in the build with a backend, status
+regions that are in the accessibility tree while empty and announce each press once, focus, axe in
+every layout, light and dark, before a choice and after a visit, the fit at 320px in every design
+with every layout (and at 200% text) and in every layout with every UX mode at the browser's 200%
+text size, that the narrow-column rules (the steps, the notes, the names and the headings) are in force
+nowhere at 100% text in any of the 512 looks at 320px, and a layout shift of 0.
+
+The consent components return focus to the page's main landmark after a choice, and look for it with
+`document.querySelector`, which does not see into the layout's shadow tree; so focus fell to the
+body. The page puts it on the heading of its consent section instead, after a choice made in the
+banner and after one saved in the preferences dialog that the banner opened. The library's defect is
+not fixed here.
+
+**Its bytes** (`node lighthouse/run.ts --only /sandbox/tracking/`, full Chromium, five runs): 274,624 of
+JavaScript in 47 requests, 44,100 of CSS, a layout shift of 0. The CSS is over the default 40,000, so the
+page has its own entry in `PAGE_BUDGETS` (44,200) with the reason beside it: it loads one stylesheet of its
+own (7,305 bytes: the identity demo's rules followed by its own, built in one file when the page is
+prerendered, so that the page costs the response headers of four files, as the identity demo's does).
 
 ## How it is built
 
@@ -1213,19 +1311,19 @@ to the job's summary.
 `lighthouse/budgets.ts` is the one place of the budgets. The default is the limit of every page; a
 page that needs more is named in `PAGE_BUDGETS` with its reason, and may not be given a lower score.
 
-| Measurement              | Budget | Most any page measured                                                                                      |
-| ------------------------ | ------ | ----------------------------------------------------------------------------------------------------------- |
-| Performance              | 95     | 97 at the lowest median (the home page in three layouts), 90 in the lowest single run                       |
-| Accessibility            | 95     | 100 in every run                                                                                            |
-| Best practices           | 95     | 96 in every run of the pages with a backend (the CMS's 401) and of the 404 pages (their 404)                |
-| SEO                      | 95     | 100 in every run, the noindex pages without `is-crawlable` (below)                                          |
-| Largest contentful paint | 2.5 s  | 1356 ms at the slowest median; a single run up to 3.5 s                                                     |
-| Total blocking time      | 300 ms | 207 ms at the slowest median (the home page in the bento layout); 251 ms in a run                           |
-| Cumulative layout shift  | 0.02   | 0 in every median; 0.043 in the worst of 1470 runs                                                          |
-| JavaScript               | 295 KB | 293 KB (the sandbox; the home page 280 KB; the brand components' pages: 307 to 343 KB, each its own budget) |
-| CSS                      | 40 KB  | 38.5 KB (the sandbox: 60.3 KB, its own budget of 62 KB; the identity demo: 44 KB, its own budget)           |
-| Fonts, images            | 0      | 0                                                                                                           |
-| Requests                 | 55     | 51 (the home page in every layout and two of the brand components' pages)                                   |
+| Measurement              | Budget | Most any page measured                                                                                                            |
+| ------------------------ | ------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| Performance              | 95     | 97 at the lowest median (the home page in three layouts), 90 in the lowest single run                                             |
+| Accessibility            | 95     | 100 in every run                                                                                                                  |
+| Best practices           | 95     | 96 in every run of the pages with a backend (the CMS's 401) and of the 404 pages (their 404)                                      |
+| SEO                      | 95     | 100 in every run, the noindex pages without `is-crawlable` (below)                                                                |
+| Largest contentful paint | 2.5 s  | 1356 ms at the slowest median; a single run up to 3.5 s                                                                           |
+| Total blocking time      | 300 ms | 207 ms at the slowest median (the home page in the bento layout); 251 ms in a run                                                 |
+| Cumulative layout shift  | 0.02   | 0 in every median; 0.043 in the worst of 1470 runs                                                                                |
+| JavaScript               | 295 KB | 293 KB (the sandbox; the home page 280 KB; the brand components' pages: 307 to 343 KB, each its own budget)                       |
+| CSS                      | 40 KB  | 38.5 KB (the sandbox: 60.3 KB, its own budget of 62 KB; the identity demo: 44 KB, the tracking demo 44.2 KB, each its own budget) |
+| Fonts, images            | 0      | 0                                                                                                                                 |
+| Requests                 | 55     | 51 (the home page in every layout and two of the brand components' pages)                                                         |
 
 The sandbox's snippets and accessibility notes, with the slot editor, are held to the default 295,000
 bytes of JavaScript and the sandbox's own 62,000 of CSS. Built whole into the page, the writers,

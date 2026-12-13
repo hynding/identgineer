@@ -67,6 +67,11 @@ export const FEATURES = page({
       link("/sandbox/identity/", "identity demo"),
       " runs the whole account flow with the identity components: register, sign in, edit a profile, end a session and reset a password with a code the page shows. Its backend is a program in the page, so nothing you do there is sent to a server.",
     ),
+    p(
+      "The ",
+      link("/sandbox/tracking/", "tracking demo"),
+      " records events with the tracker behind its consent components: accept or decline, take the network down, make the endpoint ask the tracker to wait, withdraw consent, and read the dashboard the events reach. The endpoint and the dashboard are programs in the page, so nothing you do there is sent to a server.",
+    ),
     h2("Still to come"),
     p(
       "Packages on npm and a deployment are later work. Every component is already documented in the ",

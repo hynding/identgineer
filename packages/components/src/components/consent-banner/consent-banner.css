@@ -113,9 +113,12 @@
   max-inline-size: 100%;
 }
 
+/* A button is never smaller than its longest word and its padding, whatever share of the row it is
+   given: where two of them do not fit in that size, the row breaks, rather than one is drawn over
+   the other. */
 .choices > idg-button {
   flex: 1 1 min(100%, var(--idg-size-xs));
-  min-inline-size: 0;
+  min-inline-size: min-content;
 }
 
 /* The buttons give their padding way in the same narrow box, for the words of their labels. */

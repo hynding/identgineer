@@ -11,7 +11,7 @@ import { pageFile } from "../src/routes";
 const WWW = fileURLToPath(new URL("../www", import.meta.url));
 const built = existsSync(join(WWW, HEADERS_FILE));
 const DEMO_FILE = pageFile("/sandbox/identity/");
-const DEMO_STYLESHEET = "/assets/identity-demo.css";
+const DEMO_STYLESHEET = "/assets/demo.css";
 
 function htmlFilesIn(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -39,16 +39,22 @@ describe.skipIf(!built)("the identity demo in the built site", () => {
     headers = JSON.parse(readFileSync(join(WWW, HEADERS_FILE), "utf8")) as HeadersFile;
   });
 
-  it("is a page of its own with the stylesheet that only it loads", () => {
+  it("is a page of its own with the stylesheet that only it loads, and no other of its own", () => {
     const withIt = htmlFilesIn(WWW).filter((file) =>
       stylesheetsOf(documentOf(file)).includes(DEMO_STYLESHEET),
     );
     expect(withIt).toEqual([DEMO_FILE]);
-    expect(existsSync(join(WWW, "assets/identity-demo.css"))).toBe(true);
+    expect(existsSync(join(WWW, "assets/demo.css"))).toBe(true);
+    expect(stylesheetsOf(documentOf(DEMO_FILE))).toEqual([
+      "/assets/tokens.css",
+      "/assets/site.css",
+      "/assets/table-cards.css",
+      DEMO_STYLESHEET,
+    ]);
   });
 
   it("serves its stylesheet without the comments of its source, which are bytes every visit would pay for", () => {
-    const served = readFileSync(join(WWW, "assets/identity-demo.css"), "utf8");
+    const served = readFileSync(join(WWW, "assets/demo.css"), "utf8");
     expect(served).not.toContain("/*");
     expect(served).toContain(".demo-form");
   });
@@ -58,9 +64,9 @@ describe.skipIf(!built)("the identity demo in the built site", () => {
   // stripper refuses a comment opener in a string or url(). It proves that the stripper took
   // nothing but comments and blank space, not that the rules are valid.
   it("serves the rules of its source: the same tokens, only the comments and the blank lines gone", () => {
-    const served = readFileSync(join(WWW, "assets/identity-demo.css"), "utf8");
+    const served = readFileSync(join(WWW, "assets/demo.css"), "utf8");
     const source = readFileSync(
-      fileURLToPath(new URL("../src/styles/identity-demo.css", import.meta.url)),
+      fileURLToPath(new URL("../src/styles/demo.css", import.meta.url)),
       "utf8",
     );
     const withoutComments = source.replace(/\/\*[\s\S]*?\*\//g, "");

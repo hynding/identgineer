@@ -17,9 +17,13 @@ const SCROLLED = 700;
  * What only a script draws, after hydration by design: the sandbox's preview, which its frame draws
  * once the page has told it what to, and the identity demo's account block, whose forms need the
  * client that only the browser creates. It is masked in both screens, so its place is still compared:
- * a mask that moved would change the screen as the element would.
+ * a mask that moved would change the screen as the element would. The tracking demo's consent
+ * question is drawn on the server as well, but its buttons are marked as not yet ready until the
+ * script gives them a consent object (the library's own state, drawn in place at the same size),
+ * so those three buttons alone are masked, and nothing else of the page.
  */
-const DRAWN_BY_SCRIPT = ".sandbox-stage, .demo-account";
+const DRAWN_BY_SCRIPT =
+  ".sandbox-stage, .demo-account, .tracking-consent idg-consent-banner idg-button";
 
 /** The first screen, and the screen after scrolling down by SCROLLED. */
 async function screens(page: Page): Promise<[Buffer, Buffer]> {

@@ -78,7 +78,7 @@ jobs:
     # of every page in every look is two parts, the account's flows and their axe sweep one, the
     # sandbox's sweep of every look at 320px and with enlarged text one, its variation bar and width
     # another, the navigation's rows at every width one, the identity demo's flow and sweeps one, the
-    # layouts suite another, and every other suite two.
+    # tracking demo's one, the layouts suite another, and every other suite two.
     # Playwright's shards split by the number of tests, not their length, so the parts are chosen
     # by tag and file (apps/site/browser/parts.ts), each of a few minutes on two workers
     # after the build, the sandbox's the longest: its step takes about fourteen (the job 15m37s of the
@@ -129,6 +129,7 @@ jobs:
           - sandbox-look
           - rows
           - identity-demo
+          - tracking-demo
           - layouts
           - rest-1
           - rest-2
