@@ -54,7 +54,7 @@ function asked<Args extends unknown[], Answer>(
       try {
         resolve(call(...args));
       } catch (error) {
-        reject(error);
+        reject(error instanceof Error ? error : new Error("the demo store failed"));
       }
     });
 }
