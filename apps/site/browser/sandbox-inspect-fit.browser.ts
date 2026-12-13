@@ -12,14 +12,14 @@ const DESIGNS = REGISTRY.design.variations.map((variation) => variation.id);
 const UX_MODES = REGISTRY.ux.variations.map((variation) => variation.id);
 
 /**
- * Token names are one long word each and a value can be a long list (a font stack, a shadow, a
- * gradient): where they are too long for the column they wrap, or the box they are in scrolls,
- * and the page never does. A name, a value, the look in words and the headings are words that
- * may break where they must: a heading at the focus mode's size at twice the text is wider than the
- * column some layouts leave.
+ * A name breaks after any of its hyphens, so at the text's own size none is broken inside a word:
+ * only at twice the text, where a name's piece (`elevation-`) can be wider than the column some
+ * layouts leave, may one break inside it. A value (a font stack, a shadow, a gradient), the look
+ * in words and the headings may break where they must at both sizes: a heading at the focus mode's
+ * size at twice the text is wider than the column some layouts leave.
  */
-const NAMES_BREAK_WHERE_THEY_MUST =
-  ".inspect-row dt code, .inspect-value code, .inspect-look, .inspect-group h4, h2";
+const BREAK_WHERE_THEY_MUST = ".inspect-value code, .inspect-look, .inspect-group h3, h2";
+const NAMES_TOO = ".inspect-row dt code";
 
 // The inspector, open, at the smallest phone in common use, with the site's own design in turn and,
 // within one load of the page at each text size, every layout and UX mode of the site: nothing cut or
@@ -64,7 +64,7 @@ for (const design of DESIGNS) {
             const { brokenWords, cut, spilled, overlapping } = await misfitsOf(
               page,
               ".sandbox-inspect",
-              NAMES_BREAK_WHERE_THEY_MUST,
+              enlarged ? `${NAMES_TOO}, ${BREAK_WHERE_THEY_MUST}` : BREAK_WHERE_THEY_MUST,
             );
             for (const word of brokenWords) problems.push(`${where}: "${word}" broken`);
             for (const what of cut) problems.push(`${where}: ${what} cut`);

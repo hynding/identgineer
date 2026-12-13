@@ -24,6 +24,7 @@ import {
   saidLook,
   shownGroups,
   shownValues,
+  writtenValues,
 } from "./sandbox-inspect-page";
 import { expectedTokens, type Look } from "./token-expectations";
 
@@ -89,7 +90,7 @@ test.describe("the token inspector's list", () => {
         async ({ page }) => {
           const expected = expectedTokens({ ...look, scheme });
           await openInspector(page, inspectingIn({ ...look, scheme }));
-          expect(await shownValues(page)).toEqual(
+          expect(await writtenValues(page)).toEqual(
             Object.fromEntries(TOKEN_NAMES.map((name) => [name, expected.get(name)])),
           );
         },
@@ -411,7 +412,7 @@ test.describe("the token inspector's filter", () => {
         scheme: "dark",
       });
       await expect
-        .poll(() => shownValues(page))
+        .poll(() => writtenValues(page))
         .toEqual({
           "--idg-elevation-sm": expected.get("--idg-elevation-sm"),
           "--idg-elevation-md": expected.get("--idg-elevation-md"),
@@ -533,17 +534,17 @@ test.describe("what the token inspector follows", () => {
             expectedTokens({ ...DEFAULTS, scheme: "light", ...look }).get(name),
           ]),
         );
-      expect(await shownValues(page)).toEqual(values({}));
+      expect(await writtenValues(page)).toEqual(values({}));
       await revealBar(page);
       await page
         .getByRole("combobox", { name: "Preview theme", exact: true })
         .selectOption("tidal");
-      await expect.poll(() => shownValues(page)).toEqual(values({ theme: "tidal" }));
+      await expect.poll(() => writtenValues(page)).toEqual(values({ theme: "tidal" }));
       await page
         .getByRole("combobox", { name: "Preview design", exact: true })
         .selectOption("brutalist");
       await expect
-        .poll(() => shownValues(page))
+        .poll(() => writtenValues(page))
         .toEqual(values({ theme: "tidal", design: "brutalist" }));
       await expect(page.locator(".inspect-look")).toContainText(
         "theme Tidal, design Brutalist, layout Top bar",
@@ -579,7 +580,7 @@ test.describe("what the token inspector follows", () => {
         scheme: "dark",
       });
       await expect
-        .poll(() => shownValues(page))
+        .poll(() => writtenValues(page))
         .toEqual(Object.fromEntries(TOKEN_NAMES.map((name) => [name, expected.get(name)])));
       expect(await saidLook(page)).toBe(
         "Values in the preview's look: theme Ember, design Glass, layout Top bar, UX mode Compact, scheme dark.",
@@ -597,11 +598,11 @@ test.describe("what the token inspector follows", () => {
         const expected = expectedTokens({ ...DEFAULTS, theme: "graphite", scheme });
         return Object.fromEntries(TOKEN_NAMES.map((name) => [name, expected.get(name)]));
       };
-      expect(await shownValues(page)).toEqual(values("dark"));
+      expect(await writtenValues(page)).toEqual(values("dark"));
       await page.emulateMedia({ colorScheme: "light" });
-      await expect.poll(() => shownValues(page)).toEqual(values("light"));
+      await expect.poll(() => writtenValues(page)).toEqual(values("light"));
       await page.emulateMedia({ colorScheme: "dark" });
-      await expect.poll(() => shownValues(page)).toEqual(values("dark"));
+      await expect.poll(() => writtenValues(page)).toEqual(values("dark"));
     },
   );
 });
@@ -912,6 +913,236 @@ test.describe("the token inspector moves nothing", () => {
       expect(before[0]?.[2]).toBeGreaterThan(0);
       expect(await page.evaluate(measures)).toEqual(before);
       expect(await shiftsInInspector(page)).toEqual([]);
+    },
+  );
+});
+
+/** The tokens the manifest says are a colour, a shadow or a gradient, with the property that resolves each. */
+const RESOLVED_PROPERTY = { colour: "color", shadow: "box-shadow", gradient: "background-image" };
+const RESOLVABLE: { name: string; property: string }[] = [];
+for (const group of TOKEN_MANIFEST) {
+  for (const token of group.tokens) {
+    if ("kind" in token) {
+      RESOLVABLE.push({ name: token.name, property: RESOLVED_PROPERTY[token.kind] });
+    }
+  }
+}
+
+test.describe("the token inspector's resolved values", () => {
+  // The preview's scheme, and the site's own the other way, so that a probe that took the site's
+  // scheme, or the visitor's, would resolve `light-dark()` to the wrong one of its two colours.
+  const RESOLVING: readonly Omit<Look, "scheme">[] = [
+    { theme: "ember", design: "glass", layout: "top-bar", ux: "comfortable" },
+    { theme: "citrus", design: "soft", layout: "bento", ux: "focus" },
+    { theme: "graphite", design: "brutalist", layout: "dashboard", ux: "compact" },
+    { theme: "tidal", design: "elevated", layout: "centered", ux: "spacious" },
+  ];
+  for (const look of RESOLVING) {
+    for (const scheme of ["light", "dark"] as const) {
+      test(
+        `are what the frame's own document makes of each colour, shadow and gradient in ${look.theme}, ${look.design}, ${scheme}, with the site's own scheme the other way`,
+        TAG,
+        async ({ page }) => {
+          test.setTimeout(60_000);
+          const other = scheme === "dark" ? "light" : "dark";
+          await page.emulateMedia({ colorScheme: other });
+          await openInspector(
+            page,
+            inspectingIn({ ...look, scheme }).replace(
+              "/sandbox/#",
+              `/sandbox/?idg-scheme=${other}#`,
+            ),
+          );
+          const frame = page
+            .frames()
+            .find((candidate) => candidate.url().endsWith("/sandbox/frame/"));
+          expect(frame).toBeDefined();
+          await expect
+            .poll(() => frame?.evaluate(() => document.documentElement.getAttribute("data-scheme")))
+            .toBe(scheme);
+          await expect
+            .poll(() => frame?.evaluate(() => document.documentElement.getAttribute("data-design")))
+            .toBe(look.design);
+          const made = await frame?.evaluate((tokens) => {
+            const element = document.createElement("div");
+            document.body.append(element);
+            const found: Record<string, string> = {};
+            for (const { name, property } of tokens) {
+              element.style.setProperty(property, `var(${name})`);
+              found[name] = getComputedStyle(element).getPropertyValue(property);
+              element.style.removeProperty(property);
+            }
+            element.remove();
+            return found;
+          }, RESOLVABLE);
+          const shown = await shownValues(page);
+          expect(Object.keys(made ?? {})).toHaveLength(RESOLVABLE.length);
+          expect(Object.fromEntries(RESOLVABLE.map(({ name }) => [name, shown[name]]))).toEqual(
+            made,
+          );
+          for (const { name } of RESOLVABLE) {
+            expect(shown[name], name).not.toMatch(/light-dark\(|color-mix\(|var\(/);
+          }
+          // The two the issue's reviewer named, as the browser makes them for this scheme.
+          if (look.design === "glass") {
+            expect(shown["--idg-surface-border-color"]).toBe(
+              scheme === "dark" ? "rgba(255, 255, 255, 0.22)" : "rgba(255, 255, 255, 0.75)",
+            );
+          }
+          // What the look writes stays beside what is shown, where they differ.
+          const written = await writtenValues(page);
+          const expected = expectedTokens({ ...look, scheme });
+          expect(written).toEqual(
+            Object.fromEntries(TOKEN_NAMES.map((name) => [name, expected.get(name)])),
+          );
+        },
+      );
+    }
+  }
+
+  test(
+    "name what is resolved and what is as written, in a line of the panel",
+    TAG,
+    async ({ page }) => {
+      await openInspector(page);
+      await expect(page.locator(".inspect-resolved-note")).toHaveText(
+        "Colours, shadows and gradients are shown as the browser resolves them for this look, with what the look writes beside them; every other value is shown as written, since what a length or a font comes to depends on where it is used.",
+      );
+    },
+  );
+
+  test(
+    "follow an address change and back and forward through the history",
+    TAG,
+    async ({ page }) => {
+      const first = {
+        theme: "ember",
+        design: "glass",
+        layout: "top-bar",
+        ux: "comfortable",
+        scheme: "dark",
+      } as const;
+      const second = {
+        theme: "citrus",
+        design: "soft",
+        layout: "top-bar",
+        ux: "comfortable",
+        scheme: "light",
+      } as const;
+      const written = (look: Look) => {
+        const expected = expectedTokens(look);
+        return Object.fromEntries(TOKEN_NAMES.map((name) => [name, expected.get(name)]));
+      };
+      await openInspector(page, inspectingIn(first));
+      await expect.poll(() => writtenValues(page)).toEqual(written(first));
+      const resolved = (await shownValues(page))["--idg-surface-border-color"];
+      await page.evaluate((hash) => {
+        window.location.hash = hash;
+      }, inspectingIn(second).slice("/sandbox/".length));
+      await expect.poll(() => writtenValues(page)).toEqual(written(second));
+      expect((await shownValues(page))["--idg-surface-border-color"]).not.toBe(resolved);
+      await page.goBack();
+      await expect.poll(() => writtenValues(page)).toEqual(written(first));
+      expect((await shownValues(page))["--idg-surface-border-color"]).toBe(resolved);
+      await page.goForward();
+      await expect.poll(() => writtenValues(page)).toEqual(written(second));
+    },
+  );
+});
+
+test.describe("the token inspector to browse", () => {
+  const WHOLE_ROWS = [
+    { width: 1440, height: 900, rows: 8 },
+    { width: 390, height: 844, rows: 4 },
+  ] as const;
+  for (const { width, height, rows: wanted } of WHOLE_ROWS) {
+    test(
+      `shows at least ${String(wanted)} whole rows at once at ${String(width)}x${String(height)}, in a box tied to the window, at the top of the list and part way down it`,
+      TAG,
+      async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        await openInspector(
+          page,
+          `${INSPECTING}&idg-ux=comfortable`
+            .replace("/sandbox/#", "/sandbox/?idg-ux=comfortable#")
+            .replace("&idg-ux=comfortable", ""),
+        );
+        const size = await box(page).boundingBox();
+        expect(Math.round(size?.height ?? 0)).toBe(
+          Math.round(Math.max(384, Math.min(0.7 * height, 768))),
+        );
+        const whole = () =>
+          page.evaluate(() => {
+            const region = document.querySelector(".sandbox-inspect-box");
+            const band = document.querySelector(".inspect-filter");
+            if (!region || !band) throw new Error("no box");
+            const top = band.getBoundingClientRect().bottom;
+            const bottom = region.getBoundingClientRect().bottom - region.clientTop;
+            return [...region.querySelectorAll(".inspect-row")].filter((row) => {
+              const rect = row.getBoundingClientRect();
+              return rect.top >= top - 0.5 && rect.bottom <= bottom + 0.5;
+            }).length;
+          });
+        expect(await whole()).toBeGreaterThanOrEqual(wanted);
+        await box(page).evaluate((region) => {
+          region.scrollTop = region.scrollHeight / 2;
+        });
+        expect(await whole()).toBeGreaterThanOrEqual(wanted);
+      },
+    );
+  }
+
+  test(
+    "has group headings one level under the section's heading, and names that can break after each hyphen",
+    TAG,
+    async ({ page }) => {
+      await openInspector(page);
+      expect(await page.locator(".sandbox-inspect h2").count()).toBe(1);
+      expect(await page.locator(".sandbox-inspect h4").count()).toBe(0);
+      expect(await box(page).locator("h3").count()).toBe(TOKEN_MANIFEST.length);
+      const name = await page.evaluate(() => {
+        const code = [...document.querySelectorAll(".inspect-row dt code")].find(
+          (candidate) => candidate.textContent === "--idg-elevation-sm",
+        );
+        return [...(code?.childNodes ?? [])]
+          .map((node) => (node.nodeName === "WBR" ? "<wbr>" : node.textContent))
+          .join("");
+      });
+      expect(name).toBe("--idg-<wbr>elevation-<wbr>sm");
+    },
+  );
+
+  test(
+    "keeps its sticky band to the box's own surface, and the band small",
+    TAG,
+    async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await openInspector(page);
+      const seen = await page.evaluate(() => {
+        const region = document.querySelector(".sandbox-inspect-box");
+        const band = document.querySelector(".inspect-filter");
+        if (!region || !band) throw new Error("no box");
+        const paint = (element: Element) => {
+          const reference = document.createElement("div");
+          reference.setAttribute("hidden", "");
+          document.body.append(reference);
+          reference.style.background = "var(--idg-color-bg)";
+          const bg = getComputedStyle(reference).backgroundColor;
+          reference.remove();
+          return bg === getComputedStyle(element).backgroundColor;
+        };
+        return {
+          band: band.getBoundingClientRect().height,
+          bandIsPageBg: paint(band),
+          boxIsPageBg: paint(region),
+          same:
+            getComputedStyle(band).backgroundColor ===
+            getComputedStyle(document.querySelector("site-sandbox-inspector") ?? band)
+              .backgroundColor,
+        };
+      });
+      expect(seen.band).toBeLessThan(110);
+      expect(seen.same || !seen.bandIsPageBg || seen.boxIsPageBg).toBe(true);
     },
   );
 });

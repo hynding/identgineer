@@ -3,6 +3,28 @@ import type { VariationState } from "@identgineer/variations";
 /** The axes and the scheme in the order the registry has them; each is an attribute named for it on a root. */
 const AXES = ["theme", "design", "layout", "ux", "scheme"] as const;
 
+/** What a token holds, for the properties that can say what a look makes of it. */
+export type TokenKind = "colour" | "shadow" | "gradient";
+
+/** A token to read: its custom property, and its kind where it is a colour, a shadow or a gradient. */
+export interface TokenToRead {
+  readonly name: string;
+  readonly kind?: TokenKind;
+}
+
+/** What a token is shown as, and what its look writes for it: the same where nothing is resolved. */
+export interface TokenValue {
+  readonly shown: string;
+  readonly written: string;
+}
+
+/** The property through which the browser resolves a value of each kind, `light-dark()` and `color-mix()` among it. */
+const RESOLVED_BY: Readonly<Record<TokenKind, string>> = {
+  colour: "color",
+  shadow: "box-shadow",
+  gradient: "background-image",
+};
+
 /** What a reader gives back for an element: the computed value of a custom property by its name. */
 export type StyleReader = (element: Element) => Pick<CSSStyleDeclaration, "getPropertyValue">;
 
@@ -20,13 +42,21 @@ function windowStyle(element: Element): ReturnType<StyleReader> {
  * element as the theme, so the values are those the look gives and not the page's. The element is
  * taken out again before this returns, so a look is read without a trace; it takes the look as an
  * argument, so another look can be read the same way.
+ *
+ * A custom property's computed value is the text its look writes with `var()` replaced, so a colour
+ * that is `light-dark(a, b)` there is still that text. A colour, a shadow or a gradient is therefore
+ * also put through the property that takes such a value on the probe, whose used colour scheme is
+ * the look's (the stylesheets set it with the scheme's attribute, or follow the visitor's where there
+ * is none), and what the browser makes of it is what is shown, with the written form kept beside it.
+ * Any other token (a length with `clamp()`, a font, a duration) is shown as written, since what it
+ * comes to depends on where it is used.
  */
 export function readTokenValues(
   host: Element,
   look: VariationState,
-  names: readonly string[],
+  tokens: readonly TokenToRead[],
   reader: StyleReader = windowStyle,
-): ReadonlyMap<string, string> {
+): ReadonlyMap<string, TokenValue> {
   const probe = host.ownerDocument.createElement("div");
   probe.setAttribute("hidden", "");
   probe.setAttribute("aria-hidden", "true");
@@ -40,7 +70,22 @@ export function readTokenValues(
   host.append(probe);
   try {
     const style = reader(probe);
-    return new Map(names.map((name) => [name, style.getPropertyValue(name).trim()]));
+    const resolve = (name: string, kind: TokenKind) => {
+      const property = RESOLVED_BY[kind];
+      (probe as HTMLElement).style.setProperty(property, `var(${name})`);
+      try {
+        return style.getPropertyValue(property).trim();
+      } finally {
+        (probe as HTMLElement).style.removeProperty(property);
+      }
+    };
+    return new Map(
+      tokens.map(({ name, kind }) => {
+        const written = style.getPropertyValue(name).trim();
+        const resolved = kind === undefined || written === "" ? "" : resolve(name, kind);
+        return [name, { shown: resolved === "" ? written : resolved, written }];
+      }),
+    );
   } finally {
     probe.remove();
   }

@@ -1,7 +1,8 @@
-/** A token as the manifest lists it: its custom property and its type. */
+/** A token as the manifest lists it: its custom property, its type and, where it has one, its kind. */
 export interface TokenEntry {
   readonly name: string;
   readonly type: string;
+  readonly kind?: "colour" | "shadow" | "gradient";
 }
 
 /** A group of the manifest, as the token sources group them. */

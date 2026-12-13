@@ -47,11 +47,27 @@ export function shownValues(page: Page): Promise<Record<string, string>> {
   );
 }
 
+/**
+ * What each token's look writes for it, by name: the "written as" form where the value shown is the
+ * browser's resolution of it, and the value shown otherwise.
+ */
+export function writtenValues(page: Page): Promise<Record<string, string>> {
+  return page.evaluate(() =>
+    Object.fromEntries(
+      [...document.querySelectorAll(".sandbox-inspect-box .inspect-row")].map((row) => [
+        row.querySelector("dt")?.textContent ?? "",
+        (row.querySelector(".inspect-written code") ?? row.querySelector(".inspect-value code"))
+          ?.textContent ?? "",
+      ]),
+    ),
+  );
+}
+
 /** The groups shown, each with its heading and the names under it. */
 export function shownGroups(page: Page): Promise<{ label: string; names: string[] }[]> {
   return page.evaluate(() =>
     [...document.querySelectorAll(".sandbox-inspect-box .inspect-group")].map((group) => ({
-      label: group.querySelector("h4")?.textContent ?? "",
+      label: group.querySelector("h3")?.textContent ?? "",
       names: [...group.querySelectorAll("dt")].map((name) => name.textContent),
     })),
   );

@@ -29,13 +29,39 @@ const LABELS: Readonly<Record<string, string>> = {
   feedback: "Feedback",
 };
 
+/** What a reader may be shown resolved: a single colour, a shadow or a gradient. */
+type TokenKind = "colour" | "shadow" | "gradient";
+
+/**
+ * Four tokens are typed `string` in the sources because their value is a keyword in some designs
+ * (`transparent`) and a function in others, but each is one colour in every design that sets it.
+ */
+const COLOUR_STRINGS: ReadonlySet<string> = new Set([
+  "border.color",
+  "border.control-color",
+  "surface.background",
+  "surface.border-color",
+]);
+
+function kindOf(path: string, type: string): TokenKind | undefined {
+  if (type === "color" || COLOUR_STRINGS.has(path)) return "colour";
+  if (type === "shadow") return "shadow";
+  if (type === "gradient") return "gradient";
+  return undefined;
+}
+
 /** The tokens by the root of their path, groups in the order the first of each is emitted. */
 function manifest(): object[] {
-  const groups = new Map<string, { name: string; type: string }[]>();
+  const groups = new Map<string, { name: string; type: string; kind?: TokenKind }[]>();
   for (const token of SHARED_TOKENS) {
     const id = token.path.split(".")[0] ?? token.path;
     const tokens = groups.get(id) ?? [];
-    tokens.push({ name: toCssVariableName(token.path), type: token.type });
+    const kind = kindOf(token.path, token.type);
+    tokens.push({
+      name: toCssVariableName(token.path),
+      type: token.type,
+      ...(kind === undefined ? {} : { kind }),
+    });
     groups.set(id, tokens);
   }
   return [...groups].map(([id, tokens]) => {
