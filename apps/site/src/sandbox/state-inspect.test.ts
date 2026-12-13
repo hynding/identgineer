@@ -104,7 +104,7 @@ describe("a state with the inspector as untrusted data", () => {
 });
 
 describe("an edit of the inspector", () => {
-  it("opens it and closes it again, leaving everything else as it is", () => {
+  it("opens it and closes it, leaving everything else as it is", () => {
     const opened = made(LOOKING, edit({ kind: "inspect", open: false })) as SandboxState;
     expect(opened).toEqual({ ...LOOKING, inspect: undefined });
     expect("inspect" in opened).toBe(false);
