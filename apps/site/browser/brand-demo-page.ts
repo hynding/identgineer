@@ -1,0 +1,90 @@
+import type { Locator, Page } from "@playwright/test";
+import { expect } from "./fixtures";
+import { hydrated } from "./pages";
+
+export const DEMO_PATH = "/sandbox/brand/";
+
+/** Opens the demo and waits until its editor is drawn and its own script has taken the page over. */
+export async function openDemo(page: Page, query = ""): Promise<void> {
+  await page.goto(`${DEMO_PATH}${query}`);
+  await hydrated(page, "site-brand-demo-page");
+  await expect(editor(page).getByRole("button", { name: "Save brand kit" })).toBeVisible({
+    timeout: 10_000,
+  });
+}
+
+/** The demo's editor: the page draws one, and the guidelines it previews with are inside it. */
+export function editor(page: Page): Locator {
+  return page.locator("idg-brand-editor");
+}
+
+/** The preview region, which wears the saved kit's theme. */
+export function region(page: Page): Locator {
+  return page.locator(".brand-region");
+}
+
+/** The colours of the saved kit, as the page's own swatches draw them, and not the editor's preview of them. */
+export function savedSwatches(page: Page): Locator {
+  return page.locator("idg-brand-swatches.brand-demo-colours");
+}
+
+/** The text field of the editor with this name, which is one of its colours. */
+export function editorField(page: Page, name: string): Locator {
+  return editor(page).getByRole("textbox", { name, exact: true });
+}
+
+/** Types a colour into the editor and saves the kit, and waits until the editor says it is saved. */
+export async function saveWithPrimary(page: Page, colour: string): Promise<void> {
+  await editorField(page, "Primary colour").fill(colour);
+  await saveKit(page);
+}
+
+export async function saveKit(page: Page): Promise<void> {
+  await editor(page).getByRole("button", { name: "Save brand kit" }).click();
+  await expect(
+    editor(page).locator("idg-alert").filter({ hasText: "Brand kit saved." }),
+  ).toBeVisible();
+}
+
+/**
+ * The custom properties the region has been given through its style object, by name. They are the
+ * only thing the page writes to the region: the page's own stylesheet holds the rest.
+ */
+export function regionProperties(page: Page): Promise<Record<string, string>> {
+  return region(page).evaluate((element) => {
+    const found: Record<string, string> = {};
+    for (const name of element.style) found[name] = element.style.getPropertyValue(name);
+    return found;
+  });
+}
+
+/** The look attributes (`data-theme`, `-design`, `-layout`, `-ux`, `-scheme`) of the region and of the page's root. */
+export function looks(page: Page): Promise<{ region: string[][]; root: string[][] }> {
+  return page.evaluate(() => {
+    const read = (element: Element | null) =>
+      [...(element?.attributes ?? [])]
+        .filter((attribute) => /^data-(theme|design|layout|ux|scheme)$/.test(attribute.name))
+        .map((attribute) => [attribute.name, attribute.value] as string[])
+        .sort();
+    return {
+      region: read(document.querySelector(".brand-region")),
+      root: read(document.documentElement),
+    };
+  });
+}
+
+/** Chooses an option of one of the preview's four controls, by the control's label and the option's value. */
+export async function choose(page: Page, control: string, value: string): Promise<void> {
+  await page.getByRole("combobox", { name: control, exact: true }).selectOption(value);
+}
+
+/** The text of a status or an alert in the editor's logo group, folded. */
+export function logoGroup(page: Page, name: "Logo" | "Mark"): Locator {
+  return editor(page).getByRole("group", { name: new RegExp(`^${name}( optional)?$`) });
+}
+
+/** Starts a new kit and waits until the editor is the empty one the press brought, which replaces the one that was there. */
+export async function startNewKit(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "New kit", exact: true }).click();
+  await expect(editorField(page, "Name")).toHaveValue("");
+}
