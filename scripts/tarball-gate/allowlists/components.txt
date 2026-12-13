@@ -2,14 +2,68 @@
 # A change here is a change to what users receive: review it as one. To change it on purpose,
 # run `pnpm tarball-gate --update` and read the diff (docs/PACKAGES.md).
 # Lazy bundles and their shared chunks carry a content hash in their name, so a pattern holds
-# them, with bounds on how many there are and how large: there is one p-{hex}.entry.js for each
-# group of stencil-bundles.ts, so that count changes only with that list.
-limit packed-bytes 2060000
-limit unpacked-bytes 8997000
-pattern dist/identgineer/p-{hex}.entry.js 13 13 520000
-pattern dist/identgineer/p-{hash}.js 22 32 265000
-pattern dist/esm/*-{hash}.js 22 32 630000
-pattern dist/cjs/*-{hash}.js 22 32 635000
+# them. A shared chunk has a pattern of its own (its stem, then {hash}) that matches exactly one
+# file for esm and for cjs, so a chunk that is added, renamed or gone is a change to review here.
+# The p-{hash}.js and p-{hex}.entry.js files of dist/identgineer have only hashes for names, so
+# their counts are pinned exactly; the .entry.js count changes only with stencil-bundles.ts.
+limit packed-bytes 1780000
+limit unpacked-bytes 7620000
+pattern dist/identgineer/p-{hex}.entry.js 13 13 494300
+pattern dist/identgineer/p-{hash}.js 27 27 186600
+pattern dist/esm/app-globals-{hash}.js 1 1 100
+pattern dist/esm/aria-reflection-{hash}.js 1 1 700
+pattern dist/esm/attempts-{hash}.js 1 1 500
+pattern dist/esm/brand-logo-options-{hash}.js 1 1 400
+pattern dist/esm/brand-logo-source-{hash}.js 1 1 5000
+pattern dist/esm/brand-swatches-model-{hash}.js 1 1 6300
+pattern dist/esm/choice-{hash}.js 1 1 400
+pattern dist/esm/contrast-{hash}.js 1 1 1400
+pattern dist/esm/focus-{hash}.js 1 1 3700
+pattern dist/esm/format-number-{hash}.js 1 1 1500
+pattern dist/esm/generate-brand-theme-{hash}.js 1 1 76700
+pattern dist/esm/heading-level-{hash}.js 1 1 700
+pattern dist/esm/index-{hash}.js 1 1 69900
+pattern dist/esm/is-sanitised-svg-logo-{hash}.js 1 1 269400
+pattern dist/esm/labels-{hash}.js 1 1 2100
+pattern dist/esm/language-{hash}.js 1 1 800
+pattern dist/esm/link-rel-{hash}.js 1 1 700
+pattern dist/esm/own-value-{hash}.js 1 1 5700
+pattern dist/esm/parse-dashboard-data-{hash}.js 1 1 10900
+pattern dist/esm/roving-{hash}.js 1 1 2000
+pattern dist/esm/safe-url-{hash}.js 1 1 1400
+pattern dist/esm/scroll-lock-{hash}.js 1 1 1500
+pattern dist/esm/state-binding-{hash}.js 1 1 9700
+pattern dist/esm/surface-position-{hash}.js 1 1 10100
+pattern dist/esm/throttle-countdown-{hash}.js 1 1 4300
+pattern dist/esm/toast-options-{hash}.js 1 1 600
+pattern dist/esm/untrusted-text-{hash}.js 1 1 12700
+pattern dist/cjs/app-globals-{hash}.js 1 1 100
+pattern dist/cjs/aria-reflection-{hash}.js 1 1 700
+pattern dist/cjs/attempts-{hash}.js 1 1 600
+pattern dist/cjs/brand-logo-options-{hash}.js 1 1 500
+pattern dist/cjs/brand-logo-source-{hash}.js 1 1 5100
+pattern dist/cjs/brand-swatches-model-{hash}.js 1 1 6500
+pattern dist/cjs/choice-{hash}.js 1 1 400
+pattern dist/cjs/contrast-{hash}.js 1 1 1400
+pattern dist/cjs/focus-{hash}.js 1 1 3900
+pattern dist/cjs/format-number-{hash}.js 1 1 1600
+pattern dist/cjs/generate-brand-theme-{hash}.js 1 1 76900
+pattern dist/cjs/heading-level-{hash}.js 1 1 700
+pattern dist/cjs/index-{hash}.js 1 1 70100
+pattern dist/cjs/is-sanitised-svg-logo-{hash}.js 1 1 269500
+pattern dist/cjs/labels-{hash}.js 1 1 2100
+pattern dist/cjs/language-{hash}.js 1 1 800
+pattern dist/cjs/link-rel-{hash}.js 1 1 700
+pattern dist/cjs/own-value-{hash}.js 1 1 5800
+pattern dist/cjs/parse-dashboard-data-{hash}.js 1 1 11000
+pattern dist/cjs/roving-{hash}.js 1 1 2000
+pattern dist/cjs/safe-url-{hash}.js 1 1 1400
+pattern dist/cjs/scroll-lock-{hash}.js 1 1 1600
+pattern dist/cjs/state-binding-{hash}.js 1 1 10000
+pattern dist/cjs/surface-position-{hash}.js 1 1 10300
+pattern dist/cjs/throttle-countdown-{hash}.js 1 1 4500
+pattern dist/cjs/toast-options-{hash}.js 1 1 700
+pattern dist/cjs/untrusted-text-{hash}.js 1 1 12700
 LICENSE
 README.md
 dist/button-look.css
@@ -163,6 +217,7 @@ dist/collection/components/progress/progress.js
 dist/collection/components/property-picker/property-picker-labels.js
 dist/collection/components/property-picker/property-picker.css
 dist/collection/components/property-picker/property-picker.js
+dist/collection/components/radio-group/radio-group-options.js
 dist/collection/components/radio-group/radio-group.css
 dist/collection/components/radio-group/radio-group.js
 dist/collection/components/radio/radio.css
@@ -624,6 +679,7 @@ dist/types/components/progress/progress-range.d.ts
 dist/types/components/progress/progress.d.ts
 dist/types/components/property-picker/property-picker-labels.d.ts
 dist/types/components/property-picker/property-picker.d.ts
+dist/types/components/radio-group/radio-group-options.d.ts
 dist/types/components/radio-group/radio-group.d.ts
 dist/types/components/radio/radio.d.ts
 dist/types/components/register/register-labels.d.ts
