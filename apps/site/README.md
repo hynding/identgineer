@@ -1363,6 +1363,15 @@ example kit has no logo, the editor still cleans an upload and lists what it rem
 so under "Not in this demo". The tests that upload a file allow that one console message and nothing
 else.
 
+**The bundles.** The preview draws `idg-tabs`, which the sandbox's snippet panel draws too. Stencil
+put the tabs in a file of their own once two pages used them, so the panel, which is mounted when it
+nears the window and whose test holds that it shifts nothing where it mounts, waited for two files and
+its code arrived after its tabs. `stencil.config.ts` therefore names the one bundle the panel and the
+tabs were in (`bundles`), which is the file the build made before. Other components' files are grouped
+differently too since the demo uses them together; measured with Lighthouse (full Chromium) on the
+merged state against main, the home page is 284,085 bytes of JavaScript (main 285,065), `/sandbox/`
+288,440 in 48 requests (main 293,674 in 49) and the editor's component page 302,475 (main 309,568).
+
 **Caps** (stated on the page): the store holds 5 kits, and a logo or mark is at most 524,288 bytes
 (the sanitiser's limit); the editor's own limits on names and taglines apply. "Start again" restores the
 example kit and the preview's look. The editor's live guidelines are drawn on request ("Show the live
@@ -1373,7 +1382,7 @@ performance score below its floor.
 with its caps and refusals, the region's look, the session and the first-paint state held equal to a
 new session); `scripts/brand-demo-stylesheet.test.ts` and the style-attribute grammar's tests in
 `scripts/security-headers.test.ts`; `checks/brand-demo-build.test.ts`; and `browser/brand-demo*.browser.ts`
-(the `brand-demo` part, about nine minutes on two workers): a save reaching the region, the list, the
+(the `brand-demo` part, about four minutes on two workers): a save reaching the region, the list, the
 export and the download (the stylesheet byte for byte as the package emits it), the cap, the region's own
 look leaving the page's alone, the contrast of every pair of colours as the browser draws them (computed
 colours, in both schemes, for extreme primaries), the whole visit touching nothing of the page's (and no
@@ -1383,7 +1392,7 @@ and in the preview in every design with the example kit and extreme kits, the fi
 layout and design at 100% and at the browser's 200% text size, the preview in every design with every UX
 mode, and that the narrow-column rules are in force nowhere at 100% text.
 
-**Its bytes** (`node lighthouse/run.ts --only /sandbox/brand/`, full Chromium, five runs): 372,426 of
+**Its bytes** (`node lighthouse/run.ts --only /sandbox/brand/`, full Chromium, five runs): 376,686 of
 JavaScript in 53 requests, 45,213 of CSS, a layout shift of 0. The page has its own entry in
 `PAGE_BUDGETS` (382,000 and 45,300) with the reason beside it, as the editor needs 343 KB of the
 JavaScript by itself; the scores are the default's. `/sandbox/` is as before, plus a link.

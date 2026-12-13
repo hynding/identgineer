@@ -73,7 +73,7 @@ export const PAGE_BUDGETS: Readonly<Record<string, PageBudget>> = {
   "/sandbox/brand/": {
     reason:
       `${BRAND_CHUNKS}the page draws the editor (343 KB, the largest of them), the logo, the colours ` +
-      "and the export together, with the library's card, alert, tabs, table and badges: 372,426 " +
+      "and the export together, with the library's card, alert, tabs, table and badges: 376,686 " +
       "bytes of JavaScript in every run. It also loads one stylesheet of its own besides the " +
       "tokens, the site's and the table cards' (assets/brand-demo.css, 12,763 bytes: the demo " +
       "pages' shared rules, the page's own and the example kit's theme as the brand package " +
