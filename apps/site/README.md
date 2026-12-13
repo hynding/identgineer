@@ -1578,19 +1578,19 @@ the site's headers (about 4 KB), as an earlier version of the sandbox did to the
 
 A new lazily loaded component adds about 62 bytes of JavaScript to every page of the site, the
 entry for it in the loader map of `site.esm.js`, which the pages share: the inspector's are +61 to
-+65 on each page measured. `/sandbox/brand/` (limit 295,300, measuring 295,278 with the inspector
++65 on each page measured. `/sandbox/brand/` (limit 295,300, measuring 295,279 with the inspector
 and 295,213 without) is the page with the least room, 22 bytes, so another lazy component, or a
 change to a module the pages share, needs that page's limit looked at first; the inspector's code
 and stylesheet change nothing on it, as they are fetched only when it is opened.
 
 The token inspector (above) is held to the same budgets with no change to any: `/sandbox/` measured
-288,518 bytes of JavaScript and 60,367 of CSS before it and measures 289,389 and 60,482 with it, in
-48 requests, a layout shift of 0, performance 99 and total blocking time 72 to 115 ms over three
-sets of five runs (full Chromium, `node lighthouse/run.ts --only /sandbox/`); the frame, measured
-alone, is 54,061 bytes of script where a branch from just before it measured 53,835, the 226 being the
+288,518 bytes of JavaScript and 60,367 of CSS before it and measures 289,505 and 60,498 with it, in
+48 requests, a layout shift of 0, performance 99 to 100 and total blocking time 56 to 115 ms over
+several sets of five runs (full Chromium, `node lighthouse/run.ts --only /sandbox/`); the frame, measured
+alone, is 54,062 bytes of script where a branch from just before it measured 53,835, the 226 being the
 address's `inspect=1` in the state's chunk that the page and the frame share, and 16,406 of style as
 before. Three things held the page to that: the inspector's own stylesheet is fetched with its code
-(the page's grew by 115 bytes for the box and the closed disclosure); a component that nothing else
+(the page's grew by 131 bytes of style and 987 of script for the box, the closed disclosure and its note); a component that nothing else
 uses is bundled alone (`bundles` in `stencil.config.ts`; without it Stencil put it in the snippet
 gate's chunk, and the page fetched it at once, 305,704 bytes); and it imports no library component
 and no module the page and the frame also import (`idg-field` and `idg-input` regrouped the button
