@@ -860,6 +860,50 @@ test.describe("the place held for the second look", () => {
     { layout: "top-bar", width: 1440, height: 900 },
   ] as const;
 
+  /**
+   * The boxes of the place held, the closed second bar's and the second stage's, found from the
+   * preview's grid and the cell each is placed in, as a box drawn by the page is measured. Summed
+   * from the tracks and gaps, not snapped to the pixel fractions layout uses, so to within 1px.
+   */
+  const heldPlaces = (page: Page) =>
+    page.evaluate(() => {
+      const preview = document.querySelector(".sandbox-preview");
+      if (preview === null) return [];
+      const style = getComputedStyle(preview);
+      const { top, left } = preview.getBoundingClientRect();
+      const tracks = (list: string) => list.split(" ").map(Number.parseFloat);
+      const start = (tracksBefore: number[], line: string, gap: string) =>
+        tracksBefore
+          .slice(0, (Number.parseInt(line, 10) || 1) - 1)
+          .reduce((sum, track) => sum + track + Number.parseFloat(gap), 0);
+      return (["::before", "::after"] as const).map((part) => {
+        const box = getComputedStyle(preview, part);
+        const y =
+          top +
+          Number.parseFloat(style.borderTopWidth) +
+          Number.parseFloat(style.paddingTop) +
+          start(tracks(style.gridTemplateRows), box.gridRowStart, style.rowGap);
+        const x =
+          left +
+          Number.parseFloat(style.borderLeftWidth) +
+          Number.parseFloat(style.paddingLeft) +
+          start(tracks(style.gridTemplateColumns), box.gridColumnStart, style.columnGap);
+        return [x, y, Number.parseFloat(box.width), Number.parseFloat(box.height)];
+      });
+    });
+
+  /** The boxes the page draws in that place: the closed second bar and the second stage. */
+  const drawnPlaces = (page: Page) =>
+    page.evaluate(() =>
+      [
+        document.querySelector(".sandbox-bar-second"),
+        document.querySelectorAll(".sandbox-stage")[1],
+      ].map((element) => {
+        const { x, y, width, height } = element?.getBoundingClientRect() ?? new DOMRect();
+        return [x, y, width, height];
+      }),
+    );
+
   for (const design of DESIGNS) {
     test(
       `is the second look's in ${design}, in every UX mode, at 100% and 200% text`,
@@ -910,13 +954,23 @@ test.describe("the place held for the second look", () => {
                     }),
                 );
               const expected = await boxes();
+              const held = await heldPlaces(page);
               served.release();
               await hydrated(page, "site-sandbox-page");
               await expect(page.locator(".sandbox-stage")).toHaveCount(2);
               const actual = await boxes();
+              const drawn = await drawnPlaces(page);
               if (JSON.stringify(actual) !== JSON.stringify(expected)) {
                 problems.push(
                   `${where}: ${JSON.stringify(expected)} became ${JSON.stringify(actual)}`,
+                );
+              }
+              const apart = held.some((box, which) =>
+                box.some((edge, at) => Math.abs(edge - (drawn[which]?.[at] ?? Infinity)) > 1),
+              );
+              if (held.length !== 2 || apart) {
+                problems.push(
+                  `${where}: the place held ${JSON.stringify(held)}, the second look drawn ${JSON.stringify(drawn)}`,
                 );
               }
             } finally {
