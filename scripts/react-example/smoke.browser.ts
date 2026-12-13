@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test as base, type Page } from "@playwright/test";
+import { inlineCodeProblems } from "./inline-code.ts";
 import { BUILT_EXAMPLE } from "./paths.ts";
 import { STRICT_POLICY } from "./static-server.ts";
 
@@ -60,6 +61,35 @@ function token(page: Page, name: string): Promise<string> {
     name,
   );
 }
+
+test("the loaded document has no inline script, handler attribute or javascript: URL", async ({
+  page,
+}) => {
+  await open(page);
+  const found = await page.evaluate(() => {
+    const problems: string[] = [];
+    for (const script of document.scripts) {
+      if (!script.hasAttribute("src") || script.textContent.trim() !== "") {
+        problems.push("inline script");
+      }
+    }
+    for (const element of document.querySelectorAll("*")) {
+      for (const { name, value } of Array.from(element.attributes)) {
+        if (name.toLowerCase().startsWith("on")) problems.push(`${name} on ${element.localName}`);
+        if (
+          Array.from(value)
+            .filter((c) => c.charCodeAt(0) > 0x20)
+            .join("")
+            .toLowerCase()
+            .startsWith("javascript:")
+        )
+          problems.push(`javascript: in ${name}`);
+      }
+    }
+    return problems;
+  });
+  expect(found).toEqual([]);
+});
 
 test("every element the page uses is defined by the wrappers, and starts up", async ({ page }) => {
   await open(page);
@@ -194,7 +224,7 @@ test.describe("the built page", () => {
       entry.isDirectory() ? files(join(directory, entry.name)) : [join(directory, entry.name)],
     );
 
-  test("holds no eval, no new Function and no inline script", () => {
+  test("holds no eval, no new Function and no inline script", async () => {
     const scripts = files(BUILT_EXAMPLE).filter((file) => file.endsWith(".js"));
     expect(scripts.length).toBeGreaterThan(0);
     for (const file of scripts) {
@@ -203,10 +233,7 @@ test.describe("the built page", () => {
       expect(text, file).not.toMatch(/new\s+Function\s*\(/);
     }
     const html = readFileSync(join(BUILT_EXAMPLE, "index.html"), "utf8");
-    const tags = [...html.matchAll(/<script\b[^>]*>/g)].map((match) => match[0]);
-    expect(tags.length).toBeGreaterThan(0);
-    for (const tag of tags) expect(tag).toMatch(/\bsrc="\/assets\/[^"]+"/);
-    expect(html).not.toMatch(/<script\b[^>]*>\s*[^<\s]/);
-    expect(html).not.toMatch(/<style\b|\sstyle=|\son[a-z]+=/);
+    expect(await inlineCodeProblems(html)).toEqual([]);
+    expect(html).toContain('src="/assets/');
   });
 });
