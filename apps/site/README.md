@@ -1188,6 +1188,39 @@ frame-ancestors 'self'; require-trusted-types-for 'script'; trusted-types 'none'
   `Cross-Origin-Resource-Policy: cross-origin`. An image is asked for without CORS, so from the
   frame's opaque origin `same-origin` would block it; no other file of the site has that value.
 
+A visitor's logo comes in through the brand editor's file fields and is drawn by `idg-brand-logo`
+as an `<img>` whose address is `data:`, holding the sanitised SVG. The pages that take one have a
+policy of their own as well, the site's with `img-src 'self' data:` in place of `img-src 'self'`
+and nothing else changed: no `blob:`, no other origin, and `script-src`, `style-src`, `connect-src`
+and `default-src` as the site's. They are chosen by a rule, not a list (`scripts/prerender.ts`):
+
+- `sandbox/brand/index.html`, the brand demo, which draws its editor when a visitor asks for it, so
+  its markup holds none;
+- every other page whose markup, shadow roots included, holds `idg-brand-editor`
+  (`drawsVisitorsLogo`). Today that is `components/idg-brand-editor/index.html`, whose live example
+  is an editor with a logo and a mark field.
+
+The other brand components' pages (`idg-brand-logo`, `idg-brand-guidelines`, `idg-brand-swatches`,
+`idg-brand-export`) have no file field and no example with a logo, so no visitor's logo can reach
+them, and they keep the site's policy. So does every other page, byte for byte, and no page states
+a policy in its markup. `checks/built-site.test.ts` holds that a page has the logo policy if and only
+if its markup holds the editor or it is the demo, and that the files with a policy of their own are
+exactly the sandbox's page, its preview frame and those two.
+
+`data:` images add no script and no network reach. An SVG drawn through `<img>` is a picture in a
+document of its own, which runs no script and requests nothing, not even what it names by address
+(an `<image>`, a `<use>`, a stylesheet, a font), and a `data:` address holds its picture, so showing
+it sends nothing. The brand package's sanitiser is still the first defence: `idg-brand-logo` draws
+only text that the sanitiser returns unchanged, and the policy is the second. The browser suite
+uploads the package's whole hostile corpus (382 files) through the demo's editor, each file the
+sanitiser cleans drawn; draws, through images of the demo's page and without the sanitiser, the
+corpus's files that try a way out (about 130: a script, a handler, an outside address, a style, a
+font, a foreign object, an animation; those refused for what drawing them would cost are left out)
+and hand-written drawings that try every other; and uploads a clean SVG and hostile ones (a script,
+an outside image, an outside `<use>`) to the editor on each page that holds one. Each run holds that
+nothing runs, no request leaves the page, no dialog opens, the page does not navigate and the
+console says nothing.
+
 A deployment (Feature 14) must send these per-file headers as written.
 
 ## Lighthouse
@@ -1376,13 +1409,20 @@ widens it, to the right of where it began. (`themeGuard`, a property of the page
 theme be refused.) The editor appearing pushes the preview down, which
 the visitor's press caused; the hydration shift test above holds 0 at load.
 
-**Not done, and why.** The page's policy has `img-src 'self'`, and the package hands a logo to
-`idg-brand-logo` as an image whose address holds the cleaned file (`data:`). The browser therefore
-refuses to draw an uploaded logo or mark and says so in its console, and the component shows the name
-in its place. Allowing `data:` images would change the site's policy, which this task may not do; the
-example kit has no logo, the editor still cleans an upload and lists what it removed, and the page says
-so under "Not in this demo". The tests that upload a file allow that one console message and nothing
-else. How a logo is to be drawn under the site's policy is issue 119.
+**The logo.** The package hands a logo to `idg-brand-logo` as an image whose address holds the
+cleaned file (`data:`), and the page's policy is the site's with `img-src 'self' data:` (see "The
+policy": the demo and the editor's component page are the pages that carry it, as the two that take
+a visitor's logo), so an uploaded logo or mark is drawn, in the editor's preview, the live guidelines and the
+saved kit, with no console message. The guide's third step uploads a logo with a script in it: the
+sanitiser removes the script and lists what it removed, and the cleaned logo is drawn, inert.
+
+**Not done, and why.** The saved kit's logo and mark are drawn on the page's own surface, in the
+site's colours, and not in the saved kit's theme as the preview is (the mark's monogram is in the
+site's accent). The preview can wear the theme because it has a scheme of its own; the saved kit
+sits in the page's scheme, the visitor's choice or the system's, so wearing the kit's light or dark
+values there means following that scheme as it changes, with script that loads with the page, or
+giving the block a surface and scheme of its own, with CSS. The page's script has under 200 bytes of
+room in its budget and its CSS about 30, so neither was done.
 
 **Caps** (stated on the page): the store holds 5 kits, and a logo or mark is at most 512 KB
 (the sanitiser's limit); the editor's own limits on names and taglines apply. "Start again" restores the
@@ -1403,22 +1443,29 @@ in both schemes, for extreme primaries), the editor on request (none in the page
 drawn with focus on its heading, a status while loading and when loading fails, the export and the colours
 without it), the guide's whole flow (the press that draws the editor, a pale colour, the guidelines, an SVG
 with a script in it, a second kit, the preview's four controls, the download) touching nothing of the
-page's and sending no request but the site's own files, the package's 382 hostile SVG files through the
-editor (cleaned or refused as its corpus says, nothing run, loaded or drawn as markup), axe in every
+page's, sending no request but the site's own files and giving no console message at all, with the
+uploaded logo drawn in the editor's preview, the live guidelines and the saved kit, the package's 382
+hostile SVG files through the editor (cleaned or refused as its corpus says, each it cleans drawn, and
+nothing run, loaded or drawn as markup: every request is routed and one that is not for the site's own
+files fails the test, as does a dialog, a navigation, a policy violation or a call to a tripwire), its
+files that try a way out (about 130, those refused for what drawing them would cost left out) and
+hand-written drawings that try every other drawn through images of the page without the sanitiser,
+under the same watch, a clean and three hostile SVGs uploaded to the editor of each other page that
+holds one (`/components/idg-brand-editor/`), drawn under the same watch, axe in every
 layout, light and dark, and in the preview in every design with the example kit and extreme kits, the
 hydration shift test above, and the fit at 320px at 100% and at the browser's 200% text size in every
 one of the 512 combinations of design, layout and UX mode (one page load for each design and text
 size, the root's attributes turned through the layouts and UX modes), in every layout and design with
 the preview's look turning, in the preview with every design and UX mode, and that the narrow-column
-rules are in force nowhere at 100% text. The tests that upload a logo allow one console message, the
-browser's refusal of the logo's picture (`browser/brand-demo-logo-refusal.ts`), and fail when it is
-not given, so that the allowance goes when a logo is drawn.
+rules are in force nowhere at 100% text.
 
 **Its bytes and its time** (`node lighthouse/run.ts --only /sandbox/brand/`, full Chromium, five runs
-each): 295,213 of JavaScript in 46 requests, 45,269 of CSS (a stylesheet of 13,018 bytes of its own), a
-layout shift of 0, a largest paint at 1,355 ms. In six invocations of five runs each the median
-performance score was 100 every time and the median total blocking time 50, 75, 75, 64, 68 and 76 ms.
-The page has its own entry in `PAGE_BUDGETS` (295,300 of JavaScript, which is 213 over the default's
+each): 295,112 of JavaScript in 46 requests, 45,269 of CSS (a stylesheet of 13,018 bytes of its own), a
+layout shift of 0, a largest paint at 1,355 ms. In six invocations of five runs each, before the logo was
+drawn (when the page had 295,213 of JavaScript), the median performance score was 100 every time and the
+median total blocking time 50, 75, 75, 64, 68 and 76 ms; in three since, 100, 100 and 98, and 74, 81 and
+144 ms (the last on a busy machine, its calibration page above its usual range).
+The page has its own entry in `PAGE_BUDGETS` (295,300 of JavaScript, which is 112 over the default's
 295,000, and 45,300 of CSS) with the reason beside it; its scores are the default's. Before the editor
 was drawn on request the same page transferred 349,905 bytes in 50 requests and its median performance
 score was 93 to 95 with a blocking time of 238 to 311 ms, below the budget in three of six invocations:

@@ -73,7 +73,7 @@ export const PAGE_BUDGETS: Readonly<Record<string, PageBudget>> = {
   "/sandbox/brand/": {
     reason:
       "The page draws the logo, with the library's card, alert, progress bar, stat and badges: " +
-      "295,213 bytes of JavaScript in every run, which is 213 over the default. The brand " +
+      "295,112 bytes of JavaScript in every run, which is 112 over the default. The brand " +
       "generator, the editor (343 KB, the largest of the brand components) and the session that " +
       "holds them are not part of that: they are loaded when a visitor asks for the editor, the " +
       "export or the colours of the saved kit, and cost nothing before. It loads one stylesheet " +

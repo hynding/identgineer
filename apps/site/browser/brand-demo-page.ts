@@ -127,27 +127,59 @@ export async function startNewKit(page: Page): Promise<void> {
 }
 
 /**
- * Waits until every transition running in the region, in the shadow trees of its components too,
- * has arrived: what a test reads after a change is then the colour the components end on and not
- * one on the way. Frames are awaited first so that a transition the change started has begun.
+ * Waits until no transition or animation is running anywhere in the page, in the shadow trees of its
+ * components too: what a test reads or checks after a change is then the colour the components end
+ * on and not one on the way. A change made by the page's script can start a transition outside the
+ * region too, as a button the script draws does, which starts in another look than its own and moves
+ * to it. Frames are awaited first so that a transition the change started has begun, and again after
+ * each wait, so that one started meanwhile is waited for as well. An animation that never ends (a
+ * spinner) is not waited for.
  */
 export async function arrived(page: Page): Promise<void> {
   await page.evaluate(async () => {
-    for (let frame = 0; frame < 3; frame += 1) {
-      await new Promise((resolve) => requestAnimationFrame(resolve));
-    }
-    const running: Animation[] = [];
-    const visit = (root: Element | ShadowRoot): void => {
-      for (const element of root.querySelectorAll("*")) {
-        running.push(...element.getAnimations());
-        if (element.shadowRoot !== null) visit(element.shadowRoot);
-      }
+    const running = (): Animation[] => {
+      const found: Animation[] = [];
+      const visit = (root: Document | ShadowRoot): void => {
+        for (const element of root.querySelectorAll("*")) {
+          found.push(...element.getAnimations());
+          if (element.shadowRoot !== null) visit(element.shadowRoot);
+        }
+      };
+      visit(document);
+      return found.filter(
+        (animation) =>
+          (animation.playState === "running" || animation.pending) &&
+          animation.effect?.getComputedTiming().endTime !== Infinity,
+      );
     };
-    const target = document.querySelector(".brand-region");
-    if (target !== null) {
-      running.push(...target.getAnimations());
-      visit(target);
+    for (;;) {
+      for (let frame = 0; frame < 3; frame += 1) {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      }
+      const now = running();
+      if (now.length === 0) return;
+      await Promise.allSettled(now.map((animation) => animation.finished));
     }
-    await Promise.allSettled(running.map((animation) => animation.finished));
   });
+}
+
+/** Chooses a file for the editor's logo, through the button that opens the browser's file chooser. */
+export async function uploadLogo(page: Page, path: string): Promise<void> {
+  const chooser = page.waitForEvent("filechooser");
+  await editor(page).getByRole("button", { name: "Logo optional" }).click();
+  await (await chooser).setFiles(path);
+}
+
+/**
+ * Whether every logo `where` holds is drawn, and how many there are: a picture is drawn once it has
+ * loaded and been decoded to a width. A picture the browser refuses is not drawn, and the component
+ * then shows the name in its place, so a refused logo leaves no picture to count.
+ */
+export function drawnLogos(where: Locator): Promise<{ count: number; drawn: boolean }> {
+  return where.locator("idg-brand-logo img").evaluateAll((images) => ({
+    count: images.length,
+    drawn: images.every(
+      (image) => image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0,
+    ),
+  }));
 }

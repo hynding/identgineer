@@ -24,11 +24,12 @@ import {
   startNewKit,
   savedSwatches,
   coloursDisclosure,
+  drawnLogos,
   exportDisclosure,
   logoGroup,
   openExport,
+  uploadLogo,
 } from "./brand-demo-page";
-import { test as logoTest, uploadLogo } from "./brand-demo-logo-refusal";
 import { test as failureTest } from "./brand-demo-load-failure";
 import { EXAMPLE_KIT, EXAMPLE_THEME } from "../src/sandbox/brand-demo/example-kit";
 import { BRAND_DEMO_TAG } from "./parts";
@@ -626,6 +627,7 @@ test.describe("the generated theme on the page", () => {
         test.setTimeout(90_000);
         await openDemo(page);
         await choose(page, "Colour scheme of the preview", scheme);
+        await arrived(page);
         const problems: string[] = [];
         // The example's own page colour, which a kit of another primary colour does not share: if
         // the saved theme did not reach the region, every ratio below would be the example's.
@@ -741,13 +743,20 @@ const SCRIPT_LOGO = fileURLToPath(
 );
 
 test.describe("what the demo touches", () => {
-  // The guide's whole flow, step by step. The upload draws a logo, which the site's policy refuses
-  // (a known gap, issue 119, `brand-demo-logo-refusal.ts`), so this test is the one that allows that console
-  // message; any other message, request, storage, cookie or address change fails it.
-  logoTest(
-    "touches nothing of the page's, from the first script to the last, through the guide's whole flow: no request but its own files, no storage but the variations bootstrap's one read, no cookie, address or console of the page's",
+  // The guide's whole flow, step by step, with the logo it uploads drawn: no console message of any
+  // kind, request, storage, cookie, dialog or address change is allowed.
+  test(
+    "touches nothing of the page's, from the first script to the last, through the guide's whole flow: no request but its own files, no storage but the variations bootstrap's one read, no cookie, address, dialog or console message of the page's, with the uploaded logo drawn",
     TAG,
-    async ({ page, context, problems, refusals }) => {
+    async ({ page, context }) => {
+      const messages: string[] = [];
+      page.on("console", (message) => {
+        messages.push(`${message.type()}: ${message.text().slice(0, 200)}`);
+      });
+      page.on("dialog", (dialog) => {
+        messages.push(`dialog: ${dialog.message()}`);
+        void dialog.dismiss();
+      });
       test.setTimeout(120_000);
       await watchTouches(page);
       const sent = recordRequests(context);
@@ -761,12 +770,22 @@ test.describe("what the demo touches", () => {
       await saveWithPrimary(page, "#fefce8");
       await page.getByRole("button", { name: "Show the live guidelines", exact: true }).click();
       await expect(page.getByRole("article", { name: "Brand guidelines" })).toBeVisible();
-      // 3. A logo with a script in it: cleaned, saved, and shown by the saved kit.
+      // 3. A logo with a script in it: cleaned, saved, and drawn, inert, by the editor's preview,
+      // the live guidelines and the saved kit.
       await uploadLogo(page, SCRIPT_LOGO);
       await expect(
         logoGroup(page, "Logo").getByRole("button", { name: "Remove the logo" }),
       ).toBeVisible();
       await saveKit(page);
+      for (const [where, holder, count] of [
+        ["the editor's preview", editor(page).locator(".thumbnail"), 1],
+        ["the live guidelines", editor(page).locator("idg-brand-guidelines"), 2],
+        ["the saved kit", page.locator(".brand-logos"), 1],
+      ] as const) {
+        await expect
+          .poll(() => drawnLogos(holder), { message: where })
+          .toEqual({ count, drawn: true });
+      }
       // A second kit, and back to the first.
       await startNewKit(page);
       await editorField(page, "Name").fill("Second kit");
@@ -800,16 +819,7 @@ test.describe("what the demo touches", () => {
       expect(sent.filter((request) => !OWN_FILE.test(request))).toEqual([]);
       expect(new URL(page.url()).search).toBe("");
       expect(new URL(page.url()).hash).toBe("");
-      expect(problems).toEqual([]);
-      // The one allowed message must still be given, and exactly as often as the flow draws the logo:
-      // eight times, which is measured as two times four. The logo is drawn four times from the upload
-      // to the save (the editor's preview of it 1, the live guidelines' two draws of it, the saved
-      // kit's 1) and four times again when the kit that holds it is edited again, as the page draws
-      // them again. A number other than eight means that something draws the logo that did not, or no
-      // longer does, and should be looked at before the number is changed. When a logo is drawn under
-      // the site's policy (the logo follow-up, issue 119), this fails, and the allowance in
-      // `brand-demo-logo-refusal.ts` goes.
-      expect(refusals, "the policy's refusal of the logo's picture").toHaveLength(8);
+      expect(messages).toEqual([]);
     },
   );
 });

@@ -37,6 +37,7 @@ import {
   headersFile,
   inlineStyles,
   checkedWithoutStyleAttributes,
+  drawsVisitorsLogo,
   previewFramePolicy,
 } from "./security-headers.ts";
 import { prepareServerDocument } from "./server-document.ts";
@@ -238,6 +239,7 @@ async function prerender(): Promise<void> {
     ]),
   );
   const noIndex = new Set<string>();
+  const logoFiles: string[] = [];
   const frameStyles: string[] = [];
   const pages = prerenderedPages(generated);
   for (const page of pages) {
@@ -253,6 +255,14 @@ async function prerender(): Promise<void> {
     const html = checkedWithoutStyleAttributes(page.file, rendered);
     // The preview frame has a policy of its own, which names its own styles alone.
     (page.component === "site-sandbox-frame" ? frameStyles : styles).push(...inlineStyles(html));
+    // A page that takes a visitor's logo draws it as a `data:` image: the brand demo, whose editor
+    // is drawn on request, and any page whose markup holds the editor. The preview frame has its own.
+    if (
+      page.component === "site-brand-demo-page" ||
+      (page.component !== "site-sandbox-frame" && drawsVisitorsLogo(html))
+    ) {
+      logoFiles.push(page.file);
+    }
     write(page.file, html);
   }
   // The rules that draw a table as cards are written from the widths the content code names, so a
@@ -297,9 +307,17 @@ async function prerender(): Promise<void> {
     ],
     samplePictures: SAMPLE_PICTURES.map((path) => path.slice(1)),
   };
+  const logoPages = {
+    files: logoFiles,
+    policy: contentSecurityPolicy(styles, backend?.origin, { dataImages: true }),
+  };
   write(
     HEADERS_FILE,
-    `${JSON.stringify(headersFile(policy, privateFiles, secretAddressFiles, sandbox), null, 2)}\n`,
+    `${JSON.stringify(
+      headersFile(policy, privateFiles, secretAddressFiles, sandbox, logoPages),
+      null,
+      2,
+    )}\n`,
   );
   console.log(`Prerendered ${String(pages.length)} pages for ${siteUrl.href}`);
 }

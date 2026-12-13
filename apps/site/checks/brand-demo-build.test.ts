@@ -42,8 +42,9 @@ const withoutComments = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, "");
 const source = (name: string) =>
   readFileSync(fileURLToPath(new URL(`../src/styles/${name}`, import.meta.url)), "utf8");
 
-// The demo works under the site's usual policy, so the build must give it nothing of its own: no
-// header of its own, no permission to connect, and a stylesheet that only its page loads.
+// The demo works under the site's usual policy, but for the one source it adds to draw a kit's logo
+// (`data:` images), so the build gives it nothing else of its own: no permission to connect, and a
+// stylesheet that only its page loads.
 describe.skipIf(!built)("the brand demo in the built site", () => {
   let headers: HeadersFile;
   beforeAll(() => {
@@ -85,13 +86,16 @@ describe.skipIf(!built)("the brand demo in the built site", () => {
     }
   });
 
-  it("has no header of its own, and the policy it is served under connects to nothing and loads images from this site alone", () => {
-    expect(headers.files[DEMO_FILE]).toBeUndefined();
-    const policy = headers.headers["Content-Security-Policy"] ?? "";
+  it("is served with the site's policy and that alone widened, to show the kit's logo, an image drawn from data", () => {
+    const site = headers.headers["Content-Security-Policy"] ?? "";
+    expect(site).toContain("; img-src 'self';");
+    expect(headers.files[DEMO_FILE]).toEqual({
+      "Content-Security-Policy": site.replace("; img-src 'self';", "; img-src 'self' data:;"),
+    });
+    const policy = headers.files[DEMO_FILE]?.["Content-Security-Policy"] ?? "";
     expect(policy).toContain("default-src 'none'");
     expect(policy).not.toContain("connect-src");
-    expect(policy).toContain("img-src 'self'");
-    expect(policy).not.toContain("unsafe-inline");
+    expect(policy).not.toMatch(/unsafe-|blob:|https?:|\*/);
   });
 
   it("says it is a demonstration, and that this site's own appearance choice is left alone", () => {
@@ -100,17 +104,20 @@ describe.skipIf(!built)("the brand demo in the built site", () => {
     expect(text).toContain("this site's own appearance choice is neither read nor changed");
   });
 
-  it("says what it leaves out, including the logo the policy keeps the browser from drawing", () => {
+  it("says what it leaves out, and no longer that it cannot draw a logo, which it draws", () => {
     const text = documentOf(DEMO_FILE).body.textContent;
     for (const topic of [
       "A real CMS.",
       "Keeping a kit.",
-      "A drawn logo.",
       "Unlimited memory.",
       "This site's own look.",
     ]) {
       expect(text).toContain(topic);
     }
+    expect(text).not.toContain("A drawn logo.");
+    expect(text.replace(/\s+/g, " ")).toContain(
+      "the cleaned logo is drawn as an image, which runs nothing and loads nothing.",
+    );
   });
 
   it("states the caps on what it holds", () => {
