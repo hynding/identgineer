@@ -21,7 +21,7 @@ const SECRETS: readonly { readonly kind: string; readonly pattern: RegExp }[] = 
   },
   { kind: "an npm token", pattern: /\bnpm_[A-Za-z0-9]{36}\b/ },
   { kind: "a Slack token", pattern: /\bxox[abprs]-[A-Za-z0-9-]{10,}/ },
-  { kind: "an Anthropic or OpenAI key", pattern: /\bsk-[A-Za-z0-9_-]{32,}/ },
+  { kind: "an "sk-" API key", pattern: /\bsk-[A-Za-z0-9_-]{32,}/ },
   {
     kind: "a long literal assigned to a name that says secret",
     pattern:
