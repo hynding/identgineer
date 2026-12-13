@@ -37,7 +37,6 @@ import {
   headersFile,
   inlineStyles,
   checkedWithoutStyleAttributes,
-  isBrandComponentStyle,
   previewFramePolicy,
 } from "./security-headers.ts";
 import { prepareServerDocument } from "./server-document.ts";
@@ -251,12 +250,7 @@ async function prerender(): Promise<void> {
     }
     if (content?.seo.noIndex === true && page.path !== undefined) noIndex.add(page.path);
     const rendered = await render(hydrate, { page, content, labels, siteUrl, backend, catalogue });
-    // The page that shows a kit's guide and swatches draws their colours as style attributes too.
-    const html = checkedWithoutStyleAttributes(
-      page.file,
-      rendered,
-      page.component === "site-brand-demo-page" ? isBrandComponentStyle : undefined,
-    );
+    const html = checkedWithoutStyleAttributes(page.file, rendered);
     // The preview frame has a policy of its own, which names its own styles alone.
     (page.component === "site-sandbox-frame" ? frameStyles : styles).push(...inlineStyles(html));
     write(page.file, html);

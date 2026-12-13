@@ -28,57 +28,8 @@ const KNOWN_STYLE_ATTRIBUTE = /^--_offset: \d+px;$/;
  * safe for that one because the browser writes it again; anything else would lose a style
  * silently, so the prerender refuses it.
  */
-export function unexpectedStyleAttributes(html: string, allowed: StyleAllowance = never): string[] {
-  return styleAttributes(html).filter(
-    (text) => !KNOWN_STYLE_ATTRIBUTE.test(text) && !allowed(text),
-  );
-}
-
-/** What else a page may have dropped: nothing, unless the page says so. */
-export type StyleAllowance = (text: string) => boolean;
-const never: StyleAllowance = () => false;
-
-const HEX = "#[0-9a-f]{6}";
-const FONT_NAME = "(?:[A-Za-z0-9-]+|&quot;[A-Za-z0-9 -]+&quot;)";
-
-/** The custom properties the brand components write, and the one shape of value each takes. */
-const BRAND_COMPONENT_PROPERTIES: Readonly<Record<string, RegExp>> = {
-  "--_chip": new RegExp(`^${HEX}$`),
-  "--_backing": new RegExp(`^${HEX}$`),
-  "--_text": new RegExp(`^${HEX}$`),
-  "--_accent": new RegExp(`^${HEX}$`),
-  "--_on-accent": new RegExp(`^${HEX}$`),
-  "--_gradient": new RegExp(`^linear-gradient\\(135deg, ${HEX} 0%, ${HEX} 100%\\)$`),
-  "--_radius": /^(?:\d+(?:\.\d{1,3})?rem|9999px)$/,
-  "--_heading-family": new RegExp(`^${FONT_NAME}(?:, ${FONT_NAME})*$`),
-  "--_body-family": new RegExp(`^${FONT_NAME}(?:, ${FONT_NAME})*$`),
-  "--_heading-weight": /^[4-9]00$/,
-  "--_heading-spacing": /^-?0(?:\.\d{1,3})?em$/,
-  "--_body-spacing": /^-?0(?:\.\d{1,3})?em$/,
-  "--_heading-line": /^1(?:\.\d{1,2})?$/,
-  "--_body-line": /^1(?:\.\d{1,2})?$/,
-};
-
-/**
- * Whether a style attribute is a list of the custom properties the brand components write for a
- * kit (a colour, a radius, a gradient, a font stack), each with a value of the one shape they write
- * it in and nothing else. The server writes them as attributes the policy forbids, and the browser
- * writes them again through the style object when the component loads, as it does the offset; a
- * page that shows a kit says so (`checkedWithoutStyleAttributes`), and any other attribute on it,
- * and any attribute of another page, is still refused.
- */
-export function isBrandComponentStyle(text: string): boolean {
-  if (!text.endsWith(";") || text.endsWith(";;")) return false;
-  const declarations = text.slice(0, -1).split("; ");
-  return declarations.every((declaration) => {
-    const colon = declaration.indexOf(": ");
-    if (colon === -1) return false;
-    const name = declaration.slice(0, colon);
-    const rule = Object.hasOwn(BRAND_COMPONENT_PROPERTIES, name)
-      ? BRAND_COMPONENT_PROPERTIES[name]
-      : undefined;
-    return rule?.test(declaration.slice(colon + 2)) === true;
-  });
+export function unexpectedStyleAttributes(html: string): string[] {
+  return styleAttributes(html).filter((text) => !KNOWN_STYLE_ATTRIBUTE.test(text));
 }
 
 /**
@@ -95,12 +46,8 @@ export function withoutStyleAttributes(html: string): string {
  * What the prerender writes for a page: without its style attributes, once they are all the known
  * one. Any other is refused with the page and the attribute named, rather than lost silently.
  */
-export function checkedWithoutStyleAttributes(
-  file: string,
-  rendered: string,
-  allowed: StyleAllowance = never,
-): string {
-  const unexpected = unexpectedStyleAttributes(rendered, allowed);
+export function checkedWithoutStyleAttributes(file: string, rendered: string): string {
+  const unexpected = unexpectedStyleAttributes(rendered);
   if (unexpected.length > 0) {
     throw new Error(`${file} has style attributes the build would drop: ${unexpected.join(" | ")}`);
   }

@@ -10,7 +10,6 @@ import {
   styleAttributes,
   unexpectedStyleAttributes,
   checkedWithoutStyleAttributes,
-  isBrandComponentStyle,
   withoutStyleAttributes,
 } from "./security-headers";
 
@@ -63,67 +62,6 @@ describe("the style attributes of a page", () => {
       expect(unexpectedStyleAttributes(`<i style="${text}"></i>`)).toEqual([text]);
     },
   );
-});
-
-// The brand components write the colours, radii and fonts of a kit on their own elements through the
-// style object, which the server's serialiser writes as an attribute. A page that shows a kit may
-// have those dropped, as the offset is, when each is a declaration of the shape the components write.
-describe("the style attributes of the brand components", () => {
-  const WRITTEN = [
-    "--_chip: #0f766e;",
-    "--_backing: #f4fcfb; --_text: #132321; --_accent: #0f766e; --_on-accent: #ffffff;",
-    "--_gradient: linear-gradient(135deg, #0f766e 0%, #c2410c 100%);",
-    "--_radius: 0.25rem;",
-    "--_radius: 9999px;",
-    "--_heading-family: Seravek, &quot;Gill Sans Nova&quot;, Candara, system-ui, sans-serif; --_heading-weight: 600; --_heading-spacing: -0.01em; --_heading-line: 1.2; --_body-family: system-ui, sans-serif; --_body-spacing: 0em; --_body-line: 1.6;",
-  ];
-
-  it.each(WRITTEN)("are known when they are %s", (text) => {
-    expect(isBrandComponentStyle(text)).toBe(true);
-  });
-
-  it.each([
-    "",
-    "color:red",
-    "--_chip: red;",
-    "--_chip: #0f766e",
-    "--_chip: #0f766e; color: red;",
-    "--_chip: url(https://a.example/x);",
-    "--_chip: #0f766e;;",
-    "--_chip: #0F766E;",
-    "--_gradient: url(x);",
-    "--_gradient: linear-gradient(135deg, #0f766e 0%, #c2410c 100%) , red;",
-    "--_radius: 5px;",
-    "--_radius: 1rem 2rem;",
-    "--_heading-family: Evil;color:red;",
-    '--_heading-family: Seravek, "Gill Sans";',
-    "--_heading-family: Seravek, &quot;a&quot;; --_unknown: 1;",
-    "--_heading-weight: 1000;",
-    "--_offset: 8px;",
-    "--_chip: #0f766e; --_chip: #0f766e;--_x: 1",
-  ])("are not known when they are %j", (text) => {
-    expect(isBrandComponentStyle(text)).toBe(false);
-  });
-
-  it("are dropped from a page that allows them, and refused, named, from one that does not", () => {
-    const html = '<span class="chip" style="--_chip: #0f766e;"></span>';
-    expect(
-      checkedWithoutStyleAttributes("sandbox/brand/index.html", html, isBrandComponentStyle),
-    ).toBe('<span class="chip"></span>');
-    expect(() => checkedWithoutStyleAttributes("components/idg-card/index.html", html)).toThrow(
-      /components\/idg-card\/index\.html.*--_chip: #0f766e;/,
-    );
-  });
-
-  it("do not make another style attribute known on the page that allows them", () => {
-    expect(() =>
-      checkedWithoutStyleAttributes(
-        "sandbox/brand/index.html",
-        '<span style="--_chip: #0f766e;"></span><p style="color: red"></p>',
-        isBrandComponentStyle,
-      ),
-    ).toThrow(/color: red/);
-  });
 });
 
 describe("a page the prerender writes", () => {

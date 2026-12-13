@@ -48,6 +48,8 @@ export class SiteBrandDemoPage {
   @State() private look: RegionLook = INITIAL_LOOK;
   /** Whether the editor shows its live guidelines, which is much of the page's work, so it is on request. */
   @State() private guidelines = false;
+  /** Whether the saved kit's colours are drawn: 68 chips, which are most of the page's height and work, so on request. */
+  @State() private colours = false;
   @State() private restartSaid: Said | undefined;
   @State() private kitSaid: Said | undefined;
 
@@ -102,6 +104,7 @@ export class SiteBrandDemoPage {
     if (session === undefined) return;
     this.look = INITIAL_LOOK;
     this.guidelines = false;
+    this.colours = false;
     this.kitSaid = undefined;
     this.restartSaid = this.say(RESTARTED);
     session.restart();
@@ -158,8 +161,8 @@ export class SiteBrandDemoPage {
         <h2 id="brand-kits">Brand kits</h2>
         <p class="demo-lede">
           The editor saves into the store of this page, which holds at most {MAX_KITS} kits (
-          {view.kits.length} held). The preview below it follows what you type; everything else on
-          the page follows what you save.
+          {view.kits.length} held). The live guidelines, when shown, follow what you type; the
+          preview and the saved kit below follow what you save.
         </p>
         <ul class="brand-kits" aria-label="Kits held">
           {view.kits.map((kit) => (
@@ -199,7 +202,6 @@ export class SiteBrandDemoPage {
           {this.guidelines ? "Hide the live guidelines" : "Show the live guidelines"}
         </idg-button>
         <idg-brand-editor
-          class="brand-demo-colours"
           preview={this.guidelines}
           key={`editor-${String(view.editor.run)}`}
           label="Brand kit editor"
@@ -227,12 +229,19 @@ export class SiteBrandDemoPage {
           <idg-brand-logo logo={kit.logo} name={kit.name} variant="logo" size="lg" />
           <idg-brand-logo logo={kit.mark} name={kit.name} variant="mark" size="lg" decorative />
         </div>
-        <idg-brand-swatches
-          class="brand-demo-colours"
-          theme={theme}
-          label="Colours of the saved kit"
-        />
         <idg-brand-export theme={theme} headingLevel={3} label="Export the saved kit" />
+        <details
+          class="brand-colours"
+          open={this.colours}
+          onToggle={(event: Event) => {
+            this.colours = (event.currentTarget as HTMLDetailsElement).open;
+          }}
+        >
+          <summary>Colours of the saved kit</summary>
+          {this.colours ? (
+            <idg-brand-swatches theme={theme} label="Colours of the saved kit" />
+          ) : null}
+        </details>
       </section>
     );
   }
@@ -265,6 +274,10 @@ export class SiteBrandDemoPage {
             </idg-field>
           ))}
         </div>
+        <p class="brand-caption">
+          Sample components; these buttons do nothing. They can still be focused, to see their
+          focus styles.
+        </p>
         <div
           class="brand-region"
           role="region"
@@ -291,16 +304,7 @@ export class SiteBrandDemoPage {
           <idg-field label="Email address">
             <idg-input type="email" placeholder="you@example.com" />
           </idg-field>
-          <idg-tabs label="Sections" value="one">
-            <idg-tab slot="tab" value="one">
-              One
-            </idg-tab>
-            <idg-tab slot="tab" value="two">
-              Two
-            </idg-tab>
-            <idg-tab-panel value="one">The first panel.</idg-tab-panel>
-            <idg-tab-panel value="two">The second panel.</idg-tab-panel>
-          </idg-tabs>
+          <idg-progress label="Setup" value={60} show-value />
           <idg-table striped>
             <table>
               <caption>Plans</caption>
@@ -389,8 +393,8 @@ export class SiteBrandDemoPage {
             {this.renderNotice()}
             {this.renderIntroduction()}
             {this.renderKits()}
-            {this.renderSaved()}
             {this.renderPreview()}
+            {this.renderSaved()}
             {this.renderLimits()}
           </div>
         </div>

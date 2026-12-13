@@ -25,7 +25,12 @@ export function region(page: Page): Locator {
 
 /** The colours of the saved kit, as the page's own swatches draw them, and not the editor's preview of them. */
 export function savedSwatches(page: Page): Locator {
-  return page.locator("idg-brand-swatches.brand-demo-colours");
+  return coloursDisclosure(page).locator("idg-brand-swatches");
+}
+
+/** The disclosure that holds the saved kit's colours, closed until it is asked for. */
+export function coloursDisclosure(page: Page): Locator {
+  return page.locator("details.brand-colours");
 }
 
 /** The text field of the editor with this name, which is one of its colours. */

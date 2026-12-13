@@ -39,6 +39,11 @@
   align-items: center;
 }
 
+.demo .brand-caption {
+  max-inline-size: min(100%, var(--idg-density-measure));
+  color: var(--idg-color-text-muted);
+}
+
 .brand-controls {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
@@ -104,4 +109,22 @@
  */
 .demo-section > idg-brand-editor {
   inline-size: 100%;
+}
+
+/*
+ * The colours are drawn only while the disclosure is open. The disclosure and the swatches in it
+ * take the column as the editor does, so the grid of chips is as wide as it is given.
+ */
+.brand-colours,
+.brand-colours > idg-brand-swatches {
+  inline-size: 100%;
+}
+
+.brand-colours > summary {
+  padding-block: var(--idg-space-xs);
+  cursor: pointer;
+}
+
+.brand-colours[open] > summary {
+  margin-block-end: var(--idg-space-s);
 }

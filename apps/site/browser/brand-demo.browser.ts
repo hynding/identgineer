@@ -19,6 +19,7 @@ import {
   saveWithPrimary,
   startNewKit,
   savedSwatches,
+  coloursDisclosure,
 } from "./brand-demo-page";
 import { EXAMPLE_KIT, EXAMPLE_THEME } from "../src/sandbox/brand-demo/example-kit";
 import { BRAND_DEMO_TAG } from "./parts";
@@ -92,6 +93,28 @@ test.describe("the brand demo", () => {
   );
 
   test(
+    "draws the saved kit's colours on request only, across the column, and closes them again when the demo starts again",
+    TAG,
+    async ({ page }) => {
+      await openDemo(page);
+      await expect(coloursDisclosure(page)).not.toHaveAttribute("open", "");
+      await expect(savedSwatches(page)).toHaveCount(0);
+      await coloursDisclosure(page).locator("summary").click();
+      await expect(savedSwatches(page)).toBeVisible();
+      const swatches = await savedSwatches(page).boundingBox();
+      const stage = await page.locator(".demo-stage").boundingBox();
+      expect(swatches?.width).toBe(stage?.width);
+      await coloursDisclosure(page).locator("summary").click();
+      await expect(savedSwatches(page)).toHaveCount(0);
+      await coloursDisclosure(page).locator("summary").click();
+      await expect(savedSwatches(page)).toBeVisible();
+      await page.getByRole("button", { name: "Start again", exact: true }).click();
+      await expect(coloursDisclosure(page)).not.toHaveAttribute("open", "");
+      await expect(savedSwatches(page)).toHaveCount(0);
+    },
+  );
+
+  test(
     "follows a save: the primary colour reaches the region as custom properties, the list, the swatches and the export, and starting again brings back the example",
     TAG,
     async ({ page }) => {
@@ -106,8 +129,9 @@ test.describe("the brand demo", () => {
         Object.keys(after).every((name) => name.startsWith("--idg-") || name === "color-scheme"),
       ).toBe(true);
       await expect(page.locator(".brand-kits li")).toHaveCount(1);
-      await expect(savedSwatches(page)).toBeVisible();
       await expect(page.locator("idg-brand-export")).toContainText("#7c3aed");
+      await coloursDisclosure(page).locator("summary").click();
+      await expect(savedSwatches(page)).toContainText("#7c3aed");
 
       await page.getByRole("button", { name: "Start again", exact: true }).click();
       await expect(page.locator(".demo-restarted")).toHaveText(
