@@ -20,12 +20,10 @@ const SCROLLED = 700;
  * a mask that moved would change the screen as the element would. The tracking demo's consent
  * question is drawn on the server as well, but its buttons are marked as not yet ready until the
  * script gives them a consent object (the library's own state, drawn in place at the same size),
- * so those three buttons alone are masked, and nothing else of the page. The brand demo's editor and swatches
- * write their colours as custom properties of their own surfaces, which the server's markup may not carry
- * (the policy forbids style attributes), so their places are masked and their sizes still compared.
+ * so those three buttons alone are masked, and nothing else of the page.
  */
 const DRAWN_BY_SCRIPT =
-  ".sandbox-stage, .demo-account, .tracking-consent idg-consent-banner idg-button, .brand-demo-colours";
+  ".sandbox-stage, .demo-account, .tracking-consent idg-consent-banner idg-button";
 
 /** The first screen, and the screen after scrolling down by SCROLLED. */
 async function screens(page: Page): Promise<[Buffer, Buffer]> {
