@@ -532,7 +532,7 @@ export const ACCENT_ROLE_USES: readonly AccentRoleEntry[] = [
     what: "accent badge and alert",
   },
   {
-    file: "components/table/table-light-css.ts",
+    file: "components/table/table-light-styles.ts",
     selector: "@layer idg.components >> idg-table > table > tbody > tr:hover > :is(th, td)",
     property: "background",
     token: "accent-subtle",
@@ -540,7 +540,7 @@ export const ACCENT_ROLE_USES: readonly AccentRoleEntry[] = [
     what: "table row, hovered",
   },
   {
-    file: "components/table/table-light-css.ts",
+    file: "components/table/table-light-styles.ts",
     selector: "@layer idg.components >> idg-table > table > tbody > tr:hover > :is(th, td)",
     property: "color",
     token: "on-accent-subtle",

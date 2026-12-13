@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { emitBrandThemeCss } from "@identgineer/brand/emit";
-import { TABLE_LIGHT_CSS } from "@identgineer/components/table-light-css";
 import { describe, expect, it } from "vitest";
 import { EXAMPLE_THEME } from "../src/sandbox/brand-demo/example-kit.ts";
 import { INITIAL_SHOWN } from "../src/sandbox/brand-demo/initial-state.ts";
@@ -14,9 +13,9 @@ const style = (name: string): string =>
 describe("the brand demo's stylesheet, before comments are taken out", () => {
   const source = brandDemoStylesheetSource(style("demo.css"), style("brand-demo.css"));
 
-  it("is the rules the demo pages share, then the page's own, the table's cell rules, then the example kit's theme as the package emits it", () => {
+  it("is the rules the demo pages share, then the page's own, then the example kit's theme as the package emits it", () => {
     expect(source).toBe(
-      `${style("demo.css")}\n${style("brand-demo.css")}\n${TABLE_LIGHT_CSS}\n${emitBrandThemeCss(EXAMPLE_THEME)}`,
+      `${style("demo.css")}\n${style("brand-demo.css")}\n${emitBrandThemeCss(EXAMPLE_THEME)}`,
     );
   });
 

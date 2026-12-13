@@ -23,7 +23,6 @@
     "./docs.json": "./dist/docs.json",
     "./button-look.css": "./dist/button-look.css",
     "./button-look": "./scripts/button-look.ts",
-    "./table-light-css": "./src/components/table/table-light-css.ts",
     "./bundles": "./stencil-bundles.ts",
     "./stencil-workspace-sources": "./stencil-workspace-sources.ts",
     "./browser/without-calc-size": "./browser/without-calc-size.ts",

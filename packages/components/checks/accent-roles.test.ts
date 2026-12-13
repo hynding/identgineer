@@ -120,7 +120,7 @@ describe("accent roles in the component stylesheets", () => {
   it("include the CSS written as a template string in a TypeScript file", () => {
     expect(ACCENT_ROLE_USES).toContainEqual(
       expect.objectContaining({
-        file: "components/table/table-light-css.ts",
+        file: "components/table/table-light-styles.ts",
         token: "accent-subtle",
       }),
     );

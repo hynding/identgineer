@@ -479,7 +479,7 @@ async function shiftsWhenScriptRuns(
     () => performance.getEntriesByName("first-contentful-paint").length > 0,
   );
   await expect(page.locator("footer")).toBeAttached();
-  await expect(page.locator(".brand-region idg-table")).toBeAttached();
+  await expect(page.locator(".brand-region idg-stat")).toBeAttached();
   await page.evaluate(async (place) => {
     await document.fonts.ready;
     if (place === "top") return;
@@ -499,7 +499,7 @@ async function shiftsWhenScriptRuns(
   await expect(editor(page).getByRole("button", { name: "Save brand kit" })).toBeVisible({
     timeout: 15_000,
   });
-  await expect(page.locator(".brand-region idg-table")).toHaveClass(/hydrated/);
+  await expect(page.locator(".brand-region idg-stat")).toHaveClass(/hydrated/);
   await expect(page.locator(".brand-controls idg-select").first()).toHaveClass(/hydrated/);
   const after = await page.evaluate(async () => {
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));

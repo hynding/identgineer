@@ -305,27 +305,7 @@ export class SiteBrandDemoPage {
             <idg-input type="email" placeholder="you@example.com" />
           </idg-field>
           <idg-progress label="Setup" value={60} show-value />
-          <idg-table striped>
-            <table>
-              <caption>Plans</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Plan</th>
-                  <th scope="col">Seats</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td>Free</td>
-                  <td>1</td>
-                </tr>
-                <tr>
-                  <td>Team</td>
-                  <td>10</td>
-                </tr>
-              </tbody>
-            </table>
-          </idg-table>
+          <idg-stat label="Seats used" value="7 of 10" delta="2 this week" direction="up" />
           <div class="brand-row">
             <idg-badge>Neutral</idg-badge>
             <idg-badge variant="accent">Accent</idg-badge>

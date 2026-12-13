@@ -17,7 +17,7 @@ const UX_MODES = REGISTRY.ux.variations.map((variation) => variation.id);
  * around them is held here.
  */
 const LIBRARY_ELEMENTS =
-  "idg-brand-editor, idg-brand-swatches, idg-brand-export, idg-brand-logo, idg-card, idg-alert, idg-field, idg-progress, idg-table, idg-button, idg-badge";
+  "idg-brand-editor, idg-brand-swatches, idg-brand-export, idg-brand-logo, idg-card, idg-alert, idg-field, idg-progress, idg-stat, idg-button, idg-badge";
 
 // The demo at the smallest phone in common use, in every layout, and in every design of the site
 // in turn, with the preview's own design, layout, UX mode and scheme changing too, at the text's

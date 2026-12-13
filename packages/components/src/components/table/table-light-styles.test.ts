@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { findCssViolations } from "../../../checks/css-rules";
-import { TABLE_LIGHT_CSS } from "./table-light-css";
+import { TABLE_LIGHT_CSS } from "./table-light-styles";
 
 // Splits a selector list at its top-level commas, leaving those inside :is() and the like.
 function splitSelectors(prelude: string): string[] {
