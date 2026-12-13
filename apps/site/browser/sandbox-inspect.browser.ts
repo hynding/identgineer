@@ -334,8 +334,8 @@ test.describe("the token inspector's filter", () => {
       await filterField(page).fill("COLOR  Bg");
       const expected = TOKEN_NAMES.filter((name) => name.includes("color") && name.includes("bg"));
       expect(expected).toEqual(["--idg-color-bg", "--idg-color-bg-subtle"]);
-      expect(await shownGroups(page)).toEqual([{ label: "Colour", names: expected }]);
       await expect(page.getByText("2 of 140 tokens shown")).toBeVisible();
+      expect(await shownGroups(page)).toEqual([{ label: "Colour", names: expected }]);
     },
   );
 
@@ -344,6 +344,7 @@ test.describe("the token inspector's filter", () => {
     await filterField(page).fill("var(--idg-color-text)");
     const expected = TOKEN_NAMES.filter((name) => name.includes("--idg-color-text"));
     expect(expected.length).toBeGreaterThan(1);
+    await expect(page.getByText(`${String(expected.length)} of 140 tokens shown`)).toBeVisible();
     expect((await shownGroups(page)).flatMap((group) => group.names)).toEqual(expected);
   });
 
