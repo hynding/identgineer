@@ -23,7 +23,28 @@ An entry point is what a user can import. A package lists them in `exports`; the
 | `@identgineer/brand`      | `@identgineer/brand`, `@identgineer/brand/logo`, `@identgineer/brand/presets`, `@identgineer/brand/emit`, `@identgineer/brand/edit`                                                                                                                                                                                                                       | None                                                            |
 | `@identgineer/identity`   | `@identgineer/identity`, `@identgineer/identity/testing`                                                                                                                                                                                                                                                                                                  | None                                                            |
 | `@identgineer/tracking`   | `@identgineer/tracking`, `@identgineer/tracking/consent-bootstrap`, `@identgineer/tracking/dashboard`, `@identgineer/tracking/wire`, `@identgineer/tracking/testing`                                                                                                                                                                                      | None (a test pins that importing it does nothing)               |
-| `@identgineer/components` | `@identgineer/components`, `@identgineer/components/loader`, `@identgineer/components/custom-elements`, `@identgineer/components/docs.json`, `@identgineer/components/button-look.css`                                                                                                                                                                    | Yes: defining the elements is the point (`"sideEffects": true`) |
+| `@identgineer/components` | `@identgineer/components`, `@identgineer/components/loader`, `@identgineer/components/custom-elements`, `@identgineer/components/custom-elements/idg-*` (one module for each of the 62 elements), `@identgineer/components/docs.json`, `@identgineer/components/button-look.css`                                                                          | Yes: defining the elements is the point (`"sideEffects": true`) |
+
+Every entry of the components has `types` first and `default` second, as the other five have:
+`import` would have named the same file, and a CommonJS `require` of an ES module (Node 22.12 and
+later can do it) sees the same module either way, so nothing is lost by the common spelling.
+
+`@identgineer/components/custom-elements` defines no element: it exports the helpers
+(`setAssetPath`, `setNonce`, `setPlatformOptions`, `render`, `toast`, `parseTrackedEvents`, and
+the types). An element comes from its own module, which exports the class and a
+`defineCustomElement()` that registers it and the elements it uses:
+
+```ts
+import { defineCustomElement } from "@identgineer/components/custom-elements/idg-button";
+
+defineCustomElement(); // <idg-button> is now registered
+```
+
+The pattern `./custom-elements/idg-*` exposes the 62 `dist/components/idg-*.js` modules and their
+declarations, and nothing else: the shared chunks beside them (`button.js`, `aria-reflection.js`,
+and the like) do not start with `idg-`, so a project cannot import them and their names may change.
+The modules still need a bundler to resolve `@stencil/core`; the gate imports one of them in a DOM
+(see below).
 
 The narrow entries exist so that a page takes only what it uses: `brand/logo` is the logo check
 without the theme generator, `tokens/contrast` the two contrast functions without the registries,
@@ -58,16 +79,20 @@ stale `dist` to trip over. Each package also has a `publishConfig` with the `exp
 dependencies turned into version ranges (exactly `0.0.0` today). Nothing in the tarball points at
 source.
 
-The `sideEffects` flags are for the bundlers of the projects that install a package. The site and
-the components build bundle the workspace source through `stencil-workspace-sources.ts`, which
-resolves those modules as ones that may have side effects, as they were before the flags existed:
-Stencil groups its lazy bundles after the modules a bundler keeps, and a bundler that read
-`sideEffects: false` regrouped them and made `/sandbox/` and `/sandbox/brand/` load 12 to 16 kB more
-JavaScript, over their budgets. A change to that plugin is a change to the bytes the site loads;
-run the site's Lighthouse check before and after.
+The `sideEffects` flags are for the bundlers of the projects that install a package. The site's
+Stencil build (`apps/site/stencil.config.ts`, and only that one) bundles the workspace source
+through two plugins of `stencil-workspace-sources.ts`: `transpileWorkspaceSources`, and
+`keepWorkspaceSideEffects`, which resolves those modules as ones that may have side effects, as
+they were before the flags existed. Stencil groups its lazy bundles after the modules a bundler
+keeps, and a bundler that read `sideEffects: false` regrouped them and made `/sandbox/` and
+`/sandbox/brand/` load 12 to 16 kB more JavaScript, over their budgets. The components' own build
+does not use the second plugin, so what it emits is tree-shaken by the flags. A change to that
+plugin is a change to the bytes the site loads; run the site's Lighthouse check before and after.
 
-The one exception is `@identgineer/components`, whose `.` and `./loader` entries already point at
-built files in the workspace, because Stencil's output is what the site consumes.
+The one exception is `@identgineer/components`, whose `.`, `./loader`, `./custom-elements`,
+`./custom-elements/idg-*`, `./docs.json` and `./button-look.css` entries already point at built
+files in the workspace, because Stencil's output is what the site and the browser suites consume.
+Their workspace and tarball `exports` are the same.
 
 ## What a build produces
 
@@ -120,29 +145,53 @@ what makes `brand` build: a workspace link would resolve to source, which tsc wo
   `main` and `types` agreeing with the root export; every `exports` target a built file that is in
   the tarball; no dependency still written as `workspace:` or `file:`; no dependency on a
   `@identgineer/*` package that is not one of the six.
-- **Imports.** Every package that the packed JavaScript or declarations import must be in
+- **Imports.** Every package that the packed JavaScript or declarations import (`from`, `import`,
+  `import()` and `require()`) must be in
   `dependencies` or `peerDependencies`, never only a `devDependency`.
 - **Entry points.** A clean project is made with only the unpacked tarballs in its `node_modules`.
   Node's ESM resolution (`import.meta.resolve`) must find each entry (a wildcard entry is expanded
   to the files it matches) at the file the manifest names, and every module entry of the five
   packages that run without a browser is imported. A compiler with `module: nodenext` then imports
-  every typed entry, and any error that says a module or file cannot be found fails the gate.
+  every typed entry with `skipLibCheck: false`, so declarations are checked too, and **any**
+  compiler error fails the gate, as does a compiler that exits non-zero without printing one.
+  The wildcard `custom-elements/idg-*` entries are expanded like any other, and one of them
+  (`idg-button`) is imported in a DOM (`happy-dom`, from this workspace) and its
+  `defineCustomElement()` called: the gate fails unless `<idg-button>` is registered afterwards.
+- **Packed README links.** A relative link in a packed `.md` file must name a file the tarball
+  holds, so one that leaves the package (`../tokens/README.md`) fails: write the repository's
+  absolute URL. Links in code blocks and code spans are examples and are not read.
 
 The entry check needs no network. The third-party packages the tarballs declare (today only
 `@stencil/core`, a dependency of the components) are linked into the clean project from this
 workspace's installation, and nothing else is: a tarball that imports a package it does not declare
-fails to resolve it, instead of finding a copy the workspace happens to provide. This does not check
-that the declared version range matches the version installed here.
+fails to resolve it, instead of finding a copy the workspace happens to provide. The scripts run
+with a resolution hook that fails any import from a tarball's file that resolves outside the clean
+project and the linked packages, so a `node_modules` above the temporary folder cannot satisfy an
+import either. This does not check that the declared version range matches the version installed
+here.
 
-Two things are held weaker than they could be, on purpose:
+One thing is held weaker than it could be, on purpose: the entries of `@identgineer/components`
+are resolved and given types, but only one element module is imported under Node (and in a DOM, not
+a browser); the others are imported by the browser suites.
 
-- The entries of `@identgineer/components` are resolved and given types but not imported under Node:
-  they define custom elements and need a browser. The browser suites import them.
-- The declarations Stencil generates for the components (`dist/types/components.d.ts`) have errors of
-  their own kind when a project does not skip the check of libraries (a type named in a prop but not
-  imported, and a `HTMLIdgInputElement` that does not extend cleanly). A project with
-  `skipLibCheck`, which is almost every project, never sees them. The gate fails on unresolved
-  modules and files, not on these; they are not fixed here.
+The declarations Stencil generates for the components pass that check without any exemption. They
+did not at first, for two reasons that were in the source and are now fixed there:
+
+- `RadioGroupOrientation` was named in a prop of `idg-radio-group` and never exported. It is now
+  declared in `radio-group-options.ts` and exported from the package.
+- `idg-input` and `idg-textarea` declared `autocapitalize` and `spellcheck` as types that
+  `HTMLElement` declares differently, so `HTMLIdgInputElement` could not extend both. They now have
+  `HTMLElement`'s types.
+
+What changes for a user of the components:
+
+- `autocapitalize` is a `string`, `""` until set, where it was `string | undefined`. The native
+  control still has no `autocapitalize` attribute unless a value is set.
+- `spellcheck` is a `boolean`, as `HTMLElement.spellcheck`, where it was a string. The HTML attribute
+  is unchanged (`spellcheck="false"` still turns checking off), but in JSX and in a property
+  assignment write `spellcheck={false}`, not `"false"`. It stays `undefined` until set and then
+  leaves the native attribute off.
+- `RadioGroupOrientation` is a new export; `idg-radio-group` behaves as before.
 
 ### Changing an allowlist on purpose
 
@@ -158,9 +207,13 @@ An allowlist is a statement about what users receive, so a change to one is revi
 The lazy bundles of the components carry a content hash in their names, so listing them would change
 with every edit. A `pattern` line holds them instead: `pattern <glob> <min files> <max files> <max
 bytes>`, where `*` is any characters inside one folder, `{hash}` is the eight characters of a
-rollup chunk hash and `{hex}` the eight hexadecimal characters of a Stencil bundle. The count of
-`dist/identgineer/p-{hex}.entry.js` is the number of groups in `stencil-bundles.ts` (13), so it changes
-only when that list does.
+rollup chunk hash and `{hex}` the eight hexadecimal characters of a Stencil bundle. A shared chunk
+has a pattern for its stem, in `dist/esm` and in `dist/cjs` each, that matches exactly one file
+(`dist/esm/focus-{hash}.js 1 1 <bytes>`), so a chunk that is added, renamed or gone is a diff to
+review, and a file merely named like a chunk (`evil-abcdefgh.js`) is unexpected. The two
+patterns whose names are only hashes have their counts pinned too: `p-{hex}.entry.js` is the number
+of groups in `stencil-bundles.ts` (13) and `p-{hash}.js` is 27. `scripts/tarball-gate/components-allowlist.test.ts`
+holds the committed allowlist to these three cases.
 
 ## What the tarballs hold
 
@@ -169,12 +222,12 @@ sizes:
 
 | Package      | Files | Packed (bytes) | Unpacked (bytes) |
 | ------------ | ----: | -------------: | ---------------: |
-| `tokens`     |   156 |         59,258 |          403,282 |
-| `variations` |    41 |         28,156 |           98,074 |
-| `brand`      |   119 |        171,722 |          573,076 |
-| `identity`   |    87 |         72,595 |          248,272 |
-| `tracking`   |   107 |         65,807 |          219,094 |
-| `components` |   838 |      1,648,188 |        7,199,029 |
+| `tokens`     |   156 |         59,358 |          403,652 |
+| `variations` |    41 |         28,179 |           98,411 |
+| `brand`      |   119 |        171,761 |          573,437 |
+| `identity`   |    87 |         72,624 |          248,401 |
+| `tracking`   |   107 |         65,828 |          219,155 |
+| `components` |   840 |      1,619,085 |        6,928,121 |
 
 Each tarball holds `package.json`, `README.md`, `LICENSE` and the built folder. The components
 tarball also holds Stencil's `loader` folder and keeps the CommonJS output (`dist/cjs`, 27 chunks
