@@ -39,6 +39,8 @@ dist/emitted-tokens.d.ts
 dist/emitted-tokens.js
 dist/flatten-tokens.d.ts
 dist/flatten-tokens.js
+dist/generated/token-manifest.d.ts
+dist/generated/token-manifest.js
 dist/index.css
 dist/index.d.ts
 dist/index.js
