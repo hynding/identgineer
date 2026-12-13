@@ -59,3 +59,41 @@ export function shownGroups(page: Page): Promise<{ label: string; names: string[
 
 /** The look in words the inspector says its values are those of. */
 export const saidLook = (page: Page): Promise<string> => page.locator(".inspect-look").innerText();
+
+/** The scripts of the site's build the page asks for, by file, with what each holds, as they arrive. */
+export function watchBuildScripts(page: Page): Map<string, string> {
+  const found = new Map<string, string>();
+  page.on("response", (response) => {
+    const url = new URL(response.url());
+    if (!url.pathname.startsWith("/build/") || !url.pathname.endsWith(".js")) return;
+    void response.text().then((text) => found.set(url.pathname, text));
+  });
+  return found;
+}
+
+/** The files of the site's build whose text has the mark in it. */
+export const holding = (scripts: Map<string, string>, mark: string): string[] =>
+  [...scripts].filter(([, text]) => text.includes(mark)).map(([name]) => name);
+
+/**
+ * What only the inspector's own script holds: the end of the line that counts the tokens shown,
+ * which no other script of the site has.
+ */
+export const INSPECTOR_SCRIPT_MARK = "tokens shown";
+
+/** The inspector's stylesheet, which the page does not link: the inspector fetches it as it is opened. */
+export const INSPECTOR_STYLESHEET = "/assets/sandbox-inspect.css";
+
+/** The address's fragment, as the page has written it. */
+export const fragment = (page: Page): string => new URL(page.url()).hash;
+
+/** The summary that opens the inspector. */
+export const toggle = (page: Page): Locator => disclosure(page).locator("summary");
+
+/** Where an element is in the document and how large, whatever the page is scrolled to. */
+export function documentBox(locator: Locator) {
+  return locator.evaluate((element) => {
+    const { left, top, width, height } = element.getBoundingClientRect();
+    return { x: left + window.scrollX, y: top + window.scrollY, width, height };
+  });
+}
