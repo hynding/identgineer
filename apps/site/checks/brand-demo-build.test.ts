@@ -116,7 +116,9 @@ describe.skipIf(!built)("the brand demo in the built site", () => {
   it("states the caps on what it holds", () => {
     const text = documentOf(DEMO_FILE).body.textContent.replace(/\s+/g, " ");
     expect(text).toContain(`The store holds at most ${String(MAX_KITS)} kits`);
-    expect(text).toContain(`a logo or mark is at most ${String(SVG_LOGO_LIMITS.inputBytes)} bytes`);
+    expect(text).toContain(
+      `a logo or mark is at most ${String(SVG_LOGO_LIMITS.inputBytes / 1024)} KB`,
+    );
   });
 
   it("draws the page as a new session shows it: the example kit in the editor, the region in its theme, no style attribute", () => {
@@ -130,6 +132,19 @@ describe.skipIf(!built)("the brand demo in the built site", () => {
     expect(document.querySelector(".brand-kits")?.textContent).toContain(EXAMPLE_KIT.name);
   });
 
+  it("draws the saved kit's colours and export on request only: closed disclosures, with neither component drawn", () => {
+    const document = documentOf(DEMO_FILE);
+    for (const [disclosure, component] of [
+      ["details.brand-colours", "idg-brand-swatches"],
+      ["details.brand-export", "idg-brand-export"],
+    ] as const) {
+      const found = document.querySelectorAll(disclosure);
+      expect(found, disclosure).toHaveLength(1);
+      expect(found[0]?.hasAttribute("open"), disclosure).toBe(false);
+      expect(document.querySelectorAll(component), component).toHaveLength(0);
+    }
+  });
+
   it("holds the page's sections in the order a visitor does things, the limits last", () => {
     const headings = [...documentOf(DEMO_FILE).querySelectorAll("section.demo-section > h2")].map(
       (heading) => heading.textContent.trim(),
@@ -137,8 +152,8 @@ describe.skipIf(!built)("the brand demo in the built site", () => {
     expect(headings).toEqual([
       "What to try",
       "Brand kits",
-      "The saved kit",
       "Preview",
+      "The saved kit",
       "Not in this demo",
     ]);
   });
