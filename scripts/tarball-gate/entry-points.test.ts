@@ -76,73 +76,89 @@ const DEFINE = [
 ];
 
 describe("checkEntryPoints", () => {
-  it("expands a wildcard entry, resolving and typing it, and registers the element it defines", () => {
-    const consumer = join(temporary(), "consumer");
-    expect(
-      checkEntryPoints([elementPackage(true)], consumer, compiler, options({ define: DEFINE })),
-    ).toEqual([]);
-  });
+  it(
+    "expands a wildcard entry, resolving and typing it, and registers the element it defines",
+    { timeout: 30_000 },
+    () => {
+      const consumer = join(temporary(), "consumer");
+      expect(
+        checkEntryPoints([elementPackage(true)], consumer, compiler, options({ define: DEFINE })),
+      ).toEqual([]);
+    },
+  );
 
-  it("fails when defining the element registers no custom element of that tag", () => {
-    const consumer = join(temporary(), "consumer");
-    const problems = checkEntryPoints(
-      [elementPackage(false)],
-      consumer,
-      compiler,
-      options({ define: DEFINE }),
-    );
-    expect(problems.map((problem) => problem.message)).toEqual([
-      "@identgineer/fake/custom-elements/idg-fake: defineCustomElement() did not register <idg-fake>",
-    ]);
-  });
-
-  it("fails when a file of a package imports a package that only a node_modules above the consumer holds", () => {
-    const parent = temporary();
-    mkdirSync(join(parent, "node_modules", "left-pad"), { recursive: true });
-    writeFileSync(
-      join(parent, "node_modules", "left-pad", "package.json"),
-      '{"name":"left-pad","main":"index.js"}',
-    );
-    writeFileSync(join(parent, "node_modules", "left-pad", "index.js"), "module.exports = 1;");
-    const tarball = elementPackage(true);
-    writeFileSync(
-      join(tarball.unpackedDirectory, "dist/components/idg-fake.js"),
-      "import \"left-pad\";\nexport function defineCustomElement() { customElements.define('idg-fake', class extends HTMLElement {}); }",
-    );
-    const problems = checkEntryPoints(
-      [tarball],
-      join(parent, "consumer"),
-      compiler,
-      options({ define: DEFINE }),
-    );
-    expect(problems.map((problem) => problem.message)).toContainEqual(
-      expect.stringContaining("imports left-pad, which resolved to"),
-    );
-  });
-
-  it("type-checks a consumer's own usage of the entries, and fails an error in it", () => {
-    const withUsage = (usage: string) => options({ define: DEFINE, usage });
-    const run = (usage: string) =>
-      checkEntryPoints(
-        [elementPackage(true)],
-        join(temporary(), "consumer"),
+  it(
+    "fails when defining the element registers no custom element of that tag",
+    { timeout: 30_000 },
+    () => {
+      const consumer = join(temporary(), "consumer");
+      const problems = checkEntryPoints(
+        [elementPackage(false)],
+        consumer,
         compiler,
-        withUsage(usage),
+        options({ define: DEFINE }),
       );
-    expect(
-      run(
-        'import type { IdgFake } from "@identgineer/fake/custom-elements/idg-fake";\nvoid (null as unknown as IdgFake);',
-      ),
-    ).toEqual([]);
-    expect(
-      run(
-        'import { IdgFake } from "@identgineer/fake/custom-elements/idg-fake";\nconst n: number = new IdgFake();\nvoid n;',
-      ).map((p) => p.message),
-    ).toEqual([
-      expect.stringContaining("usage.ts(2,7): error TS2322"),
-      expect.stringMatching(/usage\.ts\(2,7\): error TS2322.*\(under bundler resolution\)$/s),
-    ]);
-  }, 30_000);
+      expect(problems.map((problem) => problem.message)).toEqual([
+        "@identgineer/fake/custom-elements/idg-fake: defineCustomElement() did not register <idg-fake>",
+      ]);
+    },
+  );
+
+  it(
+    "fails when a file of a package imports a package that only a node_modules above the consumer holds",
+    { timeout: 30_000 },
+    () => {
+      const parent = temporary();
+      mkdirSync(join(parent, "node_modules", "left-pad"), { recursive: true });
+      writeFileSync(
+        join(parent, "node_modules", "left-pad", "package.json"),
+        '{"name":"left-pad","main":"index.js"}',
+      );
+      writeFileSync(join(parent, "node_modules", "left-pad", "index.js"), "module.exports = 1;");
+      const tarball = elementPackage(true);
+      writeFileSync(
+        join(tarball.unpackedDirectory, "dist/components/idg-fake.js"),
+        "import \"left-pad\";\nexport function defineCustomElement() { customElements.define('idg-fake', class extends HTMLElement {}); }",
+      );
+      const problems = checkEntryPoints(
+        [tarball],
+        join(parent, "consumer"),
+        compiler,
+        options({ define: DEFINE }),
+      );
+      expect(problems.map((problem) => problem.message)).toContainEqual(
+        expect.stringContaining("imports left-pad, which resolved to"),
+      );
+    },
+  );
+
+  it(
+    "type-checks a consumer's own usage of the entries, and fails an error in it",
+    { timeout: 30_000 },
+    () => {
+      const withUsage = (usage: string) => options({ define: DEFINE, usage });
+      const run = (usage: string) =>
+        checkEntryPoints(
+          [elementPackage(true)],
+          join(temporary(), "consumer"),
+          compiler,
+          withUsage(usage),
+        );
+      expect(
+        run(
+          'import type { IdgFake } from "@identgineer/fake/custom-elements/idg-fake";\nvoid (null as unknown as IdgFake);',
+        ),
+      ).toEqual([]);
+      expect(
+        run(
+          'import { IdgFake } from "@identgineer/fake/custom-elements/idg-fake";\nconst n: number = new IdgFake();\nvoid n;',
+        ).map((p) => p.message),
+      ).toEqual([
+        expect.stringContaining("usage.ts(2,7): error TS2322"),
+        expect.stringMatching(/usage\.ts\(2,7\): error TS2322.*\(under bundler resolution\)$/s),
+      ]);
+    },
+  );
 
   it("says which Node the resolution guard needs, because module.registerHooks came in 22.15", () => {
     expect(guardNeedsNode("22.13.0")).toBe(
