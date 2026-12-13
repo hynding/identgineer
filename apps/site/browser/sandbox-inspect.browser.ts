@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { TOKEN_NAMES } from "@identgineer/tokens";
 import { TOKEN_MANIFEST } from "@identgineer/tokens/manifest";
 import { expect, test } from "./fixtures";
-import { revealBar } from "./sandbox-page";
+import { measured, openSandbox, revealBar } from "./sandbox-page";
 import { test as failureTest } from "./sandbox-inspect-load-failure";
 import { SANDBOX_INSPECT_TAG } from "./parts";
 import {
@@ -727,6 +727,179 @@ test.describe("the swatches", () => {
       );
       expect(styled.length).toBeGreaterThan(0);
       expect(new Set(styled)).toEqual(new Set(["inspect-swatch"]));
+    },
+  );
+});
+
+/** Starts recording the layout shifts of the whole page, from its first paint, in `window.shifts`. */
+async function recordShifts(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const shifts: RecordedShift[] = [];
+    Object.assign(window, { shifts });
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) {
+        const shift = entry as PerformanceEntry & {
+          value: number;
+          hadRecentInput: boolean;
+          sources?: { previousRect: DOMRectReadOnly; currentRect: DOMRectReadOnly }[];
+        };
+        if (shift.hadRecentInput) continue;
+        shifts.push({
+          value: shift.value,
+          ranges: (shift.sources ?? []).flatMap(({ previousRect, currentRect }) =>
+            [previousRect, currentRect]
+              .filter(({ height }) => height > 0)
+              .map(({ top, bottom }) => ({ top, bottom })),
+          ),
+        });
+      }
+    }).observe({ type: "layout-shift", buffered: true });
+  });
+}
+
+interface RecordedShift {
+  value: number;
+  ranges: { top: number; bottom: number }[];
+}
+
+/**
+ * The recorded shifts that touch the inspector's section, before or after the shift. The page has
+ * hydration shifts of its own, now and then and with no inspector in the address, higher up the
+ * page and in its fixed bar; none of those is the inspector's to answer for.
+ */
+async function shiftsInInspector(page: Page): Promise<RecordedShift[]> {
+  return page.evaluate(() => {
+    const section = document.querySelector(".sandbox-inspect")?.getBoundingClientRect();
+    if (section === undefined) throw new Error("the page has no inspector section");
+    const shifts = (window as unknown as { shifts: RecordedShift[] }).shifts;
+    return shifts.filter(({ ranges }) =>
+      ranges.some(({ top, bottom }) => top < section.bottom && bottom > section.top),
+    );
+  });
+}
+
+const WINDOWS = [
+  { width: 320, height: 640 },
+  { width: 390, height: 844 },
+  { width: 768, height: 1024 },
+  { width: 1440, height: 900 },
+] as const;
+
+test.describe("the token inspector moves nothing", () => {
+  for (const size of WINDOWS) {
+    test(
+      `above it as it is opened and closed, at ${String(size.width)}x${String(size.height)}`,
+      TAG,
+      async ({ page }) => {
+        test.setTimeout(60_000);
+        await page.setViewportSize(size);
+        await openSandbox(page);
+        await measured(page);
+        await page.waitForTimeout(1_000);
+        const above = () =>
+          page.evaluate(() => {
+            const details = document.querySelector("details.sandbox-inspect-body");
+            const boxes: number[][] = [];
+            for (const element of document.querySelectorAll("body *")) {
+              if (details === null || element.contains(details)) continue;
+              if (!(element.compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING))
+                continue;
+              const { left, top, width, height } = element.getBoundingClientRect();
+              boxes.push([left + scrollX, top + scrollY, width, height]);
+            }
+            return boxes;
+          });
+        // Measured where the page is scrolled to when the panel is pressed, so that anything fixed
+        // to the window is where it will be in both measures.
+        await toggle(page).scrollIntoViewIfNeeded();
+        const scrolled = await page.evaluate(() => window.scrollY);
+        const closed = await above();
+        expect(closed.length).toBeGreaterThan(200);
+        await toggle(page).click();
+        await expect(rows(page).first()).toBeVisible();
+        expect(await above()).toEqual(closed);
+        expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
+        await page.getByLabel("Filter by name").fill("color");
+        expect(await above()).toEqual(closed);
+        await toggle(page).click();
+        await expect(box(page)).toHaveCount(0);
+        expect(await above()).toEqual(closed);
+      },
+    );
+  }
+
+  test(
+    "a box of the same size is there whether it holds the loading words, the tokens or the few that a filter keeps",
+    TAG,
+    async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await openPage(page, INSPECTING);
+      const full = await documentBox(box(page));
+      await page.getByLabel("Filter by name").fill("color-bg");
+      expect(await documentBox(box(page))).toEqual(full);
+      await page.getByLabel("Filter by name").fill("nothing-like-this");
+      expect(await documentBox(box(page))).toEqual(full);
+    },
+  );
+
+  for (const size of [...WINDOWS, { width: 1440, height: 0 }]) {
+    test(
+      `in layout, with inspect=1 in the address, at ${String(size.width)}${size.height === 0 ? " as tall as the page down to the inspector's own row" : `x${String(size.height)}`}`,
+      TAG,
+      async ({ page }) => {
+        test.setTimeout(60_000);
+        await recordShifts(page);
+        if (size.height === 0) {
+          // A window that shows the whole of the page down to the inspector's row, and no more.
+          await page.setViewportSize({ width: size.width, height: 900 });
+          await openPage(page, CLOSED);
+          const row = await documentBox(toggle(page));
+          const footer = await documentBox(page.locator("footer").last());
+          expect(row.y + row.height).toBeLessThan(footer.y);
+          await page.setViewportSize({
+            width: size.width,
+            height: Math.floor(row.y + row.height + 8),
+          });
+        } else await page.setViewportSize(size);
+        await openPage(page, INSPECTING);
+        await expect(rows(page).first()).toBeVisible();
+        await page.waitForLoadState("networkidle");
+        await expect(page.locator(".sandbox-stage")).toHaveClass(/is-shown/);
+        await page.waitForTimeout(500);
+        expect(await shiftsInInspector(page)).toEqual([]);
+      },
+    );
+  }
+
+  test(
+    "at load: the closed panel is drawn at the size it has once the page has hydrated, and hydration moves nothing in it",
+    TAG,
+    async ({ page, browser, baseURL }) => {
+      const viewport = { width: 390, height: 844 };
+      const measures = () =>
+        [".sandbox-inspect", ".sandbox-inspect-body", ".sandbox-inspect-body > summary"].map(
+          (selector) => {
+            const { width, height } = document.querySelector(selector)?.getBoundingClientRect() ?? {
+              width: 0,
+              height: 0,
+            };
+            return [selector, width, height];
+          },
+        );
+      const plain = await browser.newContext({ viewport, baseURL });
+      const served = await plain.newPage();
+      await served.route(/\.js(\?|$)/, (route) => route.abort());
+      await served.goto(CLOSED);
+      await served.waitForTimeout(500);
+      const before = await served.evaluate(measures);
+      await plain.close();
+      await page.setViewportSize(viewport);
+      await recordShifts(page);
+      await openPage(page, CLOSED);
+      await page.waitForTimeout(500);
+      expect(before[0]?.[2]).toBeGreaterThan(0);
+      expect(await page.evaluate(measures)).toEqual(before);
+      expect(await shiftsInInspector(page)).toEqual([]);
     },
   );
 });
