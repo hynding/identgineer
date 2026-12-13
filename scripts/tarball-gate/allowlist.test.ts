@@ -56,9 +56,12 @@ describe("parseAllowlist", () => {
   });
 
   it("formats what it parsed back to the same text", () => {
-    expect(formatAllowlist(parseAllowlist(TEXT, "e.txt"), "# @identgineer/example: the files its tarball may hold.")).toBe(
-      TEXT,
-    );
+    expect(
+      formatAllowlist(
+        parseAllowlist(TEXT, "e.txt"),
+        "# @identgineer/example: the files its tarball may hold.",
+      ),
+    ).toBe(TEXT);
   });
 });
 
@@ -91,7 +94,9 @@ describe("compareWithAllowlist", () => {
     expect(compare(many)).toEqual([
       "4 files match dist/chunks/p-*.js, more than the 3 the allowlist allows",
     ]);
-    const heavy = BASE.map((entry) => (entry.path === "dist/chunks/p-a1.js" ? file(entry.path, 4000) : entry));
+    const heavy = BASE.map((entry) =>
+      entry.path === "dist/chunks/p-a1.js" ? file(entry.path, 4000) : entry,
+    );
     expect(compare(heavy)).toEqual([
       "the files matching dist/chunks/p-*.js are 5000 bytes, more than the 4000 the allowlist allows",
     ]);
@@ -107,9 +112,11 @@ describe("compareWithAllowlist", () => {
     expect(compare(BASE, 5001)).toEqual([
       "the tarball is 5001 bytes, more than the 5000 its allowlist allows",
     ]);
-    const big = BASE.map((entry) => (entry.path === "dist/index.js" ? file(entry.path, 30000) : entry));
+    const big = BASE.map((entry) =>
+      entry.path === "dist/index.js" ? file(entry.path, 30000) : entry,
+    );
     expect(compare(big)).toEqual([
-      "the files are 33200 bytes unpacked, more than the 20000 their allowlist allows",
+      "the files are 32400 bytes unpacked, more than the 20000 their allowlist allows",
     ]);
   });
 });

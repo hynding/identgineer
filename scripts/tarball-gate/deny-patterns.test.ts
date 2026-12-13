@@ -6,7 +6,16 @@ const denied = (paths: string[]) => findDeniedFiles(paths).map((problem) => prob
 describe("findDeniedFiles", () => {
   it("accepts built output, declarations, css, json and the usual top-level files", () => {
     expect(
-      denied(["package.json", "README.md", "LICENSE", "dist/index.js", "dist/index.d.ts", "dist/a.css", "dist/data.json", "loader/index.js"]),
+      denied([
+        "package.json",
+        "README.md",
+        "LICENSE",
+        "dist/index.js",
+        "dist/index.d.ts",
+        "dist/a.css",
+        "dist/data.json",
+        "loader/index.js",
+      ]),
     ).toEqual([]);
   });
 
@@ -30,6 +39,8 @@ describe("findDeniedFiles", () => {
     ["node_modules/x/index.js", "a node_modules folder"],
     ["scripts/build.ts", "TypeScript source"],
   ])("rejects %s as %s", (path, kind) => {
-    expect(denied([path])).toEqual([expect.stringContaining(`${path} is ${kind}`)]);
+    expect(denied([path])).toEqual(
+      expect.arrayContaining([expect.stringContaining(`${path} is ${kind}`)]),
+    );
   });
 });

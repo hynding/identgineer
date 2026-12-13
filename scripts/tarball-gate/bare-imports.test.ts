@@ -23,14 +23,16 @@ describe("bareImports", () => {
       'import{h}from"@stencil/core/internal/client";',
       'import type { T } from "types-only";',
     ].join("\n");
-    expect(bareImports(source)).toEqual([
-      "@identgineer/tokens",
-      "lazy-one",
-      "side-effect",
-      "types-only",
-      "zod",
-      "@stencil/core",
-    ].sort());
+    expect(bareImports(source)).toEqual(
+      [
+        "@identgineer/tokens",
+        "lazy-one",
+        "side-effect",
+        "types-only",
+        "zod",
+        "@stencil/core",
+      ].sort(),
+    );
   });
 
   it("skips relative specifiers, node: builtins and absolute urls", () => {

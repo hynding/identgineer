@@ -50,9 +50,10 @@ function tarball(change: (contents: TarballContents) => void = () => undefined):
 }
 
 const problems = (contents: TarballContents) =>
-  checkTarball(contents, ALLOWLIST, { buildRoots: [], workspacePackages: ["@identgineer/example"] }).map(
-    (problem) => problem.message,
-  );
+  checkTarball(contents, ALLOWLIST, {
+    buildRoots: [],
+    workspacePackages: ["@identgineer/example"],
+  }).map((problem) => problem.message);
 
 describe("checkTarball", () => {
   it("passes a tarball that is what its allowlist says", () => {
@@ -61,7 +62,9 @@ describe("checkTarball", () => {
 
   it("fails a stray file, naming it", () => {
     const result = problems(tarball((t) => t.files.push({ path: "dist/leftover.js", bytes: 5 })));
-    expect(result).toContain("unexpected file in the tarball: dist/leftover.js (not in the allowlist)");
+    expect(result).toContain(
+      "unexpected file in the tarball: dist/leftover.js (not in the allowlist)",
+    );
   });
 
   it("fails a test file in the tarball, on the deny rule as well as on the allowlist", () => {
@@ -84,14 +87,18 @@ describe("checkTarball", () => {
     expect(result).toEqual(
       expect.arrayContaining([
         expect.stringContaining("dist/index.js.map is a source map"),
-        expect.stringContaining("dist/index.js.map:1: an absolute path of the build machine: /home/ci/"),
+        expect.stringContaining(
+          "dist/index.js.map:1: an absolute path of the build machine: /home/ci/",
+        ),
       ]),
     );
   });
 
   it("fails a secret-looking string in a packed file", () => {
     const result = problems(
-      tarball((t) => t.texts.set("dist/index.js", `export const key = "${"ghp_" + "x".repeat(36)}";`)),
+      tarball((t) =>
+        t.texts.set("dist/index.js", `export const key = "${"ghp_" + "x".repeat(36)}";`),
+      ),
     );
     expect(result).toEqual([expect.stringContaining("dist/index.js:1: looks like a secret")]);
   });
@@ -108,10 +115,15 @@ describe("checkTarball", () => {
   it("fails an exports entry whose file the tarball lacks", () => {
     const result = problems(
       tarball((t) => {
-        t.manifest = { ...t.manifest, exports: { ...t.manifest.exports, "./missing": "./dist/missing.js" } };
+        t.manifest = {
+          ...t.manifest,
+          exports: { ...t.manifest.exports, "./missing": "./dist/missing.js" },
+        };
       }),
     );
-    expect(result).toEqual(['exports["./missing"] points at ./dist/missing.js, which is not in the tarball']);
+    expect(result).toEqual([
+      'exports["./missing"] points at ./dist/missing.js, which is not in the tarball',
+    ]);
   });
 
   it("fails a tarball over its size limit", () => {
@@ -122,6 +134,8 @@ describe("checkTarball", () => {
 
   it("imports found in the packed javascript must be declared", () => {
     const result = problems(tarball((t) => t.texts.set("dist/index.js", 'import "left-pad";\n')));
-    expect(result).toEqual(['dist/index.js imports "left-pad", which is not in dependencies or peerDependencies']);
+    expect(result).toEqual([
+      'dist/index.js imports "left-pad", which is not in dependencies or peerDependencies',
+    ]);
   });
 });

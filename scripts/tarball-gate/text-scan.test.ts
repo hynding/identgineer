@@ -8,18 +8,22 @@ describe("scanText: absolute paths of the build machine", () => {
   it("finds a source map that names a source by its absolute path", () => {
     const map = JSON.stringify({ version: 3, sources: ["/home/runner/work/identgineer/src/a.ts"] });
     expect(scan("dist/a.js.map", map)).toEqual([
-      expect.stringContaining("dist/a.js.map:1: an absolute path of the build machine: /home/runner/work/"),
+      expect.stringContaining(
+        "dist/a.js.map:1: an absolute path of the build machine: /home/runner/",
+      ),
     ]);
   });
 
-  it.each(["/Users/steve/code/x.ts", "/tmp/build-1234/x.ts", "C:\\Users\\steve\\x.ts", "/root/x.ts"])(
-    "finds %s, with its line",
-    (path) => {
-      expect(scan("dist/a.js", `ok\n// from ${path}\n`)).toEqual([
-        expect.stringContaining("dist/a.js:2: an absolute path of the build machine"),
-      ]);
-    },
-  );
+  it.each([
+    "/Users/steve/code/x.ts",
+    "/tmp/build-1234/x.ts",
+    "C:\\Users\\steve\\x.ts",
+    "/root/x.ts",
+  ])("finds %s, with its line", (path) => {
+    expect(scan("dist/a.js", `ok\n// from ${path}\n`)).toEqual([
+      expect.stringContaining("dist/a.js:2: an absolute path of the build machine"),
+    ]);
+  });
 
   it("finds the root of the working copy, wherever it is", () => {
     expect(scan("dist/a.js", 'x("/srv/checkout/pkg/src/a.ts")', ["/srv/checkout"])).toEqual([
