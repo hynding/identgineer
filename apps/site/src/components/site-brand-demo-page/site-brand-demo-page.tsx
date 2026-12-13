@@ -28,7 +28,7 @@ const RESTARTED = "Started again. Only the example kit is left, and the preview 
 const STEPS: readonly string[] = [
   'Press "Edit this brand" to open the editor, change the primary colour and save the kit: the swatches, the export and the preview follow, and the contrast of every pair holds.',
   "Save a very pale primary colour: the generator moves it as far as it must, and the live guidelines (shown on request) report the adjustment.",
-  "Upload an SVG logo with a script in it: the sanitiser removes the script and lists what it removed. The logo is only ever handled as an image.",
+  "Upload an SVG logo with a script in it: the sanitiser removes the script and lists what it removed, and the cleaned logo is drawn as an image, which runs nothing and loads nothing.",
   "Choose another design, layout, UX mode and colour scheme for the preview: they change the preview alone, never this page.",
   "Open the export of the saved kit and download the theme, as a stylesheet or as design tokens.",
 ];
@@ -488,12 +488,6 @@ export class SiteBrandDemoPage {
           <li>
             <strong>Keeping a kit.</strong> Nothing is written to your browser. A kit is gone when
             the page is, or when you start again.
-          </li>
-          <li>
-            <strong>A drawn logo.</strong> The package gives a logo to the browser as an image whose
-            address holds the cleaned file, and this site&apos;s policy allows images only from its
-            own files, so the browser refuses to draw it and the name is shown in its place. The
-            editor still cleans the file and lists what it removed.
           </li>
           <li>
             <strong>Unlimited memory.</strong> The store holds at most {MAX_KITS} kits, and a logo

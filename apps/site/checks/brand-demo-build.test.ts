@@ -104,17 +104,20 @@ describe.skipIf(!built)("the brand demo in the built site", () => {
     expect(text).toContain("this site's own appearance choice is neither read nor changed");
   });
 
-  it("says what it leaves out, including the logo the policy keeps the browser from drawing", () => {
+  it("says what it leaves out, and no longer that it cannot draw a logo, which it draws", () => {
     const text = documentOf(DEMO_FILE).body.textContent;
     for (const topic of [
       "A real CMS.",
       "Keeping a kit.",
-      "A drawn logo.",
       "Unlimited memory.",
       "This site's own look.",
     ]) {
       expect(text).toContain(topic);
     }
+    expect(text).not.toContain("A drawn logo.");
+    expect(text.replace(/\s+/g, " ")).toContain(
+      "the cleaned logo is drawn as an image, which runs nothing and loads nothing.",
+    );
   });
 
   it("states the caps on what it holds", () => {
