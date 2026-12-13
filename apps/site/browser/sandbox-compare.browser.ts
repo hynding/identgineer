@@ -20,6 +20,7 @@ import {
 } from "./sandbox-compare-page";
 import { RESOLVABLE, shownValues } from "./sandbox-inspect-page";
 import { FRAME_PATH, drawn, openSandbox, revealBar } from "./sandbox-page";
+import { SERVED_IN_TWO_ORIGIN, serveInTwo } from "./served-in-two";
 
 /** Every token, with the property that resolves it where it is a colour, a shadow or a gradient. */
 const ALL_TOKENS = TOKEN_MANIFEST.flatMap((group) =>
@@ -380,6 +381,38 @@ test.describe("the compare view on and off", () => {
   });
 });
 
+/**
+ * Records the boxes each layout shift moved: the element (or the text's), and where it was and is
+ * in the window. Kept as the elements themselves, read once the page has settled.
+ */
+async function recordShifts(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const moved: { element: Element | null; before: number[]; after: number[] }[] = [];
+    Object.assign(window, { moved });
+    const box = ({ x, y, width, height }: DOMRectReadOnly) => [x, y, width, height].map(Math.round);
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) {
+        const shift = entry as PerformanceEntry & {
+          hadRecentInput: boolean;
+          sources?: {
+            node: Node | null;
+            previousRect: DOMRectReadOnly;
+            currentRect: DOMRectReadOnly;
+          }[];
+        };
+        if (shift.hadRecentInput) continue;
+        for (const { node, previousRect, currentRect } of shift.sources ?? []) {
+          moved.push({
+            element: node instanceof Element ? node : (node?.parentElement ?? null),
+            before: box(previousRect),
+            after: box(currentRect),
+          });
+        }
+      }
+    }).observe({ type: "layout-shift", buffered: true });
+  });
+}
+
 test.describe("the compare view moves nothing", () => {
   const WINDOWS = [
     { width: 320, height: 640 },
@@ -450,39 +483,6 @@ test.describe("the compare view moves nothing", () => {
     );
   }
 
-  /**
-   * Records the boxes each layout shift moved: the element (or the text's), and where it was and is
-   * in the window. Kept as the elements themselves, read once the page has settled.
-   */
-  async function recordShifts(page: Page): Promise<void> {
-    await page.addInitScript(() => {
-      const moved: { element: Element | null; before: number[]; after: number[] }[] = [];
-      Object.assign(window, { moved });
-      const box = ({ x, y, width, height }: DOMRectReadOnly) =>
-        [x, y, width, height].map(Math.round);
-      new PerformanceObserver((list) => {
-        for (const entry of list.getEntries()) {
-          const shift = entry as PerformanceEntry & {
-            hadRecentInput: boolean;
-            sources?: {
-              node: Node | null;
-              previousRect: DOMRectReadOnly;
-              currentRect: DOMRectReadOnly;
-            }[];
-          };
-          if (shift.hadRecentInput) continue;
-          for (const { node, previousRect, currentRect } of shift.sources ?? []) {
-            moved.push({
-              element: node instanceof Element ? node : (node?.parentElement ?? null),
-              before: box(previousRect),
-              after: box(currentRect),
-            });
-          }
-        }
-      }).observe({ type: "layout-shift", buffered: true });
-    });
-  }
-
   for (const size of [...WINDOWS, { width: 2560, height: 1440 }]) {
     test(
       `at load with compare=1 in the address, from the preview down, at ${String(size.width)}x${String(size.height)}`,
@@ -537,6 +537,92 @@ test.describe("the compare view moves nothing", () => {
         expect(moved).toEqual([]);
       },
     );
+  }
+});
+
+// The panels under the preview (its properties, content and events, and its accessibility notes)
+// as a slow connection delivers the page: the browser lays out and paints the document before the
+// rest of it has arrived, so each panel must have its place in the grid whatever comes after it,
+// and the panels drawn first must not move as the next arrives beside them. The document is sent in
+// two parts, split just before the events panel, with the compare view off and on.
+test.describe("the panels as the document arrives", () => {
+  const EVENTS_PANEL = '<section class="sandbox-panel" aria-labelledby="sandbox-events"';
+  test.use({ baseURL: SERVED_IN_TWO_ORIGIN });
+
+  /** The boxes of the panels the page has so far, in the window. */
+  const panelBoxes = (page: Page) =>
+    page.evaluate(() =>
+      [...document.querySelectorAll(".sandbox-panels > *")].map((panel) => {
+        const { x, y, width } = panel.getBoundingClientRect();
+        return [x, y, width].map(Math.round);
+      }),
+    );
+
+  for (const layout of ["top-bar", "side-rail", "dashboard", "split-hero"] as const) {
+    for (const size of [
+      { width: 390, height: 844 },
+      { width: 1024, height: 768 },
+      { width: 1440, height: 900 },
+      { width: 2560, height: 1440 },
+    ]) {
+      for (const compared of [false, true]) {
+        test(
+          `keep their places in ${layout} at ${String(size.width)}x${String(size.height)}${compared ? ", compared" : ""}`,
+          TAG,
+          async ({ page }) => {
+            test.setTimeout(60_000);
+            const served = await serveInTwo("/sandbox/", EVENTS_PANEL);
+            try {
+              await recordShifts(page);
+              await page.setViewportSize(size);
+              await page.goto(
+                `/sandbox/?idg-layout=${layout}#v=1&component=idg-button${compared ? "&compare=1&compare.theme=ember" : ""}`,
+                { waitUntil: "commit" },
+              );
+              await page.waitForFunction(
+                () =>
+                  document.querySelector('[aria-labelledby="sandbox-slots"]') !== null &&
+                  document.querySelector('[aria-labelledby="sandbox-events"]') === null,
+              );
+              // Two frames drawn with the first part alone, the second painted.
+              await page.evaluate(
+                () =>
+                  new Promise((resolve) =>
+                    requestAnimationFrame(() => requestAnimationFrame(resolve)),
+                  ),
+              );
+              const before = await panelBoxes(page);
+              expect(before).toHaveLength(2);
+              expect(await page.evaluate(() => document.readyState)).toBe("loading");
+              served.release();
+              await hydrated(page, "site-sandbox-page");
+              await page.waitForLoadState("load");
+              await page.waitForTimeout(300);
+              const after = await panelBoxes(page);
+              expect(after.length).toBeGreaterThanOrEqual(3);
+              expect(after.slice(0, 2)).toEqual(before);
+              const movedPanels = await page.evaluate(() =>
+                (
+                  window as unknown as {
+                    moved: { element: Element | null; before: number[]; after: number[] }[];
+                  }
+                ).moved
+                  .filter(({ element }) => element?.closest(".sandbox-panels") != null)
+                  .map(({ element, before, after }) => ({
+                    element: element?.getAttribute("aria-labelledby") ?? element?.localName,
+                    before,
+                    after,
+                  })),
+              );
+              expect(movedPanels).toEqual([]);
+            } finally {
+              served.release();
+              await served.close();
+            }
+          },
+        );
+      }
+    }
   }
 });
 
