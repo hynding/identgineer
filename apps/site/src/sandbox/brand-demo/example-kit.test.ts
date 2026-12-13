@@ -1,9 +1,9 @@
-import { generateBrandTheme, isSanitisedSvgLogo } from "@identgineer/brand";
+import { generateBrandTheme } from "@identgineer/brand";
 import { describe, expect, it } from "vitest";
 import { EXAMPLE_KIT, EXAMPLE_THEME } from "./example-kit.ts";
 
 describe("the example kit a new session starts with", () => {
-  it("is a kit the package accepts, with a logo and a mark that are the sanitiser's own output", () => {
+  it("is a kit the package accepts, without a logo or a mark, which the site's policy would not let the browser draw", () => {
     expect(EXAMPLE_KIT).toMatchObject({
       id: "harbour-coffee",
       name: "Harbour Coffee",
@@ -12,8 +12,8 @@ describe("the example kit a new session starts with", () => {
       corners: "soft",
       tone: "balanced",
     });
-    expect(isSanitisedSvgLogo(EXAMPLE_KIT.logo)).toBe(true);
-    expect(isSanitisedSvgLogo(EXAMPLE_KIT.mark)).toBe(true);
+    expect(EXAMPLE_KIT.logo).toBeUndefined();
+    expect(EXAMPLE_KIT.mark).toBeUndefined();
   });
 
   it("has the theme the package generates for it, of the kit itself", () => {
