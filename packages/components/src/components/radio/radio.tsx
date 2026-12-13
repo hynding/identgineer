@@ -1,8 +1,5 @@
 import { Component, Element, Event, h, Method, Prop, type EventEmitter } from "@stencil/core";
-
-export interface RadioSelectDetail {
-  value: string;
-}
+import type { RadioSelectDetail } from "../../utils/event-details";
 
 /**
  * Use inside idg-radio-group, which owns the value, the keyboard and the form. The props marked

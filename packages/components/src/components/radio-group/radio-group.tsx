@@ -10,9 +10,8 @@ import {
   State,
   type EventEmitter,
 } from "@stencil/core";
-import type { ValueDetail } from "../../utils/event-details";
+import type { RadioSelectDetail, ValueDetail } from "../../utils/event-details";
 import { nextRovingIndex } from "../../utils/roving";
-import type { RadioSelectDetail } from "../radio/radio";
 
 type Orientation = "vertical" | "horizontal";
 
