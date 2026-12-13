@@ -421,6 +421,11 @@
   min-inline-size: 0;
 }
 
+/* The heading is one word, which at the largest type in a narrow column is wider than the column. */
+.sandbox-inspect h2 {
+  overflow-wrap: break-word;
+}
+
 .sandbox-snippets {
   /* The box the snippet and its notes scroll in has this block size, with the snippet there or not,
      whatever the snippet is: the tabs above it and the Copy row below it take what height they

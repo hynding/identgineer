@@ -88,6 +88,16 @@ site-sandbox-inspector {
   margin: 0;
 }
 
+/* A flex item and a grid track would each be as wide as their longest word asks; the room they are
+   given is what a word that has no hyphen or space breaks to. */
+.inspect-row dt code,
+.inspect-value code,
+.inspect-look,
+.inspect-group h4 {
+  min-inline-size: 0;
+  overflow-wrap: break-word;
+}
+
 .inspect-value {
   grid-column: 1 / -1;
   grid-row: 2;
