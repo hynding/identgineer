@@ -29,8 +29,8 @@ export async function openInspector(page: Page, address = INSPECTING): Promise<v
 
 /** The address of the sandbox with the preview in a look, and the inspector open. */
 export function inspectingIn(look: Look): string {
-  const axes = Object.entries(look)
-    .map(([axis, value]) => `preview.${axis}=${value}`)
+  const axes = (Object.keys(look) as (keyof Look)[])
+    .map((axis) => `preview.${axis}=${look[axis]}`)
     .join("&");
   return `/sandbox/#v=1&component=idg-button&${axes}&inspect=1`;
 }
@@ -52,7 +52,7 @@ export function shownGroups(page: Page): Promise<{ label: string; names: string[
   return page.evaluate(() =>
     [...document.querySelectorAll(".sandbox-inspect-box .inspect-group")].map((group) => ({
       label: group.querySelector("h4")?.textContent ?? "",
-      names: [...group.querySelectorAll("dt")].map((name) => name.textContent ?? ""),
+      names: [...group.querySelectorAll("dt")].map((name) => name.textContent),
     })),
   );
 }

@@ -313,7 +313,12 @@ test.describe("the token inspector in the address", () => {
       await toggle(page).click();
       await expect(box(page)).toHaveCount(0);
       await page.evaluate(
-        () => new Promise((resolve) => requestAnimationFrame(() => resolve(true))),
+        () =>
+          new Promise((resolve) => {
+            requestAnimationFrame(() => {
+              resolve(true);
+            });
+          }),
       );
       expect(
         await frame?.evaluate(() => (window as unknown as { heard: unknown[] }).heard),
@@ -450,23 +455,26 @@ test.describe("copying a token's name", () => {
     await openInspector(page);
     const names = await box(page)
       .getByRole("button")
-      .evaluateAll((buttons) => buttons.map((button) => (button.textContent ?? "").trim()));
+      .evaluateAll((buttons) => buttons.map((button) => button.textContent.trim()));
     expect([...names].sort()).toEqual(
       TOKEN_NAMES.map((name) => `Copy the name ${name} as var()`).sort(),
     );
   });
 
   for (const [what, clipboard] of [
-    ["is missing", "undefined"],
-    ["refuses", '{ writeText: () => Promise.reject(new DOMException("no", "NotAllowedError")) }'],
+    ["is missing", "missing"],
+    ["refuses", "refusing"],
   ] as const) {
     test(
       `selects the name and says to copy it by hand where the clipboard ${what}`,
       TAG,
       async ({ page }) => {
-        await page.addInitScript((value) => {
+        await page.addInitScript((kind) => {
           Object.defineProperty(navigator, "clipboard", {
-            value: new Function(`return ${value}`)() as unknown,
+            value:
+              kind === "missing"
+                ? undefined
+                : { writeText: () => Promise.reject(new DOMException("no", "NotAllowedError")) },
             configurable: true,
           });
         }, clipboard);
@@ -603,7 +611,7 @@ test.describe("what the token inspector leaves alone", () => {
     "puts nothing in the page's own root or the frame's, and no probe is left in the page",
     TAG,
     async ({ page }) => {
-      await openPage(page, `${CLOSED}`);
+      await openPage(page, CLOSED);
       await expect(page.locator(".sandbox-stage")).toHaveClass(/is-shown/);
       const frame = page.frames().find((candidate) => candidate.url().endsWith("/sandbox/frame/"));
       const rootOf = () =>
@@ -648,9 +656,12 @@ test.describe("the swatches", () => {
           scheme: "dark",
         }),
       );
-      const swatched = TOKEN_MANIFEST.flatMap((group) => group.tokens)
-        .filter((token) => token.type === "color" || token.type === "gradient")
-        .map((token) => token.name);
+      const swatched: string[] = [];
+      for (const group of TOKEN_MANIFEST) {
+        for (const token of group.tokens) {
+          if (token.type === "color" || token.type === "gradient") swatched.push(token.name);
+        }
+      }
       expect(swatched.length).toBeGreaterThan(30);
       const seen = await page.evaluate(() =>
         [...document.querySelectorAll(".inspect-row")].map((row) => {

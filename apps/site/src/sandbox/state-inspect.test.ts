@@ -189,9 +189,7 @@ describe("what changed from one state to the next, with the inspector", () => {
   it("is the inspector alone where nothing the frame is drawn from or the look differs", () => {
     expect(onlyInspectChanged(OPEN, INSPECTING)).toBe(true);
     expect(onlyInspectChanged(INSPECTING, OPEN)).toBe(true);
-    expect(onlyInspectChanged(LOOKING, { ...LOOKING, inspect: undefined } as SandboxState)).toBe(
-      true,
-    );
+    expect(onlyInspectChanged(LOOKING, { ...LOOKING, inspect: undefined })).toBe(true);
   });
 
   it("is not where the inspector is as it was, or anything else differs with it", () => {
@@ -202,8 +200,6 @@ describe("what changed from one state to the next, with the inspector", () => {
     expect(onlyInspectChanged(OPEN, { ...INSPECTING, props: { variant: "primary" } })).toBe(false);
     expect(onlyInspectChanged(OPEN, { ...INSPECTING, slots: { "": ["Other"] } })).toBe(false);
     expect(onlyInspectChanged(OPEN, { ...INSPECTING, tag: "idg-icon" })).toBe(false);
-    expect(
-      onlyInspectChanged(OPEN, { ...INSPECTING, variation: { theme: "ember" } } as SandboxState),
-    ).toBe(false);
+    expect(onlyInspectChanged(OPEN, { ...INSPECTING, variation: { theme: "ember" } })).toBe(false);
   });
 });

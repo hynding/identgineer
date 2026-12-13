@@ -100,7 +100,7 @@ describe("the values of the tokens in a look", () => {
     readTokenValues(host, LOOK, ["--idg-color-bg"], reader);
     readTokenValues(host, { ...LOOK, theme: "tidal", design: "flat" }, ["--idg-color-bg"], reader);
     expect(
-      seen.map((one) => `${one.attributes["data-theme"]}/${one.attributes["data-design"]}`),
+      seen.map((one) => [one.attributes["data-theme"], one.attributes["data-design"]].join("/")),
     ).toEqual(["ember/glass", "tidal/flat"]);
   });
 
