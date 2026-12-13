@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { transpileWorkspaceSources } from "../stencil-workspace-sources";
+import { keepWorkspaceSideEffects, transpileWorkspaceSources } from "../stencil-workspace-sources";
 
 interface Resolved {
   id: string;
@@ -11,14 +11,22 @@ const resolveWith = (resolved: Resolved | null) => (): Promise<Resolved | null> 
   Promise.resolve(resolved);
 
 async function resolve(resolved: Resolved | null): Promise<Resolved | null | undefined> {
-  return transpileWorkspaceSources.resolveId.call(
+  return keepWorkspaceSideEffects.resolveId.call(
     { resolve: resolveWith(resolved) },
     "@identgineer/brand",
     "/repo/packages/components/src/a.ts",
   );
 }
 
-describe("transpileWorkspaceSources.resolveId", () => {
+describe("transpileWorkspaceSources", () => {
+  // This package's own build is what is published: it must be bundled with the flags honoured, so
+  // that its tarball is the tree-shaken one. Only the site resets them.
+  it("does not touch side effects, so the published build honours the packages' flags", () => {
+    expect("resolveId" in transpileWorkspaceSources).toBe(false);
+  });
+});
+
+describe("keepWorkspaceSideEffects.resolveId", () => {
   // The workspace packages say `sideEffects: false` for the bundlers of the projects that install
   // them. The site and this package have always bundled their source as if it might have side
   // effects, which is what keeps the lazy bundles, and the bytes a page loads, as they were

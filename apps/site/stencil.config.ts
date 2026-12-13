@@ -1,5 +1,8 @@
 import type { Config } from "@stencil/core";
-import { transpileWorkspaceSources } from "@identgineer/components/stencil-workspace-sources";
+import {
+  keepWorkspaceSideEffects,
+  transpileWorkspaceSources,
+} from "@identgineer/components/stencil-workspace-sources";
 
 export const config: Config = {
   namespace: "site",
@@ -8,7 +11,7 @@ export const config: Config = {
   // hydration, which the site's policy and Trusted Types both refuse. Prerendered components are
   // drawn already, so there is nothing to hide.
   invisiblePrehydration: false,
-  rollupPlugins: { before: [transpileWorkspaceSources] },
+  rollupPlugins: { before: [transpileWorkspaceSources, keepWorkspaceSideEffects] },
   outputTargets: [
     {
       type: "www",
