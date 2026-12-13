@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { checkEntryPoints } from "./entry-points.ts";
+import { checkEntryPoints, guardNeedsNode } from "./entry-points.ts";
 import type { PackedTarball } from "./pack.ts";
 
 const compiler = createRequire(import.meta.url).resolve("typescript/bin/tsc");
@@ -118,5 +118,38 @@ describe("checkEntryPoints", () => {
     expect(problems.map((problem) => problem.message)).toContainEqual(
       expect.stringContaining("imports left-pad, which resolved to"),
     );
+  });
+
+  it("type-checks a consumer's own usage of the entries, and fails an error in it", () => {
+    const withUsage = (usage: string) => options({ define: DEFINE, usage });
+    const run = (usage: string) =>
+      checkEntryPoints(
+        [elementPackage(true)],
+        join(temporary(), "consumer"),
+        compiler,
+        withUsage(usage),
+      );
+    expect(
+      run(
+        'import type { IdgFake } from "@identgineer/fake/custom-elements/idg-fake";\nvoid (null as unknown as IdgFake);',
+      ),
+    ).toEqual([]);
+    expect(
+      run(
+        'import { IdgFake } from "@identgineer/fake/custom-elements/idg-fake";\nconst n: number = new IdgFake();\nvoid n;',
+      ).map((p) => p.message),
+    ).toEqual([
+      expect.stringContaining("usage.ts(2,7): error TS2322"),
+      expect.stringMatching(/usage\.ts\(2,7\): error TS2322.*\(under bundler resolution\)$/s),
+    ]);
+  }, 30_000);
+
+  it("says which Node the resolution guard needs, because module.registerHooks came in 22.15", () => {
+    expect(guardNeedsNode("22.13.0")).toBe(
+      "the entry-point check needs Node 22.15 or newer (module.registerHooks), and this is Node 22.13.0",
+    );
+    expect(guardNeedsNode("22.14.9")).toContain("22.15");
+    expect(guardNeedsNode("22.15.0")).toBeUndefined();
+    expect(guardNeedsNode("23.0.0")).toBeUndefined();
   });
 });

@@ -26,6 +26,23 @@ const RESOLVE_ONLY = ["@identgineer/components"];
 const DOM_MODULE = createRequire(join(REPOSITORY_ROOT, "packages/variations/package.json")).resolve(
   "happy-dom",
 );
+// What a project writes against the components' declarations: the text controls keep the string
+// properties of the attributes, and the element is still an HTMLElement.
+const COMPONENTS_USAGE = `
+import type { JSX, Components } from "@identgineer/components";
+const input = document.createElement("idg-input");
+const area = document.createElement("idg-textarea");
+const spellcheck: string | undefined = input.spellcheck;
+const capitalize: string | undefined = area.autocapitalize;
+input.spellcheck = "false";
+area.spellcheck = "true";
+input.autocapitalize = "none";
+const fromQuery: HTMLIdgInputElement | null = document.querySelector("idg-input");
+const props: Components.IdgInput = { spellcheck: "false", autocapitalize: "none" } as Components.IdgInput;
+const jsx: JSX.IdgInput = { spellcheck: "false", autocapitalize: "none" };
+void [spellcheck, capitalize, fromQuery, props, jsx];
+export {};
+`;
 const UPDATE = process.argv.includes("--update");
 
 const NOTES: Partial<Record<ShippedPackageDirectory, readonly string[]>> = {
@@ -95,6 +112,7 @@ try {
     {
       resolveOnly: RESOLVE_ONLY,
       workspacePackages: names,
+      usage: COMPONENTS_USAGE,
       define: [
         {
           specifier: "@identgineer/components/custom-elements/idg-button",

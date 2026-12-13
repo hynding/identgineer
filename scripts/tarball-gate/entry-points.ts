@@ -17,6 +17,8 @@ export interface EntryPointOptions {
    * DOM, so the import is run against `domModule` (a DOM implementation this workspace installs).
    */
   readonly define?: readonly ElementDefinition[];
+  /** TypeScript a consumer writes against the entries, checked with them (`usage.ts`). */
+  readonly usage?: string;
 }
 
 export interface ElementDefinition {
@@ -31,6 +33,20 @@ export interface ElementDefinition {
 // A file of a tarball may only resolve to files of the consumer or of a package linked into it. A
 // node_modules above the consumer (a temporary folder can sit below one) must not satisfy an import
 // that no package declares, so such a resolution fails the import instead of passing it.
+const GUARD_NEEDS = [22, 15];
+
+/**
+ * `module.registerHooks` is what lets the guard see every resolution, and it came in Node 22.15,
+ * two minors after the repository's floor of 22.13. This is repository tooling, run by CI on the
+ * current Node 22, so it names the version it needs rather than guarding with a slower API.
+ */
+export function guardNeedsNode(version: string): string | undefined {
+  const [major = 0, minor = 0] = version.split(".").map(Number);
+  const [needMajor = 0, needMinor = 0] = GUARD_NEEDS;
+  if (major > needMajor || (major === needMajor && minor >= needMinor)) return undefined;
+  return `the entry-point check needs Node ${GUARD_NEEDS.join(".")} or newer (module.registerHooks), and this is Node ${version}`;
+}
+
 const GUARD_SCRIPT = `
 import { readdirSync, realpathSync } from "node:fs";
 import { registerHooks } from "node:module";
@@ -163,6 +179,8 @@ export function checkEntryPoints(
   options: EntryPointOptions,
 ): Problem[] {
   const problems: Problem[] = [];
+  const unsupported = guardNeedsNode(process.versions.node);
+  if (unsupported !== undefined) return [{ rule: "entry-points", message: unsupported }];
   const modules = join(consumerDirectory, "node_modules");
   mkdirSync(modules, { recursive: true });
   writeFileSync(
@@ -215,7 +233,7 @@ export function checkEntryPoints(
   if (options.define !== undefined && options.define.length > 0) {
     problems.push(...checkDefinitions(options.define, consumerDirectory));
   }
-  problems.push(...checkTypes(entries, consumerDirectory, typescriptCompiler));
+  problems.push(...checkTypes(entries, consumerDirectory, typescriptCompiler, options.usage));
   return problems;
 }
 
@@ -239,11 +257,18 @@ function checkDefinitions(
   }));
 }
 
+// Node's own rules, which want extensions and `exports`, and a bundler's, which most projects use.
+const RESOLUTIONS = [
+  { name: "nodenext", module: "nodenext", moduleResolution: "nodenext" },
+  { name: "bundler", module: "esnext", moduleResolution: "bundler" },
+] as const;
+
 /** A compiler reads the types of every typed entry, with Node's own ESM resolution, and declaration files are checked. */
 function checkTypes(
   entries: readonly Entry[],
   consumerDirectory: string,
   compiler: string,
+  usage: string | undefined,
 ): Problem[] {
   const typed = entries.filter((entry) => entry.typed);
   const lines = typed.map(
@@ -254,22 +279,33 @@ function checkTypes(
     join(consumerDirectory, "types.ts"),
     [...lines, ...uses, "export {};", ""].join("\n"),
   );
-  writeFileSync(
-    join(consumerDirectory, "tsconfig.json"),
-    JSON.stringify({
-      compilerOptions: {
-        module: "nodenext",
-        moduleResolution: "nodenext",
-        target: "es2022",
-        lib: ["es2022", "dom", "dom.iterable"],
-        strict: true,
-        skipLibCheck: false,
-        noEmit: true,
-        types: [],
-      },
-      files: ["types.ts"],
-    }),
-  );
-  const result = run(process.execPath, [compiler, "-p", "tsconfig.json"], consumerDirectory);
-  return typeCheckProblems(result);
+  if (usage !== undefined) writeFileSync(join(consumerDirectory, "usage.ts"), usage);
+  return RESOLUTIONS.flatMap(({ name, module, moduleResolution }) => {
+    writeFileSync(
+      join(consumerDirectory, `tsconfig.${name}.json`),
+      JSON.stringify({
+        compilerOptions: {
+          module,
+          moduleResolution,
+          target: "es2022",
+          lib: ["es2022", "dom", "dom.iterable"],
+          strict: true,
+          skipLibCheck: false,
+          noEmit: true,
+          types: [],
+        },
+        files: usage === undefined ? ["types.ts"] : ["types.ts", "usage.ts"],
+      }),
+    );
+    const result = run(
+      process.execPath,
+      [compiler, "-p", `tsconfig.${name}.json`],
+      consumerDirectory,
+    );
+    return typeCheckProblems(result).map((problem) => ({
+      ...problem,
+      message:
+        name === "nodenext" ? problem.message : `${problem.message} (under ${name} resolution)`,
+    }));
+  });
 }
