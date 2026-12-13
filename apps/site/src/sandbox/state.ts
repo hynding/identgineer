@@ -44,7 +44,7 @@ export interface PreviewLook {
 
 /**
  * What the preview shows: a component, the properties set on it and its slots' content, and its
- * look; and whether the token inspector under the workbench is open, which is how the page is seen,
+ * look; and whether the token inspector at the end of the page is open, which is how the page is seen,
  * not what the preview draws, and is left out of what the frame is sent.
  */
 export interface SandboxState extends PreviewLook {

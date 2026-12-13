@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { TOKEN_NAMES } from "@identgineer/tokens";
 import { TOKEN_MANIFEST } from "@identgineer/tokens/manifest";
 import { expect, test } from "./fixtures";
+import { revealBar } from "./sandbox-page";
 import { test as failureTest } from "./sandbox-inspect-load-failure";
 import { SANDBOX_INSPECT_TAG } from "./parts";
 import {
@@ -26,7 +27,7 @@ import {
 } from "./sandbox-inspect-page";
 import { expectedTokens, type Look } from "./token-expectations";
 
-// The sandbox's token inspector: a disclosure under the workbench, closed until opened, that lists
+// The sandbox's token inspector: a disclosure at the end of the page, closed until opened, that lists
 // every token of the tokens package with the value it has in the look the preview is shown in.
 
 const TAG = { tag: SANDBOX_INSPECT_TAG };
@@ -482,4 +483,250 @@ test.describe("copying a token's name", () => {
       },
     );
   }
+});
+
+test.describe("what the token inspector follows", () => {
+  const DEFAULTS = { theme: "aurora", design: "flat", layout: "top-bar", ux: "comfortable" };
+
+  test(
+    "says which combination its values are those of, as the page and the preview have set them",
+    TAG,
+    async ({ page }) => {
+      await openInspector(page, `${CLOSED}&inspect=1`);
+      expect(await saidLook(page)).toBe(
+        "Values in the preview's look: theme Aurora, design Flat, layout Top bar, UX mode Comfortable, scheme as the system sets it.",
+      );
+      await openInspector(
+        page,
+        inspectingIn({
+          theme: "ember",
+          design: "glass",
+          layout: "bento",
+          ux: "focus",
+          scheme: "dark",
+        }),
+      );
+      expect(await saidLook(page)).toBe(
+        "Values in the preview's look: theme Ember, design Glass, layout Bento, UX mode Focus, scheme dark.",
+      );
+    },
+  );
+
+  test(
+    "follows the bar's choices as they are made, and the page again after Follow the page",
+    TAG,
+    async ({ page }) => {
+      await openInspector(page, `${CLOSED}&preview.scheme=light&inspect=1`);
+      const values = (look: Partial<Look>) =>
+        Object.fromEntries(
+          TOKEN_NAMES.map((name) => [
+            name,
+            expectedTokens({ ...DEFAULTS, scheme: "light", ...look }).get(name),
+          ]),
+        );
+      expect(await shownValues(page)).toEqual(values({}));
+      await revealBar(page);
+      await page
+        .getByRole("combobox", { name: "Preview theme", exact: true })
+        .selectOption("tidal");
+      await expect.poll(() => shownValues(page)).toEqual(values({ theme: "tidal" }));
+      await page
+        .getByRole("combobox", { name: "Preview design", exact: true })
+        .selectOption("brutalist");
+      await expect
+        .poll(() => shownValues(page))
+        .toEqual(values({ theme: "tidal", design: "brutalist" }));
+      await expect(page.locator(".inspect-look")).toContainText(
+        "theme Tidal, design Brutalist, layout Top bar",
+      );
+      await page
+        .getByRole("button", {
+          name: "Follow the page in every choice of the preview",
+          exact: true,
+        })
+        .click();
+      await expect.poll(() => saidLook(page)).toContain("theme Aurora, design Flat");
+      expect(fragment(page)).toBe("#v=1&component=idg-button&inspect=1");
+    },
+  );
+
+  test(
+    "follows the page's own look where the preview does not set it, and leaves the axes the preview sets alone",
+    TAG,
+    async ({ page }) => {
+      await openInspector(page, `${CLOSED}&preview.design=glass&inspect=1`);
+      await page.evaluate(() => {
+        const root = document.documentElement;
+        root.setAttribute("data-theme", "ember");
+        root.setAttribute("data-ux", "compact");
+        root.setAttribute("data-design", "pixel");
+        root.setAttribute("data-scheme", "dark");
+      });
+      const expected = expectedTokens({
+        theme: "ember",
+        design: "glass",
+        layout: "top-bar",
+        ux: "compact",
+        scheme: "dark",
+      });
+      await expect
+        .poll(() => shownValues(page))
+        .toEqual(Object.fromEntries(TOKEN_NAMES.map((name) => [name, expected.get(name)])));
+      expect(await saidLook(page)).toBe(
+        "Values in the preview's look: theme Ember, design Glass, layout Top bar, UX mode Compact, scheme dark.",
+      );
+    },
+  );
+
+  test(
+    "follows the visitor's own colour scheme where the preview's scheme is the system's, as it changes",
+    TAG,
+    async ({ page }) => {
+      await page.emulateMedia({ colorScheme: "dark" });
+      await openInspector(page, `${CLOSED}&preview.theme=graphite&inspect=1`);
+      const values = (scheme: "light" | "dark") => {
+        const expected = expectedTokens({ ...DEFAULTS, theme: "graphite", scheme });
+        return Object.fromEntries(TOKEN_NAMES.map((name) => [name, expected.get(name)]));
+      };
+      expect(await shownValues(page)).toEqual(values("dark"));
+      await page.emulateMedia({ colorScheme: "light" });
+      await expect.poll(() => shownValues(page)).toEqual(values("light"));
+      await page.emulateMedia({ colorScheme: "dark" });
+      await expect.poll(() => shownValues(page)).toEqual(values("dark"));
+    },
+  );
+});
+
+test.describe("what the token inspector leaves alone", () => {
+  test(
+    "puts nothing in the page's own root or the frame's, and no probe is left in the page",
+    TAG,
+    async ({ page }) => {
+      await openPage(page, `${CLOSED}`);
+      await expect(page.locator(".sandbox-stage")).toHaveClass(/is-shown/);
+      const frame = page.frames().find((candidate) => candidate.url().endsWith("/sandbox/frame/"));
+      const rootOf = () =>
+        document.documentElement.outerHTML.slice(
+          0,
+          document.documentElement.outerHTML.indexOf(">"),
+        );
+      const looks = () =>
+        document.querySelectorAll(
+          "[data-theme], [data-design], [data-layout], [data-ux], [data-scheme]",
+        ).length;
+      const before = [
+        await page.evaluate(rootOf),
+        await frame?.evaluate(rootOf),
+        await page.evaluate(looks),
+      ];
+      await toggle(page).click();
+      await expect(rows(page).first()).toBeVisible();
+      await page.getByLabel("Filter by name").fill("color");
+      await page.getByRole("button", { name: "Copy the name --idg-color-bg as var()" }).click();
+      expect([
+        await page.evaluate(rootOf),
+        await frame?.evaluate(rootOf),
+        await page.evaluate(looks),
+      ]).toEqual(before);
+    },
+  );
+});
+
+test.describe("the swatches", () => {
+  test(
+    "are drawn for each colour and gradient and no other token, from a custom property the script sets",
+    TAG,
+    async ({ page }) => {
+      await openInspector(
+        page,
+        inspectingIn({
+          theme: "ember",
+          design: "glass",
+          layout: "top-bar",
+          ux: "comfortable",
+          scheme: "dark",
+        }),
+      );
+      const swatched = TOKEN_MANIFEST.flatMap((group) => group.tokens)
+        .filter((token) => token.type === "color" || token.type === "gradient")
+        .map((token) => token.name);
+      expect(swatched.length).toBeGreaterThan(30);
+      const seen = await page.evaluate(() =>
+        [...document.querySelectorAll(".inspect-row")].map((row) => {
+          const swatch = row.querySelector<HTMLElement>(".inspect-swatch");
+          return {
+            name: row.querySelector("dt")?.textContent ?? "",
+            value: row.querySelector(".inspect-value code")?.textContent ?? "",
+            swatch: swatch === null ? null : swatch.style.getPropertyValue("--inspect-swatch"),
+            properties: swatch === null ? 0 : swatch.style.length,
+            hidden: swatch?.getAttribute("aria-hidden"),
+          };
+        }),
+      );
+      expect(
+        seen
+          .filter((row) => row.swatch !== null)
+          .map((row) => row.name)
+          .sort(),
+      ).toEqual([...swatched].sort());
+      for (const row of seen.filter((candidate) => candidate.swatch !== null)) {
+        expect(row, row.name).toMatchObject({ swatch: row.value, properties: 1, hidden: "true" });
+      }
+    },
+  );
+
+  test("are painted the colour the value names", TAG, async ({ page }) => {
+    await openInspector(
+      page,
+      inspectingIn({
+        theme: "ember",
+        design: "glass",
+        layout: "top-bar",
+        ux: "comfortable",
+        scheme: "dark",
+      }),
+    );
+    const wrong = await page.evaluate(() => {
+      const wrong: string[] = [];
+      const reference = document.createElement("span");
+      document.body.append(reference);
+      for (const row of document.querySelectorAll(".inspect-row")) {
+        const swatch = row.querySelector<HTMLElement>(".inspect-swatch");
+        if (swatch === null) continue;
+        const value = row.querySelector(".inspect-value code")?.textContent ?? "";
+        const name = row.querySelector("dt")?.textContent ?? "";
+        const painted = getComputedStyle(swatch);
+        reference.style.cssText = "";
+        reference.style.background = value;
+        const wanted = getComputedStyle(reference);
+        if (
+          painted.backgroundColor !== wanted.backgroundColor ||
+          painted.backgroundImage !== wanted.backgroundImage
+        ) {
+          wrong.push(`${name}: ${painted.backgroundColor} ${painted.backgroundImage} for ${value}`);
+        }
+      }
+      reference.remove();
+      return wrong;
+    });
+    expect(wrong).toEqual([]);
+  });
+
+  test(
+    "are the only element of the inspector with a style attribute, and the page as served has none in it",
+    TAG,
+    async ({ page }) => {
+      const served = await (await page.request.get("/sandbox/")).text();
+      const section = served.slice(served.indexOf('class="sandbox-inspect"'));
+      expect(section.slice(0, section.indexOf("</section>")).includes("style=")).toBe(false);
+      await openInspector(page);
+      const styled = await page.evaluate(() =>
+        [...document.querySelectorAll(".sandbox-inspect [style]")].map(
+          (element) => element.className,
+        ),
+      );
+      expect(styled.length).toBeGreaterThan(0);
+      expect(new Set(styled)).toEqual(new Set(["inspect-swatch"]));
+    },
+  );
 });

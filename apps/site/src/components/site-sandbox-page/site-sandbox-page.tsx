@@ -1551,25 +1551,34 @@ export class SiteSandboxPage {
           <AccessibilityNotes entry={entry} />
         </div>
         <site-sandbox-snippets-gate entry={entry} state={state} catalogue={catalogue} />
-        <section class="sandbox-inspect" aria-labelledby="sandbox-inspect-title">
-          <h3 id="sandbox-inspect-title">Tokens</h3>
-          <p class="sandbox-note">
-            Every design token, with the value it has in the look the preview is shown in.
-          </p>
-          <details
-            class="sandbox-inspect-body"
-            open={state.inspect === true}
-            onToggle={this.inspectToggled}
-          >
-            <summary>Token inspector</summary>
-            {state.inspect === true ? (
-              // Its own size from the first, whatever it holds, so what arrives in it moves nothing.
-              <div class="sandbox-inspect-box" role="region" tabindex={0} aria-label="Token values">
-                {this.renderInspector(state)}
-              </div>
-            ) : null}
-          </details>
-        </section>
+      </section>
+    );
+  }
+
+  /**
+   * The token inspector, last in the page: what it draws as it opens, or as a link opens it at load,
+   * is below everything the visitor has been shown, so nothing in view is moved.
+   */
+  private renderInspectorSection(state: SandboxState) {
+    return (
+      <section class="sandbox-inspect" aria-labelledby="sandbox-inspect-title">
+        <h2 id="sandbox-inspect-title">Tokens</h2>
+        <p class="sandbox-note">
+          Every design token, with the value it has in the look the preview is shown in.
+        </p>
+        <details
+          class="sandbox-inspect-body"
+          open={state.inspect === true}
+          onToggle={this.inspectToggled}
+        >
+          <summary>Token inspector</summary>
+          {state.inspect === true ? (
+            // Its own size from the first, whatever it holds, so what arrives in it moves nothing.
+            <div class="sandbox-inspect-box" role="region" tabindex={0} aria-label="Token values">
+              {this.renderInspector(state)}
+            </div>
+          ) : null}
+        </details>
       </section>
     );
   }
@@ -1646,7 +1655,11 @@ export class SiteSandboxPage {
           {catalogue === undefined || state === undefined || entry === undefined ? (
             <p class="sandbox-note">The catalogue could not be read, so there is nothing to try.</p>
           ) : (
-            [this.renderWorkbench(catalogue, entry, state), this.renderCatalogue(catalogue)]
+            [
+              this.renderWorkbench(catalogue, entry, state),
+              this.renderCatalogue(catalogue),
+              this.renderInspectorSection(state),
+            ]
           )}
         </div>
       </SiteShell>
