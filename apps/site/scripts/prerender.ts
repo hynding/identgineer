@@ -19,6 +19,7 @@ import {
   type PrerenderedPage,
 } from "../src/routes.ts";
 import { SAMPLE_PICTURES, type Catalogue } from "../src/sandbox/catalogue.ts";
+import { COMPARE_MARK_SCRIPT } from "../src/sandbox/compare-mark.ts";
 import { frameCatalogue, sandboxCatalogue } from "../src/sandbox/catalogue-build.ts";
 import { brandDemoStylesheetSource } from "./brand-demo-stylesheet.ts";
 import { checkShipped, withoutComments } from "./strip-css-comments.ts";
@@ -104,6 +105,7 @@ function documentAssets(options: HeadScriptOptions, page: PrerenderedPage): Docu
       ...(page.component === "site-tracking-demo-page" ? [TRACKING_DEMO_STYLESHEET] : []),
       ...(page.component === "site-brand-demo-page" ? [BRAND_DEMO_STYLESHEET] : []),
     ],
+    ...(page.component === "site-sandbox-page" ? { inlineScript: COMPARE_MARK_SCRIPT } : {}),
     moduleScript: MODULE_SCRIPT,
     icon: ICON,
   };
@@ -304,7 +306,10 @@ async function prerender(): Promise<void> {
   const secretAddressFiles = pages.flatMap((page) => (page.view === "reset" ? [page.file] : []));
   const sandbox = {
     page: pageFile("/sandbox/"),
-    pagePolicy: contentSecurityPolicy(styles, backend?.origin, { frames: true }),
+    pagePolicy: contentSecurityPolicy(styles, backend?.origin, {
+      frames: true,
+      inlineScripts: [COMPARE_MARK_SCRIPT],
+    }),
     frame: SANDBOX_FRAME_PAGE.file,
     framePolicy: previewFramePolicy(frameStyles),
     // The frame loads the client build, any of whose chunks a preview may need, and its stylesheets.
