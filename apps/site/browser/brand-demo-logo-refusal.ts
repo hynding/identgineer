@@ -5,7 +5,7 @@ import { editor } from "./brand-demo-page";
  * The tests that upload a logo draw one, and the site's policy lets an image come from the site's
  * own files only: the browser refuses the picture's `data:` address and says so in its console,
  * once for each picture. That refusal is the one console message these tests allow, by this
- * pattern and no other. It is a known gap (the README's "Not done, and why"): the follow-up that
+ * pattern and no other. It is a known gap (issue 119, and the README's "Not done, and why"): the follow-up that
  * decides how a logo is drawn under the site's policy removes it, and the tests then fail where
  * they hold that the refusal happens (`refusals` is not empty), so the allowance goes with it.
  */

@@ -4,13 +4,30 @@ import { hydrated } from "./pages";
 
 export const DEMO_PATH = "/sandbox/brand/";
 
-/** Opens the demo and waits until its editor is drawn and its own script has taken the page over. */
-export async function openDemo(page: Page, query = ""): Promise<void> {
+/** Opens the demo as a visitor first finds it: the editor is not drawn, and the button that asks for it is. */
+export async function openDemoFirstState(page: Page, query = ""): Promise<void> {
   await page.goto(`${DEMO_PATH}${query}`);
   await hydrated(page, "site-brand-demo-page");
+  await expect(editBrandButton(page)).toBeVisible();
+}
+
+/** Opens the demo and asks for its editor, then waits until the editor is drawn and its own script has taken the page over. */
+export async function openDemo(page: Page, query = ""): Promise<void> {
+  await openDemoFirstState(page, query);
+  await editBrandButton(page).click();
   await expect(editor(page).getByRole("button", { name: "Save brand kit" })).toBeVisible({
     timeout: 10_000,
   });
+}
+
+/** The button of the editor's place that draws the editor, which is there until it has been pressed. */
+export function editBrandButton(page: Page): Locator {
+  return page.getByRole("button", { name: "Edit this brand", exact: true });
+}
+
+/** The heading of the editor's place, which is drawn before the editor is and which focus goes to when the editor arrives. */
+export function editorHeading(page: Page): Locator {
+  return page.getByRole("heading", { name: "Brand kit editor", exact: true });
 }
 
 /** The demo's editor: the page draws one, and the guidelines it previews with are inside it. */

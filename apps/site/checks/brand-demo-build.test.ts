@@ -121,11 +121,19 @@ describe.skipIf(!built)("the brand demo in the built site", () => {
     );
   });
 
-  it("draws the page as a new session shows it: the example kit in the editor, the region in its theme, no style attribute", () => {
+  it("draws the page as a new session shows it: no editor but the place of one with the button that asks for it, the region in its theme, no style attribute", () => {
     const document = documentOf(DEMO_FILE);
     const html = readFileSync(join(WWW, DEMO_FILE), "utf8");
     expect(html).not.toMatch(/\sstyle\s*=/i);
-    expect(document.querySelectorAll("idg-brand-editor")).toHaveLength(1);
+    expect(document.querySelectorAll("idg-brand-editor")).toHaveLength(0);
+    expect(document.querySelector("h3#brand-editor-title")?.textContent.trim()).toBe(
+      "Brand kit editor",
+    );
+    const asking = [...document.querySelectorAll("idg-button")].filter(
+      (button) => button.textContent.trim() === "Edit this brand",
+    );
+    expect(asking).toHaveLength(1);
+    expect(asking[0]?.getAttribute("variant")).toBe("primary");
     const region = document.querySelector(".brand-region");
     expect(region?.getAttribute("data-theme")).toBe(EXAMPLE_THEME.id);
     expect(document.querySelectorAll(".brand-kits > li")).toHaveLength(1);

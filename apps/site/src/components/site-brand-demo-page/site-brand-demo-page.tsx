@@ -1,22 +1,16 @@
-import { Build, Component, Prop, State, h } from "@stencil/core";
+import { Component, Fragment, Prop, State, h } from "@stencil/core";
 import type { BrandTheme } from "@identgineer/brand";
-import { SVG_LOGO_LIMITS } from "@identgineer/brand/edit";
-import { createBrandSession, type BrandSession } from "../../sandbox/brand-demo/demo-session";
-import { MAX_KITS } from "../../sandbox/brand-demo/demo-kit-store";
-import { EXAMPLE_KIT } from "../../sandbox/brand-demo/example-kit";
-import { INITIAL_LOOK, INITIAL_SHOWN, INITIAL_VIEW } from "../../sandbox/brand-demo/initial-state";
+import type * as BrandDemoLive from "../../sandbox/brand-demo/brand-demo-live";
+import type { BrandSession } from "../../sandbox/brand-demo/demo-session";
+import { LOGO_LIMIT_KIB, MAX_KITS } from "../../sandbox/brand-demo/demo-limits";
+import { INITIAL_KIT, INITIAL_LOOK, INITIAL_VIEW } from "../../sandbox/brand-demo/initial-state";
 import {
   REGION_CONTROLS,
   lookAttributes,
   withChoice,
   type RegionLook,
 } from "../../sandbox/brand-demo/region-look";
-import {
-  showThemeProperties,
-  themeProperties,
-  type Declaration,
-  type ThemeProperties,
-} from "../../sandbox/brand-demo/theme-properties";
+import type { Declaration } from "../../sandbox/brand-demo/theme-properties";
 import { SiteShell } from "../../shell/site-shell";
 
 /** What a press said, in words, by a node made anew each time so the same words are heard again. */
@@ -25,10 +19,14 @@ interface Said {
   readonly text: string;
 }
 
+const LOADING_EDITOR = "Loading the editor.";
+const EDITOR_NOT_LOADED = "The editor could not be loaded. Press the button to try again.";
+const THEME_NOT_LOADED =
+  "The theme of the saved kit could not be loaded. Close this and open it again to try again.";
 const RESTARTED = "Started again. Only the example kit is left, and the preview is as it was.";
 
 const STEPS: readonly string[] = [
-  "Change the primary colour and save the kit: the swatches, the export and the preview follow, and the contrast of every pair holds.",
+  'Press "Edit this brand" to open the editor, change the primary colour and save the kit: the swatches, the export and the preview follow, and the contrast of every pair holds.',
   "Save a very pale primary colour: the generator moves it as far as it must, and the live guidelines (shown on request) report the adjustment.",
   "Upload an SVG logo with a script in it: the sanitiser removes the script and lists what it removed. The logo is only ever handled as an image.",
   "Choose another design, layout, UX mode and colour scheme for the preview: they change the preview alone, never this page.",
@@ -42,7 +40,10 @@ const STEPS: readonly string[] = [
  * element's style object from the package's own emitter, in a design, layout, UX mode and scheme of
  * its own. Nothing leaves the page and nothing is stored. The page is drawn on the server as a new
  * session shows it (`INITIAL_VIEW`), the example theme in the page's stylesheet, so the script
- * finds what is there and nothing moves when it runs.
+ * finds what is there and nothing moves when it runs. The editor and the generator behind it are
+ * not part of that first state: they are loaded, and the editor drawn, when a visitor asks for the
+ * editor (or for the export or the colours, which need the generator), as most of the page's
+ * script is theirs.
  */
 @Component({ tag: "site-brand-demo-page" })
 export class SiteBrandDemoPage {
@@ -50,15 +51,27 @@ export class SiteBrandDemoPage {
   @Prop() readonly navigation: string = "";
 
   /**
-   * How a generated theme is read into the properties the preview wears: the package's emitter,
-   * strictly. A seam for a test to give a reader that refuses a theme, which the page must meet by
-   * keeping the last theme it could show and saying so.
+   * A seam for a test: called with each theme the generator makes, before it is read into the
+   * properties the preview wears. A guard that throws makes the page keep the last theme it could
+   * show and say so.
    */
-  @Prop() readonly themeReader: (theme: BrandTheme) => ThemeProperties = themeProperties;
+  @Prop() readonly themeGuard?: (theme: BrandTheme) => void;
+
+  /**
+   * How the generator and the editor's session are loaded, when they are first asked for. A seam
+   * for a test to make the loading fail, which the page must meet by saying so and letting the
+   * visitor ask again.
+   */
+  @Prop() readonly loadLive: () => Promise<typeof BrandDemoLive> = () =>
+    import("../../sandbox/brand-demo/brand-demo-live");
 
   /** Counts what changed in the session, so the page is drawn again. */
   @State() private revision = 0;
   @State() private look: RegionLook = INITIAL_LOOK;
+  /** Whether the editor is drawn: it is not until it is asked for, and then it stays. */
+  @State() private editing = false;
+  /** Whether the editor is being loaded, which the button that asked for it shows. */
+  @State() private loadingEditor = false;
   /** Whether the editor shows its live guidelines, which is much of the page's work, so it is on request. */
   @State() private guidelines = false;
   /** Whether the saved kit's colours are drawn: 68 chips, which are most of the page's height and work, so on request. */
@@ -68,31 +81,73 @@ export class SiteBrandDemoPage {
   @State() private restartSaid: Said | undefined;
   @State() private kitSaid: Said | undefined;
 
+  private live: typeof BrandDemoLive | undefined;
   private session: BrandSession | undefined;
+  /** The loading in progress, so that two presses wait for one. */
+  private loading: Promise<BrandSession | undefined> | undefined;
+  private connected = false;
   private stop: (() => void) | undefined;
   private region: HTMLElement | undefined;
+  private heading: HTMLElement | undefined;
+  private focusHeading = false;
   private applied: readonly Declaration[] = [];
   private spoken = 0;
 
   connectedCallback(): void {
-    if (!Build.isBrowser) return;
-    const session = createBrandSession({ readTheme: (theme) => this.themeReader(theme) });
-    this.session = session;
-    this.stop = session.subscribe(() => {
-      this.revision += 1;
-    });
+    this.connected = true;
   }
 
   disconnectedCallback(): void {
+    this.connected = false;
     this.stop?.();
     this.stop = undefined;
     this.session?.dispose();
     this.session = undefined;
+    this.live = undefined;
+    this.loading = undefined;
     this.applied = [];
   }
 
   componentDidRender(): void {
     this.wearTheme();
+    if (this.focusHeading) {
+      this.focusHeading = false;
+      this.heading?.focus();
+    }
+  }
+
+  /**
+   * The session, made once the generator has been loaded, or nothing when it could not be. The
+   * generator is the page's own script, fetched here and not when the page loads.
+   */
+  private ensureSession(): Promise<BrandSession | undefined> {
+    if (this.session !== undefined) return Promise.resolve(this.session);
+    this.loading ??= this.loadSession();
+    return this.loading;
+  }
+
+  private async loadSession(): Promise<BrandSession | undefined> {
+    try {
+      const live = await this.loadLive();
+      if (!this.connected) return undefined;
+      const session = live.createBrandSession({
+        readTheme: (theme) => {
+          this.themeGuard?.(theme);
+          return live.themeProperties(theme);
+        },
+      });
+      this.live = live;
+      this.session = session;
+      this.stop = session.subscribe(() => {
+        this.revision += 1;
+      });
+      this.revision += 1;
+      return session;
+    } catch {
+      return undefined;
+    } finally {
+      this.loading = undefined;
+    }
   }
 
   /**
@@ -101,11 +156,11 @@ export class SiteBrandDemoPage {
    * server draws the same values from the page's stylesheet, so this changes nothing the first time.
    */
   private wearTheme(): void {
-    const { region, session } = this;
+    const { live, region, session } = this;
     const shown = session?.shown();
-    if (region === undefined || shown === undefined) return;
+    if (live === undefined || region === undefined || shown === undefined) return;
     const next = this.look.scheme === "dark" ? shown.properties.dark : shown.properties.light;
-    showThemeProperties(region.style, this.applied, next);
+    live.showThemeProperties(region.style, this.applied, next);
     this.applied = next;
   }
 
@@ -126,8 +181,53 @@ export class SiteBrandDemoPage {
     session.restart();
   };
 
+  /**
+   * Draws the editor when it is not drawn yet, after loading what it needs, and tells the visitor
+   * what is happening. `start` points the editor at what was asked for and returns what to say, or
+   * nothing when nothing was started. Focus goes to the editor's heading when the editor arrives.
+   */
+  private async askForEditor(start: (session: BrandSession) => string | undefined): Promise<void> {
+    if (this.loadingEditor) return;
+    const loaded = this.session !== undefined;
+    if (!loaded) {
+      this.loadingEditor = true;
+      this.kitSaid = this.say(LOADING_EDITOR);
+    }
+    const session = await this.ensureSession();
+    this.loadingEditor = false;
+    if (session === undefined) {
+      if (this.connected) this.kitSaid = this.say(EDITOR_NOT_LOADED);
+      return;
+    }
+    const first = !this.editing;
+    const said = start(session);
+    if (said === undefined) {
+      this.kitSaid = undefined;
+      return;
+    }
+    this.editing = true;
+    this.focusHeading = first;
+    this.kitSaid = this.say(said);
+  }
+
+  private editKit(documentId: string, name: string): (session: BrandSession) => string {
+    const editingNow = this.editing;
+    return (session) => {
+      // Before the editor is drawn it is on the kit shown, which is the only kit there is.
+      const started = !editingNow || session.choose(documentId);
+      return `${started ? "Editing" : "Already editing"} ${name}.`;
+    };
+  }
+
   private readonly startNew = (): void => {
-    if (this.session?.startNew() === true) this.kitSaid = this.say("Editing a new kit.");
+    void this.askForEditor((session) => (session.startNew() ? "Editing a new kit." : undefined));
+  };
+
+  private readonly toggleDisclosure = (open: boolean): void => {
+    if (!open) return;
+    void this.ensureSession().then((session) => {
+      if (session === undefined && this.connected) this.kitSaid = this.say(THEME_NOT_LOADED);
+    });
   };
 
   private renderNotice() {
@@ -191,10 +291,7 @@ export class SiteBrandDemoPage {
                 size="sm"
                 variant={view.editor.documentId === kit.documentId ? "secondary" : "ghost"}
                 onClick={() => {
-                  const started = session?.choose(kit.documentId) === true;
-                  this.kitSaid = this.say(
-                    `${started ? "Editing" : "Already editing"} ${kit.name}.`,
-                  );
+                  void this.askForEditor(this.editKit(kit.documentId, kit.name));
                 }}
               >
                 Edit
@@ -218,35 +315,66 @@ export class SiteBrandDemoPage {
             <span key="problem">{problem}</span>
           )}
         </p>
-        <idg-button
-          variant="secondary"
-          onClick={() => {
-            this.guidelines = !this.guidelines;
+        <h3
+          id="brand-editor-title"
+
+          tabindex={-1}
+          ref={(element) => {
+            this.heading = element;
           }}
         >
-          {this.guidelines ? "Hide the live guidelines" : "Show the live guidelines"}
-        </idg-button>
-        <idg-brand-editor
-          preview={this.guidelines}
-          key={`editor-${String(view.editor.run)}`}
-          label="Brand kit editor"
-          headingLevel={3}
-          kit={session === undefined ? EXAMPLE_KIT : session.editorKit()}
-          store={session?.demo.store}
-          documentId={
-            session === undefined ? INITIAL_VIEW.editor.documentId : view.editor.documentId
-          }
-          onIdgSave={(event: CustomEvent<{ readonly documentId: string }>) => {
-            session?.saved(event.detail.documentId);
-          }}
-        />
+          Brand kit editor
+        </h3>
+        {this.editing && session !== undefined ? (
+          <Fragment>
+            <idg-button
+              variant="secondary"
+              onClick={() => {
+                this.guidelines = !this.guidelines;
+              }}
+            >
+              {this.guidelines ? "Hide the live guidelines" : "Show the live guidelines"}
+            </idg-button>
+            <idg-brand-editor
+              preview={this.guidelines}
+              key={`editor-${String(view.editor.run)}`}
+              label="Brand kit editor"
+              headingLevel={4}
+              kit={session.editorKit()}
+              store={session.demo.store}
+              documentId={view.editor.documentId}
+              onIdgSave={(event: CustomEvent<{ readonly documentId: string }>) => {
+                session.saved(event.detail.documentId);
+              }}
+            />
+          </Fragment>
+        ) : (
+          <Fragment>
+            <p>
+              The editor, and the generator behind it, load when you ask for them. Edit the kit
+              shown, or start a new one.
+            </p>
+            <idg-button
+              variant="primary"
+              loading={this.loadingEditor}
+              onClick={() => {
+                const shown = view.kits.find((kit) => kit.documentId === view.shown);
+                if (shown !== undefined)
+                  void this.askForEditor(this.editKit(shown.documentId, shown.name));
+              }}
+            >
+              Edit this brand
+            </idg-button>
+          </Fragment>
+        )}
       </section>
     );
   }
 
   private renderSaved() {
-    const shown = this.session?.shown() ?? INITIAL_SHOWN;
-    const { kit, theme } = shown;
+    const shown = this.session?.shown();
+    const kit = shown?.kit ?? INITIAL_KIT;
+    const theme = shown?.theme;
     return (
       <section class="demo-section" aria-labelledby="brand-saved">
         <h2 id="brand-saved">The saved kit</h2>
@@ -259,10 +387,11 @@ export class SiteBrandDemoPage {
           open={this.exporting}
           onToggle={(event: Event) => {
             this.exporting = (event.currentTarget as HTMLDetailsElement).open;
+            this.toggleDisclosure(this.exporting);
           }}
         >
           <summary>Export the saved kit</summary>
-          {this.exporting ? (
+          {this.exporting && theme !== undefined ? (
             <idg-brand-export theme={theme} headingLevel={3} label="Export the saved kit" />
           ) : null}
         </details>
@@ -271,10 +400,11 @@ export class SiteBrandDemoPage {
           open={this.colours}
           onToggle={(event: Event) => {
             this.colours = (event.currentTarget as HTMLDetailsElement).open;
+            this.toggleDisclosure(this.colours);
           }}
         >
           <summary>Colours of the saved kit</summary>
-          {this.colours ? (
+          {this.colours && theme !== undefined ? (
             <idg-brand-swatches theme={theme} label="Colours of the saved kit" />
           ) : null}
         </details>
@@ -283,8 +413,7 @@ export class SiteBrandDemoPage {
   }
 
   private renderPreview() {
-    const shown = this.session?.shown() ?? INITIAL_SHOWN;
-    const { kit, theme } = shown;
+    const kit = this.session?.shown()?.kit ?? INITIAL_KIT;
     return (
       <section class="demo-section" aria-labelledby="brand-preview">
         <h2 id="brand-preview">Preview</h2>
@@ -318,7 +447,7 @@ export class SiteBrandDemoPage {
           class="brand-region"
           role="region"
           aria-label="Preview of the saved kit"
-          data-theme={theme.id}
+          data-theme={kit.id}
           {...lookAttributes(this.look)}
           ref={(element) => {
             this.region = element;
@@ -377,7 +506,7 @@ export class SiteBrandDemoPage {
           </li>
           <li>
             <strong>Unlimited memory.</strong> The store holds at most {MAX_KITS} kits, and a logo
-            or mark is at most {SVG_LOGO_LIMITS.inputBytes / 1024} KB, the limit of the sanitiser.
+            or mark is at most {LOGO_LIMIT_KIB} KB, the limit of the sanitiser.
           </li>
           <li>
             <strong>This site&apos;s own look.</strong> The preview has a look of its own. It never

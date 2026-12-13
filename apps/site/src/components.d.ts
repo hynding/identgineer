@@ -6,14 +6,12 @@
  */
 import { HTMLStencilElement, JSXBase } from "@stencil/core/internal";
 import { BrandTheme } from "@identgineer/brand";
-import { ThemeProperties } from "./sandbox/brand-demo/theme-properties";
 import { DashboardSource } from "@identgineer/components";
 import { SiteBackend } from "./account/backend";
 import { Catalogue, CatalogueEntry } from "./sandbox/catalogue";
 import { SandboxState } from "./sandbox/state";
 import { FrameworkTab } from "./sandbox/snippets/frameworks";
 export { BrandTheme } from "@identgineer/brand";
-export { ThemeProperties } from "./sandbox/brand-demo/theme-properties";
 export { DashboardSource } from "@identgineer/components";
 export { SiteBackend } from "./account/backend";
 export { Catalogue, CatalogueEntry } from "./sandbox/catalogue";
@@ -56,19 +54,26 @@ export namespace Components {
      * element's style object from the package's own emitter, in a design, layout, UX mode and scheme of
      * its own. Nothing leaves the page and nothing is stored. The page is drawn on the server as a new
      * session shows it (`INITIAL_VIEW`), the example theme in the page's stylesheet, so the script
-     * finds what is there and nothing moves when it runs.
+     * finds what is there and nothing moves when it runs. The editor and the generator behind it are
+     * not part of that first state: they are loaded, and the editor drawn, when a visitor asks for the
+     * editor (or for the export or the colours, which need the generator), as most of the page's
+     * script is theirs.
      */
     interface SiteBrandDemoPage {
+        /**
+          * How the generator and the editor's session are loaded, when they are first asked for. A seam for a test to make the loading fail, which the page must meet by saying so and letting the visitor ask again.
+          * @default () =>     import("../../sandbox/brand-demo/brand-demo-live")
+         */
+        "loadLive": () => Promise<typeof BrandDemoLive>;
         /**
           * The labels the CMS gives the navigation's pages, as JSON, from the prerenderer.
           * @default ""
          */
         "navigation": string;
         /**
-          * How a generated theme is read into the properties the preview wears: the package's emitter, strictly. A seam for a test to give a reader that refuses a theme, which the page must meet by keeping the last theme it could show and saying so.
-          * @default themeProperties
+          * A seam for a test: called with each theme the generator makes, before it is read into the properties the preview wears. A guard that throws makes the page keep the last theme it could show and say so.
          */
-        "themeReader": (theme: BrandTheme) => ThemeProperties;
+        "themeGuard"?: (theme: BrandTheme) => void;
     }
     /**
      * A reading page: one content page drawn as semantic HTML, the title and summary in the hero, the
@@ -310,7 +315,10 @@ declare global {
      * element's style object from the package's own emitter, in a design, layout, UX mode and scheme of
      * its own. Nothing leaves the page and nothing is stored. The page is drawn on the server as a new
      * session shows it (`INITIAL_VIEW`), the example theme in the page's stylesheet, so the script
-     * finds what is there and nothing moves when it runs.
+     * finds what is there and nothing moves when it runs. The editor and the generator behind it are
+     * not part of that first state: they are loaded, and the editor drawn, when a visitor asks for the
+     * editor (or for the export or the colours, which need the generator), as most of the page's
+     * script is theirs.
      */
     interface HTMLSiteBrandDemoPageElement extends Components.SiteBrandDemoPage, HTMLStencilElement {
     }
@@ -539,19 +547,26 @@ declare namespace LocalJSX {
      * element's style object from the package's own emitter, in a design, layout, UX mode and scheme of
      * its own. Nothing leaves the page and nothing is stored. The page is drawn on the server as a new
      * session shows it (`INITIAL_VIEW`), the example theme in the page's stylesheet, so the script
-     * finds what is there and nothing moves when it runs.
+     * finds what is there and nothing moves when it runs. The editor and the generator behind it are
+     * not part of that first state: they are loaded, and the editor drawn, when a visitor asks for the
+     * editor (or for the export or the colours, which need the generator), as most of the page's
+     * script is theirs.
      */
     interface SiteBrandDemoPage {
+        /**
+          * How the generator and the editor's session are loaded, when they are first asked for. A seam for a test to make the loading fail, which the page must meet by saying so and letting the visitor ask again.
+          * @default () =>     import("../../sandbox/brand-demo/brand-demo-live")
+         */
+        "loadLive"?: () => Promise<typeof BrandDemoLive>;
         /**
           * The labels the CMS gives the navigation's pages, as JSON, from the prerenderer.
           * @default ""
          */
         "navigation"?: string;
         /**
-          * How a generated theme is read into the properties the preview wears: the package's emitter, strictly. A seam for a test to give a reader that refuses a theme, which the page must meet by keeping the last theme it could show and saying so.
-          * @default themeProperties
+          * A seam for a test: called with each theme the generator makes, before it is read into the properties the preview wears. A guard that throws makes the page keep the last theme it could show and say so.
          */
-        "themeReader"?: (theme: BrandTheme) => ThemeProperties;
+        "themeGuard"?: (theme: BrandTheme) => void;
     }
     /**
      * A reading page: one content page drawn as semantic HTML, the title and summary in the hero, the
@@ -841,7 +856,10 @@ declare module "@stencil/core" {
              * element's style object from the package's own emitter, in a design, layout, UX mode and scheme of
              * its own. Nothing leaves the page and nothing is stored. The page is drawn on the server as a new
              * session shows it (`INITIAL_VIEW`), the example theme in the page's stylesheet, so the script
-             * finds what is there and nothing moves when it runs.
+             * finds what is there and nothing moves when it runs. The editor and the generator behind it are
+             * not part of that first state: they are loaded, and the editor drawn, when a visitor asks for the
+             * editor (or for the export or the colours, which need the generator), as most of the page's
+             * script is theirs.
              */
             "site-brand-demo-page": LocalJSX.IntrinsicElements["site-brand-demo-page"] & JSXBase.HTMLAttributes<HTMLSiteBrandDemoPageElement>;
             /**

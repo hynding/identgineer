@@ -13,7 +13,10 @@ import {
   editor,
   editorField,
   looks,
+  editBrandButton,
+  editorHeading,
   openDemo,
+  openDemoFirstState,
   region,
   regionProperties,
   saveKit,
@@ -220,24 +223,22 @@ test.describe("the brand demo", () => {
   );
 
   test(
-    "keeps the last theme it could show, and says so in its status, when the reader of themes refuses a theme",
+    "keeps the last theme it could show, and says so in its status, when the page refuses a theme",
     TAG,
     async ({ page }) => {
       await openDemo(page);
       const before = await regionProperties(page);
-      // The page's reader, wrapped: it refuses the theme of the violet primary colour and reads every other.
+      // A guard that refuses the theme of the violet primary colour, and every other it lets be read.
       await page.evaluate(() => {
         const host = document.querySelector("site-brand-demo-page") as unknown as {
-          themeReader: (theme: {
+          themeGuard: (theme: {
             document: { light: { color: { accent: { $value: string } } } };
-          }) => unknown;
+          }) => void;
         };
-        const read = host.themeReader;
-        host.themeReader = (theme) => {
+        host.themeGuard = (theme) => {
           if (theme.document.light.color.accent.$value.toLowerCase() === "#7c3aed") {
             throw new Error("a theme the emitter does not write");
           }
-          return read(theme);
         };
       });
       await saveWithPrimary(page, "#7c3aed");
@@ -375,6 +376,137 @@ async function drawnColours(page: import("@playwright/test").Page) {
   }, names);
 }
 
+/** The scripts of the site's build the page asks for, by file, with what each holds, as they arrive. */
+function watchBuildScripts(page: import("@playwright/test").Page): Map<string, string> {
+  const found = new Map<string, string>();
+  page.on("response", (response) => {
+    const url = new URL(response.url());
+    if (!url.pathname.startsWith("/build/") || !url.pathname.endsWith(".js")) return;
+    void response.text().then((text) => found.set(url.pathname, text));
+  });
+  return found;
+}
+
+/** What only the editor's own script holds: the name of its save button, which no other script of the site has. */
+const EDITOR_SCRIPT_MARK = "Save brand kit";
+/** What only the brand generator holds: the name of the file its stylesheet export is given. */
+const GENERATOR_SCRIPT_MARK = "color-scheme";
+
+const holding = (scripts: Map<string, string>, mark: string): string[] =>
+  [...scripts].filter(([, text]) => text.includes(mark)).map(([name]) => name);
+
+test.describe("the brand demo's editor, which is drawn on request", () => {
+  test(
+    "has no editor, and has asked for neither the editor's script nor the generator's, until a press asks for one",
+    TAG,
+    async ({ page }) => {
+      const scripts = watchBuildScripts(page);
+      await openDemoFirstState(page);
+      await page.waitForLoadState("networkidle");
+      await expect(editor(page)).toHaveCount(0);
+      await expect(editorHeading(page)).toBeVisible();
+      const atLoad = new Set(scripts.keys());
+      expect(holding(scripts, EDITOR_SCRIPT_MARK)).toEqual([]);
+      expect(holding(scripts, GENERATOR_SCRIPT_MARK)).toEqual([]);
+
+      await editBrandButton(page).click();
+      await expect(editor(page).getByRole("button", { name: "Save brand kit" })).toBeVisible();
+      const arrivedAfter = [...scripts.keys()].filter((name) => !atLoad.has(name));
+      expect(arrivedAfter.length).toBeGreaterThan(0);
+      expect(
+        holding(scripts, EDITOR_SCRIPT_MARK).every((name) => arrivedAfter.includes(name)),
+      ).toBe(true);
+      expect(holding(scripts, GENERATOR_SCRIPT_MARK).length).toBeGreaterThan(0);
+      expect(
+        holding(scripts, GENERATOR_SCRIPT_MARK).every((name) => arrivedAfter.includes(name)),
+      ).toBe(true);
+    },
+  );
+
+  test(
+    "asked for by any of its three buttons, draws the editor on the kit that was asked for, says so, and moves focus to the editor's heading",
+    TAG,
+    async ({ page }) => {
+      await openDemoFirstState(page);
+      await page.getByRole("button", { name: /^Edit Harbour Coffee/ }).click();
+      await expect(editorField(page, "Name")).toHaveValue("Harbour Coffee");
+      await expect(page.locator(".brand-said")).toHaveText("Editing Harbour Coffee.");
+      await expect(editorHeading(page)).toBeFocused();
+      await expect(editBrandButton(page)).toHaveCount(0);
+
+      await openDemoFirstState(page);
+      await page.getByRole("button", { name: "New kit", exact: true }).click();
+      await expect(editorField(page, "Name")).toHaveValue("");
+      await expect(page.locator(".brand-said")).toHaveText("Editing a new kit.");
+      await expect(editorHeading(page)).toBeFocused();
+
+      await openDemoFirstState(page);
+      await editBrandButton(page).click();
+      await expect(editorField(page, "Name")).toHaveValue("Harbour Coffee");
+      await expect(editorHeading(page)).toBeFocused();
+    },
+  );
+
+  test(
+    "shows that it is working while the editor loads, and leaves nothing to press twice",
+    TAG,
+    async ({ page }) => {
+      await openDemoFirstState(page);
+      await page.route("**/build/**", async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 600));
+        await route.continue();
+      });
+      await editBrandButton(page).click();
+      await expect(page.locator(".brand-said")).toHaveText("Loading the editor.");
+      await expect(editBrandButton(page)).toHaveAttribute("aria-busy", "true");
+      await expect(editor(page).getByRole("button", { name: "Save brand kit" })).toBeVisible();
+      await expect(page.locator("idg-brand-editor")).toHaveCount(1);
+      await expect(editorHeading(page)).toBeFocused();
+    },
+  );
+
+  test(
+    "says so in its status, and keeps the button for another try, when the editor cannot be loaded",
+    TAG,
+    async ({ page }) => {
+      await openDemoFirstState(page);
+      await page.evaluate(() => {
+        const host = document.querySelector("site-brand-demo-page") as unknown as {
+          loadLive: () => Promise<unknown>;
+        };
+        const load = host.loadLive;
+        let tries = 0;
+        host.loadLive = () => {
+          tries += 1;
+          return tries === 1 ? Promise.reject(new Error("offline")) : load();
+        };
+      });
+      await editBrandButton(page).click();
+      await expect(page.locator(".brand-said")).toHaveText(
+        "The editor could not be loaded. Press the button to try again.",
+      );
+      await expect(editor(page)).toHaveCount(0);
+      await expect(editBrandButton(page)).toBeEnabled();
+      await expect(editBrandButton(page)).not.toHaveAttribute("aria-busy", "true");
+      await editBrandButton(page).click();
+      await expect(editorField(page, "Name")).toHaveValue("Harbour Coffee");
+    },
+  );
+
+  test(
+    "draws the saved kit's export and colours without the editor, once the generator has loaded",
+    TAG,
+    async ({ page }) => {
+      await openDemoFirstState(page);
+      await exportDisclosure(page).locator("summary").click();
+      await expect(page.locator("idg-brand-export")).toBeVisible();
+      await coloursDisclosure(page).locator("summary").click();
+      await expect(savedSwatches(page)).toBeVisible();
+      await expect(editor(page)).toHaveCount(0);
+    },
+  );
+});
+
 test.describe("the generated theme on the page", () => {
   for (const scheme of ["light", "dark"] as const) {
     test(
@@ -500,7 +632,7 @@ const SCRIPT_LOGO = fileURLToPath(
 
 test.describe("what the demo touches", () => {
   // The guide's whole flow, step by step. The upload draws a logo, which the site's policy refuses
-  // (a known gap, `brand-demo-logo-refusal.ts`), so this test is the one that allows that console
+  // (a known gap, issue 119, `brand-demo-logo-refusal.ts`), so this test is the one that allows that console
   // message; any other message, request, storage, cookie or address change fails it.
   logoTest(
     "touches nothing of the page's, from the first script to the last, through the guide's whole flow: no request but its own files, no storage but the variations bootstrap's one read, no cookie, address or console of the page's",
@@ -509,7 +641,10 @@ test.describe("what the demo touches", () => {
       test.setTimeout(120_000);
       await watchTouches(page);
       const sent = recordRequests(context);
-      await openDemo(page);
+      await openDemoFirstState(page);
+      // 0. The editor, which the page draws and loads on request: its script is the page's own file.
+      await editBrandButton(page).click();
+      await expect(editor(page).getByRole("button", { name: "Save brand kit" })).toBeVisible();
       // 1. Another primary colour.
       await saveWithPrimary(page, "#7c3aed");
       // 2. A very pale one, and the live guidelines that report what the generator did with it.
@@ -557,7 +692,7 @@ test.describe("what the demo touches", () => {
       expect(new URL(page.url()).hash).toBe("");
       expect(problems).toEqual([]);
       // The one allowed message must still be given: when a logo is drawn under the site's policy
-      // (the logo follow-up), this fails, and the allowance in `brand-demo-logo-refusal.ts` goes.
+      // (the logo follow-up, issue 119), this fails, and the allowance in `brand-demo-logo-refusal.ts` goes.
       expect(refusals, "the policy's refusal of the logo's picture").not.toEqual([]);
     },
   );
@@ -567,7 +702,7 @@ test.describe("what the demo touches", () => {
 // being watched, so that what the script draws is drawn where a visitor could be looking at it.
 const PLACES = [
   ["the top", "top"],
-  ["the editor", "idg-brand-editor"],
+  ["the editor", "#brand-editor-title"],
   ["the preview region", ".brand-region"],
   ["the saved kit", "#brand-saved"],
   ["the bottom", "bottom"],
@@ -635,7 +770,7 @@ async function shiftsWhenScriptRuns(
   });
   release();
   await hydrated(page, "site-brand-demo-page");
-  await expect(editor(page).getByRole("button", { name: "Save brand kit" })).toBeVisible({
+  await expect(page.locator("idg-button", { hasText: "Edit this brand" })).toHaveClass(/hydrated/, {
     timeout: 15_000,
   });
   await expect(page.locator(".brand-region idg-stat")).toHaveClass(/hydrated/);

@@ -9,13 +9,10 @@ import {
 } from "@identgineer/brand";
 import { generateBrandTheme } from "@identgineer/brand/edit";
 import { createNotifier } from "../mock-common/notifier.ts";
+import { EXAMPLE_DOCUMENT_ID, MAX_KITS } from "./demo-limits.ts";
 import { EXAMPLE_KIT } from "./example-kit.ts";
 
-/** The most kits the demo holds: a visitor who has reached it starts again to make room. */
-export const MAX_KITS = 5;
-
-/** The example kit's document id: what a session starts with, and what "Start again" restores. */
-export const EXAMPLE_DOCUMENT_ID = "example";
+export { EXAMPLE_DOCUMENT_ID, MAX_KITS };
 
 /** The package's own limits, which an in-memory store holds to as the CMS's store does. */
 const MAX_PAGE_SIZE = 10;
