@@ -1443,10 +1443,12 @@ the preview's look turning, in the preview with every design and UX mode, and th
 rules are in force nowhere at 100% text.
 
 **Its bytes and its time** (`node lighthouse/run.ts --only /sandbox/brand/`, full Chromium, five runs
-each): 295,213 of JavaScript in 46 requests, 45,269 of CSS (a stylesheet of 13,018 bytes of its own), a
-layout shift of 0, a largest paint at 1,355 ms. In six invocations of five runs each the median
-performance score was 100 every time and the median total blocking time 50, 75, 75, 64, 68 and 76 ms.
-The page has its own entry in `PAGE_BUDGETS` (295,300 of JavaScript, which is 213 over the default's
+each): 295,112 of JavaScript in 46 requests, 45,269 of CSS (a stylesheet of 13,018 bytes of its own), a
+layout shift of 0, a largest paint at 1,355 ms. In six invocations of five runs each, before the logo was
+drawn (when the page had 295,213 of JavaScript), the median performance score was 100 every time and the
+median total blocking time 50, 75, 75, 64, 68 and 76 ms; in three since, 100, 100 and 98, and 74, 81 and
+144 ms (the last on a busy machine, its calibration page above its usual range).
+The page has its own entry in `PAGE_BUDGETS` (295,300 of JavaScript, which is 112 over the default's
 295,000, and 45,300 of CSS) with the reason beside it; its scores are the default's. Before the editor
 was drawn on request the same page transferred 349,905 bytes in 50 requests and its median performance
 score was 93 to 95 with a blocking time of 238 to 311 ms, below the budget in three of six invocations:
