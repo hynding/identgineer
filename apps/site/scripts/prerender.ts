@@ -297,9 +297,18 @@ async function prerender(): Promise<void> {
     ],
     samplePictures: SAMPLE_PICTURES.map((path) => path.slice(1)),
   };
+  // The brand demo draws a kit's logo, an image from a `data:` address, and no other page does.
+  const logoPages = {
+    files: pages.flatMap((page) => (page.component === "site-brand-demo-page" ? [page.file] : [])),
+    policy: contentSecurityPolicy(styles, backend?.origin, { dataImages: true }),
+  };
   write(
     HEADERS_FILE,
-    `${JSON.stringify(headersFile(policy, privateFiles, secretAddressFiles, sandbox), null, 2)}\n`,
+    `${JSON.stringify(
+      headersFile(policy, privateFiles, secretAddressFiles, sandbox, logoPages),
+      null,
+      2,
+    )}\n`,
   );
   console.log(`Prerendered ${String(pages.length)} pages for ${siteUrl.href}`);
 }
