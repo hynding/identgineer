@@ -1411,7 +1411,7 @@ page that needs more is named in `PAGE_BUDGETS` with its reason, and may not be 
 | Largest contentful paint | 2.5 s  | 1356 ms at the slowest median; a single run up to 3.5 s                                                                                                   |
 | Total blocking time      | 300 ms | 207 ms at the slowest median (the home page in the bento layout); 251 ms in a run                                                                         |
 | Cumulative layout shift  | 0.02   | 0 in every median; 0.043 in the worst of 1470 runs                                                                                                        |
-| JavaScript               | 295 KB | 293 KB (the sandbox; the home page 280 KB; the brand components' pages: 307 to 343 KB, the brand demo 372 KB, each its own budget)                        |
+| JavaScript               | 295 KB | 293 KB (the sandbox; the home page 280 KB; the brand components' pages: 307 to 343 KB, the brand demo 377 KB, each its own budget)                        |
 | CSS                      | 40 KB  | 38.5 KB (the sandbox: 60.3 KB, its own budget of 62 KB; the identity demo: 44 KB, the tracking demo 44.2 KB, the brand demo 45.3 KB, each its own budget) |
 | Fonts, images            | 0      | 0                                                                                                                                                         |
 | Requests                 | 55     | 53 (the brand demo; the home page in every layout 51)                                                                                                     |
