@@ -75,7 +75,7 @@ export class IdgInput {
   @Prop() spellcheck: boolean = undefined as never;
   // A string that is empty when not set, not optional: an optional one cannot be the type of
   // HTMLElement.autocapitalize, which the element's own interface also extends.
-  @Prop() autocapitalize: string = "";
+  @Prop() autocapitalize = "";
 
   /** Control size. Never smaller than the design's minimum target size. */
   @Prop({ reflect: true }) size: InputSize = "md";
@@ -246,6 +246,8 @@ export class IdgInput {
   render() {
     const type = oneOf(INPUT_TYPES, this.type, "text");
     const size = oneOf(INPUT_SIZES, this.size, "md");
+    // Unset is undefined at run time though the property is typed as HTMLElement types it.
+    const spellcheck = this.spellcheck as boolean | undefined;
     const showReveal = this.reveal && type === "password";
     const description = this.accessibleDescription;
     const disabled = this.disabled || this.formDisabled;
@@ -284,7 +286,7 @@ export class IdgInput {
           enterKeyHint={this.enterkeyhint}
           // As an attribute: the renderer would set the boolean property, and "false" would be true.
           {...{
-            "attr:spellcheck": this.spellcheck === undefined ? undefined : String(this.spellcheck),
+            "attr:spellcheck": spellcheck === undefined ? undefined : String(spellcheck),
           }}
           autocapitalize={this.autocapitalize === "" ? undefined : this.autocapitalize}
           aria-label={this.accessibleLabel}

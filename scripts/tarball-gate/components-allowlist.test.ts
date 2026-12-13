@@ -50,7 +50,7 @@ describe("the components allowlist", () => {
   });
 
   it("fails a shared chunk that is gone", () => {
-    const files = expectedTarball().filter((file) => !/^dist\/esm\/focus-/.test(file.path));
+    const files = expectedTarball().filter((file) => !file.path.startsWith("dist/esm/focus-"));
     expect(problemsOf(files)).toEqual([
       expect.stringMatching(/^0 files match dist\/esm\/focus-\{hash\}\.js, fewer than the 1/),
     ]);

@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { listEntries, type Entry } from "./entry-list.ts";
 import type { PackedTarball } from "./pack.ts";
@@ -197,7 +197,11 @@ export function checkEntryPoints(
   writeFileSync(join(consumerDirectory, "entries.json"), JSON.stringify(entries));
   writeFileSync(join(consumerDirectory, "guard.mjs"), GUARD_SCRIPT);
   writeFileSync(join(consumerDirectory, "resolve.mjs"), RESOLVE_SCRIPT);
-  const resolved = run(process.execPath, ["--import", "./guard.mjs", "resolve.mjs"], consumerDirectory);
+  const resolved = run(
+    process.execPath,
+    ["--import", "./guard.mjs", "resolve.mjs"],
+    consumerDirectory,
+  );
   if (resolved.status !== 0) {
     problems.push({
       rule: "entry-points",
@@ -221,11 +225,18 @@ function checkDefinitions(
 ): Problem[] {
   writeFileSync(join(consumerDirectory, "define.json"), JSON.stringify(definitions));
   writeFileSync(join(consumerDirectory, "define.mjs"), DEFINE_SCRIPT);
-  const result = run(process.execPath, ["--import", "./guard.mjs", "define.mjs"], consumerDirectory);
+  const result = run(
+    process.execPath,
+    ["--import", "./guard.mjs", "define.mjs"],
+    consumerDirectory,
+  );
   if (result.status !== 0) {
     return [{ rule: "entry-points", message: `the element script failed: ${result.stderr}` }];
   }
-  return (JSON.parse(result.stdout) as string[]).map((message) => ({ rule: "entry-points", message }));
+  return (JSON.parse(result.stdout) as string[]).map((message) => ({
+    rule: "entry-points",
+    message,
+  }));
 }
 
 /** A compiler reads the types of every typed entry, with Node's own ESM resolution, and declaration files are checked. */

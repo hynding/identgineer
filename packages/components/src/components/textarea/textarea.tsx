@@ -61,7 +61,7 @@ export class IdgTextarea {
   @Prop() spellcheck: boolean = undefined as never;
   // A string that is empty when not set, not optional: an optional one cannot be the type of
   // HTMLElement.autocapitalize, which the element's own interface also extends.
-  @Prop() autocapitalize: string = "";
+  @Prop() autocapitalize = "";
   @Prop({ reflect: true }) size: InputSize = "md";
 
   /** Grows with its content, using `field-sizing` where it exists and a hidden twin elsewhere. */
@@ -159,6 +159,8 @@ export class IdgTextarea {
 
   render() {
     const size = oneOf(INPUT_SIZES, this.size, "md");
+    // Unset is undefined at run time though the property is typed as HTMLElement types it.
+    const spellcheck = this.spellcheck as boolean | undefined;
     const description = this.accessibleDescription;
     const disabled = this.disabled || this.formDisabled;
     const length = this.value.length;
@@ -196,8 +198,7 @@ export class IdgTextarea {
               maxLength={this.maxlength}
               autocomplete={this.autocomplete}
               {...{
-                "attr:spellcheck":
-                  this.spellcheck === undefined ? undefined : String(this.spellcheck),
+                "attr:spellcheck": spellcheck === undefined ? undefined : String(spellcheck),
               }}
               autocapitalize={this.autocapitalize === "" ? undefined : this.autocapitalize}
               aria-label={this.accessibleLabel}

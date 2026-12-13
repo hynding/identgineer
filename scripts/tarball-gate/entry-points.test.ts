@@ -7,12 +7,14 @@ import { checkEntryPoints } from "./entry-points.ts";
 import type { PackedTarball } from "./pack.ts";
 
 const compiler = createRequire(import.meta.url).resolve("typescript/bin/tsc");
-const happyDom = createRequire(join(import.meta.dirname, "../../packages/variations/package.json"))
-  .resolve("happy-dom");
+const happyDom = createRequire(
+  join(import.meta.dirname, "../../packages/variations/package.json"),
+).resolve("happy-dom");
 
 const directories: string[] = [];
 afterEach(() => {
-  for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true });
+  for (const directory of directories.splice(0))
+    rmSync(directory, { recursive: true, force: true });
 });
 
 function temporary(): string {
@@ -83,7 +85,12 @@ describe("checkEntryPoints", () => {
 
   it("fails when defining the element registers no custom element of that tag", () => {
     const consumer = join(temporary(), "consumer");
-    const problems = checkEntryPoints([elementPackage(false)], consumer, compiler, options({ define: DEFINE }));
+    const problems = checkEntryPoints(
+      [elementPackage(false)],
+      consumer,
+      compiler,
+      options({ define: DEFINE }),
+    );
     expect(problems.map((problem) => problem.message)).toEqual([
       "@identgineer/fake/custom-elements/idg-fake: defineCustomElement() did not register <idg-fake>",
     ]);
@@ -92,7 +99,10 @@ describe("checkEntryPoints", () => {
   it("fails when a file of a package imports a package that only a node_modules above the consumer holds", () => {
     const parent = temporary();
     mkdirSync(join(parent, "node_modules", "left-pad"), { recursive: true });
-    writeFileSync(join(parent, "node_modules", "left-pad", "package.json"), '{"name":"left-pad","main":"index.js"}');
+    writeFileSync(
+      join(parent, "node_modules", "left-pad", "package.json"),
+      '{"name":"left-pad","main":"index.js"}',
+    );
     writeFileSync(join(parent, "node_modules", "left-pad", "index.js"), "module.exports = 1;");
     const tarball = elementPackage(true);
     writeFileSync(

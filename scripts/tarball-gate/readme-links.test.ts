@@ -10,7 +10,7 @@ describe("relativeLinkProblems", () => {
       "[here](#install) [guide](docs/guide.md#top) [mail](mailto:a@example.invalid)",
       "[js](./dist/index.js)",
       '[titled](docs/guide.md "The guide")',
-      "<a href=\"https://example.invalid/\">x</a>",
+      '<a href="https://example.invalid/">x</a>',
     ].join("\n");
     expect(relativeLinkProblems("README.md", text, FILES)).toEqual([]);
   });
@@ -38,7 +38,9 @@ describe("relativeLinkProblems", () => {
       relativeLinkProblems("README.md", "[gone](src/testing/batch-vectors.json)", FILES).map(
         (p) => p.message,
       ),
-    ).toEqual(["README.md links to src/testing/batch-vectors.json, which the tarball does not hold"]);
+    ).toEqual([
+      "README.md links to src/testing/batch-vectors.json, which the tarball does not hold",
+    ]);
   });
 
   it("ignores what is written in a code block or a code span: it is an example, not a link", () => {
