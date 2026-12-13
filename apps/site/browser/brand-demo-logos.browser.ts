@@ -272,7 +272,8 @@ const BYPASSES: Readonly<Record<string, string>> = {
 function drawRaw(page: Page, sources: readonly string[]): Promise<boolean[]> {
   return page.evaluate(async (urls) => {
     const images = urls.map((url) => {
-      const image = new Image();
+      // Shown small: a drawing may name any size, which would only make the page long.
+      const image = new Image(20, 20);
       image.src = url;
       document.body.append(image);
       return image;
@@ -282,7 +283,9 @@ function drawRaw(page: Page, sources: readonly string[]): Promise<boolean[]> {
     for (let frame = 0; frame < 10; frame += 1) {
       await new Promise((resolve) => requestAnimationFrame(resolve));
     }
-    return images.map((image) => image.complete && image.naturalWidth > 0);
+    const drawn = images.map((image) => image.complete && image.naturalWidth > 0);
+    for (const image of images) image.remove();
+    return drawn;
   }, sources);
 }
 
@@ -307,22 +310,34 @@ test(
   },
 );
 
-/** What the sanitiser refuses for what drawing it would cost, which the browser is not asked to draw. */
+/**
+ * The corpus's files that try a way out of the picture: a script, a handler, an address that is not
+ * a reference inside the file, a style, a font, a foreign object, an animation. The rest try to make
+ * a drawing cost too much, which the sanitiser refuses or rewrites and which is no way out; drawn as
+ * they are, some hold the browser's drawing for a long time.
+ */
+const WAY_OUT =
+  /script|\son[a-z]+\s*=|href|url\(\s*['"]?(?!#)|@import|@font-face|foreignobject|<iframe|<image|<use|javascript:|<feimage|<animate|<set/i;
+/** What the sanitiser refuses for what drawing it would cost. */
 const COSTLY =
   /^reject:(overdraw-too-large|drawing-too-costly|expansion-too-large|too-deep|reference-too-deep|reference-cycle)$/;
 
 test(
-  "draws the hostile corpus as it is, without the sanitiser, through images of the page, and nothing of it runs or loads",
+  "draws the hostile corpus's files that try a way out as they are, without the sanitiser, through images of the page, and nothing of them runs or loads",
   TAG,
   async ({ page, baseURL }) => {
-    test.setTimeout(120_000);
     const problems = await guard(page, baseURL);
     await openDemo(page);
-    const files = FILES.filter((file) => !COSTLY.test(EXPECTATIONS[file]?.outcome ?? ""));
+    const files = FILES.filter(
+      (file) =>
+        !COSTLY.test(EXPECTATIONS[file]?.outcome ?? "") &&
+        WAY_OUT.test(readFileSync(`${CORPUS}${file}`, "latin1")),
+    );
+    expect(files.length).toBeGreaterThan(100);
     let drawn = 0;
-    for (let start = 0; start < files.length; start += 50) {
+    for (let start = 0; start < files.length; start += 25) {
       const sources = files
-        .slice(start, start + 50)
+        .slice(start, start + 25)
         .map(
           (file) =>
             `data:image/svg+xml;base64,${readFileSync(`${CORPUS}${file}`).toString("base64")}`,
