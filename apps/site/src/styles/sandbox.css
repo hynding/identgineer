@@ -262,14 +262,21 @@
   }
 }
 
-/* Opened in a wide window, the eight controls are two rows of four. */
+/* Opened in a wide window, the eight controls are two rows of four, where the sandbox's column
+   gives each of the four a cell its widest control fits: the follow button's longest word and its
+   padding, which in a design that writes it in capitals at a UX mode's larger text is near 9rem.
+   Four such cells and their gaps take a column of 40rem; a layout that leaves the sandbox less (a
+   split hero's, at a window of 64 to 80rem) has the columns the width fits, as a narrower window
+   has. */
 @media (min-width: 64rem) {
-  .sandbox-bar > .sandbox-bar-controls {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: calc(var(--idg-space-2xs) * var(--idg-density-gap-scale));
-    /* A step smaller and tighter for the labels and the fields in it, which read these tokens. */
-    --idg-font-size-step-0: var(--idg-font-size-step-neg1);
-    --idg-font-body-line-height: 1.25;
+  @container sandbox (min-width: 40rem) {
+    .sandbox-bar > .sandbox-bar-controls {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: calc(var(--idg-space-2xs) * var(--idg-density-gap-scale));
+      /* A step smaller and tighter for the labels and the fields in it, which read these tokens. */
+      --idg-font-size-step-0: var(--idg-font-size-step-neg1);
+      --idg-font-body-line-height: 1.25;
+    }
   }
 }
 
