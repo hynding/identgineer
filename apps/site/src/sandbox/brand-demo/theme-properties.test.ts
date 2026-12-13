@@ -94,7 +94,9 @@ describe("reading a stylesheet that is not the emitter's", () => {
   });
 
   it("refuses a value outside the shape of its property", () => {
-    refuse(CSS.replace(/--idg-color-bg: #[0-9a-f]{6};/, "--idg-color-bg: url(https://a.example/x);"));
+    refuse(
+      CSS.replace(/--idg-color-bg: #[0-9a-f]{6};/, "--idg-color-bg: url(https://a.example/x);"),
+    );
     refuse(CSS.replace(/--idg-color-bg: #[0-9a-f]{6};/, "--idg-color-bg: red;"));
     refuse(CSS.replace(/--idg-color-bg: #[0-9a-f]{6};/, "--idg-color-bg: #fff; color: red;"));
     refuse(CSS.replace(/--idg-font-family-body: [^;]+;/, '--idg-font-family-body: "Evil Face";'));
@@ -102,15 +104,36 @@ describe("reading a stylesheet that is not the emitter's", () => {
   });
 
   it("refuses a line that is not a declaration of a block, and a block that is not in the emitter's order", () => {
-    refuse(CSS.replace("@layer idg.brand {", "@import url(https://a.example/x.css);\n@layer idg.brand {"));
+    refuse(
+      CSS.replace(
+        "@layer idg.brand {",
+        "@import url(https://a.example/x.css);\n@layer idg.brand {",
+      ),
+    );
     refuse(CSS.replace("\n}\n\n@layer idg.brand", "\n}\n.evil { color: red }\n\n@layer idg.brand"));
     refuse(CSS.replace(`[data-theme="${id}"][data-scheme="dark"]`, '[data-theme="other"]'));
     refuse(CSS.replace("@layer idg.brand {", "@layer idg.other {"));
   });
 
+  it("refuses a dark block that sets a property the light block does not", () => {
+    refuse(
+      CSS.replace(
+        `[data-theme="${id}"][data-scheme="dark"] {\n`,
+        `[data-theme="${id}"][data-scheme="dark"] {\n    --idg-color-extra: #ffffff;\n`,
+      ),
+    );
+  });
+
   it("refuses a stylesheet that lacks a block or has one twice", () => {
     const lines = CSS.split("\n");
-    refuse(lines.slice(0, lines.findIndex((line) => line.startsWith("@layer idg.brand"))).join("\n") + "\n");
+    refuse(
+      lines
+        .slice(
+          0,
+          lines.findIndex((line) => line.startsWith("@layer idg.brand")),
+        )
+        .join("\n") + "\n",
+    );
     refuse(CSS + CSS.slice(CSS.indexOf("@layer idg.brand")));
   });
 

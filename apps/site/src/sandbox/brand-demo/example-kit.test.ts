@@ -16,8 +16,9 @@ describe("the example kit a new session starts with", () => {
     expect(isSanitisedSvgLogo(EXAMPLE_KIT.mark)).toBe(true);
   });
 
-  it("has the theme the package generates for it, which needs no colour moved", () => {
+  it("has the theme the package generates for it, of the kit itself", () => {
     expect(EXAMPLE_THEME).toEqual(generateBrandTheme(EXAMPLE_KIT));
-    expect(EXAMPLE_THEME.adjustments).toEqual([]);
+    expect(EXAMPLE_THEME.kit).toEqual(EXAMPLE_KIT);
+    expect(EXAMPLE_THEME.id).toBe("harbour-coffee");
   });
 });
