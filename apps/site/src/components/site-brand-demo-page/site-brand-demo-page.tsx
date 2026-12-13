@@ -311,8 +311,8 @@ export class SiteBrandDemoPage {
           ))}
         </div>
         <p class="brand-caption">
-          Sample components; these buttons do nothing. They can still be focused, to see their
-          focus styles.
+          Sample components; these buttons do nothing. They can still be focused, to see their focus
+          styles.
         </p>
         <div
           class="brand-region"
