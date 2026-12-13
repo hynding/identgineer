@@ -35,6 +35,17 @@ describe("bareImports", () => {
     );
   });
 
+  it("lists the packages a CommonJS module requires, spaced or minified", () => {
+    const source = [
+      'const a = require("left-pad");',
+      "const b = require( '@stencil/core/internal/client' );",
+      'var c=require("minified")',
+      'const d = require("./local.js");',
+      'const e = require("node:fs");',
+    ].join("\n");
+    expect(bareImports(source)).toEqual(["@stencil/core", "left-pad", "minified"]);
+  });
+
   it("does not take a string that ends in the word from for an import", () => {
     expect(bareImports('const x={label:"from",primary:"yes"};')).toEqual([]);
   });

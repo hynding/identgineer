@@ -1,9 +1,11 @@
 // A module is searched as text, not parsed: the packed files are built output, where an import is
-// always written as `from "x"`, `import "x"` or `import("x")`, and minified output drops the spaces.
+// always written as `from "x"`, `import "x"`, `import("x")` or, in CommonJS, `require("x")`, and
+// minified output drops the spaces.
 const SPECIFIER_FORMS: readonly RegExp[] = [
   /\bfrom\s*(["'])([^"'\n]+)\1/g,
   /\bimport\s*(["'])([^"'\n]+)\1/g,
   /\bimport\s*\(\s*(["'])([^"'\n]+)\1\s*\)/g,
+  /\brequire\s*\(\s*(["'])([^"'\n]+)\1\s*\)/g,
 ];
 
 export function packageOfSpecifier(specifier: string): string {
