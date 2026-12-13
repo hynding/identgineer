@@ -5,11 +5,13 @@
  * It contains typing information for all components that exist in this project.
  */
 import { HTMLStencilElement, JSXBase } from "@stencil/core/internal";
+import { BrandTheme } from "@identgineer/brand";
 import { DashboardSource } from "@identgineer/components";
 import { SiteBackend } from "./account/backend";
 import { Catalogue, CatalogueEntry } from "./sandbox/catalogue";
 import { SandboxState } from "./sandbox/state";
 import { FrameworkTab } from "./sandbox/snippets/frameworks";
+export { BrandTheme } from "@identgineer/brand";
 export { DashboardSource } from "@identgineer/components";
 export { SiteBackend } from "./account/backend";
 export { Catalogue, CatalogueEntry } from "./sandbox/catalogue";
@@ -44,6 +46,29 @@ export namespace Components {
           * @default ""
          */
         "view": string;
+    }
+    /**
+     * The demonstration of the brand package: the library's editor over a kit store that lives in this
+     * page, and the library's logo, swatches and export for the kit as saved. A preview of real
+     * components wears the theme the package generated for it, as custom properties set through the
+     * element's style object from the package's own emitter, in a design, layout, UX mode and scheme of
+     * its own. Nothing leaves the page and nothing is stored. The page is drawn on the server as a new
+     * session shows it (`INITIAL_VIEW`), the example theme in the page's stylesheet, so the script
+     * finds what is there and nothing moves when it runs. The editor and the generator behind it are
+     * not part of that first state: they are loaded, and the editor drawn, when a visitor asks for the
+     * editor (or for the export or the colours, which need the generator), as most of the page's
+     * script is theirs.
+     */
+    interface SiteBrandDemoPage {
+        /**
+          * The labels the CMS gives the navigation's pages, as JSON, from the prerenderer.
+          * @default ""
+         */
+        "navigation": string;
+        /**
+          * A seam for a test: called with each theme the generator makes, before it is read into the properties the preview wears. A guard that throws makes the page keep the last theme it could show and say so.
+         */
+        "themeGuard"?: (theme: BrandTheme) => void;
     }
     /**
      * A reading page: one content page drawn as semantic HTML, the title and summary in the hero, the
@@ -279,6 +304,24 @@ declare global {
         new (): HTMLSiteAccountPageElement;
     };
     /**
+     * The demonstration of the brand package: the library's editor over a kit store that lives in this
+     * page, and the library's logo, swatches and export for the kit as saved. A preview of real
+     * components wears the theme the package generated for it, as custom properties set through the
+     * element's style object from the package's own emitter, in a design, layout, UX mode and scheme of
+     * its own. Nothing leaves the page and nothing is stored. The page is drawn on the server as a new
+     * session shows it (`INITIAL_VIEW`), the example theme in the page's stylesheet, so the script
+     * finds what is there and nothing moves when it runs. The editor and the generator behind it are
+     * not part of that first state: they are loaded, and the editor drawn, when a visitor asks for the
+     * editor (or for the export or the colours, which need the generator), as most of the page's
+     * script is theirs.
+     */
+    interface HTMLSiteBrandDemoPageElement extends Components.SiteBrandDemoPage, HTMLStencilElement {
+    }
+    var HTMLSiteBrandDemoPageElement: {
+        prototype: HTMLSiteBrandDemoPageElement;
+        new (): HTMLSiteBrandDemoPageElement;
+    };
+    /**
      * A reading page: one content page drawn as semantic HTML, the title and summary in the hero, the
      * body as an article cut into sections at its level 2 headings, a table of contents built from its
      * headings and, in the docs, the section's navigation and links to the page before and after.
@@ -447,6 +490,7 @@ declare global {
     interface HTMLElementTagNameMap {
         "site-account-link": HTMLSiteAccountLinkElement;
         "site-account-page": HTMLSiteAccountPageElement;
+        "site-brand-demo-page": HTMLSiteBrandDemoPageElement;
         "site-content-page": HTMLSiteContentPageElement;
         "site-dashboard-view": HTMLSiteDashboardViewElement;
         "site-home": HTMLSiteHomeElement;
@@ -490,6 +534,29 @@ declare namespace LocalJSX {
           * @default ""
          */
         "view"?: string;
+    }
+    /**
+     * The demonstration of the brand package: the library's editor over a kit store that lives in this
+     * page, and the library's logo, swatches and export for the kit as saved. A preview of real
+     * components wears the theme the package generated for it, as custom properties set through the
+     * element's style object from the package's own emitter, in a design, layout, UX mode and scheme of
+     * its own. Nothing leaves the page and nothing is stored. The page is drawn on the server as a new
+     * session shows it (`INITIAL_VIEW`), the example theme in the page's stylesheet, so the script
+     * finds what is there and nothing moves when it runs. The editor and the generator behind it are
+     * not part of that first state: they are loaded, and the editor drawn, when a visitor asks for the
+     * editor (or for the export or the colours, which need the generator), as most of the page's
+     * script is theirs.
+     */
+    interface SiteBrandDemoPage {
+        /**
+          * The labels the CMS gives the navigation's pages, as JSON, from the prerenderer.
+          * @default ""
+         */
+        "navigation"?: string;
+        /**
+          * A seam for a test: called with each theme the generator makes, before it is read into the properties the preview wears. A guard that throws makes the page keep the last theme it could show and say so.
+         */
+        "themeGuard"?: (theme: BrandTheme) => void;
     }
     /**
      * A reading page: one content page drawn as semantic HTML, the title and summary in the hero, the
@@ -700,6 +767,9 @@ declare namespace LocalJSX {
         "navigation": string;
         "view": string;
     }
+    interface SiteBrandDemoPageAttributes {
+        "navigation": string;
+    }
     interface SiteContentPageAttributes {
         "navigation": string;
         "page": string;
@@ -733,6 +803,7 @@ declare namespace LocalJSX {
     interface IntrinsicElements {
         "site-account-link": SiteAccountLink;
         "site-account-page": Omit<SiteAccountPage, keyof SiteAccountPageAttributes> & { [K in keyof SiteAccountPage & keyof SiteAccountPageAttributes]?: SiteAccountPage[K] } & { [K in keyof SiteAccountPage & keyof SiteAccountPageAttributes as `attr:${K}`]?: SiteAccountPageAttributes[K] } & { [K in keyof SiteAccountPage & keyof SiteAccountPageAttributes as `prop:${K}`]?: SiteAccountPage[K] };
+        "site-brand-demo-page": Omit<SiteBrandDemoPage, keyof SiteBrandDemoPageAttributes> & { [K in keyof SiteBrandDemoPage & keyof SiteBrandDemoPageAttributes]?: SiteBrandDemoPage[K] } & { [K in keyof SiteBrandDemoPage & keyof SiteBrandDemoPageAttributes as `attr:${K}`]?: SiteBrandDemoPageAttributes[K] } & { [K in keyof SiteBrandDemoPage & keyof SiteBrandDemoPageAttributes as `prop:${K}`]?: SiteBrandDemoPage[K] };
         "site-content-page": Omit<SiteContentPage, keyof SiteContentPageAttributes> & { [K in keyof SiteContentPage & keyof SiteContentPageAttributes]?: SiteContentPage[K] } & { [K in keyof SiteContentPage & keyof SiteContentPageAttributes as `attr:${K}`]?: SiteContentPageAttributes[K] } & { [K in keyof SiteContentPage & keyof SiteContentPageAttributes as `prop:${K}`]?: SiteContentPage[K] };
         "site-dashboard-view": SiteDashboardView;
         "site-home": Omit<SiteHome, keyof SiteHomeAttributes> & { [K in keyof SiteHome & keyof SiteHomeAttributes]?: SiteHome[K] } & { [K in keyof SiteHome & keyof SiteHomeAttributes as `attr:${K}`]?: SiteHomeAttributes[K] } & { [K in keyof SiteHome & keyof SiteHomeAttributes as `prop:${K}`]?: SiteHome[K] };
@@ -768,6 +839,19 @@ declare module "@stencil/core" {
              * client.
              */
             "site-account-page": LocalJSX.IntrinsicElements["site-account-page"] & JSXBase.HTMLAttributes<HTMLSiteAccountPageElement>;
+            /**
+             * The demonstration of the brand package: the library's editor over a kit store that lives in this
+             * page, and the library's logo, swatches and export for the kit as saved. A preview of real
+             * components wears the theme the package generated for it, as custom properties set through the
+             * element's style object from the package's own emitter, in a design, layout, UX mode and scheme of
+             * its own. Nothing leaves the page and nothing is stored. The page is drawn on the server as a new
+             * session shows it (`INITIAL_VIEW`), the example theme in the page's stylesheet, so the script
+             * finds what is there and nothing moves when it runs. The editor and the generator behind it are
+             * not part of that first state: they are loaded, and the editor drawn, when a visitor asks for the
+             * editor (or for the export or the colours, which need the generator), as most of the page's
+             * script is theirs.
+             */
+            "site-brand-demo-page": LocalJSX.IntrinsicElements["site-brand-demo-page"] & JSXBase.HTMLAttributes<HTMLSiteBrandDemoPageElement>;
             /**
              * A reading page: one content page drawn as semantic HTML, the title and summary in the hero, the
              * body as an article cut into sections at its level 2 headings, a table of contents built from its

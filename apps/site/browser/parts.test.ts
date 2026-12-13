@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ENGINE_KEYS, PARTS, accountFitTag, fitTag, partProblems } from "./parts";
 
 describe("the browser suite's parts", () => {
-  it("are each engine's fit sweep in eight, by page, the narrow-window sweep of the examples in each engine, the axe sweep of the looks, the account's suites, the sandbox's sweep, its frame with scrollbars shown, its slot editor and its variation bar, the navigation's rows at every width, the identity demo, the tracking demo, the layouts and the rest", () => {
+  it("are each engine's fit sweep in eight, by page, the narrow-window sweep of the examples in each engine, the axe sweep of the looks, the account's suites, the sandbox's sweep, its frame with scrollbars shown, its slot editor and its variation bar, the navigation's rows at every width, the identity demo, the tracking demo, the brand demo, the layouts and the rest", () => {
     expect(Object.keys(PARTS)).toEqual([
       "chromium-home",
       "chromium-identity",
@@ -46,6 +46,7 @@ describe("the browser suite's parts", () => {
       "rows",
       "identity-demo",
       "tracking-demo",
+      "brand-demo",
       "layouts",
       "rest-1",
       "rest-2",
@@ -62,6 +63,7 @@ describe("the browser suite's parts", () => {
     expect(PARTS.rows).toEqual(["--grep", "@rows-sweep"]);
     expect(PARTS["identity-demo"]).toEqual(["--grep", "@identity-demo"]);
     expect(PARTS["tracking-demo"]).toEqual(["--grep", "@tracking-demo"]);
+    expect(PARTS["brand-demo"]).toEqual(["--grep", "@brand-demo"]);
     expect(PARTS["no-style-queries-signed-in"]).toEqual([
       "--grep",
       "@fit-no-style-queries-signed-in",
@@ -69,12 +71,12 @@ describe("the browser suite's parts", () => {
     expect(PARTS["examples-no-calc-size-b"]).toEqual(["--grep", "@examples-no-calc-size-b"]);
     expect(PARTS.layouts).toEqual([
       "--grep-invert",
-      "@fit-|@examples-|@tables-|@axe-|@account-|@sandbox-fit|@sandbox-height|@sandbox-snippets|@sandbox-slots|@sandbox-look|@rows-sweep|@identity-demo|@tracking-demo",
+      "@fit-|@examples-|@tables-|@axe-|@account-|@sandbox-fit|@sandbox-height|@sandbox-snippets|@sandbox-slots|@sandbox-look|@rows-sweep|@identity-demo|@tracking-demo|@brand-demo",
       "layouts.browser",
     ]);
     expect(PARTS["rest-1"]).toEqual([
       "--grep-invert",
-      "@fit-|@examples-|@tables-|@axe-|@account-|@sandbox-fit|@sandbox-height|@sandbox-snippets|@sandbox-slots|@sandbox-look|@rows-sweep|@identity-demo|@tracking-demo",
+      "@fit-|@examples-|@tables-|@axe-|@account-|@sandbox-fit|@sandbox-height|@sandbox-snippets|@sandbox-slots|@sandbox-look|@rows-sweep|@identity-demo|@tracking-demo|@brand-demo",
       "/browser/(navigation|gallery|tables|rules|balance)",
     ]);
   });

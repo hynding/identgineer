@@ -70,6 +70,19 @@ export const PAGE_BUDGETS: Readonly<Record<string, PageBudget>> = {
       "rules are not in the site's own stylesheet, which every page loads.",
     limits: { cssBytes: 44_200 },
   },
+  "/sandbox/brand/": {
+    reason:
+      "The page draws the logo, with the library's card, alert, progress bar, stat and badges: " +
+      "295,213 bytes of JavaScript in every run, which is 213 over the default. The brand " +
+      "generator, the editor (343 KB, the largest of the brand components) and the session that " +
+      "holds them are not part of that: they are loaded when a visitor asks for the editor, the " +
+      "export or the colours of the saved kit, and cost nothing before. It loads one stylesheet " +
+      "of its own besides the tokens, the site's and the table cards' (assets/brand-demo.css, " +
+      "13,018 bytes: the demo pages' shared rules, the page's own and the example kit's theme as " +
+      "the brand package emits it, in one file built when the page is prerendered): 45,269 bytes " +
+      "of style in every run, with the response headers the site sends on each file.",
+    limits: { javascriptBytes: 295_300, cssBytes: 45_300 },
+  },
   "/sandbox/": {
     reason: `${SANDBOX_FRAME_LOAD}60 KB of style in all, the frame's 15 KB of it.`,
     limits: { cssBytes: 62_000 },

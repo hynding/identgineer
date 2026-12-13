@@ -20,6 +20,7 @@ export type PageComponent =
   | "site-sandbox-page"
   | "site-identity-demo-page"
   | "site-tracking-demo-page"
+  | "site-brand-demo-page"
   | "site-sandbox-frame"
   | "site-not-found";
 
@@ -45,7 +46,8 @@ interface LivePage extends RouteFields {
     | "site-variations"
     | "site-sandbox-page"
     | "site-identity-demo-page"
-    | "site-tracking-demo-page";
+    | "site-tracking-demo-page"
+    | "site-brand-demo-page";
 }
 
 /** A reading page, drawn by one component from the content page of its slug. */
@@ -294,6 +296,16 @@ export const ROUTES: readonly Route[] = [
       "Record events with the real tracker, behind consent, and watch them reach an ingest and a dashboard that live only in this page.",
     status: "live",
     component: "site-tracking-demo-page",
+  },
+  {
+    path: "/sandbox/brand/",
+    parent: "/sandbox/",
+    label: "Brand demo",
+    title: "Brand demo",
+    description:
+      "Build a brand with the real brand package and its components, and see the theme it generates on real components in any design, layout and UX mode.",
+    status: "live",
+    component: "site-brand-demo-page",
   },
 ];
 

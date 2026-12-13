@@ -781,7 +781,8 @@ export class SiteTrackingDemoPage {
           <h1 id="page-title">Tracking demo</h1>
           <p class="lede">
             Record events with the library&apos;s tracker behind its consent components, and watch
-            them reach an endpoint and a dashboard that live only in this page.
+            them reach an endpoint and a dashboard that live only in this page. The{" "}
+            <a href="/sandbox/brand/">brand demo</a> does the same for brand kits.
           </p>
         </div>
         <div class="demo">

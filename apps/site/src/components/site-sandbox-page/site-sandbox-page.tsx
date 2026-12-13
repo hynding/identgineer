@@ -1586,7 +1586,8 @@ export class SiteSandboxPage {
           <p class="lede">
             The <a href="/sandbox/identity/">identity demo</a> runs the whole account flow in the
             page, against a backend that lives only there. The{" "}
-            <a href="/sandbox/tracking/">tracking demo</a> does the same for the tracker.
+            <a href="/sandbox/tracking/">tracking demo</a> does the same for the tracker, and the{" "}
+            <a href="/sandbox/brand/">brand demo</a> for brand kits.
           </p>
         </div>
         <div class="sandbox">

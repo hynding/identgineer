@@ -44,6 +44,7 @@ describe("where a sign-in leads", () => {
       "/sandbox/",
       "/sandbox/identity/",
       "/sandbox/tracking/",
+      "/sandbox/brand/",
     ]);
   });
 

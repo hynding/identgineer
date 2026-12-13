@@ -15,6 +15,7 @@
     "lighthouse:check": "node lighthouse/run.ts --check"
   },
   "dependencies": {
+    "@identgineer/brand": "workspace:*",
     "@identgineer/components": "workspace:*",
     "@identgineer/identity": "workspace:*",
     "@identgineer/tokens": "workspace:*",

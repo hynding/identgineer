@@ -1,0 +1,126 @@
+/* The brand demo's own rules. They follow the demo pages' shared rules (demo.css) in the one stylesheet the
+   page loads, then the example kit's theme as the brand package emits it, and the site's own (site.css) comes before
+   all of them. Sizes are tokens, in rem where a threshold is, and no rule here changes a size at 100% text. */
+
+/* A kit of the list: its name, which wraps where the column is short, and the button that edits it. */
+.brand-kits {
+  display: grid;
+  gap: var(--idg-space-xs);
+  inline-size: 100%;
+  max-inline-size: min(100%, var(--idg-size-l));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.brand-kits li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--idg-space-2xs) var(--idg-space-s);
+  align-items: center;
+  min-inline-size: 0;
+}
+
+.brand-kit-name {
+  min-inline-size: 0;
+  overflow-wrap: break-word;
+}
+
+/* A status with no words yet is an empty paragraph: in the accessibility tree and with no height. The caption is as quiet. */
+.demo .brand-said,
+.demo .brand-caption {
+  max-inline-size: min(100%, var(--idg-density-measure));
+  color: var(--idg-color-text-muted);
+}
+
+.brand-logos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--idg-space-m);
+  align-items: center;
+}
+
+.brand-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: var(--idg-space-s);
+  inline-size: 100%;
+}
+
+.brand-controls > * {
+  min-inline-size: 0;
+}
+
+/*
+ * The region wears the brand's theme and its own design, layout, UX mode and scheme, so what it
+ * draws is the tokens' and not the page's: its text size is the type scale of its own mode.
+ */
+.brand-region {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--idg-space-m);
+  inline-size: 100%;
+  padding: clamp(var(--idg-space-2xs), 4cqi, var(--idg-space-m));
+  border: var(--idg-border-width) var(--idg-border-style) var(--idg-color-border);
+  border-radius: var(--idg-shape-radius-lg);
+  background: var(--idg-color-bg);
+  color: var(--idg-color-text);
+  font-family: var(--idg-font-family-body);
+  font-size: calc(var(--idg-font-size-step-0) * var(--idg-ux-type-scale));
+  overflow-wrap: break-word;
+}
+
+.brand-region > * {
+  min-inline-size: 0;
+}
+
+.brand-region p {
+  margin: 0 0 var(--idg-space-xs);
+}
+
+.brand-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--idg-space-xs);
+  align-items: center;
+}
+
+/*
+ * The notice and the caption under the preview's controls hold longer words than the other demos'
+ * ("appearance", "components"), and in a wide design with a UX mode that enlarges the text, on a
+ * phone with the text enlarged, one of them is wider than the column. As the steps do, the text is
+ * sized to the column in a column too narrow for the text (in rem, so the threshold follows the
+ * browser's text size and not the UX mode's). The editor's text is the page's own scale in such a
+ * column: a hex field keeps room for eight digits of the monospace face, which is wider than the
+ * field when a design with thick borders and a UX mode that enlarges the text meet, so the editor
+ * does not take that mode's enlargement on top of the browser's.
+ */
+@container (inline-size < 12rem) {
+  .demo .demo-notice p,
+  .demo .brand-caption {
+    font-size: min(1em, 13cqi);
+  }
+
+  .demo-section > idg-brand-editor {
+    --idg-ux-type-scale: 1;
+  }
+}
+
+/*
+ * The editor's form is a size container, which has no width of its own, so a host that shrinks to its
+ * content (the demo's sections do, as their items start at the start) is as narrow as the form's
+ * padding when the guidelines beside it are not shown. The host takes the column.
+ */
+.demo-section > idg-brand-editor {
+  inline-size: 100%;
+}
+
+/*
+ * The colours and the export are drawn only while their disclosure is open. The disclosure and what
+ * is in it take the column as the editor does, so the grid of chips is as wide as it is given.
+ */
+.demo-section > details,
+.demo-section > details > :is(idg-brand-swatches, idg-brand-export) {
+  inline-size: 100%;
+}
