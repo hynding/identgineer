@@ -45,6 +45,19 @@ describe("the document a page is rendered from", () => {
     expect(head).not.toMatch(/bootstrap\.js"[^>]*(?:async|defer|type=)/);
   });
 
+  it("runs a page's own inline script, where it has one, right after the bootstrap and before any stylesheet", () => {
+    const script = '(function(){document.documentElement.setAttribute("data-x","")})();';
+    const own = renderDocument({
+      metadata: METADATA,
+      component: "site-sandbox-page",
+      assets: { ...ASSETS, inlineScript: script },
+    });
+    expect(own).toContain(`<script>${script}</script>`);
+    expect(own.indexOf(`<script>${script}`)).toBeGreaterThan(own.indexOf("/assets/bootstrap.js"));
+    expect(own.indexOf(`<script>${script}`)).toBeLessThan(own.indexOf("/assets/tokens.css"));
+    expect(html).not.toMatch(/<script>/);
+  });
+
   it("links every stylesheet as a render-blocking link, tokens first", () => {
     expect(head).toContain('<link rel="stylesheet" href="/assets/tokens.css">');
     expect(head).toContain('<link rel="stylesheet" href="/assets/site.css">');
