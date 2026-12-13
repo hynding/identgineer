@@ -414,6 +414,11 @@ async function recordShifts(page: Page): Promise<void> {
 }
 
 test.describe("the compare view moves nothing", () => {
+  interface Size {
+    readonly width: number;
+    readonly height: number;
+  }
+
   const WINDOWS = [
     { width: 320, height: 640 },
     { width: 390, height: 844 },
@@ -483,9 +488,22 @@ test.describe("the compare view moves nothing", () => {
     );
   }
 
-  for (const size of [...WINDOWS, { width: 2560, height: 1440 }]) {
+  // The page's own layout at every window size, and the layouts that narrow the sandbox's column
+  // so that the two looks are stacked (a split hero's, a phone's) or keep them side by side.
+  const loads: readonly { readonly layout?: string; readonly size: Size }[] = [
+    ...[...WINDOWS, { width: 2560, height: 1440 }].map((size) => ({ size })),
+    { layout: "split-hero", size: { width: 1024, height: 768 } },
+    { layout: "split-hero", size: { width: 1440, height: 900 } },
+    { layout: "split-hero", size: { width: 390, height: 844 } },
+    { layout: "side-rail", size: { width: 1024, height: 768 } },
+    { layout: "side-rail", size: { width: 1440, height: 900 } },
+    { layout: "dashboard", size: { width: 1440, height: 900 } },
+    { layout: "centered", size: { width: 1920, height: 1080 } },
+    { layout: "magazine", size: { width: 1280, height: 800 } },
+  ];
+  for (const { layout, size } of loads) {
     test(
-      `at load with compare=1 in the address, from the preview down, at ${String(size.width)}x${String(size.height)}`,
+      `at load with compare=1 in the address, from the preview down, at ${String(size.width)}x${String(size.height)}${layout === undefined ? "" : ` in ${layout}`}`,
       TAG,
       async ({ page }) => {
         test.setTimeout(60_000);
@@ -493,7 +511,7 @@ test.describe("the compare view moves nothing", () => {
         await page.setViewportSize(size);
         await openCompared(
           page,
-          "/sandbox/#v=1&component=idg-button&compare=1&compare.theme=ember",
+          `/sandbox/${layout === undefined ? "" : `?idg-layout=${layout}`}#v=1&component=idg-button&compare=1&compare.theme=ember`,
         );
         await page.waitForLoadState("networkidle");
         await page.waitForTimeout(500);
@@ -631,6 +649,199 @@ test.describe("the panels as the document arrives", () => {
       }
     }
   }
+});
+
+// The page's root is marked before the first paint when the address turns the compare view on,
+// by a script inlined into the head and allowed by its hash in the page's policy, so that the
+// stylesheet holds the second look's place from the first paint; the page keeps the mark equal to
+// its state from then on, so that no place is held for a look that is not drawn.
+test.describe("the compare mark", () => {
+  test.use({ baseURL: SERVED_IN_TWO_ORIGIN });
+  const EVENTS_PANEL = '<section class="sandbox-panel" aria-labelledby="sandbox-events"';
+  const COMPARED = "#v=1&component=idg-button&compare=1&compare.theme=ember";
+  const SINGLE = "#v=1&component=idg-button";
+  /** Names no component of the catalogue: the script marks it, the page draws no compare view. */
+  const MALFORMED = "#v=1&component=idg-nonsense&compare=1";
+
+  /** Opens the page with the document held before the events panel. */
+  async function held(page: Page, hash: string) {
+    const served = await serveInTwo("/sandbox/", EVENTS_PANEL);
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.goto(`/sandbox/?idg-layout=split-hero${hash}`, { waitUntil: "commit" });
+    await page.waitForFunction(
+      () =>
+        document.querySelector('[aria-labelledby="sandbox-slots"]') !== null &&
+        document.querySelector('[aria-labelledby="sandbox-events"]') === null,
+    );
+    return served;
+  }
+
+  /** The mark, the stages drawn, and whether the reserve's two boxes are there. */
+  const markOf = (page: Page) =>
+    page.evaluate(() => {
+      const preview = document.querySelector(".sandbox-preview");
+      if (preview === null) throw new Error("no preview");
+      const reserve = ["::before", "::after"].map(
+        (part) => getComputedStyle(preview, part).content !== "none",
+      );
+      return {
+        marked: document.documentElement.hasAttribute("data-sandbox-compare"),
+        stages: preview.querySelectorAll(".sandbox-stage").length,
+        reserve,
+        // Nothing of the preview below its last stage: no place held for a look not drawn.
+        gap: Math.round(
+          preview.getBoundingClientRect().bottom -
+            ([...preview.querySelectorAll(".sandbox-stage")].at(-1)?.getBoundingClientRect()
+              .bottom ?? 0),
+        ),
+      };
+    });
+
+  for (const [hash, compared, kept] of [
+    [COMPARED, true, true],
+    [SINGLE, false, false],
+    [MALFORMED, true, false],
+  ] as const) {
+    test(
+      `is ${compared ? "" : "not "}on the root at the first paint for ${hash}, and ${kept ? "kept" : "not there"} once the page has hydrated`,
+      TAG,
+      async ({ page }) => {
+        const served = await held(page, hash);
+        try {
+          expect(await markOf(page)).toEqual({
+            marked: compared,
+            stages: 1,
+            reserve: [compared, compared],
+            gap: compared ? (expect.any(Number) as unknown as number) : 0,
+          });
+          served.release();
+          await hydrated(page, "site-sandbox-page");
+          await expect(page.locator(".sandbox-stage")).toHaveCount(kept ? 2 : 1);
+          expect(await markOf(page)).toEqual({
+            marked: kept,
+            stages: kept ? 2 : 1,
+            reserve: [false, false],
+            gap: 0,
+          });
+        } finally {
+          served.release();
+          await served.close();
+        }
+      },
+    );
+  }
+
+  for (const [from, to] of [
+    [COMPARED, SINGLE],
+    [SINGLE, COMPARED],
+  ] as const) {
+    test(
+      `follows an address changed before the page hydrates, from ${from} to ${to}`,
+      TAG,
+      async ({ page }) => {
+        const served = await held(page, from);
+        try {
+          await page.evaluate((hash) => {
+            history.replaceState(null, "", hash);
+          }, to);
+          served.release();
+          await hydrated(page, "site-sandbox-page");
+          const comparing = to === COMPARED;
+          await expect(page.locator(".sandbox-stage")).toHaveCount(comparing ? 2 : 1);
+          expect(await markOf(page)).toEqual({
+            marked: comparing,
+            stages: comparing ? 2 : 1,
+            reserve: [false, false],
+            gap: 0,
+          });
+        } finally {
+          served.release();
+          await served.close();
+        }
+      },
+    );
+  }
+
+  test("follows the switch, the address, and back and forward", TAG, async ({ page }) => {
+    const served = await serveInTwo("/sandbox/", EVENTS_PANEL);
+    served.release();
+    try {
+      await page.setViewportSize({ width: 1024, height: 768 });
+      await page.goto(`/sandbox/?idg-layout=split-hero${SINGLE}`);
+      await hydrated(page, "site-sandbox-page");
+      const expectMark = async (comparing: boolean) => {
+        await expect(page.locator(".sandbox-stage")).toHaveCount(comparing ? 2 : 1);
+        expect(await markOf(page)).toEqual({
+          marked: comparing,
+          stages: comparing ? 2 : 1,
+          reserve: [false, false],
+          gap: 0,
+        });
+      };
+      await expectMark(false);
+      await page.evaluate((hash) => {
+        window.location.hash = hash;
+      }, COMPARED);
+      await expectMark(true);
+      await page.goBack();
+      await expectMark(false);
+      await page.goForward();
+      await expectMark(true);
+      await revealBar(page);
+      await toggle(page).locator("input").dispatchEvent("click");
+      await expectMark(false);
+      await toggle(page).locator("input").dispatchEvent("click");
+      await expectMark(true);
+    } finally {
+      await served.close();
+    }
+  });
+
+  test(
+    "is set by the page's own script alone: an inline script of any other text is refused",
+    TAG,
+    async ({ browser }) => {
+      // A page of its own, outside the suite's fixture, which fails a test on the violation this
+      // test causes on purpose.
+      const served = await serveInTwo("/sandbox/", EVENTS_PANEL);
+      served.release();
+      const context = await browser.newContext({ baseURL: SERVED_IN_TWO_ORIGIN });
+      try {
+        const page = await context.newPage();
+        await page.addInitScript(() => {
+          const refused: string[] = [];
+          Object.assign(window, { refused });
+          document.addEventListener("securitypolicyviolation", (event) => {
+            refused.push(`${event.effectiveDirective} ${event.sample}`);
+          });
+        });
+        await page.route("**/sandbox/?*", async (route) => {
+          const answer = await route.fetch();
+          const html = (await answer.text()).replace(
+            "<title>",
+            '<script>document.documentElement.setAttribute("data-injected","")</script><title>',
+          );
+          await route.fulfill({ response: answer, body: html });
+        });
+        await page.goto(`/sandbox/?idg-layout=split-hero${COMPARED}`);
+        await hydrated(page, "site-sandbox-page");
+        expect(
+          await page.evaluate(() => ({
+            marked: document.documentElement.hasAttribute("data-sandbox-compare"),
+            injected: document.documentElement.hasAttribute("data-injected"),
+            refused: (window as unknown as { refused: string[] }).refused,
+          })),
+        ).toEqual({
+          marked: true,
+          injected: false,
+          refused: [expect.stringMatching(/^script-src-elem/) as unknown as string],
+        });
+      } finally {
+        await context.close();
+        await served.close();
+      }
+    },
+  );
 });
 
 test.describe("the token inspector, compared", () => {
