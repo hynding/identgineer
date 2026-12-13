@@ -25,15 +25,19 @@
   "exports": {
     ".": {
       "types": "./dist/types/index.d.ts",
-      "import": "./dist/index.js"
+      "default": "./dist/index.js"
     },
     "./loader": {
       "types": "./loader/index.d.ts",
-      "import": "./loader/index.js"
+      "default": "./loader/index.js"
     },
     "./custom-elements": {
       "types": "./dist/components/index.d.ts",
-      "import": "./dist/components/index.js"
+      "default": "./dist/components/index.js"
+    },
+    "./custom-elements/idg-*": {
+      "types": "./dist/components/idg-*.d.ts",
+      "default": "./dist/components/idg-*.js"
     },
     "./docs.json": "./dist/docs.json",
     "./button-look.css": "./dist/button-look.css",
@@ -48,15 +52,19 @@
     "exports": {
       ".": {
         "types": "./dist/types/index.d.ts",
-        "import": "./dist/index.js"
+        "default": "./dist/index.js"
       },
       "./loader": {
         "types": "./loader/index.d.ts",
-        "import": "./loader/index.js"
+        "default": "./loader/index.js"
       },
       "./custom-elements": {
         "types": "./dist/components/index.d.ts",
-        "import": "./dist/components/index.js"
+        "default": "./dist/components/index.js"
+      },
+      "./custom-elements/idg-*": {
+        "types": "./dist/components/idg-*.d.ts",
+        "default": "./dist/components/idg-*.js"
       },
       "./docs.json": "./dist/docs.json",
       "./button-look.css": "./dist/button-look.css"

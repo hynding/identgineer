@@ -20,16 +20,21 @@ import {
 } from "./packages.ts";
 import type { Problem } from "./problem.ts";
 
-// Stencil's custom elements need a browser to be imported; their entries are resolved and typed here
-// and imported by the browser suites.
+// Stencil's custom elements need a DOM to be imported: their entries are resolved and typed here, and
+// one element module is imported and defined in a DOM implementation (the browser suites do the rest).
 const RESOLVE_ONLY = ["@identgineer/components"];
+const DOM_MODULE = createRequire(join(REPOSITORY_ROOT, "packages/variations/package.json")).resolve(
+  "happy-dom",
+);
 const UPDATE = process.argv.includes("--update");
 
 const NOTES: Partial<Record<ShippedPackageDirectory, readonly string[]>> = {
   components: [
     "# Lazy bundles and their shared chunks carry a content hash in their name, so a pattern holds",
-    "# them, with bounds on how many there are and how large: there is one p-{hex}.entry.js for each",
-    "# group of stencil-bundles.ts, so that count changes only with that list.",
+    "# them. A shared chunk has a pattern of its own (its stem, then {hash}) that matches exactly one",
+    "# file for esm and for cjs, so a chunk that is added, renamed or gone is a change to review here.",
+    "# The p-{hash}.js and p-{hex}.entry.js files of dist/identgineer have only hashes for names, so",
+    "# their counts are pinned exactly; the .entry.js count changes only with stencil-bundles.ts.",
   ],
 };
 
@@ -90,6 +95,13 @@ try {
     {
       resolveOnly: RESOLVE_ONLY,
       workspacePackages: names,
+      define: [
+        {
+          specifier: "@identgineer/components/custom-elements/idg-button",
+          tag: "idg-button",
+          domModule: DOM_MODULE,
+        },
+      ],
       installedDependency: (name, wantedBy) => {
         const path = join(
           REPOSITORY_ROOT,

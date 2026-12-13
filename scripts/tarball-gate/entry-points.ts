@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { listEntries, type Entry } from "./entry-list.ts";
 import type { PackedTarball } from "./pack.ts";
@@ -12,7 +12,77 @@ export interface EntryPointOptions {
   /** Where a dependency of a tarball can be found in this workspace, by package name. */
   readonly installedDependency: (name: string, from: string) => string | undefined;
   readonly workspacePackages: readonly string[];
+  /**
+   * Element modules to import in a DOM and define: a custom element's module only works with a
+   * DOM, so the import is run against `domModule` (a DOM implementation this workspace installs).
+   */
+  readonly define?: readonly ElementDefinition[];
 }
+
+export interface ElementDefinition {
+  /** The entry to import, as a user writes it. */
+  readonly specifier: string;
+  /** The tag its `defineCustomElement()` must register. */
+  readonly tag: string;
+  /** Absolute path of the DOM implementation's module, which exports `Window`. */
+  readonly domModule: string;
+}
+
+// A file of a tarball may only resolve to files of the consumer or of a package linked into it. A
+// node_modules above the consumer (a temporary folder can sit below one) must not satisfy an import
+// that no package declares, so such a resolution fails the import instead of passing it.
+const GUARD_SCRIPT = `
+import { readdirSync, realpathSync } from "node:fs";
+import { registerHooks } from "node:module";
+import { fileURLToPath } from "node:url";
+const consumer = realpathSync(process.cwd());
+const modules = consumer + "/node_modules";
+const allowed = [consumer];
+const tarballs = [];
+for (const entry of readdirSync(modules)) {
+  const names = entry.startsWith("@") ? readdirSync(modules + "/" + entry).map((name) => entry + "/" + name) : [entry];
+  for (const name of names) {
+    const real = realpathSync(modules + "/" + name);
+    allowed.push(real);
+    if (real.startsWith(modules + "/")) tarballs.push(real);
+  }
+}
+registerHooks({
+  resolve(specifier, context, next) {
+    const result = next(specifier, context);
+    if (!context.parentURL?.startsWith("file:") || !result.url.startsWith("file:")) return result;
+    const parent = fileURLToPath(context.parentURL);
+    const target = fileURLToPath(result.url);
+    if (tarballs.some((root) => parent.startsWith(root + "/")) && !allowed.some((root) => target.startsWith(root + "/"))) {
+      throw new Error(parent.slice(modules.length + 1) + " imports " + specifier + ", which resolved to " + target + ", outside the consumer");
+    }
+    return result;
+  },
+});
+`;
+
+const DEFINE_SCRIPT = `
+import { readFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+const definitions = JSON.parse(readFileSync(new URL("./define.json", import.meta.url), "utf8"));
+const problems = [];
+for (const { specifier, tag, domModule } of definitions) {
+  const { Window } = await import(pathToFileURL(domModule).href);
+  const window = new Window();
+  for (const name of ["window", "document", "HTMLElement", "customElements", "CustomEvent", "Event", "Node", "Element", "ShadowRoot", "CSSStyleSheet", "MutationObserver"]) {
+    Object.defineProperty(globalThis, name, { value: name === "window" ? window : window[name], configurable: true, writable: true });
+  }
+  try {
+    const module = await import(specifier);
+    module.defineCustomElement();
+    if (!window.customElements.get(tag)) problems.push(specifier + ": defineCustomElement() did not register <" + tag + ">");
+  } catch (error) {
+    problems.push(specifier + ": could not be imported and defined: " + String(error.message).split("\\n")[0]);
+  }
+  await window.happyDOM.close();
+}
+console.log(JSON.stringify(problems));
+`;
 
 const RESOLVE_SCRIPT = `
 import { existsSync, realpathSync } from "node:fs";
@@ -125,8 +195,9 @@ export function checkEntryPoints(
     return [...problems, { rule: "entry-points", message: (error as Error).message }];
   }
   writeFileSync(join(consumerDirectory, "entries.json"), JSON.stringify(entries));
+  writeFileSync(join(consumerDirectory, "guard.mjs"), GUARD_SCRIPT);
   writeFileSync(join(consumerDirectory, "resolve.mjs"), RESOLVE_SCRIPT);
-  const resolved = run(process.execPath, ["resolve.mjs"], consumerDirectory);
+  const resolved = run(process.execPath, ["--import", "./guard.mjs", "resolve.mjs"], consumerDirectory);
   if (resolved.status !== 0) {
     problems.push({
       rule: "entry-points",
@@ -137,8 +208,24 @@ export function checkEntryPoints(
       problems.push({ rule: "entry-points", message });
     }
   }
+  if (options.define !== undefined && options.define.length > 0) {
+    problems.push(...checkDefinitions(options.define, consumerDirectory));
+  }
   problems.push(...checkTypes(entries, consumerDirectory, typescriptCompiler));
   return problems;
+}
+
+function checkDefinitions(
+  definitions: readonly ElementDefinition[],
+  consumerDirectory: string,
+): Problem[] {
+  writeFileSync(join(consumerDirectory, "define.json"), JSON.stringify(definitions));
+  writeFileSync(join(consumerDirectory, "define.mjs"), DEFINE_SCRIPT);
+  const result = run(process.execPath, ["--import", "./guard.mjs", "define.mjs"], consumerDirectory);
+  if (result.status !== 0) {
+    return [{ rule: "entry-points", message: `the element script failed: ${result.stderr}` }];
+  }
+  return (JSON.parse(result.stdout) as string[]).map((message) => ({ rule: "entry-points", message }));
 }
 
 /** A compiler reads the types of every typed entry, with Node's own ESM resolution, and declaration files are checked. */
