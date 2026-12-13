@@ -99,7 +99,8 @@ test(
           inForce: scale(editor) !== scale(document.documentElement),
         };
       });
-      if (seen === undefined) return expect(seen).toBeDefined();
+      expect(seen, "the editor and the container the rule answers to").toBeDefined();
+      if (seen === undefined) return;
       if (seen.inForce !== seen.inline < 12 * seen.rem) {
         wrong.push(
           `${String(width)}px: the column is ${String(seen.inline)}px, the rule is ${seen.inForce ? "" : "not "}in force`,
