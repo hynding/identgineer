@@ -2133,7 +2133,9 @@ frame is not in the page or fetched until Compare is on and is gone when it is o
 fixed and sticky elements and the shell's shadow root among them, moves in window coordinates as
 Compare is turned on and off, at six window sizes; that the page has no layout shift at the preview
 or below as it loads with `compare=1`, at seven window sizes (the stage note of a single preview
-collapsing as its frame is shown, issue 127, is main's and is left out); the inspector's marks,
+collapsing as its frame is shown, issue 127, is main's and is left out, as is a panel moved along
+its row by a browser that paints the document while it is still arriving, which the page does with
+or without the compare view); the inspector's marks,
 equal to the values read from each frame's own document, its list of only those that differ, and
 either side's values equal to a page of that look alone; that it fits from 320 to 1920px in every
 design, layout and UX mode at 100% and 200% text with both bars open; and axe in the eight
