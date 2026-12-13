@@ -409,6 +409,7 @@ describe("the identity demo", () => {
       "/sandbox/",
       "/sandbox/identity/",
       "/sandbox/tracking/",
+      "/sandbox/brand/",
     ]);
     expect(neighboursOf("/sandbox/identity/").previous?.path).toBe("/sandbox/");
   });
@@ -454,5 +455,34 @@ describe("the tracking demo", () => {
     });
     expect(isAccountPath("/sandbox/tracking/")).toBe(false);
     expect(livePaths().has("/sandbox/tracking/")).toBe(true);
+  });
+});
+
+describe("the brand demo", () => {
+  const demo = live.find((route) => route.path === "/sandbox/brand/");
+
+  it("is a live page of the sandbox's section, drawn by a component of its own, after the tracking demo", () => {
+    expect(demo).toMatchObject({
+      parent: "/sandbox/",
+      component: "site-brand-demo-page",
+      label: "Brand demo",
+    });
+    expect(neighboursOf("/sandbox/brand/")).toMatchObject({
+      previous: { path: "/sandbox/tracking/" },
+    });
+  });
+
+  it("is in no navigation, footer or list of the home page, whose links are the top-level pages", () => {
+    expect(navigationRoutes().map((route) => route.path)).not.toContain("/sandbox/brand/");
+    expect(linkableRoutes().map((route) => route.path)).not.toContain("/sandbox/brand/");
+  });
+
+  it("is prerendered to its own page, and is not an account page, which are one visitor's", () => {
+    expect(prerenderedPages().find((page) => page.path === "/sandbox/brand/")).toMatchObject({
+      file: "sandbox/brand/index.html",
+      component: "site-brand-demo-page",
+    });
+    expect(isAccountPath("/sandbox/brand/")).toBe(false);
+    expect(livePaths().has("/sandbox/brand/")).toBe(true);
   });
 });
