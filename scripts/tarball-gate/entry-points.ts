@@ -3,7 +3,7 @@ import { cpSync, mkdirSync, realpathSync, symlinkSync, writeFileSync } from "nod
 import { dirname, join } from "node:path";
 import { listEntries, type Entry } from "./entry-list.ts";
 import type { PackedTarball } from "./pack.ts";
-import { resolutionDiagnostics } from "./tsc-diagnostics.ts";
+import { typeCheckProblems } from "./tsc-diagnostics.ts";
 import type { Problem } from "./problem.ts";
 
 export interface EntryPointOptions {
@@ -173,9 +173,5 @@ function checkTypes(
     }),
   );
   const result = run(process.execPath, [compiler, "-p", "tsconfig.json"], consumerDirectory);
-  if (result.status === 0) return [];
-  return resolutionDiagnostics(result.stdout).map((line) => ({
-    rule: "types",
-    message: `types do not resolve: ${line}`,
-  }));
+  return typeCheckProblems(result);
 }

@@ -1,23 +1,26 @@
-// The errors that mean a user's compiler cannot find what a package points at. The declaration
-// files Stencil generates also carry errors of other kinds (a type named but not imported), which a
-// consumer who skips the check of libraries never sees; those are listed in docs/PACKAGES.md, not
-// hidden here, and this gate holds the line on what it can enforce: every import resolves.
-const RESOLUTION_ERRORS = [
-  "TS2307",
-  "TS2305",
-  "TS2724",
-  "TS2792",
-  "TS2834",
-  "TS2835",
-  "TS7016",
-  "TS1479",
-];
+import type { Problem } from "./problem.ts";
 
-export function resolutionDiagnostics(output: string): string[] {
-  return output.split("\n").filter((line) => {
-    const code = /error (TS\d+):/.exec(line)?.[1];
-    if (code === undefined || !RESOLUTION_ERRORS.includes(code)) return false;
-    const file = line.split("(")[0] ?? "";
-    return !file.includes("node_modules/") || file.includes("node_modules/@identgineer/");
-  });
+export interface CompilerRun {
+  readonly status: number | null;
+  readonly stdout: string;
+  readonly stderr: string;
+}
+
+/**
+ * Every error the compiler reports about the clean project is a problem: there is no exemption,
+ * for a file or a code, because a consumer who does not skip the check of libraries sees them all.
+ * A run that failed without printing one (a crash, a bad option) fails too, with what it printed.
+ */
+export function typeCheckProblems(run: CompilerRun): Problem[] {
+  if (run.status === 0) return [];
+  const errors = run.stdout.split("\n").filter((line) => /\berror TS\d+:/.test(line));
+  if (errors.length > 0) {
+    return errors.map((line) => ({ rule: "types", message: `types do not check: ${line}` }));
+  }
+  const printed = `${run.stdout}${run.stderr}`.trim();
+  const how =
+    run.status === null
+      ? "did not exit normally and printed no diagnostic"
+      : `exited with ${String(run.status)} and no diagnostic`;
+  return [{ rule: "types", message: `the compiler ${how}; it printed: ${printed}` }];
 }
