@@ -255,14 +255,23 @@
   visibility: hidden;
 }
 
+/* The border width as a length: a design may give it as a bare 0, which a sum in `calc()` would
+   not take, leaving the box as short as its note. */
+@property --_held-border {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
 /* The second stage, its frame not yet shown: the stage's border around the frame's least height,
    or around the note, as the stage holds both in one cell. */
 :root[data-sandbox-compare] .sandbox-preview:not(:has(> .sandbox-bar-second))::after {
+  --_held-border: var(--idg-border-width);
   content: "Loading the preview…";
   grid-row: 4;
   display: flex;
   align-items: center;
-  min-block-size: calc(128px + 2 * var(--idg-border-width));
+  min-block-size: calc(128px + 2 * var(--_held-border));
   padding: var(--idg-space-m);
   border: var(--idg-border-width) var(--idg-border-style) var(--idg-color-border);
   border-radius: var(--idg-shape-radius-md);
