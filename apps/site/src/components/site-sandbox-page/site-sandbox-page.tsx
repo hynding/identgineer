@@ -981,13 +981,7 @@ export class SiteSandboxPage {
             this.frameDrawn(side, element ?? undefined);
           }}
         />
-        <p
-          class="sandbox-stage-note"
-          aria-hidden={view.shown ? "true" : undefined}
-          // While compared, a note of its own: the first stage is narrower then, and the note the page
-          // was served with, centred in it, is not moved but replaced.
-          key={state.compare === undefined ? undefined : "compared"}
-        >
+        <p class="sandbox-stage-note" aria-hidden={view.shown ? "true" : undefined}>
           {view.refused
             ? "The preview could not draw these settings."
             : view.silent

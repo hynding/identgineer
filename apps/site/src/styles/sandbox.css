@@ -105,9 +105,11 @@
   visibility: visible;
 }
 
+/* At the stage's start, not its middle: compared, the first stage is narrower, and a note in its
+   middle would move as a link that turns the view on hydrates the page. */
 .sandbox-stage-note {
   align-self: center;
-  justify-self: center;
+  justify-self: start;
   padding: var(--idg-space-m);
   color: var(--idg-color-text-muted);
 }
