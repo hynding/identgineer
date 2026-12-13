@@ -764,8 +764,14 @@ look, tokens)`), so another look can be read the same way. The tokens' styleshee
   background and surface border colours), a shadow or a gradient (a `kind`, generated with the
   list), and the probe puts each through the property that takes such a value (`color`,
   `box-shadow`, `background-image`) and shows what the browser makes of it, under the probe's own
-  scheme (the look's, whatever the site's is), with "written as" and what the look writes beside it
-  where they differ. Every other token (a length with `clamp()` or `vw`, a font, a duration, a
+  scheme (the look's, whatever the site's is). A colour the browser gives as `color(srgb …)` (a mix,
+  or the pick of a `light-dark()`) is written `rgb(R G B / a)` with whole numbers and an alpha of at
+  most three decimals, inside a shadow or a gradient too (`readable-colours.ts`; other colour spaces
+  and the browser's own `rgb()` stay as given); a colour written as a plain hex is shown as it is
+  written; and "written as" is added, muted and read once after a comma as "…, written as …", only
+  where what the look writes has a function in it (`light-dark()`, `color-mix()`, `calc()`), not
+  where it is the same colour in another notation. A value breaks at its own punctuation, after
+  `(`, `,`, `/` and the hyphen of a word (`with-breaks.ts`), before it breaks inside a word. Every other token (a length with `clamp()` or `vw`, a font, a duration, a
   number) is shown as written with `var()` replaced, since what it comes to depends on where it is
   used; the section says so in a line. The filter is by name only, as the issue asks, and does not
   look in the values. Tests hold every shown colour, shadow and gradient equal to the frame's own
@@ -1625,8 +1631,8 @@ the site's headers (about 4 KB), as an earlier version of the sandbox did to the
 
 A new lazily loaded component adds about 62 bytes of JavaScript to every page of the site, the
 entry for it in the loader map of `site.esm.js`, which the pages share: the inspector's are +61 to
-+65 on each page measured. `/sandbox/brand/` (limit 295,300, measuring 295,279 with the inspector
-and 295,213 without) is the page with the least room, 22 bytes, so another lazy component, or a
++65 on each page measured. `/sandbox/brand/` (limit 295,300, measuring 295,177 on the head that has the inspector, with main
+merged in: 123 bytes of room) is the page with the least room, so another lazy component, or a
 change to a module the pages share, needs that page's limit looked at first; the inspector's code
 and stylesheet change nothing on it, as they are fetched only when it is opened.
 
@@ -2056,8 +2062,9 @@ element has a `style` attribute but a swatch, and the served page none); that no
 moves as it is opened, filtered and closed, at four window sizes; that no layout shift touches its
 section as the page loads with `inspect=1` at four window sizes and one that shows the page down to
 its row; that it fits at 320px in every design, layout and UX mode at 100% text and at 200% (set as
-the browser's own text size), no box of it scrolling sideways, nothing cut or spilled, and its names, values and
-headings the only words that may break where they must; and axe in the eight layouts, light and
+the browser's own text size), no box of it scrolling sideways, nothing cut or spilled, and no word
+broken inside itself at 100% (at 200% names, values, the look in words and the headings may break
+inside a word where the column Bento leaves, under 11rem, cannot hold it whole); and axe in the eight layouts, light and
 dark. The page has a layout shift of its own as it hydrates, and it is main's, not the
 inspector's: at 768x1024 the preview stage's note ("Loading the preview…", `p.sandbox-stage-note`)
 collapses from 78px to nothing and shifts the page on most loads (85 to 95% of them, with
