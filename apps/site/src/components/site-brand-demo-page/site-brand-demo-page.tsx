@@ -23,7 +23,7 @@ const RESTARTED = "Started again. Only the example kit is left, and the preview 
 
 const STEPS: readonly string[] = [
   "Change the primary colour and save the kit: the swatches, the export and the preview follow, and the contrast of every pair holds.",
-  "Save a very pale primary colour: the generator moves it as far as it must, and the guide in the editor reports the adjustment.",
+  "Save a very pale primary colour: the generator moves it as far as it must, and the live guidelines (shown on request) report the adjustment.",
   "Upload an SVG logo with a script in it: the sanitiser removes the script and lists what it removed. The logo is only ever handled as an image.",
   "Choose another design, layout, UX mode and colour scheme for the preview: they change the preview alone, never this page.",
   "Download the theme from the export, as a stylesheet or as design tokens.",
@@ -46,6 +46,8 @@ export class SiteBrandDemoPage {
   /** Counts what changed in the session, so the page is drawn again. */
   @State() private revision = 0;
   @State() private look: RegionLook = INITIAL_LOOK;
+  /** Whether the editor shows its live guidelines, which is much of the page's work, so it is on request. */
+  @State() private guidelines = false;
   @State() private restartSaid: Said | undefined;
   @State() private kitSaid: Said | undefined;
 
@@ -99,6 +101,7 @@ export class SiteBrandDemoPage {
     const { session } = this;
     if (session === undefined) return;
     this.look = INITIAL_LOOK;
+    this.guidelines = false;
     this.kitSaid = undefined;
     this.restartSaid = this.say(RESTARTED);
     session.restart();
@@ -187,8 +190,17 @@ export class SiteBrandDemoPage {
             <span key={this.kitSaid.serial}>{this.kitSaid.text}</span>
           )}
         </p>
+        <idg-button
+          variant="secondary"
+          onClick={() => {
+            this.guidelines = !this.guidelines;
+          }}
+        >
+          {this.guidelines ? "Hide the live guidelines" : "Show the live guidelines"}
+        </idg-button>
         <idg-brand-editor
           class="brand-demo-colours"
+          preview={this.guidelines}
           key={`editor-${String(view.editor.run)}`}
           label="Brand kit editor"
           headingLevel={3}

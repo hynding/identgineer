@@ -96,3 +96,12 @@
     font-size: min(1em, 13cqi);
   }
 }
+
+/*
+ * The editor's form is a size container, which has no width of its own, so a host that shrinks to its
+ * content (the demo's sections do, as their items start at the start) is as narrow as the form's
+ * padding when the guidelines beside it are not shown. The host takes the column.
+ */
+.demo-section > idg-brand-editor {
+  inline-size: 100%;
+}

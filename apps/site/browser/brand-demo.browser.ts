@@ -49,6 +49,10 @@ test.describe("the brand demo", () => {
       await expect(editorField(page, "Name")).toHaveValue("Harbour Coffee");
       await expect(editorField(page, "Primary colour")).toHaveValue(HARBOUR_ACCENT);
       await expect(page.locator(".brand-kits li")).toHaveCount(1);
+      // The editor's form has no width of its own, so without the guidelines beside it the host takes the column.
+      const editorBox = await editor(page).boundingBox();
+      const stageBox = await page.locator(".demo-stage").boundingBox();
+      expect(editorBox?.width).toBe(stageBox?.width);
       const properties = await regionProperties(page);
       expect(properties["--idg-color-accent"]).toBe(HARBOUR_ACCENT);
       expect(await looks(page)).toEqual({
@@ -61,6 +65,29 @@ test.describe("the brand demo", () => {
         ],
         root: expect.any(Array) as unknown,
       });
+    },
+  );
+
+  test(
+    "shows the editor's live guidelines on request only, follows what is typed in them, and hides them again when the demo starts again",
+    TAG,
+    async ({ page }) => {
+      await openDemo(page);
+      const guidelines = page.getByRole("article", { name: "Brand guidelines" });
+      await expect(guidelines).toHaveCount(0);
+      await page.getByRole("button", { name: "Show the live guidelines", exact: true }).click();
+      await expect(guidelines.getByRole("heading", { name: "Harbour Coffee" })).toBeVisible();
+      await editorField(page, "Name").fill("Harbour Tea");
+      await expect(guidelines.getByRole("heading", { name: "Harbour Tea" })).toBeVisible();
+      await page.getByRole("button", { name: "Hide the live guidelines", exact: true }).click();
+      await expect(guidelines).toHaveCount(0);
+      await page.getByRole("button", { name: "Show the live guidelines", exact: true }).click();
+      await expect(guidelines).toBeVisible();
+      await page.getByRole("button", { name: "Start again", exact: true }).click();
+      await expect(guidelines).toHaveCount(0);
+      await expect(
+        page.getByRole("button", { name: "Show the live guidelines", exact: true }),
+      ).toBeVisible();
     },
   );
 
