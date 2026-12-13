@@ -91,7 +91,7 @@ for (const layout of LAYOUTS) {
         await page.setViewportSize({ width: 1280, height: 900 });
         await openInspector(
           page,
-          `/sandbox/?idg-layout=${layout}&idg-scheme=${scheme}#v=1&component=idg-card&prop.heading=Title&slot=Text&inspect=1`,
+          `/sandbox/?idg-layout=${layout}&idg-scheme=${scheme}#v=1&component=idg-card&prop.heading=Title&slot=Text&preview.design=glass&inspect=1`,
         );
         // A row that says how a value is written is in view, where axe reads its contrast.
         await box(page)

@@ -1,7 +1,8 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect } from "./fixtures";
 import { hydrated } from "./pages";
-import type { Look } from "./token-expectations";
+import { TOKEN_MANIFEST } from "@identgineer/tokens/manifest";
+import { expectedTokens, type Look } from "./token-expectations";
 
 // What the token inspector's browser suites share: opening the page with the inspector open or
 // closed, and reading what it shows.
@@ -47,19 +48,58 @@ export function shownValues(page: Page): Promise<Record<string, string>> {
   );
 }
 
+/** The tokens the manifest says are a colour, a shadow or a gradient, with the property that resolves each. */
+const RESOLVED_PROPERTY = { colour: "color", shadow: "box-shadow", gradient: "background-image" };
+export const RESOLVABLE: { name: string; property: string }[] = [];
+for (const group of TOKEN_MANIFEST) {
+  for (const token of group.tokens) {
+    if ("kind" in token) {
+      RESOLVABLE.push({ name: token.name, property: RESOLVED_PROPERTY[token.kind] });
+    }
+  }
+}
+
 /**
- * What each token's look writes for it, by name: the "written as" form where the value shown is the
- * browser's resolution of it, and the value shown otherwise.
+ * What each token's look writes for it, by name, as the panel shows it: the "written as" form where
+ * a row has one, a plain hex or a value shown as written as it is, and, for a colour, shadow or
+ * gradient shown as the browser resolves it with nothing beside it (the same thing in another
+ * notation), what the look writes where the browser draws that and the shown value alike, and the
+ * shown value where it does not.
  */
-export function writtenValues(page: Page): Promise<Record<string, string>> {
-  return page.evaluate(() =>
-    Object.fromEntries(
-      [...document.querySelectorAll(".sandbox-inspect-box .inspect-row")].map((row) => [
-        row.querySelector("dt")?.textContent ?? "",
-        (row.querySelector(".inspect-written code") ?? row.querySelector(".inspect-value code"))
-          ?.textContent ?? "",
-      ]),
-    ),
+export function writtenValues(page: Page, look: Look): Promise<Record<string, string>> {
+  const expected = Object.fromEntries(expectedTokens(look));
+  return page.evaluate(
+    ({ expected: wanted, resolvable }) => {
+      const properties = new Map(resolvable.map(({ name, property }) => [name, property]));
+      const drawn = (property: string, value: string) => {
+        const probe = document.createElement("div");
+        probe.setAttribute("hidden", "");
+        document.body.append(probe);
+        probe.style.setProperty(property, value);
+        const computed = getComputedStyle(probe).getPropertyValue(property);
+        probe.remove();
+        return computed;
+      };
+      return Object.fromEntries(
+        [...document.querySelectorAll(".sandbox-inspect-box .inspect-row")].map((row) => {
+          const name = row.querySelector("dt")?.textContent ?? "";
+          const shown = row.querySelector(".inspect-value code")?.textContent ?? "";
+          const note = row.querySelector(".inspect-written code")?.textContent;
+          const property = properties.get(name);
+          const hoped = wanted[name] ?? "";
+          if (note !== undefined) return [name, note];
+          if (
+            property !== undefined &&
+            shown !== hoped &&
+            drawn(property, shown) === drawn(property, hoped)
+          ) {
+            return [name, hoped];
+          }
+          return [name, shown];
+        }),
+      );
+    },
+    { expected, resolvable: RESOLVABLE },
   );
 }
 

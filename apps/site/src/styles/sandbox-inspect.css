@@ -132,7 +132,13 @@ site-sandbox-inspector {
   display: flex;
   align-items: start;
   gap: var(--idg-space-xs);
+  color: var(--idg-color-text);
+}
+
+/* How a value is written, where that says more than the value shown does: after it, and muted. */
+.inspect-written {
   color: var(--idg-color-text-muted);
+  font-size: 0.875em;
 }
 
 .inspect-text {

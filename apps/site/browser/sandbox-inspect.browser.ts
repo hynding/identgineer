@@ -24,6 +24,7 @@ import {
   saidLook,
   shownGroups,
   shownValues,
+  RESOLVABLE,
   writtenValues,
 } from "./sandbox-inspect-page";
 import { readableColours } from "../src/sandbox/inspector/readable-colours";
@@ -91,7 +92,7 @@ test.describe("the token inspector's list", () => {
         async ({ page }) => {
           const expected = expectedTokens({ ...look, scheme });
           await openInspector(page, inspectingIn({ ...look, scheme }));
-          expect(await writtenValues(page)).toEqual(
+          expect(await writtenValues(page, { ...look, scheme })).toEqual(
             Object.fromEntries(TOKEN_NAMES.map((name) => [name, expected.get(name)])),
           );
         },
@@ -413,7 +414,15 @@ test.describe("the token inspector's filter", () => {
         scheme: "dark",
       });
       await expect
-        .poll(() => writtenValues(page))
+        .poll(() =>
+          writtenValues(page, {
+            theme: "ember",
+            design: "glass",
+            layout: "top-bar",
+            ux: "comfortable",
+            scheme: "dark",
+          }),
+        )
         .toEqual({
           "--idg-elevation-sm": expected.get("--idg-elevation-sm"),
           "--idg-elevation-md": expected.get("--idg-elevation-md"),
@@ -528,24 +537,23 @@ test.describe("what the token inspector follows", () => {
     TAG,
     async ({ page }) => {
       await openInspector(page, `${CLOSED}&preview.scheme=light&inspect=1`);
+      const lookOf = (look: Partial<Look>): Look => ({ ...DEFAULTS, scheme: "light", ...look });
       const values = (look: Partial<Look>) =>
         Object.fromEntries(
-          TOKEN_NAMES.map((name) => [
-            name,
-            expectedTokens({ ...DEFAULTS, scheme: "light", ...look }).get(name),
-          ]),
+          TOKEN_NAMES.map((name) => [name, expectedTokens(lookOf(look)).get(name)]),
         );
-      expect(await writtenValues(page)).toEqual(values({}));
+      const written = (look: Partial<Look>) => writtenValues(page, lookOf(look));
+      expect(await written({})).toEqual(values({}));
       await revealBar(page);
       await page
         .getByRole("combobox", { name: "Preview theme", exact: true })
         .selectOption("tidal");
-      await expect.poll(() => writtenValues(page)).toEqual(values({ theme: "tidal" }));
+      await expect.poll(() => written({ theme: "tidal" })).toEqual(values({ theme: "tidal" }));
       await page
         .getByRole("combobox", { name: "Preview design", exact: true })
         .selectOption("brutalist");
       await expect
-        .poll(() => writtenValues(page))
+        .poll(() => written({ theme: "tidal", design: "brutalist" }))
         .toEqual(values({ theme: "tidal", design: "brutalist" }));
       await expect(page.locator(".inspect-look")).toContainText(
         "theme Tidal, design Brutalist, layout Top bar",
@@ -581,7 +589,15 @@ test.describe("what the token inspector follows", () => {
         scheme: "dark",
       });
       await expect
-        .poll(() => writtenValues(page))
+        .poll(() =>
+          writtenValues(page, {
+            theme: "ember",
+            design: "glass",
+            layout: "top-bar",
+            ux: "compact",
+            scheme: "dark",
+          }),
+        )
         .toEqual(Object.fromEntries(TOKEN_NAMES.map((name) => [name, expected.get(name)])));
       expect(await saidLook(page)).toBe(
         "Values in the preview's look: theme Ember, design Glass, layout Top bar, UX mode Compact, scheme dark.",
@@ -595,15 +611,21 @@ test.describe("what the token inspector follows", () => {
     async ({ page }) => {
       await page.emulateMedia({ colorScheme: "dark" });
       await openInspector(page, `${CLOSED}&preview.theme=graphite&inspect=1`);
+      const lookOf = (scheme: "light" | "dark"): Look => ({
+        ...DEFAULTS,
+        theme: "graphite",
+        scheme,
+      });
       const values = (scheme: "light" | "dark") => {
-        const expected = expectedTokens({ ...DEFAULTS, theme: "graphite", scheme });
+        const expected = expectedTokens(lookOf(scheme));
         return Object.fromEntries(TOKEN_NAMES.map((name) => [name, expected.get(name)]));
       };
-      expect(await writtenValues(page)).toEqual(values("dark"));
+      const written = (scheme: "light" | "dark") => writtenValues(page, lookOf(scheme));
+      expect(await written("dark")).toEqual(values("dark"));
       await page.emulateMedia({ colorScheme: "light" });
-      await expect.poll(() => writtenValues(page)).toEqual(values("light"));
+      await expect.poll(() => written("light")).toEqual(values("light"));
       await page.emulateMedia({ colorScheme: "dark" });
-      await expect.poll(() => writtenValues(page)).toEqual(values("dark"));
+      await expect.poll(() => written("dark")).toEqual(values("dark"));
     },
   );
 });
@@ -815,23 +837,34 @@ test.describe("the token inspector moves nothing", () => {
             const details = document.querySelector("details.sandbox-inspect-body");
             const boxes: number[][] = [];
             let held = 0;
-            for (const element of document.querySelectorAll("body *")) {
-              if (details === null || element.contains(details)) continue;
-              if (!(element.compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING))
-                continue;
-              // What is fixed to the window is measured where the window has it, and the rest where
-              // the page has it.
-              let fixed = false;
+            const heldToWindow = (element: Element) => {
               for (let up: Element | null = element; up; up = up.parentElement) {
-                if (getComputedStyle(up).position === "fixed") fixed = true;
+                if (["fixed", "sticky"].includes(getComputedStyle(up).position)) return true;
               }
+              return false;
+            };
+            const measure = (element: Element, fixed: boolean) => {
               const { left, top, width, height } = element.getBoundingClientRect();
+              // What the window holds (the site's bar) is measured where the window has it, and the
+              // rest where the page has it.
               boxes.push(
                 fixed ? [left, top, width, height] : [left + scrollX, top + scrollY, width, height],
               );
               if (fixed) held += 1;
+            };
+            for (const element of document.querySelectorAll("body *")) {
+              if (details === null) continue;
+              // The shell draws its bar in its own shadow root: what is held to the window in it,
+              // wherever it is, is measured too.
+              for (const inside of element.shadowRoot?.querySelectorAll("*") ?? []) {
+                if (heldToWindow(inside)) measure(inside, true);
+              }
+              if (element.contains(details)) continue;
+              if (!(element.compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING))
+                continue;
+              measure(element, heldToWindow(element));
             }
-            // Something is fixed to the window, the site's bar at least, and was measured.
+            // Something is held to the window, the site's bar at least, and was measured.
             boxes.push([held, 0, 0, 0]);
             return boxes;
           });
@@ -931,17 +964,6 @@ test.describe("the token inspector moves nothing", () => {
     },
   );
 });
-
-/** The tokens the manifest says are a colour, a shadow or a gradient, with the property that resolves each. */
-const RESOLVED_PROPERTY = { colour: "color", shadow: "box-shadow", gradient: "background-image" };
-const RESOLVABLE: { name: string; property: string }[] = [];
-for (const group of TOKEN_MANIFEST) {
-  for (const token of group.tokens) {
-    if ("kind" in token) {
-      RESOLVABLE.push({ name: token.name, property: RESOLVED_PROPERTY[token.kind] });
-    }
-  }
-}
 
 test.describe("the token inspector's resolved values", () => {
   // The preview's scheme, and the site's own the other way, so that a probe that took the site's
@@ -1047,7 +1069,7 @@ test.describe("the token inspector's resolved values", () => {
             );
           }
           // What the look writes stays beside what is shown, where they differ.
-          const written = await writtenValues(page);
+          const written = await writtenValues(page, { ...look, scheme });
           const expected = expectedTokens({ ...look, scheme });
           expect(written).toEqual(
             Object.fromEntries(TOKEN_NAMES.map((name) => [name, expected.get(name)])),
@@ -1133,23 +1155,23 @@ test.describe("the token inspector's resolved values", () => {
         ux: "comfortable",
         scheme: "light",
       } as const;
-      const written = (look: Look) => {
+      const values = (look: Look) => {
         const expected = expectedTokens(look);
         return Object.fromEntries(TOKEN_NAMES.map((name) => [name, expected.get(name)]));
       };
       await openInspector(page, inspectingIn(first));
-      await expect.poll(() => writtenValues(page)).toEqual(written(first));
+      await expect.poll(() => writtenValues(page, first)).toEqual(values(first));
       const resolved = (await shownValues(page))["--idg-surface-border-color"];
       await page.evaluate((hash) => {
         window.location.hash = hash;
       }, inspectingIn(second).slice("/sandbox/".length));
-      await expect.poll(() => writtenValues(page)).toEqual(written(second));
+      await expect.poll(() => writtenValues(page, second)).toEqual(values(second));
       expect((await shownValues(page))["--idg-surface-border-color"]).not.toBe(resolved);
       await page.goBack();
-      await expect.poll(() => writtenValues(page)).toEqual(written(first));
+      await expect.poll(() => writtenValues(page, first)).toEqual(values(first));
       expect((await shownValues(page))["--idg-surface-border-color"]).toBe(resolved);
       await page.goForward();
-      await expect.poll(() => writtenValues(page)).toEqual(written(second));
+      await expect.poll(() => writtenValues(page, second)).toEqual(values(second));
     },
   );
 });

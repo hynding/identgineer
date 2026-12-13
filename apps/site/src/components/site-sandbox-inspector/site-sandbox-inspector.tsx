@@ -2,6 +2,7 @@ import { TOKEN_MANIFEST } from "@identgineer/tokens/manifest";
 import type { VariationState } from "@identgineer/variations";
 import { Build, Component, Element, Host, Prop, State, Watch, h } from "@stencil/core";
 import { filterGroups, type TokenEntry } from "../../sandbox/inspector/filter-tokens";
+import { withBreaks } from "../../sandbox/inspector/with-breaks";
 import { loadStylesheet } from "../../sandbox/inspector/load-stylesheet";
 import {
   readTokenValues,
@@ -24,6 +25,9 @@ for (const group of TOKEN_MANIFEST) {
 const TOTAL = TOKENS.length;
 /** A colour or a gradient is shown as a swatch beside its value. */
 const SWATCHED = ["colour", "gradient"];
+/** A value as text nodes with a `wbr` where it may break, so a long one breaks at its own punctuation. */
+const breakable = (value: string) =>
+  withBreaks(value).flatMap((piece, at) => (at === 0 ? [piece] : [<wbr />, piece]));
 /** A name's pieces, each ending at a hyphen that has a letter before it: where a name may break. */
 const NAME_PIECES = /-*[^-]+-?/g;
 
@@ -121,7 +125,11 @@ export class SiteSandboxInspector {
   }
 
   private row({ name, kind }: TokenEntry) {
-    const { shown, written } = this.values.get(name) ?? { shown: "", written: "" };
+    const { shown, written, alsoWritten } = this.values.get(name) ?? {
+      shown: "",
+      written: "",
+      alsoWritten: false,
+    };
     // Text nodes and `wbr` elements, so that a name wider than the room breaks after a hyphen.
     const pieces = (name.match(NAME_PIECES) ?? [name]).flatMap((piece, at) =>
       at === 0 ? [piece] : [<wbr />, piece],
@@ -140,11 +148,13 @@ export class SiteSandboxInspector {
             />
           ) : null}
           <span class="inspect-text">
-            <code>{shown === "" ? "not set" : shown}</code>
-            {shown !== "" && written !== shown ? (
+            <code>{shown === "" ? "not set" : breakable(shown)}</code>
+            {alsoWritten ? (
+              // Read once with its value, "…, written as …", and drawn muted and smaller.
               <span class="inspect-written">
-                {" "}
-                written as <code>{written}</code>
+                <span class="visually-hidden">,</span>
+                {" written as "}
+                <code>{breakable(written)}</code>
               </span>
             ) : null}
           </span>
