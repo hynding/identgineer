@@ -9,6 +9,12 @@ export const config: Config = {
   // drawn already, so there is nothing to hide.
   invisiblePrehydration: false,
   rollupPlugins: { before: [transpileWorkspaceSources] },
+  // The sandbox's snippet panel and the tabs it draws are one file, which the panel loads when it is
+  // near the window, and its test holds that it shifts nothing where it mounts. Stencil puts the tabs
+  // in a file of their own once a second page uses them (the brand demo's preview does), so the
+  // panel would wait for two files and its code would arrive after its tabs. The same bundle, named,
+  // is what the build made when only the panel used them.
+  bundles: [{ components: ["site-sandbox-snippets", "idg-tabs", "idg-tab", "idg-tab-panel"] }],
   outputTargets: [
     {
       type: "www",
