@@ -468,6 +468,13 @@ for (const path of EDITOR_PAGES) {
         expect(outcome, file).toMatch(/^accepted/);
         await page.goto(path);
         const pageEditor = page.locator("idg-brand-editor").first();
+        // The client build takes the server's editor over; a file chosen before then is not read.
+        await pageEditor.evaluate(async (element) => {
+          await customElements.whenDefined(element.localName);
+          await (
+            element as Element & { componentOnReady?: () => Promise<unknown> }
+          ).componentOnReady?.();
+        });
         await pageEditor.locator('input[type="file"]').first().setInputFiles(file);
         await expect
           .poll(() => drawnLogos(pageEditor.locator(".thumbnail")), { message: file })
