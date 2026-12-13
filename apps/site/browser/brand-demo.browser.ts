@@ -200,6 +200,58 @@ test.describe("the brand demo", () => {
   );
 
   test(
+    "keeps what was typed when the kit already being edited is chosen again, and says so; another kit starts the editor over",
+    TAG,
+    async ({ page }) => {
+      await openDemo(page);
+      await editorField(page, "Name").fill("Typed but not saved");
+      await page.getByRole("button", { name: /^Edit Harbour Coffee/ }).click();
+      await expect(page.locator(".brand-said")).toHaveText("Already editing Harbour Coffee.");
+      await expect(editorField(page, "Name")).toHaveValue("Typed but not saved");
+      await startNewKit(page);
+      await editorField(page, "Name").fill("Second");
+      await editorField(page, "Theme id").fill("second");
+      await editorField(page, "Primary colour").fill("#aa2244");
+      await saveKit(page);
+      await page.getByRole("button", { name: /^Edit Harbour Coffee/ }).click();
+      await expect(page.locator(".brand-said")).toHaveText("Editing Harbour Coffee.");
+      await expect(editorField(page, "Name")).toHaveValue("Harbour Coffee");
+    },
+  );
+
+  test(
+    "keeps the last theme it could show, and says so in its status, when the reader of themes refuses a theme",
+    TAG,
+    async ({ page }) => {
+      await openDemo(page);
+      const before = await regionProperties(page);
+      // The page's reader, wrapped: it refuses the theme of the violet primary colour and reads every other.
+      await page.evaluate(() => {
+        const host = document.querySelector("site-brand-demo-page") as unknown as {
+          themeReader: (theme: {
+            document: { light: { color: { accent: { $value: string } } } };
+          }) => unknown;
+        };
+        const read = host.themeReader;
+        host.themeReader = (theme) => {
+          if (theme.document.light.color.accent.$value.toLowerCase() === "#7c3aed") {
+            throw new Error("a theme the emitter does not write");
+          }
+          return read(theme);
+        };
+      });
+      await saveWithPrimary(page, "#7c3aed");
+      await expect(page.locator(".brand-said")).toContainText("could not be shown here");
+      expect(await regionProperties(page)).toEqual(before);
+      await expect(page.locator(".brand-kits li")).toHaveCount(1);
+      // A kit it can read is shown again, and the status says nothing of the refusal.
+      await saveWithPrimary(page, "#0f766e");
+      await expect(page.locator(".brand-said")).not.toContainText("could not be shown here");
+      expect((await regionProperties(page))["--idg-color-accent"]).toBe(HARBOUR_ACCENT);
+    },
+  );
+
+  test(
     "holds at most five kits: the new kit button is disabled when the store is full",
     TAG,
     async ({ page }) => {

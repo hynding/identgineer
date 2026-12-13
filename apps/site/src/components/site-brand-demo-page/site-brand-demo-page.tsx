@@ -1,4 +1,5 @@
 import { Build, Component, Prop, State, h } from "@stencil/core";
+import type { BrandTheme } from "@identgineer/brand";
 import { SVG_LOGO_LIMITS } from "@identgineer/brand/edit";
 import { createBrandSession, type BrandSession } from "../../sandbox/brand-demo/demo-session";
 import { MAX_KITS } from "../../sandbox/brand-demo/demo-kit-store";
@@ -10,7 +11,12 @@ import {
   withChoice,
   type RegionLook,
 } from "../../sandbox/brand-demo/region-look";
-import { showThemeProperties, type Declaration } from "../../sandbox/brand-demo/theme-properties";
+import {
+  showThemeProperties,
+  themeProperties,
+  type Declaration,
+  type ThemeProperties,
+} from "../../sandbox/brand-demo/theme-properties";
 import { SiteShell } from "../../shell/site-shell";
 
 /** What a press said, in words, by a node made anew each time so the same words are heard again. */
@@ -43,6 +49,13 @@ export class SiteBrandDemoPage {
   /** The labels the CMS gives the navigation's pages, as JSON, from the prerenderer. */
   @Prop() readonly navigation: string = "";
 
+  /**
+   * How a generated theme is read into the properties the preview wears: the package's emitter,
+   * strictly. A seam for a test to give a reader that refuses a theme, which the page must meet by
+   * keeping the last theme it could show and saying so.
+   */
+  @Prop() readonly themeReader: (theme: BrandTheme) => ThemeProperties = themeProperties;
+
   /** Counts what changed in the session, so the page is drawn again. */
   @State() private revision = 0;
   @State() private look: RegionLook = INITIAL_LOOK;
@@ -63,7 +76,7 @@ export class SiteBrandDemoPage {
 
   connectedCallback(): void {
     if (!Build.isBrowser) return;
-    const session = createBrandSession();
+    const session = createBrandSession({ readTheme: (theme) => this.themeReader(theme) });
     this.session = session;
     this.stop = session.subscribe(() => {
       this.revision += 1;
@@ -159,6 +172,9 @@ export class SiteBrandDemoPage {
   private renderKits() {
     const { session } = this;
     const view = session?.view() ?? INITIAL_VIEW;
+    // Read the shown kit first: a theme that could not be read is found out by that, and said below.
+    session?.shown();
+    const problem = session?.problem();
     return (
       <section class="demo-section" aria-labelledby="brand-kits">
         <h2 id="brand-kits">Brand kits</h2>
@@ -175,8 +191,10 @@ export class SiteBrandDemoPage {
                 size="sm"
                 variant={view.editor.documentId === kit.documentId ? "secondary" : "ghost"}
                 onClick={() => {
-                  session?.choose(kit.documentId);
-                  this.kitSaid = this.say(`Editing ${kit.name}.`);
+                  const started = session?.choose(kit.documentId) === true;
+                  this.kitSaid = this.say(
+                    `${started ? "Editing" : "Already editing"} ${kit.name}.`,
+                  );
                 }}
               >
                 Edit
@@ -192,8 +210,12 @@ export class SiteBrandDemoPage {
           New kit
         </idg-button>
         <p role="status" class="brand-said">
-          {this.kitSaid === undefined ? null : (
-            <span key={this.kitSaid.serial}>{this.kitSaid.text}</span>
+          {problem === undefined ? (
+            this.kitSaid === undefined ? null : (
+              <span key={this.kitSaid.serial}>{this.kitSaid.text}</span>
+            )
+          ) : (
+            <span key="problem">{problem}</span>
           )}
         </p>
         <idg-button
@@ -355,7 +377,7 @@ export class SiteBrandDemoPage {
           </li>
           <li>
             <strong>Unlimited memory.</strong> The store holds at most {MAX_KITS} kits, and a logo
-            or mark is at most {SVG_LOGO_LIMITS.inputBytes} bytes, the limit of the sanitiser.
+            or mark is at most {SVG_LOGO_LIMITS.inputBytes / 1024} KB, the limit of the sanitiser.
           </li>
           <li>
             <strong>This site&apos;s own look.</strong> The preview has a look of its own. It never

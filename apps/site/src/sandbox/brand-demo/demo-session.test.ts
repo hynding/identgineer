@@ -1,10 +1,10 @@
-import { parseBrandKit, type BrandKit } from "@identgineer/brand";
+import { parseBrandKit, type BrandKit, type BrandTheme } from "@identgineer/brand";
 import { generateBrandTheme } from "@identgineer/brand/edit";
 import { describe, expect, it, vi } from "vitest";
 import { EXAMPLE_DOCUMENT_ID, MAX_KITS } from "./demo-kit-store.ts";
 import { createBrandSession } from "./demo-session.ts";
 import { EXAMPLE_KIT } from "./example-kit.ts";
-import { themeProperties } from "./theme-properties.ts";
+import { themeProperties, type ThemeProperties } from "./theme-properties.ts";
 
 function kitNamed(id: string, name = `Kit ${id}`): BrandKit {
   const result = parseBrandKit({
@@ -84,6 +84,25 @@ describe("a session of the brand demo", () => {
     session.dispose();
   });
 
+  it("does not start the editor over on the kit it is already on, so that what was typed in it is not lost", async () => {
+    const session = createBrandSession();
+    const heard = vi.fn();
+    session.subscribe(heard);
+    const before = session.view();
+    expect(session.choose(EXAMPLE_DOCUMENT_ID)).toBe(false);
+    expect(session.view()).toEqual(before);
+    expect(heard).not.toHaveBeenCalled();
+    const made = await session.demo.store.create(kitNamed("second"));
+    if (!made.ok) throw new Error("not created");
+    heard.mockClear();
+    expect(session.choose(made.record.documentId)).toBe(true);
+    expect(session.view().editor.run).toBe(before.editor.run + 1);
+    expect(session.choose(made.record.documentId)).toBe(false);
+    expect(session.view().editor.run).toBe(before.editor.run + 1);
+    expect(heard).toHaveBeenCalledTimes(1);
+    session.dispose();
+  });
+
   it(`offers a new kit only while there are fewer than ${String(MAX_KITS)}`, async () => {
     const session = createBrandSession();
     for (let index = 1; index < MAX_KITS; index += 1) {
@@ -127,8 +146,69 @@ describe("a session of the brand demo", () => {
     session.restart();
     expect(heard).toHaveBeenCalledTimes(2);
     session.dispose();
-    await session.demo.store.create(kitNamed("second"));
-    session.choose(EXAMPLE_DOCUMENT_ID);
+    const made = await session.demo.store.create(kitNamed("second"));
+    if (!made.ok) throw new Error("not created");
+    session.choose(made.record.documentId);
     expect(heard).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("a session whose reader of themes refuses a theme", () => {
+  const refusing = (bad: string) =>
+    vi.fn((theme: BrandTheme): ThemeProperties => {
+      if (theme.id === bad) throw new Error("not the emitter's");
+      return themeProperties(theme);
+    });
+
+  it("keeps showing the last theme it could read, says so, and reads the refused kit once", async () => {
+    const readTheme = refusing("bad");
+    const session = createBrandSession({ readTheme });
+    const good = session.shown();
+    expect(good?.kit.id).toBe("harbour-coffee");
+    expect(session.problem()).toBeUndefined();
+    const made = await session.demo.store.create(kitNamed("bad"));
+    if (!made.ok) throw new Error("not created");
+    session.choose(made.record.documentId);
+    expect(session.shown()).toBe(good);
+    expect(session.shown()).toBe(good);
+    expect(session.problem()).toMatch(/could not be shown/);
+    expect(readTheme.mock.calls.filter(([theme]) => theme.id === "bad")).toHaveLength(1);
+    session.dispose();
+  });
+
+  it("goes back to showing a kit, and says nothing, once the shown kit is one it can read", async () => {
+    const session = createBrandSession({ readTheme: refusing("bad") });
+    const made = await session.demo.store.create(kitNamed("bad"));
+    if (!made.ok) throw new Error("not created");
+    session.choose(made.record.documentId);
+    session.shown();
+    expect(session.problem()).toBeDefined();
+    session.choose(EXAMPLE_DOCUMENT_ID);
+    expect(session.shown()?.kit.id).toBe("harbour-coffee");
+    expect(session.problem()).toBeUndefined();
+    session.dispose();
+  });
+
+  it("starts again without the problem", async () => {
+    const session = createBrandSession({ readTheme: refusing("bad") });
+    const made = await session.demo.store.create(kitNamed("bad"));
+    if (!made.ok) throw new Error("not created");
+    session.choose(made.record.documentId);
+    session.shown();
+    session.restart();
+    expect(session.shown()?.kit.id).toBe("harbour-coffee");
+    expect(session.problem()).toBeUndefined();
+    session.dispose();
+  });
+
+  it("shows nothing, and says so, when it never could read a theme", () => {
+    const session = createBrandSession({
+      readTheme: () => {
+        throw new Error("never");
+      },
+    });
+    expect(session.shown()).toBeUndefined();
+    expect(session.problem()).toMatch(/could not be shown/);
+    session.dispose();
   });
 });

@@ -5,11 +5,15 @@
  * It contains typing information for all components that exist in this project.
  */
 import { HTMLStencilElement, JSXBase } from "@stencil/core/internal";
+import { BrandTheme } from "@identgineer/brand";
+import { ThemeProperties } from "./sandbox/brand-demo/theme-properties";
 import { DashboardSource } from "@identgineer/components";
 import { SiteBackend } from "./account/backend";
 import { Catalogue, CatalogueEntry } from "./sandbox/catalogue";
 import { SandboxState } from "./sandbox/state";
 import { FrameworkTab } from "./sandbox/snippets/frameworks";
+export { BrandTheme } from "@identgineer/brand";
+export { ThemeProperties } from "./sandbox/brand-demo/theme-properties";
 export { DashboardSource } from "@identgineer/components";
 export { SiteBackend } from "./account/backend";
 export { Catalogue, CatalogueEntry } from "./sandbox/catalogue";
@@ -60,6 +64,11 @@ export namespace Components {
           * @default ""
          */
         "navigation": string;
+        /**
+          * How a generated theme is read into the properties the preview wears: the package's emitter, strictly. A seam for a test to give a reader that refuses a theme, which the page must meet by keeping the last theme it could show and saying so.
+          * @default themeProperties
+         */
+        "themeReader": (theme: BrandTheme) => ThemeProperties;
     }
     /**
      * A reading page: one content page drawn as semantic HTML, the title and summary in the hero, the
@@ -538,6 +547,11 @@ declare namespace LocalJSX {
           * @default ""
          */
         "navigation"?: string;
+        /**
+          * How a generated theme is read into the properties the preview wears: the package's emitter, strictly. A seam for a test to give a reader that refuses a theme, which the page must meet by keeping the last theme it could show and saying so.
+          * @default themeProperties
+         */
+        "themeReader"?: (theme: BrandTheme) => ThemeProperties;
     }
     /**
      * A reading page: one content page drawn as semantic HTML, the title and summary in the hero, the

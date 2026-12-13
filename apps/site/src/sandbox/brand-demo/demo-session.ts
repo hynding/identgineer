@@ -41,12 +41,20 @@ export interface BrandSession {
   /** The store the editor saves to. */
   readonly demo: DemoKitStore;
   readonly view: () => BrandDemoView;
-  /** The kit as saved that is shown, or nothing if the store no longer holds it. */
+  /**
+   * The kit as saved that is shown, or nothing if the store no longer holds it. When the theme of
+   * the kit could not be read, it is the last one that could be, and `problem` says so.
+   */
   readonly shown: () => ShownKit | undefined;
+  /** What to tell the visitor when the shown kit's theme could not be read, and nothing otherwise. */
+  readonly problem: () => string | undefined;
   /** The kit the editor was started with: none for a new kit. */
   readonly editorKit: () => BrandKit | undefined;
-  /** Edits a kit of the list, which is then the one shown. */
-  readonly choose: (documentId: string) => void;
+  /**
+   * Edits a kit of the list, which is then the one shown. False, and nothing changes, when the editor
+   * is on that kit already (a new editor would lose what was typed in it) or the store lacks it.
+   */
+  readonly choose: (documentId: string) => boolean;
   /** Starts the editor on an empty kit; false, and nothing changes, when the store is full. */
   readonly startNew: () => boolean;
   /** The editor saved this kit: it is the one shown, and the editor goes on updating it. */
@@ -56,6 +64,14 @@ export interface BrandSession {
   readonly subscribe: (listener: () => void) => () => void;
   readonly dispose: () => void;
 }
+
+/** How a theme is read into the properties the preview wears: the package's emitter, strictly, unless a test gives another. */
+export interface SessionOptions {
+  readonly readTheme?: (theme: BrandTheme) => ThemeProperties;
+}
+
+export const THEME_PROBLEM =
+  "This kit's theme could not be shown here, so the preview and the saved kit still show the last theme that could be.";
 
 interface EditorStart {
   readonly run: number;
@@ -68,7 +84,8 @@ interface EditorStart {
  * started on. The editor saves into the store and says so; the page then shows what the store
  * holds, so what it shows is always the kit as it was saved and validated, not as it was typed.
  */
-export function createBrandSession(): BrandSession {
+export function createBrandSession(options: SessionOptions = {}): BrandSession {
+  const readTheme = options.readTheme ?? themeProperties;
   const demo = createDemoKitStore();
   const { subscribe: listen, notify } = createNotifier();
   let disposed = false;
@@ -78,6 +95,8 @@ export function createBrandSession(): BrandSession {
   let shownId = EXAMPLE_DOCUMENT_ID;
   let editor: EditorStart = { run: 0, documentId: EXAMPLE_DOCUMENT_ID, kit: EXAMPLE_KIT };
   let cached: { readonly stored: StoredBrandKit; readonly shown: ShownKit } | undefined;
+  /** The stored kit whose theme was refused, so that it is read once and not at every drawing. */
+  let refused: StoredBrandKit | undefined;
   const stopStore = demo.subscribe(emit);
 
   const held = (documentId: string): StoredBrandKit | undefined =>
@@ -94,27 +113,34 @@ export function createBrandSession(): BrandSession {
     shown: () => {
       const stored = held(shownId);
       if (stored === undefined) return undefined;
-      if (cached?.stored !== stored) {
-        const theme = generateBrandTheme(stored.kit);
-        cached = {
-          stored,
-          shown: {
-            documentId: stored.documentId,
-            kit: stored.kit,
-            theme,
-            properties: themeProperties(theme),
-          },
-        };
+      if (cached?.stored !== stored && refused !== stored) {
+        try {
+          const theme = generateBrandTheme(stored.kit);
+          cached = {
+            stored,
+            shown: {
+              documentId: stored.documentId,
+              kit: stored.kit,
+              theme,
+              properties: readTheme(theme),
+            },
+          };
+          refused = undefined;
+        } catch {
+          refused = stored;
+        }
       }
-      return cached.shown;
+      return cached?.shown;
     },
+    problem: () => (refused === undefined || refused !== held(shownId) ? undefined : THEME_PROBLEM),
     editorKit: () => editor.kit,
     choose: (documentId) => {
       const stored = held(documentId);
-      if (stored === undefined) return;
+      if (stored === undefined || editor.documentId === documentId) return false;
       shownId = documentId;
       editor = { run: editor.run + 1, documentId, kit: stored.kit };
       emit();
+      return true;
     },
     startNew: () => {
       if (demo.kits().length >= MAX_KITS) return false;
