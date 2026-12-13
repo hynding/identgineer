@@ -1,6 +1,7 @@
-import type { VariationState } from "@identgineer/variations";
+import { REGISTRY, type VariationState } from "@identgineer/variations";
 import { Window } from "happy-dom";
 import { describe, expect, it } from "vitest";
+import { showVariation } from "../variation-root.ts";
 import { readTokenValues } from "./token-values.ts";
 
 const LOOK: VariationState = {
@@ -101,5 +102,28 @@ describe("the values of the tokens in a look", () => {
     expect(
       seen.map((one) => `${one.attributes["data-theme"]}/${one.attributes["data-design"]}`),
     ).toEqual(["ember/glass", "tidal/flat"]);
+  });
+
+  it("carry exactly the attributes the site's own variation puts on a document's root, for every value of every axis", () => {
+    const looks: VariationState[] = [
+      ...REGISTRY.theme.variations.map(({ id }) => ({ ...LOOK, theme: id })),
+      ...REGISTRY.design.variations.map(({ id }) => ({ ...LOOK, design: id })),
+      ...REGISTRY.layout.variations.map(({ id }) => ({ ...LOOK, layout: id })),
+      ...REGISTRY.ux.variations.map(({ id }) => ({ ...LOOK, ux: id })),
+      ...REGISTRY.scheme.ids.map((scheme) => ({ ...LOOK, scheme })),
+    ];
+    expect(looks.length).toBe(8 * 4 + 3);
+    for (const look of looks) {
+      const { host } = page();
+      const { reader, seen } = recorder({});
+      readTokenValues(host, look, ["--idg-color-bg"], reader);
+      const root = host.ownerDocument.createElement("div");
+      showVariation(root, look);
+      expect(seen[0]?.attributes, JSON.stringify(look)).toEqual({
+        hidden: "",
+        "aria-hidden": "true",
+        ...Object.fromEntries([...root.attributes].map((a) => [a.name, a.value])),
+      });
+    }
   });
 });

@@ -1,5 +1,7 @@
 import type { VariationState } from "@identgineer/variations";
-import { showVariation } from "../variation-root.ts";
+
+/** The axes and the scheme in the order the registry has them; each is an attribute named for it on a root. */
+const AXES = ["theme", "design", "layout", "ux", "scheme"] as const;
 
 /** What a reader gives back for an element: the computed value of a custom property by its name. */
 export type StyleReader = (element: Element) => Pick<CSSStyleDeclaration, "getPropertyValue">;
@@ -28,7 +30,13 @@ export function readTokenValues(
   const probe = host.ownerDocument.createElement("div");
   probe.setAttribute("hidden", "");
   probe.setAttribute("aria-hidden", "true");
-  showVariation(probe, look);
+  // As `showVariation` writes them, without importing it: the inspector is fetched when it is
+  // opened, and a module it shares with the page and the frame would be a chunk of its own that
+  // every visit fetches. A test holds the two equal for every value of the registry.
+  for (const axis of AXES) {
+    if (axis !== "scheme" || look.scheme !== "system")
+      probe.setAttribute(`data-${axis}`, look[axis]);
+  }
   host.append(probe);
   try {
     const style = reader(probe);

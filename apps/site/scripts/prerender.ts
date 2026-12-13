@@ -67,6 +67,11 @@ const ICON = "/assets/favicon.svg";
 const TOKENS = "/assets/tokens.css";
 /** The sandbox page's own stylesheet, which no other page loads. */
 const SANDBOX_STYLESHEET = "/assets/sandbox.css";
+/**
+ * The token inspector's stylesheet, which no page links: the inspector fetches it as it is opened,
+ * so that the sandbox's page does not carry rules for a panel that is closed.
+ */
+const INSPECTOR_STYLESHEET = "/assets/sandbox-inspect.css";
 /** The identity demo's stylesheet, which no other page loads. */
 const DEMO_STYLESHEET = "/assets/demo.css";
 /**
@@ -259,6 +264,10 @@ async function prerender(): Promise<void> {
   // page carries them in its head, as a stylesheet, whichever of its blocks is a table.
   write("assets/table-cards.css", tableCardsCss());
   write(SANDBOX_STYLESHEET.slice(1), sandboxStylesheet());
+  write(
+    INSPECTOR_STYLESHEET.slice(1),
+    strippedStylesheet(readFileSync(join(SITE, "src/styles/sandbox-inspect.css"), "utf8")),
+  );
   const demoRules = readFileSync(join(SITE, "src/styles/demo.css"), "utf8");
   write(DEMO_STYLESHEET.slice(1), strippedStylesheet(demoRules));
   write(

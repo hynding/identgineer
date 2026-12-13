@@ -169,7 +169,8 @@
   min-inline-size: 0;
 }
 
-.sandbox-bar > summary {
+.sandbox-bar > summary,
+.sandbox-inspect-body > summary {
   display: list-item;
   box-sizing: border-box;
   min-block-size: 2.75rem;
@@ -407,14 +408,16 @@
   overflow-wrap: anywhere;
 }
 
-.sandbox-snippets {
+.sandbox-snippets,
+.sandbox-inspect {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: calc(var(--idg-space-m) * var(--idg-density-gap-scale));
   min-inline-size: 0;
 }
 
-.sandbox-snippets > * {
+.sandbox-snippets > *,
+.sandbox-inspect > * {
   min-inline-size: 0;
 }
 
@@ -526,10 +529,29 @@
 
 /* The ring is drawn inside the box: this box clips what is drawn outside it, to the sides too. */
 .sandbox-snippet-scroll:focus-visible,
+.sandbox-inspect-box:focus-visible,
 .sandbox-stage:focus-visible {
   outline: calc(var(--idg-focus-ring-width) * var(--idg-focus-emphasis)) var(--idg-focus-ring-style)
     var(--idg-color-focus-ring);
   outline-offset: calc(var(--idg-focus-ring-width) * var(--idg-focus-emphasis) * -1);
+}
+
+/* The inspector's box has one block size, whatever is in it or not yet: its tokens arrive in it and
+   move nothing. It is the region the keyboard reaches, and the list scrolls in it. */
+.sandbox-inspect-box {
+  box-sizing: border-box;
+  block-size: max(24rem, calc(var(--idg-size-m) * 1.2));
+  overflow: auto;
+  border: var(--idg-border-width) var(--idg-border-style) var(--idg-color-border);
+  border-radius: var(--idg-shape-radius-sm);
+}
+
+site-sandbox-inspector {
+  display: block;
+}
+
+site-sandbox-inspector:not(.hydrated)::before {
+  content: "Loading the token inspector…";
 }
 
 .sandbox-snippet {

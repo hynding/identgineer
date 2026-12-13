@@ -81,6 +81,22 @@ export function withInspectOf(state: SandboxState, from: SandboxState | undefine
   return from?.inspect === true ? { ...state, inspect: true } : state;
 }
 
+/**
+ * Whether two states differ in whether the inspector is open and in nothing else: the page keeps
+ * the address but has nothing to tell the frame, whose preview and look are as they were, so it
+ * is neither drawn nor measured again, which could move the stage above the inspector.
+ */
+export function onlyInspectChanged(
+  previous: SandboxState | undefined,
+  next: SandboxState,
+): boolean {
+  return (
+    previous !== undefined &&
+    previous.inspect !== next.inspect &&
+    encodeState(withInspect(previous, false)) === encodeState(withInspect(next, false))
+  );
+}
+
 /** The state with the inspector open or closed, nothing else changed. */
 function withInspect(state: SandboxState, open: boolean): SandboxState {
   const closed = { ...withoutLook(state), ...lookOf(state.variation, state.width) };

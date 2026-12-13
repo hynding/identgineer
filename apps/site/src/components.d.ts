@@ -8,12 +8,14 @@ import { HTMLStencilElement, JSXBase } from "@stencil/core/internal";
 import { BrandTheme } from "@identgineer/brand";
 import { DashboardSource } from "@identgineer/components";
 import { SiteBackend } from "./account/backend";
+import { VariationState } from "@identgineer/variations";
 import { Catalogue, CatalogueEntry } from "./sandbox/catalogue";
 import { SandboxState } from "./sandbox/state";
 import { FrameworkTab } from "./sandbox/snippets/frameworks";
 export { BrandTheme } from "@identgineer/brand";
 export { DashboardSource } from "@identgineer/components";
 export { SiteBackend } from "./account/backend";
+export { VariationState } from "@identgineer/variations";
 export { Catalogue, CatalogueEntry } from "./sandbox/catalogue";
 export { SandboxState } from "./sandbox/state";
 export { FrameworkTab } from "./sandbox/snippets/frameworks";
@@ -160,6 +162,30 @@ export namespace Components {
           * @default ""
          */
         "catalogue": string;
+    }
+    /**
+     * The sandbox's token inspector: every design token of `@identgineer/tokens`, grouped as the
+     * sources group them, with the value it has in the look the preview is shown in. The values are
+     * read in the page, not in the preview's frame, from a hidden probe element that carries the look's
+     * attributes (`readTokenValues`). The frame, its policy and its messages are not involved. The page
+     * hands it the look (its own with each axis the preview sets, and again whenever either changes)
+     * and the look in words, and it imports nothing the page and the frame also import: the bundler
+     * would make a chunk of each such module that every visit fetches. It filters by name and copies a
+     * token's name as `var(--idg-…)` on a press, saying how that went. Names and values are text, never
+     * markup, and a swatch takes its colour from the style object, which the site's policy allows,
+     * never from a style attribute. Nothing is stored or sent. The sandbox draws it only once it is
+     * opened, in a box of one size, so what is drawn in it moves nothing; its stylesheet is fetched
+     * with it.
+     */
+    interface SiteSandboxInspector {
+        /**
+          * The look to show the tokens in: the page's, with each axis the preview sets.
+         */
+        "look": VariationState;
+        /**
+          * The look in words, to say which combination the values are those of.
+         */
+        "words": string;
     }
     /**
      * The sandbox: a catalogue of every component, generated from the library's documentation, and a
@@ -408,6 +434,26 @@ declare global {
         new (): HTMLSiteSandboxFrameElement;
     };
     /**
+     * The sandbox's token inspector: every design token of `@identgineer/tokens`, grouped as the
+     * sources group them, with the value it has in the look the preview is shown in. The values are
+     * read in the page, not in the preview's frame, from a hidden probe element that carries the look's
+     * attributes (`readTokenValues`). The frame, its policy and its messages are not involved. The page
+     * hands it the look (its own with each axis the preview sets, and again whenever either changes)
+     * and the look in words, and it imports nothing the page and the frame also import: the bundler
+     * would make a chunk of each such module that every visit fetches. It filters by name and copies a
+     * token's name as `var(--idg-…)` on a press, saying how that went. Names and values are text, never
+     * markup, and a swatch takes its colour from the style object, which the site's policy allows,
+     * never from a style attribute. Nothing is stored or sent. The sandbox draws it only once it is
+     * opened, in a box of one size, so what is drawn in it moves nothing; its stylesheet is fetched
+     * with it.
+     */
+    interface HTMLSiteSandboxInspectorElement extends Components.SiteSandboxInspector, HTMLStencilElement {
+    }
+    var HTMLSiteSandboxInspectorElement: {
+        prototype: HTMLSiteSandboxInspectorElement;
+        new (): HTMLSiteSandboxInspectorElement;
+    };
+    /**
      * The sandbox: a catalogue of every component, generated from the library's documentation, and a
      * workbench where a visitor picks one, sees it live in the preview frame (`site-sandbox-frame`, an
      * isolated document in an opaque origin), sets each of its properties with a control made for its
@@ -498,6 +544,7 @@ declare global {
         "site-not-found": HTMLSiteNotFoundElement;
         "site-properties-view": HTMLSitePropertiesViewElement;
         "site-sandbox-frame": HTMLSiteSandboxFrameElement;
+        "site-sandbox-inspector": HTMLSiteSandboxInspectorElement;
         "site-sandbox-page": HTMLSiteSandboxPageElement;
         "site-sandbox-snippets": HTMLSiteSandboxSnippetsElement;
         "site-sandbox-snippets-gate": HTMLSiteSandboxSnippetsGateElement;
@@ -506,6 +553,8 @@ declare global {
     }
 }
 declare namespace LocalJSX {
+    type OneOf<K extends string, PropT, AttrT = PropT> = { [P in K]: PropT } & { [P in `attr:${K}`]?: never } | { [P in `attr:${K}`]: AttrT } & { [P in K]?: never };
+
     /**
      * The account's link in the shell's actions: named "Sign in" while nobody is known to be signed in,
      * and "Account" once someone is. It is drawn as its icon alone, its name out of sight, so it is as
@@ -650,6 +699,30 @@ declare namespace LocalJSX {
         "catalogue"?: string;
     }
     /**
+     * The sandbox's token inspector: every design token of `@identgineer/tokens`, grouped as the
+     * sources group them, with the value it has in the look the preview is shown in. The values are
+     * read in the page, not in the preview's frame, from a hidden probe element that carries the look's
+     * attributes (`readTokenValues`). The frame, its policy and its messages are not involved. The page
+     * hands it the look (its own with each axis the preview sets, and again whenever either changes)
+     * and the look in words, and it imports nothing the page and the frame also import: the bundler
+     * would make a chunk of each such module that every visit fetches. It filters by name and copies a
+     * token's name as `var(--idg-…)` on a press, saying how that went. Names and values are text, never
+     * markup, and a swatch takes its colour from the style object, which the site's policy allows,
+     * never from a style attribute. Nothing is stored or sent. The sandbox draws it only once it is
+     * opened, in a box of one size, so what is drawn in it moves nothing; its stylesheet is fetched
+     * with it.
+     */
+    interface SiteSandboxInspector {
+        /**
+          * The look to show the tokens in: the page's, with each axis the preview sets.
+         */
+        "look": VariationState;
+        /**
+          * The look in words, to say which combination the values are those of.
+         */
+        "words": string;
+    }
+    /**
      * The sandbox: a catalogue of every component, generated from the library's documentation, and a
      * workbench where a visitor picks one, sees it live in the preview frame (`site-sandbox-frame`, an
      * isolated document in an opaque origin), sets each of its properties with a control made for its
@@ -786,6 +859,9 @@ declare namespace LocalJSX {
     interface SiteSandboxFrameAttributes {
         "catalogue": string;
     }
+    interface SiteSandboxInspectorAttributes {
+        "words": string;
+    }
     interface SiteSandboxPageAttributes {
         "catalogue": string;
         "navigation": string;
@@ -811,6 +887,7 @@ declare namespace LocalJSX {
         "site-not-found": Omit<SiteNotFound, keyof SiteNotFoundAttributes> & { [K in keyof SiteNotFound & keyof SiteNotFoundAttributes]?: SiteNotFound[K] } & { [K in keyof SiteNotFound & keyof SiteNotFoundAttributes as `attr:${K}`]?: SiteNotFoundAttributes[K] } & { [K in keyof SiteNotFound & keyof SiteNotFoundAttributes as `prop:${K}`]?: SiteNotFound[K] };
         "site-properties-view": SitePropertiesView;
         "site-sandbox-frame": Omit<SiteSandboxFrame, keyof SiteSandboxFrameAttributes> & { [K in keyof SiteSandboxFrame & keyof SiteSandboxFrameAttributes]?: SiteSandboxFrame[K] } & { [K in keyof SiteSandboxFrame & keyof SiteSandboxFrameAttributes as `attr:${K}`]?: SiteSandboxFrameAttributes[K] } & { [K in keyof SiteSandboxFrame & keyof SiteSandboxFrameAttributes as `prop:${K}`]?: SiteSandboxFrame[K] };
+        "site-sandbox-inspector": Omit<SiteSandboxInspector, keyof SiteSandboxInspectorAttributes> & { [K in keyof SiteSandboxInspector & keyof SiteSandboxInspectorAttributes]?: SiteSandboxInspector[K] } & { [K in keyof SiteSandboxInspector & keyof SiteSandboxInspectorAttributes as `attr:${K}`]?: SiteSandboxInspectorAttributes[K] } & { [K in keyof SiteSandboxInspector & keyof SiteSandboxInspectorAttributes as `prop:${K}`]?: SiteSandboxInspector[K] } & OneOf<"words", SiteSandboxInspector["words"], SiteSandboxInspectorAttributes["words"]>;
         "site-sandbox-page": Omit<SiteSandboxPage, keyof SiteSandboxPageAttributes> & { [K in keyof SiteSandboxPage & keyof SiteSandboxPageAttributes]?: SiteSandboxPage[K] } & { [K in keyof SiteSandboxPage & keyof SiteSandboxPageAttributes as `attr:${K}`]?: SiteSandboxPageAttributes[K] } & { [K in keyof SiteSandboxPage & keyof SiteSandboxPageAttributes as `prop:${K}`]?: SiteSandboxPage[K] };
         "site-sandbox-snippets": Omit<SiteSandboxSnippets, keyof SiteSandboxSnippetsAttributes> & { [K in keyof SiteSandboxSnippets & keyof SiteSandboxSnippetsAttributes]?: SiteSandboxSnippets[K] } & { [K in keyof SiteSandboxSnippets & keyof SiteSandboxSnippetsAttributes as `attr:${K}`]?: SiteSandboxSnippetsAttributes[K] } & { [K in keyof SiteSandboxSnippets & keyof SiteSandboxSnippetsAttributes as `prop:${K}`]?: SiteSandboxSnippets[K] };
         "site-sandbox-snippets-gate": SiteSandboxSnippetsGate;
@@ -903,6 +980,21 @@ declare module "@stencil/core" {
              * the preview does nothing: the frame stays on its page.
              */
             "site-sandbox-frame": LocalJSX.IntrinsicElements["site-sandbox-frame"] & JSXBase.HTMLAttributes<HTMLSiteSandboxFrameElement>;
+            /**
+             * The sandbox's token inspector: every design token of `@identgineer/tokens`, grouped as the
+             * sources group them, with the value it has in the look the preview is shown in. The values are
+             * read in the page, not in the preview's frame, from a hidden probe element that carries the look's
+             * attributes (`readTokenValues`). The frame, its policy and its messages are not involved. The page
+             * hands it the look (its own with each axis the preview sets, and again whenever either changes)
+             * and the look in words, and it imports nothing the page and the frame also import: the bundler
+             * would make a chunk of each such module that every visit fetches. It filters by name and copies a
+             * token's name as `var(--idg-…)` on a press, saying how that went. Names and values are text, never
+             * markup, and a swatch takes its colour from the style object, which the site's policy allows,
+             * never from a style attribute. Nothing is stored or sent. The sandbox draws it only once it is
+             * opened, in a box of one size, so what is drawn in it moves nothing; its stylesheet is fetched
+             * with it.
+             */
+            "site-sandbox-inspector": LocalJSX.IntrinsicElements["site-sandbox-inspector"] & JSXBase.HTMLAttributes<HTMLSiteSandboxInspectorElement>;
             /**
              * The sandbox: a catalogue of every component, generated from the library's documentation, and a
              * workbench where a visitor picks one, sees it live in the preview frame (`site-sandbox-frame`, an
