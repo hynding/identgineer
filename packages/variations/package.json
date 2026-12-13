@@ -2,16 +2,48 @@
   "name": "@identgineer/variations",
   "version": "0.0.0",
   "private": true,
+  "description": "An optional runtime for the variation axes (theme, design, layout, UX) and the colour scheme, with the bootstrap script that applies them before first paint.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hynding/identgineer.git",
+    "directory": "packages/variations"
+  },
   "type": "module",
+  "sideEffects": [
+    "./dist/bootstrap.js"
+  ],
+  "engines": {
+    "node": ">=22.13"
+  },
+  "files": [
+    "dist"
+  ],
   "exports": {
     ".": "./src/index.ts",
     "./bootstrap-tag": "./src/bootstrap-tag.ts",
     "./bootstrap.js": "./dist/bootstrap.js",
     "./bootstrap.sri.json": "./dist/bootstrap.sri.json"
   },
+  "publishConfig": {
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./bootstrap-tag": {
+        "types": "./dist/bootstrap-tag.d.ts",
+        "default": "./dist/bootstrap-tag.js"
+      },
+      "./bootstrap.js": "./dist/bootstrap.js",
+      "./bootstrap.sri.json": "./dist/bootstrap.sri.json"
+    }
+  },
   "scripts": {
     "generate": "node scripts/generate.ts",
-    "build": "node scripts/build.ts",
+    "build": "node ../../scripts/build-package.ts && node scripts/build.ts",
     "typecheck": "tsc -p tsconfig.json"
   },
   "devDependencies": {
