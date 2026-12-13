@@ -65,6 +65,21 @@ function thirdPartyDependencies(packed: readonly PackedTarball[], workspace: rea
   return wanted;
 }
 
+function entriesOf(packed: readonly PackedTarball[], options: EntryPointOptions) {
+  return packed.flatMap(({ contents }) =>
+    listEntries(
+      contents.packageName,
+      contents.manifest.exports ?? {},
+      contents.files.map((file) => file.path),
+    ).map((entry) => ({
+      ...entry,
+      packageName: contents.packageName,
+      run: isRunnable(entry) && !options.resolveOnly.includes(contents.packageName),
+      json: entry.file.endsWith(".json"),
+    })),
+  );
+}
+
 /**
  * Imports every entry of every tarball from a clean project that holds only the unpacked tarballs
  * and, linked from this workspace's installation, the third-party packages the tarballs declare.
@@ -103,18 +118,12 @@ export function checkEntryPoints(
     symlinkSync(realpathSync(installed), link, "dir");
   }
 
-  const entries = packed.flatMap(({ contents }) =>
-    listEntries(
-      contents.packageName,
-      contents.manifest.exports ?? {},
-      contents.files.map((file) => file.path),
-    ).map((entry) => ({
-      ...entry,
-      packageName: contents.packageName,
-      run: isRunnable(entry) && !options.resolveOnly.includes(contents.packageName),
-      json: entry.file.endsWith(".json"),
-    })),
-  );
+  let entries: ReturnType<typeof entriesOf>;
+  try {
+    entries = entriesOf(packed, options);
+  } catch (error) {
+    return [...problems, { rule: "entry-points", message: (error as Error).message }];
+  }
   writeFileSync(join(consumerDirectory, "entries.json"), JSON.stringify(entries));
   writeFileSync(join(consumerDirectory, "resolve.mjs"), RESOLVE_SCRIPT);
   const resolved = run(process.execPath, ["resolve.mjs"], consumerDirectory);

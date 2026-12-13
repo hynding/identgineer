@@ -46,4 +46,18 @@ describe("listEntries", () => {
       },
     ]);
   });
+
+  it("refuses a key with more than one star, naming the package and the key", () => {
+    expect(() =>
+      listEntries("@identgineer/example", { "./a/*/*.css": "./dist/*.css" }, FILES),
+    ).toThrow('@identgineer/example: exports["./a/*/*.css"] has more than one "*" in its key');
+  });
+
+  it("refuses a target with more than one star, naming the package and the key", () => {
+    expect(() =>
+      listEntries("@identgineer/example", { "./a/*.css": "./dist/*/*.css" }, FILES),
+    ).toThrow(
+      '@identgineer/example: exports["./a/*.css"] has more than one "*" in its target ./dist/*/*.css',
+    );
+  });
 });

@@ -38,6 +38,17 @@ export function listEntries(
     const target = runtimeTarget(value);
     if (target === undefined) return [];
     const typed = hasTypes(value);
+    // Node allows one "*" in a subpath pattern; more would be read differently by each tool.
+    if (key.split("*").length > 2) {
+      throw new Error(
+        `${packageName}: exports[${JSON.stringify(key)}] has more than one "*" in its key`,
+      );
+    }
+    if (target.split("*").length > 2) {
+      throw new Error(
+        `${packageName}: exports[${JSON.stringify(key)}] has more than one "*" in its target ${target}`,
+      );
+    }
     const subpath = key === "." ? "" : key.slice(1);
     if (!key.includes("*")) {
       return [{ specifier: `${packageName}${subpath}`, file: target.slice(2), typed }];
@@ -48,7 +59,7 @@ export function listEntries(
       const stem = matcher.exec(file)?.[1];
       return stem === undefined
         ? []
-        : [{ specifier: `${packageName}${subpath.replace("*", stem)}`, file, typed }];
+        : [{ specifier: `${packageName}${subpath.split("*").join(stem)}`, file, typed }];
     });
   });
 }
