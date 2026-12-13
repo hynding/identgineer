@@ -20,6 +20,7 @@ import {
 } from "../src/routes.ts";
 import { SAMPLE_PICTURES, type Catalogue } from "../src/sandbox/catalogue.ts";
 import { frameCatalogue, sandboxCatalogue } from "../src/sandbox/catalogue-build.ts";
+import { brandDemoStylesheetSource } from "./brand-demo-stylesheet.ts";
 import { checkShipped, withoutComments } from "./strip-css-comments.ts";
 import { resolveSiteContent } from "./cms-content.ts";
 import { renderDocument, renderFrameDocument, type DocumentAssets } from "./document.ts";
@@ -73,6 +74,11 @@ const DEMO_STYLESHEET = "/assets/demo.css";
  * its own, in one file, so that the page costs the response headers of four files and not five.
  */
 const TRACKING_DEMO_STYLESHEET = "/assets/tracking-demo.css";
+/**
+ * The brand demo's stylesheet, which no other page loads: the demo pages' shared rules, its own, and
+ * the example kit's theme as the brand package emits it, in one file, for the same reason.
+ */
+const BRAND_DEMO_STYLESHEET = "/assets/brand-demo.css";
 /** The preview frame's stylesheets: the tokens and its own, nothing of the site's pages. */
 const FRAME_STYLESHEETS = [TOKENS, "/assets/sandbox-frame.css"];
 
@@ -90,6 +96,7 @@ function documentAssets(options: HeadScriptOptions, page: PrerenderedPage): Docu
       ...(page.component === "site-sandbox-page" ? [SANDBOX_STYLESHEET] : []),
       ...(page.component === "site-identity-demo-page" ? [DEMO_STYLESHEET] : []),
       ...(page.component === "site-tracking-demo-page" ? [TRACKING_DEMO_STYLESHEET] : []),
+      ...(page.component === "site-brand-demo-page" ? [BRAND_DEMO_STYLESHEET] : []),
     ],
     moduleScript: MODULE_SCRIPT,
     icon: ICON,
@@ -258,6 +265,15 @@ async function prerender(): Promise<void> {
     TRACKING_DEMO_STYLESHEET.slice(1),
     strippedStylesheet(
       `${demoRules}\n${readFileSync(join(SITE, "src/styles/tracking-demo.css"), "utf8")}`,
+    ),
+  );
+  write(
+    BRAND_DEMO_STYLESHEET.slice(1),
+    strippedStylesheet(
+      brandDemoStylesheetSource(
+        demoRules,
+        readFileSync(join(SITE, "src/styles/brand-demo.css"), "utf8"),
+      ),
     ),
   );
   write(HEAD_SCRIPT, headScript(headScriptOptions(backend)));

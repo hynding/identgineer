@@ -1,0 +1,86 @@
+/* The brand demo's own rules. They follow the demo pages' shared rules (demo.css) in the one stylesheet the
+   page loads, then the example kit's theme as the brand package emits it, and the site's own (site.css) comes before
+   all of them. Sizes are tokens, in rem where a threshold is, and no rule here changes a size at 100% text. */
+
+/* A kit of the list: its name, which wraps where the column is short, and the button that edits it. */
+.brand-kits {
+  display: grid;
+  gap: var(--idg-space-xs);
+  inline-size: 100%;
+  max-inline-size: min(100%, var(--idg-size-l));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.brand-kits li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--idg-space-2xs) var(--idg-space-s);
+  align-items: center;
+  min-inline-size: 0;
+}
+
+.brand-kit-name {
+  min-inline-size: 0;
+  overflow-wrap: break-word;
+}
+
+/* A status with no words yet is an empty paragraph: in the accessibility tree and with no height. */
+.demo .brand-said {
+  max-inline-size: min(100%, var(--idg-density-measure));
+  color: var(--idg-color-text-muted);
+}
+
+.brand-logos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--idg-space-m);
+  align-items: center;
+}
+
+.brand-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: var(--idg-space-s);
+  inline-size: 100%;
+}
+
+.brand-controls > * {
+  min-inline-size: 0;
+}
+
+/*
+ * The region wears the brand's theme and its own design, layout, UX mode and scheme, so what it
+ * draws is the tokens' and not the page's: its text size is the type scale of its own mode.
+ */
+.brand-region {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--idg-space-m);
+  inline-size: 100%;
+  padding: var(--idg-space-m);
+  border: var(--idg-border-width) var(--idg-border-style) var(--idg-color-border);
+  border-radius: var(--idg-shape-radius-lg);
+  background: var(--idg-color-bg);
+  color: var(--idg-color-text);
+  font-family: var(--idg-font-family-body);
+  font-size: calc(var(--idg-font-size-step-0) * var(--idg-ux-type-scale));
+  overflow-wrap: break-word;
+}
+
+.brand-region > * {
+  min-inline-size: 0;
+}
+
+.brand-region p {
+  margin: 0;
+}
+
+.brand-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--idg-space-xs);
+  align-items: center;
+}

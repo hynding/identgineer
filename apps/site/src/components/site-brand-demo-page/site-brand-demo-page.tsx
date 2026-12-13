@@ -1,0 +1,377 @@
+import { Build, Component, Prop, State, h } from "@stencil/core";
+import { SVG_LOGO_LIMITS } from "@identgineer/brand/edit";
+import { createBrandSession, type BrandSession } from "../../sandbox/brand-demo/demo-session";
+import { MAX_KITS } from "../../sandbox/brand-demo/demo-kit-store";
+import { EXAMPLE_KIT } from "../../sandbox/brand-demo/example-kit";
+import { INITIAL_LOOK, INITIAL_SHOWN, INITIAL_VIEW } from "../../sandbox/brand-demo/initial-state";
+import {
+  REGION_CONTROLS,
+  lookAttributes,
+  withChoice,
+  type RegionLook,
+} from "../../sandbox/brand-demo/region-look";
+import { showThemeProperties, type Declaration } from "../../sandbox/brand-demo/theme-properties";
+import { SiteShell } from "../../shell/site-shell";
+
+/** What a press said, in words, by a node made anew each time so the same words are heard again. */
+interface Said {
+  readonly serial: number;
+  readonly text: string;
+}
+
+const RESTARTED = "Started again. Only the example kit is left, and the preview is as it was.";
+
+const STEPS: readonly string[] = [
+  "Change the primary colour and save the kit: the swatches, the export and the preview follow, and the contrast of every pair holds.",
+  "Save a very pale primary colour: the generator moves it as far as it must, and the guide in the editor reports the adjustment.",
+  "Upload an SVG logo with a script in it: the sanitiser removes the script and lists what it removed, and the logo is drawn through an image only.",
+  "Choose another design, layout, UX mode and colour scheme for the preview: they change the preview alone, never this page.",
+  "Download the theme from the export, as a stylesheet or as design tokens.",
+];
+
+/**
+ * The demonstration of the brand package: the library's editor over a kit store that lives in this
+ * page, and the library's logo, swatches and export for the kit as saved. A preview of real
+ * components wears the theme the package generated for it, as custom properties set through the
+ * element's style object from the package's own emitter, in a design, layout, UX mode and scheme of
+ * its own. Nothing leaves the page and nothing is stored. The page is drawn on the server as a new
+ * session shows it (`INITIAL_VIEW`), the example theme in the page's stylesheet, so the script
+ * finds what is there and nothing moves when it runs.
+ */
+@Component({ tag: "site-brand-demo-page" })
+export class SiteBrandDemoPage {
+  /** The labels the CMS gives the navigation's pages, as JSON, from the prerenderer. */
+  @Prop() readonly navigation: string = "";
+
+  /** Counts what changed in the session, so the page is drawn again. */
+  @State() private revision = 0;
+  @State() private look: RegionLook = INITIAL_LOOK;
+  @State() private restartSaid: Said | undefined;
+  @State() private kitSaid: Said | undefined;
+
+  private session: BrandSession | undefined;
+  private stop: (() => void) | undefined;
+  private region: HTMLElement | undefined;
+  private applied: readonly Declaration[] = [];
+  private spoken = 0;
+
+  connectedCallback(): void {
+    if (!Build.isBrowser) return;
+    const session = createBrandSession();
+    this.session = session;
+    this.stop = session.subscribe(() => {
+      this.revision += 1;
+    });
+  }
+
+  disconnectedCallback(): void {
+    this.stop?.();
+    this.stop = undefined;
+    this.session?.dispose();
+    this.session = undefined;
+    this.applied = [];
+  }
+
+  componentDidRender(): void {
+    this.wearTheme();
+  }
+
+  /**
+   * The saved kit's theme reaches the region as custom property values, one at a time through its
+   * style object, from the package's emitter (`themeProperties` reads that and nothing else). The
+   * server draws the same values from the page's stylesheet, so this changes nothing the first time.
+   */
+  private wearTheme(): void {
+    const { region, session } = this;
+    const shown = session?.shown();
+    if (region === undefined || shown === undefined) return;
+    const next = this.look.scheme === "dark" ? shown.properties.dark : shown.properties.light;
+    showThemeProperties(region.style, this.applied, next);
+    this.applied = next;
+  }
+
+  private say(text: string): Said {
+    this.spoken += 1;
+    return { serial: this.spoken, text };
+  }
+
+  private readonly startAgain = (): void => {
+    const { session } = this;
+    if (session === undefined) return;
+    this.look = INITIAL_LOOK;
+    this.kitSaid = undefined;
+    this.restartSaid = this.say(RESTARTED);
+    session.restart();
+  };
+
+  private readonly startNew = (): void => {
+    if (this.session?.startNew() === true) this.kitSaid = this.say("Editing a new kit.");
+  };
+
+  private renderNotice() {
+    return (
+      <aside class="demo-notice" aria-labelledby="demo-notice-title">
+        <p class="demo-notice-title" id="demo-notice-title">
+          A demo
+        </p>
+        <p>
+          Nothing you do here is sent to any server, and nothing is stored. The brand generator, the
+          editor and the components are the library&apos;s own, and the store the editor saves to is
+          a small program in this page. What it holds is gone when you close the page or start
+          again, and this site&apos;s own appearance choice is neither read nor changed by the
+          preview&apos;s controls. The browser may still fetch more of this site&apos;s own script
+          files the first time it draws a part of the page.
+        </p>
+      </aside>
+    );
+  }
+
+  private renderIntroduction() {
+    return (
+      <section class="demo-section" aria-labelledby="demo-try">
+        <h2 id="demo-try">What to try</h2>
+        <ol class="demo-steps">
+          {STEPS.map((step) => (
+            <li>{step}</li>
+          ))}
+        </ol>
+        <idg-button variant="secondary" onClick={this.startAgain}>
+          Start again
+        </idg-button>
+        <p role="status" class="demo-restarted">
+          {this.restartSaid === undefined ? null : (
+            <span key={this.restartSaid.serial}>{this.restartSaid.text}</span>
+          )}
+        </p>
+      </section>
+    );
+  }
+
+  private renderKits() {
+    const { session } = this;
+    const view = session?.view() ?? INITIAL_VIEW;
+    return (
+      <section class="demo-section" aria-labelledby="brand-kits">
+        <h2 id="brand-kits">Brand kits</h2>
+        <p class="demo-lede">
+          The editor saves into the store of this page, which holds at most {MAX_KITS} kits (
+          {view.kits.length} held). The preview below it follows what you type; everything else on
+          the page follows what you save.
+        </p>
+        <ul class="brand-kits" aria-label="Kits held">
+          {view.kits.map((kit) => (
+            <li>
+              <span class="brand-kit-name">{kit.name}</span>
+              <idg-button
+                size="sm"
+                variant={view.editor.documentId === kit.documentId ? "secondary" : "ghost"}
+                onClick={() => {
+                  session?.choose(kit.documentId);
+                  this.kitSaid = this.say(`Editing ${kit.name}.`);
+                }}
+              >
+                Edit
+                <span class="visually-hidden"> {kit.name}</span>
+                {view.editor.documentId === kit.documentId ? (
+                  <span class="visually-hidden"> (editing)</span>
+                ) : null}
+              </idg-button>
+            </li>
+          ))}
+        </ul>
+        <idg-button variant="secondary" disabled={view.full} onClick={this.startNew}>
+          New kit
+        </idg-button>
+        <p role="status" class="brand-said">
+          {this.kitSaid === undefined ? null : (
+            <span key={this.kitSaid.serial}>{this.kitSaid.text}</span>
+          )}
+        </p>
+        <idg-brand-editor
+          key={`editor-${String(view.editor.run)}`}
+          label="Brand kit editor"
+          headingLevel={3}
+          kit={session === undefined ? EXAMPLE_KIT : session.editorKit()}
+          store={session?.demo.store}
+          documentId={
+            session === undefined ? INITIAL_VIEW.editor.documentId : view.editor.documentId
+          }
+          onIdgSave={(event: CustomEvent<{ readonly documentId: string }>) => {
+            session?.saved(event.detail.documentId);
+          }}
+        />
+      </section>
+    );
+  }
+
+  private renderSaved() {
+    const shown = this.session?.shown() ?? INITIAL_SHOWN;
+    const { kit, theme } = shown;
+    return (
+      <section class="demo-section" aria-labelledby="brand-saved">
+        <h2 id="brand-saved">The saved kit</h2>
+        <div class="brand-logos">
+          <idg-brand-logo logo={kit.logo} name={kit.name} variant="logo" size="lg" />
+          <idg-brand-logo logo={kit.mark} name={kit.name} variant="mark" size="lg" decorative />
+        </div>
+        <idg-brand-swatches theme={theme} label="Colours of the saved kit" />
+        <idg-brand-export theme={theme} headingLevel={3} label="Export the saved kit" />
+      </section>
+    );
+  }
+
+  private renderPreview() {
+    const shown = this.session?.shown() ?? INITIAL_SHOWN;
+    const { kit, theme } = shown;
+    return (
+      <section class="demo-section" aria-labelledby="brand-preview">
+        <h2 id="brand-preview">Preview</h2>
+        <p class="demo-lede">
+          Real components in the theme the package generated for the saved kit. The controls change
+          the look of this region alone. A layout changes the gaps and widths that the components in
+          it use, which are few.
+        </p>
+        <div class="brand-controls">
+          {REGION_CONTROLS.map((control) => (
+            <idg-field label={control.label}>
+              <idg-select
+                value={this.look[control.key]}
+                onIdgChange={(event: CustomEvent<{ readonly value: string }>) => {
+                  const next = withChoice(this.look, control.key, event.detail.value);
+                  if (next !== undefined) this.look = next;
+                }}
+              >
+                {control.options.map((option) => (
+                  <option value={option.value}>{option.label}</option>
+                ))}
+              </idg-select>
+            </idg-field>
+          ))}
+        </div>
+        <div
+          class="brand-region"
+          role="region"
+          aria-label="Preview of the saved kit"
+          data-theme={theme.id}
+          {...lookAttributes(this.look)}
+          ref={(element) => {
+            this.region = element;
+          }}
+        >
+          <idg-card heading={kit.name} headingLevel={3} variant="outlined">
+            <p class="brand-tagline">{kit.tagline ?? ""}</p>
+            <div class="brand-row">
+              <idg-button variant="primary">Primary</idg-button>
+              <idg-button variant="secondary">Secondary</idg-button>
+              <idg-button variant="ghost">Ghost</idg-button>
+              <idg-button variant="danger">Danger</idg-button>
+            </div>
+          </idg-card>
+          <idg-alert variant="info">
+            <span slot="title">A notice</span>
+            This is how a message reads in the brand&apos;s colours.
+          </idg-alert>
+          <idg-field label="Email address">
+            <idg-input type="email" placeholder="you@example.com" />
+          </idg-field>
+          <idg-tabs label="Sections" value="one">
+            <idg-tab slot="tab" value="one">
+              One
+            </idg-tab>
+            <idg-tab slot="tab" value="two">
+              Two
+            </idg-tab>
+            <idg-tab-panel value="one">The first panel.</idg-tab-panel>
+            <idg-tab-panel value="two">The second panel.</idg-tab-panel>
+          </idg-tabs>
+          <idg-table striped>
+            <table>
+              <caption>Plans</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Plan</th>
+                  <th scope="col">Seats</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Free</td>
+                  <td>1</td>
+                </tr>
+                <tr>
+                  <td>Team</td>
+                  <td>10</td>
+                </tr>
+              </tbody>
+            </table>
+          </idg-table>
+          <div class="brand-row">
+            <idg-badge>Neutral</idg-badge>
+            <idg-badge variant="accent">Accent</idg-badge>
+            <idg-badge variant="success" dot>
+              Active
+            </idg-badge>
+            <idg-badge variant="danger">Failed</idg-badge>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  private renderLimits() {
+    return (
+      <section class="demo-section" aria-labelledby="demo-limits">
+        <h2 id="demo-limits">Not in this demo</h2>
+        <ul class="demo-limits">
+          <li>
+            <strong>A real CMS.</strong> The kit store is a function in this page that does what the
+            CMS&apos;s store does, so the editor saves to it as it would save there. This
+            page&apos;s policy lets it connect to nothing.
+          </li>
+          <li>
+            <strong>Keeping a kit.</strong> Nothing is written to your browser. A kit is gone when
+            the page is, or when you start again.
+          </li>
+          <li>
+            <strong>Unlimited memory.</strong> The store holds at most {MAX_KITS} kits, and a logo
+            or mark is at most {SVG_LOGO_LIMITS.inputBytes} bytes, the limit of the sanitiser.
+          </li>
+          <li>
+            <strong>This site&apos;s own look.</strong> The preview has a look of its own. It never
+            reads or changes the design, layout, UX mode or colour scheme of the page, or what this
+            site keeps of your choice.
+          </li>
+        </ul>
+      </section>
+    );
+  }
+
+  render() {
+    return (
+      <SiteShell current="/sandbox/brand/" navigation={this.navigation}>
+        <div slot="hero" class="page-hero">
+          <p class="eyebrow">Sandbox</p>
+          <h1 id="page-title">Brand demo</h1>
+          <p class="lede">
+            Build a brand with the library&apos;s generator and editor, and see the theme it makes
+            on real components, in a store that lives only in this page.
+          </p>
+        </div>
+        <div class="demo">
+          <p class="demo-script-note script-note">
+            The demo needs JavaScript: the generator, the editor and the store they save to run in
+            your browser.
+          </p>
+          <div class="needs-script demo-stage">
+            {this.renderNotice()}
+            {this.renderIntroduction()}
+            {this.renderKits()}
+            {this.renderSaved()}
+            {this.renderPreview()}
+            {this.renderLimits()}
+          </div>
+        </div>
+      </SiteShell>
+    );
+  }
+}
