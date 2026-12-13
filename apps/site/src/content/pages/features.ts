@@ -72,6 +72,11 @@ export const FEATURES = page({
       link("/sandbox/tracking/", "tracking demo"),
       " records events with the tracker behind its consent components: accept or decline, take the network down, make the endpoint ask the tracker to wait, withdraw consent, and read the dashboard the events reach. The endpoint and the dashboard are programs in the page, so nothing you do there is sent to a server.",
     ),
+    p(
+      "The ",
+      link("/sandbox/brand/", "brand demo"),
+      " builds a brand with the brand package's generator and editor: set the colours, fonts and corners, and see the theme it makes on real components in any design, layout and UX mode, in light and dark. Its kit store is a program in the page, so nothing you do there is sent to a server or stored.",
+    ),
     h2("Still to come"),
     p(
       "Packages on npm and a deployment are later work. Every component is already documented in the ",
