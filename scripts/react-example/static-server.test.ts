@@ -61,10 +61,10 @@ describe("the static server of the smoke test", () => {
     expect(await response.text()).not.toContain("secret");
   });
 
-  it("does not leave its folder by a path sent as it is, which fetch would have normalised", async () => {
+  it("does not leave its folder by an encoded slash, which no URL parser reads as a step up", async () => {
     const { port } = server.address() as AddressInfo;
     const answer = await new Promise<{ status: number | undefined; body: string }>((resolve) => {
-      request({ host: "127.0.0.1", port, path: "/../secret.txt" }, (response) => {
+      request({ host: "127.0.0.1", port, path: "/..%2fsecret.txt" }, (response) => {
         let body = "";
         response.on("data", (chunk: Buffer) => (body += chunk.toString()));
         response.on("end", () => {

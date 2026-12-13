@@ -35,7 +35,8 @@ function makeWrapper(define: () => void = () => undefined) {
   for (const name of ["label", "disabled", "spellcheck", "items", "size"]) {
     Object.defineProperty(Fake.prototype, name, {
       get(this: object) {
-        return (store.get(this) ?? defaults)[name] ?? defaults[name];
+        const own = store.get(this) ?? {};
+        return name in own ? own[name] : defaults[name];
       },
       set(this: object, value: unknown) {
         writes.push(name);
