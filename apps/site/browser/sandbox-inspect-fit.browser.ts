@@ -12,15 +12,15 @@ const DESIGNS = REGISTRY.design.variations.map((variation) => variation.id);
 const UX_MODES = REGISTRY.ux.variations.map((variation) => variation.id);
 
 /**
- * A name breaks after any of its hyphens, so at the text's own size none is broken inside a word:
- * only at twice the text, where a name's piece (`elevation-`) can be wider than the column some
- * layouts leave, may one break inside it. A value (a font stack, a shadow, a gradient), the look
- * in words and the headings may break where they must at both sizes: a heading at the focus mode's
- * size at twice the text is wider than the column some layouts leave.
+ * Names and values have places to break (a name after its hyphens, a value after its parentheses,
+ * commas and slashes), so at the text's own size no word of the inspector is broken inside itself.
+ * At twice the text a piece of a name (`elevation-`), a number of a value, a heading at the focus
+ * mode's size and the look in words can each be wider than the column some layouts leave (Bento,
+ * with the page's own padding, leaves under 11rem), where nothing can stand on a line whole, so
+ * there these may break inside a word where they must.
  */
-const BREAK_WHERE_THEY_MUST =
-  ".inspect-value code, .inspect-written, .inspect-look, .inspect-group h3, h2";
-const NAMES_TOO = ".inspect-row dt code";
+const BREAK_AT_TWICE_THE_TEXT =
+  ".inspect-row dt code, .inspect-value code, .inspect-written, .inspect-look, .inspect-group h3, h2";
 
 // The inspector, open, at the smallest phone in common use, with the site's own design in turn and,
 // within one load of the page at each text size, every layout and UX mode of the site: nothing cut or
@@ -65,7 +65,7 @@ for (const design of DESIGNS) {
             const { brokenWords, cut, spilled, overlapping } = await misfitsOf(
               page,
               ".sandbox-inspect",
-              enlarged ? `${NAMES_TOO}, ${BREAK_WHERE_THEY_MUST}` : BREAK_WHERE_THEY_MUST,
+              enlarged ? BREAK_AT_TWICE_THE_TEXT : undefined,
             );
             for (const word of brokenWords) problems.push(`${where}: "${word}" broken`);
             for (const what of cut) problems.push(`${where}: ${what} cut`);
@@ -93,6 +93,14 @@ for (const layout of LAYOUTS) {
           page,
           `/sandbox/?idg-layout=${layout}&idg-scheme=${scheme}#v=1&component=idg-card&prop.heading=Title&slot=Text&inspect=1`,
         );
+        // A row that says how a value is written is in view, where axe reads its contrast.
+        await box(page)
+          .locator(".inspect-written")
+          .first()
+          .evaluate((written) => {
+            written.scrollIntoView({ block: "center" });
+          });
+        await expect(box(page).locator(".inspect-written").first()).toBeInViewport();
         await expectNoAxeViolations(page);
       },
     );

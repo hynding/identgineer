@@ -26,6 +26,7 @@ import {
   shownValues,
   writtenValues,
 } from "./sandbox-inspect-page";
+import { readableColours } from "../src/sandbox/inspector/readable-colours";
 import { expectedTokens, type Look } from "./token-expectations";
 
 // The sandbox's token inspector: a disclosure at the end of the page, closed until opened, that lists
@@ -813,19 +814,25 @@ test.describe("the token inspector moves nothing", () => {
           page.evaluate(() => {
             const details = document.querySelector("details.sandbox-inspect-body");
             const boxes: number[][] = [];
+            let held = 0;
             for (const element of document.querySelectorAll("body *")) {
               if (details === null || element.contains(details)) continue;
               if (!(element.compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING))
                 continue;
-              // What is fixed to the window is where the window is, not where the page puts it.
+              // What is fixed to the window is measured where the window has it, and the rest where
+              // the page has it.
               let fixed = false;
               for (let up: Element | null = element; up; up = up.parentElement) {
                 if (getComputedStyle(up).position === "fixed") fixed = true;
               }
-              if (fixed) continue;
               const { left, top, width, height } = element.getBoundingClientRect();
-              boxes.push([left + scrollX, top + scrollY, width, height]);
+              boxes.push(
+                fixed ? [left, top, width, height] : [left + scrollX, top + scrollY, width, height],
+              );
+              if (fixed) held += 1;
             }
+            // Something is fixed to the window, the site's bar at least, and was measured.
+            boxes.push([held, 0, 0, 0]);
             return boxes;
           });
         // Measured where the page is scrolled to when the panel is pressed, so that anything fixed
@@ -834,6 +841,7 @@ test.describe("the token inspector moves nothing", () => {
         const scrolled = await page.evaluate(() => window.scrollY);
         const closed = await above();
         expect(closed.length).toBeGreaterThan(200);
+        expect(closed.at(-1)?.[0]).toBeGreaterThan(0);
         // The press itself, so that the test's own scrolling to a control does not move the page.
         await toggle(page).dispatchEvent("click");
         await expect(rows(page).first()).toBeVisible();
@@ -984,12 +992,54 @@ test.describe("the token inspector's resolved values", () => {
           }, RESOLVABLE);
           const shown = await shownValues(page);
           expect(Object.keys(made ?? {})).toHaveLength(RESOLVABLE.length);
-          expect(Object.fromEntries(RESOLVABLE.map(({ name }) => [name, shown[name]]))).toEqual(
-            made,
+          // What the browser resolved, in the form to read; a plain hex is shown as it is written.
+          const hand = expectedTokens({ ...look, scheme });
+          const expectedShown = Object.fromEntries(
+            RESOLVABLE.map(({ name }) => {
+              const writtenAs = hand.get(name) ?? "";
+              return [
+                name,
+                /^#[0-9a-f]{6}$/i.test(writtenAs) ? writtenAs : readableColours(made?.[name] ?? ""),
+              ];
+            }),
           );
+          expect(Object.fromEntries(RESOLVABLE.map(({ name }) => [name, shown[name]]))).toEqual(
+            expectedShown,
+          );
+          // A plain hex is the colour the frame resolved, in another notation.
           for (const { name } of RESOLVABLE) {
-            expect(shown[name], name).not.toMatch(/light-dark\(|color-mix\(|var\(/);
+            const writtenAs = hand.get(name) ?? "";
+            if (!/^#[0-9a-f]{6}$/i.test(writtenAs)) continue;
+            const [red, green, blue] = [1, 3, 5].map((at) =>
+              Number.parseInt(writtenAs.slice(at, at + 2), 16),
+            );
+            expect(made?.[name], name).toBe(
+              `rgb(${String(red)}, ${String(green)}, ${String(blue)})`,
+            );
           }
+          for (const { name } of RESOLVABLE) {
+            expect(shown[name], name).not.toMatch(/light-dark\(|color-mix\(|var\(|color\(srgb/);
+          }
+          // Exactly, for one that is mixed: the glass surface is 42% of the surface colour.
+          if (look.design === "glass") {
+            expect(shown["--idg-surface-background"]).toMatch(/^rgb\(\d+ \d+ \d+ \/ 0\.42\)$/);
+          }
+          // A second form is there for what a function wrote, and for no other.
+          const noted = await page.evaluate(() =>
+            [...document.querySelectorAll(".inspect-row")]
+              .filter((row) => row.querySelector(".inspect-written") !== null)
+              .map((row) => row.querySelector("dt")?.textContent ?? ""),
+          );
+          expect(noted.sort()).toEqual(
+            TOKEN_NAMES.filter((name) => {
+              const writtenAs = hand.get(name) ?? "";
+              return (
+                RESOLVABLE.some((token) => token.name === name) &&
+                /light-dark\(|color-mix\(|var\(|calc\(/i.test(writtenAs) &&
+                shown[name] !== writtenAs
+              );
+            }).sort(),
+          );
           // The two the issue's reviewer named, as the browser makes them for this scheme.
           if (look.design === "glass") {
             expect(shown["--idg-surface-border-color"]).toBe(
@@ -1006,6 +1056,53 @@ test.describe("the token inspector's resolved values", () => {
       );
     }
   }
+
+  test(
+    "read a second form once, after a comma, as one text with its value, and draw it muted",
+    TAG,
+    async ({ page }) => {
+      await openInspector(
+        page,
+        inspectingIn({
+          theme: "ember",
+          design: "glass",
+          layout: "top-bar",
+          ux: "comfortable",
+          scheme: "dark",
+        }),
+      );
+      await filterField(page).fill("--idg-surface-border-color");
+      const row = box(page).locator(".inspect-row");
+      await expect(row).toHaveCount(1);
+      const text = (await row.locator(".inspect-value").textContent()) ?? "";
+      expect(text.replace(/\s+/g, " ").trim()).toBe(
+        "rgba(255, 255, 255, 0.22), written as light-dark(rgb(255 255 255 / 0.75), rgb(255 255 255 / 0.22))",
+      );
+      const colours = await row.evaluate((element) => {
+        const reference = (variable: string) => {
+          const probe = document.createElement("div");
+          probe.style.color = `var(${variable})`;
+          element.append(probe);
+          const colour = getComputedStyle(probe).color;
+          probe.remove();
+          return colour;
+        };
+        const colourOf = (selector: string) => {
+          const found = element.querySelector(selector);
+          if (found === null) throw new Error(`no ${selector}`);
+          return getComputedStyle(found).color;
+        };
+        return {
+          value: colourOf(".inspect-value > .inspect-text > code"),
+          written: colourOf(".inspect-written"),
+          text: reference("--idg-color-text"),
+          muted: reference("--idg-color-text-muted"),
+        };
+      });
+      expect(colours.value).toBe(colours.text);
+      expect(colours.written).toBe(colours.muted);
+    },
+  );
 
   test(
     "name what is resolved and what is as written, in a line of the panel",

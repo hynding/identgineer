@@ -1,4 +1,5 @@
 import type { VariationState } from "@identgineer/variations";
+import { readableColours } from "./readable-colours";
 
 /** The axes and the scheme in the order the registry has them; each is an attribute named for it on a root. */
 const AXES = ["theme", "design", "layout", "ux", "scheme"] as const;
@@ -16,7 +17,13 @@ export interface TokenToRead {
 export interface TokenValue {
   readonly shown: string;
   readonly written: string;
+  /** Whether what is written says something that what is shown does not: a function, not another notation. */
+  readonly alsoWritten: boolean;
 }
+
+/** A form that is not another notation of one colour: it depends on a scheme, a mix or a calculation. */
+const SAYS_MORE = /light-dark\(|color-mix\(|var\(|calc\(/i;
+const PLAIN_HEX = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 
 /** The property through which the browser resolves a value of each kind, `light-dark()` and `color-mix()` among it. */
 const RESOLVED_BY: Readonly<Record<TokenKind, string>> = {
@@ -83,7 +90,18 @@ export function readTokenValues(
       tokens.map(({ name, kind }) => {
         const written = style.getPropertyValue(name).trim();
         const resolved = kind === undefined || written === "" ? "" : resolve(name, kind);
-        return [name, { shown: resolved === "" ? written : resolved, written }];
+        // A colour written as a plain hex is shown as it is written; the browser's rgb() of it
+        // would be the same colour in another notation.
+        const shown =
+          kind === "colour" && PLAIN_HEX.test(written)
+            ? written
+            : resolved === ""
+              ? written
+              : readableColours(resolved);
+        return [
+          name,
+          { shown, written, alsoWritten: shown !== written && SAYS_MORE.test(written) },
+        ];
       }),
     );
   } finally {
