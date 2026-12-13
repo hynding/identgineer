@@ -54,6 +54,15 @@ export function checkedWithoutStyleAttributes(file: string, rendered: string): s
   return withoutStyleAttributes(rendered);
 }
 
+/**
+ * Whether a rendered page holds the brand editor, whose file fields take a visitor's logo and draw it
+ * through `idg-brand-logo` as a `data:` image, so that the page needs the logo policy. A logo of the
+ * page's own markup cannot be a visitor's: only the editor reads one in.
+ */
+export function drawsVisitorsLogo(html: string): boolean {
+  return [...html.matchAll(START_TAG)].some((tag) => /^<idg-brand-editor[\s/>]/i.test(tag[0]));
+}
+
 /** The CSP source that allows exactly this inline style. */
 export function styleSource(css: string): string {
   return `'sha256-${createHash("sha256").update(css, "utf8").digest("base64")}'`;

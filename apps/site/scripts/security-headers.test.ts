@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
   contentSecurityPolicy,
+  drawsVisitorsLogo,
   headersFile,
   inlineStyles,
   previewFramePolicy,
@@ -148,6 +149,28 @@ describe("the policy of a page that draws a brand's logo", () => {
       expect(logos).not.toMatch(/blob:|https:(?!\/\/cms\.example\.com)|unsafe-|\*/);
     }
     expect(contentSecurityPolicy(styles)).not.toContain("data:");
+  });
+});
+
+describe("a page that draws a visitor's logo", () => {
+  it("is one whose markup holds the brand editor, whose file fields take a logo", () => {
+    expect(
+      drawsVisitorsLogo('<main><idg-brand-editor label="Brand kit"></idg-brand-editor></main>'),
+    ).toBe(true);
+    expect(
+      drawsVisitorsLogo('<template shadowrootmode="open"><IDG-BRAND-EDITOR\n></template>'),
+    ).toBe(true);
+  });
+
+  it("is not one that only names the editor, or draws a logo that cannot be a visitor's", () => {
+    for (const html of [
+      '<a href="/components/idg-brand-editor/">idg-brand-editor</a>',
+      "<p>&lt;idg-brand-editor&gt;</p>",
+      "<idg-brand-editor-preview></idg-brand-editor-preview>",
+      '<idg-brand-logo variant="logo"></idg-brand-logo><idg-brand-guidelines></idg-brand-guidelines>',
+    ]) {
+      expect(drawsVisitorsLogo(html), html).toBe(false);
+    }
   });
 });
 
