@@ -12,8 +12,7 @@ import {
 } from "@stencil/core";
 import type { RadioSelectDetail, ValueDetail } from "../../utils/event-details";
 import { nextRovingIndex } from "../../utils/roving";
-
-type Orientation = "vertical" | "horizontal";
+import type { RadioGroupOrientation } from "./radio-group-options";
 
 const REQUIRED_MESSAGE = "Please select one of these options.";
 
@@ -52,7 +51,7 @@ export class IdgRadioGroup {
   @Prop({ reflect: true }) disabled = false;
 
   /** How the radios are laid out. */
-  @Prop({ reflect: true }) orientation: Orientation = "vertical";
+  @Prop({ reflect: true }) orientation: RadioGroupOrientation = "vertical";
 
   /** Set by idg-field, or by you: the group's accessible name. */
   @Prop() accessibleLabel?: string;

@@ -9,6 +9,7 @@ export type {
 } from "./components/brand-swatches/brand-swatches-types";
 export type { BreadcrumbSeparator } from "./components/breadcrumb/breadcrumb-options";
 export type { ButtonSize, ButtonType, ButtonVariant } from "./components/button/button-options";
+export type { RadioGroupOrientation } from "./components/radio-group/radio-group-options";
 export type {
   DialogCancelDetail,
   DialogCancelReason,

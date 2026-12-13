@@ -56,7 +56,7 @@ describe("idg-input rendering", () => {
         autocomplete="email"
         inputmode="email"
         enterkeyhint="next"
-        spellcheck="false"
+        spellcheck={false}
         autocapitalize="none"
       />,
     );
@@ -76,6 +76,13 @@ describe("idg-input rendering", () => {
     expect(input.getAttribute("enterkeyhint")).toBe("next");
     expect(input.getAttribute("spellcheck")).toBe("false");
     expect(input.getAttribute("autocapitalize")).toBe("none");
+  });
+
+  it("leaves autocapitalize off the native input when it is not set, or empty", async () => {
+    const unset = await render(<idg-input />);
+    expect(native(unset.root).hasAttribute("autocapitalize")).toBe(false);
+    const empty = await render(<idg-input autocapitalize="" />);
+    expect(native(empty.root).hasAttribute("autocapitalize")).toBe(false);
   });
 
   it("shows the value", async () => {

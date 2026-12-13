@@ -69,8 +69,13 @@ export class IdgInput {
   @Prop() autocomplete?: string;
   @Prop() inputmode?: string;
   @Prop() enterkeyhint?: string;
-  @Prop() spellcheck?: string;
-  @Prop() autocapitalize?: string;
+  // A boolean, as HTMLElement.spellcheck is, since the element's own interface extends both and a
+  // property cannot have two types there. Unset stays unset (no attribute on the native input): the
+  // initializer only gives the property the type, and the attribute "false" still reads as false.
+  @Prop() spellcheck: boolean = undefined as never;
+  // A string that is empty when not set, not optional: an optional one cannot be the type of
+  // HTMLElement.autocapitalize, which the element's own interface also extends.
+  @Prop() autocapitalize: string = "";
 
   /** Control size. Never smaller than the design's minimum target size. */
   @Prop({ reflect: true }) size: InputSize = "md";
@@ -278,8 +283,10 @@ export class IdgInput {
           inputMode={this.inputmode}
           enterKeyHint={this.enterkeyhint}
           // As an attribute: the renderer would set the boolean property, and "false" would be true.
-          {...{ "attr:spellcheck": this.spellcheck }}
-          autocapitalize={this.autocapitalize}
+          {...{
+            "attr:spellcheck": this.spellcheck === undefined ? undefined : String(this.spellcheck),
+          }}
+          autocapitalize={this.autocapitalize === "" ? undefined : this.autocapitalize}
           aria-label={this.accessibleLabel}
           aria-describedby={description ? "description" : undefined}
           aria-invalid={this.invalid ? "true" : undefined}

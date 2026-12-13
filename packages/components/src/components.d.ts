@@ -50,6 +50,7 @@ import { ProfileLabels } from "./components/profile/profile-labels";
 import { ProfileSavedDetail, SessionRevokedDetail } from "./components/profile/profile-types";
 import { ProgressSize } from "./components/progress/progress-options";
 import { PropertyPickerLabels } from "./components/property-picker/property-picker-labels";
+import { RadioGroupOrientation } from "./components/radio-group/radio-group-options";
 import { RegisterLabels } from "./components/register/register-labels";
 import { RegisteredDetail } from "./components/register/register-types";
 import { SessionGuardLabels } from "./components/session-guard/session-guard-labels";
@@ -114,6 +115,7 @@ export { ProfileLabels } from "./components/profile/profile-labels";
 export { ProfileSavedDetail, SessionRevokedDetail } from "./components/profile/profile-types";
 export { ProgressSize } from "./components/progress/progress-options";
 export { PropertyPickerLabels } from "./components/property-picker/property-picker-labels";
+export { RadioGroupOrientation } from "./components/radio-group/radio-group-options";
 export { RegisterLabels } from "./components/register/register-labels";
 export { RegisteredDetail } from "./components/register/register-types";
 export { SessionGuardLabels } from "./components/session-guard/session-guard-labels";
@@ -1305,7 +1307,10 @@ export namespace Components {
           * Set by idg-field: the control's accessible name.
          */
         "accessibleLabel"?: string;
-        "autocapitalize"?: string;
+        /**
+          * @default ""
+         */
+        "autocapitalize": string;
         "autocomplete"?: string;
         /**
           * Whether the value satisfies its constraints. Fires no UI.
@@ -1367,7 +1372,10 @@ export namespace Components {
           * @default "md"
          */
         "size": InputSize;
-        "spellcheck"?: string;
+        /**
+          * @default undefined
+         */
+        "spellcheck": boolean;
         "step"?: string;
         /**
           * What kind of text the control takes. Unknown values fall back to `text`.
@@ -2010,7 +2018,7 @@ export namespace Components {
           * How the radios are laid out.
           * @default "vertical"
          */
-        "orientation": Orientation;
+        "orientation": RadioGroupOrientation;
         /**
           * Whether a choice has been made, showing the browser's message when it has not.
          */
@@ -2653,7 +2661,10 @@ export namespace Components {
           * Set by idg-field: the control's accessible name.
          */
         "accessibleLabel"?: string;
-        "autocapitalize"?: string;
+        /**
+          * @default ""
+         */
+        "autocapitalize": string;
         "autocomplete"?: string;
         /**
           * Grows with its content, using `field-sizing` where it exists and a hidden twin elsewhere.
@@ -2707,7 +2718,10 @@ export namespace Components {
           * @default "md"
          */
         "size": InputSize;
-        "spellcheck"?: string;
+        /**
+          * @default undefined
+         */
+        "spellcheck": boolean;
         /**
           * The current value. Reset restores the value the element started with.
           * @default ""
@@ -6049,6 +6063,9 @@ declare namespace LocalJSX {
           * Set by idg-field: the control's accessible name.
          */
         "accessibleLabel"?: string;
+        /**
+          * @default ""
+         */
         "autocapitalize"?: string;
         "autocomplete"?: string;
         /**
@@ -6107,7 +6124,10 @@ declare namespace LocalJSX {
           * @default "md"
          */
         "size"?: InputSize;
-        "spellcheck"?: string;
+        /**
+          * @default undefined
+         */
+        "spellcheck"?: boolean;
         "step"?: string;
         /**
           * What kind of text the control takes. Unknown values fall back to `text`.
@@ -6782,7 +6802,7 @@ declare namespace LocalJSX {
           * How the radios are laid out.
           * @default "vertical"
          */
-        "orientation"?: Orientation;
+        "orientation"?: RadioGroupOrientation;
         /**
           * @default false
          */
@@ -7433,6 +7453,9 @@ declare namespace LocalJSX {
           * Set by idg-field: the control's accessible name.
          */
         "accessibleLabel"?: string;
+        /**
+          * @default ""
+         */
         "autocapitalize"?: string;
         "autocomplete"?: string;
         /**
@@ -7487,7 +7510,10 @@ declare namespace LocalJSX {
           * @default "md"
          */
         "size"?: InputSize;
-        "spellcheck"?: string;
+        /**
+          * @default undefined
+         */
+        "spellcheck"?: boolean;
         /**
           * The current value. Reset restores the value the element started with.
           * @default ""
@@ -7932,7 +7958,7 @@ declare namespace LocalJSX {
         "autocomplete": string;
         "inputmode": string;
         "enterkeyhint": string;
-        "spellcheck": string;
+        "spellcheck": boolean;
         "autocapitalize": string;
         "size": InputSize;
         "reveal": boolean;
@@ -8032,7 +8058,7 @@ declare namespace LocalJSX {
         "value": string;
         "required": boolean;
         "disabled": boolean;
-        "orientation": Orientation;
+        "orientation": RadioGroupOrientation;
         "accessibleLabel": string;
         "accessibleDescription": string;
         "invalid": boolean;
@@ -8136,7 +8162,7 @@ declare namespace LocalJSX {
         "minlength": number;
         "maxlength": number;
         "autocomplete": string;
-        "spellcheck": string;
+        "spellcheck": boolean;
         "autocapitalize": string;
         "size": InputSize;
         "autogrow": boolean;

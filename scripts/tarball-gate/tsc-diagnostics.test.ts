@@ -19,7 +19,7 @@ describe("typeCheckProblems", () => {
       "types do not check: types.ts(2,25): error TS2307: Cannot find module '@identgineer/x/missing' or its corresponding type declarations.",
       "types do not check: node_modules/@identgineer/a/dist/index.d.ts(1,15): error TS2834: Relative import paths need explicit file extensions.",
       "types do not check: node_modules/@identgineer/a/dist/index.d.ts(9,24): error TS2304: Cannot find name 'Nope'.",
-      "types do not check: node_modules/@identgineer/a/dist/index.d.ts(10,22): error TS1109: Expression expected.",
+      "types do not check: node_modules/@identgineer/a/dist/index.d.ts(10,22): error TS1109: Expression expected.\n  The relevant tag was declared here.",
       "types do not check: node_modules/@stencil/core/internal/x.d.ts(1,1): error TS2307: Cannot find module 'y'.",
     ]);
   });

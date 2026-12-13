@@ -57,8 +57,11 @@ export class IdgTextarea {
   @Prop() minlength?: number;
   @Prop() maxlength?: number;
   @Prop() autocomplete?: string;
-  @Prop() spellcheck?: string;
-  @Prop() autocapitalize?: string;
+  // A boolean, as HTMLElement.spellcheck is (see idg-input); unset stays unset.
+  @Prop() spellcheck: boolean = undefined as never;
+  // A string that is empty when not set, not optional: an optional one cannot be the type of
+  // HTMLElement.autocapitalize, which the element's own interface also extends.
+  @Prop() autocapitalize: string = "";
   @Prop({ reflect: true }) size: InputSize = "md";
 
   /** Grows with its content, using `field-sizing` where it exists and a hidden twin elsewhere. */
@@ -192,8 +195,11 @@ export class IdgTextarea {
               minLength={this.minlength}
               maxLength={this.maxlength}
               autocomplete={this.autocomplete}
-              spellcheck={this.spellcheck}
-              autocapitalize={this.autocapitalize}
+              {...{
+                "attr:spellcheck":
+                  this.spellcheck === undefined ? undefined : String(this.spellcheck),
+              }}
+              autocapitalize={this.autocapitalize === "" ? undefined : this.autocapitalize}
               aria-label={this.accessibleLabel}
               aria-describedby={description ? "description" : undefined}
               aria-invalid={this.invalid ? "true" : undefined}

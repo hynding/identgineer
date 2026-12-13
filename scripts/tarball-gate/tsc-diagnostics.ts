@@ -13,7 +13,8 @@ export interface CompilerRun {
  */
 export function typeCheckProblems(run: CompilerRun): Problem[] {
   if (run.status === 0) return [];
-  const errors = run.stdout.split("\n").filter((line) => /\berror TS\d+:/.test(line));
+  // An error's explanation is on the indented lines after it; they stay with it.
+  const errors = run.stdout.split(/\n(?! )/).filter((block) => /^[^\n]*\berror TS\d+:/.test(block));
   if (errors.length > 0) {
     return errors.map((line) => ({ rule: "types", message: `types do not check: ${line}` }));
   }
