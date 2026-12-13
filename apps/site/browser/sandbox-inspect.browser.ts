@@ -660,7 +660,7 @@ test.describe("the swatches", () => {
       const swatched: string[] = [];
       for (const group of TOKEN_MANIFEST) {
         for (const token of group.tokens) {
-          if (token.type === "color" || token.type === "gradient") swatched.push(token.name);
+          if ("kind" in token && token.kind !== "shadow") swatched.push(token.name);
         }
       }
       expect(swatched.length).toBeGreaterThan(30);
@@ -817,6 +817,12 @@ test.describe("the token inspector moves nothing", () => {
               if (details === null || element.contains(details)) continue;
               if (!(element.compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING))
                 continue;
+              // What is fixed to the window is where the window is, not where the page puts it.
+              let fixed = false;
+              for (let up: Element | null = element; up; up = up.parentElement) {
+                if (getComputedStyle(up).position === "fixed") fixed = true;
+              }
+              if (fixed) continue;
               const { left, top, width, height } = element.getBoundingClientRect();
               boxes.push([left + scrollX, top + scrollY, width, height]);
             }
@@ -828,7 +834,10 @@ test.describe("the token inspector moves nothing", () => {
         const scrolled = await page.evaluate(() => window.scrollY);
         const closed = await above();
         expect(closed.length).toBeGreaterThan(200);
-        await toggle(page).click();
+        // The press itself, so that the test's own scrolling to a control does not move the page.
+        await toggle(page).evaluate((summary) => {
+          summary.click();
+        });
         await expect(rows(page).first()).toBeVisible();
         expect(await above()).toEqual(closed);
         expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
@@ -1113,6 +1122,20 @@ test.describe("the token inspector to browse", () => {
   );
 
   test(
+    "adds to the page only the height of its box, however long its list is: no row's hidden words reach the page",
+    TAG,
+    async ({ page }) => {
+      await openPage(page, CLOSED);
+      const height = () => page.evaluate(() => document.documentElement.scrollHeight);
+      const closed = await height();
+      await toggle(page).click();
+      await expect(rows(page).first()).toBeVisible();
+      const region = await box(page).boundingBox();
+      expect(await height()).toBeLessThanOrEqual(closed + Math.ceil(region?.height ?? 0) + 1);
+    },
+  );
+
+  test(
     "keeps its sticky band to the box's own surface, and the band small",
     TAG,
     async ({ page }) => {
@@ -1122,27 +1145,15 @@ test.describe("the token inspector to browse", () => {
         const region = document.querySelector(".sandbox-inspect-box");
         const band = document.querySelector(".inspect-filter");
         if (!region || !band) throw new Error("no box");
-        const paint = (element: Element) => {
-          const reference = document.createElement("div");
-          reference.setAttribute("hidden", "");
-          document.body.append(reference);
-          reference.style.background = "var(--idg-color-bg)";
-          const bg = getComputedStyle(reference).backgroundColor;
-          reference.remove();
-          return bg === getComputedStyle(element).backgroundColor;
-        };
         return {
-          band: band.getBoundingClientRect().height,
-          bandIsPageBg: paint(band),
-          boxIsPageBg: paint(region),
-          same:
-            getComputedStyle(band).backgroundColor ===
-            getComputedStyle(document.querySelector("site-sandbox-inspector") ?? band)
-              .backgroundColor,
+          height: band.getBoundingClientRect().height,
+          band: getComputedStyle(band).backgroundColor,
+          region: getComputedStyle(region).backgroundColor,
         };
       });
-      expect(seen.band).toBeLessThan(110);
-      expect(seen.same || !seen.bandIsPageBg || seen.boxIsPageBg).toBe(true);
+      expect(seen.height).toBeLessThan(110);
+      expect(seen.band).toBe(seen.region);
+      expect(seen.band).not.toBe("rgba(0, 0, 0, 0)");
     },
   );
 });

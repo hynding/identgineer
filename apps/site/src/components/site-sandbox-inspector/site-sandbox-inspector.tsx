@@ -3,7 +3,11 @@ import type { VariationState } from "@identgineer/variations";
 import { Build, Component, Element, Host, Prop, State, Watch, h } from "@stencil/core";
 import { filterGroups, type TokenEntry } from "../../sandbox/inspector/filter-tokens";
 import { loadStylesheet } from "../../sandbox/inspector/load-stylesheet";
-import { readTokenValues } from "../../sandbox/inspector/token-values";
+import {
+  readTokenValues,
+  type TokenToRead,
+  type TokenValue,
+} from "../../sandbox/inspector/token-values";
 
 /** The panel's rules, which the sandbox's own stylesheet does not carry: the page pays for them when it is opened. */
 const STYLESHEET = "/assets/sandbox-inspect.css";
@@ -11,10 +15,17 @@ const UNAVAILABLE = "Copying is not available here, so the name is selected: cop
 const DARK = "(prefers-color-scheme: dark)";
 
 const LOOKS = ["theme", "design", "layout", "ux", "scheme"] as const;
-const NAMES = TOKEN_MANIFEST.flatMap((group) => group.tokens.map((token) => token.name));
-const TOTAL = NAMES.length;
+const TOKENS: TokenToRead[] = [];
+for (const group of TOKEN_MANIFEST) {
+  for (const token of group.tokens) {
+    TOKENS.push("kind" in token ? { name: token.name, kind: token.kind } : { name: token.name });
+  }
+}
+const TOTAL = TOKENS.length;
 /** A colour or a gradient is shown as a swatch beside its value. */
-const SWATCHED = ["color", "gradient"];
+const SWATCHED = ["colour", "gradient"];
+/** A name's pieces, each ending at a hyphen that has a letter before it: where a name may break. */
+const NAME_PIECES = /-*[^-]+-?/g;
 
 /**
  * The sandbox's token inspector: every design token of `@identgineer/tokens`, grouped as the
@@ -40,7 +51,7 @@ export class SiteSandboxInspector {
   @Element() host!: HTMLElement;
 
   @State() styles: "loading" | "ready" | "failed" = "loading";
-  @State() values: ReadonlyMap<string, string> = new Map();
+  @State() values: ReadonlyMap<string, TokenValue> = new Map();
   /** The filter's text, which is not kept in the address. */
   @State() query = "";
   /** What the visitor was last told of a copy, and how many things have been said. */
@@ -80,7 +91,7 @@ export class SiteSandboxInspector {
   }
 
   private readonly read = () => {
-    this.values = readTokenValues(this.host, this.look, NAMES);
+    this.values = readTokenValues(this.host, this.look, TOKENS);
   };
 
   private say(status: string) {
@@ -100,7 +111,7 @@ export class SiteSandboxInspector {
       this.say(`Copied ${text}`);
     } catch {
       try {
-        const code = button.closest("div")?.querySelector("code");
+        const code = button.closest("div")?.querySelector("dt code");
         if (code) window.getSelection()?.selectAllChildren(code);
       } catch {
         // Left as it is: the status already says to copy by hand.
@@ -109,22 +120,34 @@ export class SiteSandboxInspector {
     }
   }
 
-  private row({ name, type }: TokenEntry) {
-    const value = this.values.get(name) ?? "";
+  private row({ name, kind }: TokenEntry) {
+    const { shown, written } = this.values.get(name) ?? { shown: "", written: "" };
+    // Text nodes and `wbr` elements, so that a name wider than the room breaks after a hyphen.
+    const pieces = (name.match(NAME_PIECES) ?? [name]).flatMap((piece, at) =>
+      at === 0 ? [piece] : [<wbr />, piece],
+    );
     return (
       <div class="inspect-row" key={name}>
         <dt>
-          <code>{name}</code>
+          <code>{pieces}</code>
         </dt>
         <dd class="inspect-value">
-          {SWATCHED.includes(type) ? (
+          {kind !== undefined && SWATCHED.includes(kind) ? (
             <span
               class="inspect-swatch"
               aria-hidden="true"
-              ref={(swatch) => swatch?.style.setProperty("--inspect-swatch", value)}
+              ref={(swatch) => swatch?.style.setProperty("--inspect-swatch", shown)}
             />
           ) : null}
-          <code>{value === "" ? "not set" : value}</code>
+          <span class="inspect-text">
+            <code>{shown === "" ? "not set" : shown}</code>
+            {shown !== "" && written !== shown ? (
+              <span class="inspect-written">
+                {" "}
+                written as <code>{written}</code>
+              </span>
+            ) : null}
+          </span>
         </dd>
         <dd class="inspect-copy">
           <button
@@ -186,7 +209,7 @@ export class SiteSandboxInspector {
         {count === 0 ? <p>No token has a name with every word of the filter in it.</p> : null}
         {groups.map((group) => (
           <div class="inspect-group">
-            <h4>{group.label}</h4>
+            <h3>{group.label}</h3>
             <dl>{group.tokens.map((token) => this.row(token))}</dl>
           </div>
         ))}

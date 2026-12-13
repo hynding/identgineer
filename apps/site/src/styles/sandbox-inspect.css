@@ -2,9 +2,9 @@
    (components/site-sandbox-inspector), so the sandbox's page pays for none of it until then. It sits
    in a box of one block size that the sandbox's stylesheet draws, and scrolls in that box.
 
-   Every row is the same at every width, with no rule for a narrow window: the name and its Copy
-   button, then the value under them. A name or a value wider than the room breaks at the hyphens
-   and spaces it has, and only a word with none breaks inside itself. */
+   There is no rule for a narrow window: a row is laid out by the room it is given (below). A name
+   or a value wider than the room breaks at the hyphens and spaces it has, and only a word with
+   none breaks inside itself. */
 
 site-sandbox-inspector {
   padding: var(--idg-space-s);
@@ -15,34 +15,50 @@ site-sandbox-inspector {
   color: var(--idg-color-text-muted);
 }
 
-/* The filter, the count and what a copy said stay in view as the list scrolls under them: a press
-   on Copy far down the list is answered where it can be seen. Their lines are kept whether or not
-   there are words in them, so the list under them does not move as they come and go. */
+/* The filter, with the count beside it where there is room and under it where there is not, and
+   what a copy said after the count, stay in view as the list scrolls under them: a press on Copy
+   far down the list is answered where it can be seen. Their room is that of one line of text, not
+   more, so the list gets the rest of the box. The band is the box's own surface. */
 .inspect-filter {
   position: sticky;
   inset-block-start: 0;
   z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--idg-space-3xs) var(--idg-space-s);
   padding-block: var(--idg-space-2xs);
-  background: var(--idg-color-bg);
+  background: var(--idg-color-surface);
 }
 
 /* A native field in the library's own look: the size, corners, border and focus ring its tokens give
    in every design and UX mode. A component of the library would make the bundler regroup the ones
    the sandbox's page loads. */
 .inspect-field {
-  display: grid;
-  gap: var(--idg-space-3xs);
+  flex: 1 1 14rem;
+  min-inline-size: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--idg-space-3xs) var(--idg-space-xs);
+}
+
+.inspect-field span {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  overflow-wrap: break-word;
 }
 
 .inspect-field input {
   box-sizing: border-box;
-  inline-size: 100%;
+  flex: 1 1 8rem;
+  min-inline-size: 0;
   min-block-size: var(--idg-density-control-height);
   padding: var(--idg-density-control-padding-block) var(--idg-density-control-padding-inline);
   border: var(--idg-border-control-width) var(--idg-border-control-style)
     var(--idg-border-control-color);
   border-radius: var(--idg-shape-radius-md);
-  background: var(--idg-color-surface);
+  background: var(--idg-color-bg);
   color: var(--idg-color-text);
   font: inherit;
 }
@@ -54,10 +70,12 @@ site-sandbox-inspector {
 }
 
 .inspect-says {
+  flex: 1 1 14rem;
   display: flex;
   flex-wrap: wrap;
-  gap: 0 var(--idg-space-m);
-  min-block-size: 2lh;
+  gap: 0 var(--idg-space-s);
+  min-block-size: 1lh;
+  min-inline-size: 0;
 }
 
 .inspect-says > p {
@@ -65,20 +83,27 @@ site-sandbox-inspector {
   min-inline-size: 0;
 }
 
-.inspect-group h4 {
-  margin: var(--idg-space-m) 0 var(--idg-space-2xs);
+.inspect-group h3 {
+  margin: var(--idg-space-s) 0 var(--idg-space-3xs);
+  font-size: var(--idg-font-size-step-0);
+  overflow-wrap: break-word;
 }
-
 .inspect-group dl {
   margin: 0;
 }
 
+/* The name, its value and Copy are one row where the room is, and wrap where it is not, by the
+   room they are given and not by a rule for a narrow window: the name takes a line to itself where
+   the value will not fit beside it, and Copy follows the value. */
 .inspect-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  gap: 0 var(--idg-space-s);
-  padding-block: var(--idg-space-2xs);
+  /* The containing block of the Copy button's hidden words, which would otherwise be the page's,
+     and each of the 140 would make the page itself scroll as far as its row is down the list. */
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--idg-space-3xs) var(--idg-space-s);
+  padding-block: var(--idg-space-3xs);
   border-block-start: var(--idg-border-width) var(--idg-border-style) var(--idg-color-border);
 }
 
@@ -88,28 +113,42 @@ site-sandbox-inspector {
   margin: 0;
 }
 
-/* A flex item and a grid track would each be as wide as their longest word asks; the room they are
-   given is what a word that has no hyphen or space breaks to. */
+.inspect-row dt {
+  flex: 0 1 19rem;
+}
+
+/* A flex item would be as wide as its longest word asks; the room it is given is what a word that
+   has no hyphen or space breaks to. */
 .inspect-row dt code,
 .inspect-value code,
 .inspect-look,
-.inspect-group h4 {
+.inspect-group h3 {
   min-inline-size: 0;
   overflow-wrap: break-word;
 }
 
 .inspect-value {
-  grid-column: 1 / -1;
-  grid-row: 2;
+  flex: 1 1 10rem;
   display: flex;
   align-items: start;
   gap: var(--idg-space-xs);
   color: var(--idg-color-text-muted);
 }
 
+.inspect-text {
+  min-inline-size: 0;
+}
+
 .inspect-copy {
-  grid-column: 2;
-  grid-row: 1;
+  flex: none;
+  margin-inline-start: auto;
+}
+
+/* A row is a line or two, so its button is as small as a target may be (24px) and not the height
+   of a form control. */
+.inspect-copy button {
+  min-block-size: 1.5rem;
+  padding-block: 0;
 }
 
 /* The colour comes from a custom property the script sets through the style object, which the

@@ -1564,7 +1564,12 @@ export class SiteSandboxPage {
       <section class="sandbox-inspect" aria-labelledby="sandbox-inspect-title">
         <h2 id="sandbox-inspect-title">Tokens</h2>
         <p class="sandbox-note">
-          Every design token, with the value it has in the look the preview is shown in.
+          Every design token, with the value it has in the look the preview is shown in.{" "}
+          <span class="inspect-resolved-note">
+            Colours, shadows and gradients are shown as the browser resolves them for this look,
+            with what the look writes beside them; every other value is shown as written, since what
+            a length or a font comes to depends on where it is used.
+          </span>
         </p>
         <details
           class="sandbox-inspect-body"

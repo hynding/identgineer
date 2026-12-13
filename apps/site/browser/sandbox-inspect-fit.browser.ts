@@ -18,7 +18,8 @@ const UX_MODES = REGISTRY.ux.variations.map((variation) => variation.id);
  * in words and the headings may break where they must at both sizes: a heading at the focus mode's
  * size at twice the text is wider than the column some layouts leave.
  */
-const BREAK_WHERE_THEY_MUST = ".inspect-value code, .inspect-look, .inspect-group h3, h2";
+const BREAK_WHERE_THEY_MUST =
+  ".inspect-value code, .inspect-written, .inspect-look, .inspect-group h3, h2";
 const NAMES_TOO = ".inspect-row dt code";
 
 // The inspector, open, at the smallest phone in common use, with the site's own design in turn and,
