@@ -1,8 +1,9 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { expect, test as base, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { SVG_LOGO_LIMITS } from "@identgineer/brand/edit";
 import { editor, logoGroup, openDemo, startNewKit } from "./brand-demo-page";
+import { test, uploadLogo } from "./brand-demo-logo-refusal";
 import { BRAND_DEMO_TAG } from "./parts";
 
 const TAG = { tag: BRAND_DEMO_TAG };
@@ -33,46 +34,6 @@ function expected(file: string): string {
   return entry.outcome === "accept"
     ? `accepted, ${String(entry.removed?.length ?? 0)} removed`
     : "refused";
-}
-
-/**
- * These tests are the ones that draw a logo, and the site's policy lets an image come from the
- * site's own files only: the browser refuses each logo's `data:` address and says so, once for each
- * picture. That refusal is the expected console error, and anything else the console says, any other
- * request, any dialog and any script of the logo that ran is a failure, which the fixture of the
- * other tests would hide behind its own rule for errors.
- */
-const test = base.extend<{ problems: string[] }>({
-  problems: async ({ page, baseURL }, use) => {
-    const origin = new URL(baseURL ?? "http://invalid").origin;
-    const problems: string[] = [];
-    page.on("console", (message) => {
-      if (message.type() !== "error" && message.type() !== "warning") return;
-      const refusal =
-        /^(Loading the image 'data:image\/svg\+xml[^']*' violates|Refused to load the image 'data:image\/svg\+xml)/.test(
-          message.text(),
-        ) && message.text().includes("img-src");
-      if (!refusal) problems.push(`console ${message.type()}: ${message.text().slice(0, 200)}`);
-    });
-    page.on("pageerror", (error) => problems.push(`page error: ${error.message}`));
-    page.on("dialog", (dialog) => {
-      problems.push(`dialog: ${dialog.message()}`);
-      void dialog.dismiss();
-    });
-    page.on("request", (request) => {
-      const url = new URL(request.url());
-      if (url.protocol !== "data:" && url.origin !== origin) {
-        problems.push(`request to another origin: ${request.url()}`);
-      }
-    });
-    await use(problems);
-  },
-});
-
-async function uploadLogo(page: Page, path: string): Promise<void> {
-  const chooser = page.waitForEvent("filechooser");
-  await editor(page).getByRole("button", { name: "Logo optional" }).click();
-  await (await chooser).setFiles(path);
 }
 
 /** What the editor says of the upload that was just made: accepted with a count of removals, or refused. */

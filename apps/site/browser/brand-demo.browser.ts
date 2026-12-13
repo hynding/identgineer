@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { generateBrandTheme, parseBrandKit } from "@identgineer/brand/edit";
 import { emitBrandThemeCss } from "@identgineer/brand/emit";
 import { contrastRatio, relativeLuminance } from "@identgineer/tokens";
@@ -21,8 +22,10 @@ import {
   savedSwatches,
   coloursDisclosure,
   exportDisclosure,
+  logoGroup,
   openExport,
 } from "./brand-demo-page";
+import { test as logoTest, uploadLogo } from "./brand-demo-logo-refusal";
 import { EXAMPLE_KIT, EXAMPLE_THEME } from "../src/sandbox/brand-demo/example-kit";
 import { BRAND_DEMO_TAG } from "./parts";
 import { touchesOf, watchTouches } from "./tracking-demo-page";
@@ -159,6 +162,40 @@ test.describe("the brand demo", () => {
       );
       expect(await regionProperties(page)).toEqual(before);
       await expect(editorField(page, "Primary colour")).toHaveValue(HARBOUR_ACCENT);
+    },
+  );
+
+  test(
+    "starts again with the preview's look as a new session has it: its four controls and the region's attributes",
+    TAG,
+    async ({ page }) => {
+      await openDemo(page);
+      const before = await looks(page);
+      const initial = {
+        "Design of the preview": REGISTRY.design.defaultId,
+        "Layout of the preview": REGISTRY.layout.defaultId,
+        "UX mode of the preview": REGISTRY.ux.defaultId,
+        "Colour scheme of the preview": "light",
+      };
+      const chosen = {
+        "Design of the preview": otherThanDefault("design"),
+        "Layout of the preview": otherThanDefault("layout"),
+        "UX mode of the preview": otherThanDefault("ux"),
+        "Colour scheme of the preview": "dark",
+      };
+      for (const [control, value] of Object.entries(chosen)) await choose(page, control, value);
+      await expect(region(page)).toHaveAttribute("data-scheme", "dark");
+      expect((await looks(page)).region).not.toEqual(before.region);
+      for (const [control, value] of Object.entries(chosen)) {
+        await expect(page.getByRole("combobox", { name: control, exact: true })).toHaveValue(value);
+      }
+
+      await page.getByRole("button", { name: "Start again", exact: true }).click();
+      await expect(page.locator(".demo-restarted")).toContainText("Started again.");
+      expect((await looks(page)).region).toEqual(before.region);
+      for (const [control, value] of Object.entries(initial)) {
+        await expect(page.getByRole("combobox", { name: control, exact: true })).toHaveValue(value);
+      }
     },
   );
 
@@ -359,7 +396,9 @@ test.describe("the export of the saved kit", () => {
       await openDemo(page);
       const saved = async (): Promise<{ name: string; text: string }> => {
         const download = page.waitForEvent("download");
-        await (await openExport(page))
+        await (
+          await openExport(page)
+        )
           .getByRole("button", { name: /^Download.*(stylesheet|CSS)/i })
           .click();
         const taken = await download;
@@ -402,22 +441,43 @@ function recordRequests(context: import("@playwright/test").BrowserContext): str
 const OWN_FILE =
   /^GET http:\/\/127\.0\.0\.1:\d+(\/sandbox\/brand\/|\/assets\/[\w.-]+|\/build\/[\w.-]+\.js)$/;
 
+/** The package's hostile file with a script in it, which the guide's third step uploads. */
+const SCRIPT_LOGO = fileURLToPath(
+  new URL("../../../packages/brand/src/__fixtures__/hostile-svg/script-plain.svg", import.meta.url),
+);
+
 test.describe("what the demo touches", () => {
-  test(
-    "touches nothing of the page's, from the first script to the last: no request but its own files, no storage but the variations bootstrap's one read, no cookie, address or console",
+  // The guide's whole flow, step by step. The upload draws a logo, which the site's policy refuses
+  // (a known gap, `brand-demo-logo-refusal.ts`), so this test is the one that allows that console
+  // message; any other message, request, storage, cookie or address change fails it.
+  logoTest(
+    "touches nothing of the page's, from the first script to the last, through the guide's whole flow: no request but its own files, no storage but the variations bootstrap's one read, no cookie, address or console of the page's",
     TAG,
-    async ({ page, context }) => {
-      test.setTimeout(90_000);
+    async ({ page, context, problems, refusals }) => {
+      test.setTimeout(120_000);
       await watchTouches(page);
       const sent = recordRequests(context);
       await openDemo(page);
+      // 1. Another primary colour.
       await saveWithPrimary(page, "#7c3aed");
+      // 2. A very pale one, and the live guidelines that report what the generator did with it.
+      await saveWithPrimary(page, "#fefce8");
+      await page.getByRole("button", { name: "Show the live guidelines", exact: true }).click();
+      await expect(page.getByRole("article", { name: "Brand guidelines" })).toBeVisible();
+      // 3. A logo with a script in it: cleaned, saved, and shown by the saved kit.
+      await uploadLogo(page, SCRIPT_LOGO);
+      await expect(
+        logoGroup(page, "Logo").getByRole("button", { name: "Remove the logo" }),
+      ).toBeVisible();
+      await saveKit(page);
+      // A second kit, and back to the first.
       await startNewKit(page);
       await editorField(page, "Name").fill("Second kit");
       await editorField(page, "Theme id").fill("second-kit");
       await editorField(page, "Primary colour").fill("#aa2244");
       await saveKit(page);
       await page.getByRole("button", { name: /^Edit Harbour Coffee/ }).click();
+      // 4. Another design, layout, UX mode and scheme for the preview.
       for (const [control, value] of [
         ["Design of the preview", otherThanDefault("design")],
         ["Layout of the preview", otherThanDefault("layout")],
@@ -426,8 +486,13 @@ test.describe("what the demo touches", () => {
       ] as const) {
         await choose(page, control, value);
       }
+      // 5. The colours, and the download of the theme.
+      await coloursDisclosure(page).locator("summary").click();
+      await expect(savedSwatches(page)).toBeVisible();
       const download = page.waitForEvent("download");
-      await (await openExport(page))
+      await (
+        await openExport(page)
+      )
         .getByRole("button", { name: /^Download.*(stylesheet|CSS)/i })
         .click();
       await download;
@@ -438,6 +503,10 @@ test.describe("what the demo touches", () => {
       expect(sent.filter((request) => !OWN_FILE.test(request))).toEqual([]);
       expect(new URL(page.url()).search).toBe("");
       expect(new URL(page.url()).hash).toBe("");
+      expect(problems).toEqual([]);
+      // The one allowed message must still be given: when a logo is drawn under the site's policy
+      // (the logo follow-up), this fails, and the allowance in `brand-demo-logo-refusal.ts` goes.
+      expect(refusals, "the policy's refusal of the logo's picture").not.toEqual([]);
     },
   );
 });
