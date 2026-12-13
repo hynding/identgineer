@@ -236,7 +236,7 @@ sizes:
 | `brand`      |   119 |        171,761 |          573,437 |
 | `identity`   |    87 |         72,624 |          248,401 |
 | `tracking`   |   107 |         65,828 |          219,155 |
-| `components` |   840 |      1,618,867 |        6,924,086 |
+| `components` |   840 |      1,618,932 |        6,924,256 |
 
 Each tarball holds `package.json`, `README.md`, `LICENSE` and the built folder. The components
 tarball also holds Stencil's `loader` folder and keeps the CommonJS output (`dist/cjs`, 27 chunks
