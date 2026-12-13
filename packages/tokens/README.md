@@ -229,6 +229,14 @@ carrying an axis attribute.
 | `terminal` | Phosphor green and amber on near-black, pale console light scheme |
 | `paper`    | Ink on warm paper, book serif throughout, very low chroma         |
 
+## Token list
+
+`@identgineer/tokens` exports `TOKEN_NAMES` (every custom property the package defines) and
+`@identgineer/tokens/manifest` exports `TOKEN_MANIFEST`: the same tokens in the groups of the
+sources (`color`, `font`, `space`, `size`, `shape`, and so on, each with a label and the type of
+each token). It is generated, so it cannot drift; a test fails if it is out of date or disagrees
+with the names.
+
 ## Source layout
 
 ```
@@ -253,6 +261,7 @@ other CSS values such as `color-mix(...)` or `uppercase`; both are deliberate ex
 ```sh
 pnpm --filter @identgineer/tokens build      # writes dist/ (verifies themes and contrast first)
 pnpm --filter @identgineer/tokens typecheck
+pnpm --filter @identgineer/tokens generate   # rewrites src/generated/token-manifest.ts
 ```
 
 Adding a theme: add `src/tokens/themes/<id>.json`, then register the id in `src/theme-ids.ts` and

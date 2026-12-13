@@ -4,8 +4,14 @@ import { flattenTokens } from "./flatten-tokens.ts";
 import { mergeTokens } from "./merge-tokens.ts";
 import { resolveShared } from "./resolve-theme.ts";
 import { SHARED_SOURCES } from "./theme-sources.ts";
+import type { ResolvedToken } from "./token-types.ts";
 
-/** Every custom property the package defines, in emission order. Themes only override a subset. */
-export const TOKEN_NAMES: readonly string[] = withAccentEdge(
+/** Every token the package emits, resolved, in emission order. Themes only override a subset. */
+export const SHARED_TOKENS: readonly ResolvedToken[] = withAccentEdge(
   resolveShared(mergeTokens(...SHARED_SOURCES.map(({ file, json }) => flattenTokens(file, json)))),
-).map((token) => toCssVariableName(token.path));
+);
+
+/** Every custom property the package defines, in emission order. */
+export const TOKEN_NAMES: readonly string[] = SHARED_TOKENS.map((token) =>
+  toCssVariableName(token.path),
+);

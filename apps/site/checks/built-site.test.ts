@@ -396,7 +396,45 @@ describe.skipIf(!built)("the built site", () => {
         }
       }
     }
+    // A stylesheet that a lazily loaded chunk names whole (the token inspector's, which it adds to
+    // the page as it is opened) is needed by that chunk.
+    const loadedCode = [...needed]
+      .filter((file) => file.startsWith("build/"))
+      .map((file) => readFileSync(join(WWW, file), "utf8"))
+      .join("\n");
+    for (const file of filesIn(WWW)) {
+      if (file.startsWith("assets/") && file.endsWith(".css") && loadedCode.includes(`/${file}`)) {
+        needed.add(file);
+      }
+    }
     expect(filesIn(WWW).filter((file) => !needed.has(file))).toEqual([]);
+  });
+
+  // The token inspector's stylesheet is fetched as the inspector is opened, so the sandbox's page
+  // links nothing of it and carries none of its rules, and it is served as small as the page's own
+  // style is, without its comments.
+  it("serves the token inspector's stylesheet without comments, linked by no page and named by the inspector's chunk", () => {
+    const sheet = "assets/sandbox-inspect.css";
+    const css = readFileSync(join(WWW, sheet), "utf8");
+    expect(css).toContain(".inspect-row");
+    expect(css).not.toContain("/*");
+    for (const page of pages.values()) {
+      for (const element of page.elements) {
+        for (const name of ["href", "src"]) {
+          expect(element.getAttribute(name) ?? "", page.file).not.toContain("sandbox-inspect");
+        }
+      }
+    }
+    const sandboxStyle = filesIn(WWW)
+      .filter((file) => file.endsWith(".css") && file !== sheet)
+      .map((file) => readFileSync(join(WWW, file), "utf8"))
+      .join("\n");
+    expect(sandboxStyle).not.toContain(".inspect-row");
+    const holders = filesIn(WWW).filter(
+      (file) =>
+        file.startsWith("build/") && readFileSync(join(WWW, file), "utf8").includes(`/${sheet}`),
+    );
+    expect(holders).toHaveLength(1);
   });
 
   it("keeps each account page, and only those, out of search, out of the sitemap and out of every cache, and the reset page's address out of referrers", () => {

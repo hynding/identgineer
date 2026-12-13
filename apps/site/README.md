@@ -739,6 +739,71 @@ events, which the log shows. Setting the control again (off, then on) draws the 
   `packages/components/checks/accessibility-notes.test.ts` fails a component without all four. The
   text was written from reading each component's code, and a change to a component's behaviour is
   a change to its notes.
+- **Token inspector** (`src/components/site-sandbox-inspector/`, `src/sandbox/inspector/`). The last
+  thing on the page, a native `details` ("Token inspector", closed) under a "Tokens" heading, lists
+  every design token of `@identgineer/tokens` (140) with the value it has in the look the preview is
+  in now, in the groups the package gives them (its generated `./manifest`, made by
+  `pnpm --filter @identgineer/tokens generate` from the same sources as the token names, which a
+  test holds equal), with a filter by name (every word, in any case, a pasted `var(--idg-…)` taken as
+  its name; the text is not in the address), the number shown, a swatch for a colour or gradient, and "Copy"
+  for a name as `var(--idg-…)`, announced in a status region, with the name selected to copy by hand
+  where the clipboard is missing or refuses. A value is read where the browser resolves it: a hidden
+  element in the page carries the preview look's five attributes (`data-theme`, `data-design`,
+  `data-layout`, `data-ux`, and `data-scheme` unless the preview's scheme is the system's) and each
+  token is read from its computed style, so the values are the preview's and not the site's own
+  (the page's attributes are the visitor's). It reads the look it is given (`readTokenValues(host,
+look, tokens)`), so another look can be read the same way. The tokens' stylesheets select by those
+  attributes and every token that is set from another is set on the same element as the one it is
+  taken from, so none is only to be had on a document's root: all 140 resolve on the element (a
+  design's brand corners resolve their `var()` fallback in the browser), and one that is empty would
+  be listed as "not set". What is resolved and what is shown as written: a custom property's
+  computed value is the text its look writes with `var()` replaced, so `light-dark(a, b)` and
+  `color-mix()` would still be there, and a reader could not tell which colour the preview's scheme
+  makes of them. The manifest therefore says which tokens are a colour (the 35 of type colour and
+  four typed `string` that hold one colour in every design: the border, control border, surface
+  background and surface border colours), a shadow or a gradient (a `kind`, generated with the
+  list), and the probe puts each through the property that takes such a value (`color`,
+  `box-shadow`, `background-image`) and shows what the browser makes of it, under the probe's own
+  scheme (the look's, whatever the site's is). A colour the browser gives as `color(srgb …)` (a mix,
+  or the pick of a `light-dark()`) is written `rgb(R G B / a)` with whole numbers and an alpha of at
+  most three decimals, inside a shadow or a gradient too (`readable-colours.ts`; other colour spaces
+  and the browser's own `rgb()` stay as given); a colour written as a plain hex is shown as it is
+  written; and "written as" is added, muted and read once after a comma as "…, written as …", only
+  where what the look writes has a function in it (`light-dark()`, `color-mix()`, `calc()`), not
+  where it is the same colour in another notation. A value breaks at its own punctuation, after
+  `(`, `,`, `/` and the hyphen of a word (`with-breaks.ts`), before it breaks inside a word. Every other token (a length with `clamp()` or `vw`, a font, a duration, a
+  number) is shown as written with `var()` replaced, since what it comes to depends on where it is
+  used; the section says so in a line. The filter is by name only, as the issue asks, and does not
+  look in the values. Tests hold every shown colour, shadow and gradient equal to the frame's own
+  document's resolution of the same property in four looks in both schemes, with the site's scheme
+  and the visitor's set the other way, and none containing `light-dark(`, `color-mix(` or `var(`;
+  and every written form equal to a value worked out independently from the built stylesheets.
+  A test reads the same values independently, from the built stylesheets by
+  hand, for eight looks in light and dark. The look is the bar's (or the page's, while the preview
+  follows it), so the list changes as the bar, the address and back and forward do, and says which
+  combination it shows ("theme Ember, design Flat, layout Top bar, UX mode Comfortable, scheme as the
+  system sets it"); the visitor's own colour scheme is followed where the preview's is the system's.
+  Open or closed is the address's `inspect=1` (only that spelling; anything else is dropped and
+  counted with the other unusable settings; it is not part of what the frame is sent, so opening it
+  asks the frame to draw and measure nothing). A swatch's colour is set on a custom property with
+  `style.setProperty` once the element is in the page, so no markup of the page has a `style`
+  attribute and the policy is as it was; every text is a text node (no `innerHTML`, no `eval`);
+  nothing is stored or sent, and the clipboard is touched only on a press. To browse: a row is a
+  name, its value and Copy on one line where the room is, and wraps by the room it is given (an
+  intrinsic flex layout, no query), a name breaks after a hyphen (`wbr`) before it breaks inside a
+  word, the filter has the count beside it where there is room and its band is a line or two, and
+  at 1440x900 more than eight whole rows are in view at once and at 390x844 four or more, which
+  tests hold.
+  Nothing moves as it opens: the box the list is in (a region the keyboard reaches, 70% of the window's
+  height between `24rem` and `48rem`, on the box's own surface) is drawn by the page at its one block size with the loading words, with
+  the tokens, and with the few a filter keeps; the section is the last of the page, so what arrives
+  is below everything drawn; and the closed disclosure is in the prerendered page at its final size.
+  Its code and its stylesheet (`sandbox-inspect.css`, written by the prerender without its comments
+  and linked by nothing) are fetched as it is first opened, by the component itself, with a failure
+  said and one more try on closing and opening again. Its limits: with scripts on but the component's
+  file not arriving, "Loading the token inspector…" stays; the values under the visitor's own
+  reduced-motion, more-contrast or forced-colors setting are those the browser gives with it on, as
+  the preview has them, and are not read for a setting the visitor has not made.
 
 The frame's page is prerendered like the 404 page, outside the route table: it is not in the
 sitemap, asks not to be indexed, and opened on its own says what it is for. Its document has no head
@@ -1488,8 +1553,8 @@ page that needs more is named in `PAGE_BUDGETS` with its reason, and may not be 
 | Largest contentful paint | 2.5 s  | 1356 ms at the slowest median; a single run up to 3.5 s                                                                                                   |
 | Total blocking time      | 300 ms | 207 ms at the slowest median (the home page in the bento layout); 251 ms in a run; the brand demo's medians are 50 to 76 ms                               |
 | Cumulative layout shift  | 0.02   | 0 in every median; 0.043 in the worst of 1470 runs                                                                                                        |
-| JavaScript               | 295 KB | 293 KB (the sandbox; the home page 280 KB; the brand components' pages: 307 to 343 KB, the brand demo 295.2 KB, each its own budget)                      |
-| CSS                      | 40 KB  | 38.5 KB (the sandbox: 60.3 KB, its own budget of 62 KB; the identity demo: 44 KB, the tracking demo 44.2 KB, the brand demo 45.3 KB, each its own budget) |
+| JavaScript               | 295 KB | 289.4 KB (the sandbox; the home page 280 KB; the brand components' pages: 307 to 343 KB, the brand demo 295.2 KB, each its own budget)                    |
+| CSS                      | 40 KB  | 38.5 KB (the sandbox: 60.5 KB, its own budget of 62 KB; the identity demo: 44 KB, the tracking demo 44.2 KB, the brand demo 45.3 KB, each its own budget) |
 | Fonts, images            | 0      | 0                                                                                                                                                         |
 | Requests                 | 55     | 51 (the home page in every layout; the brand demo 46)                                                                                                     |
 
@@ -1563,6 +1628,28 @@ with the registry of `@identgineer/variations` alone (`src/sandbox/variation-roo
 summaries' wrap points are written at build time: a part of a shared package that the sandbox alone
 took would be split by the bundler into a chunk of its own on every page, each one a request with
 the site's headers (about 4 KB), as an earlier version of the sandbox did to the home page.
+
+A new lazily loaded component adds about 62 bytes of JavaScript to every page of the site, the
+entry for it in the loader map of `site.esm.js`, which the pages share: the inspector's are +61 to
++65 on each page measured. `/sandbox/brand/` (limit 295,300, measuring 295,177 on the head that has the inspector, with main
+merged in: 123 bytes of room) is the page with the least room, so another lazy component, or a
+change to a module the pages share, needs that page's limit looked at first; the inspector's code
+and stylesheet change nothing on it, as they are fetched only when it is opened.
+
+The token inspector (above) is held to the same budgets with no change to any: `/sandbox/` measured
+288,518 bytes of JavaScript and 60,367 of CSS before it and measures 289,505 and 60,498 with it, in
+48 requests, a layout shift of 0, performance 99 to 100 and total blocking time 56 to 115 ms over
+several sets of five runs (full Chromium, `node lighthouse/run.ts --only /sandbox/`); the frame, measured
+alone, is 54,062 bytes of script where a branch from just before it measured 53,835, the 226 being the
+address's `inspect=1` in the state's chunk that the page and the frame share, and 16,406 of style as
+before. Three things held the page to that: the inspector's own stylesheet is fetched with its code
+(the page's grew by 131 bytes of style and 987 of script for the box, the closed disclosure and its note); a component that nothing else
+uses is bundled alone (`bundles` in `stencil.config.ts`; without it Stencil put it in the snippet
+gate's chunk, and the page fetched it at once, 305,704 bytes); and it imports no library component
+and no module the page and the frame also import (`idg-field` and `idg-input` regrouped the button
+and alert chunks, and `variation-root.ts` became a chunk of its own, 268 bytes and 4 KB of headers
+more), so the page hands it the look and its words as properties. `lighthouse/` should be run on the
+build whole when the inspector's imports change.
 
 **Excluded audits** are named per page in `budgets.ts`, each with its reason, and a test fails for
 one that excludes a page it should not; the run fails for one that excludes nothing (the audit
@@ -1956,6 +2043,39 @@ shown as text in all four tabs with no console error or policy violation; the pa
 the text at 100% and 200%; the four notes of every component of the catalogue; and axe in every
 layout, light and dark, after a tab switch and a copy.
 
+The token inspector's suites (`browser/sandbox-inspect.browser.ts` and
+`browser/sandbox-inspect-fit.browser.ts`, tagged `@sandbox-inspect`, a part of their own,
+`sandbox-inspect`) hold that the list has every token the package has, in its groups, and nothing
+else; that every token's value is the one worked out independently from the built stylesheets for
+eight looks in light and dark; that neither the inspector's script nor its stylesheet is fetched before it is opened, and each
+once after; the box's
+size before and after the stylesheet arrives and for the loading words, the tokens and a filter's few;
+a stylesheet that does not arrive said, and the second try; the address (`inspect=1` written and
+removed, bad spellings dropped and counted, opened as shared, changed by another address, kept
+through Try and Start again, and the frame hearing nothing and the stage staying as it is); the
+filter (words, case, a pasted `var()`, none matching, hostile text shown as text, the text not in the
+address); the copy (the name copied as `var()` on a press only, one button for each name, and the
+fallback where the clipboard is missing or refuses); the look it follows (the bar's choices, "Follow
+the page", the page's own look, the system's scheme as it changes) and says; that the page's own
+root, the frame's and its probe are left as they were; the swatches (those that paint, and that no
+element has a `style` attribute but a swatch, and the served page none); that nothing above it
+moves as it is opened, filtered and closed, at four window sizes; that no layout shift touches its
+section as the page loads with `inspect=1` at four window sizes and one that shows the page down to
+its row; that it fits at 320px in every design, layout and UX mode at 100% text and at 200% (set as
+the browser's own text size), no box of it scrolling sideways, nothing cut or spilled, and no word
+broken inside itself at 100% (at 200% names, values, the look in words and the headings may break
+inside a word where the column Bento leaves, under 11rem, cannot hold it whole); and axe in the eight layouts, light and
+dark. The page has a layout shift of its own as it hydrates, and it is main's, not the
+inspector's: at 768x1024 the preview stage's note ("Loading the preview…", `p.sandbox-stage-note`)
+collapses from 78px to nothing and shifts the page on most loads (85 to 95% of them, with
+`inspect=1` in the address or not, on main and on this branch alike; issue 127), and now and then
+a larger one is seen higher up the page and in its bar. The shift tests therefore count only those
+that touch the inspector's section. The unit tests hold the filter, the look in words, the probe (every value of
+the registry, its element taken out again, equal to `showVariation`'s attributes), the address's
+`inspect` and the manifest against the token names, and that the inspector's stylesheet has no rule
+for a narrow window or box (a row is laid out by the room it is given) and its code none that
+writes markup or runs text.
+
 The browser suite also visits every component's page (`browser/reference.browser.ts`): its
 example and snippet are there, it does not scroll sideways at 320 and 1440px and passes axe;
 the example follows the page's design, theme and UX mode; the copy button copies the snippet; a
@@ -1965,7 +2085,7 @@ every value has a tile, a tile's link applies the choice both with and without s
 current value is marked with `aria-current` and visibly, the combinations and Surprise me work,
 and the page reads without scripting.
 
-CI runs the browser suite in forty-two parts (`browser/parts.ts`): each engine's fit sweep in eight
+CI runs the browser suite in forty-seven parts (`browser/parts.ts`): each engine's fit sweep in eight
 (the home page and the identity page each alone, every other page, the components index, the page of
 `idg-input` and the variations gallery, each alone, then the account's pages as the build without a
 backend draws them, and their states in the build with one, signed out and signed in, against fakes

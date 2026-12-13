@@ -8,6 +8,10 @@ export const config: Config = {
   // hydration, which the site's policy and Trusted Types both refuse. Prerendered components are
   // drawn already, so there is nothing to hide.
   invisiblePrehydration: false,
+  // The token inspector is fetched when it is opened. Left to the bundler it joins the bundle of
+  // the components the sandbox's page draws at load (with the snippet gate), which it would make
+  // the page fetch at once; alone, it has no component of the library to regroup.
+  bundles: [{ components: ["site-sandbox-inspector"] }],
   rollupPlugins: { before: [transpileWorkspaceSources] },
   outputTargets: [
     {

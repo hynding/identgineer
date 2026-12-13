@@ -42,11 +42,17 @@ export interface PreviewLook {
   readonly width?: number;
 }
 
-/** What the preview shows: a component, the properties set on it and its slots' content, and its look. */
+/**
+ * What the preview shows: a component, the properties set on it and its slots' content, and its
+ * look; and whether the token inspector at the end of the page is open, which is how the page is seen,
+ * not what the preview draws, and is left out of what the frame is sent.
+ */
 export interface SandboxState extends PreviewLook {
   readonly tag: string;
   readonly props: Readonly<Record<string, PropValue>>;
   readonly slots: SlotContent;
+  /** Set only while the inspector is open: a state that does not have it has no name for it. */
+  readonly inspect?: true;
 }
 
 /** A look from its parts, with a name only for what is set. */
@@ -67,7 +73,34 @@ export function withoutLook({ tag, props, slots }: SandboxState): SandboxState {
  * another component, as the width of a window is not the component's.
  */
 export function withLookOf(state: SandboxState, from: SandboxState | undefined): SandboxState {
-  return { ...withoutLook(state), ...lookOf(from?.variation, from?.width) };
+  return withInspectOf({ ...withoutLook(state), ...lookOf(from?.variation, from?.width) }, from);
+}
+
+/** A state open in the inspector as another is: it is the visitor's way of seeing the page, not the component's. */
+export function withInspectOf(state: SandboxState, from: SandboxState | undefined): SandboxState {
+  return from?.inspect === true ? { ...state, inspect: true } : state;
+}
+
+/**
+ * Whether two states differ in whether the inspector is open and in nothing else: the page keeps
+ * the address but has nothing to tell the frame, whose preview and look are as they were, so it
+ * is neither drawn nor measured again, which could move the stage above the inspector.
+ */
+export function onlyInspectChanged(
+  previous: SandboxState | undefined,
+  next: SandboxState,
+): boolean {
+  return (
+    previous !== undefined &&
+    previous.inspect !== next.inspect &&
+    encodeState(withInspect(previous, false)) === encodeState(withInspect(next, false))
+  );
+}
+
+/** The state with the inspector open or closed, nothing else changed. */
+function withInspect(state: SandboxState, open: boolean): SandboxState {
+  const closed = { ...withoutLook(state), ...lookOf(state.variation, state.width) };
+  return open ? { ...closed, inspect: true } : closed;
 }
 
 /** A state's look as untrusted data, or none where a name of it is not one it may have. */
@@ -98,13 +131,13 @@ export function startState(entry: CatalogueEntry): SandboxState {
  */
 export function checkState(input: unknown, catalogue: Catalogue): SandboxState | undefined {
   if (typeof input !== "object" || input === null || Array.isArray(input)) return undefined;
-  const { tag, props, slots, variation, width } = input as Record<string, unknown>;
+  const { tag, props, slots, variation, width, inspect } = input as Record<string, unknown>;
   const entry = typeof tag === "string" ? entryOf(catalogue, tag) : undefined;
   if (entry === undefined) return undefined;
   const content = checkSlots(slots, entry, catalogue);
   if (content === undefined) return undefined;
   const look = checkLook(variation, width);
-  if (look === undefined) return undefined;
+  if (look === undefined || (inspect !== undefined && inspect !== true)) return undefined;
   if (typeof props !== "object" || props === null || Array.isArray(props)) return undefined;
   // No bound on the number of names is needed: each must be a property of the entry, of which the
   // catalogue holds at most SANDBOX_LIMITS.props, so one name too many is one the entry has not.
@@ -116,7 +149,13 @@ export function checkState(input: unknown, catalogue: Catalogue): SandboxState |
     if (prop === undefined || !fitsControl(prop.control, value)) return undefined;
     checked[name] = value;
   }
-  return { tag: entry.tag, props: checked, slots: content, ...look };
+  return {
+    tag: entry.tag,
+    props: checked,
+    slots: content,
+    ...look,
+    ...(inspect === true ? { inspect } : {}),
+  };
 }
 
 /**
@@ -165,6 +204,12 @@ export type StateEdit =
        */
       readonly kind: "width-refused";
       readonly text: string;
+    }
+  | {
+      readonly tag: string;
+      readonly drawnIn: number;
+      readonly kind: "inspect";
+      readonly open: boolean;
     };
 
 /** The slots with one slot's nodes replaced, in the catalogue's order, an empty slot left out. */
@@ -256,8 +301,10 @@ export function tryEdit(
     next = { ...current, props };
   } else if (edit.kind === "width-refused") {
     return { state: current };
+  } else if (edit.kind === "inspect") {
+    next = withInspect(current, edit.open);
   } else {
-    next = { ...withoutLook(current), ...lookAfter(current, edit) };
+    next = withInspectOf({ ...withoutLook(current), ...lookAfter(current, edit) }, current);
   }
   const checked = checkState(next, catalogue);
   const address = checked === undefined ? undefined : encodeState(checked);
@@ -314,6 +361,8 @@ const PROP_PREFIX = "prop.";
 /** A setting of the preview's look: `preview.<axis or scheme>`, and `preview.width`. */
 const LOOK_PREFIX = "preview.";
 const WIDTH_KEY = `${LOOK_PREFIX}width`;
+/** Whether the token inspector is open: `inspect=1`, and nothing at all where it is closed. */
+const INSPECT_KEY = "inspect";
 /** The default slot's text alone, as the address has written it since its first format. */
 const SLOT_TEXT = "slot";
 /** A slot's content as a tree: `content` for the default slot, `content.<name>` for a named one. */
@@ -354,6 +403,7 @@ export function encodeState(state: SandboxState): string {
     if (value !== undefined) params.append(`${LOOK_PREFIX}${key}`, value);
   }
   if (state.width !== undefined) params.append(WIDTH_KEY, String(state.width));
+  if (state.inspect === true) params.append(INSPECT_KEY, "1");
   return params.toString();
 }
 
@@ -407,6 +457,7 @@ export function decodeState(
   let dropped = 0;
   let slots: SlotContent = Object.create(null) as SlotContent;
   let look: PreviewLook = {};
+  let inspect = false;
   for (const key of new Set(keys)) {
     if (key === "v" || key === "component") continue;
     const value = params.get(key) ?? "";
@@ -424,9 +475,13 @@ export function decodeState(
     if (count === 1 && prop !== undefined && read !== undefined) props[prop.name] = read;
     else if (count === 1 && withContent !== undefined) slots = withContent;
     else if (count === 1 && withLook !== undefined) look = withLook;
+    else if (count === 1 && key === INSPECT_KEY && value === "1") inspect = true;
     else dropped += count;
   }
-  return { state: { tag: entry.tag, props, slots, ...look }, dropped };
+  return {
+    state: { tag: entry.tag, props, slots, ...look, ...(inspect ? { inspect } : {}) },
+    dropped,
+  };
 }
 
 /**

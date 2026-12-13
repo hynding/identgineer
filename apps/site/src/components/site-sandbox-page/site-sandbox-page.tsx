@@ -31,9 +31,11 @@ import {
   WIDTH_MAX,
   WIDTH_MIN,
   parseWidth,
+  shownVariation,
   variationChoices,
   type VariationChoice,
 } from "../../sandbox/preview-look";
+import { describeLook } from "../../sandbox/inspector/describe-look";
 import { readFrameMessage, sandboxMessage } from "../../sandbox/protocol";
 import { renderMessage } from "../../sandbox/render-message";
 import {
@@ -54,9 +56,11 @@ import {
 import {
   decodeState,
   encodeState,
+  onlyInspectChanged,
   onlyTextChanged,
   startState,
   tryEdit,
+  withInspectOf,
   withLookOf,
   type EditRefusal,
   type SandboxState,
@@ -224,6 +228,8 @@ export class SiteSandboxPage {
   @State() widthDraft: string | undefined;
   /** Whether the bar is open where it is a disclosure; the visitor's, and not in the address. */
   @State() frameShown = false;
+  /** How many times the page's own look has changed, which the inspector, open, shows the tokens in. */
+  @State() appearance = 0;
   @State() refused = false;
   /** Whether the frame has said nothing since the page was hydrated, for longer than it should. */
   @State() frameSilent = false;
@@ -304,6 +310,7 @@ export class SiteSandboxPage {
     window.addEventListener("resize", this.windowResized);
     this.stopVariations = followVariation(document.documentElement, () => {
       this.send(true);
+      this.appearance += 1;
     });
   }
 
@@ -375,9 +382,11 @@ export class SiteSandboxPage {
   /** Keeps a new state in the address, without a new entry in the history, and draws it. */
   private change(state: SandboxState, fresh = false) {
     const measure = fresh || !onlyTextChanged(this.state, state);
+    // Opening the inspector changes nothing the frame draws: it is not asked to draw or measure again.
+    const quiet = !fresh && onlyInspectChanged(this.state, state);
     this.state = state;
     history.replaceState(history.state, "", `#${encodeState(state)}`);
-    this.send(measure, fresh);
+    if (!quiet) this.send(measure, fresh);
   }
 
   private readonly received = (event: MessageEvent) => {
@@ -545,7 +554,21 @@ export class SiteSandboxPage {
 
   private readonly reset = () => {
     const entry = this.entry();
-    if (entry !== undefined) this.open(startState(entry));
+    if (entry !== undefined) this.open(withInspectOf(startState(entry), this.state));
+  };
+
+  /** Opens or closes the inspector as the visitor does, and puts the disclosure back where an edit is not made. */
+  private readonly inspectToggled = (event: Event) => {
+    const disclosure = event.currentTarget as HTMLDetailsElement;
+    const state = this.state;
+    if (state === undefined || (state.inspect === true) === disclosure.open) return;
+    const open = disclosure.open;
+    if (this.edit({ tag: state.tag, drawnIn: this.generation, kind: "inspect", open }, "inspect")) {
+      return;
+    }
+    disclosure.open = !open;
+    const refused = this.refusalAt("inspect");
+    if (refused !== undefined) this.announce(refused);
   };
 
   /**
@@ -760,6 +783,12 @@ export class SiteSandboxPage {
         </div>
       </details>
     );
+  }
+
+  /** The inspector, given the look the preview is shown in and the look in words. */
+  private renderInspector(state: SandboxState) {
+    const look = shownVariation(getVariations(), state.variation);
+    return <site-sandbox-inspector look={look} words={describeLook(look)} />;
   }
 
   private renderControl(prop: ControlledProp, state: SandboxState) {
@@ -1526,6 +1555,39 @@ export class SiteSandboxPage {
     );
   }
 
+  /**
+   * The token inspector, last in the page: what it draws as it opens, or as a link opens it at load,
+   * is below everything the visitor has been shown, so nothing in view is moved.
+   */
+  private renderInspectorSection(state: SandboxState) {
+    return (
+      <section class="sandbox-inspect" aria-labelledby="sandbox-inspect-title">
+        <h2 id="sandbox-inspect-title">Tokens</h2>
+        <p class="sandbox-note">
+          Every design token, with the value it has in the look the preview is shown in.{" "}
+          <span class="inspect-resolved-note">
+            Colours, shadows and gradients are shown as the browser resolves them for this look,
+            with what the look writes beside them; every other value is shown as written, since what
+            a length or a font comes to depends on where it is used.
+          </span>
+        </p>
+        <details
+          class="sandbox-inspect-body"
+          open={state.inspect === true}
+          onToggle={this.inspectToggled}
+        >
+          <summary>Token inspector</summary>
+          {state.inspect === true ? (
+            // Its own size from the first, whatever it holds, so what arrives in it moves nothing.
+            <div class="sandbox-inspect-box" role="region" tabindex={0} aria-label="Token values">
+              {this.renderInspector(state)}
+            </div>
+          ) : null}
+        </details>
+      </section>
+    );
+  }
+
   private renderCatalogue(catalogue: Catalogue) {
     const groups = [...new Set(catalogue.components.map((component) => component.group))];
     return (
@@ -1598,7 +1660,11 @@ export class SiteSandboxPage {
           {catalogue === undefined || state === undefined || entry === undefined ? (
             <p class="sandbox-note">The catalogue could not be read, so there is nothing to try.</p>
           ) : (
-            [this.renderWorkbench(catalogue, entry, state), this.renderCatalogue(catalogue)]
+            [
+              this.renderWorkbench(catalogue, entry, state),
+              this.renderCatalogue(catalogue),
+              this.renderInspectorSection(state),
+            ]
           )}
         </div>
       </SiteShell>
