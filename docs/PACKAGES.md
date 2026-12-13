@@ -152,7 +152,8 @@ what makes `brand` build: a workspace link would resolve to source, which tsc wo
   Node's ESM resolution (`import.meta.resolve`) must find each entry (a wildcard entry is expanded
   to the files it matches) at the file the manifest names, and every module entry of the five
   packages that run without a browser is imported. A compiler with `module: nodenext` then imports
-  every typed entry with `skipLibCheck: false`, so declarations are checked too, and **any**
+  every typed entry with `skipLibCheck: false` (once with `nodenext` and once with `bundler`
+  resolution), so declarations are checked too, together with a consumer file for the components, and **any**
   compiler error fails the gate, as does a compiler that exits non-zero without printing one.
   The wildcard `custom-elements/idg-*` entries are expanded like any other, and one of them
   (`idg-button`) is imported in a DOM (`happy-dom`, from this workspace) and its
@@ -165,7 +166,7 @@ The entry check needs no network. The third-party packages the tarballs declare 
 `@stencil/core`, a dependency of the components) are linked into the clean project from this
 workspace's installation, and nothing else is: a tarball that imports a package it does not declare
 fails to resolve it, instead of finding a copy the workspace happens to provide. The scripts run
-with a resolution hook that fails any import from a tarball's file that resolves outside the clean
+with a resolution hook (`module.registerHooks`, Node 22.15 or newer, two minors above the repository's floor of 22.13: this is repository tooling run by CI on the current Node 22, so the gate fails with a message naming 22.15 on an older Node instead of using a slower API) that fails any import from a tarball's file that resolves outside the clean
 project and the linked packages, so a `node_modules` above the temporary folder cannot satisfy an
 import either. This does not check that the declared version range matches the version installed
 here.
@@ -175,31 +176,35 @@ are resolved and given types, but only one element module is imported under Node
 a browser); the others are imported by the browser suites.
 
 The declarations Stencil generates for the components pass that check without any exemption. They
-did not at first, for two reasons that were in the source and are now fixed there:
+did not at first, for two reasons:
 
 - `RadioGroupOrientation` was named in a prop of `idg-radio-group` and never exported. It is now
   declared in `radio-group-options.ts` and exported from the package.
-- `idg-input` and `idg-textarea` declared `autocapitalize` and `spellcheck` as types that
-  `HTMLElement` declares differently, so `HTMLIdgInputElement` could not extend both. `autocapitalize`
-  now has `HTMLElement`'s type, and `spellcheck` is left to `HTMLElement` (see below).
+- `idg-input` and `idg-textarea` declare `spellcheck` and `autocapitalize` as strings, as the
+  attributes are, and `HTMLElement` types them otherwise (`boolean`, and `string`), so Stencil's
+  `interface HTMLIdgInputElement extends Components.IdgInput, HTMLStencilElement` cannot be
+  written. The runtime API is left as it was. `scripts/finish-declarations.ts` rewrites those two
+  interfaces (in `dist/types/components.d.ts` and in `dist/components/idg-input.d.ts` and
+  `idg-textarea.d.ts`) to extend `Omit<HTMLStencilElement, "spellcheck" | "autocapitalize">`
+  (`Omit<HTMLElement, ...>` in the per-element files), and fails if it does not find the
+  declaration exactly once.
 
-What changes for a user of the components:
-
-- `autocapitalize` is a `string`, `""` until set, where it was `string | undefined`. The native
-  control still has no `autocapitalize` attribute unless a value is set.
-- `spellcheck` is `HTMLElement`'s property, a `boolean` that reflects the attribute, where it was
-  a string property of the component. The HTML attribute is unchanged (`spellcheck="false"` still
-  turns checking off, on the host and then on the native control). In JSX and in a property
-  assignment write `spellcheck={false}`, not `"false"` (which a boolean property reads as true).
-  The component's own string is now the property `spellcheckHint` (attribute `spellcheck`), for a
-  binding that wants a string; it is `undefined` until set and then leaves the native attribute off.
-  A boolean property named `spellcheck` on the component would have read the attribute
-  `spellcheck="false"` of a form-associated element as true, which is why it is not one.
-- `RadioGroupOrientation` is a new export; `idg-radio-group` behaves as before.
+What changes for a user of the components: nothing at run time. In declarations, `el.spellcheck` and
+`el.autocapitalize` are the component's strings, which they already were for a consumer who skips
+the check of libraries, and `HTMLIdgInputElement` and `HTMLIdgTextareaElement` are not assignable to
+`HTMLElement`, which they were not before either (the same two properties differ). `RadioGroupOrientation`
+is a new export. The gate holds a consumer file to this under both resolutions: it reads and
+assigns the strings, takes the element from `document.querySelector`, and builds the `JSX`
+and `Components` props. It does not check Stencil's `JSX.IntrinsicElements`, which is declared in
+`@stencil/core`'s own declarations, and those do not pass `nodenext` themselves.
 
 ### Changing an allowlist on purpose
 
 An allowlist is a statement about what users receive, so a change to one is reviewed as that.
+
+Per-chunk bounds are about 10% over the size the chunk has now, so an ordinary edit of a component
+will grow its chunks past them, and `pnpm tarball-gate --update` does not move bounds: raise the
+`pattern` line of the chunk that grew (the gate names it and its size) and say why in the commit.
 
 1. Build the packages: `pnpm --filter "./packages/*" build`.
 2. Run `pnpm tarball-gate --update`. It rewrites each file list from the tarball (sorted) and keeps
@@ -231,7 +236,7 @@ sizes:
 | `brand`      |   119 |        171,761 |          573,437 |
 | `identity`   |    87 |         72,624 |          248,401 |
 | `tracking`   |   107 |         65,828 |          219,155 |
-| `components` |   840 |      1,619,231 |        6,926,831 |
+| `components` |   840 |      1,618,867 |        6,924,086 |
 
 Each tarball holds `package.json`, `README.md`, `LICENSE` and the built folder. The components
 tarball also holds Stencil's `loader` folder and keeps the CommonJS output (`dist/cjs`, 27 chunks

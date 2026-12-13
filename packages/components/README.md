@@ -401,14 +401,12 @@ And with an `idg-button` as the default button, `SubmitEvent.submitter` is `null
 native control is inside its own shadow root, so it cannot be the form's submitter; read the
 button's value some other way. A native submit button is the submitter as usual.
 
-`spellcheck` is given to the native input as an attribute, so `spellcheck="false"` turns spell
-checking off. On the element, `spellcheck` is `HTMLElement`'s own property, a boolean that reflects
-the attribute (`input.spellcheck = false`, or `spellcheck={false}` in JSX, sets `spellcheck="false"`);
-it was a string property of the component before. The component's own string is the property
-`spellcheckHint`, which a string-typed binding can set (`<idg-input spellcheckHint="false">`), and it
-is `undefined` until set, which leaves the attribute off the native input. `autocapitalize` is a
-string, `""` until set, and an empty value leaves the attribute off the native input too. The same
-holds for `idg-textarea`.
+`spellcheck` and `autocapitalize` are given to the native input as attributes, so `spellcheck="false"`
+turns spell checking off. Both are string properties of the element (`input.spellcheck = "false"`),
+as they are attributes, and the same holds for `idg-textarea`. The declarations say so: `HTMLElement`
+types them differently (`spellcheck` is a boolean), so the element interfaces of these two
+components leave those two properties of `HTMLElement` out, which means a `HTMLIdgInputElement`
+is not assignable to `HTMLElement` for a compiler, though it is one at run time.
 
 **Autofill and password managers.** Everything a password manager reads is on the native input:
 `type`, `name`, `autocomplete` (use `username` and `current-password` or `new-password`) and
