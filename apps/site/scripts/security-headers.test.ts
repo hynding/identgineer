@@ -136,6 +136,21 @@ describe("the policy of the sandbox's page", () => {
   });
 });
 
+describe("the policy of a page that draws a brand's logo", () => {
+  const styles = [".a{}"];
+
+  it("is the site's policy that may also show an image drawn from data, and nothing else", () => {
+    for (const backend of [undefined, "https://cms.example.com"]) {
+      const site = contentSecurityPolicy(styles, backend);
+      const logos = contentSecurityPolicy(styles, backend, { dataImages: true });
+      expect(logos).toBe(site.replace("; img-src 'self';", "; img-src 'self' data:;"));
+      expect(logos.match(/data:/g)).toEqual(["data:"]);
+      expect(logos).not.toMatch(/blob:|https:(?!\/\/cms\.example\.com)|unsafe-|\*/);
+    }
+    expect(contentSecurityPolicy(styles)).not.toContain("data:");
+  });
+});
+
 describe("the policy of the sandbox's preview frame", () => {
   const policy = previewFramePolicy([":host{display:block}", ".a{}", ".a{}"]);
 
@@ -258,6 +273,18 @@ describe("the headers file", () => {
       "assets/sandbox/b.svg": { "Cross-Origin-Resource-Policy": "cross-origin" },
     });
     expect(JSON.stringify(files)).not.toMatch(/Credentials/);
+  });
+
+  it("serves each page that draws a brand's logo with the policy given for it, and no other page", () => {
+    const { headers, files } = headersFile("site", ["account/index.html"], [], undefined, {
+      files: ["sandbox/brand/index.html"],
+      policy: "logos",
+    });
+    expect(headers).toEqual(securityHeaders("site"));
+    expect(files).toEqual({
+      "account/index.html": { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" },
+      "sandbox/brand/index.html": { "Content-Security-Policy": "logos" },
+    });
   });
 
   it("holds no file's headers when no page is one visitor's", () => {

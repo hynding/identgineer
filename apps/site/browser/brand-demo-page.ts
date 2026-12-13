@@ -151,3 +151,24 @@ export async function arrived(page: Page): Promise<void> {
     await Promise.allSettled(running.map((animation) => animation.finished));
   });
 }
+
+/** Chooses a file for the editor's logo, through the button that opens the browser's file chooser. */
+export async function uploadLogo(page: Page, path: string): Promise<void> {
+  const chooser = page.waitForEvent("filechooser");
+  await editor(page).getByRole("button", { name: "Logo optional" }).click();
+  await (await chooser).setFiles(path);
+}
+
+/**
+ * Whether every logo `where` holds is drawn, and how many there are: a picture is drawn once it has
+ * loaded and been decoded to a width. A picture the browser refuses is not drawn, and the component
+ * then shows the name in its place, so a refused logo leaves no picture to count.
+ */
+export function drawnLogos(where: Locator): Promise<{ count: number; drawn: boolean }> {
+  return where.locator("idg-brand-logo img").evaluateAll((images) => ({
+    count: images.length,
+    drawn: images.every(
+      (image) => image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0,
+    ),
+  }));
+}

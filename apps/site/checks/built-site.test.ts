@@ -276,6 +276,24 @@ describe.skipIf(!built)("the built site", () => {
     expect(sitePolicy).not.toContain("frame-src");
   });
 
+  it("serves every page with the site's policy, which shows no image drawn from data, but the sandbox's page, its preview frame and the brand demo, and states no policy in any page's markup", () => {
+    const own = Object.entries(headersFile.files)
+      .filter(([, headers]) => headers["Content-Security-Policy"] !== undefined)
+      .map(([file]) => file)
+      .sort();
+    expect(own).toEqual(
+      ["sandbox/index.html", SANDBOX_FRAME_PAGE.file, pageFile("/sandbox/brand/")].sort(),
+    );
+    expect(policy).toContain("; img-src 'self';");
+    expect(policy).not.toContain("data:");
+    for (const [file, page] of pages) {
+      const stated = page.elements.filter(
+        (element) => element.localName === "meta" && element.getAttribute("http-equiv") !== null,
+      );
+      expect(stated, file).toEqual([]);
+    }
+  });
+
   it.each(htmlFiles)("%s links and loads only what the site has", (file) => {
     const page = pages.get(file);
     const problems: string[] = [];

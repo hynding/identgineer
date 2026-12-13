@@ -1,5 +1,5 @@
-import { expect, test as base, type Page } from "@playwright/test";
-import { editor } from "./brand-demo-page";
+import { expect, test as base } from "@playwright/test";
+import { uploadLogo } from "./brand-demo-page";
 
 /**
  * The tests that upload a logo draw one, and the site's policy lets an image come from the site's
@@ -50,11 +50,4 @@ export const test = base.extend<{ problems: string[]; refusals: string[] }>({
   },
 });
 
-/** Chooses a file for the editor's logo, through the button that opens the browser's file chooser. */
-export async function uploadLogo(page: Page, path: string): Promise<void> {
-  const chooser = page.waitForEvent("filechooser");
-  await editor(page).getByRole("button", { name: "Logo optional" }).click();
-  await (await chooser).setFiles(path);
-}
-
-export { expect };
+export { expect, uploadLogo };
