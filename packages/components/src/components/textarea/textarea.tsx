@@ -57,14 +57,8 @@ export class IdgTextarea {
   @Prop() minlength?: number;
   @Prop() maxlength?: number;
   @Prop() autocomplete?: string;
-  // Not named spellcheck: HTMLElement.spellcheck is a boolean that reflects the attribute, and the
-  // element's own interface extends both, so a prop of that name could only be a boolean. Stencil
-  // would then read the attribute "false" of a form-associated element as true. The attribute is
-  // still observed, and the element's own spellcheck property sets it.
-  @Prop({ attribute: "spellcheck" }) spellcheckHint?: string;
-  // A string that is empty when not set, not optional: an optional one cannot be the type of
-  // HTMLElement.autocapitalize, which the element's own interface also extends.
-  @Prop() autocapitalize = "";
+  @Prop() spellcheck?: string;
+  @Prop() autocapitalize?: string;
   @Prop({ reflect: true }) size: InputSize = "md";
 
   /** Grows with its content, using `field-sizing` where it exists and a hidden twin elsewhere. */
@@ -198,8 +192,9 @@ export class IdgTextarea {
               minLength={this.minlength}
               maxLength={this.maxlength}
               autocomplete={this.autocomplete}
-              {...{ "attr:spellcheck": this.spellcheckHint }}
-              autocapitalize={this.autocapitalize === "" ? undefined : this.autocapitalize}
+              // As an attribute: the renderer would set the boolean property, and "false" would be true.
+              {...{ "attr:spellcheck": this.spellcheck }}
+              autocapitalize={this.autocapitalize}
               aria-label={this.accessibleLabel}
               aria-describedby={description ? "description" : undefined}
               aria-invalid={this.invalid ? "true" : undefined}
