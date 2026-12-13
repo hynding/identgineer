@@ -125,10 +125,10 @@ describe("a session of the brand demo", () => {
     session.startNew();
     expect(heard).toHaveBeenCalledTimes(1);
     session.restart();
-    expect(heard).toHaveBeenCalledTimes(3);
+    expect(heard).toHaveBeenCalledTimes(2);
     session.dispose();
     await session.demo.store.create(kitNamed("second"));
     session.choose(EXAMPLE_DOCUMENT_ID);
-    expect(heard).toHaveBeenCalledTimes(3);
+    expect(heard).toHaveBeenCalledTimes(2);
   });
 });
