@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { generateBrandTheme, parseBrandKit } from "@identgineer/brand/edit";
+import { emitBrandThemeCss } from "@identgineer/brand/emit";
 import { contrastRatio } from "@identgineer/tokens";
 import { REGISTRY } from "@identgineer/variations";
 import { expect, test } from "./fixtures";
@@ -14,6 +17,7 @@ import {
   startNewKit,
   savedSwatches,
 } from "./brand-demo-page";
+import { EXAMPLE_KIT, EXAMPLE_THEME } from "../src/sandbox/brand-demo/example-kit";
 import { BRAND_DEMO_TAG } from "./parts";
 import { touchesOf, watchTouches } from "./tracking-demo-page";
 
@@ -260,4 +264,97 @@ test.describe("the generated theme on the page", () => {
       },
     );
   }
+});
+
+test.describe("the export of the saved kit", () => {
+  test(
+    "downloads the stylesheet the package emits for the saved kit, whole, and the same again for the kit as saved after a change",
+    TAG,
+    async ({ page }) => {
+      await openDemo(page);
+      const saved = async (): Promise<{ name: string; text: string }> => {
+        const download = page.waitForEvent("download");
+        await page
+          .locator("idg-brand-export")
+          .getByRole("button", { name: /^Download.*(stylesheet|CSS)/i })
+          .click();
+        const taken = await download;
+        const path = await taken.path();
+        return { name: taken.suggestedFilename(), text: readFileSync(path, "utf8") };
+      };
+      const first = await saved();
+      expect(first).toEqual({ name: "harbour-coffee.css", text: emitBrandThemeCss(EXAMPLE_THEME) });
+
+      await saveWithPrimary(page, "#7c3aed");
+      const changed = parseBrandKit({
+        id: EXAMPLE_KIT.id,
+        name: EXAMPLE_KIT.name,
+        tagline: EXAMPLE_KIT.tagline,
+        colors: { primary: "#7c3aed", secondary: "#c2410c" },
+        typography: EXAMPLE_KIT.typography,
+        corners: EXAMPLE_KIT.corners,
+        tone: EXAMPLE_KIT.tone,
+      });
+      if (!changed.ok) throw new Error("the kit of the test is not a kit");
+      expect(await saved()).toEqual({
+        name: "harbour-coffee.css",
+        text: emitBrandThemeCss(generateBrandTheme(changed.kit)),
+      });
+    },
+  );
+});
+
+/** Every request the browser makes from now on, as `METHOD origin+path`, for the whole of a test. */
+function recordRequests(context: import("@playwright/test").BrowserContext): string[] {
+  const sent: string[] = [];
+  context.on("request", (request) => {
+    const { origin, pathname } = new URL(request.url());
+    sent.push(`${request.method()} ${origin}${pathname}`);
+  });
+  return sent;
+}
+
+/** A request for a file of the site's own: its page, its stylesheets and scripts, and its icon. */
+const OWN_FILE =
+  /^GET http:\/\/127\.0\.0\.1:\d+(\/sandbox\/brand\/|\/assets\/[\w.-]+|\/build\/[\w.-]+\.js)$/;
+
+test.describe("what the demo touches", () => {
+  test(
+    "touches nothing of the page's, from the first script to the last: no request but its own files, no storage but the variations bootstrap's one read, no cookie, address or console",
+    TAG,
+    async ({ page, context }) => {
+      test.setTimeout(90_000);
+      await watchTouches(page);
+      const sent = recordRequests(context);
+      await openDemo(page);
+      await saveWithPrimary(page, "#7c3aed");
+      await startNewKit(page);
+      await editorField(page, "Name").fill("Second kit");
+      await editorField(page, "Theme id").fill("second-kit");
+      await editorField(page, "Primary colour").fill("#aa2244");
+      await saveKit(page);
+      await page.getByRole("button", { name: /^Edit Harbour Coffee/ }).click();
+      for (const [control, value] of [
+        ["Design of the preview", otherThanDefault("design")],
+        ["Layout of the preview", otherThanDefault("layout")],
+        ["UX mode of the preview", otherThanDefault("ux")],
+        ["Colour scheme of the preview", "dark"],
+      ] as const) {
+        await choose(page, control, value);
+      }
+      const download = page.waitForEvent("download");
+      await page
+        .locator("idg-brand-export")
+        .getByRole("button", { name: /^Download.*(stylesheet|CSS)/i })
+        .click();
+      await download;
+      await page.getByRole("button", { name: "Start again", exact: true }).click();
+      await expect(page.locator(".brand-kits li")).toHaveCount(1);
+
+      expect(await uses(page)).toEqual(["get localStorage", "Storage.getItem(idg:variations:v1)"]);
+      expect(sent.filter((request) => !OWN_FILE.test(request))).toEqual([]);
+      expect(new URL(page.url()).search).toBe("");
+      expect(new URL(page.url()).hash).toBe("");
+    },
+  );
 });
