@@ -50,9 +50,11 @@ describe("the checked-in token manifest", () => {
   });
 
   it("says of a token that is a colour, a shadow or a gradient that it is, by what the source declares and not by its name alone", () => {
-    const kinds = Object.fromEntries(
-      TOKEN_MANIFEST.flatMap((group) => group.tokens).map((token) => [token.name, token.kind]),
-    );
+    const kinds: Record<string, string | undefined> = {};
+    for (const group of TOKEN_MANIFEST) {
+      for (const token of group.tokens)
+        kinds[token.name] = "kind" in token ? token.kind : undefined;
+    }
     const typeOf = new Map(
       SHARED_TOKENS.map((token) => [`--idg-${token.path.replaceAll(".", "-")}`, token.type]),
     );

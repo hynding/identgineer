@@ -835,9 +835,7 @@ test.describe("the token inspector moves nothing", () => {
         const closed = await above();
         expect(closed.length).toBeGreaterThan(200);
         // The press itself, so that the test's own scrolling to a control does not move the page.
-        await toggle(page).evaluate((summary) => {
-          summary.click();
-        });
+        await toggle(page).dispatchEvent("click");
         await expect(rows(page).first()).toBeVisible();
         expect(await above()).toEqual(closed);
         expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
