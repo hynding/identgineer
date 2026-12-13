@@ -9,6 +9,9 @@ const LINK_FORMS: readonly RegExp[] = [
   /\b(?:href|src)\s*=\s*["']([^"']+)["']/g,
 ];
 
+// An example in a code block or span is shown, not followed.
+const CODE = /^(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\1[ \t]*$|`[^`\n]+`/gm;
+
 const NOT_A_FILE = /^([a-z][a-z0-9+.-]*:|\/|#)/i;
 
 /**
@@ -21,9 +24,10 @@ export function relativeLinkProblems(
   packedPaths: readonly string[],
 ): Problem[] {
   const present = new Set(packedPaths);
+  const prose = text.replace(CODE, "");
   const problems: Problem[] = [];
   for (const form of LINK_FORMS) {
-    for (const match of text.matchAll(form)) {
+    for (const match of prose.matchAll(form)) {
       const target = match[1];
       if (target === undefined || NOT_A_FILE.test(target)) continue;
       const file = posix.normalize(posix.join(posix.dirname(path), target.split(/[#?]/)[0] ?? ""));

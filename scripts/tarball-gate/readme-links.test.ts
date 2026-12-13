@@ -41,6 +41,19 @@ describe("relativeLinkProblems", () => {
     ).toEqual(["README.md links to src/testing/batch-vectors.json, which the tarball does not hold"]);
   });
 
+  it("ignores what is written in a code block or a code span: it is an example, not a link", () => {
+    const text = [
+      "```html",
+      '<link rel="stylesheet" href="button-look.css" />',
+      "```",
+      "Write `[a](../b.md)` or ~~~",
+      "~~~md",
+      "[c](../d.md)",
+      "~~~",
+    ].join("\n");
+    expect(relativeLinkProblems("README.md", text, FILES)).toEqual([]);
+  });
+
   it("reads reference definitions, html attributes and images too", () => {
     const text = [
       "![logo](../logo.svg)",
