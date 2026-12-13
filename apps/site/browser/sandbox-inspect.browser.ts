@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { TOKEN_NAMES } from "@identgineer/tokens";
 import { TOKEN_MANIFEST } from "@identgineer/tokens/manifest";
 import { expect, test } from "./fixtures";
@@ -319,4 +320,166 @@ test.describe("the token inspector in the address", () => {
       expect(await documentBox(page.locator(".sandbox-stage"))).toEqual(stage);
     },
   );
+});
+
+const filterField = (page: Page) => page.getByLabel("Filter by name");
+
+test.describe("the token inspector's filter", () => {
+  test(
+    "keeps the tokens whose name has every word of the text in it, whatever the case, and counts them",
+    TAG,
+    async ({ page }) => {
+      await openInspector(page);
+      await filterField(page).fill("COLOR  Bg");
+      const expected = TOKEN_NAMES.filter((name) => name.includes("color") && name.includes("bg"));
+      expect(expected).toEqual(["--idg-color-bg", "--idg-color-bg-subtle"]);
+      expect(await shownGroups(page)).toEqual([{ label: "Colour", names: expected }]);
+      await expect(page.getByText("2 of 140 tokens shown")).toBeVisible();
+    },
+  );
+
+  test("takes a pasted var( ) as the name inside it", TAG, async ({ page }) => {
+    await openInspector(page);
+    await filterField(page).fill("var(--idg-color-text)");
+    const expected = TOKEN_NAMES.filter((name) => name.includes("--idg-color-text"));
+    expect(expected.length).toBeGreaterThan(1);
+    expect((await shownGroups(page)).flatMap((group) => group.names)).toEqual(expected);
+  });
+
+  test(
+    "says when no token matches, and shows every token again when the text is cleared",
+    TAG,
+    async ({ page }) => {
+      await openInspector(page);
+      await filterField(page).fill("no-such-token");
+      await expect(page.getByText("0 of 140 tokens shown")).toBeVisible();
+      await expect(
+        page.getByText("No token has a name with every word of the filter in it."),
+      ).toBeVisible();
+      expect(await shownGroups(page)).toEqual([]);
+      await filterField(page).fill("");
+      await expect(page.getByText("140 of 140 tokens shown")).toBeVisible();
+      expect(await rows(page).count()).toBe(140);
+    },
+  );
+
+  test(
+    "takes what is typed as text and nothing else: markup, a pattern and a quote draw nothing and break nothing",
+    TAG,
+    async ({ page }) => {
+      await openInspector(page);
+      const hostile = [
+        "<img src=x onerror=alert(1)>",
+        "(.*)",
+        "[",
+        "\\",
+        "\"'`${1+1}",
+        "<script>window.pwned=1</script>",
+      ];
+      for (const text of hostile) {
+        await filterField(page).fill(text);
+        await expect(page.getByText("0 of 140 tokens shown")).toBeVisible();
+        expect(await box(page).locator("img, script").count()).toBe(0);
+      }
+      expect(await page.evaluate(() => "pwned" in window)).toBe(false);
+      await expect(filterField(page)).toHaveValue(hostile.at(-1) ?? "");
+    },
+  );
+
+  test(
+    "stays as it is while the preview's look changes, and the values under it follow",
+    TAG,
+    async ({ page }) => {
+      await openInspector(page);
+      await filterField(page).fill("elevation");
+      await page.evaluate(() => {
+        window.location.hash =
+          "#v=1&component=idg-button&preview.theme=ember&preview.design=glass&preview.scheme=dark&inspect=1";
+      });
+      const expected = expectedTokens({
+        theme: "ember",
+        design: "glass",
+        layout: "top-bar",
+        ux: "comfortable",
+        scheme: "dark",
+      });
+      await expect
+        .poll(() => shownValues(page))
+        .toEqual({
+          "--idg-elevation-sm": expected.get("--idg-elevation-sm"),
+          "--idg-elevation-md": expected.get("--idg-elevation-md"),
+          "--idg-elevation-lg": expected.get("--idg-elevation-lg"),
+        });
+    },
+  );
+});
+
+test.describe("copying a token's name", () => {
+  test(
+    "copies var(--idg-…) on a press and says so, and touches the clipboard at no other time",
+    TAG,
+    async ({ page, context }) => {
+      await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+      await openPage(page, CLOSED);
+      await page.evaluate(() => navigator.clipboard.writeText("untouched"));
+      await toggle(page).click();
+      await expect(rows(page).first()).toBeVisible();
+      await filterField(page).fill("color-bg");
+      await filterField(page).press("Enter");
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("untouched");
+      await page
+        .getByRole("button", { name: "Copy the name --idg-color-bg-subtle as var()" })
+        .click();
+      await expect(page.getByRole("status").filter({ hasText: "Copied" })).toHaveText(
+        "Copied var(--idg-color-bg-subtle)",
+      );
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+        "var(--idg-color-bg-subtle)",
+      );
+      await page.getByRole("button", { name: "Copy the name --idg-color-bg as var()" }).click();
+      await expect(page.getByRole("status").filter({ hasText: "Copied" })).toHaveText(
+        "Copied var(--idg-color-bg)",
+      );
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("var(--idg-color-bg)");
+    },
+  );
+
+  test("gives each of the tokens a button of its own, named for it", TAG, async ({ page }) => {
+    await openInspector(page);
+    const names = await box(page)
+      .getByRole("button")
+      .evaluateAll((buttons) => buttons.map((button) => (button.textContent ?? "").trim()));
+    expect([...names].sort()).toEqual(
+      TOKEN_NAMES.map((name) => `Copy the name ${name} as var()`).sort(),
+    );
+  });
+
+  for (const [what, clipboard] of [
+    ["is missing", "undefined"],
+    ["refuses", '{ writeText: () => Promise.reject(new DOMException("no", "NotAllowedError")) }'],
+  ] as const) {
+    test(
+      `selects the name and says to copy it by hand where the clipboard ${what}`,
+      TAG,
+      async ({ page }) => {
+        await page.addInitScript((value) => {
+          Object.defineProperty(navigator, "clipboard", {
+            value: new Function(`return ${value}`)() as unknown,
+            configurable: true,
+          });
+        }, clipboard);
+        await openInspector(page);
+        await filterField(page).fill("--idg-motion-easing");
+        await page
+          .getByRole("button", { name: "Copy the name --idg-motion-easing-emphasized as var()" })
+          .click();
+        await expect(
+          page.getByRole("status").filter({ hasText: "Copying is not available here" }),
+        ).toHaveText("Copying is not available here, so the name is selected: copy it by hand.");
+        expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(
+          "--idg-motion-easing-emphasized",
+        );
+      },
+    );
+  }
 });
