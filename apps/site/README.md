@@ -839,14 +839,29 @@ look, tokens)`), so another look can be read the same way. The tokens' styleshee
   between the two with a bordered mark whose text is ", differs between the two looks" (read by a
   screen reader, not a colour alone), and has a switch to list only the tokens that differ, with
   their number. Turning Compare off returns it to the single look.
-  Nothing above the stage moves as Compare is turned on or off. Where the two looks stand side by
-  side, the page has no layout shift of its own at load with `compare=1` (the stage's note is placed
-  at the start of its box, not centred, so that hydration does not move it). Where they are stacked
-  (a sandbox column under 44rem: a phone, or a split hero's column at windows of 1024 to 1440px),
-  the second look is drawn above the panels as the page hydrates and moves them down, which is not
-  solved: a shift of about 0.02 in a split hero at 1024x768 and 1440x900 (0.0287 and 0.0247 with
-  `compare=1`, 0.0067 and 0.0031 without), and none in view on a phone, where the panels are below
-  the fold. Tests that hold the panels' boxes through the page's arrival fail in those cases.
+  Nothing above the stage moves as Compare is turned on or off (turning it on by hand moves what
+  is below the first stage, as the second look is drawn there). A link with `compare=1` moves
+  nothing as the page loads, the two looks stacked or side by side: the arrangement follows the
+  root's compare mark, `data-sandbox-compare`, and not the page's markup. A script inlined into the
+  sandbox page's head (`src/sandbox/compare-mark.ts`, written there by the prerender, about 380
+  bytes) sets the mark before the first paint when the address's fragment turns the view on, and
+  the page keeps it equal to its state from then on (set or removed at each render, and removed
+  when the page goes), so a change of the address before or after hydration, back and forward
+  among them, leaves no place held for a look that is not drawn. Until the page has drawn the
+  second look, its place is held by the preview's own `::before` and `::after`, each as large as
+  what the page then draws there: the second bar closed (its name alone; the second bar's words
+  are hidden whenever it is closed, in every arrangement) and the second stage at its frame's least
+  height, 128px, inside the stage's border (the border width taken as a length through a registered
+  property, as a design may give it as a bare `0`, which a sum in `calc()` refuses), or around the
+  note, whichever is the more. Stacked, they are the preview's third and fourth rows; side by
+  side, they share the second bar's and stage's cells. The script reads the fragment as the page's
+  state does for the one key it needs: at most 8,000 characters, `component` given once, `v` once
+  as `1`, `compare` once as `1`; a unit test runs it against the state's own reading over one
+  table of fragments. It does not know the catalogue (its 62 names would cost every visit to the
+  page bytes for a link that is wrong), so a link naming a component the sandbox does not have is
+  marked, and the page removes the mark as it hydrates: that link, and only a malformed one, moves
+  what is under the preview, once. The browser tests hold that case too, so the place is never
+  left held.
   The panels under the preview (properties, content, events and the accessibility notes) take as
   many columns as the width holds, up to four, and the same number however many of them the browser
   has yet (`auto-fill`, each column at least the wider of `--idg-size-m` and a quarter of the row),
@@ -1249,7 +1264,8 @@ require-trusted-types-for 'script'; trusted-types 'none'
 ```
 
 - **Scripts** are the bootstrap script and the client build, both files of the site's own origin.
-  No page holds an inline script.
+  No page holds an inline script but the sandbox's, whose compare mark (above) is a script in its
+  head, allowed in that page's policy alone by its SHA-256 hash (below).
 - **Styles** are the two stylesheets and the components' styles inside their declarative shadow
   roots, each allowed by its SHA-256 hash. The hashes are taken from the pages as written, so a
   change to a component's style changes the policy at the next build. No page has a `style`
@@ -1278,7 +1294,16 @@ A header that `files` names for a file replaces the one of the same name in `hea
 the others still apply. The sandbox uses that:
 
 - `sandbox/index.html` has the site's policy with `frame-src 'self'`, so it may frame the site's own
-  pages and no other origin's.
+  pages and no other origin's, and with the hash of its one inline script, the compare mark, in
+  `script-src` (`'self' 'sha256-…'`). The hash is taken by the prerender from the exact text it
+  writes into the page (`contentSecurityPolicy`'s `inlineScripts`), so a change of one byte of the
+  script changes the policy at the next build, and a page whose script was changed after the build
+  is refused by the browser and fails `checks/built-site.test.ts`. It is a hash, not
+  `'unsafe-inline'`, `'unsafe-hashes'` or a nonce: no other inline script runs on the page, an
+  injected one included, and no other page's policy, nor the frame's, names a hash or allows an
+  inline script. The script takes nothing from the address but the fact that the view is on, and
+  writes only the one attribute: it writes no HTML, runs no text and reads no storage, which a
+  unit test holds of its source.
 - `sandbox/frame/index.html`, the preview frame, has a policy of its own: `default-src 'none';
 script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none';
 frame-ancestors 'self'; require-trusted-types-for 'script'; trusted-types 'none'` (`style-src` would
@@ -1699,7 +1724,13 @@ and alert chunks, and `variation-root.ts` became a chunk of its own, 268 bytes a
 more), so the page hands it the look and its words as properties. `lighthouse/` should be run on the
 build whole when the inspector's imports change.
 
-The compare view (above) is held to the same budgets with no change to any. Measured with
+The compare view (above) is held to the same budgets with no change to any. The compare mark
+(above) put `/sandbox/` at 291,187 bytes of JavaScript (33 more: the page keeping the mark) and
+60,951 of CSS (218 more: the place held), in 48 requests, performance 99, TBT 100 ms and a layout
+shift of 0 (five runs); the script itself is in the page's HTML, not a file, as a file of 200 bytes
+cost a request's headers, about 4 KB, which put the page at 295,401, over its 295,000. The other
+pages were unchanged (3 bytes fewer of JavaScript each, as their headers measured, and the same
+CSS). Before it, measured with
 `node lighthouse/run.ts --only <path>` (full Chromium, five runs) on the branch that adds it:
 `/sandbox/` 291,154 bytes of JavaScript (289,505 before, 1,649 more: the second bar, the side keying
 and the state's compare keys, in the page's chunk and the state's) and 60,733 of CSS (60,498 before,
@@ -2155,7 +2186,21 @@ each side's view (`frame-sides.test.ts`) and the differing tokens (`differing.te
 suite serves the page in two parts, split just before the events panel, from a server of its own in
 front of the suite's (`browser/served-in-two.ts`), and holds that the two panels painted first keep
 their boxes once the rest arrives, that no layout shift touches the panels and that the panels fill
-their row, in four layouts at four window sizes, with the compare view off and on.
+their row, in four layouts at four window sizes, with the compare view off and on. With it, the
+compare mark's tests hold that the mark is on the root at the first paint for a link that compares
+and kept once the page hydrates, not there for one that does not, and there then gone for one
+naming a component the sandbox does not have, with no place held left behind; that a change of
+the address before hydration, either way, and the switch, the address and back and forward after
+it keep the mark equal to the state; that the script runs under the page's real policy with no
+violation and that another inline script, injected into the page, is refused; and that the place
+held is the second look's, the panels painted before hydration where they are after it and the
+held boxes where the second bar and stage are drawn (to within 1px, as they are summed from the
+grid's tracks), in every design, each UX mode in turn, at 100% and 200% text, stacked and side by
+side. The load test with `compare=1` also runs in a split hero (1024x768, 1440x900, 390x844), a
+side rail, a dashboard, a centred and a magazine layout. The script's unit tests
+(`src/sandbox/compare-mark.test.ts`) run it against the state's reading over one table of
+fragments, and the policy's and the document's (`scripts/security-headers.test.ts`,
+`scripts/document.test.ts`) its hash and its place in the head.
 
 The look bar's fit at the widths between a phone's and a wide desktop's
 (`browser/sandbox-bar-fit.browser.ts`, tagged `@sandbox-bar-fit`, a part of its own,
