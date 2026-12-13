@@ -24,7 +24,7 @@ const RESTARTED = "Started again. Only the example kit is left, and the preview 
 const STEPS: readonly string[] = [
   "Change the primary colour and save the kit: the swatches, the export and the preview follow, and the contrast of every pair holds.",
   "Save a very pale primary colour: the generator moves it as far as it must, and the guide in the editor reports the adjustment.",
-  "Upload an SVG logo with a script in it: the sanitiser removes the script and lists what it removed, and the logo is drawn through an image only.",
+  "Upload an SVG logo with a script in it: the sanitiser removes the script and lists what it removed. The logo is only ever handled as an image.",
   "Choose another design, layout, UX mode and colour scheme for the preview: they change the preview alone, never this page.",
   "Download the theme from the export, as a stylesheet or as design tokens.",
 ];
@@ -188,6 +188,7 @@ export class SiteBrandDemoPage {
           )}
         </p>
         <idg-brand-editor
+          class="brand-demo-colours"
           key={`editor-${String(view.editor.run)}`}
           label="Brand kit editor"
           headingLevel={3}
@@ -214,7 +215,11 @@ export class SiteBrandDemoPage {
           <idg-brand-logo logo={kit.logo} name={kit.name} variant="logo" size="lg" />
           <idg-brand-logo logo={kit.mark} name={kit.name} variant="mark" size="lg" decorative />
         </div>
-        <idg-brand-swatches theme={theme} label="Colours of the saved kit" />
+        <idg-brand-swatches
+          class="brand-demo-colours"
+          theme={theme}
+          label="Colours of the saved kit"
+        />
         <idg-brand-export theme={theme} headingLevel={3} label="Export the saved kit" />
       </section>
     );
@@ -331,6 +336,12 @@ export class SiteBrandDemoPage {
           <li>
             <strong>Keeping a kit.</strong> Nothing is written to your browser. A kit is gone when
             the page is, or when you start again.
+          </li>
+          <li>
+            <strong>A drawn logo.</strong> The package gives a logo to the browser as an image whose
+            address holds the cleaned file, and this site&apos;s policy allows images only from its
+            own files, so the browser refuses to draw it and the name is shown in its place. The
+            editor still cleans the file and lists what it removed.
           </li>
           <li>
             <strong>Unlimited memory.</strong> The store holds at most {MAX_KITS} kits, and a logo
