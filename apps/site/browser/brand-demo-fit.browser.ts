@@ -82,6 +82,58 @@ LAYOUTS.forEach((layout, layoutIndex) => {
   );
 });
 
+// The whole product of the site's designs, layouts and UX modes at the smallest phone, at the
+// text's size and at twice it. A page is loaded once for each text size and the root's attributes
+// turn through the layouts and UX modes of one design, which is the state the site's own controls
+// leave (the first test above loads a page for each of the turns it makes, and rotates what it does
+// not cover), so that every one of the 512 states is met within the time a suite can give.
+DESIGNS.forEach((design) => {
+  test(
+    `the brand demo in ${design} fits at 320px in every layout and UX mode, with the text at 100% and at 200%: nothing cut or spilled, no word broken, no controls over each other`,
+    TAG,
+    async ({ page }) => {
+      test.setTimeout(300_000);
+      await page.setViewportSize({ width: 320, height: 900 });
+      const problems: string[] = [];
+      let met = 0;
+      for (const enlarged of [false, true]) {
+        await openDemo(page, `?idg-design=${design}`);
+        if (enlarged) await setBrowserTextSize(page, 200);
+        for (const layout of LAYOUTS) {
+          for (const ux of UX_MODES) {
+            await page.evaluate(
+              ([chosenLayout, chosenUx]) => {
+                const root = document.documentElement;
+                root.setAttribute("data-layout", chosenLayout ?? "");
+                root.setAttribute("data-ux", chosenUx ?? "");
+              },
+              [layout, ux],
+            );
+            await settled(page);
+            met += 1;
+            const where = `${design}/${layout}/${ux}${enlarged ? " with text at 200%" : ""}`;
+            if (!enlarged) {
+              const sideways = await sidewaysScroll(page);
+              if (sideways > 0) problems.push(`${where}: scrolls ${String(sideways)}px sideways`);
+            }
+            const { brokenWords, cut, spilled, overlapping } = await misfitsOf(
+              page,
+              ".demo",
+              LIBRARY_ELEMENTS,
+            );
+            for (const word of brokenWords) problems.push(`${where}: "${word}" broken`);
+            for (const what of cut) problems.push(`${where}: ${what} cut`);
+            for (const what of spilled) problems.push(`${where}: ${what} spilled`);
+            for (const pair of overlapping) problems.push(`${where}: ${pair} overlap`);
+          }
+        }
+      }
+      expect(met).toBe(2 * LAYOUTS.length * UX_MODES.length);
+      expect(problems).toEqual([]);
+    },
+  );
+});
+
 // The rules for a column too narrow for the text apply only where the text is enlarged. A UX mode
 // enlarges the text of the page, so a threshold in `em` met them at 100% too: this holds, for every
 // layout with every UX mode at 320px and the browser's own text size, that the steps keep their
