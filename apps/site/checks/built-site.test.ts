@@ -276,6 +276,48 @@ describe.skipIf(!built)("the built site", () => {
     expect(sitePolicy).not.toContain("frame-src");
   });
 
+  it("serves every page with the site's policy, which shows no image drawn from data, but the sandbox's page, its preview frame and the pages that draw a visitor's logo, and states no policy in any page's markup", () => {
+    const own = Object.entries(headersFile.files)
+      .filter(([, headers]) => headers["Content-Security-Policy"] !== undefined)
+      .map(([file]) => file)
+      .sort();
+    expect(own).toEqual(
+      [
+        "sandbox/index.html",
+        SANDBOX_FRAME_PAGE.file,
+        pageFile("/sandbox/brand/"),
+        pageFile("/components/idg-brand-editor/"),
+      ].sort(),
+    );
+    expect(policy).toContain("; img-src 'self';");
+    expect(policy).not.toContain("data:");
+    for (const [file, page] of pages) {
+      const stated = page.elements.filter(
+        (element) => element.localName === "meta" && element.getAttribute("http-equiv") !== null,
+      );
+      expect(stated, file).toEqual([]);
+    }
+  });
+
+  // A visitor's logo comes in through the brand editor's file fields, and is drawn as a data: image.
+  // The brand demo draws its editor on request, so its markup holds none; every other page that
+  // holds one, in its own tree or a shadow root, is a page of the editor.
+  it.each(htmlFiles.filter((file) => file !== SANDBOX_FRAME_PAGE.file))(
+    "%s shows images drawn from data if and only if it holds the brand editor, or is the brand demo, and is otherwise served the site's policy",
+    (file) => {
+      const holdsEditor = (pages.get(file)?.elements ?? []).some(
+        (element) => element.localName === "idg-brand-editor",
+      );
+      const logoPolicy = policy.replace("; img-src 'self';", "; img-src 'self' data:;");
+      const served = headersFile.files[file]?.["Content-Security-Policy"] ?? policy;
+      if (holdsEditor || file === pageFile("/sandbox/brand/")) {
+        expect(served).toBe(logoPolicy);
+      } else {
+        expect(served).not.toContain("data:");
+      }
+    },
+  );
+
   it.each(htmlFiles)("%s links and loads only what the site has", (file) => {
     const page = pages.get(file);
     const problems: string[] = [];

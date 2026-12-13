@@ -54,6 +54,15 @@ export function checkedWithoutStyleAttributes(file: string, rendered: string): s
   return withoutStyleAttributes(rendered);
 }
 
+/**
+ * Whether a rendered page holds the brand editor, whose file fields take a visitor's logo and draw it
+ * through `idg-brand-logo` as a `data:` image, so that the page needs the logo policy. A logo of the
+ * page's own markup cannot be a visitor's: only the editor reads one in.
+ */
+export function drawsVisitorsLogo(html: string): boolean {
+  return [...html.matchAll(START_TAG)].some((tag) => /^<idg-brand-editor[\s/>]/i.test(tag[0]));
+}
+
 /** The CSP source that allows exactly this inline style. */
 export function styleSource(css: string): string {
   return `'sha256-${createHash("sha256").update(css, "utf8").digest("base64")}'`;
@@ -76,6 +85,8 @@ function hashSources(styles: readonly string[]): string[] {
 export interface PolicyOptions {
   /** The page frames a page of the site's own origin: the sandbox's page, its preview frame. */
   readonly frames?: boolean;
+  /** The page draws a brand's logo, which `idg-brand-logo` gives an `<img>` as a `data:` address. */
+  readonly dataImages?: boolean;
 }
 
 /**
@@ -88,17 +99,25 @@ export interface PolicyOptions {
  * the site's own origin has nothing to answer a script. A page that `frames` may hold a frame of the
  * site's own origin, which also keeps every navigation inside that frame on the site; the only page
  * of the site that lets itself be framed is the sandbox's preview frame (`previewFramePolicy`).
+ *
+ * A page that draws a brand's logo (`dataImages`) may also show images drawn from `data:`
+ * addresses, as `idg-brand-logo` draws one, and nothing else is added. That gives no script and no
+ * network reach: an SVG shown through `<img>` is drawn as a picture, in a document of its own that
+ * runs no script and requests nothing, not even what it names by address (an image, a `<use>`, a
+ * stylesheet, a font), and a `data:` address holds its picture, so showing it sends nothing.
+ * The brand package's sanitiser stays the first defence: the component draws only text that is
+ * exactly what the sanitiser returns, and the policy is the second.
  */
 export function contentSecurityPolicy(
   styles: readonly string[],
   backendOrigin?: string,
-  { frames = false }: PolicyOptions = {},
+  { frames = false, dataImages = false }: PolicyOptions = {},
 ): string {
   return [
     "default-src 'none'",
     "script-src 'self'",
     ["style-src 'self'", ...hashSources(styles)].join(" "),
-    "img-src 'self'",
+    dataImages ? "img-src 'self' data:" : "img-src 'self'",
     ...(backendOrigin === undefined ? [] : [`connect-src ${backendSource(backendOrigin)}`]),
     ...(frames ? ["frame-src 'self'"] : []),
     "base-uri 'none'",
@@ -204,6 +223,12 @@ function frameHeaders(policy: string): Readonly<Record<string, string>> {
   };
 }
 
+/** The pages that draw a brand's logo, and the policy they are served with in place of the site's. */
+export interface LogoPages {
+  readonly files: readonly string[];
+  readonly policy: string;
+}
+
 /** `_headers.json`: the headers of every response, and those added for each file named. */
 export interface HeadersFile {
   readonly headers: Readonly<Record<string, string>>;
@@ -217,7 +242,8 @@ export interface HeadersFile {
  * A page whose address carries a secret (the reset's code, until the page takes it out) sends no
  * referrer, so the requests for its own scripts and styles do not carry the address either. The
  * sandbox's page and preview frame are sent with their own policies, and the files the frame loads
- * allow its opaque origin to read them. A file's header takes the place of the header of the same
+ * allow its opaque origin to read them. A page that draws a brand's logo is sent with the policy given
+ * for it (`logoPages`), and no other page is. A file's header takes the place of the header of the same
  * name that every response carries: a deployment must replace it, never send both (two policies
  * would both apply, and the site's `frame-ancestors 'none'` would refuse the frame).
  */
@@ -226,6 +252,7 @@ export function headersFile(
   privateFiles: readonly string[],
   secretAddressFiles: readonly string[] = [],
   sandbox?: SandboxFiles,
+  logoPages?: LogoPages,
 ): HeadersFile {
   const secret = new Set(secretAddressFiles);
   type Entry = readonly [string, Readonly<Record<string, string>>];
@@ -244,8 +271,15 @@ export function headersFile(
           ...sandbox.frameAssets.map((file): Entry => [file, FRAME_ASSET_HEADERS]),
           ...sandbox.samplePictures.map((file): Entry => [file, SAMPLE_PICTURE_HEADERS]),
         ];
+  const logoEntries: readonly Entry[] =
+    logoPages === undefined
+      ? []
+      : logoPages.files.map((file): Entry => [
+          file,
+          { "Content-Security-Policy": logoPages.policy },
+        ]);
   return {
     headers: securityHeaders(policy),
-    files: Object.fromEntries([...privateEntries, ...sandboxEntries]),
+    files: Object.fromEntries([...privateEntries, ...sandboxEntries, ...logoEntries]),
   };
 }

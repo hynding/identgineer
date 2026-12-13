@@ -1,4 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
+import type { Page } from "@playwright/test";
 import { REGISTRY } from "@identgineer/variations";
 import { expectNoAxeViolations } from "./accessibility";
 import {
@@ -20,6 +21,15 @@ const TAG = { tag: BRAND_DEMO_TAG };
 const DESIGNS = REGISTRY.design.variations.map((variation) => variation.id);
 const THEMES = REGISTRY.theme.variations.map((variation) => variation.id);
 const UX_MODES = REGISTRY.ux.variations.map((variation) => variation.id);
+
+/**
+ * Axe on the whole page once every transition has arrived: a button the page's script has just
+ * drawn moves from another look to its own, and its colours on the way are not what it shows.
+ */
+async function axeOnceArrived(page: Page): Promise<void> {
+  await arrived(page);
+  await expectNoAxeViolations(page);
+}
 
 /** The page as a visitor finds it, and with the editor asked for: the editor is where much of the page's text is. */
 const STATES = [
@@ -45,17 +55,17 @@ for (const state of STATES) {
             page,
             `?idg-design=${design}&idg-theme=${theme}&idg-layout=${layout}&idg-ux=${ux}&idg-scheme=${scheme}`,
           );
-          await expectNoAxeViolations(page);
+          await axeOnceArrived(page);
           if (!state.opened) {
             // Without the editor the generator is loaded by what needs the theme: the export and the colours.
             await openExport(page);
             await coloursDisclosure(page).locator("summary").click();
             await expect(savedSwatches(page)).toBeVisible();
-            await expectNoAxeViolations(page);
+            await axeOnceArrived(page);
             continue;
           }
           await saveWithPrimary(page, schemeIndex === 0 ? "#fefefe" : "#101010");
-          await expectNoAxeViolations(page);
+          await axeOnceArrived(page);
         }
       },
     );
