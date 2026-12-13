@@ -29,6 +29,11 @@ const SECRETS: readonly { readonly kind: string; readonly pattern: RegExp }[] = 
   },
 ];
 
+// A root counts only as a whole path: "/root" is not in "./root.ts" or "/root-cause".
+function wholePath(root: string): RegExp {
+  return new RegExp(`(?<![\\w.:/@-])${root.replace(/[.+?^${}()|[\]\\]/g, "\\$&")}(?![\\w-])`);
+}
+
 /** The build machine's own roots are searched for too, whichever machine that was. */
 export function scanText(path: string, content: string, buildRoots: readonly string[]): Problem[] {
   const problems: Problem[] = [];
@@ -44,7 +49,7 @@ export function scanText(path: string, content: string, buildRoots: readonly str
       }
     }
     for (const root of buildRoots) {
-      if (root !== "" && root !== "/" && line.includes(root)) {
+      if (root !== "" && root !== "/" && wholePath(root).test(line)) {
         problems.push({
           rule: "absolute-path",
           message: `${where}: an absolute path of the build machine: ${root}`,

@@ -31,6 +31,12 @@ describe("scanText: absolute paths of the build machine", () => {
     ]);
   });
 
+  it("finds a build root only as a whole path, not inside another name", () => {
+    const content = 'export * from "./root.ts"; // a /rooted idea, and /root-cause';
+    expect(scan("dist/a.js", content, ["/root"])).toEqual([]);
+    expect(scan("dist/a.js", 'path = "/root/x.ts"', ["/root"])).not.toEqual([]);
+  });
+
   it("leaves urls, site-relative paths and relative paths alone", () => {
     const content = [
       'import "./a.js";',

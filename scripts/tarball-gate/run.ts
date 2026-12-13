@@ -1,0 +1,125 @@
+// Packs every shipped package as a publish would, and holds each tarball to its committed
+// allowlist and to the rules of gate.ts, then imports every entry from a clean project.
+//   node scripts/tarball-gate/run.ts            check (CI runs this after the build)
+//   node scripts/tarball-gate/run.ts --update   rewrite the allowlists to what the tarballs hold now
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { homedir, tmpdir } from "node:os";
+import { join } from "node:path";
+import { formatAllowlist, parseAllowlist, updateAllowlist, type Allowlist } from "./allowlist.ts";
+import { checkEntryPoints } from "./entry-points.ts";
+import { checkTarball } from "./gate.ts";
+import { packPackage, type PackedTarball } from "./pack.ts";
+import {
+  allowlistPath,
+  packageDirectory,
+  packageName,
+  REPOSITORY_ROOT,
+  SHIPPED_PACKAGE_DIRECTORIES,
+  type ShippedPackageDirectory,
+} from "./packages.ts";
+import type { Problem } from "./problem.ts";
+
+// Stencil's custom elements need a browser to be imported; their entries are resolved and typed here
+// and imported by the browser suites.
+const RESOLVE_ONLY = ["@identgineer/components"];
+const UPDATE = process.argv.includes("--update");
+
+const NOTES: Partial<Record<ShippedPackageDirectory, readonly string[]>> = {
+  components: [
+    "# Lazy bundles and their shared chunks carry a content hash in their name, so a pattern holds",
+    "# them, with bounds on how many there are and how large: there is one p-{hex}.entry.js for each",
+    "# group of stencil-bundles.ts, so that count changes only with that list.",
+  ],
+};
+
+function header(directory: ShippedPackageDirectory): string {
+  return [
+    `# ${packageName(directory)}: every file its tarball may hold, as "pnpm pack" lists them.`,
+    "# A change here is a change to what users receive: review it as one. To change it on purpose,",
+    "# run `pnpm tarball-gate --update` and read the diff (docs/PACKAGES.md).",
+    ...(NOTES[directory] ?? []),
+  ].join("\n");
+}
+
+function loadAllowlist(directory: ShippedPackageDirectory, packed: PackedTarball): Allowlist {
+  const path = allowlistPath(directory);
+  if (existsSync(path)) return parseAllowlist(readFileSync(path, "utf8"), path);
+  const margin = (bytes: number) => Math.ceil((bytes * 1.25) / 1000) * 1000;
+  const unpacked = packed.contents.files.reduce((sum, file) => sum + file.bytes, 0);
+  return {
+    limits: { packedBytes: margin(packed.contents.packedBytes), unpackedBytes: margin(unpacked) },
+    patterns: [],
+    files: [],
+  };
+}
+
+const workDirectory = mkdtempSync(join(tmpdir(), "identgineer-tarballs-"));
+let problemCount = 0;
+try {
+  const names = SHIPPED_PACKAGE_DIRECTORIES.map(packageName);
+  const packed = SHIPPED_PACKAGE_DIRECTORIES.map((directory) => ({
+    directory,
+    tarball: packPackage(packageDirectory(directory), packageName(directory), workDirectory),
+  }));
+
+  for (const { directory, tarball } of packed) {
+    const { contents } = tarball;
+    let allowlist = loadAllowlist(directory, tarball);
+    if (UPDATE) {
+      allowlist = updateAllowlist(allowlist, contents.files);
+      writeFileSync(allowlistPath(directory), formatAllowlist(allowlist, header(directory)));
+    }
+    const problems = checkTarball(contents, allowlist, {
+      buildRoots: [REPOSITORY_ROOT.replace(/\/$/, ""), homedir()],
+      workspacePackages: names,
+    });
+    const unpacked = contents.files.reduce((sum, file) => sum + file.bytes, 0);
+    console.log(
+      `${contents.packageName}: ${String(contents.files.length)} files, ${String(contents.packedBytes)} bytes packed, ${String(unpacked)} unpacked`,
+    );
+    report(problems);
+  }
+
+  const consumer = join(workDirectory, "consumer");
+  const compiler = createRequire(import.meta.url).resolve("typescript/bin/tsc");
+  const entryProblems = checkEntryPoints(
+    packed.map(({ tarball }) => tarball),
+    consumer,
+    compiler,
+    {
+      resolveOnly: RESOLVE_ONLY,
+      workspacePackages: names,
+      installedDependency: (name, wantedBy) => {
+        const path = join(
+          REPOSITORY_ROOT,
+          "packages",
+          wantedBy.split("/")[1] ?? "",
+          "node_modules",
+          name,
+        );
+        return existsSync(path) ? path : undefined;
+      },
+    },
+  );
+  console.log(
+    `entry points: ${entryProblems.length === 0 ? "every entry resolves, imports and has types" : "failed"}`,
+  );
+  report(entryProblems);
+} finally {
+  rmSync(workDirectory, { recursive: true, force: true });
+}
+
+function report(problems: readonly Problem[]): void {
+  for (const problem of problems) {
+    problemCount += 1;
+    console.error(`  FAIL [${problem.rule}] ${problem.message}`);
+  }
+}
+
+if (problemCount > 0) {
+  console.error(
+    "\nThe tarball gate failed. Nothing was published; fix the files above, or see docs/PACKAGES.md.",
+  );
+  process.exitCode = 1;
+}

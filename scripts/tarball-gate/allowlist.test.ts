@@ -102,6 +102,49 @@ describe("compareWithAllowlist", () => {
     ]);
   });
 
+  it("lets {hash} and {hex} stand for a build hash, and nothing longer or shorter", () => {
+    const hashed = parseAllowlist(
+      [
+        "limit packed-bytes 5000",
+        "limit unpacked-bytes 20000",
+        "pattern dist/esm/*-{hash}.js 1 2 1000",
+        "pattern dist/lazy/p-{hex}.entry.js 1 2 1000",
+        "dist/esm/idg-button_2.entry.js",
+        "",
+      ].join("\n"),
+      "hashed.txt",
+    );
+    const check = (paths: string[]) =>
+      compareWithAllowlist(
+        paths.map((path) => file(path)),
+        10,
+        hashed,
+      ).map((problem) => problem.message);
+    expect(
+      check([
+        "dist/esm/aria-_-liCYnU.js",
+        "dist/lazy/p-04a1b2c3.entry.js",
+        "dist/esm/idg-button_2.entry.js",
+      ]),
+    ).toEqual([]);
+    expect(
+      check(["dist/esm/aria-_-liCYnU.js", "dist/lazy/p-04a1b2c3.entry.js", "dist/esm/x.entry.js"]),
+    ).toEqual([
+      "unexpected file in the tarball: dist/esm/x.entry.js (not in the allowlist)",
+      "file missing from the tarball: dist/esm/idg-button_2.entry.js (listed in the allowlist)",
+    ]);
+    expect(
+      check([
+        "dist/esm/aria-short.js",
+        "dist/lazy/p-04a1b2c3.entry.js",
+        "dist/esm/idg-button_2.entry.js",
+      ]),
+    ).toEqual([
+      "unexpected file in the tarball: dist/esm/aria-short.js (not in the allowlist)",
+      "0 files match dist/esm/*-{hash}.js, fewer than the 1 the allowlist expects",
+    ]);
+  });
+
   it("does not let a pattern match a path in a deeper folder", () => {
     expect(compare([...BASE, file("dist/chunks/deep/p-z.js")])).toEqual([
       "unexpected file in the tarball: dist/chunks/deep/p-z.js (not in the allowlist)",

@@ -35,6 +35,10 @@ describe("bareImports", () => {
     );
   });
 
+  it("does not take a string that ends in the word from for an import", () => {
+    expect(bareImports('const x={label:"from",primary:"yes"};')).toEqual([]);
+  });
+
   it("skips relative specifiers, node: builtins and absolute urls", () => {
     const source = [
       'import "./a.js";',

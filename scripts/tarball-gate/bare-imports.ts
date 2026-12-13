@@ -11,9 +11,15 @@ export function packageOfSpecifier(specifier: string): string {
   return specifier.startsWith("@") ? parts.slice(0, 2).join("/") : (parts[0] ?? specifier);
 }
 
+// What a package specifier can look like: this rejects the text between two strings.
+const PACKAGE_SPECIFIER = /^(@[\w.~-]+\/)?[\w.~-]+(\/[\w.~@/-]*)?$/;
+
 function isBare(specifier: string): boolean {
   return (
-    !/^(\.{0,2}\/|[a-z][a-z0-9+.-]*:)/i.test(specifier) && specifier !== "." && specifier !== ".."
+    PACKAGE_SPECIFIER.test(specifier) &&
+    !/^(\.{0,2}\/|[a-z][a-z0-9+.-]*:)/i.test(specifier) &&
+    specifier !== "." &&
+    specifier !== ".."
   );
 }
 

@@ -92,10 +92,26 @@ export function formatAllowlist(allowlist: Allowlist, header: string): string {
   ].join("\n");
 }
 
-/** `*` stands for any characters inside one folder: a pattern never reaches into a subfolder. */
+const HASH_TOKENS: Readonly<Record<string, string>> = {
+  // The eight characters of a rollup chunk hash, which is base64url.
+  "{hash}": "[A-Za-z0-9_-]{8}",
+  // The eight hexadecimal characters Stencil puts in the name of a lazy bundle.
+  "{hex}": "[0-9a-f]{8}",
+};
+
+/**
+ * `*` stands for any characters inside one folder, so a pattern never reaches into a subfolder;
+ * `{hash}` and `{hex}` stand for a build hash of exactly the length the build writes, so that a
+ * file merely named like a chunk is not let through.
+ */
 function globToRegExp(glob: string): RegExp {
-  const escaped = glob.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, "[^/]*");
-  return new RegExp(`^${escaped}$`);
+  const source = glob
+    .split(/(\{hash\}|\{hex\}|\*)/)
+    .map((part) =>
+      part === "*" ? "[^/]*" : (HASH_TOKENS[part] ?? part.replace(/[.+?^${}()|[\]\\]/g, "\\$&")),
+    )
+    .join("");
+  return new RegExp(`^${source}$`);
 }
 
 function patternOf(patterns: readonly AllowedPattern[], path: string): AllowedPattern | undefined {
