@@ -50,6 +50,7 @@ const app = (): string => {
     "public/css/app.css.ORIG": PLANTED,
     "public/css/app.css~": PLANTED,
     "public/.well-known/.hidden": PLANTED,
+    "public/.well-known-not/file": PLANTED,
   };
   for (const [path, text] of Object.entries(files)) {
     mkdirSync(dirname(join(root, path)), { recursive: true });
@@ -91,6 +92,7 @@ const LEFTOVERS = [
   "/css/app.css.ORIG",
   "/css/app.css~",
   "/.well-known/.hidden",
+  "/.well-known-not/file",
   "/.htaccess",
 ];
 
@@ -103,7 +105,13 @@ describe.each([
 
   beforeAll(async () => {
     dir = app();
-    apache = await startApache({ install: apacheInstall(), root: root(dir), port: PORT });
+    // A host that lists folders unless told not to.
+    apache = await startApache({
+      install: apacheInstall(),
+      root: root(dir),
+      port: PORT,
+      hostSettings: ["Options +Indexes"],
+    });
   }, 30_000);
 
   afterAll(async () => {
