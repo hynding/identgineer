@@ -34,6 +34,15 @@ const utf16 = (text: string, order: "little" | "big"): Buffer =>
   order === "little"
     ? Buffer.concat([LITTLE_ENDIAN_MARK, Buffer.from(text, "utf16le")])
     : Buffer.concat([BIG_ENDIAN_MARK, Buffer.from(text, "utf16le").swap16()]);
+/**
+ * A file whose second line is the key header both read as bytes and read as UTF-16: the ASCII copy
+ * sits inside the first UTF-16 line, and the UTF-16 copy after the first UTF-16 newline.
+ */
+function readTwice(): Buffer {
+  const ascii = Buffer.concat([LITTLE_ENDIAN_MARK, Buffer.from(`\n${KEY_HEADER}\n`, "utf8")]);
+  const aligned = ascii.length % 2 === 0 ? ascii : Buffer.concat([ascii, Buffer.from("x")]);
+  return Buffer.concat([aligned, Buffer.from(`\n${KEY_HEADER}\n`, "utf16le")]);
+}
 /** A file that starts with a UTF-16 byte order mark but holds ASCII text after it. */
 const markThenAscii = (mark: Buffer): Buffer =>
   Buffer.concat([mark, Buffer.from(`x ${NPM_TOKEN}\n`, "utf8")]);
@@ -164,6 +173,19 @@ describe("scanTree", () => {
       expect(scanTree(root).map(({ path, line, rule }) => [path, line, rule])).toEqual([
         ["big.txt", 1, "npm-token"],
         ["little.txt", 1, "npm-token"],
+      ]);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "reports a line found both as bytes and as UTF-16 once",
+    () => {
+      const { root, commit } = repository();
+      writeFileSync(join(root, "twice.txt"), readTwice());
+      commit({});
+      expect(scanTree(root).map(({ path, line, rule }) => [path, line, rule])).toEqual([
+        ["twice.txt", 2, "private-key"],
       ]);
     },
     TIMEOUT,
@@ -313,6 +335,18 @@ describe("scanCommits", () => {
       writeFileSync(join(root, "big.txt"), utf16(`${KEY_HEADER}\nhi\n`, "big"));
       const edited = commit({});
       expect(scanCommits(root, added, edited)).toEqual([]);
+      writeFileSync(
+        join(root, "little.txt"),
+        utf16(`hello\n${KEY_HEADER}\nbye\n${KEY_HEADER}\n`, "little"),
+      );
+      writeFileSync(join(root, "twice.txt"), readTwice());
+      const copied = commit({});
+      expect(
+        scanCommits(root, edited, copied).map(({ path, line, rule }) => [path, line, rule]),
+      ).toEqual([
+        ["little.txt", 4, "private-key"],
+        ["twice.txt", 2, "private-key"],
+      ]);
     },
     TIMEOUT,
   );
