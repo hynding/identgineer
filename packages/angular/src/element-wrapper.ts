@@ -30,12 +30,9 @@ export const ELEMENT_WRAPPER = /*#__PURE__*/ new InjectionToken<WrappedElement>(
   "@identgineer/angular ELEMENT_WRAPPER",
 );
 
-/** An attribute's text: nothing for a value that is absent, `false` or not text; a boolean attribute's `true` is empty. */
+/** An attribute's text. The inputs written as attributes (`form`, a button's `name`) are text: anything else removes it. */
 function attributeText(value: unknown): string | undefined {
-  if (value === true) return "";
-  if (typeof value === "string") return value;
-  if (typeof value === "number") return String(value);
-  return undefined;
+  return typeof value === "string" ? value : undefined;
 }
 
 /**
