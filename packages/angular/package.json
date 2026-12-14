@@ -1,0 +1,55 @@
+{
+  "name": "@identgineer/angular",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Angular directives for the idg- web components of @identgineer/components: one typed standalone directive for each element, with its properties set as properties, its events typed, and forms support for the controls that have a value in a secondary entry.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hynding/identgineer.git",
+    "directory": "packages/angular"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22.13"
+  },
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./forms": "./src/forms/index.ts"
+  },
+  "scripts": {
+    "generate": "node scripts/generate.ts",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@identgineer/components": "workspace:*"
+  },
+  "peerDependencies": {
+    "@angular/core": "^22.0.2",
+    "@angular/forms": "^22.0.2"
+  },
+  "peerDependenciesMeta": {
+    "@angular/forms": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@angular/build": "22.3.1",
+    "@angular/cli": "22.3.1",
+    "@angular/common": "22.3.3",
+    "@angular/compiler": "22.3.3",
+    "@angular/compiler-cli": "22.3.3",
+    "@angular/core": "22.3.3",
+    "@angular/forms": "22.3.3",
+    "@angular/platform-browser": "22.3.3",
+    "@angular/platform-server": "22.3.3",
+    "happy-dom": "21.0.4",
+    "rxjs": "7.8.2",
+    "tslib": "2.9.1",
+    "zone.js": "0.16.4"
+  }
+}

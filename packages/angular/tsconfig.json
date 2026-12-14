@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "experimentalDecorators": true,
+    "paths": { "@identgineer/components": ["../components/src/index.ts"] }
+  },
+  "include": ["src", "scripts"]
+}
