@@ -24,6 +24,24 @@ describe("the going-live notes", () => {
     expect(row).toContain(`\`${setting}\``);
   });
 
+  it("say which test holds the security contact to a placeholder, so replacing it changes both", () => {
+    const row = text
+      .split("\n")
+      .find((line) => line.includes(`\`${PLACEHOLDER_SECURITY_CONTACT}\``));
+    expect(row).toContain("`apps/site/scripts/security-txt.test.ts`");
+  });
+
+  it("name what only the host's own settings decide, and the folders the site cannot be served from", () => {
+    for (const phrase of [
+      "`UseCanonicalName Off`",
+      "`TraceEnable Off`",
+      "a subfolder",
+      "`~user`",
+    ]) {
+      expect(text).toContain(phrase);
+    }
+  });
+
   it("name every module and override the generated .htaccess needs", () => {
     for (const name of [
       "mod_headers",
