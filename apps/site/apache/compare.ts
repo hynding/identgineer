@@ -102,6 +102,15 @@ export const ANSWERED_BEFORE_HTACCESS = [
     why: "a path that climbs out of the root",
   },
   {
+    method: "GET",
+    path: `/${"a".repeat(300)}`,
+    status: 403,
+    type: APACHE_ERROR_TYPE,
+    bodyStart: APACHE_ERROR_PAGE,
+    bodyHolds: "<title>403 Forbidden</title>",
+    why: "a name longer than a file's may be (255 bytes), which Apache refuses as it maps the path",
+  },
+  {
     method: "TRACE",
     path: "/",
     status: 200,
