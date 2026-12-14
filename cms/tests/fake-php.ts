@@ -18,7 +18,8 @@ export const NODE = process.execPath;
 /**
  * A stand-in `php` on a PATH of its own (no Composer): `-r` prints the version in the file
  * `php-version`, `artisan` records its environment, `vendor/bin/phpunit` records its arguments and
- * environment (and fails when the file `phpunit-mode` says `fail`), and `-S` serves `/up` (or, as
+ * environment (and fails when the file `phpunit-mode` says `fail`), and `-S` serves `/up` (with 503
+ * while debug is on in production, as strapi-php refuses then; or, as
  * the file `server-mode` says, fails at boot or exits a moment after coming up), recording its
  * arguments, environment and process id.
  */
@@ -47,7 +48,12 @@ if (first === "-r") {
     process.exit(1);
   }
   const [host, port] = second.split(":");
-  createServer((request, response) => response.end("up")).listen(Number(port), host);
+  // A production server with debug on refuses every request, /up included, as strapi-php does.
+  const refusing = process.env.APP_ENV === "production" && process.env.APP_DEBUG === "true";
+  createServer((request, response) => {
+    response.statusCode = refusing ? 503 : 200;
+    response.end(refusing ? "Service Unavailable" : "up");
+  }).listen(Number(port), host);
   if (mode === "die-after-up") setTimeout(() => process.exit(3), 1500);
 }
 `;

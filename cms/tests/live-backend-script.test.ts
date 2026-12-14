@@ -62,12 +62,12 @@ describe("cms/scripts/live-backend.js", () => {
     { timeout: 30_000 },
     () => {
       const setup = fake();
-      const check = `const b = require(process.env.IDENTITY_LIVE_BACKEND); process.exit(Object.keys(b.servers).length === 6 ? 0 : 3);`;
+      const check = `const b = require(process.env.IDENTITY_LIVE_BACKEND); process.exit(Object.keys(b.servers).length === 9 ? 0 : 3);`;
       const result = runFake(setup, [NODE, "-e", check]);
       expect(result.stderr).toBe("");
       expect(result.status).toBe(0);
       const servers = setup.records("server.jsonl");
-      expect(servers).toHaveLength(6);
+      expect(servers).toHaveLength(9);
       for (const server of servers) expect(server.args[1]).toMatch(/^127\.0\.0\.1:\d+$/);
       // One server answers as Strapi does, so the SDK is checked against both settings.
       const hiding = servers.map((server) => [
@@ -75,7 +75,7 @@ describe("cms/scripts/live-backend.js", () => {
         server.env.CAMIS_AUTH_HIDE_ACCOUNT_EXISTENCE,
       ]);
       expect(hiding.filter(([, hide]) => hide === "false")).toEqual([["true", "false"]]);
-      expect(hiding.filter(([, hide]) => hide === "true")).toHaveLength(5);
+      expect(hiding.filter(([, hide]) => hide === "true")).toHaveLength(8);
     },
   );
 
@@ -116,6 +116,51 @@ describe("cms/scripts/live-backend.js", () => {
     expect(result.status).toBe(1);
     expect(result.stderr).toContain("no free port left in IDENTITY_LIVE_PORTS=6797-6799");
   });
+
+  it(
+    "boots a server whose database is missing, one that cannot boot and one set up unsafely for production, migrating none of them",
+    { timeout: 30_000 },
+    () => {
+      const setup = fake();
+      const result = runFake(setup, [NODE, "-e", ""]);
+      expect(result.stderr).toBe("");
+      expect(result.status).toBe(0);
+      const servers = setup.records("server.jsonl");
+      const named = (name: string) =>
+        servers.find((server) => server.env.DB_DATABASE?.endsWith(`${name}.sqlite`))?.env ?? {};
+      const failing = named("failing");
+      expect(existsSync(failing.DB_DATABASE ?? "")).toBe(false);
+      expect(named("unbootable").CACHE_STORE).toBe("not-a-cache-store");
+      const misconfigured = named("misconfigured");
+      expect([misconfigured.APP_ENV, misconfigured.APP_DEBUG]).toEqual(["production", "true"]);
+      expect(misconfigured.API_TOKEN_SALT).toMatch(/^replace-/);
+      // Every other server is sound: debug off, the cache and the database of the shared settings.
+      const sound = servers.filter(
+        (server) =>
+          !/(failing|unbootable|misconfigured)\.sqlite$/.test(server.env.DB_DATABASE ?? ""),
+      );
+      expect(sound).toHaveLength(6);
+      for (const { env } of sound) {
+        expect([env.APP_DEBUG, env.CACHE_STORE, env.API_TOKEN_SALT?.length]).toEqual([
+          "false",
+          "database",
+          32,
+        ]);
+      }
+      const migrated = setup
+        .records("artisan.jsonl")
+        .map((call) => call.env.DB_DATABASE?.replace(/^.*[\\/]/, ""));
+      for (const name of ["failing", "unbootable", "misconfigured"]) {
+        expect(migrated).not.toContain(`${name}.sqlite`);
+      }
+      const backend = JSON.parse(readFileSync(join(setup.live, "backend.json"), "utf8")) as {
+        servers: Record<string, { url: string }>;
+      };
+      expect(Object.keys(backend.servers)).toEqual(
+        expect.arrayContaining(["failing", "unbootable", "misconfigured"]),
+      );
+    },
+  );
 
   it(
     "relaxes the ingestion endpoint's rates on every server but the one kept for them",
