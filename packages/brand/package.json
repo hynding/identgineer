@@ -55,6 +55,6 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@identgineer/tokens": "workspace:*"
+    "@identgineer/tokens": "workspace:^"
   }
 }

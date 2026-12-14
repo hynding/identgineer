@@ -11,6 +11,11 @@ export interface PackedTarball {
   readonly unpackedDirectory: string;
 }
 
+export interface PackedTarballFile extends PackedTarball {
+  /** The tarball itself, which the gate's --record names by its SHA-256. */
+  readonly tarball: string;
+}
+
 const TEXT_EXTENSIONS =
   /\.(js|mjs|cjs|ts|mts|cts|json|css|md|html|svg|txt|ya?ml|map)$|(^|\/)LICENSE$/;
 const LARGEST_TEXT_FILE = 8 * 1024 * 1024;
@@ -37,7 +42,7 @@ export function packPackage(
   packageDirectory: string,
   name: string,
   workDirectory: string,
-): PackedTarball {
+): PackedTarballFile {
   const slug = name.replace("@", "").replace("/", "-");
   const tarballs = join(workDirectory, "tarballs");
   const unpackedDirectory = join(workDirectory, "unpacked", slug);
@@ -66,6 +71,7 @@ export function packPackage(
   ) as PackedManifest;
   return {
     unpackedDirectory,
+    tarball,
     contents: { packageName: name, manifest, packedBytes: statSync(tarball).size, files, texts },
   };
 }
