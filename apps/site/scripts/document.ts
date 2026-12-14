@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import type { PageComponent } from "../src/routes.ts";
 import type { PageMetadata } from "./metadata.ts";
 
@@ -26,6 +27,8 @@ export interface DocumentAssets {
   readonly stylesheets: readonly CheckedStylesheet[];
   readonly moduleScript: CheckedScript;
   readonly icon: string;
+  /** What the document holds where its policy goes until the policy is known (`policyPlace`). */
+  readonly policyPlace: string;
 }
 
 export interface DocumentInput {
@@ -69,21 +72,27 @@ function moduleScript({ src, integrity }: CheckedScript): string {
 }
 
 /**
- * What a document holds in place of its policy until every page is rendered: the policy names the
- * hash of every page's inline styles, which are only known then (`withPolicy`).
+ * What the documents of one build hold in place of their policy until every page is rendered: the
+ * policy names the hash of every page's inline styles, which are only known then (`withPolicy`).
+ * It is made anew for each build, from random bytes, so no page's content can hold it: a code
+ * sample that shows a policy's place shows another build's, or some other text.
  */
-export const POLICY_PLACEHOLDER = "{policy}";
+export function policyPlace(): string {
+  return `policy-${randomBytes(16).toString("hex")}`;
+}
 
 /**
  * The policy a page states, right after its charset and before anything it loads, since a policy in
  * a meta element governs only what follows it.
  */
-const POLICY_META = `<meta http-equiv="Content-Security-Policy" content="${POLICY_PLACEHOLDER}">`;
+function policyMeta(place: string): string {
+  return `<meta http-equiv="Content-Security-Policy" content="${escape(place)}">`;
+}
 
-/** A rendered document with its policy stated in the place `renderDocument` keeps for it. */
-export function withPolicy(document: string, policy: string): string {
+/** A rendered document with its policy stated at `place`, which it must hold exactly once. */
+export function withPolicy(document: string, place: string, policy: string): string {
   if (/["&<>]/.test(policy)) throw new Error('A policy may not hold " & < or >');
-  const parts = document.split(`content="${POLICY_PLACEHOLDER}"`);
+  const parts = document.split(`content="${place}"`);
   if (parts.length !== 2) {
     throw new Error("A document must hold the place for its policy exactly once");
   }
@@ -108,7 +117,7 @@ export function renderDocument({
 }: DocumentInput): string {
   const head = [
     '<meta charset="utf-8">',
-    POLICY_META,
+    policyMeta(assets.policyPlace),
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
     // Before anything the page loads, so no request leaves with the address in its referrer.
     metadata.referrer === undefined ? "" : meta("name", "referrer", metadata.referrer),
@@ -169,7 +178,7 @@ export function renderFrameDocument({
 }: FrameDocumentInput): string {
   const head = [
     '<meta charset="utf-8">',
-    POLICY_META,
+    policyMeta(assets.policyPlace),
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
     importMap(assets.importMap),
     `<title>${escape(title)}</title>`,

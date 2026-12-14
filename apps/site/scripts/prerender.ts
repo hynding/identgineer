@@ -25,6 +25,7 @@ import { brandDemoStylesheetSource } from "./brand-demo-stylesheet.ts";
 import { checkShipped, withoutComments } from "./strip-css-comments.ts";
 import { resolveSiteContent } from "./cms-content.ts";
 import {
+  policyPlace,
   renderDocument,
   renderFrameDocument,
   withPolicy,
@@ -82,6 +83,8 @@ const MODULE_FILE = "site.esm.js";
 const BUILD = "build";
 const MODULE_SCRIPT = `/build/${MODULE_FILE}`;
 const ICON = "/assets/favicon.svg";
+/** Where every page of this build holds its policy until it is known. */
+const POLICY_PLACE = policyPlace();
 const TOKENS = "/assets/tokens.css";
 /** The sandbox page's own stylesheet, which no other page loads. */
 const SANDBOX_STYLESHEET = "/assets/sandbox.css";
@@ -154,6 +157,7 @@ function documentAssets(
     ...(page.component === "site-sandbox-page" ? { inlineScript: COMPARE_MARK_SCRIPT } : {}),
     moduleScript: checkedScript(MODULE_SCRIPT),
     icon: ICON,
+    policyPlace: POLICY_PLACE,
   };
 }
 
@@ -196,6 +200,7 @@ function pageDocument({
           stylesheets: checkedStylesheets(FRAME_STYLESHEETS),
           moduleScript: checkedScript(MODULE_SCRIPT),
           icon: ICON,
+          policyPlace: POLICY_PLACE,
         },
       }),
       canonicalUrl: undefined,
@@ -427,7 +432,7 @@ async function prerender(): Promise<void> {
   // Each page states the policy it is served with, so a host that drops the headers serves it too.
   for (const [file, html] of rendered) {
     const served = responseHeaders(headers, file)["Content-Security-Policy"] ?? policy;
-    write(file, withPolicy(html, metaPolicy(served)));
+    write(file, withPolicy(html, POLICY_PLACE, metaPolicy(served)));
   }
   // The same headers for Apache, which shared hosting runs, as the local server sends from the file.
   write(HTACCESS_FILE, htaccess({ headers, contentTypes: CONTENT_TYPES, host: siteUrl.hostname }));
