@@ -72,7 +72,7 @@ describe("scanContent", () => {
         line: 2,
         column: 9,
         rule: "generic-assignment",
-        kind: expect.stringMatching(/^a /),
+        kind: "a random-looking value given to a name that says it is a credential",
         lineHash: lineHash(`  ${PLANTED}`),
       },
       expect.objectContaining({ path: "src/a.ts", line: 2, rule: "npm-token" }),
