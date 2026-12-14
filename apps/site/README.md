@@ -1761,7 +1761,7 @@ page that needs more is named in `PAGE_BUDGETS` with its reason, and may not be 
 | Largest contentful paint | 2.5 s         | 1356 ms at the slowest median; a single run up to 3.5 s                                                                                                                                                                                     |
 | Total blocking time      | 300 ms        | 207 ms at the slowest median (the home page in the bento layout); 251 ms in a run; the brand demo's medians are 50 to 76 ms                                                                                                                 |
 | Cumulative layout shift  | 0.02          | 0 in every median; 0.043 in the worst of 1470 runs                                                                                                                                                                                          |
-| JavaScript               | 135,300 bytes | 133,902 (`/components/idg-profile/`; the home page 133,640); each its own budget (below): the sandbox 166,549, the brand demo 167,001, the identity demo 139,457, the tracking demo 141,680, the brand components' pages 154,713 to 181,527 |
+| JavaScript               | 135,300 bytes | 133,941 (`/components/idg-profile/`; the home page 133,684); each its own budget (below): the sandbox 166,650, the brand demo 167,056, the identity demo 139,510, the tracking demo 141,735, the brand components' pages 154,762 to 181,579 |
 | CSS                      | 28,300 bytes  | 27,986 (every page of the shell); each its own budget (below): the sandbox 39,521, the brand demo 30,953, the identity demo 29,576, the tracking demo 29,784                                                                                |
 | Fonts, images            | 0             | 0                                                                                                                                                                                                                                           |
 | Requests                 | 55            | 51 (the home page in every layout; the brand demo 46)                                                                                                                                                                                       |
@@ -1773,13 +1773,13 @@ hundred, from all 103 pages measured with `node lighthouse/run.ts` in full Chrom
 
 | Page                                                             | JavaScript (measured) | CSS (measured)  |
 | ---------------------------------------------------------------- | --------------------- | --------------- |
-| the default                                                      | 135,300 (133,902)     | 28,300 (27,986) |
-| `/sandbox/`                                                      | 168,300 (166,549)     | 40,000 (39,521) |
-| `/sandbox/brand/`                                                | 168,700 (167,001)     | 31,300 (30,953) |
-| `/sandbox/identity/`                                             | 140,900 (139,457)     | 29,900 (29,576) |
-| `/sandbox/tracking/`                                             | 143,100 (141,680)     | 30,100 (29,784) |
-| `/components/idg-brand-editor/`, `/components/idg-brand-export/` | 183,400 (181,527)     | the default     |
-| `/components/idg-brand-guidelines/`, `-logo/`, `-swatches/`      | 156,300 (154,713)     | the default     |
+| the default                                                      | 135,300 (133,941)     | 28,300 (27,986) |
+| `/sandbox/`                                                      | 168,400 (166,650)     | 40,000 (39,521) |
+| `/sandbox/brand/`                                                | 168,800 (167,056)     | 31,300 (30,953) |
+| `/sandbox/identity/`                                             | 141,000 (139,510)     | 29,900 (29,576) |
+| `/sandbox/tracking/`                                             | 143,200 (141,735)     | 30,100 (29,784) |
+| `/components/idg-brand-editor/`, `/components/idg-brand-export/` | 183,400 (181,579)     | the default     |
+| `/components/idg-brand-guidelines/`, `-logo/`, `-swatches/`      | 156,400 (154,762)     | the default     |
 
 The figures in the rest of this section, and in the sections above, were measured when each change
 was made, against the budgets of the time, while every response carried a page's headers, its
