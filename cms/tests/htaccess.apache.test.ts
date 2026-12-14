@@ -239,7 +239,7 @@ describe("Apache with the app's .htaccess files, the document root at the app di
     rmSync(dir, { recursive: true, force: true });
   }, 30_000);
 
-  it.each(["/composer.json", "/storage/logs/laravel.log", "/vendor/autoload.php"])(
+  it.each(["/composer.json", "/storage/logs/laravel.log"])(
     "serves nothing outside public/: %s reaches Laravel",
     async (path) => {
       const answer = await ask(apache, path);
@@ -248,7 +248,13 @@ describe("Apache with the app's .htaccess files, the document root at the app di
     },
   );
 
-  it.each(["/public", "/public/", "/public/css", "/css", "/api/pages/"])(
+  it("serves nothing outside public/: /vendor/autoload.php, a script, is missing", async () => {
+    const answer = await ask(apache, "/vendor/autoload.php");
+    expect([answer.status, answer.body]).toEqual([404, expect.not.stringContaining(PLANTED)]);
+    expect(hardening(answer)).toEqual(APACHE_HEADERS);
+  });
+
+  it.each(["/public/", "/public/css", "/css", "/api/pages/"])(
     "redirects %s nowhere, so no Location names public/",
     async (path) => {
       const answer = await ask(apache, path);
@@ -256,6 +262,16 @@ describe("Apache with the app's .htaccess files, the document root at the app di
       expect(answer.headers.location).toBeUndefined();
     },
   );
+
+  // The folder itself, named without its slash, is outside what its .htaccess rewrites: Apache
+  // refuses it, and still redirects nowhere.
+  it("refuses /public, redirecting nowhere", async () => {
+    const answer = await ask(apache, "/public");
+    expect(answer.status).toBe(403);
+    expect(answer.headers.location).toBeUndefined();
+    expect(answer.body).not.toMatch(/Apache\/\d/);
+    expect(hardening(answer)).toEqual(APACHE_HEADERS);
+  });
 });
 
 /**

@@ -1,10 +1,12 @@
 # The public folder of the strapi-php app, for Apache on shared hosting: Laravel's own rules and the
-# refusals below. PHP answers every request it serves with its own headers (App\Security\
-# SecurityHeaders); Apache adds the same ones to what it answers itself, the files of this folder and
-# its refusals, and leaves PHP's answers alone (cms/README.md, "Backend hardening").
+# refusals below (cms/README.md, "Backend hardening"). Apache serves only the kinds of file the app
+# ships here (its styles, scripts, fonts and images, favicon.ico and robots.txt) and what is
+# uploaded (uploads/, storage/) or put in .well-known/ for the host; runs no script but index.php;
+# redirects nothing; and gives every answer the headers PHP sends where it lacks them: its own
+# answers and refusals, and an answer PHP sent before Laravel could (index.php sends them too).
 
-# Without rewriting, a dotfile or a leftover copy would be served and nothing would reach Laravel;
-# without headers, Apache's own answers would go without them: refuse every request instead.
+# Without rewriting, a leftover file would be served and nothing would reach Laravel; without
+# headers, Apache's own answers would go without them: refuse every request instead.
 <IfModule !mod_rewrite.c>
     Require all denied
 </IfModule>
@@ -17,18 +19,28 @@
 Options -Indexes -MultiViews
 ServerSignature Off
 
-# The root is Laravel's too, whatever index the host names.
+# A folder named without its slash goes to Laravel like any path, rather than being redirected to
+# a URL that, with the document root at the app directory, would name public/.
 <IfModule mod_dir.c>
     DirectoryIndex index.php
+    DirectorySlash Off
 </IfModule>
 
 <IfModule mod_rewrite.c>
     RewriteEngine On
 
     # A name that begins with a dot, in any folder (but .well-known, whose security.txt Laravel
-    # answers), and an editor's or a deployment's leftover copy, are the deployment's: missing.
+    # answers and where the host proves it holds the domain), is the deployment's: missing.
     RewriteRule (?:^|/)\.(?!well-known(?:/|$)) - [R=404,L]
-    RewriteRule (?:\.(?:bak|old|orig|swp)|~)$ - [NC,R=404,L]
+
+    # No script runs but index.php, whatever the host hands to PHP: not one uploaded, nor one with
+    # another extension after its own.
+    RewriteRule ^(?!index\.php$).*\.(?:php\d*|phtml|phar|pht|phps|cgi|pl|py|sh)(?:\.[^/]*)?$ - [NC,R=404,L]
+
+    # A file is served only as a kind the app ships, or as uploaded or put in .well-known; any other
+    # (a backup, an archive, a dump, an editor's copy, a host's configuration) is missing.
+    RewriteCond %{REQUEST_FILENAME} -f
+    RewriteRule !^(?:index\.php|robots\.txt|favicon\.ico|(?:uploads|storage|\.well-known)/.+|.+\.(?:css|js|map|woff2?|ttf|otf|eot|svg|png|jpe?g|gif|webp|avif|ico))$ - [NC,R=404,L]
 
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
@@ -38,27 +50,24 @@ ServerSignature Off
     RewriteCond %{HTTP:x-xsrf-token} .
     RewriteRule .* - [E=HTTP_X_XSRF_TOKEN:%{HTTP:X-XSRF-Token}]
 
-    # Redirect Trailing Slashes If Not A Folder...
-    RewriteCond %{REQUEST_FILENAME} !-d
-    RewriteCond %{REQUEST_URI} (.+)/$
-    RewriteRule ^ %1 [L,R=301]
-
-    # Send Requests To Front Controller...
-    RewriteCond %{REQUEST_FILENAME} !-d
+    # Send every request but a file's to the front controller, a folder's and the root's included.
+    # Laravel's own trailing-slash redirect is left out: Laravel answers a path with a trailing slash
+    # as without one, and the redirect would name public/ with the document root at the app directory.
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteRule ^ index.php [L]
 </IfModule>
 
-# What Apache answers itself (a file of this folder, a refusal) gets the headers PHP sends; what
-# index.php answers keeps PHP's, which would otherwise be sent twice.
+# PHP names its version in X-Powered-By (expose_php, which only php.ini sets): never sent. Every
+# other header is set only where the answer lacks it, so what PHP sent (App\Security\SecurityHeaders,
+# with the policy of its kind) is kept, each once.
 <IfModule mod_headers.c>
-    <If "%{REQUEST_FILENAME} !~ m#/index\.php$#">
-        Header always set X-Content-Type-Options "nosniff"
-        Header always set Referrer-Policy "no-referrer"
-        Header always set Strict-Transport-Security "max-age=63072000"
-        Header always set Cross-Origin-Resource-Policy "same-origin"
-        Header always set X-Frame-Options "DENY"
-        Header always set Permissions-Policy "accelerometer=(), ambient-light-sensor=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()"
-        Header always set Content-Security-Policy "default-src 'none'; frame-ancestors 'none'"
-    </If>
+    Header unset X-Powered-By
+    Header always unset X-Powered-By
+    Header always set X-Content-Type-Options "nosniff" "expr=-z resp('X-Content-Type-Options')"
+    Header always set Referrer-Policy "no-referrer" "expr=-z resp('Referrer-Policy')"
+    Header always set Strict-Transport-Security "max-age=63072000" "expr=-z resp('Strict-Transport-Security')"
+    Header always set Cross-Origin-Resource-Policy "same-origin" "expr=-z resp('Cross-Origin-Resource-Policy')"
+    Header always set X-Frame-Options "DENY" "expr=-z resp('X-Frame-Options')"
+    Header always set Permissions-Policy "accelerometer=(), ambient-light-sensor=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()" "expr=-z resp('Permissions-Policy')"
+    Header always set Content-Security-Policy "default-src 'none'; frame-ancestors 'none'" "expr=-z resp('Content-Security-Policy')"
 </IfModule>
