@@ -20,6 +20,8 @@ const ALLOWED_REGISTRIES = ["https://registry.npmjs.org/"];
 const ALLOWED_BUILDS: readonly string[] = [];
 const IGNORED_BUILDS = ["@parcel/watcher", "esbuild", "lmdb", "msgpackr-extract"];
 
+const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+
 const trackedFiles = (): string[] => {
   const run = spawnSync("git", ["ls-files", "-z"], { cwd: ROOT, encoding: "utf8" });
   expect(run.status, run.stderr).toBe(0);
@@ -161,10 +163,8 @@ describe("pnpm's settings (pnpm-workspace.yaml)", () => {
     expect(workspaceSetting("ignoredBuiltDependencies")).toEqual(IGNORED_BUILDS);
     const text = read("pnpm-workspace.yaml");
     for (const name of IGNORED_BUILDS) {
-      expect(text, name).toMatch(
-        new RegExp(`^ {2}- "?${name.replace(/[.+/]/g, "\\$&")}"? # \\S.{20,}$`, "m"),
-      );
-      expect(LOCKFILE, name).toContain(`\n  ${name}@`);
+      expect(text, name).toMatch(new RegExp(`^ {2}- "?${escapeRegExp(name)}"? # \\S.{20,}$`, "m"));
+      expect(LOCKFILE, name).toMatch(new RegExp(`^ {2}'?${escapeRegExp(name)}@`, "m"));
     }
   });
 
@@ -185,7 +185,7 @@ describe("installs", () => {
     (path) =>
       /^(?:scripts|cms\/scripts|packages\/[^/]+\/scripts|apps\/[^/]+\/scripts)\/.*\.(?:ts|js|mjs|cjs|sh)$/.test(
         path,
-      ) && !/\.test\.ts$/.test(path),
+      ) && !path.endsWith(".test.ts"),
   );
 
   it("are found in the workflows and the scripts", () => {

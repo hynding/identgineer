@@ -1,3 +1,23 @@
 packages:
   - "packages/*"
   - "apps/*"
+
+# What an install may take and run (tests/install-policy.test.ts). These apply when pnpm resolves,
+# that is when the lockfile changes; CI installs only what the lockfile already says.
+
+# Three days, in minutes: a version published to harm is usually found and pulled before then. The
+# example installs (scripts/example/manifest.ts) take the same.
+minimumReleaseAge: 4320
+
+# Only a direct dependency may come from a git repository or a tarball URL; none does.
+blockExoticSubdeps: true
+
+# No dependency's install script runs. An install that meets one not listed below fails, so a new one
+# is reviewed before it is either allowed or ignored.
+strictDepBuilds: true
+onlyBuiltDependencies: []
+ignoredBuiltDependencies:
+  - "@parcel/watcher" # builds from source only where no prebuilt binary (an optional dependency) fits
+  - esbuild # only checks the binary that its optional dependency for the platform already installed
+  - lmdb # loads the prebuilt binary of its optional dependency for the platform; nothing to build
+  - msgpackr-extract # the same: a prebuilt optional dependency, and msgpackr works without it
