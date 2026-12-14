@@ -562,3 +562,62 @@ describe("the token of a structured field", () => {
     expect(performance.now() - started).toBeLessThan(500);
   }, 5_000);
 });
+
+// The Observatory reads headers as Node does (axios): a header sent twice is one value, joined with
+// ", ", but for those Node keeps the first of (content-type among them).
+describe("a header sent twice", () => {
+  it.each([
+    [
+      "strict-transport-security",
+      "max-age=63072000",
+      "strict-transport-security",
+      "hsts-header-invalid",
+      -20,
+    ],
+    [
+      "x-content-type-options",
+      "nosniff",
+      "x-content-type-options",
+      "x-content-type-options-header-invalid",
+      -5,
+    ],
+    [
+      "access-control-allow-origin",
+      "*",
+      "cross-origin-resource-sharing",
+      "cross-origin-resource-sharing-implemented-with-restricted-access",
+      0,
+    ],
+  ])(
+    "reads %s: %s twice as one value joined with a comma",
+    (header, value, test, result, modifier) => {
+      expect(resultOf(test, responses({ ...SITE_HEADERS, [header]: [value, value] }))).toEqual({
+        result,
+        modifier,
+      });
+    },
+  );
+
+  it("reads X-Frame-Options sent twice as one value joined with a comma", () => {
+    const policy = SITE_HEADERS["content-security-policy"]?.replace("; frame-ancestors 'none'", "");
+    expect(
+      resultOf(
+        "x-frame-options",
+        responses({
+          ...SITE_HEADERS,
+          "content-security-policy": policy,
+          "x-frame-options": ["DENY", "DENY"],
+        }),
+      ),
+    ).toEqual({ result: "x-frame-options-header-invalid", modifier: -20 });
+  });
+
+  it("reads the first of two content types, as Node keeps it", () => {
+    expect(
+      resultOf(
+        "subresource-integrity",
+        responses({ ...SITE_HEADERS, "content-type": ["text/html", "text/plain"] }),
+      ),
+    ).toEqual({ result: "sri-implemented-and-all-scripts-loaded-securely", modifier: 5 });
+  });
+});
