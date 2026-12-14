@@ -27,6 +27,17 @@ const NPM_TOKEN = ["np", "m_", repeatTo("Zq3vK8pT1mX6rB0nW4yH9cL2dF7gJ5sA", 36)]
 const KEY_HEADER = ["-----BEGIN ", "OPENSSH PRIVATE KEY-----"].join("");
 const PLANTED = `const registryToken = "${NPM_TOKEN}";`;
 
+const LITTLE_ENDIAN_MARK = Buffer.from([0xff, 0xfe]);
+const BIG_ENDIAN_MARK = Buffer.from([0xfe, 0xff]);
+/** A UTF-16 file as an editor writes it: the byte order mark, then the text in that byte order. */
+const utf16 = (text: string, order: "little" | "big"): Buffer =>
+  order === "little"
+    ? Buffer.concat([LITTLE_ENDIAN_MARK, Buffer.from(text, "utf16le")])
+    : Buffer.concat([BIG_ENDIAN_MARK, Buffer.from(text, "utf16le").swap16()]);
+/** A file that starts with a UTF-16 byte order mark but holds ASCII text after it. */
+const markThenAscii = (mark: Buffer): Buffer =>
+  Buffer.concat([mark, Buffer.from(`x ${NPM_TOKEN}\n`, "utf8")]);
+
 const scratch: string[] = [];
 afterAll(() => {
   for (const directory of scratch) rmSync(directory, { recursive: true, force: true });
@@ -138,6 +149,21 @@ describe("scanTree", () => {
       expect(scanTree(root).map(({ path, line, column }) => ({ path, line, column }))).toEqual([
         { path: "big.txt", line: 2, column: 1 },
         { path: "little.txt", line: 2, column: 1 },
+      ]);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "reads a file that starts with a UTF-16 byte order mark but holds ASCII, of either order, as bytes too",
+    () => {
+      const { root, commit } = repository();
+      writeFileSync(join(root, "little.txt"), markThenAscii(LITTLE_ENDIAN_MARK));
+      writeFileSync(join(root, "big.txt"), markThenAscii(BIG_ENDIAN_MARK));
+      commit({});
+      expect(scanTree(root).map(({ path, line, rule }) => [path, line, rule])).toEqual([
+        ["big.txt", 1, "npm-token"],
+        ["little.txt", 1, "npm-token"],
       ]);
     },
     TIMEOUT,
@@ -257,6 +283,36 @@ describe("scanCommits", () => {
         ["src/config.ts", 2, "npm-token", added],
       ]);
       expect(scanTree(root)).toEqual([]);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "finds a credential a commit adds to a UTF-16 file, of either order, and only the lines it adds",
+    () => {
+      const { root, commit } = repository();
+      writeFileSync(join(root, "little.txt"), utf16("hello\n", "little"));
+      const base = commit({});
+      writeFileSync(join(root, "little.txt"), utf16(`hello\n${KEY_HEADER}\n`, "little"));
+      writeFileSync(join(root, "big.txt"), utf16(`hi\n${KEY_HEADER}\n`, "big"));
+      writeFileSync(join(root, "ascii.txt"), markThenAscii(LITTLE_ENDIAN_MARK));
+      const added = commit({});
+      expect(
+        scanCommits(root, base, added).map(({ path, line, rule, commit: at }) => [
+          path,
+          line,
+          rule,
+          at,
+        ]),
+      ).toEqual([
+        ["ascii.txt", 1, "npm-token", added],
+        ["big.txt", 2, "private-key", added],
+        ["little.txt", 2, "private-key", added],
+      ]);
+      writeFileSync(join(root, "little.txt"), utf16(`hello\n${KEY_HEADER}\nbye\n`, "little"));
+      writeFileSync(join(root, "big.txt"), utf16(`${KEY_HEADER}\nhi\n`, "big"));
+      const edited = commit({});
+      expect(scanCommits(root, added, edited)).toEqual([]);
     },
     TIMEOUT,
   );
