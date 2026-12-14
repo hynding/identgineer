@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 import { checkEntryPoints, guardNeedsNode } from "./entry-points.ts";
+import type { PackedManifest } from "./manifest-check.ts";
 import type { PackedTarball } from "./pack.ts";
 
 const compiler = createRequire(import.meta.url).resolve("typescript/bin/tsc");
@@ -81,7 +82,7 @@ const angularRequire = createRequire(
 const angularCore = dirname(angularRequire.resolve("@angular/core/package.json"));
 const angularCompiler = angularRequire.resolve("@angular/compiler-cli");
 
-function writePackage(manifest: { name: string }, files: Record<string, string>): PackedTarball {
+function writePackage(manifest: PackedManifest, files: Record<string, string>): PackedTarball {
   const root = join(temporary(), "package");
   for (const [path, text] of Object.entries(files)) {
     mkdirSync(dirname(join(root, path)), { recursive: true });
@@ -105,10 +106,11 @@ function directivePackage(): PackedTarball {
   return writePackage(
     {
       name: "@identgineer/fake-angular",
+      version: "0.0.0",
       type: "module",
       peerDependencies: { "@angular/core": "^22.0.2" },
       exports: { ".": { types: "./index.d.ts", default: "./index.js" } },
-    } as { name: string },
+    },
     {
       "index.js": "export class IdgFake {}\n",
       "index.d.ts": [
@@ -142,9 +144,10 @@ function needsSetupPackage(): PackedTarball {
   return writePackage(
     {
       name: "@identgineer/needs-setup",
+      version: "0.0.0",
       type: "module",
       exports: { ".": { types: "./index.d.ts", default: "./index.js" } },
-    } as { name: string },
+    },
     {
       "index.js": 'if (!globalThis.setUp) throw new Error("set up first");\nexport {};\n',
       "index.d.ts": "export {};\n",
