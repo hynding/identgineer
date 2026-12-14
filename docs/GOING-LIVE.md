@@ -22,10 +22,10 @@ hosting. CI runs it in Ubuntu's Apache and holds every answer to the local serve
 (`apps/site/README.md`, "Shared hosting"). On the real host, check:
 
 - **`.htaccess` is read.** The host must allow overrides for the site's folder: `FileInfo` (headers,
-  types, rewrites, the 404 page), `AuthConfig` (the refusal below), `Indexes` (folder indexes) and
-  `Options` (no folder listing). An override the host refuses makes Apache answer 500 to every
-  request; a host that ignores `.htaccess` altogether (`AllowOverride None`) serves the site without
-  its headers, so ask the host before relying on one.
+  types, rewrites, the 404 page), `AuthConfig` (the refusal below) and `Indexes` (folder indexes).
+  An override the host refuses makes Apache answer 500 to every request; a host that ignores
+  `.htaccess` altogether (`AllowOverride None`) serves the site without its headers, so ask the host
+  before relying on one.
 - **The modules are there:** `mod_headers`, `mod_rewrite`, `mod_mime` and `mod_dir`. Without one, the
   file refuses every request (403) rather than serve the site without its policy.
 - **`mod_rewrite` may run:** it needs `FollowSymLinks` (or `SymLinksIfOwnerMatch`) in the `Options` of the

@@ -1407,7 +1407,7 @@ with the same types and charsets (`AddType`, from the local server's `CONTENT_TY
   `.well-known`, a source map and `_headers.json` are the deployment's, not the site's: both servers
   answer them with the 404 page (`refusedFile`);
 - a folder asked for without its slash is redirected to it (308, its query dropped, as the local
-  server does), and a folder without an index is missing: no folder is listed (`Options -Indexes`);
+  server does), and a folder without an index is missing, so no folder is ever listed;
 - a request for the site's own host (`IDG_SITE_URL`) over plain HTTP is redirected to the same
   address over HTTPS (308).
 
