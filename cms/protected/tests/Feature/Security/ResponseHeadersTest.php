@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace Tests\Feature\Security;
 
 use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -101,6 +104,20 @@ final class ResponseHeadersTest extends TestCase
         $response->assertStatus(500);
         $this->assertHardened($response, self::DATA_POLICY);
         $this->assertNothingInternal($response);
+    }
+
+    /**
+     * A provider that fails while the app boots (a cache store that is not defined, say) is answered
+     * by the exception handler outside every middleware; Laravel still announces the answer.
+     */
+    public function test_an_answer_made_outside_the_middleware_gets_the_headers_too(): void
+    {
+        $request = Request::create('/api/pages');
+        $response = new Response('Server Error', 500, ['Content-Type' => 'text/html; charset=UTF-8']);
+
+        event(new RequestHandled($request, $response));
+
+        $this->assertHardened(new TestResponse($response), self::PAGE_POLICY);
     }
 
     public function test_an_answer_with_a_token_is_never_stored(): void
