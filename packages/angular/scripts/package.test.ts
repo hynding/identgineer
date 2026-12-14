@@ -79,3 +79,23 @@ describe("the package's dependencies", () => {
     }
   });
 });
+
+describe("the package's build", () => {
+  it("compiles partially, in the Angular package format, so that any Angular of the range links it", () => {
+    const workspace = JSON.parse(readFileSync(join(PACKAGE_DIRECTORY, "angular.json"), "utf8")) as {
+      projects: Record<
+        string,
+        { architect: { build: { builder: string; options: { tsConfig: string } } } }
+      >;
+    };
+    const build = workspace.projects.angular?.architect.build;
+    expect(build?.builder).toBe("@angular/build:library");
+    const config = JSON.parse(
+      readFileSync(join(PACKAGE_DIRECTORY, build?.options.tsConfig ?? ""), "utf8"),
+    ) as { angularCompilerOptions: Record<string, unknown> };
+    expect(config.angularCompilerOptions).toMatchObject({
+      compilationMode: "partial",
+      strictTemplates: true,
+    });
+  });
+});
