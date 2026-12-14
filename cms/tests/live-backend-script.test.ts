@@ -2,6 +2,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 import {
   BOOTSTRAP_BEFORE_ENDPOINT_CORS,
@@ -62,12 +63,12 @@ describe("cms/scripts/live-backend.js", () => {
     { timeout: 30_000 },
     () => {
       const setup = fake();
-      const check = `const b = require(process.env.IDENTITY_LIVE_BACKEND); process.exit(Object.keys(b.servers).length === 9 ? 0 : 3);`;
+      const check = `const b = require(process.env.IDENTITY_LIVE_BACKEND); process.exit(Object.keys(b.servers).length === 10 ? 0 : 3);`;
       const result = runFake(setup, [NODE, "-e", check]);
       expect(result.stderr).toBe("");
       expect(result.status).toBe(0);
       const servers = setup.records("server.jsonl");
-      expect(servers).toHaveLength(9);
+      expect(servers).toHaveLength(10);
       for (const server of servers) expect(server.args[1]).toMatch(/^127\.0\.0\.1:\d+$/);
       // One server answers as Strapi does, so the SDK is checked against both settings.
       const hiding = servers.map((server) => [
@@ -75,7 +76,7 @@ describe("cms/scripts/live-backend.js", () => {
         server.env.CAMIS_AUTH_HIDE_ACCOUNT_EXISTENCE,
       ]);
       expect(hiding.filter(([, hide]) => hide === "false")).toEqual([["true", "false"]]);
-      expect(hiding.filter(([, hide]) => hide === "true")).toHaveLength(8);
+      expect(hiding.filter(([, hide]) => hide === "true")).toHaveLength(9);
     },
   );
 
@@ -118,7 +119,7 @@ describe("cms/scripts/live-backend.js", () => {
   });
 
   it(
-    "boots a server whose database is missing, one that cannot boot and one set up unsafely for production, migrating none of them",
+    "boots a server whose database is missing, one that cannot boot, one whose provider fails to register and one set up unsafely for production, migrating none of them",
     { timeout: 30_000 },
     () => {
       const setup = fake();
@@ -135,13 +136,20 @@ describe("cms/scripts/live-backend.js", () => {
         "not-a-cache-store",
         "true",
       ]);
+      // A provider that throws before the protected one registers, debug on.
+      expect([
+        named("providerFails").IDENTGINEER_FAIL_WHILE_REGISTERING,
+        named("providerFails").APP_DEBUG,
+      ]).toEqual(["true", "true"]);
       const misconfigured = named("misconfigured");
       expect([misconfigured.APP_ENV, misconfigured.APP_DEBUG]).toEqual(["production", "true"]);
       expect(misconfigured.API_TOKEN_SALT).toMatch(/^replace-/);
       // Every other server is sound: debug off, the cache and the database of the shared settings.
       const sound = servers.filter(
         (server) =>
-          !/(failing|unbootable|misconfigured)\.sqlite$/.test(server.env.DB_DATABASE ?? ""),
+          !/(failing|unbootable|providerFails|misconfigured)\.sqlite$/.test(
+            server.env.DB_DATABASE ?? "",
+          ),
       );
       expect(sound).toHaveLength(6);
       for (const { env } of sound) {
@@ -154,14 +162,33 @@ describe("cms/scripts/live-backend.js", () => {
       const migrated = setup
         .records("artisan.jsonl")
         .map((call) => call.env.DB_DATABASE?.replace(/^.*[\\/]/, ""));
-      for (const name of ["failing", "unbootable", "misconfigured"]) {
+      for (const name of ["failing", "unbootable", "providerFails", "misconfigured"]) {
         expect(migrated).not.toContain(`${name}.sqlite`);
       }
       const backend = JSON.parse(readFileSync(join(setup.live, "backend.json"), "utf8")) as {
         servers: Record<string, { url: string }>;
       };
       expect(Object.keys(backend.servers)).toEqual(
-        expect.arrayContaining(["failing", "unbootable", "misconfigured"]),
+        expect.arrayContaining(["failing", "unbootable", "providerFails", "misconfigured"]),
+      );
+    },
+  );
+
+  // Production refuses the log mailer, so the servers send with sendmail into Laravel's log.
+  it(
+    "sends every server's mail with live-sendmail.js into Laravel's log",
+    { timeout: 30_000 },
+    () => {
+      const setup = fake();
+      expect(runFake(setup, [NODE, "-e", ""]).status).toBe(0);
+      const app = join(setup.live, "strapi-php");
+      const command = `'${NODE}' '${fileURLToPath(new URL("../scripts/live-sendmail.js", import.meta.url))}' '${join(app, "storage", "logs", "laravel.log")}' -i -t`;
+      for (const { env } of setup.records("server.jsonl")) {
+        expect([env.MAIL_MAILER, env.MAIL_SENDMAIL_PATH]).toEqual(["sendmail", command]);
+      }
+      // Quoted in the .env, which Laravel's dotenv must still read.
+      expect(readFileSync(join(app, ".env"), "utf8")).toContain(
+        `\nMAIL_SENDMAIL_PATH="${command}"\n`,
       );
     },
   );

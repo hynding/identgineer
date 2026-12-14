@@ -21,7 +21,10 @@ interface Backend {
   /** Laravel's log, shared by every server. */
   readonly mailLog: string;
   readonly servers: Readonly<
-    Record<"main" | "throttled" | "failing" | "unbootable" | "misconfigured", Server>
+    Record<
+      "main" | "throttled" | "failing" | "unbootable" | "providerFails" | "misconfigured",
+      Server
+    >
   >;
 }
 
@@ -297,6 +300,32 @@ describe.skipIf(backend === undefined)(
         expect(answer.status).toBe(500);
         expectHardened(answer, "page");
         expectNothingInternal(answer);
+      },
+    );
+
+    // Before the protected provider registers, as a package's may fail: debug is already off
+    // (protected/config/app.php) and the headers are the front controller's
+    // (protected/public/index.php); Cache-Control is Laravel's own, as no layer of the app has run.
+    it.each(["/up", "/api/pages", "/admin/login"])(
+      "an app whose provider fails to register, debug on, answers %s with a bare 500 and the headers",
+      async (path) => {
+        const answer = await ask(live.servers.providerFails, path);
+        expect(answer.status).toBe(500);
+        const names = [...new Set(answer.headers.keys())].sort();
+        expect(names).toEqual(
+          [
+            ...Object.keys(HARDENING),
+            "content-security-policy",
+            "content-type",
+            ...TRANSPORT,
+          ].sort(),
+        );
+        for (const [name, value] of Object.entries(HARDENING)) {
+          if (name !== "cache-control") expect(answer.headers.get(name), name).toBe(value);
+        }
+        expect(answer.headers.get("content-security-policy")).toBe(POLICIES.data);
+        expectNothingInternal(answer);
+        expect(answer.body).not.toContain("failed while registering");
       },
     );
 
