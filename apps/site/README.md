@@ -5,7 +5,7 @@ own components, tokens and variation runtime. Every page re-skins live across th
 axes and reads, without JavaScript, as plain HTML.
 
 ```sh
-pnpm --filter @identgineer/site build         # www/: the pages, assets and _headers.json
+pnpm --filter @identgineer/site build         # www/: the pages, assets, _headers.json and .htaccess
 pnpm --filter @identgineer/site dev           # build, then serve www at http://127.0.0.1:4174
 pnpm --filter @identgineer/site test:browser  # the browser suite (needs the build)
 pnpm --filter @identgineer/site lighthouse    # Lighthouse over every page, against the budgets (needs the build)
@@ -1296,15 +1296,31 @@ require-trusted-types-for 'script'; trusted-types 'none'
   script, never posted.
 
 With the policy, `_headers.json` holds `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy`,
-`Permissions-Policy`, `Referrer-Policy`, `X-Content-Type-Options` and `X-Frame-Options`. The browser
-tests serve the site with exactly these headers (`scripts/static-server.ts`, also used by `dev`).
-`_headers.json` is a build product for the deployment, which turns it into its own header rules; it
-need not be served itself. It is `{ "headers": {…}, "files": {…} }`: `headers` go with every
-response, and `files` names, by its path in `www`, each account page with the headers it adds
-(`Cache-Control: no-store`, `X-Robots-Tag: noindex`, and for the password reset, whose address carries
-its code until the page takes it out, `Referrer-Policy: no-referrer`). The reset page also says
-`<meta name="referrer" content="no-referrer">` first in its head, so a deployment that drops the
-header still sends no referrer.
+`Permissions-Policy`, `Referrer-Policy`, `Strict-Transport-Security` (`max-age=63072000`, two years;
+`includeSubDomains` and `preload` are decisions for going live, `docs/GOING-LIVE.md`),
+`X-Content-Type-Options` and `X-Frame-Options`. The browser tests serve the site with exactly these
+headers (`scripts/static-server.ts`, also used by `dev`), and Apache on shared hosting sends them from
+the `.htaccess` the build writes beside it (below, "Shared hosting"). It is
+`{ "headers": {…}, "assets": {…}, "files": {…} }` (`responseHeaders` reads it):
+
+- `headers` go with every page (every `.html` file, the 404 page included);
+- `assets` go with every other response, a redirect included: a script, a stylesheet, a picture, a
+  text file. A policy governs a document, so the page's (about 3.5 KB, with every inline style's
+  hash) is of no use on a script or a stylesheet, whose response a browser transfers for every file
+  a page loads, and neither is an opener policy, a permissions policy or a frame option. Such a file
+  is a document when it is opened by itself (an SVG, the sitemap), so it gets a policy under which it
+  may run, load and be framed by nothing: `default-src 'none'; frame-ancestors 'none'`, with
+  `Cross-Origin-Resource-Policy`, `Referrer-Policy`, `Strict-Transport-Security` and
+  `X-Content-Type-Options` as a page has them;
+- every response may be kept and is asked for again before it is used (`Cache-Control: no-cache`),
+  but each chunk of the client build, which Stencil names by its content (`build/p-<hash>.js`), is
+  kept for a year (`max-age=31536000, immutable`): a change is a new name. The entry
+  (`build/site.esm.js`) keeps its name and is asked for again;
+- `files` names, by its path in `www`, each account page with the headers it adds
+  (`Cache-Control: no-store`, `X-Robots-Tag: noindex`, and for the password reset, whose address carries
+  its code until the page takes it out, `Referrer-Policy: no-referrer`). The reset page also says
+  `<meta name="referrer" content="no-referrer">` first in its head, so a deployment that drops the
+  header still sends no referrer.
 
 A header that `files` names for a file replaces the one of the same name in `headers` for that file;
 the others still apply. The sandbox uses that:
@@ -1376,6 +1392,71 @@ nothing runs, no request leaves the page, no dialog opens, the page does not nav
 console says nothing.
 
 A deployment (Feature 14) must send these per-file headers as written.
+
+## Shared hosting
+
+The build writes `www/.htaccess` (`scripts/htaccess.ts`) from the same headers file the local server
+reads, so the two cannot drift: Apache, as shared hosting runs it, sends the same headers for every
+page, every other response and each file `files` names (in `<FilesMatch "\.html$">` and in one
+`<If "%{REQUEST_URI} in { … }">` per set of headers, naming a folder's page by both its addresses),
+with the same types and charsets (`AddType`, from the local server's `CONTENT_TYPES`), the same
+`ErrorDocument` for anything missing, and the same refusals and redirects, written with
+`mod_rewrite`:
+
+- a file or folder whose name starts with a dot (`.htaccess`, a version control folder) but
+  `.well-known`, a source map and `_headers.json` are the deployment's, not the site's: both servers
+  answer them with the 404 page (`refusedFile`);
+- a folder asked for without its slash is redirected to it (308, its query dropped, as the local
+  server does), and a folder without an index is missing: no folder is listed (`Options -Indexes`);
+- a request for the site's own host (`IDG_SITE_URL`) over plain HTTP is redirected to the same
+  address over HTTPS (308).
+
+The file needs `mod_headers`, `mod_rewrite`, `mod_mime` and `mod_dir`. Without one, it refuses every
+request (`Require all denied`, 403) rather than serve the site without its policy, its types, its
+refusals or its folders' pages; a host that refuses one of its directives answers 500 to every request,
+which fails closed too. A host that ignores `.htaccess` altogether serves the site without its
+headers: `docs/GOING-LIVE.md` lists what to ask of a host.
+
+`apache/htaccess.apache.test.ts` runs a real Apache (Ubuntu's 2.4) over a copy of the build with the
+file and nothing else of its own (`apache/apache-server.ts`: `AllowOverride All`, no type list but the
+file's), and holds every answer to the local server's (`apache/compare.ts`): every file of the build
+by its address, every folder's page by its folder's address with and without its slash, and the
+paths a site is probed by (a hidden file, an escaped name, a source map, a folder without an index, a
+query, a path that climbs out of a folder and back). Their statuses must be equal, and so must every
+header but those of the transfer (date, server, length, encoding, `Vary`, `ETag`, `Last-Modified`,
+the connection's own); a header sent twice is a difference, and a redirect's address is compared
+as a path on the server that sent it, while its body's type is the server's own note. It also holds
+the HTTPS redirect, and that Apache without each of the four modules refuses every request. A path
+that climbs out of the site's root (`/../`) is not compared: Apache refuses it itself (400) before
+any `.htaccess` is read, and the local server reads it as the root's.
+
+The same job grades every page as Apache serves it (`apache/grade.ts`), by the published rules of
+MDN's HTTP Observatory, version 1.7.2 (npm `@mdn/mdn-http-observatory`, published 2026-10-26,
+scoring algorithm 6): its tests and score table, read from the package's `src/analyzer/tests` and
+`src/grader/charts.js`, are followed test by test in `apache/header-grade.ts` (100, less each
+penalty, plus each bonus when the penalties leave 90 or more; A+ from 100). Each page is asked for
+as it is, with the Observatory's `Origin` header, and over plain HTTP by the site's own host, whose
+redirect is the route graded; Apache answers over HTTP alone, so its answer stands for the HTTPS one,
+which carries the same headers. The grade does not consult the HSTS preload list (a preloaded host
+scores 5 more, never less), and refuses, rather than scores wrongly, what it does not combine (two
+policies, or a policy in a `<meta>`) and what the site never does (a cookie, a script of another
+origin). The 404 page is not graded, as the Observatory grades no page served as missing. Every page
+scores 145 but the sandbox's preview frame, 140 (its page loads no script with `integrity`), and the
+job fails a page under A+ (100).
+
+```sh
+pnpm --filter "@identgineer/site..." build
+pnpm --filter @identgineer/site test:apache    # Apache against the local server, and without each module
+pnpm --filter @identgineer/site grade:headers  # every page's grade, failing under A+
+```
+
+Both run `/usr/sbin/apache2` with the modules in `/usr/lib/apache2/modules` (Ubuntu's `apache2-bin`,
+which CI installs with `.github/actions/install-apache`, after removing the Microsoft package source
+as the browser install does), on port 6476 beside the local server on 6475 (`IDG_APACHE_PORT`,
+`IDG_SITE_PORT`). `IDG_APACHE`, `IDG_APACHE_MODULES` and `IDG_APACHE_LIBRARIES` name another: an
+Apache unpacked from Ubuntu's packages with `dpkg -x`, without installing it, runs with its folder's
+`usr/lib/x86_64-linux-gnu` as `IDG_APACHE_LIBRARIES`. Run as root, Apache serves as `nobody`, so the
+copy of the build is made readable by every user.
 
 ## Lighthouse
 
