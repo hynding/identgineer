@@ -292,7 +292,7 @@ equal.
 
 What is Vue's own, and tested:
 
-- **`v-model` on eight elements**, from a reviewed table (`packages/vue/scripts/models.ts`) that the
+- **`v-model` on eight elements**, from a reviewed table (`scripts/wrapper-generator/models.ts`) that the
   generator checks against the declarations: `idg-input` and `idg-textarea` (`value`, from
   `idgInput`), `idg-select`, `idg-radio-group`, `idg-tabs` and `idg-property-picker` (`value`, from
   `idgChange`), `idg-checkbox` and `idg-switch` (`checked`, from `idgChange`). A test holds the

@@ -1,7 +1,8 @@
-// Which elements have a `v-model`, and which property and event it pairs. A reviewed table, not a
-// guess from names: each pair is what the element reports when its user changes it, and `checkModels`
-// holds every entry to the components' declarations, so a rename fails the generator, not the page.
-import type { ElementDeclaration } from "../../../scripts/wrapper-generator/read-elements.ts";
+// Which elements have a model (Vue's `v-model`), and which property and event it pairs. A reviewed
+// table, not a guess from names: each pair is what the element reports when its user changes it, and
+// `checkModels` holds every entry to the components' declarations, so a rename fails the generator,
+// not the page. The wrapper generators share it, so they cannot disagree about which controls have one.
+import type { ElementDeclaration } from "./read-elements.ts";
 
 export interface ElementModel {
   /** The property the model is, which is also the member of the event's `detail` that reports it. */
@@ -19,7 +20,7 @@ const CHECKED_ON_CHANGE = {
   detail: "CheckedDetail",
 } as const;
 // A text control reports each keystroke as idgInput and the committed value as idgChange; a model
-// follows the keystrokes, as Vue's own `v-model` of an input does.
+// follows the keystrokes, as Vue's own `v-model` of an input and Angular's `ngModel` of one do.
 const VALUE_ON_INPUT = { property: "value", event: "idgInput", detail: "ValueDetail" } as const;
 
 export const MODELS: Readonly<Record<string, ElementModel>> = {

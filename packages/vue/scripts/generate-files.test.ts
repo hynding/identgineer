@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { readElements } from "../../../scripts/wrapper-generator/read-elements.ts";
 import { generateFiles } from "./generate-files.ts";
-import { MODELS, type ElementModel } from "./models.ts";
+import { MODELS, type ElementModel } from "../../../scripts/wrapper-generator/models.ts";
 
 const DECLARATIONS = `
 declare global {

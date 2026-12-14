@@ -30,7 +30,7 @@ import { typedSnippets } from "./readme-snippets.ts";
 import { wrapperChecks } from "./react-wrapper-checks.ts";
 import { wrapperChecks as vueWrapperChecks } from "./vue-wrapper-checks.ts";
 import { VUE_COMPONENT_USAGE, VUE_USAGE } from "./vue-usage.ts";
-import { MODELS } from "../../packages/vue/scripts/models.ts";
+import { MODELS } from "../wrapper-generator/models.ts";
 
 // Stencil's custom elements need a DOM to be imported: their entries are resolved and typed here, and
 // one element module is imported and defined in a DOM implementation (the browser suites do the rest).
