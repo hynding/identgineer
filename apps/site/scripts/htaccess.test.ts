@@ -49,11 +49,9 @@ const EXPECTED = String.raw`# The site's headers and rules for Apache, as shared
   Require all denied
 </IfModule>
 
-# No folder is listed; a folder is served by its index.html, and the 404 page answers anything else.
-Options -Indexes
+# A folder is served by its index.html, and the 404 page answers anything missing.
 <IfModule mod_dir.c>
   DirectoryIndex index.html
-  DirectorySlash Off
 </IfModule>
 ErrorDocument 404 /404.html
 

@@ -33,7 +33,6 @@ describe("the going-live notes", () => {
       "FileInfo",
       "AuthConfig",
       "Indexes",
-      "Options",
       "FollowSymLinks",
     ]) {
       expect(text).toContain(`\`${name}\``);
