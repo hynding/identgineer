@@ -1313,9 +1313,14 @@ the `.htaccess` the build writes beside it (below, "Shared hosting"). It is
   `Cross-Origin-Resource-Policy`, `Referrer-Policy`, `Strict-Transport-Security` and
   `X-Content-Type-Options` as a page has them;
 - every response may be kept and is asked for again before it is used (`Cache-Control: no-cache`),
-  but each chunk of the client build, which Stencil names by its content (`build/p-<hash>.js`), is
-  kept for a year (`max-age=31536000, immutable`): a change is a new name. The entry
-  (`build/site.esm.js`) keeps its name and is asked for again;
+  but each chunk of the client build (`build/p-<hash>.js`) is kept for a year
+  (`max-age=31536000, immutable`). Stencil names a chunk by a hash of its code before it minifies
+  it, so the name alone would not follow a change of the minifier or of how it is set: the build
+  adds the toolchain's digest (Stencil's version, which brings its minifier, the Stencil
+  configuration and the build command) to each chunk as a comment before it is named
+  (`scripts/chunk-names.ts`), and the minifier drops it, so every name changes with the code and
+  with the toolchain and costs no byte. The entry (`build/site.esm.js`) keeps its name and is asked
+  for again;
 - `files` names, by its path in `www`, each account page with the headers it adds
   (`Cache-Control: no-store`, `X-Robots-Tag: noindex`, and for the password reset, whose address carries
   its code until the page takes it out, `Referrer-Policy: no-referrer`). The reset page also says

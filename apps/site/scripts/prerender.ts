@@ -325,8 +325,9 @@ async function prerender(): Promise<void> {
     ],
     samplePictures: SAMPLE_PICTURES.map((path) => path.slice(1)),
   };
-  // Stencil names every chunk but the entry by a hash of its content (p-<hash>.js), so a change to
-  // a chunk is a new name and the old one may be kept for good.
+  // Stencil names every chunk but the entry by a hash of its code before it minifies it
+  // (p-<hash>.js); the toolchain that minifies it is in the name too (scripts/chunk-names.ts), so a
+  // name is only ever served with one content, and may be kept for good.
   const immutableFiles = readdirSync(join(WWW, "build"))
     .filter((file) => file !== MODULE_SCRIPT.split("/").pop())
     .sort()

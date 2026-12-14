@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { config } from "../stencil.config";
+import { fileURLToPath } from "node:url";
 import {
   TOOLCHAIN_PLUGIN_NAME,
   siteToolchain,
@@ -45,9 +45,17 @@ describe("the toolchain in the chunks' names", () => {
     expect(toolchain.buildCommand).toBe("stencil build --prod && node scripts/prerender.ts");
   });
 
-  it("is a plugin of the site's build, after every other", () => {
-    expect(config.rollupPlugins?.after?.map((plugin) => plugin.name)).toEqual([
-      TOOLCHAIN_PLUGIN_NAME,
-    ]);
+  it("is a plugin of the site's build, after every other", async () => {
+    // Stencil reads its configuration in the site's folder, where the configuration finds the rest.
+    const before = process.cwd();
+    process.chdir(fileURLToPath(new URL("..", import.meta.url)));
+    try {
+      const { config } = await import("../stencil.config");
+      // Stencil types its plugins loosely; each is a bundler plugin, with a name.
+      const after = (config.rollupPlugins?.after ?? []) as readonly { name: string }[];
+      expect(after.map((plugin) => plugin.name)).toEqual([TOOLCHAIN_PLUGIN_NAME]);
+    } finally {
+      process.chdir(before);
+    }
   });
 });
