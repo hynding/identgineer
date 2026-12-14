@@ -260,6 +260,20 @@ every property) after it has mounted instead of rendering them, so that what the
 itself is neither a mismatch nor lost. After hydration the properties are the ones given. Until then
 the element shows its defaults, since no property has been applied.
 
+## Trusted Types
+
+The wrappers set no markup from a string themselves. Vue does, and the two lines differ: Vue 3.5
+creates a Trusted Types policy called `vue` as it loads, and a page with `require-trusted-types-for
+'script'` and `trusted-types 'none'` (the policy of this repository's site) sees that reported as a
+violation although the page works; name it (`trusted-types vue`) to have no report. Vue 3.4 has no
+policy at all: it empties the container with `innerHTML = ""` when the app mounts, which is refused
+under `require-trusted-types-for`. On 3.4 make a `default` policy that lets through the empty string
+only, and allow its name; `examples/vue` does this, and its smoke test runs both lines under the
+site's policy with those names allowed, and under the site's policy as it is, where 3.5 reports only
+its policy and 3.4 does not start. Not covered: Vue 3.4 also sets a run of hoisted static elements
+(a large template) as one string with `innerHTML`, which a `default` policy of this kind would refuse
+too; the example's page is too small to produce such a run and no test builds one.
+
 ## Types
 
 Every wrapper is a constructor type, the shape that `vue-tsc` and Volar read: `$props` (the element's

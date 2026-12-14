@@ -27,9 +27,8 @@ The copy is `$TMPDIR/identgineer-vue-example-<line>` (or `VUE_EXAMPLE_WORK`). Th
 `dist` on port 5776 (`VUE_EXAMPLE_PORT` changes it) with the site's own policy,
 `contentSecurityPolicy([])` of `apps/site/scripts/security-headers.ts`, with one change: Vue's runtime
 creates a Trusted Types policy called `vue` as it loads, which the site's `trusted-types 'none'` reports
-as a violation although the page works, so the example is served with `trusted-types vue`. One test
-serves the page under the site's unchanged policy and asserts that the page works and that the only
-reports are those about `'vue'`. The app is built with the runtime-only Vue (the templates are compiled
+as a violation although the page works, so the example is served with `trusted-types vue default`: `vue` for Vue 3.5, and `default` for Vue 3.4, which has no policy of its own and empties the container with `innerHTML` (the example makes a `default` policy that lets through only the empty string). One test
+serves the page under the site's unchanged policy: Vue 3.5 works and the only reports are those about `'vue'`, and Vue 3.4 does not start. The app is built with the runtime-only Vue (the templates are compiled
 at build time), so the policy needs no `unsafe-eval`; the test also checks that the built files hold no
 `eval`, no `new Function`, no inline script and no handler or script-scheme URL.
 

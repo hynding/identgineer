@@ -55,7 +55,7 @@ function reset(): void {
   agreed.value = false;
 }
 
-function subscribe(event: SubmitEvent): void {
+function subscribe(event: Event): void {
   const form = event.target;
   const email = form instanceof HTMLFormElement ? new FormData(form).get("email") : null;
   subscribed.value = typeof email === "string" ? email : "nothing sent";

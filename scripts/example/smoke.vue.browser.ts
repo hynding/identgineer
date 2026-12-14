@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, sep } from "node:path";
-import { FRAMEWORKS } from "./frameworks.ts";
+import { FRAMEWORKS, variantOf } from "./frameworks.ts";
 import { builtExample } from "./paths.ts";
 import { AT_START, defineSharedSmoke, openPage, test } from "./shared-smoke.ts";
 import { STRICT_POLICY } from "./static-server.ts";
@@ -73,7 +73,7 @@ test("hydrating server markup raises no warning, keeps what the elements add to 
 // `vue` as it loads, which that directive makes the browser report as a violation. The page works
 // all the same, and this holds both facts: the example is served with `trusted-types vue` (every
 // other test), and under the site's policy as it is the one report is Vue's policy.
-test("under the site's policy, as it is, the page works and the only report is Vue's own policy", async ({
+test("under the site's policy, as it is, Vue 3.5 works and reports only its own policy, and Vue 3.4 does not start", async ({
   page,
   problems,
 }) => {
@@ -86,6 +86,14 @@ test("under the site's policy, as it is, the page works and the only report is V
   });
   const response = await page.goto("/");
   expect(response?.headers()["content-security-policy"]).toBe(STRICT_POLICY);
+  if (variantOf("vue", process.env) === "3.4") {
+    // Vue 3.4 empties the container with innerHTML, which needs a policy (the example makes one called
+    // `default`), and `trusted-types 'none'` allows none: the app does not start, and the report says why.
+    await expect.poll(() => problems.join("\n")).toMatch(/named .default. violates/);
+    await expect(page.locator("idg-input#name")).toHaveCount(0);
+    problems.length = 0;
+    return;
+  }
   await expect(page.locator("idg-input#name.hydrated")).toHaveCount(1);
   await page.locator("#name input").fill("Ada");
   await expect(page.locator("#greeting")).toHaveText("Hello, Ada");
@@ -115,6 +123,6 @@ test.describe("the built page, as Vue's", () => {
   });
 
   test("is served with the site's policy and the one Trusted Types policy Vue makes", () => {
-    expect(FRAMEWORKS.vue.trustedTypePolicies).toEqual(["vue"]);
+    expect(FRAMEWORKS.vue.trustedTypePolicies).toEqual(["vue", "default"]);
   });
 });

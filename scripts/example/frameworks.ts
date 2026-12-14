@@ -13,7 +13,8 @@ export interface Framework {
   readonly variantVariable: string;
   /**
    * The Trusted Types policies the framework's runtime creates as it loads, which the site's
-   * `trusted-types 'none'` would report as violations: Vue's runtime-dom creates `vue`.
+   * `trusted-types 'none'` would report as violations: Vue 3.5's runtime-dom creates `vue`, and the
+   * example makes `default` for Vue 3.4 (examples/vue/src/trusted-types.ts).
    */
   readonly trustedTypePolicies: readonly string[];
   readonly portVariable: string;
@@ -40,7 +41,7 @@ export const FRAMEWORKS = {
     variants: ["3.4", "3.5"],
     defaultVariant: "3.5",
     defaultPort: 5776,
-    trustedTypePolicies: ["vue"],
+    trustedTypePolicies: ["vue", "default"],
     variantVariable: "VUE_LINE",
     portVariable: "VUE_EXAMPLE_PORT",
     workVariable: "VUE_EXAMPLE_WORK",
