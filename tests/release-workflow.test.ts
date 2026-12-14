@@ -313,6 +313,27 @@ describe.each(Object.entries(RELEASE_WORKFLOWS))("%s, as a whole", (name, workfl
   });
 });
 
+// The publish job installs nothing, so the release script it runs may import only Node's own modules
+// and other files of this repository: no third-party code runs where the OIDC token can be asked for.
+describe("the release script the publish job runs", () => {
+  it("imports nothing but Node's modules and this repository's files", () => {
+    const seen = new Set<string>();
+    const visit = (file: string): void => {
+      if (seen.has(file)) return;
+      seen.add(file);
+      const source = readFileSync(file, "utf8");
+      for (const match of source.matchAll(/^import (?:type )?[^"]*from "([^"]+)";$/gm)) {
+        const specifier = match[1] ?? "";
+        if (specifier.startsWith("node:")) continue;
+        expect(specifier, `${file} imports ${specifier}`).toMatch(/^\.\.?\//);
+        visit(fileURLToPath(new URL(specifier, `file://${file}`)));
+      }
+    };
+    visit(join(ROOT, "scripts/release/run.ts"));
+    expect(seen.size).toBeGreaterThan(5);
+  });
+});
+
 describe("every workflow of the repository", () => {
   it("is never started by pull_request_target, and only release.yml asks for an OIDC token", () => {
     for (const file of readdirSync(WORKFLOWS)) {
