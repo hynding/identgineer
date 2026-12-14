@@ -4,18 +4,18 @@ declare(strict_types=1);
 
 namespace App\Security;
 
-use Closure;
+use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
  * The response headers of every answer strapi-php sends: the API's, camis' refusals, Laravel's own
  * (a route that does not exist, a wrong method, a CORS preflight), the admin panel's pages and
- * redirects, throttled and failed answers. Prepended to Laravel's global middleware by the protected
- * AppServiceProvider, so it wraps everything else, camis' route middleware included, and sets its
- * headers over any an inner layer set. While DeploymentGuard finds the production configuration
- * unsafe it answers every request with a plain 503 instead.
+ * redirects, throttled and failed answers, and an answer to a request the app failed to boot for.
+ * The protected AppServiceProvider listens for Laravel's RequestHandled, which the HTTP kernel
+ * announces for every answer, the exception handler's included, just before it is sent: a
+ * middleware would miss a failure while the providers boot. The headers it sets replace any an
+ * inner layer set.
  *
  * - X-Content-Type-Options, Referrer-Policy, Strict-Transport-Security (the site's value, two years,
  *   without includeSubDomains or preload: docs/GOING-LIVE.md), X-Frame-Options and
@@ -57,17 +57,9 @@ final class SecurityHeaders
         'Access-Control-Max-Age',
     ];
 
-    /** Whether this process has logged its refusal: once is enough to name the settings. */
-    private static bool $refusalLogged = false;
-
-    public function handle(Request $request, Closure $next): Response
+    public function handle(RequestHandled $event): void
     {
-        $guard = app()->bound(DeploymentGuard::class) ? app(DeploymentGuard::class) : null;
-        $response = $guard instanceof DeploymentGuard && $guard->refuses()
-            ? $this->refusal($guard)
-            : $next($request);
-
-        return self::harden($request, $response);
+        self::harden($event->request, $event->response);
     }
 
     public static function harden(Request $request, Response $response): Response
@@ -88,16 +80,6 @@ final class SecurityHeaders
         return $response;
     }
 
-    private function refusal(DeploymentGuard $guard): Response
-    {
-        if (! self::$refusalLogged) {
-            self::$refusalLogged = true;
-            Log::critical('Refusing every request until the production settings are fixed: '.implode('; ', $guard->problems()));
-        }
-
-        return new Response('Service Unavailable', Response::HTTP_SERVICE_UNAVAILABLE, ['Content-Type' => 'text/plain; charset=utf-8']);
-    }
-
     private static function isPage(Response $response): bool
     {
         return str_starts_with(strtolower((string) $response->headers->get('Content-Type')), 'text/html');
@@ -115,9 +97,4 @@ final class SecurityHeaders
         }
     }
 
-    /** For a test that boots the guard again in one process. */
-    public static function forgetLoggedRefusal(): void
-    {
-        self::$refusalLogged = false;
-    }
 }

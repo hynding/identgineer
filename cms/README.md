@@ -389,7 +389,7 @@ public: only `authenticated` lists it in `roles.json`. Its handler (`protected/`
 
 Every answer of the handler carries `Cache-Control: no-store` (strapi-php's framework writes it as
 `no-store, private`). On strapi-php so do camis' refusals before the handler (401, 403, 429), through
-the protected global middleware `App\Security\SecurityHeaders`, which gives every strapi-php answer
+the protected `App\Security\SecurityHeaders`, which gives every strapi-php answer
 `no-store` ([Backend hardening](#backend-hardening)). On Strapi those three refusals carry
 no `Cache-Control`: they come from the users-permissions plugin and camis' guard middleware, and only
 a global middleware could add it, which `protected/` cannot add without replacing camis' generated

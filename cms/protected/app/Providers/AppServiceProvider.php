@@ -6,11 +6,14 @@ namespace App\Providers;
 
 use App\Ingest\IngestDatabaseFailures;
 use App\Security\DeploymentGuard;
+use App\Security\RefuseUnsafeDeployment;
 use App\Security\SecurityHeaders;
 use App\Security\SecurityTxt;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Contracts\Http\Kernel;
+use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Foundation\Http\Kernel as HttpKernel;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
@@ -25,6 +28,8 @@ class AppServiceProvider extends ServiceProvider
     {
         // As early as a provider can: debug goes off in production before anything else may fail.
         DeploymentGuard::boot($this->app);
+        // Registered before any provider boots, so an answer to a failure while they boot has them.
+        Event::listen(RequestHandled::class, SecurityHeaders::class);
     }
 
     public function boot(): void
@@ -32,8 +37,8 @@ class AppServiceProvider extends ServiceProvider
         IngestDatabaseFailures::register($this->app->make(ExceptionHandler::class));
         $kernel = $this->app->make(Kernel::class);
         if ($kernel instanceof HttpKernel) {
-            // First of the global middleware: it wraps every other layer and every answer.
-            $kernel->prependMiddleware(SecurityHeaders::class);
+            // First of the global middleware: nothing else runs for a refused request.
+            $kernel->prependMiddleware(RefuseUnsafeDeployment::class);
         }
         if (! $this->app->routesAreCached()) {
             Route::get(SecurityTxt::PATH, SecurityTxt::class);
