@@ -81,7 +81,8 @@ describe("the static server", () => {
     writeFileSync(
       join(root, HEADERS_FILE),
       JSON.stringify({
-        headers: { "Content-Security-Policy": "x" },
+        headers: { "Content-Security-Policy": "x", "Cache-Control": "no-cache" },
+        assets: { "Content-Security-Policy": "asset", "Cache-Control": "no-cache" },
         files: {
           "private/index.html": { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" },
           "framed/index.html": { "Content-Security-Policy": "framed" },
@@ -94,6 +95,12 @@ describe("the static server", () => {
     writeFileSync(join(root, "robots.txt"), "User-agent: *");
     writeFileSync(join(root, "page.css"), "a{color:red}".repeat(200));
     writeFileSync(join(root, "mark.png"), Buffer.alloc(300, 7));
+    writeFileSync(join(root, ".htaccess"), "Header always set X y");
+    writeFileSync(join(root, "page.css.map"), "{}");
+    mkdirSync(join(root, ".git"));
+    writeFileSync(join(root, ".git", "config"), "[core]");
+    mkdirSync(join(root, ".well-known"));
+    writeFileSync(join(root, ".well-known", "security.txt"), "Contact: mailto:a@b.example");
     mkdirSync(join(root, "x"));
     writeFileSync(join(root, "x", "index.html"), "x");
     mkdirSync(join(root, "private"));
@@ -115,8 +122,45 @@ describe("the static server", () => {
       location: undefined,
       policy: "x",
       type: "text/html; charset=utf-8",
-      cache: "no-store",
+      cache: "no-cache",
       robots: undefined,
+    });
+  });
+
+  it("serves any other file with the headers the build wrote for every response that is not a page", async () => {
+    expect(await ask(port, "/page.css")).toEqual({
+      status: 200,
+      location: undefined,
+      policy: "asset",
+      type: "text/css; charset=utf-8",
+      cache: "no-cache",
+      robots: undefined,
+    });
+  });
+
+  it.each([
+    "/.htaccess",
+    "/%2ehtaccess",
+    "/.git/config",
+    "/x/../.git/config",
+    "/page.css.map",
+    "/_headers.json",
+  ])("refuses %s, a file of the deployment's and not of the site, with the 404 page", async (path) => {
+    expect(await ask(port, path)).toEqual({
+      status: 404,
+      location: undefined,
+      policy: "x",
+      type: "text/html; charset=utf-8",
+      cache: "no-cache",
+      robots: undefined,
+    });
+  });
+
+  it("serves the one folder whose name starts with a dot that the site has, .well-known", async () => {
+    expect(await ask(port, "/.well-known/security.txt")).toMatchObject({
+      status: 200,
+      policy: "asset",
+      type: "text/plain; charset=utf-8",
     });
   });
 
@@ -156,8 +200,15 @@ describe("the static server", () => {
     expect(await ask(port, path)).toMatchObject({ status: 200, type });
   });
 
-  it("redirects a folder asked for without its slash to the folder", async () => {
-    expect(await ask(port, "/x")).toMatchObject({ status: 308, location: "/x/" });
+  it("redirects a folder asked for without its slash to the folder, with the headers of a response that is not a page", async () => {
+    expect(await ask(port, "/x")).toEqual({
+      status: 308,
+      location: "/x/",
+      policy: "asset",
+      type: undefined,
+      cache: "no-cache",
+      robots: undefined,
+    });
   });
 
   it.each(["//x", "/.//x", "///x", "/./x"])(
