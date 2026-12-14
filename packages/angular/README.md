@@ -178,11 +178,15 @@ export class Save {
 
 ## Only what you use
 
-The package has `"sideEffects": false`, and each directive defines its element, and the elements it
-uses, through the per-element entry of the components
-(`@identgineer/components/custom-elements/idg-input`). An app built with the Angular CLI that does
-not import a directive does not bundle it, nor its element and that element's styles. The example
-app's build is checked for it: an element it never uses is not in its bundle.
+Each directive is an entry of its own (`@identgineer/angular/idg-input`), and so are `toast`
+(`@identgineer/angular/toast`) and the forms entry; `@identgineer/angular` only re-exports them, and
+the package has `"sideEffects": false`. Importing from either is the same. A directive defines its
+element, and the elements it uses, through the per-element entry of the components
+(`@identgineer/components/custom-elements/idg-input`), whose modules have side effects: in one
+flattened entry, as the Angular package format makes of an entry, every element would stay in every
+app. As entries of their own, an app built with the Angular CLI that does not import a directive does
+not bundle it, nor its element and that element's styles. The example app's build is checked for it:
+the elements it uses are in its bundle, and elements it never imports are not.
 
 ## Server rendering
 
@@ -221,7 +225,9 @@ Each directive has its inputs typed as the element's properties, from `JSX.<Elem
 `@identgineer/components` (a boolean input also takes `""`, the value of a bare attribute), its
 outputs typed as the element's events, and an `element` field typed as the element. The types
 `BooleanInput`, `ElementEvent` and `WrappedElement` are exported, and `ELEMENT_WRAPPER`, the token
-through which the forms entry finds an element's directive. Nothing in them is `any`, which the
+through which the forms entry finds an element's directive (all four from
+`@identgineer/angular/element-wrapper`, which the directives share, and from the main entry). The
+`ElementWrapper` class there is what every directive is made of, and not meant to be used directly. Nothing in them is `any`, which the
 repository's tarball gate checks for every directive, and its templates are checked with
 `strictTemplates` against the packed package.
 
