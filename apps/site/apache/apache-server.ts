@@ -48,6 +48,8 @@ export interface ApacheOptions {
   readonly root: string;
   readonly port: number;
   readonly modules?: readonly string[];
+  /** Settings of the host's own for the site's folder, as a host may add them. */
+  readonly hostSettings?: readonly string[];
 }
 
 export interface RunningApache {
@@ -68,6 +70,7 @@ function configuration(
   folder: string,
   port: number,
   modules: readonly string[],
+  hostSettings: readonly string[],
 ): string {
   const asRoot = process.getuid?.() === 0;
   return [
@@ -88,6 +91,7 @@ function configuration(
     "  AllowOverride All",
     "  Options FollowSymLinks",
     "  Require all granted",
+    ...hostSettings.map((setting) => `  ${setting}`),
     "</Directory>",
     "",
   ].join("\n");
@@ -141,13 +145,17 @@ export async function startApache({
   root,
   port,
   modules = HOST_MODULES,
+  hostSettings = [],
 }: ApacheOptions): Promise<RunningApache> {
   const folder = mkdtempSync(join(tmpdir(), "site-apache-"));
   const site = join(folder, "www");
   cpSync(root, site, { recursive: true });
   readableByAll(folder);
   writeFileSync(join(folder, "mime.types"), "");
-  writeFileSync(join(folder, "apache.conf"), configuration(install, site, folder, port, modules));
+  writeFileSync(
+    join(folder, "apache.conf"),
+    configuration(install, site, folder, port, modules, hostSettings),
+  );
   const child = spawn(install.binary, ["-f", join(folder, "apache.conf"), "-D", "FOREGROUND"], {
     env: {
       ...(install.libraries === undefined ? {} : { LD_LIBRARY_PATH: install.libraries }),

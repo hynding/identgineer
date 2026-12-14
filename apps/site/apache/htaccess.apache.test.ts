@@ -177,6 +177,44 @@ describe("Apache with the site's .htaccess", () => {
   }, 30_000);
 });
 
+// Many hosts set an expiry for every file (mod_expires), which adds an Expires header and a
+// Cache-Control of its own beside the site's: the file turns it off for the site.
+describe("Apache whose host sets an expiry for every file", () => {
+  let local: Server;
+  let apache: RunningApache;
+
+  beforeAll(async () => {
+    local = await startStaticServer(WWW, LOCAL_PORT);
+    apache = await startApache({
+      install: apacheInstall(),
+      root: WWW,
+      port: APACHE_PORT,
+      modules: [...HOST_MODULES, "expires"],
+      hostSettings: ["ExpiresActive On", 'ExpiresDefault "access plus 1 hour"'],
+    });
+  }, 30_000);
+
+  afterAll(async () => {
+    local.close();
+    await apache.stop();
+  }, 30_000);
+
+  it("answers every path as the local server does, with no expiry of the host's", async () => {
+    const differences: string[] = [];
+    for (const path of comparedPaths(filesIn(WWW))) {
+      const [here, there] = await Promise.all([ask(LOCAL, path), ask(apache.origin, path)]);
+      differences.push(
+        ...answerDifferences(
+          path,
+          { origin: LOCAL, answer: here },
+          { origin: apache.origin, answer: there },
+        ),
+      );
+    }
+    expect(differences, apache.errors()).toEqual([]);
+  }, 120_000);
+});
+
 const PROBED = ["/", "/sandbox/", "/build/site.esm.js", `/${HTACCESS_FILE}`, "/missing"];
 
 // A host without one of these modules would serve the site without its policy, its types, its
