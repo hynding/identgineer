@@ -501,7 +501,8 @@ packages from Packagist. `scripts/live-backend.js` then, on every run:
 A server that exits stops the run at once, with the end of its log. SIGINT, SIGTERM and SIGHUP are
 passed on to the command; the script waits for it, stops the servers and exits with 128 plus the
 signal's number. `IDENTITY_LIVE_DIR` puts everything under another directory (the script's own
-tests use it).
+tests use it), and `IDENTITY_LIVE_PORTS` (`first-last`, such as `6775-6799`) keeps the servers to
+those ports, the first free ones in order, for a machine where only some ports are the tests'.
 
 Without a command (`CAMIS_DIR=../camis node cms/scripts/live-backend.js`) it serves until
 interrupted, so the suite can be run repeatedly with

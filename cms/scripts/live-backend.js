@@ -10,9 +10,9 @@
 // booting them it runs the app's PHPUnit tests of the protected ingestion and summary code
 // (tests/Feature/Ingest, tests/Feature/Summary),
 // with the vector files they share with the TypeScript tests. Each server logs its requests to
-// <live dir>/<name>.server.log. A server that exits stops the run at
-// once; SIGINT, SIGTERM and SIGHUP are passed on to the command (or to camis or artisan while
-// they set up), and the script exits with 128 and the signal's number. After scaffolding it strips
+// <live dir>/<name>.server.log, on a free port (one of IDENTITY_LIVE_PORTS, first-last, when set).
+// A server that exits stops the run at once; SIGINT, SIGTERM and SIGHUP are passed on to the
+// command (or to camis or artisan while they set up), and the script exits with 128 and the signal's number. After scaffolding it strips
 // the VCS checkouts Composer may leave in vendor.
 import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -212,17 +212,50 @@ const stripVendorVcs = () => {
   }
 };
 
-const freePort = () =>
-  new Promise((resolvePort, reject) => {
+/** A port of HOST nothing listens on now: `port`, or any when it is 0; undefined when taken. */
+const listenable = (port) =>
+  new Promise((resolvePort) => {
     const server = createServer();
-    server.once("error", reject);
-    server.listen(0, HOST, () => {
+    server.once("error", () => {
+      resolvePort(undefined);
+    });
+    server.listen(port, HOST, () => {
       const address = server.address();
       server.close(() => {
-        resolvePort(typeof address === "object" && address !== null ? address.port : 0);
+        resolvePort(typeof address === "object" && address !== null ? address.port : undefined);
       });
     });
   });
+
+/**
+ * The ports IDENTITY_LIVE_PORTS names (`first-last`), for a machine that keeps its test servers to
+ * some ports; undefined when it is not set, and any free port will do.
+ */
+const portRange = () => {
+  const value = process.env.IDENTITY_LIVE_PORTS;
+  if (value === undefined || value === "") return undefined;
+  const match = /^(\d{1,5})-(\d{1,5})$/.exec(value);
+  const first = Number(match?.[1]);
+  const last = Number(match?.[2]);
+  if (match === null || first < 1024 || last > 65535 || first > last) {
+    fail(`IDENTITY_LIVE_PORTS=${value} is not a range of ports, such as 6775-6799`);
+  }
+  return { value, first, last };
+};
+
+/** Ports handed out this run: a server may not be listening on its port yet. */
+const taken = new Set();
+
+const freePort = async () => {
+  const range = portRange();
+  if (range === undefined) return (await listenable(0)) ?? 0;
+  for (let port = range.first; port <= range.last; port += 1) {
+    if (taken.has(port) || (await listenable(port)) === undefined) continue;
+    taken.add(port);
+    return port;
+  }
+  throw new Error(`no free port left in IDENTITY_LIVE_PORTS=${range.value}`);
+};
 
 const dotenv = (values) =>
   Object.entries(values)
@@ -528,6 +561,7 @@ const onSignal = (signal) => {
 const main = async () => {
   process.on("exit", stopServers);
   for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, onSignal);
+  portRange();
   checkPrerequisites();
   await generate();
   const shared = sharedEnvironment();
