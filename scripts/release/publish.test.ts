@@ -76,6 +76,8 @@ interface StubNpm {
 interface Call {
   readonly args: string[];
   readonly cwd: string | undefined;
+  /** The environment npm was given. */
+  readonly env: Readonly<Record<string, string>> | undefined;
   /** What the folder npm ran in held when npm ran: file name and contents. */
   readonly folder: Readonly<Record<string, string>>;
 }
@@ -92,13 +94,13 @@ function recorder(stub: StubNpm = {}) {
     if (cwd !== undefined) {
       for (const file of readdirSync(cwd)) folder[file] = readFileSync(join(cwd, file), "utf8");
     }
-    calls.push({ args: [...args], cwd, folder });
+    calls.push({ args: [...args], cwd, env: options?.env, folder });
     const [verb, ...rest] = args.slice(0, -CONFIG_FLAGS);
     if (verb === "--version") return { status: 0, stdout: `${stub.npmVersion ?? "11.21.3"}\n` };
     if (verb === "config") {
       const key = rest[1] ?? "";
-      const registryFlag = rest.indexOf("--registry");
-      const fallback = key === "registry" ? rest[registryFlag + 1] : undefined;
+      const userconfig = /^registry=(.*)$/m.exec(folder["user.npmrc"] ?? "")?.[1];
+      const fallback = key === "registry" ? userconfig : undefined;
       return { status: 0, stdout: `${stub.config?.[key] ?? fallback ?? "undefined"}\n` };
     }
     if (verb === "view") {
@@ -319,7 +321,7 @@ describe("publishing the packed tarballs", () => {
     expect(calls).toEqual([]);
   });
 
-  it("runs every npm command in an empty folder of its own, with empty user and global configuration, and removes it after", () => {
+  it("runs every npm command in an empty folder of its own, with a user configuration naming only the registry and an empty global one, and removes it after", () => {
     const { directory, sums } = releaseFolder(LIVE.scope, {});
     const { run, calls } = recorder();
     publishRelease({
@@ -338,7 +340,11 @@ describe("publishing the packed tarballs", () => {
     expect(cwd).not.toBe(process.cwd());
     for (const call of calls) {
       expect(call.cwd).toBe(cwd);
-      expect(call.folder).toEqual({ "package.json": "{}\n", "user.npmrc": "", "global.npmrc": "" });
+      expect(call.folder).toEqual({
+        "package.json": "{}\n",
+        "user.npmrc": `registry=${LIVE.registry}\n`,
+        "global.npmrc": "",
+      });
       expect(call.args.slice(-CONFIG_FLAGS)).toEqual([
         "--userconfig",
         join(cwd, "user.npmrc"),
@@ -347,6 +353,52 @@ describe("publishing the packed tarballs", () => {
       ]);
     }
     expect(existsSync(cwd)).toBe(false);
+  });
+
+  it("gives npm only the environment it needs: PATH, a home of its own, and what GitHub's OIDC token and provenance need; no npm setting and no token", () => {
+    const { directory, sums } = releaseFolder(LIVE.scope, {});
+    const { run, calls } = recorder();
+    const needed = {
+      ACTIONS_ID_TOKEN_REQUEST_URL: "https://token.invalid/",
+      ACTIONS_ID_TOKEN_REQUEST_TOKEN: "oidc-request",
+      GITHUB_ACTIONS: "true",
+      GITHUB_EVENT_NAME: "workflow_dispatch",
+      GITHUB_REF: "refs/heads/main",
+      GITHUB_REPOSITORY: "example/project",
+      GITHUB_REPOSITORY_ID: "1",
+      GITHUB_REPOSITORY_OWNER_ID: "2",
+      GITHUB_RUN_ATTEMPT: "1",
+      GITHUB_RUN_ID: "3",
+      GITHUB_SERVER_URL: "https://github.com",
+      GITHUB_SHA: "0123456789abcdef0123456789abcdef01234567",
+      GITHUB_WORKFLOW_REF: "example/project/.github/workflows/release.yml@refs/heads/main",
+      RUNNER_ENVIRONMENT: "github-hosted",
+    };
+    publishRelease({
+      directory,
+      dryRun: true,
+      expectedSums: sums,
+      ref: "refs/heads/main",
+      environment: {
+        ...needed,
+        PATH: "/usr/bin:/bin",
+        HOME: "/home/runner",
+        npm_config_globalconfig: "/tmp/hostile",
+        NPM_CONFIG_USERCONFIG: "/tmp/hostile",
+        NODE_AUTH_TOKEN: "secret",
+        NPM_TOKEN: "secret",
+        NPM_ID_TOKEN: "secret",
+        GITHUB_TOKEN: "secret",
+        UNRELATED: "x",
+      },
+      settings: LIVE,
+      run,
+      log: quiet,
+    });
+    expect(calls.length).toBeGreaterThan(0);
+    for (const call of calls) {
+      expect(call.env).toEqual({ ...needed, PATH: "/usr/bin:/bin", HOME: call.cwd });
+    }
   });
 
   it("asks npm, run that way, which registry it would publish the scope to, and refuses a real publish when it is not the configured one", () => {
@@ -370,8 +422,6 @@ describe("publishing the packed tarballs", () => {
       "config",
       "get",
       "registry",
-      "--registry",
-      LIVE.registry,
     ]);
     expect(publishes()).toEqual([]);
   });
@@ -539,6 +589,39 @@ describe("node scripts/release/run.ts publish", () => {
       expect(run.status, output).toBe(0);
       expect(output).toMatch(/a real publish would be refused/i);
       expect(output).not.toContain("elsewhere.invalid");
+    },
+    TIMEOUT * 4,
+  );
+
+  it(
+    "keeps npm_config_globalconfig from the real npm, and names it among the refusals",
+    () => {
+      const { directory, sums } = releaseFolder(RELEASE_SETTINGS.scope);
+      const hostile = temporary();
+      const globalconfig = join(hostile, "hostile-npmrc");
+      writeFileSync(
+        globalconfig,
+        `registry=https://elsewhere.invalid/\n${RELEASE_SETTINGS.scope}:registry=https://elsewhere.invalid/\n//registry.invalid/:_authToken=hostile-token\n`,
+      );
+      const run = spawnSync(process.execPath, [CLI, "publish", directory], {
+        cwd: hostile,
+        encoding: "utf8",
+        env: {
+          PATH: process.env.PATH ?? "",
+          HOME: hostile,
+          npm_config_globalconfig: globalconfig,
+          EXPECTED_SUMS: sums,
+          GITHUB_REF: "refs/heads/main",
+        },
+      });
+      const output = run.stdout + run.stderr;
+      expect(run.status, output).toBe(0);
+      expect(output).toContain(
+        "npm_config_globalconfig is set: npm's configuration comes only from the release script",
+      );
+      expect(output).not.toContain("elsewhere.invalid");
+      expect(output).not.toContain("hostile-token");
+      expect(output).toContain(`Publishing to ${RELEASE_SETTINGS.registry}`);
     },
     TIMEOUT * 4,
   );

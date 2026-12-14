@@ -65,6 +65,9 @@ describe.each(SHIPPED_PACKAGE_DIRECTORIES)("the tarball of %s", (directory) => {
         if (written === undefined) continue;
         expect(Object.keys(packed[field] as object), field).toEqual(Object.keys(written as object));
       }
+      // pnpm applies publishConfig while packing and drops it; one left in a tarball would still
+      // steer npm's publish (a tag, a registry), and the release refuses it.
+      expect(packed).not.toHaveProperty("publishConfig");
     },
     TIMEOUT,
   );

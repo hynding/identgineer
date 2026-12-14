@@ -28,7 +28,7 @@ export function fixtureManifest(
 
 /**
  * A stand-in for npm, for the tests that run the release script: it prints a version new enough to
- * publish, answers `npm config get` as npm with no configuration would (the registry it was given,
+ * publish, answers `npm config get` from the user configuration it is given (the registry it names,
  * nothing for any other key), and appends every other call's arguments, one line each, to the file
  * the environment variable `variable` names.
  */
@@ -37,7 +37,7 @@ export function stubNpm(variable: string): string {
     "#!/bin/bash",
     'if [ "$1" = --version ]; then echo 11.21.3; exit 0; fi',
     'if [ "$1" = config ]; then',
-    '  if [ "$3" = registry ] && [ "$4" = --registry ]; then echo "$5"; else echo undefined; fi',
+    '  if [ "$3" = registry ] && [ "$4" = --userconfig ]; then sed -n "s/^registry=//p" "$5"; else echo undefined; fi',
     "  exit 0",
     "fi",
     `printf '%s ' "$@" >> "\${${variable}}"`,

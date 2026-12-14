@@ -138,8 +138,21 @@ describe("the guard before a real publish", () => {
     ).toEqual([`${name} is set: the registry comes only from scripts/release/settings.ts`]);
   });
 
-  it.each(["npm_config_registry_note", "npm_config_cache", "MY_npm_config_registry", "REGISTRY"])(
-    "does not mistake %s for registry configuration",
+  it.each([
+    "npm_config_globalconfig",
+    "NPM_CONFIG_GLOBALCONFIG",
+    "npm_config_userconfig",
+    "npm_config_cache",
+    "npm_config_registry_note",
+    "Npm_Config_Tag",
+  ])("refuses %s, or any other npm setting, in the environment", (name) => {
+    expect(
+      publishRefusals({ ...ready, environment: { ...ready.environment, [name]: "/tmp/x" } }, LIVE),
+    ).toEqual([`${name} is set: npm's configuration comes only from the release script`]);
+  });
+
+  it.each(["MY_npm_config_registry", "REGISTRY", "npm_configuration", "NPM_CONFIG"])(
+    "does not mistake %s for npm configuration",
     (name) => {
       expect(
         publishRefusals({ ...ready, environment: { ...ready.environment, [name]: "x" } }, LIVE),
@@ -148,19 +161,21 @@ describe("the guard before a real publish", () => {
   );
 
   it.each([
-    [{ registry: "https://registry.npmjs.org/" }, "registry"],
-    [{ "@example:registry": "https://elsewhere.invalid/" }, "@example:registry"],
-    [{ "@Other:Registry": "https://elsewhere.invalid/" }, "@Other:Registry"],
+    { registry: "https://registry.npmjs.org/" },
+    { "@example:registry": "https://elsewhere.invalid/" },
+    { tag: "next" },
+    { access: "restricted" },
+    {},
   ])(
-    "refuses a packed manifest whose publishConfig names a registry (%j)",
-    (publishConfig, key) => {
+    "refuses a packed manifest with any publishConfig (%j): the release sets how it publishes",
+    (publishConfig) => {
       expect(
         publishRefusals(
           { ...ready, manifests: [{ name: "@example/a", version: "1.0.0", publishConfig }] },
           LIVE,
         ),
       ).toEqual([
-        `@example/a sets publishConfig["${key}"]: the registry comes only from the settings`,
+        "@example/a has a publishConfig in its packed package.json: the release sets how it publishes",
       ]);
     },
   );
