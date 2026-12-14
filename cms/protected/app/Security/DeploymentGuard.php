@@ -28,7 +28,6 @@ final class DeploymentGuard
             config(['app.debug' => false]);
         }
         $app->instance(self::class, new self($problems));
-        RefuseUnsafeDeployment::forgetLoggedRefusal();
     }
 
     public function refuses(): bool

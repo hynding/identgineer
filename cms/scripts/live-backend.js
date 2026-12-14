@@ -620,6 +620,8 @@ const main = async () => {
   writeFileSync(join(APP_DIR, ".env"), dotenv(shared));
   await runPhpTests();
   rmSync(MAIL_LOG, { force: true });
+  // The marker of the last refusal logged (App\Security\RefuseUnsafeDeployment), so this run logs its own.
+  rmSync(join(APP_DIR, "storage", "framework", "unsafe-deployment-logged"), { force: true });
   const servers = [];
   for (const server of SERVERS) servers.push(await startServer(server, shared));
   const description = join(LIVE_DIR, "backend.json");

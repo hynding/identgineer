@@ -92,7 +92,8 @@ final class DeploymentGuardTest extends TestCase
 
     public function test_the_refusal_is_logged_once_however_many_requests_are_refused(): void
     {
-        config(['app.debug' => true]);
+        // A problem the guard leaves standing, as it does not debug, which it turns off.
+        config(['camis.api_tokens.salt' => 'replace-with-random-salt']);
         Log::spy();
         foreach (range(1, 5) as $request) {
             // As every request boots the guard anew, in a process of its own or not.
@@ -105,14 +106,14 @@ final class DeploymentGuardTest extends TestCase
 
     public function test_the_refusal_is_logged_again_once_the_interval_has_passed_or_the_problems_change(): void
     {
-        config(['app.debug' => true]);
+        config(['camis.api_tokens.salt' => 'replace-with-random-salt']);
         Log::spy();
         DeploymentGuard::boot($this->app);
         $this->get('/up')->assertStatus(503);
         touch(RefuseUnsafeDeployment::markerPath(), time() - RefuseUnsafeDeployment::LOG_INTERVAL_SECONDS - 1);
         $this->get('/up')->assertStatus(503);
         $this->get('/up')->assertStatus(503);
-        config(['camis.api_tokens.salt' => 'replace-with-random-salt']);
+        config(['camis.transfer_tokens.salt' => 'replace-with-random-salt']);
         DeploymentGuard::boot($this->app);
         $this->get('/up')->assertStatus(503);
 
@@ -121,7 +122,7 @@ final class DeploymentGuardTest extends TestCase
 
     public function test_without_a_writable_marker_the_refusal_is_logged_once_per_process(): void
     {
-        config(['app.debug' => true]);
+        config(['camis.api_tokens.salt' => 'replace-with-random-salt']);
         mkdir(RefuseUnsafeDeployment::markerPath());
         Log::spy();
         try {
