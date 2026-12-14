@@ -1,0 +1,48 @@
+name: Install the browser
+description: >-
+  Installs Playwright's Chromium for the job, after disabling the runner image's package sources
+  that the install does not need. `playwright install --with-deps` runs `apt-get update`, and one
+  of those sources (packages.microsoft.com) sometimes answers 403, which fails the job before any
+  test runs.
+
+inputs:
+  package:
+    description: The workspace package whose Playwright to run (a pnpm --filter value); empty for the root.
+    required: false
+    default: ""
+  with-deps:
+    description: Whether to install the system packages Chromium links to as well ("true" or "false").
+    required: false
+    default: "true"
+
+runs:
+  using: composite
+  steps:
+    - name: Disable the Microsoft package source
+      shell: bash
+      run: |
+        # Only the removal tolerates absence: a missing directory, or no file naming the source,
+        # leaves nothing to remove. Content, not file name, decides, so both the .list and the
+        # deb822 .sources forms are found whatever they are called.
+        if [ -d /etc/apt/sources.list.d ]; then
+          find /etc/apt/sources.list.d -maxdepth 1 -type f \( -name '*.list' -o -name '*.sources' \) \
+            -exec grep -qsF packages.microsoft.com {} \; \
+            -exec sudo rm -f -- {} \; \
+            -print
+        fi
+    - name: Install Chromium
+      shell: bash
+      env:
+        PACKAGE: ${{ inputs.package }}
+        WITH_DEPS: ${{ inputs.with-deps }}
+      run: |
+        args=(install)
+        if [ "$WITH_DEPS" = "true" ]; then
+          args+=(--with-deps)
+        fi
+        args+=(chromium)
+        if [ -n "$PACKAGE" ]; then
+          pnpm --filter "$PACKAGE" exec playwright "${args[@]}"
+        else
+          pnpm exec playwright "${args[@]}"
+        fi

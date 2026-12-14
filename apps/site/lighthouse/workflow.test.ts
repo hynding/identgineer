@@ -35,7 +35,7 @@ describe("the Lighthouse job", () => {
   it("installs the browser, and the system packages only when it does not start, before the build", () => {
     const job = lighthouseJob();
     const install =
-      "\n      - run: pnpm --filter @identgineer/site exec playwright install chromium\n";
+      '\n      - uses: ./.github/actions/install-browser\n        with:\n          package: "@identgineer/site"\n          with-deps: "false"\n';
     const packages =
       "\n      - run: pnpm --filter @identgineer/site exec node lighthouse/chromium-starts.ts || pnpm --filter @identgineer/site exec playwright install-deps chromium\n";
     expect(job).toContain(install);

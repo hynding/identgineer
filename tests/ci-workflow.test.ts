@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const WORKFLOW = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
@@ -68,9 +68,11 @@ describe("the react-example job", () => {
   });
 
   it("installs the browser it drives, with the system packages it needs", () => {
-    expect(steps).toContain("pnpm exec playwright install --with-deps chromium");
-    expect(at("pnpm exec playwright install --with-deps chromium")).toBeLessThan(
-      at("pnpm exec playwright test -c scripts/react-example/playwright.config.ts"),
+    const install = block.indexOf("uses: ./.github/actions/install-browser");
+    expect(install).toBeGreaterThanOrEqual(0);
+    expect(block.slice(install, install + 120)).not.toContain("with-deps");
+    expect(install).toBeLessThan(
+      block.indexOf("pnpm exec playwright test -c scripts/react-example/playwright.config.ts"),
     );
   });
 
@@ -82,7 +84,10 @@ describe("the react-example job", () => {
   it("is held to what the other jobs are: actions pinned by full commit, no stored credentials, no secrets", () => {
     const uses = [...block.matchAll(/^\s+- uses: (\S+)/gm)].map((match) => match[1] ?? "");
     expect(uses.length).toBeGreaterThan(0);
-    for (const action of uses) expect(action).toMatch(/@[0-9a-f]{40}$/);
+    // The local action is in this repository, and its own steps are held to the same rule below.
+    for (const action of uses.filter((name) => !name.startsWith("./"))) {
+      expect(action).toMatch(/@[0-9a-f]{40}$/);
+    }
     const checkouts = block.match(
       /uses: actions\/checkout@\S+ # \S+\n\s+with:\n\s+persist-credentials: false/g,
     );
@@ -95,5 +100,85 @@ describe("the react-example job", () => {
     expect(WORKFLOW).toMatch(/^permissions:\n {2}contents: read\n/m);
     expect(WORKFLOW).not.toMatch(/\b(npm|pnpm|yarn) publish\b/);
     expect(WORKFLOW).not.toMatch(/contents: write|id-token|packages: write/);
+  });
+});
+
+// The runner image carries package sources the browser install does not need, and when one of them
+// answers 403 the `apt-get update` inside `playwright install --with-deps` fails before any test runs.
+// One local action disables them first, so no job can install a browser the other way.
+describe("the browser install", () => {
+  const ACTION_PATH = new URL("../.github/actions/install-browser/action.yml", import.meta.url);
+  const ACTION = existsSync(ACTION_PATH) ? readFileSync(ACTION_PATH, "utf8") : "";
+  const USES_ACTION = "uses: ./.github/actions/install-browser";
+
+  function jobNames(): string[] {
+    return [...WORKFLOW.matchAll(/^ {2}([a-z][a-z-]*):\s*$/gm)]
+      .map((match) => match[1] ?? "")
+      .filter((name) => jobBlock(name).includes("runs-on:"));
+  }
+
+  function actionSteps(): string[] {
+    return ACTION.split(/^ {4}- /m).slice(1);
+  }
+
+  it("is a local composite action", () => {
+    expect(ACTION).toMatch(/^runs:\n {2}using: composite$/m);
+  });
+
+  it("is the only way the workflow installs a browser: no job calls playwright install itself", () => {
+    expect(WORKFLOW).not.toMatch(/playwright install(?!-deps)/);
+  });
+
+  it("is used by every job that runs a browser, after the checkout that provides the action", () => {
+    const browserJobs = jobNames().filter((name) =>
+      /^\s+(?:- )?run: .*(?:playwright test|test:browser(?!:parts)|lighthouse)/m.test(
+        jobBlock(name),
+      ),
+    );
+    expect(browserJobs.length).toBeGreaterThanOrEqual(4);
+    for (const name of browserJobs) {
+      const block = jobBlock(name);
+      expect(block, name).toContain(USES_ACTION);
+      expect(block.indexOf("uses: actions/checkout@"), name).toBeGreaterThanOrEqual(0);
+      expect(block.indexOf("uses: actions/checkout@"), name).toBeLessThan(
+        block.indexOf(USES_ACTION),
+      );
+    }
+  });
+
+  it("installs system packages only after the unneeded sources are gone, in every job", () => {
+    for (const name of jobNames()) {
+      const block = jobBlock(name);
+      const fallback = block.indexOf("playwright install-deps");
+      if (fallback >= 0) expect(block.indexOf(USES_ACTION), name).toBeLessThan(fallback);
+    }
+  });
+
+  it("removes the Microsoft package source, whatever its file is called, before it installs", () => {
+    const steps = actionSteps();
+    const removal = steps.findIndex((step) => step.includes("packages.microsoft.com"));
+    const install = steps.findIndex((step) => step.includes("playwright"));
+    expect(removal).toBeGreaterThanOrEqual(0);
+    expect(install).toBeGreaterThanOrEqual(0);
+    expect(removal).toBeLessThan(install);
+    const script = steps[removal] ?? "";
+    expect(script).toContain("/etc/apt/sources.list.d");
+    expect(script).toMatch(/\*\.list/);
+    expect(script).toMatch(/\*\.sources/);
+    expect(script).toMatch(/sudo rm -f -- /);
+  });
+
+  it("keeps the install itself strict: nothing hides a failure, and the system packages stay on", () => {
+    const install = actionSteps().find((step) => step.includes("playwright")) ?? "";
+    expect(install).not.toMatch(/\|\| true|continue-on-error|retry|sudo/);
+    expect(ACTION).not.toMatch(/continue-on-error/);
+    expect(ACTION).toMatch(/with-deps:\n(?:\s+(?:description|required):.*\n)+\s+default: "true"/);
+    expect(install).toContain("--with-deps");
+  });
+
+  it("uses no third-party action that is not pinned by full commit", () => {
+    const uses = [...ACTION.matchAll(/^\s+(?:- )?uses: (\S+)/gm)].map((match) => match[1] ?? "");
+    for (const action of uses) expect(action).toMatch(/@[0-9a-f]{40}$/);
+    expect(ACTION).not.toMatch(/secrets\./);
   });
 });
