@@ -201,6 +201,48 @@ describe("naming the client build's chunks by their final bytes", () => {
     for (const [old, name] of before) expect(after.get(old), old).not.toBe(name);
   });
 
+  it("names chunks that name each other the same however they were named before, when two have one shape", () => {
+    // A and B have one text and each name one other member, so only whom they name tells them
+    // apart: B names A, and A names C, the one of another text.
+    const tie = (a: string, b: string, c: string): Map<string, string> =>
+      new Map([
+        [`${a}.js`, `x;import"./${c}.js"`],
+        [`${b}.js`, `x;import"./${a}.js"`],
+        [`${c}.js`, `y;import"./${b}.js"`],
+      ]);
+    const first = namedByContent(tie("p-aaaaaaaa", "p-bbbbbbbb", "p-cccccccc"), new Set());
+    const swapped = namedByContent(tie("p-bbbbbbbb", "p-aaaaaaaa", "p-cccccccc"), new Set());
+    expect([...swapped.files].sort()).toEqual([...first.files].sort());
+    expect(swapped.renames.get("p-aaaaaaaa.js")).toBe(first.renames.get("p-bbbbbbbb.js"));
+    expect(swapped.renames.get("p-bbbbbbbb.js")).toBe(first.renames.get("p-aaaaaaaa.js"));
+    expect(swapped.renames.get("p-cccccccc.js")).toBe(first.renames.get("p-cccccccc.js"));
+  });
+
+  it("names chunks that name each other the same however they were named before, when all have one shape", () => {
+    // Two rings of two in one group, each member of one text: only the rings tell them apart, and
+    // either ring may be numbered first.
+    const rings = (names: readonly string[]): Map<string, string> => {
+      const [a = "", b = "", c = "", d = ""] = names;
+      return new Map([
+        [`${a}.js`, `x;import"./${b}.js";import"./${c}.js"`],
+        [`${b}.js`, `x;import"./${a}.js";import"./${a}.js"`],
+        [`${c}.js`, `x;import"./${d}.js";import"./${a}.js"`],
+        [`${d}.js`, `x;import"./${c}.js";import"./${c}.js"`],
+      ]);
+    };
+    const named = ["p-aaaaaaaa", "p-bbbbbbbb", "p-cccccccc", "p-dddddddd"];
+    const first = namedByContent(rings(named), new Set()).files;
+    for (const order of [
+      ["p-cccccccc", "p-dddddddd", "p-aaaaaaaa", "p-bbbbbbbb"],
+      ["p-dddddddd", "p-aaaaaaaa", "p-bbbbbbbb", "p-cccccccc"],
+      ["p-bbbbbbbb", "p-cccccccc", "p-dddddddd", "p-aaaaaaaa"],
+    ]) {
+      expect([...namedByContent(rings(order), new Set()).files].sort(), order.join()).toEqual(
+        [...first].sort(),
+      );
+    }
+  });
+
   it("names a chunk that names itself by its new name, and leaves it so when named again", () => {
     const { files, renames: renamed } = namedByContent(
       new Map([["p-SSSSSSSS.js", 'export const s="./p-SSSSSSSS.js";']]),
@@ -221,6 +263,43 @@ describe("naming the client build's chunks by their final bytes", () => {
         new Set(),
       ),
     ).toThrow("p-AAAAAAAA.entry.js and p-AAAAAAAA.js have one name, p-AAAAAAAA");
+  });
+
+  it("refuses two chunks of other bytes that the digest would give one name", () => {
+    const build = new Map([
+      ["p-AAAAAAAA.js", "1"],
+      ["p-BBBBBBBB.entry.js", "2"],
+      ["p-CCCCCCCC.js", "3"],
+    ]);
+    expect(() => namedByContent(build, new Set(), () => "sameSAME-and-more")).toThrow(
+      "p-AAAAAAAA.js and p-CCCCCCCC.js would both be p-sameSAME.js, with other bytes",
+    );
+  });
+
+  it("gives chunks of the same bytes one name, and writes it once", () => {
+    const { files, renames: renamed } = namedByContent(
+      new Map([
+        ["p-AAAAAAAA.js", "1"],
+        ["p-BBBBBBBB.js", "1"],
+      ]),
+      new Set(),
+    );
+    const name = digestName("1");
+    expect([...files]).toEqual([[name, "1"]]);
+    expect([...renamed]).toEqual([
+      ["p-AAAAAAAA.js", name],
+      ["p-BBBBBBBB.js", name],
+    ]);
+  });
+
+  it("refuses new names that a host which ignores case would take for one", () => {
+    const build = new Map([
+      ["p-AAAAAAAA.js", "1"],
+      ["p-BBBBBBBB.js", "2"],
+    ]);
+    expect(() =>
+      namedByContent(build, new Set(), (text) => (text === "1" ? "abcdefgh" : "ABCDEFGH")),
+    ).toThrow("p-abcdefgh.js and p-ABCDEFGH.js would be one file on a host that ignores case");
   });
 
   it("refuses a file of the build it cannot name", () => {
