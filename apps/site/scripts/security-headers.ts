@@ -166,8 +166,15 @@ export function previewFramePolicy(styles: readonly string[]): string {
 }
 
 /**
- * Every header a deployment sends with every response of the site. Only features that browsers
- * know are named in the permissions policy: an unknown one is logged as an error in the console.
+ * How long a browser may keep the site on HTTPS alone: two years, the most any browser keeps. Neither
+ * `includeSubDomains` nor `preload` is sent: both bind hosts beyond the site's own and cannot be taken
+ * back quickly, so they are decided when the site goes live (README, "Going live").
+ */
+const STRICT_TRANSPORT_SECURITY = "max-age=63072000";
+
+/**
+ * Every header a deployment sends with every page of the site. Only features that browsers know
+ * are named in the permissions policy: an unknown one is logged as an error in the console.
  */
 export function securityHeaders(policy: string): Readonly<Record<string, string>> {
   return {
@@ -176,10 +183,39 @@ export function securityHeaders(policy: string): Readonly<Record<string, string>
     "Cross-Origin-Resource-Policy": "same-origin",
     "Permissions-Policy": "camera=(), geolocation=(), microphone=(), payment=(), usb=()",
     "Referrer-Policy": "same-origin",
+    "Strict-Transport-Security": STRICT_TRANSPORT_SECURITY,
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
   };
 }
+
+/**
+ * What every response that is not a page is sent with: a script, a stylesheet, a picture, a text
+ * file, a redirect. A policy governs a document, so a page's (with every inline style's hash, about
+ * 3.5 KB) is of no use on a script or a stylesheet, whose response a browser transfers for every
+ * file a page loads; and an opener policy or a frame option is about a document too. Such a file is
+ * still a document when it is opened by itself (an SVG picture, the sitemap), so it is sent with a
+ * policy under which it may run, load and be framed by nothing.
+ */
+export function assetHeaders(): Readonly<Record<string, string>> {
+  return {
+    "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+    "Cross-Origin-Resource-Policy": "same-origin",
+    "Referrer-Policy": "same-origin",
+    "Strict-Transport-Security": STRICT_TRANSPORT_SECURITY,
+    "X-Content-Type-Options": "nosniff",
+  };
+}
+
+/**
+ * Every response may be kept, but is asked for again before it is used (a page, a stylesheet and
+ * the client build's entry keep their names from one build to the next); a file named by its
+ * content is kept for a year without asking, since a change gives it another name.
+ */
+const REVALIDATED: Readonly<Record<string, string>> = { "Cache-Control": "no-cache" };
+const IMMUTABLE: Readonly<Record<string, string>> = {
+  "Cache-Control": "max-age=31536000, immutable",
+};
 
 /** What a page drawn for one visitor is served with, beside every response's headers. */
 const PRIVATE_PAGE_HEADERS: Readonly<Record<string, string>> = {
@@ -240,16 +276,32 @@ export interface LogoPages {
   readonly policy: string;
 }
 
-/** `_headers.json`: the headers of every response, and those added for each file named. */
+/**
+ * `_headers.json`: the headers of every page (`headers`), of every other response (`assets`), and
+ * those added for each file named.
+ */
 export interface HeadersFile {
   readonly headers: Readonly<Record<string, string>>;
+  readonly assets: Readonly<Record<string, string>>;
   readonly files: Readonly<Record<string, Readonly<Record<string, string>>>>;
 }
 
 /**
- * The headers file a deployment reads: every response carries `headers`, and the response that
- * serves one of `files` (by its path in `www`, whatever address asked for it) carries its headers
- * too. The account's pages are one visitor's, so no cache keeps them and no search engine lists them.
+ * The headers of the response that serves a file (by its path in `www`): a page's, or every other
+ * response's, then the file's own in place of any of the same name.
+ */
+export function responseHeaders(
+  file: HeadersFile,
+  path: string,
+): Readonly<Record<string, string>> {
+  return { ...(path.endsWith(".html") ? file.headers : file.assets), ...file.files[path] };
+}
+
+/**
+ * The headers file a deployment reads: every page carries `headers`, every other response
+ * `assets`, and the response that serves one of `files` (by its path in `www`, whatever address
+ * asked for it) carries its headers too. A file named by its content (`immutableFiles`) may be kept
+ * for a year. The account's pages are one visitor's, so no cache keeps them and no search engine lists them.
  * A page whose address carries a secret (the reset's code, until the page takes it out) sends no
  * referrer, so the requests for its own scripts and styles do not carry the address either. The
  * sandbox's page and preview frame are sent with their own policies, and the files the frame loads
@@ -264,6 +316,7 @@ export function headersFile(
   secretAddressFiles: readonly string[] = [],
   sandbox?: SandboxFiles,
   logoPages?: LogoPages,
+  immutableFiles: readonly string[] = [],
 ): HeadersFile {
   const secret = new Set(secretAddressFiles);
   type Entry = readonly [string, Readonly<Record<string, string>>];
@@ -289,8 +342,19 @@ export function headersFile(
           file,
           { "Content-Security-Policy": logoPages.policy },
         ]);
+  const immutableEntries = immutableFiles.map((file): Entry => [file, IMMUTABLE]);
+  const files: Record<string, Readonly<Record<string, string>>> = {};
+  for (const [file, headers] of [
+    ...privateEntries,
+    ...sandboxEntries,
+    ...logoEntries,
+    ...immutableEntries,
+  ]) {
+    files[file] = { ...files[file], ...headers };
+  }
   return {
-    headers: securityHeaders(policy),
-    files: Object.fromEntries([...privateEntries, ...sandboxEntries, ...logoEntries]),
+    headers: { ...securityHeaders(policy), ...REVALIDATED },
+    assets: { ...assetHeaders(), ...REVALIDATED },
+    files,
   };
 }
