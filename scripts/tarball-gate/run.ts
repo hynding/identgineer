@@ -19,6 +19,8 @@ import {
   type ShippedPackageDirectory,
 } from "./packages.ts";
 import type { Problem } from "./problem.ts";
+import { readElements } from "../../packages/react/scripts/read-elements.ts";
+import { wrapperChecks } from "./react-wrapper-checks.ts";
 
 // Stencil's custom elements need a DOM to be imported: their entries are resolved and typed here, and
 // one element module is imported and defined in a DOM implementation (the browser suites do the rest).
@@ -73,13 +75,17 @@ const dialog = createElement(IdgDialog, { onIdgClose: (event) => void event.deta
 const button = createElement(IdgButton, { variant: "primary", onClick: () => undefined }, "Go");
 // @ts-expect-error spellcheck is a string, as the attribute is
 createElement(IdgInput, { spellcheck: false });
+// the host's own spellCheck is left to the element where the element has a spellcheck of its own
+const plain = createElement(IdgButton, { spellCheck: false, autoCapitalize: "none" });
+// @ts-expect-error the input's spellcheck is not the host attribute spellCheck
+createElement(IdgInput, { spellCheck: false });
 // @ts-expect-error an element has no event it does not dispatch
 createElement(IdgInput, { onIdgNothing: () => undefined });
 // @ts-expect-error a ref is of the element the wrapper is for
 createElement(IdgInput, { ref: createRef<HTMLIdgButtonElement>() });
 // @ts-expect-error disabled is a boolean
 createElement(IdgInput, { disabled: "false" });
-void [field, other, dialog, button];
+void [field, other, dialog, button, plain];
 `;
 const UPDATE = process.argv.includes("--update");
 
@@ -151,7 +157,14 @@ try {
       resolveOnly: RESOLVE_ONLY,
       workspacePackages: names,
       usage: COMPONENTS_USAGE,
-      usageFiles: { "react-usage.ts": REACT_USAGE },
+      usageFiles: {
+        "react-usage.ts": REACT_USAGE,
+        "react-wrapper-checks.ts": wrapperChecks(
+          readElements(
+            readFileSync(join(REPOSITORY_ROOT, "packages/components/src/components.d.ts"), "utf8"),
+          ),
+        ),
+      },
       define: [
         {
           specifier: "@identgineer/components/custom-elements/idg-button",
