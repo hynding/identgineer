@@ -8,7 +8,7 @@ import {
 } from "@angular/core";
 import type { JSX } from "@identgineer/components";
 import { defineCustomElement } from "@identgineer/components/custom-elements/idg-register";
-import { ElementWrapper, type ElementEvent } from "../element-wrapper";
+import { ElementWrapper, type ElementEvent } from "@identgineer/angular/element-wrapper";
 
 /** A standalone directive for `<idg-register>`: its inputs set the element's properties, and its outputs type its events. */
 @Directive({

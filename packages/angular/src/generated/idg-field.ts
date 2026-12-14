@@ -2,7 +2,7 @@
 import { Directive, type OnChanges, type SimpleChanges } from "@angular/core";
 import type { JSX } from "@identgineer/components";
 import { defineCustomElement } from "@identgineer/components/custom-elements/idg-field";
-import { ElementWrapper, type BooleanInput } from "../element-wrapper";
+import { ElementWrapper, type BooleanInput } from "@identgineer/angular/element-wrapper";
 
 /** A standalone directive for `<idg-field>`: its inputs set the element's properties, and its outputs type its events. */
 @Directive({

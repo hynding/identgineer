@@ -15,6 +15,17 @@ const HEADER =
 // The directives of @angular/forms that bind a control to an element, and so ask it for a value accessor.
 const FORM_DIRECTIVES = ["ngModel", "formControl", "formControlName"];
 
+const PACKAGE = "@identgineer/angular";
+
+// The entries beside the directives': the main one re-exports every other, and what the directives
+// share is an entry of its own, so that each directive's entry names it rather than holding a copy.
+const SHARED_ENTRIES: Readonly<Record<string, string>> = {
+  ".": "./src/index.ts",
+  "./element-wrapper": "./src/element-wrapper.ts",
+  "./forms": "./src/forms/index.ts",
+  "./toast": "./src/toast.ts",
+};
+
 const list = (items: readonly string[]) => items.map((item) => JSON.stringify(item)).join(", ");
 
 function renderElement(element: ElementDeclaration, model: ElementModel | undefined): string {
@@ -47,7 +58,7 @@ function renderElement(element: ElementDeclaration, model: ElementModel | undefi
   return `${HEADER}
 import { ${angular.join(", ")} } from "@angular/core";${usesTypes ? '\nimport type { JSX } from "@identgineer/components";' : ""}
 import { defineCustomElement } from "@identgineer/components/custom-elements/${tag}";
-import { ${wrapper.join(", ")} } from "../element-wrapper";
+import { ${wrapper.join(", ")} } from "${PACKAGE}/element-wrapper";
 
 /** A standalone directive for \`<${tag}>\`: its inputs set the element's properties, and its outputs type its events. */
 @Directive({
@@ -70,7 +81,7 @@ ${[...outputs, ...inputs].join("\n")}
 }
 
 function renderIndex(elements: readonly ElementDeclaration[]): string {
-  const lines = elements.map(({ tag, name }) => `export { ${name} } from "./${tag}";`);
+  const lines = elements.map(({ tag, name }) => `export { ${name} } from "${PACKAGE}/${tag}";`);
   return `${HEADER}\n${lines.join("\n")}\n`;
 }
 
@@ -100,6 +111,33 @@ ${entries.join("\n")}
 /** Every element that has a model, under each of the directives of @angular/forms that bind a control. */
 export const CONTROL_SELECTOR = ${JSON.stringify(selector)};
 `;
+}
+
+/**
+ * The entries of the package, in development (its sources) and as published (what the library builder
+ * writes for each: `./idg-input` is `identgineer-angular-idg-input`). Each directive is an entry of
+ * its own because the builder flattens an entry into one module: in one entry, the import of every
+ * element (whose package has side effects) would stay in every app, used or not. The main entry only
+ * re-exports the others, and the package has no side effects, so a bundler drops what is not used.
+ */
+export function packageExports(tags: readonly string[]): {
+  exports: Record<string, string>;
+  published: Record<string, { types: string; default: string }>;
+} {
+  const exports: Record<string, string> = {
+    ...SHARED_ENTRIES,
+    ...Object.fromEntries(tags.map((tag) => [`./${tag}`, `./src/generated/${tag}.ts`])),
+  };
+  const published = Object.fromEntries(
+    Object.keys(exports).map((entry) => {
+      const bundle = ["identgineer-angular", ...(entry === "." ? [] : [entry.slice(2)])].join("-");
+      return [
+        entry,
+        { types: `./dist/types/${bundle}.d.ts`, default: `./dist/fesm2022/${bundle}.mjs` },
+      ];
+    }),
+  );
+  return { exports, published };
 }
 
 /**

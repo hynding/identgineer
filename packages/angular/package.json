@@ -19,7 +19,71 @@
   ],
   "exports": {
     ".": "./src/index.ts",
-    "./forms": "./src/forms/index.ts"
+    "./element-wrapper": "./src/element-wrapper.ts",
+    "./forms": "./src/forms/index.ts",
+    "./toast": "./src/toast.ts",
+    "./idg-accordion": "./src/generated/idg-accordion.ts",
+    "./idg-accordion-item": "./src/generated/idg-accordion-item.ts",
+    "./idg-alert": "./src/generated/idg-alert.ts",
+    "./idg-avatar": "./src/generated/idg-avatar.ts",
+    "./idg-avatar-group": "./src/generated/idg-avatar-group.ts",
+    "./idg-badge": "./src/generated/idg-badge.ts",
+    "./idg-brand-editor": "./src/generated/idg-brand-editor.ts",
+    "./idg-brand-export": "./src/generated/idg-brand-export.ts",
+    "./idg-brand-guidelines": "./src/generated/idg-brand-guidelines.ts",
+    "./idg-brand-logo": "./src/generated/idg-brand-logo.ts",
+    "./idg-brand-swatches": "./src/generated/idg-brand-swatches.ts",
+    "./idg-breadcrumb": "./src/generated/idg-breadcrumb.ts",
+    "./idg-breadcrumb-item": "./src/generated/idg-breadcrumb-item.ts",
+    "./idg-button": "./src/generated/idg-button.ts",
+    "./idg-card": "./src/generated/idg-card.ts",
+    "./idg-checkbox": "./src/generated/idg-checkbox.ts",
+    "./idg-cluster": "./src/generated/idg-cluster.ts",
+    "./idg-consent-banner": "./src/generated/idg-consent-banner.ts",
+    "./idg-consent-preferences": "./src/generated/idg-consent-preferences.ts",
+    "./idg-cover": "./src/generated/idg-cover.ts",
+    "./idg-dialog": "./src/generated/idg-dialog.ts",
+    "./idg-divider": "./src/generated/idg-divider.ts",
+    "./idg-event-table": "./src/generated/idg-event-table.ts",
+    "./idg-field": "./src/generated/idg-field.ts",
+    "./idg-grid": "./src/generated/idg-grid.ts",
+    "./idg-icon": "./src/generated/idg-icon.ts",
+    "./idg-input": "./src/generated/idg-input.ts",
+    "./idg-layout": "./src/generated/idg-layout.ts",
+    "./idg-link": "./src/generated/idg-link.ts",
+    "./idg-menu": "./src/generated/idg-menu.ts",
+    "./idg-menu-group": "./src/generated/idg-menu-group.ts",
+    "./idg-menu-item": "./src/generated/idg-menu-item.ts",
+    "./idg-menu-separator": "./src/generated/idg-menu-separator.ts",
+    "./idg-pagination": "./src/generated/idg-pagination.ts",
+    "./idg-password-reset": "./src/generated/idg-password-reset.ts",
+    "./idg-popover": "./src/generated/idg-popover.ts",
+    "./idg-profile": "./src/generated/idg-profile.ts",
+    "./idg-progress": "./src/generated/idg-progress.ts",
+    "./idg-property-picker": "./src/generated/idg-property-picker.ts",
+    "./idg-radio": "./src/generated/idg-radio.ts",
+    "./idg-radio-group": "./src/generated/idg-radio-group.ts",
+    "./idg-register": "./src/generated/idg-register.ts",
+    "./idg-select": "./src/generated/idg-select.ts",
+    "./idg-session-guard": "./src/generated/idg-session-guard.ts",
+    "./idg-sidebar": "./src/generated/idg-sidebar.ts",
+    "./idg-sign-in": "./src/generated/idg-sign-in.ts",
+    "./idg-skeleton": "./src/generated/idg-skeleton.ts",
+    "./idg-sparkline": "./src/generated/idg-sparkline.ts",
+    "./idg-stack": "./src/generated/idg-stack.ts",
+    "./idg-stat": "./src/generated/idg-stat.ts",
+    "./idg-switch": "./src/generated/idg-switch.ts",
+    "./idg-switcher": "./src/generated/idg-switcher.ts",
+    "./idg-tab": "./src/generated/idg-tab.ts",
+    "./idg-tab-panel": "./src/generated/idg-tab-panel.ts",
+    "./idg-table": "./src/generated/idg-table.ts",
+    "./idg-tabs": "./src/generated/idg-tabs.ts",
+    "./idg-textarea": "./src/generated/idg-textarea.ts",
+    "./idg-toast": "./src/generated/idg-toast.ts",
+    "./idg-toast-region": "./src/generated/idg-toast-region.ts",
+    "./idg-tooltip": "./src/generated/idg-tooltip.ts",
+    "./idg-user-menu": "./src/generated/idg-user-menu.ts",
+    "./idg-variation-switcher": "./src/generated/idg-variation-switcher.ts"
   },
   "publishConfig": {
     "main": "./dist/fesm2022/identgineer-angular.mjs",
@@ -29,9 +93,265 @@
         "types": "./dist/types/identgineer-angular.d.ts",
         "default": "./dist/fesm2022/identgineer-angular.mjs"
       },
+      "./element-wrapper": {
+        "types": "./dist/types/identgineer-angular-element-wrapper.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-element-wrapper.mjs"
+      },
       "./forms": {
         "types": "./dist/types/identgineer-angular-forms.d.ts",
         "default": "./dist/fesm2022/identgineer-angular-forms.mjs"
+      },
+      "./toast": {
+        "types": "./dist/types/identgineer-angular-toast.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-toast.mjs"
+      },
+      "./idg-accordion": {
+        "types": "./dist/types/identgineer-angular-idg-accordion.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-accordion.mjs"
+      },
+      "./idg-accordion-item": {
+        "types": "./dist/types/identgineer-angular-idg-accordion-item.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-accordion-item.mjs"
+      },
+      "./idg-alert": {
+        "types": "./dist/types/identgineer-angular-idg-alert.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-alert.mjs"
+      },
+      "./idg-avatar": {
+        "types": "./dist/types/identgineer-angular-idg-avatar.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-avatar.mjs"
+      },
+      "./idg-avatar-group": {
+        "types": "./dist/types/identgineer-angular-idg-avatar-group.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-avatar-group.mjs"
+      },
+      "./idg-badge": {
+        "types": "./dist/types/identgineer-angular-idg-badge.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-badge.mjs"
+      },
+      "./idg-brand-editor": {
+        "types": "./dist/types/identgineer-angular-idg-brand-editor.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-brand-editor.mjs"
+      },
+      "./idg-brand-export": {
+        "types": "./dist/types/identgineer-angular-idg-brand-export.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-brand-export.mjs"
+      },
+      "./idg-brand-guidelines": {
+        "types": "./dist/types/identgineer-angular-idg-brand-guidelines.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-brand-guidelines.mjs"
+      },
+      "./idg-brand-logo": {
+        "types": "./dist/types/identgineer-angular-idg-brand-logo.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-brand-logo.mjs"
+      },
+      "./idg-brand-swatches": {
+        "types": "./dist/types/identgineer-angular-idg-brand-swatches.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-brand-swatches.mjs"
+      },
+      "./idg-breadcrumb": {
+        "types": "./dist/types/identgineer-angular-idg-breadcrumb.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-breadcrumb.mjs"
+      },
+      "./idg-breadcrumb-item": {
+        "types": "./dist/types/identgineer-angular-idg-breadcrumb-item.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-breadcrumb-item.mjs"
+      },
+      "./idg-button": {
+        "types": "./dist/types/identgineer-angular-idg-button.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-button.mjs"
+      },
+      "./idg-card": {
+        "types": "./dist/types/identgineer-angular-idg-card.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-card.mjs"
+      },
+      "./idg-checkbox": {
+        "types": "./dist/types/identgineer-angular-idg-checkbox.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-checkbox.mjs"
+      },
+      "./idg-cluster": {
+        "types": "./dist/types/identgineer-angular-idg-cluster.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-cluster.mjs"
+      },
+      "./idg-consent-banner": {
+        "types": "./dist/types/identgineer-angular-idg-consent-banner.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-consent-banner.mjs"
+      },
+      "./idg-consent-preferences": {
+        "types": "./dist/types/identgineer-angular-idg-consent-preferences.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-consent-preferences.mjs"
+      },
+      "./idg-cover": {
+        "types": "./dist/types/identgineer-angular-idg-cover.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-cover.mjs"
+      },
+      "./idg-dialog": {
+        "types": "./dist/types/identgineer-angular-idg-dialog.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-dialog.mjs"
+      },
+      "./idg-divider": {
+        "types": "./dist/types/identgineer-angular-idg-divider.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-divider.mjs"
+      },
+      "./idg-event-table": {
+        "types": "./dist/types/identgineer-angular-idg-event-table.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-event-table.mjs"
+      },
+      "./idg-field": {
+        "types": "./dist/types/identgineer-angular-idg-field.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-field.mjs"
+      },
+      "./idg-grid": {
+        "types": "./dist/types/identgineer-angular-idg-grid.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-grid.mjs"
+      },
+      "./idg-icon": {
+        "types": "./dist/types/identgineer-angular-idg-icon.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-icon.mjs"
+      },
+      "./idg-input": {
+        "types": "./dist/types/identgineer-angular-idg-input.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-input.mjs"
+      },
+      "./idg-layout": {
+        "types": "./dist/types/identgineer-angular-idg-layout.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-layout.mjs"
+      },
+      "./idg-link": {
+        "types": "./dist/types/identgineer-angular-idg-link.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-link.mjs"
+      },
+      "./idg-menu": {
+        "types": "./dist/types/identgineer-angular-idg-menu.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-menu.mjs"
+      },
+      "./idg-menu-group": {
+        "types": "./dist/types/identgineer-angular-idg-menu-group.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-menu-group.mjs"
+      },
+      "./idg-menu-item": {
+        "types": "./dist/types/identgineer-angular-idg-menu-item.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-menu-item.mjs"
+      },
+      "./idg-menu-separator": {
+        "types": "./dist/types/identgineer-angular-idg-menu-separator.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-menu-separator.mjs"
+      },
+      "./idg-pagination": {
+        "types": "./dist/types/identgineer-angular-idg-pagination.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-pagination.mjs"
+      },
+      "./idg-password-reset": {
+        "types": "./dist/types/identgineer-angular-idg-password-reset.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-password-reset.mjs"
+      },
+      "./idg-popover": {
+        "types": "./dist/types/identgineer-angular-idg-popover.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-popover.mjs"
+      },
+      "./idg-profile": {
+        "types": "./dist/types/identgineer-angular-idg-profile.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-profile.mjs"
+      },
+      "./idg-progress": {
+        "types": "./dist/types/identgineer-angular-idg-progress.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-progress.mjs"
+      },
+      "./idg-property-picker": {
+        "types": "./dist/types/identgineer-angular-idg-property-picker.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-property-picker.mjs"
+      },
+      "./idg-radio": {
+        "types": "./dist/types/identgineer-angular-idg-radio.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-radio.mjs"
+      },
+      "./idg-radio-group": {
+        "types": "./dist/types/identgineer-angular-idg-radio-group.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-radio-group.mjs"
+      },
+      "./idg-register": {
+        "types": "./dist/types/identgineer-angular-idg-register.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-register.mjs"
+      },
+      "./idg-select": {
+        "types": "./dist/types/identgineer-angular-idg-select.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-select.mjs"
+      },
+      "./idg-session-guard": {
+        "types": "./dist/types/identgineer-angular-idg-session-guard.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-session-guard.mjs"
+      },
+      "./idg-sidebar": {
+        "types": "./dist/types/identgineer-angular-idg-sidebar.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-sidebar.mjs"
+      },
+      "./idg-sign-in": {
+        "types": "./dist/types/identgineer-angular-idg-sign-in.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-sign-in.mjs"
+      },
+      "./idg-skeleton": {
+        "types": "./dist/types/identgineer-angular-idg-skeleton.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-skeleton.mjs"
+      },
+      "./idg-sparkline": {
+        "types": "./dist/types/identgineer-angular-idg-sparkline.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-sparkline.mjs"
+      },
+      "./idg-stack": {
+        "types": "./dist/types/identgineer-angular-idg-stack.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-stack.mjs"
+      },
+      "./idg-stat": {
+        "types": "./dist/types/identgineer-angular-idg-stat.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-stat.mjs"
+      },
+      "./idg-switch": {
+        "types": "./dist/types/identgineer-angular-idg-switch.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-switch.mjs"
+      },
+      "./idg-switcher": {
+        "types": "./dist/types/identgineer-angular-idg-switcher.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-switcher.mjs"
+      },
+      "./idg-tab": {
+        "types": "./dist/types/identgineer-angular-idg-tab.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-tab.mjs"
+      },
+      "./idg-tab-panel": {
+        "types": "./dist/types/identgineer-angular-idg-tab-panel.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-tab-panel.mjs"
+      },
+      "./idg-table": {
+        "types": "./dist/types/identgineer-angular-idg-table.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-table.mjs"
+      },
+      "./idg-tabs": {
+        "types": "./dist/types/identgineer-angular-idg-tabs.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-tabs.mjs"
+      },
+      "./idg-textarea": {
+        "types": "./dist/types/identgineer-angular-idg-textarea.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-textarea.mjs"
+      },
+      "./idg-toast": {
+        "types": "./dist/types/identgineer-angular-idg-toast.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-toast.mjs"
+      },
+      "./idg-toast-region": {
+        "types": "./dist/types/identgineer-angular-idg-toast-region.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-toast-region.mjs"
+      },
+      "./idg-tooltip": {
+        "types": "./dist/types/identgineer-angular-idg-tooltip.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-tooltip.mjs"
+      },
+      "./idg-user-menu": {
+        "types": "./dist/types/identgineer-angular-idg-user-menu.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-user-menu.mjs"
+      },
+      "./idg-variation-switcher": {
+        "types": "./dist/types/identgineer-angular-idg-variation-switcher.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-idg-variation-switcher.mjs"
       }
     }
   },

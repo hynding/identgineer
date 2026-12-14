@@ -2,7 +2,7 @@
 import { Directive, type OnChanges, type SimpleChanges } from "@angular/core";
 import type { JSX } from "@identgineer/components";
 import { defineCustomElement } from "@identgineer/components/custom-elements/idg-breadcrumb";
-import { ElementWrapper } from "../element-wrapper";
+import { ElementWrapper } from "@identgineer/angular/element-wrapper";
 
 /** A standalone directive for `<idg-breadcrumb>`: its inputs set the element's properties, and its outputs type its events. */
 @Directive({

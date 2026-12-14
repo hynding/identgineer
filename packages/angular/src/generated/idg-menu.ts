@@ -8,7 +8,11 @@ import {
 } from "@angular/core";
 import type { JSX } from "@identgineer/components";
 import { defineCustomElement } from "@identgineer/components/custom-elements/idg-menu";
-import { ElementWrapper, type BooleanInput, type ElementEvent } from "../element-wrapper";
+import {
+  ElementWrapper,
+  type BooleanInput,
+  type ElementEvent,
+} from "@identgineer/angular/element-wrapper";
 
 /** A standalone directive for `<idg-menu>`: its inputs set the element's properties, and its outputs type its events. */
 @Directive({

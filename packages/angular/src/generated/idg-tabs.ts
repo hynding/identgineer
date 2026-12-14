@@ -9,7 +9,11 @@ import {
 } from "@angular/core";
 import type { JSX } from "@identgineer/components";
 import { defineCustomElement } from "@identgineer/components/custom-elements/idg-tabs";
-import { ELEMENT_WRAPPER, ElementWrapper, type ElementEvent } from "../element-wrapper";
+import {
+  ELEMENT_WRAPPER,
+  ElementWrapper,
+  type ElementEvent,
+} from "@identgineer/angular/element-wrapper";
 
 /** A standalone directive for `<idg-tabs>`: its inputs set the element's properties, and its outputs type its events. */
 @Directive({

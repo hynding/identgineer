@@ -14,7 +14,7 @@ import {
   ElementWrapper,
   type BooleanInput,
   type ElementEvent,
-} from "../element-wrapper";
+} from "@identgineer/angular/element-wrapper";
 
 /** A standalone directive for `<idg-radio-group>`: its inputs set the element's properties, and its outputs type its events. */
 @Directive({
