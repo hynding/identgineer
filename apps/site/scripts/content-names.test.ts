@@ -189,6 +189,16 @@ describe("naming the client build's chunks by their final bytes", () => {
     expect(contentOf.size).toBe(6 + 5 + 2 + 3 + 3);
   });
 
+  it("names a chunk that names itself by its new name, and leaves it so when named again", () => {
+    const { files, renames: renamed } = namedByContent(
+      new Map([["p-SSSSSSSS.js", 'export const s="./p-SSSSSSSS.js";']]),
+      new Set(),
+    );
+    const name = renamed.get("p-SSSSSSSS.js") ?? "";
+    expect([...files]).toEqual([[name, `export const s="./${name}";`]]);
+    expect([...namedByContent(files, new Set()).files]).toEqual([...files]);
+  });
+
   it("refuses two chunks of one name, which one bundle's id could not tell apart", () => {
     expect(() =>
       namedByContent(
