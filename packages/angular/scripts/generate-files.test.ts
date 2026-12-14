@@ -67,7 +67,13 @@ describe("generateFiles", () => {
   it("writes a directive for an element, from the names of its properties and events", async () => {
     const files = await generateFiles(DECLARATIONS, FIXTURE_MODELS);
     expect(files.get("generated/idg-alert.ts")).toBe(`${HEADER}
-import { Directive, output, type OnChanges, type SimpleChanges } from "@angular/core";
+import {
+  Directive,
+  output,
+  type OnChanges,
+  type OutputEmitterRef,
+  type SimpleChanges,
+} from "@angular/core";
 import type { JSX } from "@identgineer/components";
 import { defineCustomElement } from "@identgineer/components/custom-elements/idg-alert";
 import { ElementWrapper, type BooleanInput, type ElementEvent } from "../element-wrapper.ts";
@@ -86,7 +92,7 @@ export class IdgAlert implements OnChanges {
   /** The element, typed as itself. */
   readonly element: HTMLIdgAlertElement = this.#wrapper.element;
   /** The element's \`idgDismiss\`, which Angular listens for on the element. */
-  readonly idgDismiss = output<ElementEvent<JSX.IdgAlert, "onIdgDismiss">>();
+  readonly idgDismiss: OutputEmitterRef<ElementEvent<JSX.IdgAlert, "onIdgDismiss">> = output();
   declare dismissible: BooleanInput<JSX.IdgAlert["dismissible"]>;
   declare variant: JSX.IdgAlert["variant"];
   declare form: JSX.IdgAlert["form"];
@@ -101,7 +107,14 @@ export class IdgAlert implements OnChanges {
   it("makes the directive of an element that has a model the one that the forms entry finds on it", async () => {
     const files = await generateFiles(DECLARATIONS, FIXTURE_MODELS);
     expect(files.get("generated/idg-tabs.ts")).toBe(`${HEADER}
-import { Directive, forwardRef, output, type OnChanges, type SimpleChanges } from "@angular/core";
+import {
+  Directive,
+  forwardRef,
+  output,
+  type OnChanges,
+  type OutputEmitterRef,
+  type SimpleChanges,
+} from "@angular/core";
 import type { JSX } from "@identgineer/components";
 import { defineCustomElement } from "@identgineer/components/custom-elements/idg-tabs";
 import { ELEMENT_WRAPPER, ElementWrapper, type ElementEvent } from "../element-wrapper.ts";
@@ -119,7 +132,7 @@ export class IdgTabs implements OnChanges {
   /** The element, typed as itself. */
   readonly element: HTMLIdgTabsElement = this.#wrapper.element;
   /** The element's \`idgChange\`, which Angular listens for on the element. */
-  readonly idgChange = output<ElementEvent<JSX.IdgTabs, "onIdgChange">>();
+  readonly idgChange: OutputEmitterRef<ElementEvent<JSX.IdgTabs, "onIdgChange">> = output();
   declare value: JSX.IdgTabs["value"];
 
   ngOnChanges(changes: SimpleChanges): void {
