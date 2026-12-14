@@ -1,5 +1,18 @@
-import { existsSync, readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { spawnSync } from "node:child_process";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, describe, expect, it } from "vitest";
 
 const WORKFLOW = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
 
@@ -68,9 +81,10 @@ describe("the react-example job", () => {
   });
 
   it("installs the browser it drives, with the system packages it needs", () => {
-    const install = block.indexOf("uses: ./.github/actions/install-browser");
+    const step = "      - uses: ./.github/actions/install-browser\n";
+    const install = block.indexOf(step);
     expect(install).toBeGreaterThanOrEqual(0);
-    expect(block.slice(install, install + 120)).not.toContain("with-deps");
+    expect(block.slice(install + step.length)).toMatch(/^ {6}- /);
     expect(install).toBeLessThan(
       block.indexOf("pnpm exec playwright test -c scripts/react-example/playwright.config.ts"),
     );
@@ -180,5 +194,273 @@ describe("the browser install", () => {
     const uses = [...ACTION.matchAll(/^\s+(?:- )?uses: (\S+)/gm)].map((match) => match[1] ?? "");
     for (const action of uses) expect(action).toMatch(/@[0-9a-f]{40}$/);
     expect(ACTION).not.toMatch(/secrets\./);
+  });
+});
+
+// What the action does is run, not read: its two scripts are taken out of action.yml and run under the
+// shell GitHub gives a step (bash -eo pipefail) with stubs for pnpm and sudo, and with the inputs each
+// job gives, read from the workflow.
+describe("the browser install action, run", () => {
+  const ACTION = readFileSync(
+    new URL("../.github/actions/install-browser/action.yml", import.meta.url),
+    "utf8",
+  );
+  const TIMEOUT = 20_000;
+  const HOSTILE = "$(touch pwned) \"quoted\" 'single' `touch pwned`";
+  const HOST_LINE = "deb https://packages.microsoft.com/ubuntu/26.04/prod resolute main\n";
+  const scratch: string[] = [];
+
+  function scriptOf(stepName: string): string {
+    const step = ACTION.split(/^ {4}- /m).find((part) => part.startsWith(`name: ${stepName}\n`));
+    const body = /^ {6}run: \|\n((?: {8}.*\n|\n)+)/m.exec(step ?? "")?.[1];
+    if (body === undefined) throw new Error(`no run script in the action step "${stepName}"`);
+    return body.replace(/^ {8}/gm, "");
+  }
+
+  function temporary(): string {
+    const directory = mkdtempSync(join(tmpdir(), "install-browser-"));
+    scratch.push(directory);
+    return directory;
+  }
+
+  afterAll(() => {
+    for (const directory of scratch) rmSync(directory, { recursive: true, force: true });
+  });
+
+  function inputsOf(job: string): { package: string; withDeps: string } {
+    const block = jobBlock(job);
+    const at = block.indexOf("      - uses: ./.github/actions/install-browser\n");
+    const withBlock = /^ {8}with:\n((?: {10}.*\n)+)/m.exec(block.slice(at + 1))?.[1] ?? "";
+    const value = (name: string, fallback: string): string => {
+      const found = new RegExp(`^ {10}${name}: "?([^"\\n]*)"?$`, "m").exec(withBlock)?.[1];
+      return found ?? fallback;
+    };
+    const declared = (name: string): string =>
+      new RegExp(`^ {2}${name}:\\n(?: {4}.*\\n)*? {4}default: "([^"]*)"`, "m").exec(ACTION)?.[1] ??
+      "";
+    return {
+      package: value("package", declared("package")),
+      withDeps: value("with-deps", declared("with-deps")),
+    };
+  }
+
+  function install(packageName: string, withDeps: string) {
+    const directory = temporary();
+    const bin = join(directory, "bin");
+    mkdirSync(bin);
+    writeFileSync(join(bin, "pnpm"), '#!/bin/bash\nprintf \'%s\\0\' "$@" > "$RECORD"\n', {
+      mode: 0o755,
+    });
+    const run = spawnSync(
+      "bash",
+      ["--noprofile", "--norc", "-eo", "pipefail", "-c", scriptOf("Install Chromium")],
+      {
+        cwd: directory,
+        encoding: "utf8",
+        env: {
+          PATH: `${bin}:/usr/bin:/bin`,
+          RECORD: join(directory, "argv"),
+          PACKAGE: packageName,
+          WITH_DEPS: withDeps,
+        },
+      },
+    );
+    const argv = existsSync(join(directory, "argv"))
+      ? readFileSync(join(directory, "argv"), "utf8").split("\0").slice(0, -1)
+      : null;
+    return { run, argv, directory };
+  }
+
+  it("takes its inputs from the environment: no expression is interpolated into a script", () => {
+    expect(scriptOf("Install Chromium")).not.toContain("${{");
+    expect(scriptOf("Remove the Microsoft package source")).not.toContain("${{");
+  });
+
+  it.each([
+    ["react-example", ["exec", "playwright", "install", "--with-deps", "chromium"]],
+    [
+      "browser",
+      [
+        "--filter",
+        "@identgineer/components",
+        "exec",
+        "playwright",
+        "install",
+        "--with-deps",
+        "chromium",
+      ],
+    ],
+    [
+      "site-browser",
+      ["--filter", "@identgineer/site", "exec", "playwright", "install", "--with-deps", "chromium"],
+    ],
+    ["lighthouse", ["--filter", "@identgineer/site", "exec", "playwright", "install", "chromium"]],
+  ])(
+    "runs, for the %s job's inputs, exactly the install the job ran before",
+    (job, expected) => {
+      const inputs = inputsOf(job);
+      const { run, argv } = install(inputs.package, inputs.withDeps);
+      expect(run.status, run.stderr).toBe(0);
+      expect(argv).toEqual(expected);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "passes a hostile package value as one literal argument and runs nothing from it",
+    () => {
+      const { run, argv, directory } = install(HOSTILE, "true");
+      expect(run.status, run.stderr).toBe(0);
+      expect(argv).toEqual([
+        "--filter",
+        HOSTILE,
+        "exec",
+        "playwright",
+        "install",
+        "--with-deps",
+        "chromium",
+      ]);
+      expect(existsSync(join(directory, "pwned"))).toBe(false);
+    },
+    TIMEOUT,
+  );
+
+  it.each(["", "yes", "True", "true; touch pwned", "$(touch pwned)"])(
+    "refuses with-deps %j, with a message, before it runs anything",
+    (value) => {
+      const { run, argv, directory } = install("@identgineer/site", value);
+      expect(run.status).not.toBe(0);
+      expect(run.stderr).toContain("with-deps must be true or false");
+      expect(argv).toBeNull();
+      expect(existsSync(join(directory, "pwned"))).toBe(false);
+    },
+    TIMEOUT,
+  );
+
+  function removal(setup: (directory: string) => void, makeSudo = true) {
+    const directory = temporary();
+    const sources = join(directory, "sources.list.d");
+    const bin = join(directory, "bin");
+    mkdirSync(bin);
+    if (makeSudo) {
+      writeFileSync(
+        join(bin, "sudo"),
+        '#!/bin/bash\nprintf \'%s\\n\' "$*" >> "$SUDO_LOG"\nexec "$@"\n',
+        { mode: 0o755 },
+      );
+    }
+    setup(directory);
+    const run = spawnSync(
+      "bash",
+      [
+        "--noprofile",
+        "--norc",
+        "-eo",
+        "pipefail",
+        "-c",
+        scriptOf("Remove the Microsoft package source"),
+      ],
+      {
+        cwd: directory,
+        encoding: "utf8",
+        env: {
+          PATH: `${bin}:/usr/bin:/bin`,
+          APT_SOURCES_DIR: sources,
+          SUDO_LOG: join(directory, "sudo.log"),
+        },
+      },
+    );
+    const left = existsSync(sources) ? readdirSync(sources).sort() : null;
+    const sudoed = existsSync(join(directory, "sudo.log"))
+      ? readFileSync(join(directory, "sudo.log"), "utf8").split("\n").filter(Boolean)
+      : [];
+    return { run, left, sudoed, sources };
+  }
+
+  it(
+    "removes the source whether it is a .list or a deb822 .sources file, and keeps the others",
+    () => {
+      const { run, left } = removal((directory) => {
+        const sources = join(directory, "sources.list.d");
+        mkdirSync(sources);
+        writeFileSync(join(sources, "microsoft-prod.list"), HOST_LINE);
+        writeFileSync(join(sources, "odd-name.list"), HOST_LINE);
+        writeFileSync(
+          join(sources, "msft.sources"),
+          "Types: deb\nURIs: https://packages.microsoft.com/\n",
+        );
+        writeFileSync(join(sources, "ubuntu.sources"), "URIs: http://archive.ubuntu.com/ubuntu\n");
+        writeFileSync(join(sources, "other.list"), "deb http://archive.ubuntu.com/ubuntu x main\n");
+      });
+      expect(run.status, run.stderr).toBe(0);
+      expect(left).toEqual(["other.list", "ubuntu.sources"]);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "removes a symlinked source (the link, not what it points at)",
+    () => {
+      const { run, left, sources } = removal((directory) => {
+        const target = join(directory, "elsewhere.list");
+        writeFileSync(target, HOST_LINE);
+        mkdirSync(join(directory, "sources.list.d"));
+        symlinkSync(target, join(directory, "sources.list.d", "microsoft.list"));
+      });
+      expect(run.status, run.stderr).toBe(0);
+      expect(left).toEqual([]);
+      expect(existsSync(join(sources, "..", "elsewhere.list"))).toBe(true);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "does not fail when the directory or the source is absent",
+    () => {
+      expect(removal(() => undefined).run.status).toBe(0);
+      const empty = removal((directory) => {
+        mkdirSync(join(directory, "sources.list.d"));
+      });
+      expect(empty.run.status, empty.run.stderr).toBe(0);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "reads and removes through sudo, so files the job user cannot read are seen",
+    () => {
+      const { sudoed } = removal((directory) => {
+        mkdirSync(join(directory, "sources.list.d"));
+        writeFileSync(join(directory, "sources.list.d", "a.list"), HOST_LINE);
+      });
+      const called = (start: string): boolean => sudoed.some((call) => call.startsWith(start));
+      expect(called("grep -qsF packages.microsoft.com ")).toBe(true);
+      expect(called("rm -f -- ")).toBe(true);
+      expect(called("grep -rlsF packages.microsoft.com ")).toBe(true);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "fails, naming the file, when a file that names the source is still there afterwards",
+    () => {
+      const { run, left } = removal((directory) => {
+        const sources = join(directory, "sources.list.d");
+        mkdirSync(sources);
+        writeFileSync(join(sources, "keeps-the-host.conf"), HOST_LINE);
+        chmodSync(join(sources, "keeps-the-host.conf"), 0o644);
+      });
+      expect(run.status).not.toBe(0);
+      expect(run.stderr).toContain("keeps-the-host.conf");
+      expect(run.stderr).toContain("packages.microsoft.com");
+      expect(left).toEqual(["keeps-the-host.conf"]);
+    },
+    TIMEOUT,
+  );
+});
+
+describe("the workflow as a whole", () => {
+  it("lets no step continue past a failure", () => {
+    expect(WORKFLOW).not.toContain("continue-on-error");
   });
 });
