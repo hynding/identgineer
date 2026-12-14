@@ -5,12 +5,14 @@ import { describe, expect, it } from "vitest";
 
 const PACKAGE_DIRECTORY = fileURLToPath(new URL("..", import.meta.url));
 
-function readPackage(): {
+interface Manifest {
   dependencies: Record<string, string>;
   peerDependencies: Record<string, string>;
   devDependencies: Record<string, string>;
-} {
-  return JSON.parse(readFileSync(join(PACKAGE_DIRECTORY, "package.json"), "utf8"));
+}
+
+function readPackage(): Manifest {
+  return JSON.parse(readFileSync(join(PACKAGE_DIRECTORY, "package.json"), "utf8")) as Manifest;
 }
 
 function sourceFiles(directory: string): string[] {
@@ -27,7 +29,7 @@ describe("the package's dependencies", () => {
   it("does not ask for react-dom, which no file imports", () => {
     const importers = sourceFiles(join(PACKAGE_DIRECTORY, "src"))
       .filter((file) => !file.endsWith(".test.ts"))
-      .filter((file) => /from "react-dom/.test(readFileSync(file, "utf8")));
+      .filter((file) => readFileSync(file, "utf8").includes('from "react-dom'));
     expect(importers).toEqual([]);
   });
 
