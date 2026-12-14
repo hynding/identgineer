@@ -80,6 +80,44 @@ describe("cms/scripts/live-backend.js", () => {
   );
 
   it(
+    "serves on the ports IDENTITY_LIVE_PORTS names, one each, when it names a range",
+    { timeout: 30_000 },
+    () => {
+      const setup = fake();
+      const result = runFake(setup, [NODE, "-e", ""], { IDENTITY_LIVE_PORTS: "6790-6799" });
+      expect(result.stderr).toBe("");
+      expect(result.status).toBe(0);
+      const ports = setup
+        .records("server.jsonl")
+        .map((server) => Number(/^127\.0\.0\.1:(\d+)$/.exec(server.args[1] ?? "")?.[1]));
+      expect(ports.length).toBeGreaterThan(0);
+      for (const port of ports) {
+        expect(port).toBeGreaterThanOrEqual(6790);
+        expect(port).toBeLessThanOrEqual(6799);
+      }
+      expect(new Set(ports).size).toBe(ports.length);
+    },
+  );
+
+  it.each(["6799-6790", "6790", "0-10", "6790-70000", "a-b"])(
+    "refuses IDENTITY_LIVE_PORTS=%s, which is no range of ports, before booting a server",
+    (value) => {
+      const setup = fake();
+      const result = runFake(setup, [NODE, "-e", ""], { IDENTITY_LIVE_PORTS: value });
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain(`IDENTITY_LIVE_PORTS=${value} is not a range of ports`);
+      expect(setup.records("server.jsonl")).toEqual([]);
+    },
+  );
+
+  it("stops when IDENTITY_LIVE_PORTS has too few free ports", { timeout: 30_000 }, () => {
+    const setup = fake();
+    const result = runFake(setup, [NODE, "-e", ""], { IDENTITY_LIVE_PORTS: "6797-6799" });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("no free port left in IDENTITY_LIVE_PORTS=6797-6799");
+  });
+
+  it(
     "relaxes the ingestion endpoint's rates on every server but the one kept for them",
     { timeout: 30_000 },
     () => {

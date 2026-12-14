@@ -166,7 +166,16 @@ export const fake = (
     root,
     live,
     camisBin: camis,
-    env: { PATH: bin, HOME: root, CAMIS_DIR: join(root, "camis"), IDENTITY_LIVE_DIR: live },
+    env: {
+      PATH: bin,
+      HOME: root,
+      CAMIS_DIR: join(root, "camis"),
+      IDENTITY_LIVE_DIR: live,
+      // A machine that keeps its test servers to some ports keeps the stand-in's there too.
+      ...(process.env.IDENTITY_LIVE_PORTS === undefined
+        ? {}
+        : { IDENTITY_LIVE_PORTS: process.env.IDENTITY_LIVE_PORTS }),
+    },
     records: (file) =>
       existsSync(join(bin, file))
         ? readFileSync(join(bin, file), "utf8")
