@@ -6,22 +6,35 @@ export interface Answer {
   readonly headers: Readonly<Record<string, readonly string[]>>;
 }
 
+/** An answer with its body, as text. */
+export interface Reply extends Answer {
+  readonly body: string;
+}
+
 /** Asks a server for a path exactly as written (fetch would tidy it first), with no compression. */
 export function ask(
   origin: string,
   path: string,
   headers: Readonly<Record<string, string>> = {},
-): Promise<Answer> {
+  method = "GET",
+): Promise<Reply> {
   const { hostname, port } = new URL(origin);
   return new Promise((resolve, reject) => {
-    request({ host: hostname, port, path, headers }, (response) => {
-      response.resume();
-      const sent: Record<string, string[]> = {};
-      for (let index = 0; index + 1 < response.rawHeaders.length; index += 2) {
-        const name = (response.rawHeaders[index] ?? "").toLowerCase();
-        (sent[name] ??= []).push(response.rawHeaders[index + 1] ?? "");
-      }
-      resolve({ status: response.statusCode ?? 0, headers: sent });
+    request({ host: hostname, port, path, headers, method }, (response) => {
+      const chunks: Buffer[] = [];
+      response.on("data", (chunk: Buffer) => chunks.push(chunk));
+      response.on("end", () => {
+        const sent: Record<string, string[]> = {};
+        for (let index = 0; index + 1 < response.rawHeaders.length; index += 2) {
+          const name = (response.rawHeaders[index] ?? "").toLowerCase();
+          (sent[name] ??= []).push(response.rawHeaders[index + 1] ?? "");
+        }
+        resolve({
+          status: response.statusCode ?? 0,
+          headers: sent,
+          body: Buffer.concat(chunks).toString("utf8"),
+        });
+      });
     })
       .on("error", reject)
       .end();
@@ -33,7 +46,7 @@ export function ask(
  * encoded and its length, how to ask for it again, and the connection's own. A host sets them
  * itself (the local server compresses as a host does, and Apache names the file's date and tag).
  */
-const TRANSFER_HEADERS = new Set([
+export const TRANSFER_HEADERS: ReadonlySet<string> = new Set([
   "accept-ranges",
   "connection",
   "content-encoding",
@@ -46,6 +59,58 @@ const TRANSFER_HEADERS = new Set([
   "transfer-encoding",
   "vary",
 ]);
+
+/** Apache's own short page for an error, which it sends before it reads any `.htaccess`. */
+const APACHE_ERROR_PAGE = '<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">';
+const APACHE_ERROR_TYPE = "text/html; charset=iso-8859-1";
+
+/**
+ * The comparison's exceptions: requests Apache answers itself before it reads the site's
+ * `.htaccess`, so with its own short page (or none) and none of the site's headers, where the local
+ * server answers with them. Nothing of the site is served in any of them.
+ */
+export const ANSWERED_BEFORE_HTACCESS = [
+  {
+    method: "GET",
+    path: "/a%2fb",
+    status: 404,
+    type: APACHE_ERROR_TYPE,
+    bodyStart: APACHE_ERROR_PAGE,
+    why: "an escaped slash, which Apache refuses unless the host allows it (AllowEncodedSlashes)",
+  },
+  {
+    method: "GET",
+    path: "/x%00y",
+    status: 404,
+    type: APACHE_ERROR_TYPE,
+    bodyStart: APACHE_ERROR_PAGE,
+    why: "an escaped NUL, which no file's name holds",
+  },
+  {
+    method: "GET",
+    path: "/../x",
+    status: 400,
+    type: APACHE_ERROR_TYPE,
+    bodyStart: APACHE_ERROR_PAGE,
+    why: "a path that climbs out of the root",
+  },
+  {
+    method: "TRACE",
+    path: "/",
+    status: 200,
+    type: "message/http",
+    bodyStart: "TRACE / HTTP/1.1",
+    why: "TRACE, which Apache echoes unless the host sets TraceEnable Off",
+  },
+  {
+    method: "OPTIONS",
+    path: "*",
+    status: 200,
+    type: undefined,
+    bodyStart: "",
+    why: "OPTIONS for the server itself, not for a path of the site",
+  },
+] as const;
 
 export interface Served {
   /** The origin of the server that answered, against which a redirect's address is read. */

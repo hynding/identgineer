@@ -1430,9 +1430,13 @@ query, a path that climbs out of a folder and back). Their statuses must be equa
 header but those of the transfer (date, server, length, encoding, `Vary`, `ETag`, `Last-Modified`,
 the connection's own); a header sent twice is a difference, and a redirect's address is compared
 as a path on the server that sent it, while its body's type is the server's own note. It also holds
-the HTTPS redirect, and that Apache without each of the four modules refuses every request. A path
-that climbs out of the site's root (`/../`) is not compared: Apache refuses it itself (400) before
-any `.htaccess` is read, and the local server reads it as the root's.
+the HTTPS redirect, and that Apache without each of the four modules refuses every request. A few
+requests are the comparison's exceptions (`ANSWERED_BEFORE_HTACCESS`), each asserted as Apache
+answers it: Apache answers them itself before it reads any `.htaccess`, with its own short page (or
+none) and none of the site's headers, where the local server adds them. They are an escaped slash
+(`/a%2fb`, 404), an escaped NUL (`/x%00y`, 404), a path that climbs out of the root (`/../x`, 400),
+`TRACE` (echoed, 200, unless the host sets `TraceEnable Off`) and `OPTIONS *` (200, empty). None
+serves anything of the site.
 
 The same job grades every page as Apache serves it (`apache/grade.ts`), by the published rules of
 MDN's HTTP Observatory, version 1.7.2 (npm `@mdn/mdn-http-observatory`, published 2026-10-26,

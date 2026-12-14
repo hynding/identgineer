@@ -87,9 +87,10 @@ function resolveInside(root: string, pathname: string): string | undefined {
 
 /**
  * Serves a built site the way its deployment does (`.htaccess`, which a test holds to the same
- * answers): every response, errors included, carries the headers the build wrote to
- * `_headers.json` for a page or for any other response, and the response that serves a file it
- * names the headers it gives that file; a folder is served by its `index.html`, a folder asked for
+ * answers, but for the few requests Apache answers itself before it reads the file:
+ * `ANSWERED_BEFORE_HTACCESS` in `apache/compare.ts`): every response, errors included, carries
+ * the headers the build wrote to `_headers.json` for a page or for any other response, and the
+ * response that serves a file it names the headers it gives that file; a folder is served by its `index.html`, a folder asked for
  * without its slash is redirected to it, a file of the deployment's (`refusedFile`) and anything
  * else is the 404 page. Text is compressed as every host
  * the site is deployed to compresses it (Brotli, else gzip, by what the visitor accepts), since the

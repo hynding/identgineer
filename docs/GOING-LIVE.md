@@ -34,6 +34,9 @@ hosting. CI runs it in Ubuntu's Apache and holds every answer to the local serve
   says the request was not over TLS (`%{HTTPS}`). Behind a proxy that ends TLS and asks Apache over
   plain HTTP, that rule would redirect forever: such a host forces HTTPS itself, and the rule must
   then be dropped from `htaccess.ts`.
+- **`TraceEnable Off`.** Apache answers a few requests itself before it reads `.htaccess`, with
+  none of the site's headers (`ANSWERED_BEFORE_HTACCESS` in `apps/site/apache/compare.ts`). One is
+  `TRACE`, which it echoes back; only the host's own settings can turn that off.
 - **Compression.** The byte budgets assume the host compresses text (`apps/site/README.md`,
   "Served as deployed"); the file does not configure it.
 - **No header of the host's own is doubled.** A host that adds a header the site sends (a
