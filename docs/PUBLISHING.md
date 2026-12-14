@@ -43,7 +43,11 @@ how a release works, what is a placeholder, and the steps to go live.
 6. **GitHub release** (job `github-release`, `contents: write`, no environment: it runs only after
    the publish that the environment's reviewers approved in the same run), after the publish: a release
    tagged `release-<run number>` at the commit the run built, with every tarball, SBOM and
-   `SHA256SUMS` attached.
+   `SHA256SUMS` attached. `gh release create` uses a tag that already exists, whatever commit it
+   names, so the script first asks GitHub for the tag (`gh api repos/<owner>/<name>/git/ref/tags/<tag>`):
+   if it already exists, or GitHub cannot say, the job fails and nothing is created. Right after
+   creating the release it asks again, and fails loudly, naming the release to delete, unless the tag
+   points at the commit the run built.
 
 Every npm command of the publish runs in an empty folder of its own (a `package.json` of `{}` and
 nothing else, so npm reads no project `.npmrc` from the checkout or above it), with
@@ -205,8 +209,9 @@ Settings → Rules → Rulesets, add:
 - a **tag ruleset** for `release-*` (the tags the `github-release` job creates), active: restrict
   updates, restrict deletions and block force pushes, so a release's tag cannot be moved or removed
   once made. Restricting creations as well would stop the job's own token from creating the tag
-  unless the ruleset lets it bypass; that has not been checked here, so leave creations open, and
-  check after the first release that its tag points at the commit the run built.
+  unless the ruleset lets it bypass; that has not been checked here, so leave creations open. The
+  `github-release` job refuses a tag that already exists and checks the tag it made (see "How a
+  release works"); step 10 takes a second look.
 
 ### 5. Create the `release` environment
 
@@ -284,4 +289,5 @@ publisher that has not published and add it again (step 8), then run the workflo
   SBOM. An SBOM's `metadata.component.hashes` is the SHA-512 of its tarball
   (`sha512sum <tarball>`), and its components are the lockfile's packages at the commit the run built.
   A CycloneDX tool can validate the file against the 1.6 schema.
-- Check that the `release-<run number>` tag points at the commit the run built (step 4).
+- As a second look after the job's own check, confirm that the `release-<run number>` tag points at
+  the commit the run built (step 4).

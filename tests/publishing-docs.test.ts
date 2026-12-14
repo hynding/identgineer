@@ -96,9 +96,11 @@ describe("docs/PUBLISHING.md", () => {
 
   it("says the GitHub release refuses an existing tag and checks the tag it made", () => {
     const works = section("How a release works");
-    expect(works).toMatch(/already exists[^]*nothing is created/);
-    expect(works).toMatch(/after creating the release[^]*points at the commit the run built/);
-    expect(section("Going live")).toMatch(/a second look/);
+    expect(works).toMatch(/already\s+exists[^]*nothing\s+is\s+created/);
+    expect(works).toMatch(
+      /after\s+creating\s+the\s+release[^]*points\s+at\s+the\s+commit\s+the\s+run\s+built/,
+    );
+    expect(section("Going live")).toMatch(/a\s+second\s+look/);
   });
 
   it("says how to recover from a publish that stopped part way", () => {
