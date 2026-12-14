@@ -17,7 +17,7 @@ const php = spawnSync("php", ["-r", "echo PHP_VERSION;"], { encoding: "utf8" });
 const hasPhp = php.status === 0;
 const required = process.env.CI !== undefined && process.env.CI !== "";
 
-type Settings = Record<string, string | boolean | null>;
+type Settings = Record<string, string | boolean | null | (string | null)[]>;
 
 const directory = mkdtempSync(join(tmpdir(), "deployment-check-"));
 afterAll(() => {
@@ -74,6 +74,22 @@ describe.skipIf(!hasPhp)(
       expect(
         check(sound(), { ...sound(), "app.env": "local", "app.debug": true, "app.key": "" }),
       ).toEqual([[], []]);
+    });
+
+    it.each(["local", "development", "testing"])("leaves APP_ENV=%s unchecked", (env) => {
+      expect(check({ ...sound(), "app.env": env, "app.debug": true })).toEqual([[]]);
+    });
+
+    // Fails closed: a name that is not one of the development ones is taken for production.
+    it.each([
+      ["prod", "prod"],
+      ["Production", "Production"],
+      ["staging", "staging"],
+      ["Local", "Local"],
+      ["unset", null],
+    ])("checks APP_ENV=%s as production", (_name, env) => {
+      const [problems = []] = check({ ...sound(), "app.env": env, "app.debug": true });
+      expect(named(problems)).toEqual(["APP_DEBUG"]);
     });
 
     it("refuses debug in production", () => {
@@ -147,13 +163,145 @@ describe.skipIf(!hasPhp)(
         { ...sound(), "mail.default": "postmark", "services.postmark.key": "replace-me" },
         { ...sound(), "mail.default": "resend", "services.resend.key": null },
         { ...sound(), "mail.default": "ses", "services.ses.key": "k", "services.ses.secret": "" },
-        { ...sound(), "mail.default": "log", "mail.mailers.smtp.password": null },
+        { ...sound(), "mail.default": "sendmail", "mail.mailers.smtp.password": null },
       );
       expect(answers.map(named)).toEqual([
         ["POSTMARK_API_KEY"],
         ["RESEND_API_KEY"],
         ["AWS_SECRET_ACCESS_KEY"],
         [],
+      ]);
+    });
+
+    // Account mail (a confirmation, a password reset) would reach no one.
+    it.each(["log", "array"])("refuses MAIL_MAILER=%s", (mailer) => {
+      const [problems = []] = check({ ...sound(), "mail.default": mailer });
+      expect(named(problems)).toEqual(["MAIL_MAILER"]);
+    });
+
+    it("reads the transport of a mailer by its name", () => {
+      const answers = check(
+        { ...sound(), "mail.default": "outbox", "mail.mailers.outbox.transport": "log" },
+        { ...sound(), "mail.default": "outbox", "mail.mailers.outbox.transport": "sendmail" },
+      );
+      expect(answers.map(named)).toEqual([["MAIL_MAILER"], []]);
+    });
+
+    it("accepts a failover or round robin only when each of its mailers passes", () => {
+      const pool = (transport: string, mailers: string[]): Settings => ({
+        ...sound(),
+        "mail.default": transport,
+        [`mail.mailers.${transport}.transport`]: transport,
+        [`mail.mailers.${transport}.mailers`]: mailers,
+        "services.postmark.key": random(12),
+      });
+      const answers = check(
+        pool("failover", ["smtp", "postmark"]),
+        pool("roundrobin", ["smtp", "postmark"]),
+        pool("failover", ["smtp", "log"]),
+        { ...pool("failover", ["smtp", "postmark"]), "services.postmark.key": "replace-me" },
+        pool("failover", []),
+      );
+      expect(answers.map(named)).toEqual([
+        [],
+        [],
+        ["MAIL_MAILER"],
+        ["POSTMARK_API_KEY"],
+        ["MAIL_MAILER"],
+      ]);
+    });
+
+    // A relay on the same machine (a local MTA) is reached without credentials; any other host
+    // relaying unauthenticated mail is refused.
+    it("accepts SMTP without credentials only to a relay on the same machine", () => {
+      const relay = (host: string): Settings => ({
+        ...sound(),
+        "mail.mailers.smtp.host": host,
+        "mail.mailers.smtp.username": null,
+        "mail.mailers.smtp.password": null,
+      });
+      const answers = check(
+        relay("127.0.0.1"),
+        relay("localhost"),
+        relay("::1"),
+        relay("smtp.mail.test"),
+      );
+      expect(answers.map(named)).toEqual([[], [], [], ["MAIL_USERNAME", "MAIL_PASSWORD"]]);
+    });
+
+    it("refuses a placeholder Redis or Memcached password when the app uses them, but not none", () => {
+      const redis = (setting: Settings): Settings => ({
+        ...sound(),
+        ...setting,
+        "database.redis.default.password": "replace-me",
+        "database.redis.cache.password": "replace-me",
+      });
+      const answers = check(
+        redis({ "cache.default": "redis" }),
+        redis({ "session.driver": "redis" }),
+        redis({ "queue.default": "redis" }),
+        redis({}),
+        { ...sound(), "cache.default": "redis", "database.redis.default.password": null },
+        {
+          ...sound(),
+          "cache.default": "memcached",
+          "cache.stores.memcached.sasl": ["cms", "replace-me"],
+        },
+        { ...sound(), "cache.default": "memcached", "cache.stores.memcached.sasl": [null, null] },
+      );
+      expect(answers.map(named)).toEqual([
+        ["REDIS_PASSWORD"],
+        ["REDIS_PASSWORD"],
+        ["REDIS_PASSWORD"],
+        [],
+        [],
+        ["MEMCACHED_PASSWORD"],
+        [],
+      ]);
+    });
+
+    it("asks the keys of an S3 or Cloudinary disk the app stores files on", () => {
+      const s3 = (setting: Settings): Settings => ({
+        ...sound(),
+        "filesystems.disks.s3.driver": "s3",
+        "filesystems.disks.s3.key": "replace-me",
+        "filesystems.disks.s3.secret": null,
+        ...setting,
+      });
+      const cloudinary = (setting: Settings): Settings => ({
+        ...sound(),
+        "camis.upload.disk": "cloudinary",
+        "camis.upload.disks.cloudinary.driver": "cloudinary",
+        ...setting,
+      });
+      const answers = check(
+        s3({ "filesystems.default": "s3" }),
+        s3({ "camis.upload.disk": "s3" }),
+        s3({}),
+        s3({
+          "filesystems.default": "s3",
+          "filesystems.disks.s3.key": random(10),
+          "filesystems.disks.s3.secret": random(20),
+        }),
+        cloudinary({}),
+        cloudinary({
+          "camis.upload.disks.cloudinary.key": random(10),
+          "camis.upload.disks.cloudinary.secret": random(20),
+        }),
+        cloudinary({
+          "camis.upload.disks.cloudinary.url": `cloudinary://${random(6)}:${random(12)}@cloud`,
+        }),
+        cloudinary({ "camis.upload.disks.cloudinary.url": "cloudinary://replace-me" }),
+      );
+      expect(answers.map(named)).toEqual([
+        ["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"],
+        ["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"],
+        [],
+        [],
+        ["CLOUDINARY_KEY", "CLOUDINARY_SECRET"],
+        [],
+        [],
+        ["CLOUDINARY_KEY", "CLOUDINARY_SECRET"],
       ]);
     });
 
@@ -178,6 +326,8 @@ describe.skipIf(!hasPhp)(
         { ...sound(), "session.same_site": "none" },
         { ...sound(), "session.same_site": null },
         { ...sound(), "session.same_site": "lax" },
+        { ...sound(), "session.same_site": "Strict" },
+        { ...sound(), "session.same_site": "LAX" },
       );
       expect(answers.map(named)).toEqual([
         ["SESSION_SECURE_COOKIE"],
@@ -185,6 +335,8 @@ describe.skipIf(!hasPhp)(
         ["SESSION_HTTP_ONLY"],
         ["SESSION_SAME_SITE"],
         ["SESSION_SAME_SITE"],
+        [],
+        [],
         [],
       ]);
     });
