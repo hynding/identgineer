@@ -42,6 +42,7 @@ import {
   previewFramePolicy,
 } from "./security-headers.ts";
 import { HTACCESS_FILE, htaccess } from "./htaccess.ts";
+import { SECURITY_TXT_FILE, securityTxt } from "./security-txt.ts";
 import { prepareServerDocument } from "./server-document.ts";
 import { CONTENT_TYPES } from "./static-server.ts";
 import { siteUrlFrom } from "./site-url.ts";
@@ -302,6 +303,7 @@ async function prerender(): Promise<void> {
   write(HEAD_SCRIPT, headScript(headScriptOptions(backend)));
   write("sitemap.xml", sitemapXml(siteUrl, noIndex, generated));
   write("robots.txt", robotsTxt(siteUrl));
+  write(SECURITY_TXT_FILE, securityTxt(siteUrl));
   for (const file of UNUSED_OUTPUT) rmSync(join(WWW, file), { force: true });
   const policy = contentSecurityPolicy(styles, backend?.origin);
   const privateFiles = pages.flatMap((page) => (page.view === undefined ? [] : [page.file]));
