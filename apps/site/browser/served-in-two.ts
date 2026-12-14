@@ -1,4 +1,7 @@
+import { readdirSync } from "node:fs";
 import { createServer, type Server } from "node:http";
+import { relative, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 import { SITE_PORT } from "./port";
 
 /**
@@ -24,6 +27,47 @@ export interface ServedInTwo {
 }
 
 const SITE = `http://127.0.0.1:${String(SITE_PORT)}`;
+const WWW = fileURLToPath(new URL("../www/", import.meta.url));
+/** What a request's target may hold: printable ASCII but space, as a path and query are sent. */
+const PRINTABLE = /^[\x21-\x7e]*$/;
+
+/**
+ * Every path the built site in `root` has a file at, each mapped to itself: each file, and each
+ * folder that has an `index.html`, by its path ending in a slash, as its pages are linked.
+ */
+export function sitePaths(root: string): Map<string, string> {
+  const paths = new Map<string, string>();
+  for (const entry of readdirSync(root, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    const folder = relative(root, entry.parentPath).split(sep).filter(Boolean);
+    const file = `/${[...folder, entry.name].join("/")}`;
+    paths.set(file, file);
+    if (entry.name === "index.html") {
+      const index = `/${folder.map((part) => `${part}/`).join("")}`;
+      paths.set(index, index);
+    }
+  }
+  return paths;
+}
+
+/**
+ * The path to ask the site for, for a request's target: the path as the built site has it, taken
+ * from `paths` and not from the request, without the query (the site is files), or nothing for
+ * any target that is not a plain path of the site, which is then refused without asking anyone.
+ */
+export function upstreamPath(
+  target: string,
+  paths: ReadonlyMap<string, string>,
+): string | undefined {
+  if (!target.startsWith("/") || target.startsWith("//") || !PRINTABLE.test(target)) {
+    return undefined;
+  }
+  if (target.includes("\\") || target.includes("#")) return undefined;
+  const [pathname = ""] = target.split("?", 1);
+  const path = paths.get(pathname);
+  if (path === undefined || new URL(path, SITE).origin !== SITE) return undefined;
+  return path;
+}
 /** Headers a response loses as it is read whole and sent again, uncompressed. */
 const DROPPED = new Set(["content-encoding", "content-length", "transfer-encoding", "connection"]);
 
@@ -35,15 +79,22 @@ export async function serveInTwo(path: string, splitBefore: string): Promise<Ser
     };
   });
   const release = () => held.release?.();
+  const files = sitePaths(WWW);
   const server: Server = createServer((request, response) => {
     void (async () => {
-      const url = new URL(request.url ?? "/", SITE);
-      const answer = await fetch(url, { headers: { "accept-encoding": "identity" } });
+      const upstream = upstreamPath(request.url ?? "", files);
+      if (upstream === undefined) {
+        response.writeHead(404).end();
+        return;
+      }
+      const answer = await fetch(`${SITE}${upstream}`, {
+        headers: { "accept-encoding": "identity" },
+      });
       const headers = Object.fromEntries(
         [...answer.headers].filter(([name]) => !DROPPED.has(name.toLowerCase())),
       );
       const body = Buffer.from(await answer.arrayBuffer());
-      if (url.pathname !== path) {
+      if (upstream !== path) {
         response.writeHead(answer.status, headers);
         response.end(body);
         return;
