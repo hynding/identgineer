@@ -416,13 +416,13 @@ describe("the release's steps, run", () => {
   function bash(script: string, environment: Record<string, string>) {
     const bin = join(environment.RUNNER_TEMP ?? "", "bin");
     mkdirSync(bin, { recursive: true });
-    writeFileSync(join(bin, "npm"), stubNpm("NPM_CALLS"));
-    chmodSync(join(bin, "npm"), 0o755);
     const record = join(environment.RUNNER_TEMP ?? "", "npm-calls");
+    writeFileSync(join(bin, "npm"), stubNpm(record));
+    chmodSync(join(bin, "npm"), 0o755);
     const run = spawnSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c", script], {
       cwd: ROOT,
       encoding: "utf8",
-      env: { PATH: `${bin}:${process.env.PATH ?? ""}`, NPM_CALLS: record, ...environment },
+      env: { PATH: `${bin}:${process.env.PATH ?? ""}`, ...environment },
     });
     const calls = existsSync(record)
       ? readFileSync(record, "utf8").split("\n").filter(Boolean)

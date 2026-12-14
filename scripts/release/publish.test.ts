@@ -522,13 +522,12 @@ describe("node scripts/release/run.ts publish", () => {
     const bin = join(temporary(), "bin");
     mkdirSync(bin);
     const record = join(bin, "..", "npm-calls");
-    writeFileSync(join(bin, "npm"), stubNpm("RECORD"));
+    writeFileSync(join(bin, "npm"), stubNpm(record));
     chmodSync(join(bin, "npm"), 0o755);
     const run = spawnSync(process.execPath, [CLI, "publish", directory], {
       encoding: "utf8",
       env: {
         PATH: `${bin}:/usr/bin:/bin`,
-        RECORD: record,
         EXPECTED_SUMS: sums,
         GITHUB_REF: "refs/heads/main",
         ...environment,

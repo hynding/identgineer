@@ -30,9 +30,11 @@ export function fixtureManifest(
  * A stand-in for npm, for the tests that run the release script: it prints a version new enough to
  * publish, answers `npm config get` from the user configuration it is given (the registry it names,
  * nothing for any other key), and appends every other call's arguments, one line each, to the file
- * the environment variable `variable` names.
+ * `record`. The path is written into the script, because the release gives npm no variable of the
+ * test's own.
  */
-export function stubNpm(variable: string): string {
+export function stubNpm(record: string): string {
+  if (!/^[\w./-]+$/.test(record)) throw new Error(`a stub npm cannot record to ${record}`);
   return [
     "#!/bin/bash",
     'if [ "$1" = --version ]; then echo 11.21.3; exit 0; fi',
@@ -40,8 +42,8 @@ export function stubNpm(variable: string): string {
     '  if [ "$3" = registry ] && [ "$4" = --userconfig ]; then sed -n "s/^registry=//p" "$5"; else echo undefined; fi',
     "  exit 0",
     "fi",
-    `printf '%s ' "$@" >> "\${${variable}}"`,
-    `echo >> "\${${variable}}"`,
+    `printf '%s ' "$@" >> '${record}'`,
+    `echo >> '${record}'`,
     "",
   ].join("\n");
 }

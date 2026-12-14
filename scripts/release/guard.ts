@@ -26,7 +26,7 @@ export interface PublishContext {
 /** npm reads any `npm_config_*` variable, in any case, as configuration. */
 const REGISTRY_VARIABLE = /^npm_config_(?:@[^:]+:)?registry$/i;
 const CREDENTIAL_VARIABLE = /^npm_config_.*(?:_auth|_authtoken|_password|username)$/i;
-const REGISTRY_KEY = /^(?:@[^:]+:)?registry$/i;
+const NPM_SETTING_VARIABLE = /^npm_config_/i;
 const PRE_RELEASE = /^\d+\.\d+\.\d+-/;
 
 function isNpmCredential(name: string): boolean {
@@ -52,11 +52,6 @@ function registryRefusals(context: PublishContext, settings: ReleaseSettings): s
   if (scoped !== "undefined" && !sameUrl(scoped, settings.registry)) {
     refusals.push(`npm's ${settings.scope}:registry is ${scoped}, not ${settings.registry}`);
   }
-  for (const [name, value] of Object.entries(context.environment)) {
-    if (value !== undefined && REGISTRY_VARIABLE.test(name)) {
-      refusals.push(`${name} is set: the registry comes only from scripts/release/settings.ts`);
-    }
-  }
   return refusals;
 }
 
@@ -74,14 +69,28 @@ function manifestRefusals(
       `${manifest.name}@${manifest.version} is a pre-release, and the release publishes no pre-release (it sets no dist-tag)`,
     );
   }
-  const publishConfig = manifest.publishConfig;
-  if (typeof publishConfig === "object" && publishConfig !== null) {
-    for (const key of Object.keys(publishConfig)) {
-      if (REGISTRY_KEY.test(key)) {
-        refusals.push(
-          `${manifest.name} sets publishConfig["${key}"]: the registry comes only from the settings`,
-        );
-      }
+  if (manifest.publishConfig !== undefined) {
+    refusals.push(
+      `${manifest.name} has a publishConfig in its packed package.json: the release sets how it publishes`,
+    );
+  }
+  return refusals;
+}
+
+/**
+ * The release gives npm none of these variables, but one being set means the job is not set up as
+ * the release expects, so a real publish stops rather than go on quietly.
+ */
+function environmentRefusals(environment: PublishContext["environment"]): string[] {
+  const refusals: string[] = [];
+  for (const [name, value] of Object.entries(environment)) {
+    if (value === undefined) continue;
+    if (value !== "" && isNpmCredential(name)) {
+      refusals.push(`${name} is set: publishing uses trusted publishing, not a token`);
+    } else if (REGISTRY_VARIABLE.test(name)) {
+      refusals.push(`${name} is set: the registry comes only from scripts/release/settings.ts`);
+    } else if (NPM_SETTING_VARIABLE.test(name)) {
+      refusals.push(`${name} is set: npm's configuration comes only from the release script`);
     }
   }
   return refusals;
@@ -116,11 +125,7 @@ export function publishRefusals(context: PublishContext, settings: ReleaseSettin
       `npm ${context.npmVersion} is older than ${TRUSTED_PUBLISHING_NPM.join(".")}, which trusted publishing needs`,
     );
   }
-  for (const [name, value] of Object.entries(context.environment)) {
-    if (value !== undefined && value !== "" && isNpmCredential(name)) {
-      refusals.push(`${name} is set: publishing uses trusted publishing, not a token`);
-    }
-  }
+  refusals.push(...environmentRefusals(context.environment));
   refusals.push(...registryRefusals(context, settings));
   if (context.manifests.length === 0) refusals.push("there is nothing to publish");
   for (const manifest of context.manifests) refusals.push(...manifestRefusals(manifest, settings));

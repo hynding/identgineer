@@ -11,8 +11,44 @@ import { readPackedManifest, tarballFileName, type PackedManifest } from "./tarb
 export type CommandRunner = (
   command: string,
   args: readonly string[],
-  options?: { readonly cwd: string },
+  options?: { readonly cwd: string; readonly env?: Readonly<Record<string, string>> },
 ) => { readonly status: number | null; readonly stdout: string };
+
+/**
+ * The variables npm is given besides PATH and HOME: what npm 11 reads in GitHub Actions to get an
+ * OIDC token and exchange it (lib/utils/oidc.js and @sigstore/sign: ACTIONS_ID_TOKEN_REQUEST_URL
+ * and _TOKEN; ci-info: GITHUB_ACTIONS) and to write the provenance statement
+ * (libnpmpublish/lib/provenance.js). Nothing else reaches npm: no `npm_config_*`, which beats
+ * every configuration file (`npm_config_globalconfig` even beats `--globalconfig`), and no token.
+ */
+export const NPM_ENVIRONMENT = [
+  "ACTIONS_ID_TOKEN_REQUEST_TOKEN",
+  "ACTIONS_ID_TOKEN_REQUEST_URL",
+  "GITHUB_ACTIONS",
+  "GITHUB_EVENT_NAME",
+  "GITHUB_REF",
+  "GITHUB_REPOSITORY",
+  "GITHUB_REPOSITORY_ID",
+  "GITHUB_REPOSITORY_OWNER_ID",
+  "GITHUB_RUN_ATTEMPT",
+  "GITHUB_RUN_ID",
+  "GITHUB_SERVER_URL",
+  "GITHUB_SHA",
+  "GITHUB_WORKFLOW_REF",
+  "RUNNER_ENVIRONMENT",
+] as const;
+
+function npmEnvironment(
+  environment: PublishOptions["environment"],
+  home: string,
+): Record<string, string> {
+  const kept: Record<string, string> = { PATH: environment.PATH ?? "", HOME: home };
+  for (const name of NPM_ENVIRONMENT) {
+    const value = environment[name];
+    if (value !== undefined) kept[name] = value;
+  }
+  return kept;
+}
 
 export interface PublishOptions {
   /** The release folder the pack job uploaded: tarballs, SBOMs and SHA256SUMS. */
@@ -68,19 +104,21 @@ function releaseTarballs(directory: string, files: readonly string[], scope: str
 }
 
 /**
- * npm as the release runs it: in an empty folder of its own, with empty user and global
- * configuration, so no `.npmrc` in the checkout, above it or in the home folder can choose where
- * npm publishes or what it publishes with. (npm reads a project `.npmrc` from the nearest folder
- * with a package.json, which is this one.) The folder is removed afterwards.
+ * npm as the release runs it: in an empty folder of its own, which is also its home, with a user
+ * configuration that names only the registry, an empty global one, and only the environment
+ * NPM_ENVIRONMENT lists, so no `.npmrc` in the checkout, above it or in the home folder, and no
+ * variable, can choose where npm publishes or what it publishes with. (npm reads a project
+ * `.npmrc` from the nearest folder with a package.json, which is this one.) The folder is removed
+ * afterwards.
  */
 function isolatedNpm<T>(
-  run: CommandRunner,
+  options: PublishOptions,
   use: (npm: (args: readonly string[]) => ReturnType<CommandRunner>) => T,
 ): T {
   const folder = mkdtempSync(join(tmpdir(), "identgineer-npm-"));
   try {
     writeFileSync(join(folder, "package.json"), "{}\n");
-    writeFileSync(join(folder, "user.npmrc"), "");
+    writeFileSync(join(folder, "user.npmrc"), `registry=${options.settings.registry}\n`);
     writeFileSync(join(folder, "global.npmrc"), "");
     const flags = [
       "--userconfig",
@@ -88,7 +126,8 @@ function isolatedNpm<T>(
       "--globalconfig",
       join(folder, "global.npmrc"),
     ];
-    return use((args) => run("npm", [...args, ...flags], { cwd: folder }));
+    const env = npmEnvironment(options.environment, folder);
+    return use((args) => options.run("npm", [...args, ...flags], { cwd: folder, env }));
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
@@ -158,15 +197,15 @@ export function publishRelease(options: PublishOptions): { refusals: string[] } 
   const files = verifyChecksums(options.directory, options.expectedSums);
   const tarballs = releaseTarballs(options.directory, files, options.settings.scope);
   const { registry, scope } = options.settings;
-  return isolatedNpm(options.run, (npm) => {
+  return isolatedNpm(options, (npm) => {
     const printed = (args: readonly string[]): string => npm(args).stdout.trim();
     const refusals = publishRefusals(
       {
         ref: options.ref,
         npmVersion: printed(["--version"]),
         npmRegistries: {
-          registry: printed(["config", "get", "registry", "--registry", registry]),
-          scoped: printed(["config", "get", `${scope}:registry`, "--registry", registry]),
+          registry: printed(["config", "get", "registry"]),
+          scoped: printed(["config", "get", `${scope}:registry`]),
         },
         environment: options.environment,
         manifests: tarballs.map((tarball) => tarball.manifest),

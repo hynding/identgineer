@@ -13,11 +13,12 @@ export function capturesOutput(name: string, args: readonly string[]): boolean {
 export function runCommand(
   name: string,
   args: readonly string[],
-  options?: { readonly cwd: string },
+  options?: { readonly cwd: string; readonly env?: Readonly<Record<string, string>> },
 ): { status: number | null; stdout: string } {
   const captured = capturesOutput(name, args);
   const result = spawnSync(name, args, {
     cwd: options?.cwd,
+    env: options?.env ?? process.env,
     encoding: "utf8",
     stdio: ["ignore", captured ? "pipe" : "inherit", "inherit"],
   });
