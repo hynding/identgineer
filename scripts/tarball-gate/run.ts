@@ -20,6 +20,7 @@ import {
 } from "./packages.ts";
 import type { Problem } from "./problem.ts";
 import { readElements } from "../../packages/react/scripts/read-elements.ts";
+import { typedSnippets } from "./readme-snippets.ts";
 import { wrapperChecks } from "./react-wrapper-checks.ts";
 
 // Stencil's custom elements need a DOM to be imported: their entries are resolved and typed here, and
@@ -158,6 +159,10 @@ try {
       workspacePackages: names,
       usage: COMPONENTS_USAGE,
       usageFiles: {
+        ...typedSnippets(
+          "react-readme",
+          readFileSync(join(REPOSITORY_ROOT, "packages/react/README.md"), "utf8"),
+        ),
         "react-usage.ts": REACT_USAGE,
         "react-wrapper-checks.ts": wrapperChecks(
           readElements(

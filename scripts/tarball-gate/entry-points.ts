@@ -309,6 +309,7 @@ function checkTypes(
           target: "es2022",
           lib: ["es2022", "dom", "dom.iterable"],
           strict: true,
+          jsx: "react-jsx",
           skipLibCheck: false,
           noEmit: true,
           types: [],
