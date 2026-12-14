@@ -5,9 +5,7 @@
       "rule": "generic-assignment",
       "reason": "Placeholders that tell an operator what to put there (replace-with-...); the real values are set only in the server's environment",
       "lines": [
-        "2d57bb592dd61501558f877c2a30e6a1f0cc21a1c60d1f0bd00d80cf45514c12",
         "7e6a41d83fb790d025fc249606b211fc181607413b3f8d6eac0e5fb635477e7b",
-        "af873f2c93526a26d42314b85d542d20eee77449ca6f0b21a304089da30bcb9c",
         "ca7950cd4673bb1cf983482baac1357c7e10d3b309fdf8eb617d4f213a8911f6"
       ]
     },
@@ -18,25 +16,10 @@
       "lines": ["de98d399f0aca243354f670de1f23681a2981e4e2f587e7b9e3a34b7485a4c86"]
     },
     {
-      "path": "packages/brand/src/brand-kit-store.test.ts",
-      "rule": "generic-assignment",
-      "reason": "A marker text the test checks never reaches an error message; it is named SECRET for that, and is not a credential",
-      "lines": ["4804373216837b4e150535fff74969aa93f7e97dcae8a3f4e3d1cd265911f871"]
-    },
-    {
       "path": "scripts/example/manifest.test.ts",
       "rule": "generic-assignment",
       "reason": "The path of the tokens package's tarball, keyed by the package's name @identgineer/tokens",
       "lines": ["45e666c7dcb1c9a5a87050ea02da0dc242901706df314dd7b3080fe126e2cdd7"]
-    },
-    {
-      "path": "scripts/example/shared-smoke.ts",
-      "rule": "generic-assignment",
-      "reason": "Names of CSS custom properties (design tokens) the smoke test reads, given to a field called token",
-      "lines": [
-        "d046e588d674adff5dad49b57c38d9a28904b17bde59c9cf5e4e1868f635e2f6",
-        "b909fbf3ac2e0069cfda443209d51d3263f3ff17a22efdbe7459d03eea73810b"
-      ]
     }
   ]
 }

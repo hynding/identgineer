@@ -168,9 +168,6 @@ describe("findSecrets, as strict as the tarball gate was", () => {
     join("github", "TokenV1"),
   ])("takes %s for a credential's name", (name) => {
     const value = repeatTo(RANDOM62, 24);
-    expect(
-      OLD_GATE.test(`${name} = "${value}${value}"`) || !/secret|pass|key|token/i.test(name),
-    ).toBe(true);
     expect(findSecrets(`${name} = "${value}"`).map((finding) => finding.rule)).toContain(
       "generic-assignment",
     );

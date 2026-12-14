@@ -19,27 +19,25 @@ export interface SecretFinding {
   readonly column: number;
 }
 
-/** Name parts that say the value is a credential: `DB_PASSWORD`, `clientSecret`, `api-token`. */
-const CREDENTIAL_WORDS = new Set([
+/**
+ * Words that make a name a credential's wherever they stand in one of its parts: `mysecret`,
+ * `adminpassword`, `DB_PASSWORD2`, `stripeSecretKey`.
+ */
+const CREDENTIAL_WORDS = [
   "password",
-  "passwords",
   "passwd",
   "passphrase",
   "secret",
-  "secrets",
-  "token",
-  "tokens",
+  "credential",
   "apikey",
   "accesskey",
   "privatekey",
-  "secretkey",
-  "credential",
-  "credentials",
   "authtoken",
   "accesstoken",
   "refreshtoken",
-  "clientsecret",
-]);
+];
+/** Words that do only as a whole part, since they are inside ordinary words (`tokenizer`). */
+const CREDENTIAL_PARTS = new Set(["token", "tokens"]);
 const PAIRS = new Set(["api key", "access key", "private key", "secret key", "auth key"]);
 
 /** The words of a name, lower-cased: `clientSecret` and `CLIENT_SECRET` are both client, secret. */
@@ -54,7 +52,10 @@ function nameParts(name: string): string[] {
 function namesCredential(name: string): boolean {
   const parts = nameParts(name);
   return parts.some(
-    (part, index) => CREDENTIAL_WORDS.has(part) || PAIRS.has(`${part} ${parts[index + 1] ?? ""}`),
+    (part, index) =>
+      CREDENTIAL_WORDS.some((word) => part.includes(word)) ||
+      CREDENTIAL_PARTS.has(part) ||
+      PAIRS.has(`${part} ${parts[index + 1] ?? ""}`),
   );
 }
 
@@ -70,11 +71,33 @@ export function entropy(value: string): number {
   return bits;
 }
 
-/** Random enough to be a generated credential, rather than a word, a placeholder or a pattern. */
-const MINIMUM_ENTROPY = 3.5;
+/** A value a person typed as a stand-in: few characters, or one unit repeated (`changemechangeme`). */
+function isPlaceholder(value: string): boolean {
+  if (new Set(value).size < 6) return true;
+  for (let unit = 1; unit <= value.length / 2; unit += 1) {
+    if (value.length % unit === 0 && value.slice(0, unit).repeat(value.length / unit) === value) {
+      return true;
+    }
+  }
+  return false;
+}
 
+const WORDS = /^(?:[a-z]{2,64}|\d{1,3})(?:[-_.](?:[a-z]{2,64}|\d{1,3})){1,64}$/;
+
+/**
+ * Whether a value given to a credential's name is one. As long as the tarball gate asked (32
+ * characters), any value but a placeholder is; a shorter one must hold a digit, or mix cases with the
+ * spread of a generated value. No floor on entropy alone: random hex often falls under one.
+ */
 function looksGenerated(value: string): boolean {
-  return entropy(value) >= MINIMUM_ENTROPY;
+  if (isPlaceholder(value)) return false;
+  // Lower-case words and small numbers joined by dashes, underscores or dots, as a test's mock
+  // values are (`session-1.refresh-secret-1`). The gate never took a value with a dot, so only a
+  // shorter one, or one with a dot, is read so.
+  if ((value.length < 32 || value.includes(".")) && WORDS.test(value)) return false;
+  if (value.length >= 32) return true;
+  if (/\d/.test(value)) return true;
+  return /[a-z]/.test(value) && /[A-Z]/.test(value) && entropy(value) >= 3.5;
 }
 
 export const SECRET_RULES: readonly SecretRule[] = [
@@ -87,21 +110,25 @@ export const SECRET_RULES: readonly SecretRule[] = [
     id: "github-token",
     kind: "a GitHub token",
     patterns: [
-      /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{36,255}\b/,
-      /\bgithub_pat_[A-Za-z0-9_]{22,255}/,
+      /(?<![A-Za-z0-9])(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{36,255}\b/,
+      /(?<![A-Za-z0-9])github_pat_[A-Za-z0-9_]{22,255}/,
     ],
   },
-  { id: "npm-token", kind: "an npm token", patterns: [/\bnpm_[A-Za-z0-9]{36}\b/] },
+  { id: "npm-token", kind: "an npm token", patterns: [/(?<![A-Za-z0-9])npm_[A-Za-z0-9]{36}\b/] },
   {
     id: "aws-access-key-id",
     kind: "an AWS access key id",
-    patterns: [/\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/],
+    patterns: [/(?<![A-Za-z0-9])(?:AKIA|ASIA)[0-9A-Z]{16}\b/],
   },
-  { id: "slack-token", kind: "a Slack token", patterns: [/\bxox[abprs]-[A-Za-z0-9-]{10,255}/] },
+  {
+    id: "slack-token",
+    kind: "a Slack token",
+    patterns: [/(?<![A-Za-z0-9])xox[abprs]-[A-Za-z0-9-]{10,255}/],
+  },
   {
     id: "sk-key",
     kind: "an API key that starts with sk-",
-    patterns: [/\bsk-[A-Za-z0-9_-]{32,255}/],
+    patterns: [/(?<![A-Za-z0-9])sk-[A-Za-z0-9_-]{32,255}/],
   },
   {
     id: "generic-assignment",
@@ -120,7 +147,9 @@ export const SECRET_RULES: readonly SecretRule[] = [
 ];
 
 /** Every credential on one line, by rule, with the column where it starts. */
-export function findSecrets(line: string): SecretFinding[] {
+export function findSecrets(text: string): SecretFinding[] {
+  // A file with Windows line ends leaves a carriage return on each line it is split into.
+  const line = text.endsWith("\r") ? text.slice(0, -1) : text;
   const findings: SecretFinding[] = [];
   for (const rule of SECRET_RULES) {
     for (const pattern of rule.patterns) {
