@@ -50,6 +50,8 @@ export interface ApacheOptions {
   readonly modules?: readonly string[];
   /** Settings of the host's own for the site's folder, as a host may add them. */
   readonly hostSettings?: readonly string[];
+  /** Files of the site, by their path in it, left executable: a CGI script the host runs. */
+  readonly scripts?: readonly string[];
 }
 
 export interface RunningApache {
@@ -146,11 +148,13 @@ export async function startApache({
   port,
   modules = HOST_MODULES,
   hostSettings = [],
+  scripts = [],
 }: ApacheOptions): Promise<RunningApache> {
   const folder = mkdtempSync(join(tmpdir(), "site-apache-"));
   const site = join(folder, "www");
   cpSync(root, site, { recursive: true });
   readableByAll(folder);
+  for (const script of scripts) chmodSync(join(site, script), 0o755);
   writeFileSync(join(folder, "mime.types"), "");
   writeFileSync(
     join(folder, "apache.conf"),
@@ -162,6 +166,9 @@ export async function startApache({
       PATH: process.env.PATH ?? "",
     },
     stdio: ["ignore", "ignore", "pipe"],
+    // A group of its own: the prefork server stops by signalling its whole group, which would
+    // otherwise be this process's too.
+    detached: true,
   });
   let output = "";
   child.stderr.on("data", (chunk: Buffer) => {
