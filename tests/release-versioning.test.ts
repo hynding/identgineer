@@ -12,7 +12,6 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { gunzipSync } from "node:zlib";
 import { afterAll, describe, expect, it } from "vitest";
 import {
   packageDirectory,
@@ -20,6 +19,7 @@ import {
   SHIPPED_PACKAGE_DIRECTORIES,
   type ShippedPackageDirectory,
 } from "../scripts/tarball-gate/packages.ts";
+import { readPackedManifest } from "../scripts/release/tarball.ts";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const COMPONENTS = "@identgineer/components";
@@ -208,7 +208,7 @@ describe("pnpm changeset version, run on a copy of the workspace", () => {
   );
 });
 
-/** The packed package.json of a package, read from the tar stream. */
+/** The packed package.json of a package. */
 function packedManifest(directory: ShippedPackageDirectory): Manifest {
   const destination = temporary("identgineer-ranges-");
   const run = spawnSync("pnpm", ["pack", "--pack-destination", destination], {
@@ -217,17 +217,7 @@ function packedManifest(directory: ShippedPackageDirectory): Manifest {
   });
   if (run.status !== 0) throw new Error(`pnpm pack failed in ${directory}:\n${run.stderr}`);
   const [tarball] = readdirSync(destination);
-  const tar = gunzipSync(readFileSync(join(destination, tarball ?? "")));
-  for (let offset = 0; offset + 512 <= tar.length;) {
-    const name = tar.toString("utf8", offset, offset + 100).replace(/\0.*$/s, "");
-    const size = Number.parseInt(tar.toString("utf8", offset + 124, offset + 136).trim(), 8);
-    if (name === "") break;
-    if (name === "package/package.json") {
-      return JSON.parse(tar.toString("utf8", offset + 512, offset + 512 + size)) as Manifest;
-    }
-    offset += 512 + Math.ceil(size / 512) * 512;
-  }
-  throw new Error(`no package.json in the tarball of ${directory}`);
+  return readPackedManifest(readFileSync(join(destination, tarball ?? ""))) as Manifest;
 }
 
 describe.each(SHIPPED_PACKAGE_DIRECTORIES)("the packed ranges of %s", (directory) => {

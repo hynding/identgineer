@@ -2,13 +2,13 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { gunzipSync } from "node:zlib";
 import { afterAll, describe, expect, it } from "vitest";
 import {
   packageDirectory,
   SHIPPED_PACKAGE_DIRECTORIES,
   type ShippedPackageDirectory,
 } from "../scripts/tarball-gate/packages.ts";
+import { readPackedManifest } from "../scripts/release/tarball.ts";
 
 // A release publishes the tarballs the gate checked, and proves it by their checksums, so packing the
 // same tree twice has to give the same bytes. pnpm writes a dependency field's keys in the order its
@@ -40,24 +40,6 @@ function pack(directory: ShippedPackageDirectory): Buffer {
   return readFileSync(join(destination, tarball));
 }
 
-/** The packed package.json, read from the tar stream (its 512-byte headers, then the file). */
-function packedManifest(tarball: Buffer): Record<string, unknown> {
-  const tar = gunzipSync(tarball);
-  for (let offset = 0; offset + 512 <= tar.length;) {
-    const name = tar.toString("utf8", offset, offset + 100).replace(/\0.*$/s, "");
-    const size = Number.parseInt(tar.toString("utf8", offset + 124, offset + 136).trim(), 8);
-    if (name === "") break;
-    if (name === "package/package.json") {
-      return JSON.parse(tar.toString("utf8", offset + 512, offset + 512 + size)) as Record<
-        string,
-        unknown
-      >;
-    }
-    offset += 512 + Math.ceil(size / 512) * 512;
-  }
-  throw new Error("no package/package.json in the tarball");
-}
-
 describe.each(SHIPPED_PACKAGE_DIRECTORIES)("the tarball of %s", (directory) => {
   it(
     `is the same bytes each time it is packed (${String(PACKS)} packs)`,
@@ -76,7 +58,7 @@ describe.each(SHIPPED_PACKAGE_DIRECTORIES)("the tarball of %s", (directory) => {
       const source = JSON.parse(
         readFileSync(join(packageDirectory(directory), "package.json"), "utf8"),
       ) as Record<string, unknown>;
-      const packed = packedManifest(pack(directory));
+      const packed = readPackedManifest(pack(directory)) as unknown as Record<string, unknown>;
       for (const field of DEPENDENCY_FIELDS) {
         const written = source[field];
         if (written === undefined) continue;
