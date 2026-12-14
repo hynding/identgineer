@@ -29,6 +29,14 @@ describe("the verify job", () => {
     expect(steps).toContain("pnpm build");
     expect(steps.indexOf("pnpm build")).toBeLessThan(steps.indexOf("pnpm test"));
   });
+
+  // pnpm test runs the root config's projects on a runner with no Apache: a project that took in
+  // the Apache tests would fail there. They run in the site-apache job from their own configs.
+  it("runs no Apache test, since it installs no Apache", () => {
+    const config = readFileSync(new URL("../vitest.config.ts", import.meta.url), "utf8");
+    const includes = [...config.matchAll(/include: \[([^\]]*)\]/g)].map((match) => match[1] ?? "");
+    expect(includes.filter((patterns) => patterns.includes("apache.test"))).toEqual([]);
+  });
 });
 
 // The gate packs what is built, so with no build it would find every dist missing, or, worse, stale.
@@ -160,7 +168,7 @@ describe("the site-apache job", () => {
 
   // The CMS's .htaccess files under the same Apache (cms/tests/htaccess.apache.test.ts).
   it("runs the CMS's Apache tests once Apache is installed", () => {
-    const cms = "pnpm vitest run --project cms-apache";
+    const cms = "pnpm vitest run --config cms/vitest.apache.config.ts";
     expect(at(cms)).toBeGreaterThanOrEqual(0);
     expect(block.indexOf(INSTALL)).toBeLessThan(block.indexOf(cms));
   });
