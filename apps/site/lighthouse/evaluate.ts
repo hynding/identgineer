@@ -14,6 +14,8 @@ export interface Budget {
   readonly cssBytes: number;
   readonly fontBytes: number;
   readonly imageBytes: number;
+  /** The page's HTML documents, its frames' with its own. */
+  readonly documentBytes: number;
   readonly requestCount: number;
 }
 
@@ -75,6 +77,7 @@ function mediansOf(runs: readonly RunSummary[], excluded: readonly string[]): Me
       css: medianOf(runs, (run) => run.bytes.css),
       font: medianOf(runs, (run) => run.bytes.font),
       image: medianOf(runs, (run) => run.bytes.image),
+      document: medianOf(runs, (run) => run.bytes.document),
     },
     requestCount: medianOf(runs, (run) => run.requestCount),
   };
@@ -146,6 +149,10 @@ function perRunLimits(budget: Budget, excluded: readonly string[]): PerRun[] {
     { limit: over("CSS", budget.cssBytes, " bytes"), value: (run) => run.bytes.css },
     { limit: over("fonts", budget.fontBytes, " bytes"), value: (run) => run.bytes.font },
     { limit: over("images", budget.imageBytes, " bytes"), value: (run) => run.bytes.image },
+    {
+      limit: over("documents", budget.documentBytes, " bytes"),
+      value: (run) => run.bytes.document,
+    },
     { limit: over("", budget.requestCount, " requests"), value: (run) => run.requestCount },
   ];
 }

@@ -1348,8 +1348,20 @@ the `.htaccess` the build writes beside it (below, "Shared hosting"). It is
   the prerender renames every chunk by a digest of the bytes it is served with, after the chunks it
   names are renamed (`scripts/content-names.ts`). Chunks that import each other cannot each hold
   the other's digest, so they are named together, by a digest of their bytes with their names of
-  each other taken out and each one's place among them; a name still stands for one content. The
-  entry (`build/site.esm.js`) keeps its name, holds the new names, and is asked for again;
+  each other taken out and each one's place among them, a place that depends on their bytes and on
+  which of them names which alone, so the same chunks are named the same whatever Stencil called
+  them; a name still stands for one content, and two contents given one name, or two names that
+  differ only in case, fail the build. A name is the first 8 characters of the digest in base64url,
+  48 bits. The entry (`build/site.esm.js`) keeps its name, holds the new names, and is asked for
+  again. Those names cost bytes: the entry's loader map names every lazily loaded bundle, which
+  Stencil had named by 32 bits in hex, and 48 bits do not compress (54 more bytes of the entry as
+  gzip sends it, on every page). Names in lower case, which would keep 48 bits only by being longer,
+  cost more, not less: 4 to 36 bytes more JavaScript on a page as 10 characters of base32, 102 to
+  208 as 12 of hex.
+  Components used together are bundled together instead (`stencil.config.ts`): a parent with the
+  children it holds and the layout primitives as one family, eight bundles and their names fewer,
+  which keeps every page's JavaScript within the budget it had before (below, "The budgets"); the
+  pages of the six layout primitives load the family, about 1.5 KB more each;
 - `files` names, by its path in `www`, each account page with the headers it adds
   (`Cache-Control: no-store`, `X-Robots-Tag: noindex`, and for the password reset, whose address carries
   its code until the page takes it out, `Referrer-Policy: no-referrer`). The reset page also says
@@ -1759,32 +1771,43 @@ page that needs more is named in `PAGE_BUDGETS` with its reason, and may not be 
 
 | Measurement              | Budget        | Most any page measured                                                                                                                                                                                                                      |
 | ------------------------ | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Performance              | 95            | 97 at the lowest median (the home page in three layouts), 90 in the lowest single run; the brand demo's medians are 100 (see its section)                                                                                                   |
+| Performance              | 95            | 98 at the lowest median (the home page), 95 in the lowest single run; the brand demo's medians are 100 (see its section)                                                                                                                    |
 | Accessibility            | 95            | 100 in every run                                                                                                                                                                                                                            |
 | Best practices           | 95            | 96 in every run of the pages with a backend (the CMS's 401) and of the 404 pages (their 404)                                                                                                                                                |
 | SEO                      | 95            | 100 in every run, the noindex pages without `is-crawlable` (below)                                                                                                                                                                          |
-| Largest contentful paint | 2.5 s         | 1356 ms at the slowest median; a single run up to 3.5 s                                                                                                                                                                                     |
-| Total blocking time      | 300 ms        | 207 ms at the slowest median (the home page in the bento layout); 251 ms in a run; the brand demo's medians are 50 to 76 ms                                                                                                                 |
-| Cumulative layout shift  | 0.02          | 0 in every median; 0.043 in the worst of 1470 runs                                                                                                                                                                                          |
-| JavaScript               | 135,300 bytes | 133,941 (`/components/idg-profile/`; the home page 133,684); each its own budget (below): the sandbox 166,650, the brand demo 167,056, the identity demo 139,510, the tracking demo 141,735, the brand components' pages 154,762 to 181,579 |
+| Largest contentful paint | 2.5 s         | 1356 ms at the slowest median but the sandbox's 1653 ms; a single run up to 3.5 s                                                                                                                                                           |
+| Total blocking time      | 300 ms        | 165 ms at the slowest median (the home page in the bento layout); 256 ms in a run; the brand demo's medians are 50 to 76 ms                                                                                                                 |
+| Cumulative layout shift  | 0.02          | 0 in every median; 0.048 in the worst run                                                                                                                                                                                                   |
+| JavaScript               | 135,300 bytes | 133,868 (`/components/idg-profile/`; the home page 133,611); each its own budget (below): the sandbox 166,508, the brand demo 166,983, the identity demo 139,437, the tracking demo 141,662, the brand components' pages 154,689 to 181,506 |
 | CSS                      | 28,300 bytes  | 27,986 (every page of the shell); each its own budget (below): the sandbox 39,521, the brand demo 30,953, the identity demo 29,576, the tracking demo 29,784                                                                                |
+| Documents                | 43,900 bytes  | 43,373 (`/variations/`; the home page 42,774); its own budget (below): the sandbox 92,529, its frame's document with its own                                                                                                                |
 | Fonts, images            | 0             | 0                                                                                                                                                                                                                                           |
-| Requests                 | 55            | 51 (the home page in every layout; the brand demo 46)                                                                                                                                                                                       |
+| Requests                 | 55            | 50 (the home page in a layout; the brand demo 46)                                                                                                                                                                                           |
 
 The byte budgets are a little over the most any page measured: about 1%, rounded up to the
 hundred, from all 103 pages measured with `node lighthouse/run.ts` in full Chromium, five runs each
 (the bytes are the same in every run), and a test holds each limit to its measurement
 (`lighthouse/budgets.test.ts`). A page over the default has its own limits in `PAGE_BUDGETS`:
 
-| Page                                                             | JavaScript (measured) | CSS (measured)  |
-| ---------------------------------------------------------------- | --------------------- | --------------- |
-| the default                                                      | 135,300 (133,941)     | 28,300 (27,986) |
-| `/sandbox/`                                                      | 168,400 (166,650)     | 40,000 (39,521) |
-| `/sandbox/brand/`                                                | 168,800 (167,056)     | 31,300 (30,953) |
-| `/sandbox/identity/`                                             | 141,000 (139,510)     | 29,900 (29,576) |
-| `/sandbox/tracking/`                                             | 143,200 (141,735)     | 30,100 (29,784) |
-| `/components/idg-brand-editor/`, `/components/idg-brand-export/` | 183,400 (181,579)     | the default     |
-| `/components/idg-brand-guidelines/`, `-logo/`, `-swatches/`      | 156,400 (154,762)     | the default     |
+| Page                                                             | JavaScript (measured) | CSS (measured)  | Documents (measured) |
+| ---------------------------------------------------------------- | --------------------- | --------------- | -------------------- |
+| the default                                                      | 135,300 (133,868)     | 28,300 (27,986) | 43,900 (43,373)      |
+| `/sandbox/`                                                      | 168,200 (166,508)     | 40,000 (39,521) | 93,500 (92,529)      |
+| `/sandbox/brand/`                                                | 168,700 (166,983)     | 31,300 (30,953) | the default          |
+| `/sandbox/identity/`                                             | 140,900 (139,437)     | 29,900 (29,576) | the default          |
+| `/sandbox/tracking/`                                             | 143,100 (141,662)     | 30,100 (29,784) | the default          |
+| `/components/idg-brand-editor/`, `/components/idg-brand-export/` | 183,400 (181,506)     | the default     | the default          |
+| `/components/idg-brand-guidelines/`, `-logo/`, `-swatches/`      | 156,300 (154,689)     | the default     | the default          |
+
+No limit is higher than before the client build's chunks were named by their bytes (above, "The
+policy"), which a test holds (`lighthouse/budgets.test.ts`): the names cost each page 40 to 65
+bytes of JavaScript, and regrouping the bundles gave more back. The documents were first measured
+then, and each page's is 5.9 to 8.6 KB larger than before as gzip sends it (8.9 to 12.5 KB of
+HTML): the import map, about 5.0 KB, which gives the integrity of each of the build's files and
+is the same on every page, and the policy each page states, about 2.3 KB, which repeats the header's
+so that a host that drops the headers serves it too. Neither can be shorter without weakening it: a
+page may load any chunk of the build (its loader names every component), so its import map names
+them all, and the policy holds the hash of every inline style.
 
 The figures in the rest of this section, and in the sections above, were measured when each change
 was made, against the budgets of the time, while every response carried a page's headers, its

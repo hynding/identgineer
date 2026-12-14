@@ -336,7 +336,7 @@ describe("what a page is judged by", () => {
     [
       "document",
       30_001,
-      "/page/: documents 30001 bytes is over the budget of 30000 bytes in runs 3, 4",
+      "/page/: documents 30001 bytes is over the budget of 30000 bytes in run 4",
     ],
   ])(
     "is every run for the %s bytes: one run over is enough to fail, with the most it measured",

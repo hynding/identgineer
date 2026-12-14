@@ -22,12 +22,14 @@ export const DEFAULT_BUDGET: Budget = {
   largestContentfulPaintMs: 2_500,
   totalBlockingTimeMs: 300,
   cumulativeLayoutShift: 0.02,
-  // The most of any page without limits of its own: 133,941 (/components/idg-profile/) and 27,986.
+  // The most of any page without limits of its own: 133,868 (/components/idg-profile/) and 27,986.
   javascriptBytes: 135_300,
   cssBytes: 28_300,
   // The site names the fonts of the visitor's machine and loads no file, and draws no image.
   fontBytes: 0,
   imageBytes: 0,
+  // The page's HTML: 43,373 at the most (/variations/), its import map and its policy among it.
+  documentBytes: 43_900,
   requestCount: 55,
 };
 
@@ -57,61 +59,62 @@ export const PAGE_BUDGETS: Readonly<Record<string, PageBudget>> = {
   "/sandbox/identity/": {
     reason:
       "The page runs the identity demo, whose flows and requests load the identity client: " +
-      "139,510 bytes of JavaScript in every run, over the 133,941 of any page without limits of " +
+      "139,437 bytes of JavaScript in every run, over the 133,868 of any page without limits of " +
       "its own. It loads a stylesheet of its own besides the tokens, the site's and the table " +
       `cards' (assets/demo.css, 5,596 bytes, 1,161 as gzip): 29,576 bytes of style, over the ${SHELL_STYLE} ` +
       "of every other page. The table cards' file is linked by every page of the shell " +
       "(checks/built-site.test.ts), and a rule added to the site's own stylesheet would be loaded " +
       "by every page, so the page keeps its own.",
-    limits: { javascriptBytes: 141_000, cssBytes: 29_900 },
+    limits: { javascriptBytes: 140_900, cssBytes: 29_900 },
   },
   "/sandbox/tracking/": {
     reason:
       "The page runs the tracking demo, whose state and requests load the tracking client: " +
-      "141,735 bytes of JavaScript in every run. It loads one stylesheet of its own besides the " +
+      "141,662 bytes of JavaScript in every run. It loads one stylesheet of its own besides the " +
       "tokens, the site's and the table cards' (assets/tracking-demo.css, 7,305 bytes: the " +
       "identity demo's rules, 5,596, then the page's own, in one file built when the page is " +
       `prerendered): 29,784 bytes of style, over the ${SHELL_STYLE} of every other page. The shared ` +
       "rules are not in the site's own stylesheet, which every page loads.",
-    limits: { javascriptBytes: 143_200, cssBytes: 30_100 },
+    limits: { javascriptBytes: 143_100, cssBytes: 30_100 },
   },
   "/sandbox/brand/": {
     reason:
       "The page draws the logo, with the library's card, alert, progress bar, stat and badges: " +
-      "167,056 bytes of JavaScript in every run. The brand generator, the editor and the session " +
+      "166,983 bytes of JavaScript in every run. The brand generator, the editor and the session " +
       "that holds them are not part of that: they are loaded when a visitor asks for the editor, " +
       "the export or the colours of the saved kit, and cost nothing before. It loads one " +
       "stylesheet of its own besides the tokens, the site's and the table cards' " +
       "(assets/brand-demo.css, 13,018 bytes: the demo pages' shared rules, the page's own and the " +
       "example kit's theme as the brand package emits it, in one file built when the page is " +
       "prerendered): 30,953 bytes of style in every run.",
-    limits: { javascriptBytes: 168_800, cssBytes: 31_300 },
+    limits: { javascriptBytes: 168_700, cssBytes: 31_300 },
   },
   "/sandbox/": {
     reason:
-      `${SANDBOX_FRAME_LOAD}166,650 bytes of JavaScript and 39,521 of style in every run, ` +
-      "the frame's 33,018 and 9,248 of them.",
-    limits: { javascriptBytes: 168_400, cssBytes: 40_000 },
+      `${SANDBOX_FRAME_LOAD}166,508 bytes of JavaScript and 39,521 of style in every run, ` +
+      "the frame's included, and its document with the page's: 92,529 bytes, the page holding " +
+      "the catalogue of every component the sandbox previews and the frame a catalogue of its own.",
+    limits: { javascriptBytes: 168_200, cssBytes: 40_000, documentBytes: 93_500 },
   },
   "/components/idg-brand-editor/": {
-    reason: `${BRAND_CHUNKS}181,579 bytes of JavaScript in every run, with the export's page the most.`,
+    reason: `${BRAND_CHUNKS}181,506 bytes of JavaScript in every run, with the export's page the most.`,
     limits: { javascriptBytes: 183_400 },
   },
   "/components/idg-brand-export/": {
-    reason: `${BRAND_CHUNKS}181,579 bytes of JavaScript in every run, with the editor's page the most.`,
+    reason: `${BRAND_CHUNKS}181,506 bytes of JavaScript in every run, with the editor's page the most.`,
     limits: { javascriptBytes: 183_400 },
   },
   "/components/idg-brand-guidelines/": {
-    reason: `${BRAND_CHUNKS}154,762 bytes of JavaScript in every run.`,
-    limits: { javascriptBytes: 156_400 },
+    reason: `${BRAND_CHUNKS}154,689 bytes of JavaScript in every run.`,
+    limits: { javascriptBytes: 156_300 },
   },
   "/components/idg-brand-logo/": {
-    reason: `${BRAND_CHUNKS}154,762 bytes of JavaScript in every run.`,
-    limits: { javascriptBytes: 156_400 },
+    reason: `${BRAND_CHUNKS}154,689 bytes of JavaScript in every run.`,
+    limits: { javascriptBytes: 156_300 },
   },
   "/components/idg-brand-swatches/": {
-    reason: `${BRAND_CHUNKS}154,762 bytes of JavaScript in every run.`,
-    limits: { javascriptBytes: 156_400 },
+    reason: `${BRAND_CHUNKS}154,689 bytes of JavaScript in every run.`,
+    limits: { javascriptBytes: 156_300 },
   },
 };
 
