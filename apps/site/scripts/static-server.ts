@@ -46,13 +46,17 @@ const WELL_KNOWN = ".well-known";
 /**
  * Whether a file of the built folder (by its path in it) is the deployment's and not the site's, and
  * so is answered as missing: a file or folder whose name starts with a dot (`.htaccess`, a version
- * control folder), but for `.well-known`; a source map; and the headers file.
+ * control folder), but for `.well-known`; a source map; a leftover copy an editor or a deployment
+ * may leave beside a file (`LEFTOVER_ENDINGS`); and the headers file.
  */
+const LEFTOVER_ENDINGS = ["~", ".bak", ".orig", ".swp"];
+
 export function refusedFile(file: string): boolean {
   const names = file.split("/");
   return (
     names.some((name, index) => name.startsWith(".") && !(index === 0 && name === WELL_KNOWN)) ||
     file.endsWith(".map") ||
+    LEFTOVER_ENDINGS.some((ending) => file.endsWith(ending)) ||
     file === HEADERS_FILE
   );
 }

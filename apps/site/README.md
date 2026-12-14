@@ -1404,8 +1404,9 @@ with the same types and charsets (`AddType`, from the local server's `CONTENT_TY
 `mod_rewrite`:
 
 - a file or folder whose name starts with a dot (`.htaccess`, a version control folder) but
-  `.well-known`, a source map and `_headers.json` are the deployment's, not the site's: both servers
-  answer them with the 404 page (`refusedFile`);
+  `.well-known`, a source map, a copy an editor or a deployment leaves beside a file (`~`, `.bak`,
+  `.orig`, `.swp`) and `_headers.json` are the deployment's, not the site's: both servers answer
+  them with the 404 page (`refusedFile`);
 - a folder asked for without its slash is redirected to it (308, its query dropped, as the local
   server does), and a folder without an index is missing, so no folder is ever listed;
 - a request for the site's own host (`IDG_SITE_URL`) over plain HTTP is redirected to the same
