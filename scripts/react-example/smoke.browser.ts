@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { expect, test as base, type Page } from "@playwright/test";
 import { inlineCodeProblems, snapshotProblems } from "./inline-code.ts";
 import { BUILT_EXAMPLE } from "./paths.ts";
@@ -201,6 +201,20 @@ test("form= names a form elsewhere on the page: the control is in its data and t
   await expect(page.locator("#subscribed")).toHaveText("Subscribed: ada@example.test");
 });
 
+// React reports a hydration mismatch in a development build only, so this is the one that has the page
+// (dist/dev, built beside the production build). Any warning fails the test, like every other.
+test("hydrating server markup raises no warning, and ends with the props set", async ({ page }) => {
+  await page.goto("/dev/hydrate.html");
+  await expect(page.locator("idg-input#h-input.hydrated")).toHaveCount(1);
+  await expect(page).toHaveTitle(/server markup in place/);
+  await expect(page.locator("#h-input")).toHaveJSProperty("value", "Ada");
+  await expect(page.locator("#h-input")).toHaveJSProperty("spellcheck", "false");
+  await expect(page.locator("#h-input input")).toHaveAttribute("spellcheck", "false");
+  await expect(page.locator("#h-check")).toHaveJSProperty("checked", false);
+  await expect(page.locator("#h-button")).toHaveJSProperty("disabled", false);
+  await expect(page.locator("#h-input")).toHaveClass(/wide/);
+});
+
 test("a dialog opens through a typed ref and reports why it closed", async ({ page }) => {
   await open(page);
   await page.locator("#open-dialog").click();
@@ -231,7 +245,10 @@ test.describe("the built page", () => {
     );
 
   test("holds no eval, no new Function and no inline script", async () => {
-    const scripts = files(BUILT_EXAMPLE).filter((file) => file.endsWith(".js"));
+    // The development build under dist/dev is a test page's, and is not the example.
+    const scripts = files(BUILT_EXAMPLE).filter(
+      (file) => file.endsWith(".js") && !file.startsWith(join(BUILT_EXAMPLE, "dev") + sep),
+    );
     expect(scripts.length).toBeGreaterThan(0);
     for (const file of scripts) {
       const text = readFileSync(file, "utf8");

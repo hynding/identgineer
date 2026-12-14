@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.node.json",
-    "build": "vite build",
+    "build": "vite build && NODE_ENV=development vite build --mode development --base /dev/ --outDir dist/dev",
     "dev": "vite"
   },
   "dependencies": {

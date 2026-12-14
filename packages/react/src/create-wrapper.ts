@@ -228,7 +228,9 @@ export function createWrapper<Element extends object, Own extends object>(
       };
     }, []);
 
-    return createElement(tag, { ...attributes, ref: setHost });
+    // The element changes its own host when it starts (classes, attributes) before React compares it
+    // with the server's markup: that is no mismatch, and the warning is switched off for this element.
+    return createElement(tag, { ...attributes, suppressHydrationWarning: true, ref: setHost });
   });
   Wrapper.displayName = tag;
   return Wrapper;
