@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { RULES, gradeFor, gradePage, type PageResponses } from "./header-grade";
+import {
+  RULES,
+  gradeFor,
+  gradePage,
+  structuredFieldToken,
+  type PageResponses,
+} from "./header-grade";
 
 const URL_GRADED = new URL("https://identgineer.example/docs/");
 
@@ -488,4 +494,49 @@ describe("the cookie test", () => {
       "The page sets a cookie: the grade does not judge cookies, which the site never sets",
     );
   });
+});
+
+describe("the token of a structured field", () => {
+  it.each([
+    ["same-origin", "same-origin"],
+    ["  same-origin  ", "same-origin"],
+    ['same-origin; report-to="a"', "same-origin"],
+    ['same-origin;report-to="a;b"', "same-origin"],
+    ["require-corp; a; b=1; c=?0", "require-corp"],
+    ["*", "*"],
+    ["same origin", null],
+    ["", null],
+    ["1", null],
+    ['same-origin; a="x', null],
+    ['same-origin; a=x"y', null],
+    ["same-origin; A=1", null],
+    ["same-origin;", null],
+  ])("reads %j as %j", (value, token) => {
+    expect(structuredFieldToken(value)).toBe(token);
+  });
+
+  // An input that a pattern with a parameter value read two ways would take exponential time over.
+  const adversarial = (length: number): string =>
+    `*;*=${'"";*='.repeat(Math.ceil(length / 5))}`.slice(0, length) + " x";
+
+  it.each([1024, 100_000])(
+    "answers within a time bound for %i characters built to backtrack",
+    (length) => {
+      const started = performance.now();
+      expect(structuredFieldToken(adversarial(length))).toBeNull();
+      expect(performance.now() - started).toBeLessThan(100);
+    },
+    5_000,
+  );
+
+  it("grades a page whose opener policy is built to backtrack within a time bound", () => {
+    const started = performance.now();
+    expect(
+      resultOf(
+        "cross-origin-opener-policy",
+        responses({ ...SITE_HEADERS, "cross-origin-opener-policy": adversarial(100_000) }),
+      ),
+    ).toEqual({ result: "coop-header-invalid", modifier: -5 });
+    expect(performance.now() - started).toBeLessThan(500);
+  }, 5_000);
 });

@@ -276,7 +276,7 @@ function cookies({ page }: PageResponses): string {
 }
 
 /** A structured field's token (RFC 8941), with any parameters after it; otherwise null. */
-function token(value: string): string | null {
+export function structuredFieldToken(value: string): string | null {
   const match =
     /^([A-Za-z*][!#$%&'*+.^_`|~0-9A-Za-z:/-]*)(?:\s*;\s*[a-z*][a-z0-9_.*-]*(?:=(?:"[^"\\]*"|[^\s;]+))?)*$/.exec(
       value.trim(),
@@ -294,7 +294,7 @@ function openerOrEmbedder(
   if (values.length > 1) return `${prefix}-header-invalid`;
   const [value] = values;
   if (value === undefined) return `${prefix}-not-implemented`;
-  return policies[token(value.slice(0, 1024)) ?? ""] ?? `${prefix}-header-invalid`;
+  return policies[structuredFieldToken(value.slice(0, 1024)) ?? ""] ?? `${prefix}-header-invalid`;
 }
 
 function crossOriginEmbedderPolicy({ page }: PageResponses): string {
