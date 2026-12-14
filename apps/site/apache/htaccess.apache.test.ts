@@ -102,6 +102,7 @@ describe("Apache with the site's .htaccess", () => {
       );
     }
     expect(differences, apache.errors()).toEqual([]);
+    console.info(`Apache and the local server answered all ${String(paths.length)} paths alike.`);
     // Neither serves a file left beside the site.
     for (const file of PLANTED)
       expect((await ask(apache.origin, `/${file}`)).status, file).toBe(404);
@@ -201,7 +202,8 @@ describe("Apache whose host sets an expiry for every file", () => {
 
   it("answers every path as the local server does, with no expiry of the host's", async () => {
     const differences: string[] = [];
-    for (const path of comparedPaths(filesIn(WWW))) {
+    const paths = comparedPaths(filesIn(WWW));
+    for (const path of paths) {
       const [here, there] = await Promise.all([ask(LOCAL, path), ask(apache.origin, path)]);
       differences.push(
         ...answerDifferences(
@@ -212,6 +214,9 @@ describe("Apache whose host sets an expiry for every file", () => {
       );
     }
     expect(differences, apache.errors()).toEqual([]);
+    console.info(
+      `With the host's expiry on, all ${String(paths.length)} paths were answered alike.`,
+    );
   }, 120_000);
 });
 
