@@ -79,16 +79,24 @@ export function defineSharedSmoke(name: FrameworkName): void {
   }) => {
     await open(page);
     // The browser reports what its document holds; the rules are the ones the built file is held to.
-    const snapshot = await page.evaluate(() => ({
-      scripts: Array.from(document.scripts, (script) => ({
-        hasSrc: script.hasAttribute("src"),
-        text: script.textContent,
-      })),
-      elements: Array.from(document.querySelectorAll("*"), (element) => ({
-        tag: element.localName,
-        attributes: Array.from(element.attributes, ({ name, value }) => ({ name, value })),
-      })),
-    }));
+    const snapshot = await page.evaluate(() => {
+      // The contents of a <template> are inert and not in the document's own list of elements.
+      const rootsOf = (root: ParentNode): Element[] =>
+        Array.from(root.querySelectorAll("*")).flatMap((element) => [
+          element,
+          ...(element instanceof HTMLTemplateElement ? rootsOf(element.content) : []),
+        ]);
+      const elements = rootsOf(document);
+      return {
+        scripts: elements
+          .filter((element) => element.localName === "script")
+          .map((script) => ({ hasSrc: script.hasAttribute("src"), text: script.textContent })),
+        elements: elements.map((element) => ({
+          tag: element.localName,
+          attributes: Array.from(element.attributes, ({ name, value }) => ({ name, value })),
+        })),
+      };
+    });
     const found = snapshotProblems(snapshot, page.url());
     expect(found).toEqual([]);
   });

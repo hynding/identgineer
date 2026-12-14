@@ -8,6 +8,8 @@ interface DomElement {
   readonly localName: string;
   readonly textContent: string | null;
   readonly attributes: ArrayLike<{ name: string; value: string }>;
+  /** The inert document fragment of a `<template>`: its elements are not in the document's own list. */
+  readonly content?: { querySelectorAll(selector: string): Iterable<DomElement> };
   hasAttribute(name: string): boolean;
 }
 interface DomWindow {
@@ -27,7 +29,7 @@ export interface DocumentSnapshot {
   }[];
 }
 
-// Attributes that load or navigate to what their value names.
+// Attributes that load or navigate to what their value names (`ping`, a list, is read in elementProblems).
 const URL_ATTRIBUTES = [
   "href",
   "src",
@@ -36,7 +38,7 @@ const URL_ATTRIBUTES = [
   "xlink:href",
   "poster",
   "manifest",
-  "ping",
+  "background",
 ];
 // Attributes that hold a list of candidates, each a URL and a descriptor.
 const SRCSET_ATTRIBUTES = ["srcset", "imagesrcset"];
@@ -81,6 +83,8 @@ export function srcsetUrls(value: string): string[] {
 /** The URL a `<meta http-equiv="refresh">` goes to, if it goes anywhere: `5;url=/next` is `/next`, `5` is nothing. */
 export function refreshTarget(content: string): string | undefined {
   let position = 0;
+  // A browser skips the whitespace before the time, and follows the URL after it.
+  while (position < content.length && isSpace(content[position])) position += 1;
   while (position < content.length && "0123456789.".includes(content[position] ?? "")) {
     position += 1;
   }
@@ -151,6 +155,12 @@ function elementProblems(tag: string, attributes: Attributes, base: string): str
       if (problem !== undefined) problems.push(`${name.toLowerCase()} candidate: ${problem}`);
     }
   }
+  // `ping` is a list of URLs, separated by ASCII whitespace.
+  const ping = attributeValue(attributes, "ping");
+  for (const url of ping === undefined ? [] : ping.split(/[ \t\n\r\f]+/).filter(Boolean)) {
+    const problem = urlProblem(tag, url, base);
+    if (problem !== undefined) problems.push(`a ping URL: ${problem}`);
+  }
   if (tag === "meta" && attributeValue(attributes, "http-equiv")?.toLowerCase() === "refresh") {
     const target = refreshTarget(attributeValue(attributes, "content") ?? "");
     const problem = target === undefined ? undefined : urlProblem(tag, target, base);
@@ -170,6 +180,16 @@ function elementProblems(tag: string, attributes: Attributes, base: string): str
     }
   }
   return problems;
+}
+
+/** The elements, and those inside each `<template>` (however deep): they are inert, and a script could clone them in. */
+function withTemplateContents(elements: readonly DomElement[]): DomElement[] {
+  return elements.flatMap((element) => [
+    element,
+    ...(element.localName === "template" && element.content !== undefined
+      ? withTemplateContents([...element.content.querySelectorAll("*")])
+      : []),
+  ]);
 }
 
 /** The rules applied to a document, however it was read. */
@@ -222,7 +242,7 @@ export async function inlineCodeProblems(
     if (window.document.querySelector(`#${marker}`) === null) {
       problems.push("markup that does not close, so that the rest of the page was not read");
     }
-    const elements = [...window.document.querySelectorAll("*")];
+    const elements = withTemplateContents([...window.document.querySelectorAll("*")]);
     return [
       ...problems,
       ...snapshotProblems(

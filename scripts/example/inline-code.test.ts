@@ -206,6 +206,9 @@ describe("refreshTarget", () => {
     ["5, url='https://other.test/x'", "https://other.test/x"],
     ['0;url="javascript:alert(1)"', "javascript:alert(1)"],
     ["0; /bare", "/bare"],
+    // A browser skips leading ASCII whitespace before it reads the time, and follows what comes after.
+    ["  0;url=https://evil.example/", "https://evil.example/"],
+    ["\t\n\f\r 0; url=/next", "/next"],
   ])("reads the target of %j", (content, target) => {
     expect(refreshTarget(content)).toBe(target);
   });
@@ -238,6 +241,23 @@ describe("the URLs that are not in an attribute named href or src", () => {
     ],
     ["a manifest", '<p manifest="https://other.test/m.appcache">x</p>'],
     ["a ping", '<a href="/a" ping="https://other.test/p">x</a>'],
+    ["a second URL in a ping list", '<a href="/a" ping="/ok https://other.test/p">x</a>'],
+    ["a ping list with a script URL after tabs", '<a href="/a" ping="/ok\t\tjavascript:x()">x</a>'],
+    ["a body's background", '<body background="https://other.test/b.png">x</body>'],
+    [
+      "a meta refresh led by spaces",
+      '<meta http-equiv="refresh" content="  0;url=https://other.test/">',
+    ],
+    ["a handler inside a template", '<template><button onclick="x()">x</button></template>'],
+    [
+      "a foreign link inside a template",
+      '<template><a href="https://other.test/">x</a></template>',
+    ],
+    ["a script inside a template", "<template><script>alert(1)</script></template>"],
+    [
+      "a template inside a template",
+      '<template><template><img src="https://other.test/a.png"></template></template>',
+    ],
     [
       "an animated href",
       '<svg><a><animate attributeName="href" to="javascript:alert(1)"/></a></svg>',
@@ -276,6 +296,9 @@ describe("the URLs that are not in an attribute named href or src", () => {
       '<svg><a><animate attributeName="href" values="#a;#b"/></a></svg>',
     ],
     ["a ping to the page", '<a href="/a" ping="/p">x</a>'],
+    ["a ping list of the page's own URLs", '<a href="/a" ping="/p  /q\t/r">x</a>'],
+    ["a background of the page", '<body background="/b.png">x</body>'],
+    ["a template that holds a link of the page", '<template><a href="/a">x</a></template>'],
   ])("accepts %s", async (_name, markup) => {
     expect(await inlineCodeProblems(page(markup)), markup).toEqual([]);
   });
