@@ -94,6 +94,13 @@ describe("docs/PUBLISHING.md", () => {
     expect(RELEASE).toMatch(/release create|github-release/);
   });
 
+  it("says the GitHub release refuses an existing tag and checks the tag it made", () => {
+    const works = section("How a release works");
+    expect(works).toMatch(/already exists[^]*nothing is created/);
+    expect(works).toMatch(/after creating the release[^]*points at the commit the run built/);
+    expect(section("Going live")).toMatch(/a second look/);
+  });
+
   it("says how to recover from a publish that stopped part way", () => {
     expect(PAGE).toMatch(/### If a publish stops part way\n/);
     expect(PAGE).toContain("is already on the registry with this tarball's integrity: skipped");
