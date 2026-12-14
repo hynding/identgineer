@@ -8,13 +8,15 @@ const input: ElementDeclaration = {
   tag: "idg-input",
   name: "IdgInput",
   properties: ["value", "disabled"],
+  booleanProperties: ["disabled"],
   attributes: ["form"],
-  events: [{ handler: "onIdgInput", event: "idgInput" }],
+  events: [{ handler: "onIdgInput", event: "idgInput", detail: "ValueDetail" }],
 };
 const toastRegion: ElementDeclaration = {
   tag: "idg-toast-region",
   name: "IdgToastRegion",
   properties: [],
+  booleanProperties: [],
   attributes: [],
   events: [],
 };
@@ -22,6 +24,7 @@ const formOnly: ElementDeclaration = {
   tag: "idg-x",
   name: "IdgX",
   properties: [],
+  booleanProperties: [],
   attributes: ["form"],
   events: [],
 };
