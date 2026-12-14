@@ -314,9 +314,9 @@ describe("events", () => {
     const removed: EventListenerOrEventListenerObject[] = [];
     const { element } = mount(component, () => ({ onIdgOpen: () => heard.push("open") }));
     // Vue ignores an emit of a component that is gone, so what is looked at is the element's own
-    // listeners: none may be left on it.
+    // listeners: each one it was given is taken off.
     vi.spyOn(element, "removeEventListener").mockImplementation((_type, listener) => {
-      if (listener !== null) removed.push(listener);
+      removed.push(listener);
     });
     element.dispatchEvent(new CustomEvent("idgOpen"));
     app?.unmount();
