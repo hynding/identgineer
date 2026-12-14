@@ -3,10 +3,16 @@ import { scriptsIn } from "../checks/page-scripts";
 import { renderDocument, renderFrameDocument, type DocumentAssets } from "./document";
 import type { PageMetadata } from "./metadata";
 
+const IMPORT_MAP = '{"integrity":{"/build/p-a.js":"sha384-a"}}';
+
 const ASSETS: DocumentAssets = {
+  importMap: IMPORT_MAP,
   bootstrap: { src: "/assets/bootstrap.js", integrity: "sha384-abc" },
-  stylesheets: ["/assets/tokens.css", "/assets/site.css"],
-  moduleScript: "/build/site.esm.js",
+  stylesheets: [
+    { href: "/assets/tokens.css", integrity: "sha384-tokens" },
+    { href: "/assets/site.css", integrity: "sha384-site" },
+  ],
+  moduleScript: { src: "/build/site.esm.js", integrity: "sha384-entry" },
   icon: "/favicon.svg",
 };
 
@@ -39,8 +45,28 @@ describe("the document a page is rendered from", () => {
     expect(head).toContain('<meta name="viewport" content="width=device-width, initial-scale=1">');
   });
 
+  it("gives the integrity of every module it may load in an import map, before any script", () => {
+    expect(head).toContain(`<script type="importmap">${IMPORT_MAP}</script>`);
+    expect(position('<script type="importmap">')).toBe(html.indexOf("<script"));
+    expect(scriptsIn(html).inline).toEqual([
+      { text: IMPORT_MAP, place: "head", attributes: ["type"], written: true },
+    ]);
+  });
+
+  it("refuses an import map that could end its script early", () => {
+    expect(() =>
+      renderDocument({
+        metadata: METADATA,
+        component: "site-home",
+        assets: { ...ASSETS, importMap: '{"a":"</script>"}' },
+      }),
+    ).toThrow("An inline script may not hold </ or <!--");
+  });
+
   it("runs the variation bootstrap first, blocking and checked by its integrity", () => {
-    expect(head).toContain('<script src="/assets/bootstrap.js" integrity="sha384-abc"></script>');
+    expect(head).toContain(
+      '<script src="/assets/bootstrap.js" integrity="sha384-abc" crossorigin="anonymous"></script>',
+    );
     expect(position("/assets/bootstrap.js")).toBeLessThan(position("/assets/tokens.css"));
     expect(position("/assets/bootstrap.js")).toBeLessThan(position("<title>"));
     expect(head).not.toMatch(/bootstrap\.js"[^>]*(?:async|defer|type=)/);
@@ -54,11 +80,11 @@ describe("the document a page is rendered from", () => {
       assets: { ...ASSETS, inlineScript: script },
     });
     expect(scriptsIn(own).inline).toEqual([
+      { text: IMPORT_MAP, place: "head", attributes: ["type"], written: true },
       { text: script, place: "head", attributes: [], written: true },
     ]);
     expect(own.indexOf(`<script>${script}`)).toBeGreaterThan(own.indexOf("/assets/bootstrap.js"));
     expect(own.indexOf(`<script>${script}`)).toBeLessThan(own.indexOf("/assets/tokens.css"));
-    expect(scriptsIn(html).inline).toEqual([]);
   });
 
   // A script's text ends at the first `</script` in any case, and `<!--` in it can change where the
@@ -83,17 +109,28 @@ describe("the document a page is rendered from", () => {
       component: "site-sandbox-page",
       assets: { ...ASSETS, inlineScript: text },
     });
-    expect(scriptsIn(own).inline).toEqual([{ text, place: "head", attributes: [], written: true }]);
+    expect(scriptsIn(own).inline[1]).toEqual({
+      text,
+      place: "head",
+      attributes: [],
+      written: true,
+    });
   });
 
-  it("links every stylesheet as a render-blocking link, tokens first", () => {
-    expect(head).toContain('<link rel="stylesheet" href="/assets/tokens.css">');
-    expect(head).toContain('<link rel="stylesheet" href="/assets/site.css">');
+  it("links every stylesheet as a render-blocking link checked by its integrity, tokens first", () => {
+    expect(head).toContain(
+      '<link rel="stylesheet" href="/assets/tokens.css" integrity="sha384-tokens">',
+    );
+    expect(head).toContain(
+      '<link rel="stylesheet" href="/assets/site.css" integrity="sha384-site">',
+    );
     expect(position("/assets/tokens.css")).toBeLessThan(position("/assets/site.css"));
   });
 
-  it("loads the components as a module after the stylesheets", () => {
-    expect(head).toContain('<script type="module" src="/build/site.esm.js"></script>');
+  it("loads the components as a module after the stylesheets, checked by its integrity", () => {
+    expect(head).toContain(
+      '<script type="module" src="/build/site.esm.js" integrity="sha384-entry"></script>',
+    );
     expect(position("/assets/site.css")).toBeLessThan(position("/build/site.esm.js"));
   });
 
@@ -209,15 +246,19 @@ describe("the page's component", () => {
 });
 
 describe("the document of the sandbox's preview frame", () => {
-  it("loads only the stylesheets and the client build, each by CORS, with no head script, and asks not to be indexed", () => {
+  it("loads only the stylesheets and the client build, each by CORS and checked by its integrity, with no head script, and asks not to be indexed", () => {
     expect(
       renderFrameDocument({
         title: "Sandbox preview",
         description: 'Draws "previews" & more.',
         attributes: { catalogue: '{"a":"<b>"}' },
         assets: {
-          stylesheets: ["/assets/tokens.css", "/assets/sandbox-frame.css"],
-          moduleScript: "/build/site.esm.js",
+          importMap: IMPORT_MAP,
+          stylesheets: [
+            { href: "/assets/tokens.css", integrity: "sha384-tokens" },
+            { href: "/assets/sandbox-frame.css", integrity: "sha384-frame" },
+          ],
+          moduleScript: { src: "/build/site.esm.js", integrity: "sha384-entry" },
           icon: "/assets/favicon.svg",
         },
       }),
@@ -228,13 +269,14 @@ describe("the document of the sandbox's preview frame", () => {
         "<head>" +
           '<meta charset="utf-8">' +
           '<meta name="viewport" content="width=device-width, initial-scale=1">' +
+          `<script type="importmap">${IMPORT_MAP}</script>` +
           "<title>Sandbox preview</title>" +
           '<meta name="description" content="Draws &quot;previews&quot; &amp; more.">' +
           '<meta name="robots" content="noindex">' +
           '<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">' +
-          '<link rel="stylesheet" href="/assets/tokens.css" crossorigin="anonymous">' +
-          '<link rel="stylesheet" href="/assets/sandbox-frame.css" crossorigin="anonymous">' +
-          '<script type="module" src="/build/site.esm.js"></script>' +
+          '<link rel="stylesheet" href="/assets/tokens.css" integrity="sha384-tokens" crossorigin="anonymous">' +
+          '<link rel="stylesheet" href="/assets/sandbox-frame.css" integrity="sha384-frame" crossorigin="anonymous">' +
+          '<script type="module" src="/build/site.esm.js" integrity="sha384-entry"></script>' +
           "</head>",
         '<body><site-sandbox-frame catalogue="{&quot;a&quot;:&quot;&lt;b&gt;&quot;}"></site-sandbox-frame></body>',
         "</html>",
