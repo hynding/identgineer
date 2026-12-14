@@ -197,6 +197,14 @@ app. As entries of their own, an app built with the Angular CLI that does not im
 not bundle it, nor its element and that element's styles. The example app's build is checked for it:
 the elements it uses are in its bundle, and elements it never imports are not.
 
+An app's `ng build` prints a warning that the glob pattern `import("./**/*.entry.js*")` did not match
+any files (`[empty-glob]`), pointing at `@stencil/core/internal/client/index.js`, the runtime of
+Stencil that every element module imports. It is harmless. The import belongs to Stencil's lazy loader,
+which loads an element's code from a `.entry.js` file when the element is first used; the elements
+here are defined whole by the per-element entries, so the build keeps the loader but it never runs.
+The example app's test checks that no `.entry.js` file is built or asked for. The wrapper cannot
+remove it: the import is in the components' runtime, not in the directives.
+
 ## Server rendering
 
 Importing the package in Node does not throw once Angular can compile it: as for every library in

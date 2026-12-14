@@ -51,6 +51,9 @@ inline script and no handler or script-scheme URL.
 The test also checks the build for what it bundles: the elements the page uses are in it, and elements
 it never imports (`idg-sparkline`, `idg-event-table`) are not, because each directive is an entry of
 its own. There is no development build and no hydration check: server rendering is covered by the
-directives' unit tests, and hydration is not claimed. CI runs the smoke test for Angular 22.1.1 (the
+directives' unit tests, and hydration is not claimed. `ng build` prints a warning that
+`import("./**/*.entry.js*")` matched no files (`[empty-glob]`, in `@stencil/core/internal/client`): it
+is harmless, as the package's README explains, and the test checks that the page never asks for a
+`.entry.js` file. CI runs the smoke test for Angular 22.1.1 (the
 floor of the range) and 22.3.3 (`angular-example` in `.github/workflows/ci.yml`). `IDG_CHROMIUM_PATH`
 points it at another Chromium.
