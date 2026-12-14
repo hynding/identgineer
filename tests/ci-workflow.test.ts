@@ -70,6 +70,13 @@ describe.each([
     matrix: "vue",
     variants: ["3.5.42", "3.5.47"],
   },
+  {
+    name: "angular",
+    label: "Angular",
+    variable: "ANGULAR_VERSION",
+    matrix: "angular",
+    variants: ["22.0.2", "22.3.3"],
+  },
 ])("the $name-example job", ({ name, variable, matrix, variants }) => {
   const steps = commands(`${name}-example`);
   const block = jobBlock(`${name}-example`);
@@ -170,6 +177,7 @@ describe("the browser install", () => {
       expect.arrayContaining([
         "react-example",
         "vue-example",
+        "angular-example",
         "browser",
         "site-browser",
         "lighthouse",
@@ -307,6 +315,7 @@ describe("the browser install action, run", () => {
   it.each([
     ["react-example", ["exec", "playwright", "install", "--with-deps", "chromium"]],
     ["vue-example", ["exec", "playwright", "install", "--with-deps", "chromium"]],
+    ["angular-example", ["exec", "playwright", "install", "--with-deps", "chromium"]],
     [
       "browser",
       [
