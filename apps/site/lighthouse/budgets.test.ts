@@ -44,8 +44,8 @@ describe("the budgets", () => {
       largestContentfulPaintMs: 2_500,
       totalBlockingTimeMs: 300,
       cumulativeLayoutShift: 0.02,
-      javascriptBytes: 295_000,
-      cssBytes: 40_000,
+      javascriptBytes: 135_300,
+      cssBytes: 28_300,
       fontBytes: 0,
       imageBytes: 0,
       requestCount: 55,
@@ -64,12 +64,54 @@ describe("the budgets", () => {
   it("give a page its own limits and every other the default", () => {
     expect(budgetFor("/components/idg-brand-editor/")).toEqual({
       ...DEFAULT_BUDGET,
-      javascriptBytes: 353_000,
+      javascriptBytes: 183_400,
     });
-    expect(budgetFor("/sandbox/")).toEqual({ ...DEFAULT_BUDGET, cssBytes: 62_000 });
+    expect(budgetFor("/sandbox/")).toEqual({
+      ...DEFAULT_BUDGET,
+      javascriptBytes: 168_300,
+      cssBytes: 40_000,
+    });
     expect(budgetFor("/sandbox/frame/")).toEqual(DEFAULT_BUDGET);
     expect(budgetFor("/")).toEqual(DEFAULT_BUDGET);
     expect(budgetFor("/components/idg-button/")).toEqual(DEFAULT_BUDGET);
+  });
+
+  // The most each page measured, in full Chromium over five runs (the bytes are the same in every
+  // run): the pages with limits of their own, then the most of every other page.
+  const MEASURED: Readonly<Record<string, { javascriptBytes: number; cssBytes: number }>> = {
+    default: { javascriptBytes: 133_902, cssBytes: 27_986 },
+    "/sandbox/": { javascriptBytes: 166_549, cssBytes: 39_521 },
+    "/sandbox/brand/": { javascriptBytes: 167_001, cssBytes: 30_953 },
+    "/sandbox/identity/": { javascriptBytes: 139_457, cssBytes: 29_576 },
+    "/sandbox/tracking/": { javascriptBytes: 141_680, cssBytes: 29_784 },
+    "/components/idg-brand-editor/": { javascriptBytes: 181_527, cssBytes: 27_986 },
+    "/components/idg-brand-export/": { javascriptBytes: 181_527, cssBytes: 27_986 },
+    "/components/idg-brand-guidelines/": { javascriptBytes: 154_713, cssBytes: 27_986 },
+    "/components/idg-brand-logo/": { javascriptBytes: 154_713, cssBytes: 27_986 },
+    "/components/idg-brand-swatches/": { javascriptBytes: 154_713, cssBytes: 27_986 },
+  };
+
+  it.each(Object.entries(MEASURED))(
+    "hold %s to a little over the most it measured: about 1%, rounded up to the hundred",
+    (page, measured) => {
+      const budget = page === "default" ? DEFAULT_BUDGET : budgetFor(page);
+      for (const limit of ["javascriptBytes", "cssBytes"] as const) {
+        expect(budget[limit], `${page} ${limit}`).toBe(
+          Math.max(
+            Math.ceil((measured[limit] * 1.01) / 100) * 100,
+            page === "default" ? 0 : DEFAULT_BUDGET[limit],
+          ),
+        );
+      }
+    },
+  );
+
+  it("give no page a limit of its own but those it measured over the default", () => {
+    expect(Object.keys(PAGE_BUDGETS).sort()).toEqual(
+      Object.keys(MEASURED)
+        .filter((page) => page !== "default")
+        .sort(),
+    );
   });
 
   it("never allow a page more than the default of anything it does not name", () => {
