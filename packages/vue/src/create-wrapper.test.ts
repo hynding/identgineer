@@ -30,11 +30,17 @@ const writes: string[] = [];
 
 const PROPERTIES = ["label", "disabled", "spellcheck", "items", "size", "value"] as const;
 
-function makeWrapper(options: { define?: () => void; model?: boolean } = {}) {
+function makeWrapper(
+  options: { define?: () => void; model?: boolean; disabledByDefault?: boolean } = {},
+) {
   counter += 1;
   const tag = `idg-fake-${String(counter)}`;
   const store = new WeakMap<object, Record<string, unknown>>();
-  const defaults: Record<string, unknown> = { disabled: false, size: "md", value: "" };
+  const defaults: Record<string, unknown> = {
+    disabled: options.disabledByDefault === true,
+    size: "md",
+    value: "",
+  };
   class Fake extends HTMLElement {}
   for (const name of PROPERTIES) {
     Object.defineProperty(Fake.prototype, name, {
@@ -188,6 +194,13 @@ describe("properties", () => {
     expect(writes).toEqual([]);
   });
 
+  it("keep a boolean that the element is true by default, when no prop is given", () => {
+    const { component } = makeWrapper({ disabledByDefault: true });
+    const { element } = mount(component, () => ({ id: "x" }));
+    expect((element as unknown as FakeElement).disabled).toBe(true);
+    expect(writes).toEqual([]);
+  });
+
   it("are written when the prop changes, and only then", async () => {
     const { component } = makeWrapper();
     const { element, props } = mountReactive(component, { label: "A", size: "lg" });
@@ -298,12 +311,19 @@ describe("events", () => {
   it("stop being heard when the component unmounts", () => {
     const { component } = makeWrapper();
     const heard: unknown[] = [];
+    const removed: EventListenerOrEventListenerObject[] = [];
     const { element } = mount(component, () => ({ onIdgOpen: () => heard.push("open") }));
+    // Vue ignores an emit of a component that is gone, so what is looked at is the element's own
+    // listeners: none may be left on it.
+    vi.spyOn(element, "removeEventListener").mockImplementation((_type, listener) => {
+      if (listener !== null) removed.push(listener);
+    });
     element.dispatchEvent(new CustomEvent("idgOpen"));
     app?.unmount();
     app = undefined;
     element.dispatchEvent(new CustomEvent("idgOpen"));
     expect(heard).toEqual(["open"]);
+    expect(removed).toHaveLength(2);
   });
 
   it("call the handler as it is now, not the one of the first render", async () => {
