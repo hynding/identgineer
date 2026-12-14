@@ -23,6 +23,7 @@ import { RELEASE_SETTINGS } from "../scripts/release/settings.ts";
 import { SHIPPED_PACKAGE_DIRECTORIES } from "../scripts/tarball-gate/packages.ts";
 import {
   allUses,
+  evaluateExpression,
   jobBlock,
   jobKey,
   jobNames,
@@ -87,17 +88,26 @@ describe("the release workflow (release.yml)", () => {
     expect(topLevel(RELEASE, "permissions")).toBe("{}");
   });
 
-  it("queues dry runs and real releases apart, so a dry run cannot cancel a real release waiting to start", () => {
-    const concurrency = topLevel(RELEASE, "concurrency");
-    const group =
-      /^ {2}group: release-\$\{\{ inputs\.dry-run && '([\w-]+)' \|\| '([\w-]+)' \}\}$/m.exec(
-        concurrency,
-      );
-    expect(group, concurrency).not.toBeNull();
-    expect(group?.[1]).toBe("dry-run");
-    expect(group?.[2]).toBe("publish");
-    expect(concurrency).toMatch(/^ {2}cancel-in-progress: false$/m);
-  });
+  // A run waiting in a group is replaced by a newer one in the same group.
+  it.each([
+    { dryRun: true, ref: "refs/heads/main", group: "release-dry-run" },
+    { dryRun: true, ref: "refs/heads/feature", group: "release-dry-run" },
+    { dryRun: false, ref: "refs/heads/main", group: "release-publish" },
+    { dryRun: false, ref: "refs/heads/feature", group: "release-refs/heads/feature" },
+  ])(
+    "queues a run (dry run $dryRun, from $ref) in $group, so only a real release from main can replace a real release from main waiting to start",
+    ({ dryRun, ref, group }) => {
+      const concurrency = topLevel(RELEASE, "concurrency");
+      const template = /^ {2}group: release-\$\{\{ (.+) \}\}$/m.exec(concurrency)?.[1];
+      expect(template, concurrency).toBeDefined();
+      const value = evaluateExpression(template ?? "", {
+        "inputs.dry-run": dryRun,
+        "github.ref": ref,
+      });
+      expect(`release-${String(value)}`).toBe(group);
+      expect(concurrency).toMatch(/^ {2}cancel-in-progress: false$/m);
+    },
+  );
 
   it("has three jobs: the pack (with its dry run), the publish, and the GitHub release", () => {
     expect(jobNames(RELEASE)).toEqual(["pack", "publish", "github-release"]);

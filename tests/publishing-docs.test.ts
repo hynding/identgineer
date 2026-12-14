@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { NPM_ENVIRONMENT } from "../scripts/release/publish.ts";
 import { RELEASE_SETTINGS } from "../scripts/release/settings.ts";
 import { SHIPPED_PACKAGE_DIRECTORIES } from "../scripts/tarball-gate/packages.ts";
 
@@ -87,11 +88,27 @@ describe("docs/PUBLISHING.md", () => {
     expect(live).not.toMatch(/reserved/);
   });
 
-  it("protects main and the release tags before the environment that trusts them, and says main has no protection today", () => {
+  it("protects main and the release tags before the environment that trusts them", () => {
     const live = section("Going live");
-    expect(live).toMatch(/`main` has no branch protection and no rulesets today/);
-    expect(live).toMatch(/`release-\*`/);
+    const protect = live.indexOf(". Protect `main` and the release tags\n");
+    const environment = live.indexOf(". Create the `release` environment\n");
+    const step = live.slice(protect, environment);
+    expect(step).toMatch(/\*\*branch ruleset\*\*[^]*require a pull request[^]*block force pushes/);
+    expect(step).toMatch(/\*\*tag ruleset\*\* for `release-\*`/);
     expect(RELEASE).toMatch(/release create|github-release/);
+  });
+
+  it("tells the maintainer to sign out and revoke the token of the hand publish once trusted publishing works", () => {
+    const live = section("Going live");
+    const trusted = live.indexOf(". Trusted publishing\n");
+    expect(live.indexOf("`npm logout`", trusted)).toBeGreaterThan(trusted);
+    expect(live.slice(trusted)).toMatch(/revoke/i);
+  });
+
+  it("says npm gets only the environment the release allows, so no npm variable reaches it", () => {
+    const works = section("How a release works");
+    for (const name of NPM_ENVIRONMENT) expect(works, name).toContain(`\`${name}\``);
+    expect(works).toMatch(/`npm_config_globalconfig`/);
   });
 
   it("says the GitHub release refuses an existing tag and checks the tag it made", () => {

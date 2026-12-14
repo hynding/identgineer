@@ -81,3 +81,48 @@ export function allUses(workflow: string): { action: string; comment: string }[]
     comment: match[2] ?? "",
   }));
 }
+
+type ExpressionValue = string | boolean;
+
+/**
+ * Evaluates the part of GitHub's expression language a concurrency group uses: names looked up in
+ * `context`, single-quoted strings, `==`, `&&` and `||`, with GitHub's precedence (`==`, then `&&`,
+ * then `||`) and its values (`a && b` is `b` when `a` is truthy, else `a`; `a || b` is `a` when it
+ * is truthy, else `b`).
+ */
+export function evaluateExpression(
+  expression: string,
+  context: Readonly<Record<string, ExpressionValue>>,
+): ExpressionValue {
+  const tokens = expression.match(/'[^']*'|==|&&|\|\||[\w.-]+/g) ?? [];
+  let at = 0;
+  const operand = (): ExpressionValue => {
+    const token = tokens[at++] ?? "";
+    if (token.startsWith("'")) return token.slice(1, -1);
+    if (!(token in context)) throw new Error(`no value for ${token}`);
+    return context[token] ?? "";
+  };
+  const equality = (): ExpressionValue => {
+    const left = operand();
+    if (tokens[at] !== "==") return left;
+    at += 1;
+    return String(left).toLowerCase() === String(operand()).toLowerCase();
+  };
+  const conjunction = (): ExpressionValue => {
+    let value = equality();
+    while (tokens[at] === "&&") {
+      at += 1;
+      const right = equality();
+      value = value === false || value === "" ? value : right;
+    }
+    return value;
+  };
+  let value = conjunction();
+  while (tokens[at] === "||") {
+    at += 1;
+    const right = conjunction();
+    value = value === false || value === "" ? right : value;
+  }
+  if (at !== tokens.length) throw new Error(`cannot read ${expression}`);
+  return value;
+}
