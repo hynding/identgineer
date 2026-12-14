@@ -1,4 +1,15 @@
-import { ChangeDetectionStrategy, Component, computed, signal, viewChild } from "@angular/core";
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  createComponent,
+  DestroyRef,
+  EnvironmentInjector,
+  inject,
+  signal,
+  viewChild,
+  type ElementRef,
+} from "@angular/core";
 import { toSignal } from "@angular/core/rxjs-interop";
 import {
   FormControl,
@@ -8,12 +19,14 @@ import {
   TouchedChangeEvent,
 } from "@angular/forms";
 import {
+  IdgAccordionItem,
   IdgAlert,
   IdgButton,
   IdgCheckbox,
   IdgDialog,
   IdgField,
   IdgInput,
+  IdgProgress,
   IdgRadio,
   IdgRadioGroup,
   IdgSelect,
@@ -35,6 +48,35 @@ function pick<Id extends string>(ids: readonly Id[], value: string): Id | undefi
   return ids.find((id) => id === value);
 }
 
+/** Shows what is projected into it only once asked: until then, the projected elements are out of the document. */
+@Component({
+  selector: "app-reveal",
+  imports: [IdgButton],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <idg-button id="reveal" type="button" (click)="shown.set(true)">Show the progress</idg-button>
+    @if (shown()) {
+      <ng-content />
+    }
+  `,
+})
+class Reveal {
+  protected readonly shown = signal(false);
+}
+
+/** A component the page creates from code, and checks before it attaches it. */
+@Component({
+  selector: "app-created-item",
+  imports: [IdgAccordionItem],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <idg-accordion-item id="created-item" heading="Created" [open]="true">
+      Made by createComponent, and checked before it was attached.
+    </idg-accordion-item>
+  `,
+})
+class CreatedItem {}
+
 @Component({
   selector: "app-root",
   imports: [
@@ -46,6 +88,7 @@ function pick<Id extends string>(ids: readonly Id[], value: string): Id | undefi
     IdgDialog,
     IdgField,
     IdgInput,
+    IdgProgress,
     IdgRadio,
     IdgRadioGroup,
     IdgSelect,
@@ -53,6 +96,7 @@ function pick<Id extends string>(ids: readonly Id[], value: string): Id | undefi
     IdgTextarea,
     IdgToastRegion,
     IdgValueAccessor,
+    Reveal,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -203,6 +247,15 @@ function pick<Id extends string>(ids: readonly Id[], value: string): Id | undefi
           <p id="note" [innerHTML]="note"></p>
         }
       </section>
+      <section aria-label="Elements written before they are in the document">
+        <app-reveal>
+          <idg-progress id="projected-progress" label="Upload" [value]="40" [max]="80" />
+        </app-reveal>
+        <idg-button id="create-item" type="button" (click)="createItem()">
+          Create an accordion item
+        </idg-button>
+        <div #createdSlot></div>
+      </section>
       <p id="dialog-result">{{ dialogResult() }}</p>
       <p id="dismissals">Dismissals: {{ dismissals() }}</p>
       <idg-toast-region />
@@ -231,6 +284,9 @@ export class App {
   protected readonly dismissals = signal(0);
   protected readonly accountDisabled = signal(false);
   private readonly dialog = viewChild.required(IdgDialog);
+  private readonly createdSlot = viewChild.required<ElementRef<HTMLElement>>("createdSlot");
+  private readonly environment = inject(EnvironmentInjector);
+  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly account = new FormGroup({
     nickname: new FormControl("", { nonNullable: true }),
@@ -286,6 +342,16 @@ export class App {
 
   protected openDialog(): void {
     void this.dialog().element.showModal();
+  }
+
+  protected createItem(): void {
+    const created = createComponent(CreatedItem, { environmentInjector: this.environment });
+    // Checked first, so its element is written while it is out of the document, then attached.
+    created.changeDetectorRef.detectChanges();
+    this.createdSlot().nativeElement.append(created.location.nativeElement as HTMLElement);
+    this.destroyRef.onDestroy(() => {
+      created.destroy();
+    });
   }
 
   protected toggleAccount(): void {
