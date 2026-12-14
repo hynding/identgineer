@@ -12,6 +12,7 @@ const LIVE: ReleaseSettings = {
 const ready: PublishContext = {
   ref: "refs/heads/main",
   npmVersion: "11.21.3",
+  npmRegistries: { registry: "https://registry.npmjs.org/", scoped: "undefined" },
   environment: { PATH: "/usr/bin", ACTIONS_ID_TOKEN_REQUEST_TOKEN: "oidc", CI: "true" },
   manifests: [
     { name: "@example/a", version: "1.0.0" },
@@ -75,6 +76,10 @@ describe("the guard before a real publish", () => {
     "npm_config__authToken",
     "NPM_CONFIG_//registry.npmjs.org/:_authToken",
     "npm_config__auth",
+    "npm_config_//registry.npmjs.org/:_password",
+    "NPM_CONFIG_//registry.npmjs.org/:USERNAME",
+    "npm_config_username",
+    "npm_config__password",
   ])(
     "refuses when a long-lived npm credential (%s) is in the environment: publishing is by OIDC only",
     (name) => {
@@ -107,8 +112,108 @@ describe("the guard before a real publish", () => {
   });
 
   it("refuses a registry that is not https", () => {
-    expect(publishRefusals(ready, { ...LIVE, registry: "http://registry.npmjs.org/" })).toEqual([
-      "the registry http://registry.npmjs.org/ is not an https URL",
-    ]);
+    expect(
+      publishRefusals(
+        {
+          ...ready,
+          npmRegistries: { registry: "http://registry.npmjs.org/", scoped: "undefined" },
+        },
+        { ...LIVE, registry: "http://registry.npmjs.org/" },
+      ),
+    ).toEqual(["the registry http://registry.npmjs.org/ is not an https URL"]);
   });
+
+  it.each([
+    "npm_config_registry",
+    "NPM_CONFIG_REGISTRY",
+    "npm_config_@example:registry",
+    "NPM_CONFIG_@EXAMPLE:REGISTRY",
+    "npm_config_@other:registry",
+  ])("refuses %s in the environment: it would choose where npm publishes", (name) => {
+    expect(
+      publishRefusals(
+        { ...ready, environment: { ...ready.environment, [name]: "https://elsewhere.invalid/" } },
+        LIVE,
+      ),
+    ).toEqual([`${name} is set: the registry comes only from scripts/release/settings.ts`]);
+  });
+
+  it.each(["npm_config_registry_note", "npm_config_cache", "MY_npm_config_registry", "REGISTRY"])(
+    "does not mistake %s for registry configuration",
+    (name) => {
+      expect(
+        publishRefusals({ ...ready, environment: { ...ready.environment, [name]: "x" } }, LIVE),
+      ).toEqual([]);
+    },
+  );
+
+  it.each([
+    [{ registry: "https://registry.npmjs.org/" }, "registry"],
+    [{ "@example:registry": "https://elsewhere.invalid/" }, "@example:registry"],
+    [{ "@Other:Registry": "https://elsewhere.invalid/" }, "@Other:Registry"],
+  ])(
+    "refuses a packed manifest whose publishConfig names a registry (%j)",
+    (publishConfig, key) => {
+      expect(
+        publishRefusals(
+          { ...ready, manifests: [{ name: "@example/a", version: "1.0.0", publishConfig }] },
+          LIVE,
+        ),
+      ).toEqual([
+        `@example/a sets publishConfig["${key}"]: the registry comes only from the settings`,
+      ]);
+    },
+  );
+
+  it("accepts the same registry written another way, compared as a parsed URL", () => {
+    expect(
+      publishRefusals(
+        {
+          ...ready,
+          npmRegistries: { registry: "https://REGISTRY.npmjs.org", scoped: "undefined" },
+        },
+        LIVE,
+      ),
+    ).toEqual([]);
+    expect(
+      publishRefusals(
+        {
+          ...ready,
+          npmRegistries: { registry: LIVE.registry, scoped: "https://registry.npmjs.org:443/" },
+        },
+        LIVE,
+      ),
+    ).toEqual([]);
+  });
+
+  it.each([
+    [
+      { registry: "https://registry.npmjs.org.elsewhere.invalid/", scoped: "undefined" },
+      "registry",
+    ],
+    [
+      { registry: "https://registry.npmjs.org/", scoped: "https://elsewhere.invalid/" },
+      "@example:registry",
+    ],
+    [{ registry: "https://registry.npmjs.org/x/", scoped: "undefined" }, "registry"],
+    [{ registry: "not a url", scoped: "undefined" }, "registry"],
+  ])(
+    "refuses when npm, as the release runs it, would publish elsewhere (%j)",
+    (npmRegistries, key) => {
+      expect(publishRefusals({ ...ready, npmRegistries }, LIVE)).toEqual([
+        `npm's ${key} is ${key === "registry" ? npmRegistries.registry : npmRegistries.scoped}, not ${LIVE.registry}`,
+      ]);
+    },
+  );
+
+  it.each(["1.0.0-beta.0", "2.0.0-rc.1"])(
+    "refuses a pre-release version (%s): the release sets no dist-tag for one",
+    (version) => {
+      expect(
+        publishRefusals({ ...ready, manifests: [{ name: "@example/a", version }] }, LIVE),
+      ).toEqual([
+        `@example/a@${version} is a pre-release, and the release publishes no pre-release (it sets no dist-tag)`,
+      ]);
+    },
+  );
 });
