@@ -1,0 +1,85 @@
+name: Release
+
+# Publishes the user packages to npm by trusted publishing (OIDC), with provenance, and no token.
+# Started only by hand, as a dry run unless "dry-run" is unchecked. While the scope or the registry
+# is a placeholder, or a package is private, the publish script refuses a real publish before npm
+# runs (scripts/release/guard.ts). docs/PUBLISHING.md has the steps to go live.
+on:
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: Pack, and have npm only do a dry-run publish. Uncheck to publish for real.
+        type: boolean
+        default: true
+
+permissions: {}
+
+# A run waiting in a group is replaced by a newer one in the same group, so dry runs, real releases
+# from main, and real dispatches from any other ref (whose publish is skipped) each queue apart:
+# nothing but a later real release from main can replace a real release from main waiting to start.
+concurrency:
+  group: release-${{ inputs.dry-run && 'dry-run' || github.ref == 'refs/heads/main' && 'publish' || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  pack:
+    # Builds, gates and packs once, writes the SBOMs and checksums, and runs the dry run.
+    uses: ./.github/workflows/release-pack.yml
+    permissions:
+      contents: read
+
+  publish:
+    needs: pack
+    if: ${{ inputs.dry-run == false && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Not created yet: going live creates it, with required reviewers and main as its only branch.
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Node 24.24.0 bundles npm 11.21.3; trusted publishing needs npm 11.5.1 or newer. Nothing is
+      # installed: the release script uses only Node's own modules.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24.24.0
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: ${{ runner.temp }}/release
+      # Checks every file against the pack job's digest, runs the guard, then publishes each tarball.
+      - run: node scripts/release/run.ts publish "$RUNNER_TEMP/release"
+        env:
+          DRY_RUN: ${{ inputs.dry-run }}
+          EXPECTED_SUMS: ${{ needs.pack.outputs.sums }}
+
+  # No environment: it runs only after the publish, which the environment's reviewers approved in this
+  # run; asking them again would approve nothing new.
+  github-release:
+    needs: [pack, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24.24.0
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: ${{ runner.temp }}/release
+      - run: node scripts/release/run.ts github-release "$RUNNER_TEMP/release"
+        env:
+          DRY_RUN: ${{ inputs.dry-run }}
+          EXPECTED_SUMS: ${{ needs.pack.outputs.sums }}
+          GH_TOKEN: ${{ github.token }}

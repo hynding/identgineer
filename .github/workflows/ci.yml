@@ -57,6 +57,15 @@ jobs:
       - run: pnpm --filter "./packages/*" build
       - run: pnpm tarball-gate
 
+  release-dry-run:
+    # The release as far as a pull request may take it (release-pack.yml): the packages built, gated
+    # and packed once, an SBOM and the checksums written, and a dry-run publish of each tarball by npm,
+    # which lists its files. It has no publish job and no OIDC token: only the Release workflow,
+    # started by hand, publishes.
+    uses: ./.github/workflows/release-pack.yml
+    permissions:
+      contents: read
+
   react-example:
     # The React wrappers as a user receives them: the packages are packed as a publish would pack them,
     # and installed from the tarballs (not the workspace) into a copy of examples/react outside it,

@@ -1,0 +1,77 @@
+name: Release pack
+
+# The part of a release that a pull request may run: build the packages, run the tarball gate, pack
+# every package once into the release folder (keeping a tarball only when it is the one the gate
+# checked), write an SBOM beside each and the checksums of all, upload the folder as the run's
+# artifact, then have npm do a dry-run publish of each tarball. release.yml calls it before it publishes;
+# ci.yml calls it on every pull request. It has no publish job, no OIDC token and no environment, so
+# no run of it can publish anything (docs/PUBLISHING.md).
+on:
+  workflow_call:
+    outputs:
+      sums:
+        description: The SHA-256 of SHA256SUMS in the release artifact, which the publish job checks.
+        value: ${{ jobs.pack.outputs.sums }}
+
+permissions: {}
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      sums: ${{ steps.sums.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      # Nothing another run saved is restored here: a release is built only from what the lockfile
+      # resolves.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter "./packages/*" build
+      # The gate packs and checks every package, and records the SHA-256 of each tarball it checked.
+      - run: pnpm tarball-gate --record "$RUNNER_TEMP/gated.json"
+      # Packs once more and keeps a tarball only if its bytes are the ones the gate checked.
+      - run: node scripts/release/run.ts pack "$RUNNER_TEMP/release" --gated "$RUNNER_TEMP/gated.json"
+      # The digest of the checksum file travels as the job's output, not in the artifact, so a later
+      # job can tell that the files it downloads are the ones packed here.
+      - id: sums
+        run: echo "sha256=$(sha256sum "$RUNNER_TEMP/release/SHA256SUMS" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: release
+          path: ${{ runner.temp }}/release
+          if-no-files-found: error
+          retention-days: 30
+
+  dry-run:
+    # The publish job's own step, with a dry run that cannot be turned off here: npm lists the files of
+    # each tarball and contacts no registry, and the script says what would refuse a real publish now.
+    needs: pack
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24.24.0
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: ${{ runner.temp }}/release
+      - run: node scripts/release/run.ts publish "$RUNNER_TEMP/release"
+        env:
+          DRY_RUN: "true"
+          EXPECTED_SUMS: ${{ needs.pack.outputs.sums }}

@@ -2,6 +2,9 @@
 // allowlist and to the rules of gate.ts, then imports every entry from a clean project.
 //   node scripts/tarball-gate/run.ts            check (CI runs this after the build)
 //   node scripts/tarball-gate/run.ts --update   rewrite the allowlists to what the tarballs hold now
+//   node scripts/tarball-gate/run.ts --record <file>
+//                                               check, and once every tarball has passed, write the
+//                                               SHA-256 of each to <file> (the release publishes those)
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { homedir, tmpdir } from "node:os";
@@ -27,6 +30,7 @@ import {
   type ShippedPackageDirectory,
 } from "./packages.ts";
 import type { Problem } from "./problem.ts";
+import { recordPath, writeGatedRecord } from "./record.ts";
 import { readElements } from "../wrapper-generator/read-elements.ts";
 import { typedSnippets } from "./readme-snippets.ts";
 import { wrapperChecks } from "./react-wrapper-checks.ts";
@@ -103,6 +107,7 @@ void [field, other, dialog, button, plain];
 // Angular's compiler is loaded, as an Angular app's server does unless its build linked the library.
 const PRELOAD = { "@identgineer/angular": "@angular/compiler" };
 const UPDATE = process.argv.includes("--update");
+const RECORD = recordPath(process.argv.slice(2));
 
 /** README blocks of an Angular package are components, which only the compiler of Angular checks. */
 function angularComponents(files: Record<string, string>): Record<string, string> {
@@ -235,6 +240,15 @@ try {
     `entry points: ${entryProblems.length === 0 ? "every entry resolves, imports and has types" : "failed"}`,
   );
   report(entryProblems);
+  const recorded = writeGatedRecord(
+    RECORD,
+    problemCount,
+    packed.map(({ directory, tarball }) => ({
+      name: packageName(directory),
+      tarball: tarball.tarball,
+    })),
+  );
+  if (recorded) console.log(`recorded the checked tarballs in ${String(RECORD)}`);
 } finally {
   rmSync(workDirectory, { recursive: true, force: true });
 }
