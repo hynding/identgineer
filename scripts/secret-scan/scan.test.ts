@@ -1,0 +1,285 @@
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterAll, describe, expect, it } from "vitest";
+import {
+  ALLOWLIST_PATH,
+  applyAllowlist,
+  lineHash,
+  parseAllowlist,
+  readAllowlist,
+  scanCommits,
+  scanContent,
+  scanTree,
+  type AllowlistEntry,
+} from "./scan.ts";
+
+const ROOT = fileURLToPath(new URL("../..", import.meta.url));
+const RUN = fileURLToPath(new URL("./run.ts", import.meta.url));
+const TIMEOUT = 30_000;
+
+// Put together when the test runs, so that no file of the repository holds a credential.
+const repeatTo = (alphabet: string, length: number): string =>
+  Array.from({ length }, (_, index) => alphabet[(index * 7) % alphabet.length] ?? "").join("");
+const NPM_TOKEN = ["np", "m_", repeatTo("Zq3vK8pT1mX6rB0nW4yH9cL2dF7gJ5sA", 36)].join("");
+const KEY_HEADER = ["-----BEGIN ", "OPENSSH PRIVATE KEY-----"].join("");
+const PLANTED = `const registryToken = "${NPM_TOKEN}";`;
+
+const scratch: string[] = [];
+afterAll(() => {
+  for (const directory of scratch) rmSync(directory, { recursive: true, force: true });
+});
+
+function git(cwd: string, ...args: string[]): string {
+  const run = spawnSync("git", args, { cwd, encoding: "utf8" });
+  if (run.status !== 0) throw new Error(`git ${args.join(" ")}: ${run.stderr}`);
+  return run.stdout.trim();
+}
+
+/** A repository of its own, with an author, so a commit needs no configuration of the machine's. */
+function repository(): { root: string; commit: (files: Record<string, string | null>) => string } {
+  const root = mkdtempSync(join(tmpdir(), "secret-scan-"));
+  scratch.push(root);
+  git(root, "init", "-q", "-b", "main");
+  git(root, "config", "user.name", "Scan Test");
+  git(root, "config", "user.email", "scan@example.invalid");
+  git(root, "config", "commit.gpgsign", "false");
+  const commit = (files: Record<string, string | null>): string => {
+    for (const [path, content] of Object.entries(files)) {
+      const absolute = join(root, path);
+      if (content === null) {
+        rmSync(absolute);
+      } else {
+        mkdirSync(dirname(absolute), { recursive: true });
+        writeFileSync(absolute, content);
+      }
+    }
+    git(root, "add", "-A");
+    git(root, "commit", "-q", "--allow-empty", "-m", "change");
+    return git(root, "rev-parse", "HEAD");
+  };
+  return { root, commit };
+}
+
+describe("scanContent", () => {
+  it("finds a secret with its file, line and column, and the line's hash, not the secret", () => {
+    const findings = scanContent("src/a.ts", `one\n  ${PLANTED}\n`);
+    expect(findings).toEqual([
+      {
+        path: "src/a.ts",
+        line: 2,
+        column: 9,
+        rule: "generic-assignment",
+        kind: expect.stringMatching(/^a /),
+        lineHash: lineHash(`  ${PLANTED}`),
+      },
+      expect.objectContaining({ path: "src/a.ts", line: 2, rule: "npm-token" }),
+    ]);
+    expect(JSON.stringify(findings)).not.toContain(NPM_TOKEN);
+  });
+
+  it("hashes the line without its indentation or trailing space, so moving it keeps its entry", () => {
+    expect(lineHash(`    ${PLANTED}  `)).toBe(lineHash(PLANTED));
+    expect(lineHash(PLANTED)).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it("skips a binary file", () => {
+    expect(scanContent("image.png", `\0PNG${KEY_HEADER}`)).toEqual([]);
+  });
+});
+
+describe("the allowlist", () => {
+  const entry = (overrides: Partial<AllowlistEntry> = {}): AllowlistEntry => ({
+    path: "tests/fake.ts",
+    rule: "npm-token",
+    reason: "A fake token the tests hand to the publish script's stub",
+    lines: [lineHash(NPM_TOKEN)],
+    ...overrides,
+  });
+
+  it("hides only the listed line, in the listed file, for the listed rule", () => {
+    const findings = [
+      ...scanContent("tests/fake.ts", `${NPM_TOKEN}\n${KEY_HEADER}\nt = "${NPM_TOKEN}"\n`),
+      ...scanContent("src/real.ts", NPM_TOKEN),
+    ];
+    const { reported, unused } = applyAllowlist(findings, [entry()]);
+    expect(reported.map(({ path, line, rule }) => `${path}:${String(line)} ${rule}`)).toEqual([
+      "tests/fake.ts:2 private-key",
+      "tests/fake.ts:3 npm-token",
+      "src/real.ts:1 npm-token",
+    ]);
+    expect(unused).toEqual([]);
+  });
+
+  it("names an entry, or a line of one, that hides nothing, so a stale entry cannot linger", () => {
+    const { unused } = applyAllowlist(scanContent("tests/fake.ts", NPM_TOKEN), [
+      entry({ lines: [lineHash(NPM_TOKEN), "0".repeat(64)] }),
+      entry({ path: "tests/gone.ts" }),
+    ]);
+    expect(unused).toEqual([
+      `tests/fake.ts npm-token ${"0".repeat(64)}`,
+      "tests/gone.ts npm-token",
+    ]);
+  });
+
+  it.each([
+    ["no reason", { reason: "" }, /reason/],
+    ["a reason too short to say why", { reason: "test" }, /reason/],
+    ["an unknown rule", { rule: "nope" }, /rule/],
+    ["a line that is not a SHA-256", { lines: ["abc"] }, /SHA-256/],
+    ["no line", { lines: [] }, /line/],
+    ["an absolute path", { path: "/etc/passwd" }, /path/],
+    ["a path that climbs out", { path: "../x.ts" }, /path/],
+  ])("refuses an entry with %s", (_name, overrides, message) => {
+    expect(() => parseAllowlist(JSON.stringify({ entries: [entry(overrides)] }))).toThrow(message);
+  });
+
+  it("refuses two entries for one file and rule, and a field it does not know", () => {
+    expect(() => parseAllowlist(JSON.stringify({ entries: [entry(), entry()] }))).toThrow(/twice/);
+    expect(() =>
+      parseAllowlist(JSON.stringify({ entries: [{ ...entry(), allow: "everything" }] })),
+    ).toThrow(/allow/);
+  });
+});
+
+describe("scanCommits", () => {
+  it(
+    "finds a secret a commit added, even when a later commit removed it, naming the commit",
+    () => {
+      const { root, commit } = repository();
+      const base = commit({ "README.md": "hello\n" });
+      const added = commit({ "src/config.ts": `export const a = 1;\n${PLANTED}\n` });
+      commit({ "src/config.ts": "export const a = 1;\n" });
+      const head = commit({ "src/other.ts": "export const b = 2;\n" });
+      const findings = scanCommits(root, base, head);
+      expect(findings.map(({ path, line, rule, commit: at }) => [path, line, rule, at])).toEqual([
+        ["src/config.ts", 2, "generic-assignment", added],
+        ["src/config.ts", 2, "npm-token", added],
+      ]);
+      expect(scanTree(root)).toEqual([]);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "reports nothing from before the range, nor a line a commit removed",
+    () => {
+      const { root, commit } = repository();
+      commit({ "key.pem": `${KEY_HEADER}\n` });
+      const base = commit({ "README.md": "hello\n" });
+      const head = commit({ "key.pem": null });
+      expect(scanCommits(root, base, head)).toEqual([]);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "finds what a merge commit adds beyond its first parent",
+    () => {
+      const { root, commit } = repository();
+      const base = commit({ "README.md": "hello\n" });
+      git(root, "checkout", "-q", "-b", "side");
+      commit({ "side.txt": "side\n" });
+      git(root, "checkout", "-q", "main");
+      commit({ "main.txt": "main\n" });
+      git(root, "merge", "-q", "--no-ff", "--no-commit", "side");
+      writeFileSync(join(root, "merged.env"), `${KEY_HEADER}\n`);
+      git(root, "add", "-A");
+      git(root, "commit", "-q", "-m", "merge");
+      const head = git(root, "rev-parse", "HEAD");
+      expect(scanCommits(root, base, head).map(({ path, rule }) => `${path} ${rule}`)).toEqual([
+        "merged.env private-key",
+      ]);
+    },
+    TIMEOUT,
+  );
+});
+
+describe("run.ts, as CI runs it", () => {
+  const run = (cwd: string, ...args: string[]) =>
+    spawnSync(process.execPath, [RUN, ...args], { cwd, encoding: "utf8" });
+
+  it(
+    "fails on a planted credential in the tree, naming where it is and not what it is",
+    () => {
+      const { root, commit } = repository();
+      commit({ "deploy/id_ed25519": `${KEY_HEADER}\nAAAA\n` });
+      const result = run(root);
+      expect(result.status).toBe(1);
+      expect(result.stdout).toContain("deploy/id_ed25519:1:1: looks like a secret (a private key)");
+      expect(result.stdout).toContain(lineHash(KEY_HEADER));
+      expect(result.stdout + result.stderr).not.toContain("AAAA");
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "passes a clean tree, and with --commits fails on a secret a pull request's commits added and removed",
+    () => {
+      const { root, commit } = repository();
+      const base = commit({ "README.md": "hello\n" });
+      commit({ "a.ts": `${PLANTED}\n` });
+      const head = commit({ "a.ts": null });
+      expect(run(root).status).toBe(0);
+      const result = run(root, "--commits", base, head);
+      expect(result.status).toBe(1);
+      expect(result.stdout).toContain("a.ts:1:");
+      expect(result.stdout).not.toContain(NPM_TOKEN);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "takes only full commit ids for --commits, so nothing else reaches git's arguments",
+    () => {
+      const { root, commit } = repository();
+      const base = commit({ "README.md": "hello\n" });
+      for (const value of ["main", "--output=/tmp/x", "HEAD~1", base.slice(0, 7)]) {
+        const result = run(root, "--commits", value, base);
+        expect(result.status, value).toBe(2);
+        expect(result.stderr, value).toContain("full commit");
+      }
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "fails on an allowlist entry that hides nothing",
+    () => {
+      const { root, commit } = repository();
+      commit({
+        [ALLOWLIST_PATH]: JSON.stringify({
+          entries: [
+            {
+              path: "gone.ts",
+              rule: "npm-token",
+              reason: "A fake token that was deleted long ago",
+              lines: [lineHash(NPM_TOKEN)],
+            },
+          ],
+        }),
+      });
+      const result = run(root);
+      expect(result.status).toBe(1);
+      expect(result.stdout).toContain("gone.ts npm-token");
+    },
+    TIMEOUT,
+  );
+});
+
+// The repository itself: the scan CI runs passes, and every entry of the allowlist is needed.
+describe("this repository", () => {
+  it(
+    "has no credential in its tree but the deliberate fakes its allowlist names, each with why",
+    () => {
+      const allowlist = readAllowlist(ROOT);
+      const { reported, unused } = applyAllowlist(scanTree(ROOT), allowlist);
+      expect(reported).toEqual([]);
+      expect(unused).toEqual([]);
+      for (const { path } of allowlist) expect(existsSync(join(ROOT, path)), path).toBe(true);
+    },
+    TIMEOUT,
+  );
+});
