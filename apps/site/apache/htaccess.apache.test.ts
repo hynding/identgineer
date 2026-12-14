@@ -1,6 +1,15 @@
-import { existsSync, readdirSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import type { Server } from "node:http";
-import { join, relative } from "node:path";
+import { tmpdir } from "node:os";
+import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { HTACCESS_FILE } from "../scripts/htaccess.ts";
@@ -14,11 +23,23 @@ const LOCAL_PORT = Number(process.env.IDG_SITE_PORT ?? 6475);
 const APACHE_PORT = Number(process.env.IDG_APACHE_PORT ?? 6476);
 const LOCAL = `http://127.0.0.1:${String(LOCAL_PORT)}`;
 
-/** Every file of the built site, by its path in it, the deployment's own included. */
+/**
+ * Files a deployment may leave beside the site, which neither server may serve: a version control
+ * folder, a hidden file in a folder of the site and in the well-known one, and source maps.
+ */
+const PLANTED = [
+  ".git/config",
+  "assets/.env",
+  ".well-known/.hidden",
+  "build/site.esm.js.map",
+  "assets/site.css.map",
+];
+
+/** Every file of a folder, by its path in it, the deployment's own included. */
 function filesIn(folder: string): string[] {
   return readdirSync(folder, { withFileTypes: true, recursive: true })
     .filter((entry) => entry.isFile())
-    .map((entry) => relative(WWW, join(entry.parentPath, entry.name)).split("\\").join("/"));
+    .map((entry) => relative(folder, join(entry.parentPath, entry.name)).split("\\").join("/"));
 }
 
 // The suite runs Apache over the build, so both must be there: it is never skipped.
@@ -29,23 +50,36 @@ describe("the built site", () => {
 });
 
 describe("Apache with the site's .htaccess", () => {
+  let site: string;
   let local: Server;
   let apache: RunningApache;
 
   beforeAll(async () => {
-    local = await startStaticServer(WWW, LOCAL_PORT);
-    apache = await startApache({ install: apacheInstall(), root: WWW, port: APACHE_PORT });
+    site = mkdtempSync(join(tmpdir(), "site-planted-"));
+    cpSync(WWW, site, { recursive: true });
+    for (const file of PLANTED) {
+      mkdirSync(dirname(join(site, file)), { recursive: true });
+      writeFileSync(join(site, file), "not the site's");
+    }
+    local = await startStaticServer(site, LOCAL_PORT);
+    apache = await startApache({ install: apacheInstall(), root: site, port: APACHE_PORT });
   }, 30_000);
 
   afterAll(async () => {
     local.close();
     await apache.stop();
+    rmSync(site, { recursive: true, force: true });
   }, 30_000);
 
-  it("answers every path of the site, and every probe, as the local server does", async () => {
-    const paths = comparedPaths(filesIn(WWW));
-    expect(paths).toContain("/sandbox/");
-    expect(paths).toContain(`/${HTACCESS_FILE}`);
+  it("answers every path of the site, every file left beside it and every probe as the local server does", async () => {
+    const paths = comparedPaths(filesIn(site));
+    expect(paths).toEqual(
+      expect.arrayContaining([
+        "/sandbox/",
+        `/${HTACCESS_FILE}`,
+        ...PLANTED.map((file) => `/${file}`),
+      ]),
+    );
     const differences: string[] = [];
     for (const path of paths) {
       const [here, there] = await Promise.all([ask(LOCAL, path), ask(apache.origin, path)]);
@@ -58,6 +92,9 @@ describe("Apache with the site's .htaccess", () => {
       );
     }
     expect(differences, apache.errors()).toEqual([]);
+    // Neither serves a file left beside the site.
+    for (const file of PLANTED)
+      expect((await ask(apache.origin, `/${file}`)).status, file).toBe(404);
   }, 120_000);
 
   it("sends a request for the site's own host to the same address over HTTPS, its query kept", async () => {
