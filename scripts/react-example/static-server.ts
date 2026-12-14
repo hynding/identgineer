@@ -1,10 +1,20 @@
 import { readFile, stat } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
+import { contentSecurityPolicy } from "../../apps/site/scripts/security-headers.ts";
 import { extname, join, normalize, sep } from "node:path";
 
-/** The policy of the site (apps/site's security page): files of the page's own origin, and no string reaches a script sink. */
-export const STRICT_POLICY =
-  "default-src 'self'; style-src 'self'; script-src 'self'; require-trusted-types-for 'script'";
+/** The policy of the site: its own function writes it, for a page with no inline style and no backend. */
+export const STRICT_POLICY = contentSecurityPolicy([]);
+
+/**
+ * The development pages under /dev/ (the hydration check) put a string into the page as a server's
+ * markup would be, which Trusted Types refuse: they may make one policy, of one name, and nothing else
+ * changes. The example itself is served with the site's policy.
+ */
+const DEVELOPMENT_POLICY = STRICT_POLICY.replace(
+  "trusted-types 'none'",
+  "trusted-types server-markup",
+);
 
 const TYPES: Readonly<Record<string, string>> = {
   ".html": "text/html; charset=utf-8",
@@ -19,7 +29,11 @@ const TYPES: Readonly<Record<string, string>> = {
 export function createStaticServer(directory: string): Server {
   const base = normalize(directory);
   return createServer((request, response) => {
-    const headers = { "Content-Security-Policy": STRICT_POLICY, "Cache-Control": "no-store" };
+    const development = (request.url ?? "").startsWith("/dev/");
+    const headers = {
+      "Content-Security-Policy": development ? DEVELOPMENT_POLICY : STRICT_POLICY,
+      "Cache-Control": "no-store",
+    };
     const refuse = (status: number): void => {
       response.writeHead(status, headers);
       response.end();

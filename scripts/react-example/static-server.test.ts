@@ -4,6 +4,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { contentSecurityPolicy } from "../../apps/site/scripts/security-headers.ts";
 import { createStaticServer, STRICT_POLICY } from "./static-server.ts";
 
 let root: string;
@@ -44,10 +45,25 @@ describe("the static server of the smoke test", () => {
     expect(style.headers.get("content-type")).toBe("text/css; charset=utf-8");
   });
 
-  it("holds the policy of the site: scripts and styles of its own origin, trusted types", () => {
+  it("holds the policy of the site, which it takes from the site's own function", () => {
+    expect(STRICT_POLICY).toBe(contentSecurityPolicy([]));
+    // Pinned, so that a change to the site's policy is seen here and not followed silently.
     expect(STRICT_POLICY).toBe(
-      "default-src 'self'; style-src 'self'; script-src 'self'; require-trusted-types-for 'script'",
+      "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; require-trusted-types-for 'script'; trusted-types 'none'",
     );
+  });
+
+  it("lets the development pages under /dev/ make one Trusted Types policy of their own, and no more", async () => {
+    mkdirSync(join(root, "site/dev"), { recursive: true });
+    writeFileSync(join(root, "site/dev/page.html"), "<!doctype html>");
+    const dev = await fetch(`${origin}/dev/page.html`);
+    expect(dev.headers.get("content-security-policy")).toBe(
+      STRICT_POLICY.replace("trusted-types 'none'", "trusted-types server-markup"),
+    );
+    expect(dev.headers.get("content-security-policy")).toContain(
+      "require-trusted-types-for 'script'",
+    );
+    expect((await fetch(`${origin}/`)).headers.get("content-security-policy")).toBe(STRICT_POLICY);
   });
 
   it("answers 404 for a file it does not have, and for a folder", async () => {
