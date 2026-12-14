@@ -10,6 +10,7 @@ interface Manifest extends ExampleManifest {
 
 describe.each([
   { name: "react", wrapper: "@identgineer/react", framework: ["react", "react-dom"] },
+  { name: "vue", wrapper: "@identgineer/vue", framework: ["vue"] },
 ])("the manifest of examples/$name", ({ name, wrapper, framework }) => {
   const folder = `../../examples/${name}`;
   const manifest = JSON.parse(read(`${folder}/package.json`)) as Manifest;
@@ -55,11 +56,9 @@ describe.each([
     for (const [script, command] of Object.entries(manifest.scripts)) {
       expect(command, script).not.toMatch(/\bNODE_ENV=/);
     }
-    if (name === "react") {
-      expect(manifest.scripts["build:development"]).toBe(
-        "vite build --mode development --base /dev/ --outDir dist/dev",
-      );
-    }
+    expect(manifest.scripts["build:development"]).toBe(
+      "vite build --mode development --base /dev/ --outDir dist/dev",
+    );
   });
 
   it("runs nothing when it is installed", () => {
