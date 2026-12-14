@@ -1,10 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import {
-  readElements,
-  type ElementDeclaration,
-} from "../../packages/react/scripts/read-elements.ts";
+import { readElements, type ElementDeclaration } from "../wrapper-generator/read-elements.ts";
 import { wrapperChecks } from "./react-wrapper-checks.ts";
 
 const input: ElementDeclaration = {

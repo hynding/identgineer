@@ -3,7 +3,7 @@
 // broken import) would accept any prop and ref, so every wrapper is held to the same few facts: the
 // component, its props, a property, an event's detail and its ref are not `any`, and the ref is the
 // element.
-import type { ElementDeclaration } from "../../packages/react/scripts/read-elements.ts";
+import type { ElementDeclaration } from "../wrapper-generator/read-elements.ts";
 
 const HELPERS = `
 type IsAny<Value> = 0 extends 1 & Value ? true : false;

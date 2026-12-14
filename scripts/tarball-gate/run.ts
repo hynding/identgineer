@@ -19,7 +19,7 @@ import {
   type ShippedPackageDirectory,
 } from "./packages.ts";
 import type { Problem } from "./problem.ts";
-import { readElements } from "../../packages/react/scripts/read-elements.ts";
+import { readElements } from "../wrapper-generator/read-elements.ts";
 import { typedSnippets } from "./readme-snippets.ts";
 import { wrapperChecks } from "./react-wrapper-checks.ts";
 

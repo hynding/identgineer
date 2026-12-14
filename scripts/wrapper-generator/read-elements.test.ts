@@ -41,13 +41,15 @@ describe("readElements", () => {
         tag: "idg-alert",
         name: "IdgAlert",
         properties: ["dismissible", "variant"],
+        booleanProperties: ["dismissible"],
         attributes: [],
-        events: [{ handler: "onIdgDismiss", event: "idgDismiss" }],
+        events: [{ handler: "onIdgDismiss", event: "idgDismiss", detail: "void" }],
       },
       {
         tag: "idg-toast-region",
         name: "IdgToastRegion",
         properties: ["label"],
+        booleanProperties: [],
         attributes: [],
         events: [],
       },
@@ -62,6 +64,27 @@ describe("readElements", () => {
     expect(readElements(withForm)[0]).toMatchObject({
       properties: ["dismissible", "variant"],
       attributes: ["form"],
+    });
+  });
+
+  it("names the type of an event's detail, as the declaration writes it", () => {
+    const withDetail = DECLARATIONS.replace(
+      "IdgAlertCustomEvent<void>",
+      "IdgAlertCustomEvent<ValueDetail>",
+    );
+    expect(readElements(withDetail)[0]?.events).toEqual([
+      { handler: "onIdgDismiss", event: "idgDismiss", detail: "ValueDetail" },
+    ]);
+  });
+
+  it("counts a property as boolean only when its type is boolean and nothing else", () => {
+    const mixed = DECLARATIONS.replaceAll(
+      '"variant"?: AlertVariant;',
+      '"open"?: boolean | string;\n        "variant"?: AlertVariant;',
+    );
+    expect(readElements(mixed)[0]).toMatchObject({
+      properties: ["dismissible", "open", "variant"],
+      booleanProperties: ["dismissible"],
     });
   });
 
