@@ -150,10 +150,14 @@ const SERVERS = [
   },
   // Three servers that fail on purpose, for what a failure shows (cms/tests/live): none is migrated,
   // and each counts as up once it answers at all. One whose database file is missing, so every
-  // query fails; one that fails while the app boots, before any middleware runs; and one that
-  // production refuses to serve, with debug on and a placeholder salt.
+  // query fails; one that fails while the app boots, before any middleware runs, with debug on;
+  // and one that production refuses to serve, with debug on and a placeholder salt.
   { ...BROKEN, name: "failing" },
-  { ...BROKEN, name: "unbootable", settings: { CACHE_STORE: "not-a-cache-store" } },
+  {
+    ...BROKEN,
+    name: "unbootable",
+    settings: { CACHE_STORE: "not-a-cache-store", APP_DEBUG: "true" },
+  },
   {
     ...BROKEN,
     name: "misconfigured",
