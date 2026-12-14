@@ -173,6 +173,14 @@ describe("findSecrets, as strict as the tarball gate was", () => {
     );
   });
 
+  it("finds a long value of letters alone, as the gate did", () => {
+    const next = seeded(26);
+    const value = randomOf(next, "abcdefghijklmnopqrstuvwxyz", 40);
+    const line = `${join("api", "Key")} = "${value}"`;
+    expect(OLD_GATE.test(line)).toBe(true);
+    expect(findSecrets(line).map((finding) => finding.rule)).toContain("generic-assignment");
+  });
+
   it("reads a line that ends in a carriage return as the line", () => {
     for (const line of [
       `${join("API_", "TOKEN")}=${repeatTo(RANDOM62, 32)}\r`,
@@ -198,6 +206,14 @@ describe("findSecrets, as strict as the tarball gate was", () => {
     ["a placeholder of one character", `${join("pass", "word")} = "${"x".repeat(40)}"`],
     ["a placeholder that repeats a word", `${join("sec", "ret")} = "${"changeme".repeat(5)}"`],
     ["a placeholder of a few characters", `${join("TO", "KEN")}=${"abab-cdcd".repeat(4)}a`],
+    [
+      "a mock value of words and numbers",
+      `${join("refresh", "Token")}: "session-1.refresh-secret-1",`,
+    ],
+    [
+      "a long mock value of words and numbers with a dot",
+      `${join("refresh", "Token")}: "session-1.refresh-secret-1.for-the-second-tab",`,
+    ],
     [
       "a word with no digit given to a short value",
       `${join("pass", "word")} = "correcthorsebatterystap"`,
