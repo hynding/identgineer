@@ -4,7 +4,7 @@ import {
   Component,
   provideZonelessChangeDetection,
   signal,
-  viewChild,
+  ViewChild,
 } from "@angular/core";
 import { TestBed, type ComponentFixture } from "@angular/core/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -35,6 +35,11 @@ async function render<Host>(host: new () => Host): Promise<ComponentFixture<Host
   return fixture;
 }
 
+function required<Value>(value: Value | undefined): Value {
+  if (value === undefined) throw new Error("the query found nothing");
+  return value;
+}
+
 function fakeIn(fixture: ComponentFixture<unknown>, selector = "idg-fake"): FakeElement {
   const element = (fixture.nativeElement as HTMLElement).querySelector(selector);
   if (element === null) throw new Error(`no ${selector}`);
@@ -42,7 +47,7 @@ function fakeIn(fixture: ComponentFixture<unknown>, selector = "idg-fake"): Fake
 }
 
 describe("a directive", () => {
-  it("defines its element when it is made, and the element is upgraded before anything is written", async () => {
+  it("defines its element when it is made, and writes through the element's own properties", async () => {
     @Component({
       selector: "test-host",
       imports: [FakeDirective],
@@ -52,8 +57,7 @@ describe("a directive", () => {
     const before = definitions();
     const fixture = await render(Host);
     expect(definitions()).toBe(before + 1);
-    // The write went through the element's own accessor, which an element that was not yet
-    // upgraded would not have had: it would have been a plain property of an HTMLElement.
+    // The write went through the element's own accessor, not a plain property of an HTMLElement.
     expect(writes).toEqual(["label=Name"]);
     expect(Object.hasOwn(fakeIn(fixture), "label")).toBe(false);
   });
@@ -77,10 +81,11 @@ describe("a directive", () => {
       template: `<idg-fake></idg-fake>`,
     })
     class Host {
-      readonly fake = viewChild.required(FakeDirective);
+      // A query decorator: JIT, which these tests compile with, does not see signal queries.
+      @ViewChild(FakeDirective) fake?: FakeDirective;
     }
     const fixture = await render(Host);
-    expect(fixture.componentInstance.fake().element).toBe(fakeIn(fixture));
+    expect(required(fixture.componentInstance.fake).element).toBe(fakeIn(fixture));
   });
 });
 
@@ -246,11 +251,12 @@ describe("events", () => {
       template: `<idg-fake></idg-fake>`,
     })
     class Host {
-      readonly fake = viewChild.required(FakeDirective);
+      // A query decorator: JIT, which these tests compile with, does not see signal queries.
+      @ViewChild(FakeDirective) fake?: FakeDirective;
     }
     const fixture = await render(Host);
     const heard = vi.fn();
-    fixture.componentInstance.fake().idgChange.subscribe(heard);
+    required(fixture.componentInstance.fake).idgChange.subscribe(heard);
     fakeIn(fixture).dispatchEvent(new CustomEvent("idgChange", { detail: { value: "a" } }));
     expect(heard).not.toHaveBeenCalled();
   });
