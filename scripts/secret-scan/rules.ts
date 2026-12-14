@@ -109,10 +109,12 @@ export const SECRET_RULES: readonly SecretRule[] = [
     id: "generic-assignment",
     kind: "a random-looking value given to a name that says it is a credential",
     patterns: [
-      // name = "value", name: 'value', "name": "value", name := `value`
-      /(?<![\w-])(?<name>[A-Za-z_][\w.-]{0,63})["']?[ \t]{0,4}(?::=|=>|[:=])[ \t]{0,4}(?<quote>["'`])(?<value>[^"'`\s]{20,4096})\k<quote>/,
-      // NAME=value and name: value on a line of their own, as in .env, shell and YAML files
-      /^[ \t]{0,64}(?:export[ \t]{1,4})?(?<name>[A-Za-z_][\w.-]{0,63})[ \t]{0,4}[:=][ \t]{0,4}(?<value>[^\s"'`#]{20,4096})[ \t]{0,64}(?:#.{0,4096})?$/,
+      // name = "value", name: 'value', "name": "value", name := `value`; the value of the characters
+      // credentials are made of, so that a URL or a list (`radius.sm|md|lg`) is not one
+      /(?<![\w-])(?<name>[A-Za-z_][\w.-]{0,63})["']?[ \t]{0,4}(?::=|=>|[:=])[ \t]{0,4}(?<quote>["'`])(?<value>[\w+/=.~!@#%^&*,;?-]{20,4096})\k<quote>/,
+      // NAME=value and name: value on a line of their own, as in .env, shell and YAML files; a value
+      // of the characters credentials are made of, so that code (`password: check(input)`) is not one
+      /^[ \t]{0,64}(?:export[ \t]{1,4})?(?<name>[A-Za-z_][\w.-]{0,63})[ \t]{0,4}[:=][ \t]{0,4}(?<value>[\w+/=.~-]{20,4096})[ \t]{0,64}(?:#.{0,4096})?$/,
     ],
     accept: ({ name, value }) =>
       name !== undefined && value !== undefined && namesCredential(name) && looksGenerated(value),
