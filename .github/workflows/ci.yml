@@ -289,7 +289,8 @@ jobs:
     # build writes from the headers the local server sends. Every path of the site, and the paths a site
     # is probed by, must be answered with the same status and headers by both; without a module the
     # file needs, Apache must refuse every request; and every page must score A+ on the header grade
-    # (the HTTP Observatory's published rules, apps/site/apache/header-grade.ts).
+    # (the HTTP Observatory's published rules, apps/site/apache/header-grade.ts). The CMS's .htaccess files
+    # are tested under the same Apache.
     name: site (apache)
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -308,6 +309,8 @@ jobs:
       - run: pnpm --filter "@identgineer/site..." build
       - run: pnpm --filter @identgineer/site test:apache
       - run: pnpm --filter @identgineer/site grade:headers
+      # The CMS's .htaccess files (strapi-php on shared hosting) under the same Apache.
+      - run: pnpm vitest run --project cms-apache
 
   lighthouse:
     name: lighthouse (${{ matrix.shard }})

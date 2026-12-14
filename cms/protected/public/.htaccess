@@ -1,0 +1,64 @@
+# The public folder of the strapi-php app, for Apache on shared hosting: Laravel's own rules and the
+# refusals below. PHP answers every request it serves with its own headers (App\Security\
+# SecurityHeaders); Apache adds the same ones to what it answers itself, the files of this folder and
+# its refusals, and leaves PHP's answers alone (cms/README.md, "Backend hardening").
+
+# Without rewriting, a dotfile or a leftover copy would be served and nothing would reach Laravel;
+# without headers, Apache's own answers would go without them: refuse every request instead.
+<IfModule !mod_rewrite.c>
+    Require all denied
+</IfModule>
+<IfModule !mod_headers.c>
+    Require all denied
+</IfModule>
+
+# No folder is ever listed, no file is guessed from a name without its extension, and Apache's own
+# error pages do not name its version.
+Options -Indexes -MultiViews
+ServerSignature Off
+
+# The root is Laravel's too, whatever index the host names.
+<IfModule mod_dir.c>
+    DirectoryIndex index.php
+</IfModule>
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # A name that begins with a dot, in any folder (but .well-known, whose security.txt Laravel
+    # answers), and an editor's or a deployment's leftover copy, are the deployment's: missing.
+    RewriteRule (?:^|/)\.(?!well-known(?:/|$)) - [R=404,L]
+    RewriteRule (?:\.(?:bak|old|orig|swp)|~)$ - [NC,R=404,L]
+
+    # Handle Authorization Header
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+    # Handle X-XSRF-Token Header
+    RewriteCond %{HTTP:x-xsrf-token} .
+    RewriteRule .* - [E=HTTP_X_XSRF_TOKEN:%{HTTP:X-XSRF-Token}]
+
+    # Redirect Trailing Slashes If Not A Folder...
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteCond %{REQUEST_URI} (.+)/$
+    RewriteRule ^ %1 [L,R=301]
+
+    # Send Requests To Front Controller...
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteRule ^ index.php [L]
+</IfModule>
+
+# What Apache answers itself (a file of this folder, a refusal) gets the headers PHP sends; what
+# index.php answers keeps PHP's, which would otherwise be sent twice.
+<IfModule mod_headers.c>
+    <If "%{REQUEST_FILENAME} !~ m#/index\.php$#">
+        Header always set X-Content-Type-Options "nosniff"
+        Header always set Referrer-Policy "no-referrer"
+        Header always set Strict-Transport-Security "max-age=63072000"
+        Header always set Cross-Origin-Resource-Policy "same-origin"
+        Header always set X-Frame-Options "DENY"
+        Header always set Permissions-Policy "accelerometer=(), ambient-light-sensor=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()"
+        Header always set Content-Security-Policy "default-src 'none'; frame-ancestors 'none'"
+    </If>
+</IfModule>

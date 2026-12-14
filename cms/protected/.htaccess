@@ -1,0 +1,12 @@
+# The app directory, for a host whose document root is this directory rather than public/ (cms/README.md,
+# "Backend hardening"). Every request goes into public/, so .env, storage/, vendor/ and the rest are
+# never served; without mod_rewrite Apache refuses every request rather than serve them. With the
+# document root at public/, as it should be wherever the host allows it, Apache never reads this file.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteCond %{REQUEST_URI} !^/public/
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
+<IfModule !mod_rewrite.c>
+    Require all denied
+</IfModule>
