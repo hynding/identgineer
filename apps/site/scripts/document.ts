@@ -68,6 +68,28 @@ function moduleScript({ src, integrity }: CheckedScript): string {
   return `<script type="module" src="${escape(src)}" integrity="${escape(integrity)}"></script>`;
 }
 
+/**
+ * What a document holds in place of its policy until every page is rendered: the policy names the
+ * hash of every page's inline styles, which are only known then (`withPolicy`).
+ */
+export const POLICY_PLACEHOLDER = "{policy}";
+
+/**
+ * The policy a page states, right after its charset and before anything it loads, since a policy in
+ * a meta element governs only what follows it.
+ */
+const POLICY_META = `<meta http-equiv="Content-Security-Policy" content="${POLICY_PLACEHOLDER}">`;
+
+/** A rendered document with its policy stated in the place `renderDocument` keeps for it. */
+export function withPolicy(document: string, policy: string): string {
+  if (/["&<>]/.test(policy)) throw new Error('A policy may not hold " & < or >');
+  const parts = document.split(`content="${POLICY_PLACEHOLDER}"`);
+  if (parts.length !== 2) {
+    throw new Error("A document must hold the place for its policy exactly once");
+  }
+  return parts.join(`content="${policy}"`);
+}
+
 function meta(attribute: "name" | "property", key: string, content: string): string {
   return `<meta ${attribute}="${escape(key)}" content="${escape(content)}">`;
 }
@@ -86,6 +108,7 @@ export function renderDocument({
 }: DocumentInput): string {
   const head = [
     '<meta charset="utf-8">',
+    POLICY_META,
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
     // Before anything the page loads, so no request leaves with the address in its referrer.
     metadata.referrer === undefined ? "" : meta("name", "referrer", metadata.referrer),
@@ -146,6 +169,7 @@ export function renderFrameDocument({
 }: FrameDocumentInput): string {
   const head = [
     '<meta charset="utf-8">',
+    POLICY_META,
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
     importMap(assets.importMap),
     `<title>${escape(title)}</title>`,

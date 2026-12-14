@@ -145,6 +145,22 @@ export function contentSecurityPolicy(
   ].join("; ");
 }
 
+/** The directives a policy stated in a page's own `<meta>` may not carry (CSP Level 3, 3.3). */
+const NOT_IN_META = new Set(["frame-ancestors", "report-uri", "sandbox"]);
+
+/**
+ * The policy a page states in its own markup: the one it is served with, but for the directives a
+ * meta element may not carry, which only the header gives. A host that drops the site's headers
+ * still serves it, so a page refuses there what the header would have it refuse, framing aside;
+ * where the header is sent, a browser enforces both, and the statement adds nothing it refuses.
+ */
+export function metaPolicy(policy: string): string {
+  return policy
+    .split("; ")
+    .filter((directive) => !NOT_IN_META.has(directive.split(" ")[0] ?? ""))
+    .join("; ");
+}
+
 /**
  * The policy of the sandbox's preview frame, stricter than the site's: it may run the site's own
  * scripts and styles, its import map and its own page's inline styles, by hash, show the site's own images and

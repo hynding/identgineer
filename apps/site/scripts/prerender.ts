@@ -27,6 +27,7 @@ import { resolveSiteContent } from "./cms-content.ts";
 import {
   renderDocument,
   renderFrameDocument,
+  withPolicy,
   type CheckedScript,
   type CheckedStylesheet,
   type DocumentAssets,
@@ -44,6 +45,8 @@ import {
   headersFile,
   inlineStyles,
   checkedWithoutStyleAttributes,
+  metaPolicy,
+  responseHeaders,
   drawsVisitorsLogo,
   previewFramePolicy,
 } from "./security-headers.ts";
@@ -341,6 +344,7 @@ async function prerender(): Promise<void> {
   const noIndex = new Set<string>();
   const logoFiles: string[] = [];
   const frameStyles: string[] = [];
+  const rendered = new Map<string, string>();
   const pages = prerenderedPages(generated);
   for (const page of pages) {
     const content =
@@ -351,16 +355,18 @@ async function prerender(): Promise<void> {
       throw new Error(`${page.file} has no content page "${page.content}"`);
     }
     if (content?.seo.noIndex === true && page.path !== undefined) noIndex.add(page.path);
-    const rendered = await render(hydrate, {
-      page,
-      content,
-      labels,
-      siteUrl,
-      backend,
-      catalogue,
-      importMap,
-    });
-    const html = checkedWithoutStyleAttributes(page.file, rendered);
+    const html = checkedWithoutStyleAttributes(
+      page.file,
+      await render(hydrate, {
+        page,
+        content,
+        labels,
+        siteUrl,
+        backend,
+        catalogue,
+        importMap,
+      }),
+    );
     // The preview frame has a policy of its own, which names its own styles alone.
     (page.component === "site-sandbox-frame" ? frameStyles : styles).push(...inlineStyles(html));
     // A page that takes a visitor's logo draws it as a `data:` image: the brand demo, whose editor
@@ -371,7 +377,7 @@ async function prerender(): Promise<void> {
     ) {
       logoFiles.push(page.file);
     }
-    write(page.file, html);
+    rendered.set(page.file, html);
   }
   write("sitemap.xml", sitemapXml(siteUrl, noIndex, generated));
   write("robots.txt", robotsTxt(siteUrl));
@@ -418,6 +424,11 @@ async function prerender(): Promise<void> {
     immutableFiles,
   );
   write(HEADERS_FILE, `${JSON.stringify(headers, null, 2)}\n`);
+  // Each page states the policy it is served with, so a host that drops the headers serves it too.
+  for (const [file, html] of rendered) {
+    const served = responseHeaders(headers, file)["Content-Security-Policy"] ?? policy;
+    write(file, withPolicy(html, metaPolicy(served)));
+  }
   // The same headers for Apache, which shared hosting runs, as the local server sends from the file.
   write(HTACCESS_FILE, htaccess({ headers, contentTypes: CONTENT_TYPES, host: siteUrl.hostname }));
   console.log(`Prerendered ${String(pages.length)} pages for ${siteUrl.href}`);
