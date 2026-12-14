@@ -176,6 +176,24 @@ describe.skipIf(backend === undefined)(
       expectNothingInternal(answer);
     });
 
+    // A beacon is a no-cors request: Cross-Origin-Resource-Policy, not CORS, decides whether the
+    // page that sent it is told of a blocked answer, so the endpoint's answers are open to any origin.
+    it("the ingestion endpoint, to a beacon: open to any origin, with the headers", async () => {
+      const answer = await ask(main(), "/api/ingest/events", {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=UTF-8", Origin: "https://tracked.example" },
+        body: '{"v":',
+      });
+      expect(answer.status).toBe(400);
+      expect(answer.headers.get("cross-origin-resource-policy")).toBe("cross-origin");
+      expect(answer.headers.get("access-control-allow-origin")).toBe("*");
+      for (const [name, value] of Object.entries(HARDENING)) {
+        if (name !== "cross-origin-resource-policy")
+          expect(answer.headers.get(name), name).toBe(value);
+      }
+      expect(answer.headers.get("x-powered-by")).toBeNull();
+    });
+
     it("a method the route does not take: 405, its page framed by nothing", async () => {
       const answer = await ask(main(), "/api/pages", { method: "DELETE" });
       expect(answer.status).toBe(405);

@@ -168,6 +168,49 @@ final class ResponseHeadersTest extends TestCase
         $this->assertSame('true', $own->headers->get('Access-Control-Allow-Credentials'));
     }
 
+    /** An answer for every origin (Access-Control-Allow-Origin: *) keeps it, and any origin may load it. */
+    public function test_an_answer_for_every_origin_keeps_its_wildcard_and_is_open_to_any_origin(): void
+    {
+        Route::get('/api/security-headers-wildcard', static fn () => response('{}', 200, [
+            'Content-Type' => 'application/json',
+            'Access-Control-Allow-Origin' => '*',
+            'Access-Control-Expose-Headers' => 'Retry-After',
+        ]));
+
+        $response = $this->get('/api/security-headers-wildcard', ['Origin' => 'https://any.example']);
+
+        $this->assertSame('*', $response->headers->get('Access-Control-Allow-Origin'));
+        $this->assertSame('Retry-After', $response->headers->get('Access-Control-Expose-Headers'));
+        $this->assertSame('cross-origin', $response->headers->get('Cross-Origin-Resource-Policy'));
+        $this->assertSame('nosniff', $response->headers->get('X-Content-Type-Options'));
+    }
+
+    /** An answer whose CORS depends on the caller's origin says so to every cache. */
+    public function test_an_answer_for_the_callers_origin_varies_by_origin(): void
+    {
+        $listed = (string) (config('cors.allowed_origins')[0] ?? '');
+
+        $own = $this->get('/api/pages', ['Origin' => $listed]);
+        $foreign = $this->get('/api/pages', ['Origin' => 'https://evil.example']);
+
+        $this->assertSame($listed, $own->headers->get('Access-Control-Allow-Origin'));
+        foreach ([$own, $foreign] as $answer) {
+            $this->assertContains('origin', array_map('trim', explode(',', strtolower(implode(',', $answer->headers->all('Vary'))))));
+        }
+    }
+
+    public function test_an_x_powered_by_the_app_set_is_dropped(): void
+    {
+        Route::get('/api/security-headers-powered', static fn () => response('{}', 200, [
+            'Content-Type' => 'application/json',
+            'X-Powered-By' => 'PHP/8',
+        ]));
+
+        $response = $this->get('/api/security-headers-powered');
+
+        $this->assertFalse($response->headers->has('X-Powered-By'));
+    }
+
     private function assertHardened(TestResponse $response, string $policy): void
     {
         foreach (self::EVERY_ANSWER as $name => $value) {

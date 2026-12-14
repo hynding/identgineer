@@ -350,6 +350,32 @@ final class IngestEventEndpointTest extends TestCase
         $this->assertStringContainsStringIgnoringCase('Retry-After', (string) $refused->headers->get('Access-Control-Expose-Headers'));
     }
 
+    /**
+     * A beacon is a no-cors request, which CORS does not govern but Cross-Origin-Resource-Policy
+     * does: every answer of the endpoint, refusals and throttling included, is open to any origin.
+     */
+    public function test_every_answer_of_the_endpoint_may_be_read_by_any_origin(): void
+    {
+        config(['ingest.key_rate_per_minute' => 1]);
+        $answers = [
+            'accepted beacon' => $this->ingest($this->beacon(), ['CONTENT_TYPE' => 'text/plain;charset=UTF-8', 'HTTP_X_IDG_WRITE_KEY' => null]),
+            'throttled' => $this->ingest(self::batch(['events' => [self::event(['id' => str_repeat('D', 22)])]])),
+            'invalid' => $this->ingest('{"v":'),
+            'unknown key' => $this->ingest(self::batch(), ['HTTP_X_IDG_WRITE_KEY' => 'pk_'.str_repeat('z', 40)]),
+            'another origin' => $this->ingest(self::batch(), ['HTTP_ORIGIN' => 'https://evil.example']),
+            'preflight' => $this->call('OPTIONS', '/api/ingest/events', [], [], [], [
+                'HTTP_ORIGIN' => self::ORIGIN,
+                'HTTP_ACCESS_CONTROL_REQUEST_METHOD' => 'POST',
+            ]),
+        ];
+        $this->assertSame([202, 429, 400, 404, 403], array_map(static fn (TestResponse $answer): int => $answer->getStatusCode(), array_slice($answers, 0, 5)));
+        foreach ($answers as $name => $answer) {
+            $this->assertSame('cross-origin', $answer->headers->get('Cross-Origin-Resource-Policy'), $name);
+            $this->assertSame('*', $answer->headers->get('Access-Control-Allow-Origin'), $name);
+            $this->assertSame('nosniff', $answer->headers->get('X-Content-Type-Options'), $name);
+        }
+    }
+
     public function test_a_key_reads_nothing(): void
     {
         $this->ingest(self::batch());
