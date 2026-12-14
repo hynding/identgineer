@@ -107,6 +107,45 @@ describe("Apache with the site's .htaccess", () => {
     expect(answer.status).toBe(308);
     expect(answer.headers.location).toEqual([`https://${host}/sandbox/?component=idg-button`]);
   }, 30_000);
+
+  // The address is sent on as the visitor wrote it, escapes and all: decoded, an escaped character
+  // would become a separator (?, #), a character an address may not hold, or a header's end.
+  it.each([
+    "/a%20b%22%3Cx%3E",
+    "/a%3Fb%23c",
+    "/%0d%0aSet-Cookie:x=1",
+    "/caf%C3%A9/",
+    "/sandbox/?q=a%26b%20c",
+  ])(
+    "sends %s to the same address over HTTPS, escaped as it was asked for",
+    async (path) => {
+      const host = siteUrlFrom(process.env).hostname;
+      const answer = await ask(apache.origin, path, { Host: host });
+      expect([answer.status, answer.headers.location, answer.headers["set-cookie"]]).toEqual([
+        308,
+        [`https://${host}${path}`],
+        undefined,
+      ]);
+    },
+    30_000,
+  );
+
+  it.each(["upper", "port", "dot"])(
+    "sends a request for the site's own host written with its %s to HTTPS",
+    async (form) => {
+      const host = siteUrlFrom(process.env).hostname;
+      const written =
+        { upper: host.toUpperCase(), port: `${host}:80`, dot: `${host}.` }[form] ?? "";
+      const answer = await ask(apache.origin, "/sandbox/", { Host: written });
+      expect([answer.status, answer.headers.location]).toEqual([308, [`https://${host}/sandbox/`]]);
+    },
+    30_000,
+  );
+
+  it("serves a request for another host as it is, without sending it to HTTPS", async () => {
+    const answer = await ask(apache.origin, "/sandbox/", { Host: "other.example" });
+    expect(answer.status).toBe(200);
+  }, 30_000);
 });
 
 const PROBED = ["/", "/sandbox/", "/build/site.esm.js", `/${HTACCESS_FILE}`, "/missing"];
