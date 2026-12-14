@@ -448,17 +448,23 @@ refused with 400, on both targets; ingestion still writes and checks it.
 strapi-php, the deployed target, answers every request as `docs/GOING-LIVE.md` ("The backend")
 describes, and these hold it there:
 
-| What                                                                                                                                                                                   | Where                                                                                             | Held by                                                                                               |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| The response headers on every answer (HSTS, `nosniff`, `Referrer-Policy`, `X-Frame-Options`, CORP, `Permissions-Policy`, a policy per kind, `no-store`), CORS only for a listed origin | `protected/app/Security/SecurityHeaders.php`, run on every answer by the `AppServiceProvider`     | `protected/tests/Feature/Security`, `tests/live`                                                      |
-| Production refuses to serve with debug on, a missing or placeholder key, salt, secret or mail credential, or a weak session cookie; debug is off in production whatever it says        | `protected/app/Security/DeploymentCheck.php`, `DeploymentGuard.php`, `RefuseUnsafeDeployment.php` | `tests/deployment-check.test.ts` (plain PHP, in CI), `protected/tests/Feature/Security`, `tests/live` |
-| The admin session cookie `Secure`, `HttpOnly`, `SameSite=Strict`                                                                                                                       | `.env.example`                                                                                    | `tests/deployment-env.test.ts`, `tests/live` (the real `Set-Cookie`)                                  |
-| No dotfile, leftover copy, folder listing or file outside `public/` served by Apache                                                                                                   | `protected/public/.htaccess`, `protected/.htaccess`                                               | `tests/htaccess.apache.test.ts` (Ubuntu's Apache, the site-apache CI job)                             |
-| `/.well-known/security.txt` on the API host, the site's contact and expiry                                                                                                             | `protected/app/Security/SecurityTxt.php`, `protected/config/security-txt.php`                     | `tests/security-txt.test.ts`, `protected/tests/Feature/Security`, `tests/live`                        |
-| No framework page at the host's root                                                                                                                                                   | `protected/routes/web.php` (in place of Laravel's welcome page)                                   | `protected/tests/Feature/Security`, `tests/live`                                                      |
+| What                                                                                                                                                                                                                                                                                                                 | Where                                                                                             | Held by                                                                                                         |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| What                                                                                                                                                                                                                                                                                                                 | Where                                                                                             | Held by                                                                                                         |
+| ---                                                                                                                                                                                                                                                                                                                  | ---                                                                                               | ---                                                                                                             |
+| The response headers on every answer Laravel sends (HSTS, `nosniff`, `Referrer-Policy`, `X-Frame-Options`, CORP, `Permissions-Policy`, a policy per kind, `no-store`); CORS only for a listed origin, with `Vary: Origin`; CORP `cross-origin` on an answer for every origin (the ingestion endpoint's, for beacons) | `protected/app/Security/SecurityHeaders.php`, run on every answer by the `AppServiceProvider`     | `protected/tests/Feature/Security`, `protected/tests/Feature/Ingest`, `tests/live`                              |
+| The same headers, without `X-Powered-By` or PHP's own error display, on an answer PHP sends before Laravel can (a provider that fails to register, a missing `vendor/`, the prerendered maintenance page)                                                                                                            | `protected/public/index.php` (Laravel's front controller, which camis does not write)             | `tests/front-controller.test.ts` (plain PHP, in CI), `tests/live`                                               |
+| Debug on only in `local`, `development` and `testing`, from the moment the configuration is read                                                                                                                                                                                                                     | `protected/config/app.php` (Laravel's, which camis does not write)                                | `tests/live` (a provider that fails to register, debug asked for)                                               |
+| Production (every other environment) refuses to serve with debug asked for, a missing or placeholder key, salt, secret or credential of a service in use, mail that reaches no one, or a weak session cookie; the log says so once an hour                                                                           | `protected/app/Security/DeploymentCheck.php`, `DeploymentGuard.php`, `RefuseUnsafeDeployment.php` | `tests/deployment-check.test.ts` (plain PHP, in CI), `protected/tests/Feature/Security`, `tests/live`           |
+| The admin session cookie `Secure`, `HttpOnly`, `SameSite=Strict`                                                                                                                                                                                                                                                     | `.env.example`                                                                                    | `tests/deployment-env.test.ts`, `tests/live` (the real `Set-Cookie`)                                            |
+| From `public/`, only the kinds of file the app ships and what is uploaded; no script but `index.php`; no folder listing or redirect; nothing outside `public/`; each header only where the answer lacks it                                                                                                           | `protected/public/.htaccess`, `protected/.htaccess`                                               | `tests/htaccess.apache.test.ts` (Ubuntu's Apache, with `index.php` as a CGI script too; the site-apache CI job) |
+| `/.well-known/security.txt` on the API host, the site's contact and expiry                                                                                                                                                                                                                                           | `protected/app/Security/SecurityTxt.php`, `protected/config/security-txt.php`                     | `tests/security-txt.test.ts`, `protected/tests/Feature/Security`, `tests/live`                                  |
+| No framework page at the host's root                                                                                                                                                                                                                                                                                 | `protected/routes/web.php` (in place of Laravel's welcome page)                                   | `protected/tests/Feature/Security`, `tests/live`                                                                |
 
-`protected/public/.htaccess` replaces Laravel's own (camis does not write it); a fresh scaffold gets
-it from `camis build`, as every protected file. A protected file deleted here stays in an app built
+`protected/public/.htaccess`, `protected/public/index.php` and `protected/config/app.php` replace
+Laravel's own (camis writes none of them), so they keep Laravel 12's lines but for the changes their
+comments name; a fresh scaffold gets them from `camis build`, as every protected file, and a Laravel
+upgrade that changes the originals must be carried over by hand. A protected file deleted here stays in an app built
 before; delete it there by hand (`app/Summary/SummaryNoStore.php`, whose `no-store` every answer now
 gets, is one).
 
@@ -517,7 +523,9 @@ packages from Packagist. `scripts/live-backend.js` then, on every run:
 1. writes `generated/live/camis.config.json` (the filament target only, into
    `generated/live/strapi-php`) and runs `camis build` with it;
 2. writes the app's `.env` with a fresh `APP_KEY` and salts, the SDK's and the admin session's
-   settings from `.env.example`, with sqlite, mail to the `log` driver and `APP_ENV=production`; PHP gets only
+   settings from `.env.example`, with sqlite and `APP_ENV=production`, and mail sent with `sendmail`
+   through `scripts/live-sendmail.js`, which writes each mail to Laravel's log as its `log` mailer
+   would (production refuses a mailer that keeps mail in the app); PHP gets only
    the shell's path, home, temp, locale, Composer, proxy and CA variables plus these settings, so
    nothing exported in the shell changes the backend under test;
 3. runs the ingestion, summary and security PHPUnit tests (`protected/tests/Feature/Ingest`,
@@ -530,14 +538,19 @@ packages from Packagist. `scripts/live-backend.js` then, on every run:
    group, refresh included; `shortLived`: off, relaxed, access tokens living 2 seconds;
    `ingestLimited`: off, relaxed, but ingestion limited to 6 a minute per address and 3 per key;
    all but `disclosing` hide accounts), and serves each with PHP's built-in server on a free
-   port of 127.0.0.1 only, logging to `generated/live/<server>.server.log`; and serves three more
+   port of 127.0.0.1 only, logging to `generated/live/<server>.server.log`; and serves four more
    that fail on purpose, unmigrated, each up once it answers at all: `failing` (its database file is
    missing), `unbootable` (a cache store that does not exist, so the app fails while it boots, with
-   debug on) and `misconfigured` (debug on and a placeholder salt, which production refuses);
+   debug on), `providerFails` (a provider that throws while it registers, before the protected one,
+   as a package's may, with debug on: `IDENTGINEER_FAIL_WHILE_REGISTERING`, which
+   `protected/config/app.php` reads and no deployment sets) and `misconfigured` (debug on and a
+   placeholder salt, which production refuses);
 5. writes `generated/live/backend.json` describing them, runs the command after `--` with
    `IDENTITY_LIVE_BACKEND` set to its path, and stops the servers.
 
-A server that exits stops the run at once, with the end of its log. SIGINT, SIGTERM and SIGHUP are
+A server that exits stops the run at once, with the end of its log, but one whose port was taken
+between the script's probe and its own listen is booted again on another, up to three times. CI runs
+the whole contract in the contract-live job, with camis checked out at a pinned commit. SIGINT, SIGTERM and SIGHUP are
 passed on to the command; the script waits for it, stops the servers and exits with 128 plus the
 signal's number. `IDENTITY_LIVE_DIR` puts everything under another directory (the script's own
 tests use it), and `IDENTITY_LIVE_PORTS` (`first-last`, such as `6775-6799`) keeps the servers to

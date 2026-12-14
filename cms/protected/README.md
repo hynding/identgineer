@@ -25,6 +25,9 @@ Keep each language under the path its own target expects:
 | Response headers, production check | `app/Security/*.php`, `config/security-txt.php`             | — (Strapi's own `strapi::security`; `cms/README.md`, "Backend hardening") |
 | Apache rules (strapi-php only)     | `.htaccess`, `public/.htaccess`                             | — (inert)                                                                 |
 | Web routes (strapi-php only)       | `routes/web.php`: none, so the root answers 404             | —                                                                         |
+| Front controller (strapi-php only) | `public/index.php`: the headers before anything can fail    | —                                                                         |
+| App settings (strapi-php only)     | `config/app.php`: debug only in a development environment   | — (inert)                                                                 |
+| Live contract aid (strapi-php)     | `app/Testing/ProviderThatFailsToRegister.php`               | —                                                                         |
 | REST page cap (Strapi only)        | —                                                           | `config/api.ts`                                                           |
 
 Each hook, endpoint and route path above is seeded by camis as a stub the first time it builds,

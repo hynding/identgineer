@@ -11,11 +11,14 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * The response headers of every answer strapi-php sends: the API's, camis' refusals, Laravel's own
  * (a route that does not exist, a wrong method, a CORS preflight), the admin panel's pages and
- * redirects, throttled and failed answers, and an answer to a request the app failed to boot for.
- * The protected AppServiceProvider listens for Laravel's RequestHandled, which the HTTP kernel
- * announces for every answer, the exception handler's included, just before it is sent: a
- * middleware would miss a failure while the providers boot. The headers it sets replace any an
- * inner layer set.
+ * redirects, throttled and failed answers, and an answer to a request the providers failed to boot
+ * for. The protected AppServiceProvider listens, as it registers, for Laravel's RequestHandled,
+ * which the HTTP kernel announces for every answer, the exception handler's included, just before
+ * it is sent: a middleware would miss a failure while the providers boot. The headers it sets
+ * replace any an inner layer set. An answer sent before the listener exists (a provider that fails
+ * to register before the protected one, a failure before Laravel, the prerendered maintenance
+ * page) has the ones public/index.php sent first (sendBeforeTheApp), with Laravel's own
+ * Cache-Control or none.
  *
  * - X-Content-Type-Options, Referrer-Policy, Strict-Transport-Security (the site's value, two years,
  *   without includeSubDomains or preload: docs/GOING-LIVE.md), X-Frame-Options and

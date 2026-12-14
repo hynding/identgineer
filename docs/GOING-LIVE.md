@@ -99,20 +99,32 @@ until it is (below).
 
 ### What production refuses to serve with
 
-With `APP_ENV=production` the app checks its settings as it boots
-(`cms/protected/app/Security/DeploymentCheck.php`). `APP_DEBUG` is turned off whatever it says, so no
-error can show a stack trace, a query or a setting, and while any of these stands every request is
+Every environment but `local`, `development` and `testing` (named exactly) is checked as production,
+so a misspelt or missing `APP_ENV` fails closed (`cms/protected/app/Security/DeploymentCheck.php`).
+There, debug is off from the moment the configuration is read, before any provider registers
+(`cms/protected/config/app.php`), whatever `APP_DEBUG` says, so no error, a package's provider failing
+included, can show a stack trace, a query or a setting. While any of these stands every request is
 answered `503 Service Unavailable` in plain text, and the log names each setting to fix, never its
-value (`Refusing every request until the production settings are fixed: …`):
+value (`Refusing every request until the production settings are fixed: …`), once an hour while the
+problems stay the same (a marker file in `storage/framework`; once per PHP process when it cannot be
+written):
 
 - `APP_DEBUG` is true;
 - `APP_KEY` is missing, a placeholder or not a key for the cipher;
 - a salt or secret above is missing, a placeholder or too short;
+- mail would reach no one: `MAIL_MAILER` is `log` or `array`, or a `failover` or `roundrobin` with
+  such a mailer among its own;
 - the mailer's credentials are missing or placeholders (`MAIL_HOST`, `MAIL_USERNAME` and
-  `MAIL_PASSWORD` for SMTP, or `MAIL_URL`; the API key of Postmark, Resend or SES);
-- `DB_PASSWORD` is a placeholder;
+  `MAIL_PASSWORD` for SMTP, or `MAIL_URL`; the API key of Postmark, Resend or SES). SMTP without
+  credentials is accepted only to a relay on the same machine (`127.0.0.1`, `localhost`, `::1`), as
+  `sendmail` is: a remote relay that takes unauthenticated mail is refused;
+- `DB_PASSWORD` is a placeholder, or `REDIS_PASSWORD` or `MEMCACHED_PASSWORD` is while the cache,
+  the sessions or the queue use them (none at all is accepted, for a server on the same machine);
+- the disk files are stored on (`FILESYSTEM_DISK`, `CAMIS_UPLOAD_DISK`) is S3 without
+  `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, or Cloudinary without `CLOUDINARY_KEY` and
+  `CLOUDINARY_SECRET` (or a `CLOUDINARY_URL` holding them);
 - the admin's session cookie is not `Secure` (`SESSION_SECURE_COOKIE`), `HttpOnly`
-  (`SESSION_HTTP_ONLY`) and `SameSite` strict or lax (`SESSION_SAME_SITE`).
+  (`SESSION_HTTP_ONLY`) and `SameSite` strict or lax, in any case (`SESSION_SAME_SITE`).
 
 A placeholder is a value that is empty, begins with `replace-`, or is `secret`, `password`,
 `changeme`, `null` or `example`. Artisan still runs, so the settings can be fixed and checked with
@@ -120,9 +132,10 @@ A placeholder is a value that is empty, begins with `replace-`, or is `secret`, 
 
 ### What the host must provide
 
-- **PHP 8.3 or newer**, with the extensions Laravel and Filament need. Set `expose_php` to `Off` in `php.ini`: the app
-  removes `X-Powered-By` from its own answers, but PHP adds it to anything it answers before the app
-  runs.
+- **PHP 8.3 or newer**, with the extensions Laravel and Filament need. Set `expose_php` to `Off` in
+  `php.ini` too: the front controller (`cms/protected/public/index.php`) removes `X-Powered-By` before
+  anything else runs and `public/.htaccess` drops it, but a PHP file the host runs some other way
+  would still send it.
 - **The document root at `public/`.** Where the host cannot, the app directory's `.htaccess`
   (`cms/protected/.htaccess`) sends every request into `public/`, so `.env`, `storage/` and `vendor/`
   are never served, and refuses everything without `mod_rewrite`. Apache reads either file only where
@@ -131,11 +144,17 @@ A placeholder is a value that is empty, begins with `replace-`, or is `secret`, 
   is served as it is, `.env` included. After uploading, check that `/.env` answers 404 and that
   `/storage/logs/laravel.log` and `/composer.json` are not served.
 - **`mod_rewrite` and `mod_headers`.** Without either, `cms/protected/public/.htaccess` refuses every
-  request (403) rather than serve dotfiles or answers without their headers. It also refuses any name
-  beginning with a dot but `.well-known`, an editor's or a deployment's leftover copy (`.bak`, `.old`,
-  `.orig`, `.swp`, `~`) and folder listings, and turns `ServerSignature` off; `ServerTokens` (`Prod`) and
-  `TraceEnable Off` are the host's own settings, which no `.htaccess` can make. CI runs both files in
-  Ubuntu's Apache (`cms/tests/htaccess.apache.test.ts`).
+  request (403) rather than serve dotfiles or answers without their headers. It serves from `public/`
+  only the kinds of file the app ships (styles, scripts, source maps, fonts, images, `favicon.ico`,
+  `robots.txt`), what is uploaded (`uploads/`, `storage/`) and what the host puts in `.well-known/`;
+  any other file (a backup, an archive, a dump, an editor's copy, `web.config`, a name beginning with
+  a dot) answers 404. It runs no script but `index.php`, even one uploaded or with another extension
+  after its own (`shell.php.jpg`), lists no folder, redirects nothing (a folder named without its
+  slash and a path with a trailing slash go to Laravel, so no `Location` ever names `public/`; with
+  the document root at the app directory, `/public` itself answers 403), and turns `ServerSignature`
+  off. `ServerTokens` (`Prod`) and `TraceEnable Off` are the host's own settings, which no `.htaccess`
+  can make. CI runs both files in Ubuntu's Apache, with `index.php` as a CGI script too
+  (`cms/tests/htaccess.apache.test.ts`).
 - **HTTPS, and the proxy in front of the app trusted.** Behind a proxy or load balancer that ends TLS,
   Laravel sees the proxy's address and plain `http` until the proxy is trusted (`trustProxies`): add
   `$middleware->trustProxies(at: [...])` (the proxy's addresses) inside `->withMiddleware(...)` in
@@ -147,11 +166,16 @@ A placeholder is a value that is empty, begins with `replace-`, or is `secret`, 
 
 ### Where its headers come from
 
-Every answer PHP sends gets its headers from `App\Security\SecurityHeaders`
+Every answer Laravel sends gets its headers from `App\Security\SecurityHeaders`
 (`cms/protected/app/Security/`), set as Laravel announces the answer, so a refusal, a 404, a 405, a
-throttled sign-in and an app that failed to boot get them too. What Apache answers itself (a file of
-`public/`, a refusal) gets the same ones from `cms/protected/public/.htaccess`, which leaves PHP's
-answers alone.
+throttled sign-in and an app whose providers failed while booting get them too. Before Laravel
+exists, the front controller (`cms/protected/public/index.php`) has already sent them, with the JSON
+policy and without `X-Powered-By`, and turned PHP's own error display off: an answer PHP sends before
+the protected provider registers (a package's provider that fails, a missing `vendor/`, the
+prerendered maintenance page of `php artisan down --render`) goes with them, though with Laravel's
+own `Cache-Control` or none. What Apache answers itself (a file of `public/`, a refusal) gets the same
+ones from `cms/protected/public/.htaccess`, which sets each only where the answer lacks it, so PHP's
+are kept and none is sent twice.
 
 | Header                         | Value                                                                                               |
 | ------------------------------ | --------------------------------------------------------------------------------------------------- |
@@ -165,16 +189,23 @@ answers alone.
 |                                | the admin's pages: `base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'` |
 | `Cache-Control`                | `no-store` on every answer but one the app marks `public` (a versioned asset)                       |
 
-- `Cross-Origin-Resource-Policy: same-origin` binds only what a page loads without CORS (an image, a
-  script, a frame). The site and the tracked sites call the API with `fetch` and beacons, which CORS
-  governs instead, and nothing embeds the API's answers, so nothing it serves needs to be loaded
-  that way.
+- `Cross-Origin-Resource-Policy: same-origin` binds what another origin's page loads without CORS:
+  an image, a script, a frame, and a beacon (`navigator.sendBeacon` is a no-cors request, which CORS
+  does not govern). An answer for every origin (`Access-Control-Allow-Origin: *`: the ingestion
+  endpoint's, its refusals and throttling included) is `cross-origin` instead, so a tracked site's
+  console reports no blocked beacon. The site calls the API with `fetch`, which CORS governs.
+- An upload under `/uploads` or `/storage` is served by Apache with `same-origin` too: another
+  origin's page cannot show it as an `<img>`. A deployment that serves uploads to other sites must
+  change that header for those folders (or serve them from another host).
 - The admin's policy refuses framing, forms to other origins, plugins and a changed base, but not
   scripts or styles: Filament and Livewire write inline scripts and Alpine evaluates expressions, so a
   `script-src` without `'unsafe-inline'` and `'unsafe-eval'` would break the panel. That gap stays
   until the panel runs with nonces.
 - CORS answers only the origins `CAMIS_CORS_ORIGIN` lists: an answer to any other origin, a preflight
-  included, carries no `Access-Control-*` header.
+  included, carries no `Access-Control-*` header, and every such answer says `Vary: Origin`, so no
+  cache hands one origin's answer to another.
+- Apache refuses a few requests before it reads any `.htaccess` (an escaped slash, `%2f`, or an
+  escaped NUL): those 404s carry none of the headers, and serve nothing.
 - HSTS is sent on plain `http` too, where browsers ignore it; it binds the host only once it has been
   reached over HTTPS.
 - A header the host's own Apache settings add (in the server configuration, not `.htaccess`) is sent
