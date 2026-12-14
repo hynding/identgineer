@@ -28,6 +28,23 @@ const VUE_BASE: ExampleManifest = {
 };
 const VUE_TARBALLS = { "@identgineer/vue": "/work/tarballs/identgineer-vue-0.0.0.tgz" };
 
+const ANGULAR_FRAMEWORK = ["common", "compiler", "core", "forms", "platform-browser"];
+const ANGULAR_BASE: ExampleManifest = {
+  name: "identgineer-angular-example",
+  version: "0.0.0",
+  private: true,
+  dependencies: {
+    "@identgineer/angular": "0.0.0",
+    ...Object.fromEntries(ANGULAR_FRAMEWORK.map((name) => [`@angular/${name}`, "22.3.3"])),
+  },
+  devDependencies: {
+    "@angular/build": "22.3.1",
+    "@angular/cli": "22.3.1",
+    "@angular/compiler-cli": "22.3.3",
+  },
+};
+const ANGULAR_TARBALLS = { "@identgineer/angular": "/work/tarballs/identgineer-angular-0.0.0.tgz" };
+
 describe("exampleManifest", () => {
   it("installs every @identgineer package from its tarball, and the ones they need too", () => {
     const manifest = exampleManifest(BASE, "react", "19", TARBALLS);
@@ -69,12 +86,29 @@ describe("exampleManifest", () => {
     expect(floor.devDependencies["vue-tsc"]).toBe("3.4.1");
   });
 
+  it("pins the floor of Angular's range for every package of the framework and its compiler, and keeps the toolchain", () => {
+    const floor = exampleManifest(ANGULAR_BASE, "angular", "22.0.2", ANGULAR_TARBALLS);
+    for (const name of ANGULAR_FRAMEWORK) {
+      expect(floor.dependencies[`@angular/${name}`], name).toBe("22.0.2");
+    }
+    expect(floor.devDependencies).toEqual({
+      "@angular/build": "22.3.1",
+      "@angular/cli": "22.3.1",
+      "@angular/compiler-cli": "22.0.2",
+    });
+    const newest = exampleManifest(ANGULAR_BASE, "angular", "22.3.3", ANGULAR_TARBALLS);
+    expect(newest.dependencies["@angular/core"]).toBe("22.3.3");
+    expect(newest.devDependencies["@angular/compiler-cli"]).toBe("22.3.3");
+  });
+
   it("pins every version exactly, and allows no install script to run", () => {
     const cases = [
       ["react", "18", BASE, TARBALLS],
       ["react", "19", BASE, TARBALLS],
       ["vue", "3.5.42", VUE_BASE, VUE_TARBALLS],
       ["vue", "3.5.47", VUE_BASE, VUE_TARBALLS],
+      ["angular", "22.0.2", ANGULAR_BASE, ANGULAR_TARBALLS],
+      ["angular", "22.3.3", ANGULAR_BASE, ANGULAR_TARBALLS],
     ] as const;
     for (const [name, variant, base, tarballs] of cases) {
       const manifest = exampleManifest(base, name, variant, tarballs);
