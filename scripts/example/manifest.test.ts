@@ -60,19 +60,21 @@ describe("exampleManifest", () => {
     expect(manifest.devDependencies["@types/react-dom"]).toMatch(/^18\.3\.\d+$/);
   });
 
-  it("keeps the Vue the example pins for the line it is written for, and pins the oldest line it claims", () => {
-    expect(exampleManifest(VUE_BASE, "vue", "3.5", VUE_TARBALLS).dependencies.vue).toBe("3.5.47");
-    const old = exampleManifest(VUE_BASE, "vue", "3.4", VUE_TARBALLS);
-    expect(old.dependencies.vue).toBe("3.4.38");
-    expect(old.devDependencies["vue-tsc"]).toBe("3.4.1");
+  it("keeps the Vue the example pins for the version it is written for, and pins the floor of the range", () => {
+    expect(exampleManifest(VUE_BASE, "vue", "3.5.47", VUE_TARBALLS).dependencies.vue).toBe(
+      "3.5.47",
+    );
+    const floor = exampleManifest(VUE_BASE, "vue", "3.5.42", VUE_TARBALLS);
+    expect(floor.dependencies.vue).toBe("3.5.42");
+    expect(floor.devDependencies["vue-tsc"]).toBe("3.4.1");
   });
 
   it("pins every version exactly, and allows no install script to run", () => {
     const cases = [
       ["react", "18", BASE, TARBALLS],
       ["react", "19", BASE, TARBALLS],
-      ["vue", "3.4", VUE_BASE, VUE_TARBALLS],
-      ["vue", "3.5", VUE_BASE, VUE_TARBALLS],
+      ["vue", "3.5.42", VUE_BASE, VUE_TARBALLS],
+      ["vue", "3.5.47", VUE_BASE, VUE_TARBALLS],
     ] as const;
     for (const [name, variant, base, tarballs] of cases) {
       const manifest = exampleManifest(base, name, variant, tarballs);
@@ -95,8 +97,8 @@ describe("exampleManifest", () => {
 
   it("refuses a variant it does not test", () => {
     expect(() => exampleManifest(BASE, "react", "17", TARBALLS)).toThrow(/React 17.*18 or 19/);
-    expect(() => exampleManifest(VUE_BASE, "vue", "3.3", VUE_TARBALLS)).toThrow(
-      /Vue 3\.3.*3\.4 or 3\.5/,
+    expect(() => exampleManifest(VUE_BASE, "vue", "3.4.38", VUE_TARBALLS)).toThrow(
+      /Vue 3\.4\.38.*3\.5\.42 or 3\.5\.47/,
     );
   });
 });

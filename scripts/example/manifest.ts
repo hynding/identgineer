@@ -20,7 +20,7 @@ interface Pins {
 
 // What the example pins for a variant that is not the one its own package.json is written for: the
 // renderer must match the framework, and so must the types. The versions of the variant the example
-// is written for are the example's own package.json; these are the last of the older line.
+// is written for are the example's own package.json; these are the floor of the range, or the older major.
 const OLDER_VARIANTS: Readonly<Record<FrameworkName, Readonly<Record<string, Pins>>>> = {
   react: {
     "18": {
@@ -29,7 +29,7 @@ const OLDER_VARIANTS: Readonly<Record<FrameworkName, Readonly<Record<string, Pin
     },
   },
   vue: {
-    "3.4": { dependencies: { vue: "3.4.38" }, devDependencies: {} },
+    "3.5.42": { dependencies: { vue: "3.5.42" }, devDependencies: {} },
   },
 };
 

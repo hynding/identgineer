@@ -63,11 +63,13 @@ wrappers, and leave the setting alone, to have the types.
 
 ## Peer dependencies
 
-`vue`, `^3.4.0`. The wrappers use only `defineComponent`, `h`, `cloneVNode`, `ref`, the watchers
-and the lifecycle hooks, which the whole range has. The range is tested at both ends: the example
-app is built, type-checked with `vue-tsc` and driven in a browser against Vue 3.4.38 and Vue 3.5.47
-(CI runs the two side by side), and the unit tests of the wrapper run against 3.5.47. The
-components themselves need a browser with custom elements and shadow DOM.
+`vue`, `^3.5.42`. The floor is 3.5.42 because Vue 3.4 and 3.5 below it carry a high advisory in
+`@vue/server-renderer` (GHSA-g2v6-rqmx-r4w6) that only 3.5.42 and later fix, and because Vue 3.4 has
+no Trusted Types support (see below). The wrappers use only `defineComponent`, `h`, `cloneVNode`,
+`ref`, the watchers and the lifecycle hooks. The range is tested at its floor and at the newest
+version tried: the example app is built, type-checked with `vue-tsc` and driven in a browser against
+Vue 3.5.42 and Vue 3.5.47 (CI runs the two side by side), and the unit tests of the wrapper run
+against 3.5.47. The components themselves need a browser with custom elements and shadow DOM.
 
 `@identgineer/components` is a dependency of the wrappers, not a peer, at the exact version they were
 generated from (written `0.0.0` in the tarball). Install the wrappers and you have the elements. Do
@@ -262,17 +264,13 @@ the element shows its defaults, since no property has been applied.
 
 ## Trusted Types
 
-The wrappers set no markup from a string themselves. Vue does, and the two lines differ: Vue 3.5
-creates a Trusted Types policy called `vue` as it loads, and a page with `require-trusted-types-for
-'script'` and `trusted-types 'none'` (the policy of this repository's site) sees that reported as a
-violation although the page works; name it (`trusted-types vue`) to have no report. Vue 3.4 has no
-policy at all: it empties the container with `innerHTML = ""` when the app mounts, which is refused
-under `require-trusted-types-for`. On 3.4 make a `default` policy that lets through the empty string
-only, and allow its name; `examples/vue` does this, and its smoke test runs both lines under the
-site's policy with those names allowed, and under the site's policy as it is, where 3.5 reports only
-its policy and 3.4 does not start. Not covered: Vue 3.4 also sets a run of hoisted static elements
-(a large template) as one string with `innerHTML`, which a `default` policy of this kind would refuse
-too; the example's page is too small to produce such a run and no test builds one.
+The wrappers set no markup from a string themselves. Vue 3.5 creates a Trusted Types policy called
+`vue` as it loads, and a page with `require-trusted-types-for 'script'` and `trusted-types 'none'`
+(the policy of this repository's site) sees that reported as a violation, although the page works and
+nothing is blocked. To have no report, add the one name to the policy: `trusted-types vue`. Nothing
+else needs adding. `examples/vue` is served with the site's policy and exactly that change, and its
+smoke test checks the page under it for any violation, and under the site's policy as it is, where the
+page works and the only reports are about the `vue` policy.
 
 ## Types
 

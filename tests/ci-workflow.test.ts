@@ -51,7 +51,13 @@ describe.each([
     matrix: "react",
     variants: ["18", "19"],
   },
-  { name: "vue", label: "Vue", variable: "VUE_LINE", matrix: "vue", variants: ["3.4", "3.5"] },
+  {
+    name: "vue",
+    label: "Vue",
+    variable: "VUE_VERSION",
+    matrix: "vue",
+    variants: ["3.5.42", "3.5.47"],
+  },
 ])("the $name-example job", ({ name, variable, matrix, variants }) => {
   const steps = commands(`${name}-example`);
   const block = jobBlock(`${name}-example`);

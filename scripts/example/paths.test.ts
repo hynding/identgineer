@@ -23,8 +23,8 @@ describe("examplePort", () => {
 describe("exampleWork", () => {
   it("is a folder of the system's temporary one for each framework and variant, unless the environment names it", () => {
     expect(exampleWork("react", "19", {})).toMatch(/identgineer-react-example-19$/);
-    expect(exampleWork("vue", "3.4", {})).toMatch(/identgineer-vue-example-3\.4$/);
-    expect(exampleWork("vue", "3.5", { VUE_EXAMPLE_WORK: "/somewhere" })).toBe("/somewhere");
+    expect(exampleWork("vue", "3.5.42", {})).toMatch(/identgineer-vue-example-3\.5\.42$/);
+    expect(exampleWork("vue", "3.5.47", { VUE_EXAMPLE_WORK: "/somewhere" })).toBe("/somewhere");
     expect(exampleWork("react", "19", { VUE_EXAMPLE_WORK: "/somewhere" })).toMatch(
       /identgineer-react-example-19$/,
     );

@@ -26,7 +26,7 @@ describe("the package's dependencies", () => {
   it("asks only for vue, in the range it is tested against", () => {
     const { peerDependencies } = readPackage();
     expect(Object.keys(peerDependencies)).toEqual(["vue"]);
-    expect(peerDependencies.vue).toBe("^3.4.0");
+    expect(peerDependencies.vue).toBe("^3.5.42");
   });
 
   it("imports from vue alone: not its compiler, its server renderer or any of the packages under it", () => {

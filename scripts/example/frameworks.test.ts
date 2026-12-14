@@ -15,8 +15,8 @@ describe("the frameworks the examples cover", () => {
       label: "Vue",
       example: "examples/vue",
       wrapper: "vue",
-      variants: ["3.4", "3.5"],
-      defaultVariant: "3.5",
+      variants: ["3.5.42", "3.5.47"],
+      defaultVariant: "3.5.47",
     });
   });
 
@@ -32,15 +32,15 @@ describe("the frameworks the examples cover", () => {
       workVariable: "REACT_EXAMPLE_WORK",
     });
     expect(FRAMEWORKS.vue).toMatchObject({
-      variantVariable: "VUE_LINE",
+      variantVariable: "VUE_VERSION",
       portVariable: "VUE_EXAMPLE_PORT",
       workVariable: "VUE_EXAMPLE_WORK",
     });
   });
 
-  it("name the Trusted Types policies each creates itself: none for React, `vue` and `default` for Vue", () => {
+  it("name the Trusted Types policies each creates itself: none for React, `vue` for Vue", () => {
     expect(FRAMEWORKS.react.trustedTypePolicies).toEqual([]);
-    expect(FRAMEWORKS.vue.trustedTypePolicies).toEqual(["vue", "default"]);
+    expect(FRAMEWORKS.vue.trustedTypePolicies).toEqual(["vue"]);
   });
 
   it("refuse a framework that is not covered, naming the ones that are", () => {
@@ -51,9 +51,11 @@ describe("the frameworks the examples cover", () => {
   it("take the variant from the environment, and refuse one that is not tested", () => {
     expect(variantOf("react", {})).toBe("19");
     expect(variantOf("react", { REACT_MAJOR: "18" })).toBe("18");
-    expect(variantOf("vue", {})).toBe("3.5");
-    expect(variantOf("vue", { VUE_LINE: "3.4" })).toBe("3.4");
-    expect(() => variantOf("vue", { VUE_LINE: "3.3" })).toThrow(/Vue 3\.3.*3\.4 or 3\.5/);
+    expect(variantOf("vue", {})).toBe("3.5.47");
+    expect(variantOf("vue", { VUE_VERSION: "3.5.42" })).toBe("3.5.42");
+    expect(() => variantOf("vue", { VUE_VERSION: "3.4.38" })).toThrow(
+      /Vue 3\.4\.38.*3\.5\.42 or 3\.5\.47/,
+    );
     expect(() => variantOf("react", { REACT_MAJOR: "17" })).toThrow(/React 17.*18 or 19/);
   });
 });

@@ -276,8 +276,11 @@ the audit.
 ## The Vue wrappers
 
 `@identgineer/vue` is built like the React package: one entry, no side effects of its own, the
-components as a dependency (written `0.0.0` in the tarball), and `vue`, `^3.4.0`, as its only peer.
-The range is tested at its ends (Vue 3.4.38 and 3.5.47) by the example app, which `vue-tsc`
+components as a dependency (written `0.0.0` in the tarball), and `vue`, `^3.5.42`, as its only peer.
+The floor is 3.5.42 because every earlier Vue (3.4 included, which has no fix) carries a high
+advisory in `@vue/server-renderer`, GHSA-g2v6-rqmx-r4w6, fixed from 3.5.42, which the example's
+audit (blocking at high) reports; Vue 3.4 also has no Trusted Types support. The range is tested at
+its floor and at the newest version pinned (3.5.42 and 3.5.47) by the example app, which `vue-tsc`
 type-checks and a browser drives against each; the unit tests run against 3.5.47. The wrappers are
 generated into `packages/vue/src/generated` by the same reader of the components' declarations as the
 React wrappers (`scripts/wrapper-generator/read-elements.ts`, one file both generators import, which
@@ -372,5 +375,9 @@ For the maintainer, before the first publish:
    from. Two different copies of the components in one app would each carry the `idg-` elements: the
    copy that defines a tag first keeps it, with no error, so an app that also installs
    `@identgineer/components` itself keeps it at that version. Make it a peer if a project should choose the components' version itself.
-8. **Fields not set:** `homepage`, `bugs` and `keywords`; `repository` names
+8. **The `toast` code is in both wrapper packages.** `packages/react/src/toast.ts` and
+   `packages/vue/src/toast.ts` hold the same logic, each with its own tests and gate facts. Lift it
+   into a shared package, or leave it, before a third wrapper is added; adapters never import each
+   other, so it cannot be shared sideways.
+9. **Fields not set:** `homepage`, `bugs` and `keywords`; `repository` names
    `github.com/hynding/identgineer`.
