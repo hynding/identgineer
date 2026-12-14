@@ -25,13 +25,17 @@ runs:
         # decides, so the .list and the deb822 .sources forms are found whatever they are called, and
         # -xtype f also takes a symlinked file (the link is removed). sudo reads as well as removes:
         # a file the job user cannot read would otherwise look clean.
-        dir="${APT_SOURCES_DIR:-/etc/apt/sources.list.d}"
+        dir="/etc/apt/sources.list.d"
         if [ -d "$dir" ]; then
           find "$dir" -maxdepth 1 -xtype f \( -name '*.list' -o -name '*.sources' \) \
             -exec sudo grep -qsF packages.microsoft.com {} \; \
             -exec sudo rm -f -- {} \; \
             -print
-          if remaining="$(sudo grep -rlsF packages.microsoft.com "$dir")"; then
+          # Only what apt reads (depth one, .list and .sources) counts: backups such as .list.save and
+          # files in subdirectories are not sources, and must not fail a job.
+          remaining="$(find "$dir" -maxdepth 1 -xtype f \( -name '*.list' -o -name '*.sources' \) \
+            -exec sudo grep -qsF packages.microsoft.com {} \; -print)"
+          if [ -n "$remaining" ]; then
             echo "::error::A package source naming packages.microsoft.com is still in $dir:" >&2
             echo "$remaining" >&2
             exit 1

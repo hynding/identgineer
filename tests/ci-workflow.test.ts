@@ -1,6 +1,5 @@
 import { spawnSync } from "node:child_process";
 import {
-  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -207,6 +206,7 @@ describe("the browser install action, run", () => {
   );
   const TIMEOUT = 20_000;
   const HOSTILE = "$(touch pwned) \"quoted\" 'single' `touch pwned`";
+  const APT_DIRECTORY = "/etc/apt/sources.list.d";
   const HOST_LINE = "deb https://packages.microsoft.com/ubuntu/26.04/prod resolute main\n";
   const scratch: string[] = [];
 
@@ -337,35 +337,29 @@ describe("the browser install action, run", () => {
     TIMEOUT,
   );
 
-  function removal(setup: (directory: string) => void, makeSudo = true) {
+  function removal(setup: (directory: string) => void, removeFails = false) {
     const directory = temporary();
     const sources = join(directory, "sources.list.d");
     const bin = join(directory, "bin");
     mkdirSync(bin);
-    if (makeSudo) {
-      writeFileSync(
-        join(bin, "sudo"),
-        '#!/bin/bash\nprintf \'%s\\n\' "$*" >> "$SUDO_LOG"\nexec "$@"\n',
-        { mode: 0o755 },
-      );
-    }
+    // With removeFails, sudo's rm does nothing and reports success: a source that survives removal.
+    const exec = removeFails ? '[ "$1" = rm ] && exit 0\nexec "$@"' : 'exec "$@"';
+    writeFileSync(join(bin, "sudo"), `#!/bin/bash\nprintf '%s\\n' "$*" >> "$SUDO_LOG"\n${exec}\n`, {
+      mode: 0o755,
+    });
     setup(directory);
+    const script = scriptOf("Remove the Microsoft package source");
+    // The directory is a literal in the script, with no override in production code; the test points
+    // it at a temporary one, and checks it found the literal so a change cannot skip the substitution.
+    expect(script.split(APT_DIRECTORY)).toHaveLength(2);
     const run = spawnSync(
       "bash",
-      [
-        "--noprofile",
-        "--norc",
-        "-eo",
-        "pipefail",
-        "-c",
-        scriptOf("Remove the Microsoft package source"),
-      ],
+      ["--noprofile", "--norc", "-eo", "pipefail", "-c", script.replace(APT_DIRECTORY, sources)],
       {
         cwd: directory,
         encoding: "utf8",
         env: {
           PATH: `${bin}:/usr/bin:/bin`,
-          APT_SOURCES_DIR: sources,
           SUDO_LOG: join(directory, "sudo.log"),
         },
       },
@@ -432,28 +426,47 @@ describe("the browser install action, run", () => {
       const { sudoed } = removal((directory) => {
         mkdirSync(join(directory, "sources.list.d"));
         writeFileSync(join(directory, "sources.list.d", "a.list"), HOST_LINE);
-      });
+      }, true);
       const called = (start: string): boolean => sudoed.some((call) => call.startsWith(start));
       expect(called("grep -qsF packages.microsoft.com ")).toBe(true);
       expect(called("rm -f -- ")).toBe(true);
-      expect(called("grep -rlsF packages.microsoft.com ")).toBe(true);
+      // Once to find the file to remove, once more to check that it is gone (here it is not: rm does nothing).
+      expect(
+        sudoed.filter((call) => call.startsWith("grep -qsF packages.microsoft.com ")),
+      ).toHaveLength(2);
     },
     TIMEOUT,
   );
 
   it(
-    "fails, naming the file, when a file that names the source is still there afterwards",
+    "does not fail over files apt does not read: backups, leftovers, and files in subdirectories",
+    () => {
+      const { run } = removal((directory) => {
+        const sources = join(directory, "sources.list.d");
+        mkdirSync(join(sources, "nested"), { recursive: true });
+        writeFileSync(join(sources, "microsoft-prod.list.save"), HOST_LINE);
+        writeFileSync(join(sources, "microsoft-prod.list.dpkg-old"), HOST_LINE);
+        writeFileSync(join(sources, "nested", "microsoft.list"), HOST_LINE);
+      });
+      expect(run.status, run.stderr).toBe(0);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "fails, naming the file, when a source apt reads is still there afterwards",
     () => {
       const { run, left } = removal((directory) => {
         const sources = join(directory, "sources.list.d");
         mkdirSync(sources);
-        writeFileSync(join(sources, "keeps-the-host.conf"), HOST_LINE);
-        chmodSync(join(sources, "keeps-the-host.conf"), 0o644);
-      });
+        writeFileSync(join(sources, "keeps-the-host.list"), HOST_LINE);
+        writeFileSync(join(sources, "keeps-the-host.sources"), HOST_LINE);
+      }, true);
       expect(run.status).not.toBe(0);
-      expect(run.stderr).toContain("keeps-the-host.conf");
+      expect(run.stderr).toContain("keeps-the-host.list");
+      expect(run.stderr).toContain("keeps-the-host.sources");
       expect(run.stderr).toContain("packages.microsoft.com");
-      expect(left).toEqual(["keeps-the-host.conf"]);
+      expect(left).toEqual(["keeps-the-host.list", "keeps-the-host.sources"]);
     },
     TIMEOUT,
   );
