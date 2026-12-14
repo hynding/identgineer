@@ -55,11 +55,27 @@ function jobBlock(job: string): string {
 
 // The example is what a user would build from the packed tarballs: the packages are built and packed
 // first, installed into a copy outside the workspace, and only then built and driven in a browser.
-describe("the react-example job", () => {
-  const steps = commands("react-example");
-  const block = jobBlock("react-example");
+describe.each([
+  {
+    name: "react",
+    label: "React",
+    variable: "REACT_MAJOR",
+    matrix: "react",
+    variants: ["18", "19"],
+  },
+  {
+    name: "vue",
+    label: "Vue",
+    variable: "VUE_VERSION",
+    matrix: "vue",
+    variants: ["3.5.42", "3.5.47"],
+  },
+])("the $name-example job", ({ name, variable, matrix, variants }) => {
+  const steps = commands(`${name}-example`);
+  const block = jobBlock(`${name}-example`);
   const at = (command: string): number => steps.indexOf(command);
-  const EXAMPLE = "node scripts/react-example/example.ts";
+  const EXAMPLE = `node scripts/example/example.ts ${name}`;
+  const SMOKE = `pnpm exec playwright test -c scripts/example/playwright.${name}.config.ts`;
 
   it("exists, and builds the packages before it packs and installs them", () => {
     expect(block).not.toBe("");
@@ -73,7 +89,7 @@ describe("the react-example job", () => {
       `${EXAMPLE} audit`,
       `${EXAMPLE} typecheck`,
       `${EXAMPLE} build`,
-      "pnpm exec playwright test -c scripts/react-example/playwright.config.ts",
+      SMOKE,
     ].map(at);
     expect(order.every((index) => index >= 0)).toBe(true);
     expect(order).toEqual([...order].sort((a, b) => a - b));
@@ -84,14 +100,14 @@ describe("the react-example job", () => {
     const install = block.indexOf(step);
     expect(install).toBeGreaterThanOrEqual(0);
     expect(block.slice(install + step.length)).toMatch(/^ {6}- /);
-    expect(install).toBeLessThan(
-      block.indexOf("pnpm exec playwright test -c scripts/react-example/playwright.config.ts"),
-    );
+    expect(install).toBeLessThan(block.indexOf(SMOKE));
   });
 
-  it("runs against React 18 and React 19, each of its own", () => {
-    expect(block).toMatch(/matrix:\n\s+react: \["18", "19"\]/);
-    expect(block).toContain("REACT_MAJOR: ${{ matrix.react }}");
+  it("runs against each version of the framework it claims, each of its own", () => {
+    expect(block).toContain(
+      `matrix:\n        ${matrix}: ${JSON.stringify(variants).replaceAll(",", ", ")}`,
+    );
+    expect(block).toContain(`${variable}: \${{ matrix.${matrix} }}`);
   });
 
   it("is held to what the other jobs are: actions pinned by full commit, no stored credentials, no secrets", () => {
@@ -108,7 +124,9 @@ describe("the react-example job", () => {
     expect(block).not.toMatch(/secrets\./);
     expect(block).not.toMatch(/permissions:/);
   });
+});
 
+describe("the workflow as a whole", () => {
   it("has only read permission for the whole workflow, and publishes nothing anywhere", () => {
     expect(WORKFLOW).toMatch(/^permissions:\n {2}contents: read\n/m);
     expect(WORKFLOW).not.toMatch(/\b(npm|pnpm|yarn) publish\b/);
@@ -148,7 +166,15 @@ describe("the browser install", () => {
         jobBlock(name),
       ),
     );
-    expect(browserJobs.length).toBeGreaterThanOrEqual(4);
+    expect(browserJobs).toEqual(
+      expect.arrayContaining([
+        "react-example",
+        "vue-example",
+        "browser",
+        "site-browser",
+        "lighthouse",
+      ]),
+    );
     for (const name of browserJobs) {
       const block = jobBlock(name);
       expect(block, name).toContain(USES_ACTION);
@@ -280,6 +306,7 @@ describe("the browser install action, run", () => {
 
   it.each([
     ["react-example", ["exec", "playwright", "install", "--with-deps", "chromium"]],
+    ["vue-example", ["exec", "playwright", "install", "--with-deps", "chromium"]],
     [
       "browser",
       [

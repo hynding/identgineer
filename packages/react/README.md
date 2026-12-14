@@ -61,13 +61,16 @@ with custom elements and shadow DOM.
 
 `@identgineer/components` is a dependency of the wrappers, not a peer, at the exact version they were
 generated from (written `0.0.0` in the tarball). Install the wrappers and you have the elements. Do
-not install a second, different copy of `@identgineer/components` beside them: both would define the
-`idg-` elements, and the second definition of a tag fails. If your app uses the components directly
-as well, keep it at the version the wrappers ask for.
+not install a second, different copy of `@identgineer/components` beside them: both would carry the
+`idg-` elements, and the copy that defines a tag first keeps it, with no error, so the element would
+come from one version and its wrapper's types from the other. If your app uses the components
+directly as well, keep it at the version the wrappers ask for.
 
 ## What a wrapper does
 
-- **Properties are set as properties, never as attributes.** A boolean, an object or a function
+- **Properties are set as properties, never as attributes**, except `form` (on the eight form
+  controls, to name a form elsewhere on the page) and the button's `name`, which the elements declare
+  as attributes only and the wrapper sets as attributes. A boolean, an object or a function
   arrives as itself, and `disabled={false}` is `false`: the attribute `disabled="false"` would read as
   true. The two text controls keep their string properties: `<IdgInput spellcheck="false" />` turns
   spell checking off, and `spellcheck={false}` is a type error. A property is written only when the
@@ -80,7 +83,10 @@ as well, keep it at the version the wrappers ask for.
   unmounts; a handler that changes between renders is called as it is now, without listening again.
   Events do not go through React's synthetic system, so `event.stopPropagation()` is the DOM's.
 - **A ref is the element.** `ref` takes an object or a callback of the element's own type
-  (`HTMLIdgInputElement`), so its methods (`showModal()` of the dialog) are typed. The two text
+  (`HTMLIdgInputElement`), so its methods (`showModal()` of the dialog) are typed. A callback ref
+  that returns a cleanup function has it called when the element unmounts, in place of the ref being
+  called with `null`: that is called in React 18 as well as 19, because the wrapper calls it itself
+  (React 18 ignores a callback ref's return value). The two text
   controls are not assignable to `HTMLElement` for the compiler (their `spellcheck` and
   `autocapitalize` are strings); `instanceof HTMLElement` narrows them to `never`, so write
   `instanceof Element` or check `localName`.

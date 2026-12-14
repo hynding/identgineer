@@ -2,11 +2,12 @@
   "name": "identgineer-react-example",
   "version": "0.0.0",
   "private": true,
-  "description": "A page built with @identgineer/react, installed from the packed tarballs as a user would (scripts/react-example/example.ts). It is not a workspace member and nothing here is published or deployed.",
+  "description": "A page built with @identgineer/react, installed from the packed tarballs as a user would (scripts/example/example.ts). It is not a workspace member and nothing here is published or deployed.",
   "type": "module",
   "scripts": {
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.node.json",
-    "build": "vite build && NODE_ENV=development vite build --mode development --base /dev/ --outDir dist/dev",
+    "build": "vite build",
+    "build:development": "vite build --mode development --base /dev/ --outDir dist/dev",
     "dev": "vite"
   },
   "dependencies": {

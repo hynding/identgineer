@@ -6,7 +6,13 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { createRequire } from "node:module";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
-import { formatAllowlist, parseAllowlist, updateAllowlist, type Allowlist } from "./allowlist.ts";
+import {
+  formatAllowlist,
+  newAllowlist,
+  parseAllowlist,
+  updateAllowlist,
+  type Allowlist,
+} from "./allowlist.ts";
 import { checkEntryPoints } from "./entry-points.ts";
 import { checkTarball } from "./gate.ts";
 import { packPackage, type PackedTarball } from "./pack.ts";
@@ -19,9 +25,12 @@ import {
   type ShippedPackageDirectory,
 } from "./packages.ts";
 import type { Problem } from "./problem.ts";
-import { readElements } from "../../packages/react/scripts/read-elements.ts";
+import { readElements } from "../wrapper-generator/read-elements.ts";
 import { typedSnippets } from "./readme-snippets.ts";
 import { wrapperChecks } from "./react-wrapper-checks.ts";
+import { wrapperChecks as vueWrapperChecks } from "./vue-wrapper-checks.ts";
+import { VUE_COMPONENT_USAGE, VUE_USAGE } from "./vue-usage.ts";
+import { MODELS } from "../../packages/vue/scripts/models.ts";
 
 // Stencil's custom elements need a DOM to be imported: their entries are resolved and typed here, and
 // one element module is imported and defined in a DOM implementation (the browser suites do the rest).
@@ -112,13 +121,7 @@ function header(directory: ShippedPackageDirectory): string {
 function loadAllowlist(directory: ShippedPackageDirectory, packed: PackedTarball): Allowlist {
   const path = allowlistPath(directory);
   if (existsSync(path)) return parseAllowlist(readFileSync(path, "utf8"), path);
-  const margin = (bytes: number) => Math.ceil((bytes * 1.25) / 1000) * 1000;
-  const unpacked = packed.contents.files.reduce((sum, file) => sum + file.bytes, 0);
-  return {
-    limits: { packedBytes: margin(packed.contents.packedBytes), unpackedBytes: margin(unpacked) },
-    patterns: [],
-    files: [],
-  };
+  return newAllowlist(packed.contents.packedBytes, packed.contents.files);
 }
 
 const workDirectory = mkdtempSync(join(tmpdir(), "identgineer-tarballs-"));
@@ -150,6 +153,14 @@ try {
 
   const consumer = join(workDirectory, "consumer");
   const compiler = createRequire(import.meta.url).resolve("typescript/bin/tsc");
+  // vue-tsc is a development dependency of packages/vue, which is where its version is pinned.
+  const vueCompiler = createRequire(join(REPOSITORY_ROOT, "packages/vue/package.json")).resolve(
+    "vue-tsc/bin/vue-tsc.js",
+  );
+  const declarations = readFileSync(
+    join(REPOSITORY_ROOT, "packages/components/src/components.d.ts"),
+    "utf8",
+  );
   const entryProblems = checkEntryPoints(
     packed.map(({ tarball }) => tarball),
     consumer,
@@ -164,12 +175,16 @@ try {
           readFileSync(join(REPOSITORY_ROOT, "packages/react/README.md"), "utf8"),
         ),
         "react-usage.ts": REACT_USAGE,
-        "react-wrapper-checks.ts": wrapperChecks(
-          readElements(
-            readFileSync(join(REPOSITORY_ROOT, "packages/components/src/components.d.ts"), "utf8"),
-          ),
+        "react-wrapper-checks.ts": wrapperChecks(readElements(declarations)),
+        ...typedSnippets(
+          "vue-readme",
+          readFileSync(join(REPOSITORY_ROOT, "packages/vue/README.md"), "utf8"),
         ),
+        "vue-usage.ts": VUE_USAGE,
+        "vue-usage.vue": VUE_COMPONENT_USAGE,
+        "vue-wrapper-checks.ts": vueWrapperChecks(readElements(declarations), MODELS),
       },
+      vueCompiler,
       define: [
         {
           specifier: "@identgineer/components/custom-elements/idg-button",

@@ -3,16 +3,8 @@
 // broken import) would accept any prop and ref, so every wrapper is held to the same few facts: the
 // component, its props, a property, an event's detail and its ref are not `any`, and the ref is the
 // element.
-import type { ElementDeclaration } from "../../packages/react/scripts/read-elements.ts";
-
-const HELPERS = `
-type IsAny<Value> = 0 extends 1 & Value ? true : false;
-type Same<Left, Right> =
-  (<Value>() => Value extends Left ? 1 : 2) extends <Value>() => Value extends Right ? 1 : 2
-    ? true
-    : false;
-type Holds<Fact extends true> = Fact;
-`;
+import type { ElementDeclaration } from "../wrapper-generator/read-elements.ts";
+import { toastChecks, TYPE_HELPERS } from "./wrapper-check-helpers.ts";
 
 function wrapperBlock(element: ElementDeclaration): string {
   const component = `typeof ${element.name}`;
@@ -36,11 +28,14 @@ function wrapperBlock(element: ElementDeclaration): string {
 
 export function wrapperChecks(elements: readonly ElementDeclaration[]): string {
   const names = elements.map((element) => `${element.name}, type ${element.name}Props`);
+  const toast = toastChecks("@identgineer/react");
   return [
     `import type * as React from "react";`,
     `import { ${names.join(", ")} } from "@identgineer/react";`,
-    HELPERS,
+    toast.importLine,
+    TYPE_HELPERS,
     ...elements.map(wrapperBlock),
+    toast.block,
     `export {};`,
     ``,
   ].join("\n");
