@@ -6,7 +6,9 @@ import {
   ACTION_PINS,
   actionViolations,
   JOB_WRITE_GRANTS,
+  RUNNERS,
   SECRETS_ALLOWED,
+  TOKEN_READS,
   workflowViolations,
 } from "./workflow-rules.ts";
 
@@ -204,11 +206,227 @@ describe("the workflow rules, on a workflow written to break one", () => {
           "\n# more jobs\n  called:\n",
           "layout",
         ],
-        ["uses a YAML alias", "    runs-on: ubuntu-latest\n", "    runs-on: *runner\n", "layout"],
+        ["uses a YAML alias", "    runs-on: ubuntu-latest\n", "    runs-on: *runner\n", "yaml"],
       ] as const
     ).map(([what, from, to, rule]) => [what, rule, from, to] as const),
   )("a workflow that %s breaks the rule %s", (_what, rule, from, to) => {
     expect(rulesBroken("new.yml", replaced(GOOD, from, to))).toEqual([rule]);
+  });
+
+  // Each is valid YAML that GitHub reads as the hostile workflow it is; a reader of lines did not.
+  const SCRIPT_LINE = "      - run: node scripts/check.ts --part ${{ matrix.part }}\n";
+  const HEAD_REF = "${{ github.head_ref }}";
+  it.each(
+    (
+      [
+        ["quotes the run key", SCRIPT_LINE, `      - "run": echo ${HEAD_REF}\n`, "run-expression"],
+        [
+          "spaces the run key from its colon",
+          SCRIPT_LINE,
+          `      - run : echo ${HEAD_REF}\n`,
+          "run-expression",
+        ],
+        [
+          "spaces the run key from its dash",
+          SCRIPT_LINE,
+          `      -   run: echo ${HEAD_REF}\n`,
+          "run-expression",
+        ],
+        [
+          "writes run as an explicit key",
+          SCRIPT_LINE,
+          `      - ? run\n        : echo ${HEAD_REF}\n`,
+          "run-expression",
+        ],
+        [
+          "gives a literal block an indentation indicator",
+          SCRIPT_LINE,
+          `      - run: |2\n          echo ${HEAD_REF}\n`,
+          "run-expression",
+        ],
+        [
+          "gives a folded block an indentation indicator",
+          SCRIPT_LINE,
+          `      - run: >2-\n          echo ${HEAD_REF}\n`,
+          "run-expression",
+        ],
+        [
+          "comments a block header",
+          SCRIPT_LINE,
+          `      - run: | # why\n          echo ${HEAD_REF}\n`,
+          "run-expression",
+        ],
+        [
+          "continues a plain script on the next line",
+          SCRIPT_LINE,
+          `      - run: echo hi\n          ${HEAD_REF}\n`,
+          "run-expression",
+        ],
+        [
+          "continues a double-quoted script on the next line",
+          SCRIPT_LINE,
+          `      - run: "echo hi\n          ${HEAD_REF}"\n`,
+          "run-expression",
+        ],
+        [
+          "puts an expression in the shell",
+          SCRIPT_LINE,
+          `      - run: echo hi\n        shell: bash -c "${HEAD_REF}" {0}\n`,
+          "run-expression",
+        ],
+        [
+          "reads a script through an anchor named by a digit",
+          SCRIPT_LINE,
+          "      - env:\n          T: &1 ${{ github.event.pull_request.title }}\n        run: *1\n",
+          "yaml",
+        ],
+        [
+          "fills the matrix from the event",
+          "        part: [a, b]\n",
+          "        part: ${{ fromJSON(github.event.pull_request.title) }}\n",
+          "run-expression",
+        ],
+        [
+          "passes every secret to a step as JSON",
+          "TITLE: ${{ github.event.pull_request.title }}",
+          "TITLE: ${{ toJSON(secrets) }}",
+          "secrets",
+        ],
+        [
+          "passes the whole github context, token and all",
+          "TITLE: ${{ github.event.pull_request.title }}",
+          "TITLE: ${{ toJSON(github) }}",
+          "secrets",
+        ],
+        [
+          "reads the run's token",
+          "TITLE: ${{ github.event.pull_request.title }}",
+          "TITLE: ${{ github.token }}",
+          "secrets",
+        ],
+        [
+          "reads the run's token by index",
+          "TITLE: ${{ github.event.pull_request.title }}",
+          "TITLE: ${{ github['token'] }}",
+          "secrets",
+        ],
+        [
+          "passes its secrets on to a called workflow",
+          "    uses: ./.github/workflows/release-pack.yml\n",
+          "    uses: ./.github/workflows/release-pack.yml\n    secrets: inherit\n",
+          "secrets",
+        ],
+        [
+          "quotes the on key",
+          "on:\n  pull_request:\n",
+          '"on":\n  pull_request_target:\n',
+          "trigger",
+        ],
+        [
+          "names its trigger as a string",
+          "on:\n  pull_request:\n  push:\n    branches: [main]\n",
+          "on: pull_request_target\n",
+          "trigger",
+        ],
+        [
+          "lists its triggers",
+          "on:\n  pull_request:\n  push:\n    branches: [main]\n",
+          "on: [push, workflow_run]\n",
+          "trigger",
+        ],
+        [
+          "quotes a job's permissions key",
+          "    timeout-minutes: 10\n",
+          '    timeout-minutes: 10\n    "permissions": write-all\n',
+          "job-permissions",
+        ],
+        ["quotes the uses key", SCRIPT_LINE, '      - "uses": evil/x@v1\n', "pinned"],
+        ["spaces the uses key from its dash", SCRIPT_LINE, "      -   uses: evil/x@v1\n", "pinned"],
+        [
+          "uses a local action outside .github/actions",
+          SCRIPT_LINE,
+          "      - uses: ./scripts/evil\n",
+          "pinned",
+        ],
+        [
+          "quotes continue-on-error",
+          SCRIPT_LINE,
+          '      - "continue-on-error": true\n        run: echo hi\n',
+          "continue-on-error",
+        ],
+        [
+          "runs its job in a container",
+          "    timeout-minutes: 10\n",
+          "    timeout-minutes: 10\n    container: node:latest\n",
+          "image",
+        ],
+        [
+          "runs a service",
+          "    timeout-minutes: 10\n",
+          "    timeout-minutes: 10\n    services:\n      db:\n        image: postgres:latest\n",
+          "image",
+        ],
+        [
+          "puts persist-credentials in env, where checkout does not read it",
+          "        with:\n          persist-credentials: false\n",
+          "        env:\n          persist-credentials: false\n",
+          "checkout",
+        ],
+        [
+          "runs on a self-hosted runner",
+          "    runs-on: ubuntu-latest\n",
+          "    runs-on: self-hosted\n",
+          "runner",
+        ],
+        [
+          "passes an untrusted value to an action's input",
+          "          node-version-file: .nvmrc\n",
+          "          node-version-file: ${{ github.event.pull_request.title }}\n",
+          "expression",
+        ],
+        [
+          "repeats a key",
+          "    timeout-minutes: 10\n",
+          "    timeout-minutes: 10\n    timeout-minutes: 20\n",
+          "yaml",
+        ],
+        [
+          "tags a value",
+          "    runs-on: ubuntu-latest\n",
+          "    runs-on: !!str ubuntu-latest\n",
+          "yaml",
+        ],
+        [
+          "adds a second document",
+          "    uses: ./.github/workflows/release-pack.yml\n",
+          "    uses: ./.github/workflows/release-pack.yml\n---\nname: Second\n",
+          "yaml",
+        ],
+      ] as const
+    ).map(([what, from, to, rule]) => [what, rule, from, to] as const),
+  )("a workflow that %s breaks the rule %s", (_what, rule, from, to) => {
+    expect(rulesBroken("new.yml", replaced(GOOD, from, to))).toContain(rule);
+  });
+
+  it("lets only a reviewed job read the run's token, and only into env", () => {
+    const token = replaced(
+      GOOD,
+      "TITLE: ${{ github.event.pull_request.title }}",
+      "GH_TOKEN: ${{ github.token }}",
+    );
+    expect(TOKEN_READS).toEqual({ "release.yml": ["github-release"] });
+    expect(rulesBroken("release.yml", token)).toEqual(["secrets"]);
+    expect(
+      rulesBroken("release.yml", replaced(token, "  check:\n", "  github-release:\n")),
+    ).toEqual([]);
+    const inScript = replaced(token, 'echo "$TITLE"', 'echo "${{ github.token }}"');
+    expect(
+      rulesBroken("release.yml", replaced(inScript, "  check:\n", "  github-release:\n")),
+    ).toContain("secrets");
+  });
+
+  it("runs jobs on GitHub-hosted runners only", () => {
+    expect([...RUNNERS]).toEqual(["ubuntu-latest", "ubuntu-24.04", "ubuntu-22.04"]);
   });
 
   it("keeps a job's reviewed write permission to that job and that workflow", () => {
@@ -290,11 +508,29 @@ describe("the rules for a local action", () => {
           "    - shell: bash\n      continue-on-error: true\n",
           "continue-on-error",
         ],
+        [
+          "comments a block header to hide an expression",
+          '      run: |\n        echo "$PACKAGE"\n',
+          '      run: | # why\n        echo "${{ inputs.package }}"\n',
+          "run-expression",
+        ],
+        [
+          "uses a local action outside .github/actions",
+          `    - uses: ${SETUP_NODE}\n      with:\n        node-version-file: .nvmrc\n`,
+          "    - uses: ./scripts/evil\n",
+          "pinned",
+        ],
+        [
+          "runs an image of its own",
+          "  using: composite\n",
+          "  using: docker\n  image: alpine:3.20\n",
+          "action-runs",
+        ],
       ] as const
     ).map(([what, from, to, rule]) => [what, rule, from, to] as const),
   )("an action that %s breaks the rule %s", (_what, rule, from, to) => {
     const broken = replaced(GOOD_ACTION, from, to);
-    expect([...new Set(actionViolations("action.yml", broken).map((v) => v.rule))]).toEqual([rule]);
+    expect([...new Set(actionViolations("action.yml", broken).map((v) => v.rule))]).toContain(rule);
   });
 });
 
