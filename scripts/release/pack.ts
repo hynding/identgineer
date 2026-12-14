@@ -21,9 +21,9 @@ export interface PackOptions {
 }
 
 /** Every workspace package by its importer path, from the `<folder>/*` globs of pnpm-workspace.yaml. */
-export function workspacePackages(): Map<string, WorkspacePackage> {
+export function workspacePackages(root = REPOSITORY_ROOT): Map<string, WorkspacePackage> {
   const workspace = parseLockfile(
-    readFileSync(join(REPOSITORY_ROOT, "pnpm-workspace.yaml"), "utf8"),
+    readFileSync(join(root, "pnpm-workspace.yaml"), "utf8"),
     "pnpm-workspace.yaml",
   );
   const globs = workspace.packages;
@@ -34,8 +34,8 @@ export function workspacePackages(): Map<string, WorkspacePackage> {
       throw new Error(`pnpm-workspace.yaml: ${JSON.stringify(glob)} is not a "<folder>/*" glob`);
     }
     const parent = glob.slice(0, -2);
-    for (const entry of readdirSync(join(REPOSITORY_ROOT, parent), { withFileTypes: true })) {
-      const manifest = join(REPOSITORY_ROOT, parent, entry.name, "package.json");
+    for (const entry of readdirSync(join(root, parent), { withFileTypes: true })) {
+      const manifest = join(root, parent, entry.name, "package.json");
       if (!entry.isDirectory() || !existsSync(manifest)) continue;
       const { name, version } = JSON.parse(readFileSync(manifest, "utf8")) as WorkspacePackage;
       packages.set(`${parent}/${entry.name}`, { name, version });
