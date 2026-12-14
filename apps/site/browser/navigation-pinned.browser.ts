@@ -1,13 +1,13 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { hydrated } from "./pages";
+import { withClientBuild, withoutClientBuild } from "./without-client-build";
 
 // A top bar that wraps its navigation is taller than the one row the layout's token names. What the
 // site pins under it (the card of "On this page") stays below it as drawn, a section a link opens
 // lands a small distance under it, and a page that is prerendered looks the same before a script has
 // run as after.
 
-const CLIENT_BUILD = "**/build/site.esm.js";
 const PATH = "/docs/theming/";
 const EXTRA_LINKS = 6;
 const PROBE = ".probe";
@@ -145,15 +145,13 @@ test("a section the address opens lands as far under a bar of one row before a s
   await hydrated(page, "site-content-page");
   const id = await sectionId(page);
   const room = await spaceM(page);
-  await page.route(CLIENT_BUILD, (route) =>
-    route.fulfill({ contentType: "text/javascript", body: "" }),
-  );
+  await withoutClientBuild(page);
   // A new document, not a move within the one that has hydrated.
   await page.goto("about:blank");
   await page.goto(`${PATH}#${id}`);
   await page.evaluate(() => document.fonts.ready);
   const before = await landing(page, id);
-  await page.unroute(CLIENT_BUILD);
+  await withClientBuild(page);
   await page.goto("about:blank");
   await page.goto(`${PATH}#${id}`);
   await hydrated(page, "site-content-page");

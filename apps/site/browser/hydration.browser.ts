@@ -1,8 +1,7 @@
 import type { Browser, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { LAYOUTS, PAGES, hydrated } from "./pages";
-
-const CLIENT_BUILD = "**/build/site.esm.js";
+import { withClientBuild, withoutClientBuild } from "./without-client-build";
 
 /**
  * How many times slower than this machine the page's CPU runs (IDG_CPU_THROTTLE, default 1), to
@@ -45,12 +44,10 @@ async function screens(page: Page): Promise<[Buffer, Buffer]> {
  * what a visitor sees before hydration, including what depends on scripting being enabled.
  */
 async function prerendered(page: Page, url: string): Promise<[Buffer, Buffer]> {
-  await page.route(CLIENT_BUILD, (route) =>
-    route.fulfill({ contentType: "text/javascript", body: "" }),
-  );
+  await withoutClientBuild(page);
   await page.goto(url);
   const shots = await screens(page);
-  await page.unroute(CLIENT_BUILD);
+  await withClientBuild(page);
   return shots;
 }
 

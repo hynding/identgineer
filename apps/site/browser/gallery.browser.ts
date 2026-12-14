@@ -4,6 +4,7 @@ import { COMBINATIONS } from "../src/gallery/gallery-records";
 import { expectNoAxeViolations } from "./accessibility";
 import { expect, test } from "./fixtures";
 import { LAYOUTS, hydrated } from "./pages";
+import { withoutClientBuild } from "./without-client-build";
 
 const AXES = ["theme", "design", "layout", "ux"] as const;
 const SECTION_IDS = {
@@ -128,9 +129,7 @@ test.describe("the variations gallery", () => {
   test("draws the current mark from the root alone, so it is right before any script has run", async ({
     page,
   }) => {
-    await page.route("**/build/site.esm.js", (route) =>
-      route.fulfill({ contentType: "text/javascript", body: "" }),
-    );
+    await withoutClientBuild(page);
     await page.goto("/variations/?idg-theme=ember&idg-ux=power&idg-layout=bento&idg-design=glass");
     const shown = (axis: string, value: string) =>
       page.locator(`li[data-axis="${axis}"][data-value="${value}"] .tile-current`);
@@ -150,9 +149,7 @@ test.describe("the variations gallery", () => {
     // The bootstrap script has put the choice of the address on the root, and the app, which would
     // set aria-current from it, is not there: no tile may say it is current on the strength of the
     // defaults it was written with. The word "Current", drawn from the root, is the honest mark.
-    await page.route("**/build/site.esm.js", (route) =>
-      route.fulfill({ contentType: "text/javascript", body: "" }),
-    );
+    await withoutClientBuild(page);
     await page.goto("/variations/?idg-theme=ember");
     await expect(page.locator("a.tile-link")).toHaveCount(32);
     await expect(page.locator("a.tile-link[aria-current]")).toHaveCount(0);

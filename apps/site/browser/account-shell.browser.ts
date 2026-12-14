@@ -7,12 +7,11 @@ import { expect, test } from "./fixtures";
 import { ENGINES, settled } from "./misfits";
 import { LAYOUTS, hydrated } from "./pages";
 import { BACKEND_ORIGIN, TRACKING_KEY } from "./port";
+import { withClientBuild, withoutClientBuild } from "./without-client-build";
 
 // What every page of the build with a backend gains: the account's link in the shell's actions,
 // which moves nothing when the page learns who is signed in, and the consent banner of the site's
 // own tracker, which sends nothing before the visitor agrees. And what the build without one says.
-
-const CLIENT_BUILD = "**/build/site.esm.js";
 
 /**
  * The boxes of the bar's parts that the account's link could push: its links and the actions'
@@ -48,13 +47,11 @@ test.describe("the account's link in the build with a backend @account-shell", (
       for (const width of [390, 1440]) {
         await page.setViewportSize({ width, height: 900 });
         for (const layout of LAYOUTS) {
-          await page.route(CLIENT_BUILD, (route) =>
-            route.fulfill({ contentType: "text/javascript", body: "" }),
-          );
+          await withoutClientBuild(page);
           await page.goto(`/docs/?idg-layout=${layout}`);
           await page.evaluate(() => document.fonts.ready);
           const before = await barBoxes(page);
-          await page.unroute(CLIENT_BUILD);
+          await withClientBuild(page);
           await page.goto(`/docs/?idg-layout=${layout}`);
           await hydrated(page, "site-content-page");
           await expectAccountLink(
@@ -200,12 +197,10 @@ test.describe("the names of the shell's actions @account-shell", () => {
     await page.setViewportSize({ width: 1280, height: 900 });
     const [, account] = shellActions(page, true);
     if (!account) throw new Error("no account link");
-    await page.route(CLIENT_BUILD, (route) =>
-      route.fulfill({ contentType: "text/javascript", body: "" }),
-    );
+    await withoutClientBuild(page);
     await page.goto("/docs/");
     await expect(account.tooltip).toHaveText("Sign in");
-    await page.unroute(CLIENT_BUILD);
+    await withClientBuild(page);
     await page.goto("/docs/");
     await hydrated(page, "site-content-page");
     await expectAccountLink(page, "Account", "/account/");
