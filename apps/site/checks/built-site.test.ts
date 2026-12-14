@@ -527,7 +527,11 @@ describe.skipIf(!built)("the built site", () => {
       (file) => file.startsWith("build/") && file !== "build/site.esm.js",
     );
     expect(chunks.length).toBeGreaterThan(0);
-    for (const file of chunks) expect(file).toMatch(/^build\/p-[\w-]{8}(\.entry)?\.js$/);
+    for (const file of chunks) {
+      expect(file).toMatch(/^build\/p-[\w-]{8}(\.entry)?\.js$/);
+      // The toolchain is in each name (scripts/chunk-names.ts), as a comment the minifier drops.
+      expect(readFileSync(join(WWW, file), "utf8"), file).not.toContain("toolchain");
+    }
     const kept = Object.entries(headersFile.files)
       .filter(([, headers]) => headers["Cache-Control"] === "max-age=31536000, immutable")
       .map(([file]) => file);
