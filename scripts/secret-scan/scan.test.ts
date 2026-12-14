@@ -126,6 +126,24 @@ describe("scanTree", () => {
   );
 
   it(
+    "reads a UTF-16 file with a byte order mark, of either byte order, as the text it holds",
+    () => {
+      const { root, commit } = repository();
+      const text = `hello\n${KEY_HEADER}\n`;
+      const little = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(text, "utf16le")]);
+      const big = Buffer.concat([Buffer.from([0xfe, 0xff]), Buffer.from(text, "utf16le").swap16()]);
+      writeFileSync(join(root, "little.txt"), little);
+      writeFileSync(join(root, "big.txt"), big);
+      commit({});
+      expect(scanTree(root).map(({ path, line, column }) => ({ path, line, column }))).toEqual([
+        { path: "big.txt", line: 2, column: 1 },
+        { path: "little.txt", line: 2, column: 1 },
+      ]);
+    },
+    TIMEOUT,
+  );
+
+  it(
     "refuses a tracked file that is a directory in the working tree, by name",
     () => {
       const { root, commit } = repository();

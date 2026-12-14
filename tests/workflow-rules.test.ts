@@ -43,9 +43,9 @@ jobs:
           node-version-file: .nvmrc
       - run: node scripts/check.ts --part \${{ matrix.part }}
       - run: |
-          echo "$TITLE"
+          echo "$HEAD_SHA"
         env:
-          TITLE: \${{ github.event.pull_request.title }}
+          HEAD_SHA: \${{ github.event.pull_request.head.sha }}
 
   called:
     uses: ./.github/workflows/release-pack.yml
@@ -129,7 +129,7 @@ describe("the workflow rules, on a workflow written to break one", () => {
         ["is started by workflow_run", "  pull_request:\n", "  workflow_run:\n", "trigger"],
         [
           "interpolates an untrusted value into a script",
-          'echo "$TITLE"',
+          'echo "$HEAD_SHA"',
           'echo "${{ github.event.pull_request.title }}"',
           "run-expression",
         ],
@@ -147,14 +147,14 @@ describe("the workflow rules, on a workflow written to break one", () => {
         ],
         [
           "reads a secret",
-          "TITLE: ${{ github.event.pull_request.title }}",
-          "TITLE: ${{ secrets.NPM_TOKEN }}",
+          "HEAD_SHA: ${{ github.event.pull_request.head.sha }}",
+          "HEAD_SHA: ${{ secrets.NPM_TOKEN }}",
           "secrets",
         ],
         [
           "reads a secret by index",
-          "TITLE: ${{ github.event.pull_request.title }}",
-          "TITLE: ${{ secrets['NPM_TOKEN'] }}",
+          "HEAD_SHA: ${{ github.event.pull_request.head.sha }}",
+          "HEAD_SHA: ${{ secrets['NPM_TOKEN'] }}",
           "secrets",
         ],
         ["has a job with no timeout", "    timeout-minutes: 10\n", "", "timeout"],
@@ -288,27 +288,51 @@ describe("the workflow rules, on a workflow written to break one", () => {
         ],
         [
           "passes every secret to a step as JSON",
-          "TITLE: ${{ github.event.pull_request.title }}",
-          "TITLE: ${{ toJSON(secrets) }}",
+          "HEAD_SHA: ${{ github.event.pull_request.head.sha }}",
+          "HEAD_SHA: ${{ toJSON(secrets) }}",
           "secrets",
         ],
         [
           "passes the whole github context, token and all",
-          "TITLE: ${{ github.event.pull_request.title }}",
-          "TITLE: ${{ toJSON(github) }}",
+          "HEAD_SHA: ${{ github.event.pull_request.head.sha }}",
+          "HEAD_SHA: ${{ toJSON(github) }}",
           "secrets",
         ],
         [
           "reads the run's token",
-          "TITLE: ${{ github.event.pull_request.title }}",
-          "TITLE: ${{ github.token }}",
+          "HEAD_SHA: ${{ github.event.pull_request.head.sha }}",
+          "HEAD_SHA: ${{ github.token }}",
           "secrets",
         ],
         [
           "reads the run's token by index",
-          "TITLE: ${{ github.event.pull_request.title }}",
-          "TITLE: ${{ github['token'] }}",
+          "HEAD_SHA: ${{ github.event.pull_request.head.sha }}",
+          "HEAD_SHA: ${{ github['token'] }}",
           "secrets",
+        ],
+        [
+          "reads the run's token by a computed index",
+          "HEAD_SHA: ${{ github.event.pull_request.head.sha }}",
+          "HEAD_SHA: ${{ github.token[matrix.part] }}",
+          "secrets",
+        ],
+        [
+          "reads a character of the run's token",
+          "HEAD_SHA: ${{ github.event.pull_request.head.sha }}",
+          "HEAD_SHA: ${{ github.token[0] }}",
+          "secrets",
+        ],
+        [
+          "passes the pull request's title through env into GITHUB_ENV",
+          '          echo "$HEAD_SHA"\n        env:\n          HEAD_SHA: ${{ github.event.pull_request.head.sha }}\n',
+          '          echo "X=$T" >> "$GITHUB_ENV"\n        env:\n          T: ${{ github.event.pull_request.title }}\n',
+          "expression",
+        ],
+        [
+          "passes the head branch's name through job env",
+          "    timeout-minutes: 10\n",
+          "    timeout-minutes: 10\n    env:\n      BRANCH: ${{ github.head_ref }}\n",
+          "expression",
         ],
         [
           "passes its secrets on to a called workflow",
@@ -443,14 +467,14 @@ describe("the workflow rules, on a workflow written to break one", () => {
         ],
         [
           "reads the github context by a computed index",
-          "TITLE: ${{ github.event.pull_request.title }}",
-          "TITLE: ${{ github[matrix.part] }}",
+          "HEAD_SHA: ${{ github.event.pull_request.head.sha }}",
+          "HEAD_SHA: ${{ github[matrix.part] }}",
           "secrets",
         ],
         [
           "reads a secret inside a computed index",
-          "TITLE: ${{ github.event.pull_request.title }}",
-          "TITLE: ${{ github.event.pull_request[secrets.NPM_TOKEN] }}",
+          "HEAD_SHA: ${{ github.event.pull_request.head.sha }}",
+          "HEAD_SHA: ${{ github.event.pull_request[secrets.NPM_TOKEN] }}",
           "secrets",
         ],
         [
@@ -527,7 +551,7 @@ describe("the workflow rules, on a workflow written to break one", () => {
   it("lets only a reviewed job read the run's token, and only into env", () => {
     const token = replaced(
       GOOD,
-      "TITLE: ${{ github.event.pull_request.title }}",
+      "HEAD_SHA: ${{ github.event.pull_request.head.sha }}",
       "GH_TOKEN: ${{ github.token }}",
     );
     expect(TOKEN_READS).toEqual({ "release.yml": ["github-release"] });
@@ -535,7 +559,17 @@ describe("the workflow rules, on a workflow written to break one", () => {
     expect(
       rulesBroken("release.yml", replaced(token, "  check:\n", "  github-release:\n")),
     ).toEqual([]);
-    const inScript = replaced(token, 'echo "$TITLE"', 'echo "${{ github.token }}"');
+    expect(
+      rulesBroken(
+        "release.yml",
+        replaced(
+          replaced(token, "${{ github.token }}", "${{ github.token[0] }}"),
+          "  check:\n",
+          "  github-release:\n",
+        ),
+      ),
+    ).toEqual(["secrets"]);
+    const inScript = replaced(token, 'echo "$HEAD_SHA"', 'echo "${{ github.token }}"');
     expect(
       rulesBroken("release.yml", replaced(inScript, "  check:\n", "  github-release:\n")),
     ).toContain("secrets");
