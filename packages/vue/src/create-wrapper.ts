@@ -46,9 +46,14 @@ type ModelProps<Own, Model extends PropertyName<Own>> = [Model] extends [never]
   : {
       modelValue?: Own[Model] | undefined;
       "onUpdate:modelValue"?: ((value: NonNullable<Own[Model]>) => void) | undefined;
+      /** What `v-model.trim`, `.number` and `.lazy` give the component (`v-model:value.trim` gives `valueModifiers`). */
+      modelModifiers?: ModelModifiers | undefined;
     } & Partial<
       Record<`onUpdate:${Model}`, ((value: NonNullable<Own[Model]>) => void) | undefined>
-    >;
+    > &
+      Partial<Record<`${Model}Modifiers`, ModelModifiers | undefined>>;
+
+type ModelModifiers = Readonly<Record<string, boolean | undefined>>;
 
 type ModelArguments<Own, Model extends PropertyName<Own>> = [Model] extends [never]
   ? unknown
@@ -68,7 +73,11 @@ export type WrapperProps<Own, Model extends PropertyName<Own> = never> = Loosene
   VNodeProps &
   AllowedComponentProps &
   ModelProps<Own, Model> &
-  Partial<Record<`data-${string}`, string | number | boolean | undefined>>;
+  // The template compiler of Volar camelises `data-test` to `dataTest` when it checks a prop, so
+  // both spellings are accepted; Vue itself puts `data-test` on the element.
+  Partial<
+    Record<`data-${string}` | `data${Capitalize<string>}`, string | number | boolean | undefined>
+  >;
 
 type Arguments<Own, Model extends PropertyName<Own>> = EventArguments<Own> &
   ModelArguments<Own, Model>;
@@ -143,6 +152,30 @@ export interface WrapperDefinition<Own, Model extends PropertyName<Own> = never>
 }
 
 const MODEL_VALUE = "modelValue";
+const MODEL_MODIFIERS = "modelModifiers";
+
+/** What Vue's `v-model` modifiers on a component arrive as: `{ trim: true }`. */
+interface Modifiers {
+  readonly trim?: unknown;
+  readonly number?: unknown;
+  readonly lazy?: unknown;
+}
+
+/** Vue's `.number`: the leading number of the text, or the text if there is none. */
+function looseToNumber(text: string): string | number {
+  const parsed = Number.parseFloat(text);
+  return Number.isNaN(parsed) ? text : parsed;
+}
+
+/**
+ * Whether a text control's text already stands for the model's value under the modifiers: Vue's own
+ * `v-model` on an input leaves the text alone then, so the user's spaces and the `.` of `1.` stay.
+ */
+function standsFor(text: string, wanted: unknown, modifiers: Modifiers): boolean {
+  if (modifiers.number === true) return Object.is(looseToNumber(text), wanted);
+  if (modifiers.trim === true) return text.trim() === wanted;
+  return text === wanted;
+}
 
 function classTokens(value: unknown): string[] {
   return normalizeClass(value).split(/\s+/).filter(Boolean);
@@ -219,7 +252,14 @@ export function createWrapper<
   const props = Object.fromEntries([
     ...properties.map((property) => [property, declared(booleans.has(property))] as const),
     ...attributeNames.map((attribute) => [attribute, declared(false)] as const),
-    ...(model === undefined ? [] : [[MODEL_VALUE, declared(false)] as const]),
+    ...(model === undefined
+      ? []
+      : [
+          [MODEL_VALUE, declared(false)] as const,
+          // Declared so that they are props and not attributes of the element, as Vue's own are.
+          [MODEL_MODIFIERS, declared(false)] as const,
+          [`${model.property}Modifiers`, declared(false)] as const,
+        ]),
   ]);
   const emits = [
     ...eventNames,
@@ -235,6 +275,7 @@ export function createWrapper<
       const given: Readonly<Record<string, unknown>> = received;
       const host = ref<HTMLElement | null>(null);
       const applied = new Map<string, unknown>();
+      const lastModel = new Map<string, unknown>();
       const writtenAttributes = new Set<string>();
       let classes: string[] = [];
       let wantedClasses: string[] = [];
@@ -246,13 +287,36 @@ export function createWrapper<
           ? given[property]
           : given[MODEL_VALUE];
 
+      /** The modifiers of `v-model` and of `v-model:<property>`, together. */
+      const modifiers = (): Modifiers => {
+        const named = model === undefined ? undefined : given[`${model.property}Modifiers`];
+        return {
+          ...(given[MODEL_MODIFIERS] as Modifiers | undefined),
+          ...(named as Modifiers | undefined),
+        };
+      };
+
       function writeProperties(element: HTMLElement): void {
         const target = element as unknown as Record<string, unknown>;
         for (const property of properties) {
           const value = wanted(property);
           if (value === undefined) continue;
           if (!applied.has(property)) applied.set(property, target[property]);
-          if (!Object.is(target[property], value)) target[property] = value;
+          const current = target[property];
+          // A text control keeps what the user typed when the model holds what that stands for
+          // (trimmed, or as a number), and a number the parent sets is the text of it.
+          if (property === model?.property && typeof current === "string") {
+            // `.lazy`: what is typed and not yet committed stays until the model itself changes.
+            const unchanged = lastModel.has(property) && Object.is(lastModel.get(property), value);
+            lastModel.set(property, value);
+            if (unchanged && modifiers().lazy === true) continue;
+            if (standsFor(current, value, modifiers())) continue;
+            if (typeof value === "number") {
+              if (current !== String(value)) target[property] = String(value);
+              continue;
+            }
+          }
+          if (!Object.is(current, value)) target[property] = value;
         }
         for (const [property, original] of applied) {
           if (wanted(property) !== undefined) continue;
@@ -297,7 +361,10 @@ export function createWrapper<
             // An event of an element inside this one bubbles up to it, and is not this element's.
             if (received.target !== element) return;
             emit(event, received);
-            if (model?.event === event) {
+            // `.lazy` makes a text control's model follow its commit, not each keystroke.
+            const modelEvent =
+              model?.event === "idgInput" && modifiers().lazy === true ? "idgChange" : model?.event;
+            if (model !== undefined && modelEvent === event) {
               const detail = (received as CustomEvent<Record<string, unknown>>).detail;
               emit(`update:${MODEL_VALUE}`, detail[model.property]);
               emit(`update:${model.property}`, detail[model.property]);
@@ -325,7 +392,21 @@ export function createWrapper<
         listeners = [];
       });
 
+      let warnedOfBoth = false;
       return () => {
+        // Development only: a bundler replaces `process.env.NODE_ENV`, and drops the branch in production.
+        if (
+          process.env.NODE_ENV !== "production" &&
+          !warnedOfBoth &&
+          model !== undefined &&
+          given[model.property] !== undefined &&
+          given[MODEL_VALUE] !== undefined
+        ) {
+          warnedOfBoth = true;
+          console.warn(
+            `[${name}] v-model and \`${model.property}\` are both given: the explicit prop wins, and the model is not written.`,
+          );
+        }
         wantedClasses = classTokens(attrs.class);
         // `class` is written by the wrapper itself (a class the element adds to itself, such as
         // `hydrated`, would be lost when Vue writes the attribute).

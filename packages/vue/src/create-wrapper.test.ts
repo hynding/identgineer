@@ -15,6 +15,7 @@ interface FakeOwn {
   form?: string;
   onIdgChange?: (event: CustomEvent<{ value: string }>) => void;
   onIdgOpen?: (event: CustomEvent<void>) => void;
+  onIdgInput?: (event: CustomEvent<{ value: string }>) => void;
 }
 interface FakeElement extends Omit<HTMLElement, "spellcheck"> {
   label?: string;
@@ -31,7 +32,12 @@ const writes: string[] = [];
 const PROPERTIES = ["label", "disabled", "spellcheck", "items", "size", "value"] as const;
 
 function makeWrapper(
-  options: { define?: () => void; model?: boolean; disabledByDefault?: boolean } = {},
+  options: {
+    define?: () => void;
+    model?: boolean;
+    textModel?: boolean;
+    disabledByDefault?: boolean;
+  } = {},
 ) {
   counter += 1;
   const tag = `idg-fake-${String(counter)}`;
@@ -64,9 +70,14 @@ function makeWrapper(
     properties: [...PROPERTIES],
     booleanProperties: ["disabled"],
     attributes: ["form"],
-    events: { onIdgChange: "idgChange", onIdgOpen: "idgOpen" },
-    ...(options.model === true
-      ? { model: { property: "value", event: "idgChange" } as const }
+    events: { onIdgChange: "idgChange", onIdgOpen: "idgOpen", onIdgInput: "idgInput" },
+    ...(options.model === true || options.textModel === true
+      ? {
+          model: {
+            property: "value",
+            event: options.textModel === true ? "idgInput" : "idgChange",
+          } as const,
+        }
       : {}),
   });
   return { tag, component };
@@ -323,7 +334,7 @@ describe("events", () => {
     app = undefined;
     element.dispatchEvent(new CustomEvent("idgOpen"));
     expect(heard).toEqual(["open"]);
-    expect(removed).toHaveLength(2);
+    expect(removed).toHaveLength(3);
   });
 
   it("call the handler as it is now, not the one of the first render", async () => {
@@ -441,6 +452,145 @@ describe("v-model", () => {
     }));
     element.dispatchEvent(new CustomEvent("idgChange", { detail: { value: "z" } }));
     expect(heard).toEqual(["z"]);
+  });
+});
+
+describe("v-model with modifiers, on a text control", () => {
+  /** A parent that keeps the state as `v-model` with these modifiers does. */
+  function mountModel(modifiers: Record<string, true>, initial: unknown) {
+    const { component } = makeWrapper({ textModel: true });
+    const model = reactive<{ text: unknown }>({ text: initial });
+    app = createApp({
+      render: () =>
+        h(component as Component, {
+          modelValue: model.text,
+          modelModifiers: modifiers,
+          "onUpdate:modelValue": (value: unknown) => {
+            model.text = value;
+          },
+        }),
+    });
+    app.mount(container);
+    const element = container.firstElementChild;
+    if (element === null) throw new Error("nothing was rendered");
+    const type = async (text: string, event = "idgInput") => {
+      (element as unknown as { value: string }).value = text;
+      element.dispatchEvent(new CustomEvent(event, { detail: { value: text } }));
+      await nextTick();
+      await nextTick();
+    };
+    return { element, model, type };
+  }
+
+  it("never put the modifiers on the element as an attribute", () => {
+    const { element } = mountModel({ trim: true }, "");
+    expect(element.getAttributeNames()).not.toContain("modelmodifiers");
+    expect(problems).toEqual([]);
+  });
+
+  it(".trim keeps the spaces the user types, and gives the parent the trimmed text", async () => {
+    const { element, model, type } = mountModel({ trim: true }, "");
+    await type("a b c ");
+    expect(model.text).toBe("a b c");
+    expect(read(element, "value")).toBe("a b c ");
+  });
+
+  it(".trim still writes a value the parent changed to something else", async () => {
+    const { element, model, type } = mountModel({ trim: true }, "");
+    await type("abc ");
+    model.text = "other";
+    await nextTick();
+    expect(read(element, "value")).toBe("other");
+  });
+
+  it(".number keeps the text typed, gives the parent a number, and keeps the element's value a string", async () => {
+    const { element, model, type } = mountModel({ number: true }, "");
+    await type("1.50");
+    expect(model.text).toBe(1.5);
+    expect(read(element, "value")).toBe("1.50");
+    await type("1.");
+    expect(model.text).toBe(1);
+    expect(read(element, "value")).toBe("1.");
+  });
+
+  it(".number writes a number the parent sets as text, not as a number", async () => {
+    const { element, model } = mountModel({ number: true }, "");
+    model.text = 42;
+    await nextTick();
+    expect(read(element, "value")).toBe("42");
+  });
+
+  it(".lazy updates the model when the element commits (idgChange), not on each keystroke", async () => {
+    const { model, type } = mountModel({ lazy: true }, "");
+    await type("abc", "idgInput");
+    expect(model.text).toBe("");
+    await type("abc", "idgChange");
+    expect(model.text).toBe("abc");
+  });
+
+  it(".lazy leaves the text typed and not yet committed, though the state is written back after the event", async () => {
+    const { element, model, type } = mountModel({ lazy: true }, "start");
+    await type("typing");
+    expect(read(element, "value")).toBe("typing");
+    expect(model.text).toBe("start");
+  });
+
+  it("without .lazy, the model follows each keystroke and not the commit", async () => {
+    const { model, type } = mountModel({}, "");
+    await type("abc", "idgChange");
+    expect(model.text).toBe("");
+    await type("abc", "idgInput");
+    expect(model.text).toBe("abc");
+  });
+
+  it("accept the modifiers of v-model:value, under the property's own name", async () => {
+    const { component } = makeWrapper({ textModel: true });
+    const model = reactive({ text: "" });
+    app = createApp({
+      render: () =>
+        h(component, {
+          value: model.text,
+          valueModifiers: { trim: true },
+          "onUpdate:value": (value: string) => {
+            model.text = value;
+          },
+        }),
+    });
+    app.mount(container);
+    const element = container.firstElementChild as unknown as FakeElement & Element;
+    element.value = "x y ";
+    element.dispatchEvent(new CustomEvent("idgInput", { detail: { value: "x y " } }));
+    await nextTick();
+    await nextTick();
+    expect(model.text).toBe("x y");
+    expect(element.value).toBe("x y ");
+    expect(element.getAttributeNames()).not.toContain("valuemodifiers");
+  });
+});
+
+describe("v-model together with the property's own prop", () => {
+  it("lets the explicit prop win, and says so in development, once", async () => {
+    const { component } = makeWrapper({ model: true });
+    const { element, props } = mountReactive<{ modelValue: string; value: string; id: string }>(
+      component,
+      { modelValue: "model", value: "explicit", id: "x" },
+    );
+    expect(read(element, "value")).toBe("explicit");
+    props.id = "y";
+    await nextTick();
+    const warnings = problems.map((args) => String(args[0]));
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain("IdgFake");
+    expect(warnings[0]).toContain("v-model");
+    expect(warnings[0]).toContain("`value`");
+  });
+
+  it("is silent with only one of them", () => {
+    const { component } = makeWrapper({ model: true });
+    mount(component, () => ({ modelValue: "model" }));
+    app?.unmount();
+    mount(component, () => ({ value: "explicit" }));
+    expect(problems).toEqual([]);
   });
 });
 

@@ -91,11 +91,15 @@ function show(): void {
     :disabled="false"
     class="wide"
     aria-label="Name"
+    data-testid="name"
     @idg-input="(event) => (heard = event.detail.value.toUpperCase())"
   >
     <template #end>x</template>
   </IdgInput>
   <IdgInput v-model:value="text" />
+  <IdgInput v-model.trim="text" />
+  <IdgInput v-model.lazy.trim="text" />
+  <IdgInput v-model:value.trim="text" />
   <IdgCheckbox v-model="agreed" />
   <IdgCheckbox v-model:checked="agreed" @idg-change="(event) => (agreed = event.detail.checked)" />
   <IdgSelect v-model="text"><option value="a">a</option></IdgSelect>

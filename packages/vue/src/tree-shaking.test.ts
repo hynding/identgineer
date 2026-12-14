@@ -16,9 +16,12 @@ afterAll(() => {
   rmSync(work, { recursive: true, force: true });
 });
 
-/** The elements a bundle of an app that imports only `wrappers` registers, by tag. */
-async function bundledTags(wrappers: string[]): Promise<string[]> {
-  const entry = join(work, `${wrappers.join("-")}.ts`);
+/** The code of a bundle of an app that imports only `wrappers`, built for `environment`. */
+async function bundleOf(
+  wrappers: string[],
+  environment: "production" | "development" = "production",
+): Promise<string> {
+  const entry = join(work, `${wrappers.join("-")}-${environment}.ts`);
   // The result is used, so that the bundler cannot drop the import as unused.
   writeFileSync(
     entry,
@@ -28,12 +31,19 @@ async function bundledTags(wrappers: string[]): Promise<string[]> {
     root: work,
     configFile: false,
     logLevel: "silent",
+    // Said outright: the tests run with NODE_ENV=test, which Vite would otherwise put in the bundle.
+    define: { "process.env.NODE_ENV": JSON.stringify(environment) },
     build: { write: false, minify: false, lib: false, rolldownOptions: { input: entry } },
   });
   const chunks = (Array.isArray(output) ? output : [output]).flatMap((result) =>
     "output" in result ? result.output : [],
   );
-  const code = chunks.map((chunk) => (chunk.type === "chunk" ? chunk.code : "")).join("\n");
+  return chunks.map((chunk) => (chunk.type === "chunk" ? chunk.code : "")).join("\n");
+}
+
+/** The elements a bundle of an app that imports only `wrappers` registers, by tag. */
+async function bundledTags(wrappers: string[]): Promise<string[]> {
+  const code = await bundleOf(wrappers);
   return TAGS.filter((tag) => new RegExp(`["'\`]${tag}["'\`]`).test(code));
 }
 
@@ -56,5 +66,10 @@ describe("an app that imports one wrapper", () => {
     const tags = await bundledTags(["IdgBadge", "IdgSwitch"]);
     expect(tags).toEqual(expect.arrayContaining(["idg-badge", "idg-switch"]));
     expect(tags.length).toBeLessThan(6);
+  }, 60_000);
+
+  it("holds no development warning in a production build", async () => {
+    expect(await bundleOf(["IdgInput"], "development")).toContain("explicit prop wins");
+    expect(await bundleOf(["IdgInput"])).not.toContain("explicit prop wins");
   }, 60_000);
 });
