@@ -74,6 +74,15 @@ const GITLINK_MODE = "160000";
  * the file it points to, which may be outside the repository. A submodule is refused by name: its
  * files are another repository's, to be scanned there.
  */
+/** A file's text: UTF-16 when it starts with that encoding's byte order mark, UTF-8 otherwise. */
+function decodeText(bytes: Buffer): string {
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return bytes.subarray(2).toString("utf16le");
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) {
+    return Buffer.from(bytes.subarray(2)).swap16().toString("utf16le");
+  }
+  return bytes.toString("utf8");
+}
+
 export function scanTree(root: string): Finding[] {
   return git(root, ["ls-files", "-s", "-z"])
     .split("\0")
@@ -94,7 +103,7 @@ export function scanTree(root: string): Finding[] {
       if (stat.isDirectory()) {
         throw new Error(`${path} is tracked as a file but is a directory in the working tree`);
       }
-      return scanContent(path, readFileSync(file, "utf8"));
+      return scanContent(path, decodeText(readFileSync(file)));
     });
 }
 

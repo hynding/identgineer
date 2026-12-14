@@ -97,9 +97,8 @@ export const RUNNERS: ReadonlySet<string> = new Set([
 const LONGEST_JOB_MINUTES = 60;
 
 /**
- * What an expression may read where its value is not a script, an `env` entry or a condition: an
- * action's input, a job's output, a name or a group. None of it is chosen by whoever opens a pull
- * request.
+ * What an expression may read where its value is not a script or a condition: an action's input, a
+ * job's output, a name or a group. None of it is chosen by whoever opens a pull request.
  */
 const TRUSTED_REFERENCES: readonly RegExp[] = [
   /^runner\.[\w-]+$/,
@@ -109,6 +108,16 @@ const TRUSTED_REFERENCES: readonly RegExp[] = [
   /^inputs\.[\w-]+$/,
   /^github\.(?:ref|ref_name|sha|workflow|event_name|repository|run_id|run_attempt)$/,
   /^github\.event\.repository\.default_branch$/,
+];
+
+/**
+ * What an `env` entry may read besides those: the pull request's base and head commits, which the
+ * secret scan is given. A script can write an env value on to `GITHUB_ENV` or `GITHUB_OUTPUT`, out
+ * of reach of these rules, so env takes nothing a pull request's author writes.
+ */
+const ENV_REFERENCES: readonly RegExp[] = [
+  ...TRUSTED_REFERENCES,
+  /^github\.event\.pull_request\.(?:base|head)\.sha$/,
 ];
 
 type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
@@ -220,12 +229,13 @@ export function referencesOf(expression: string): string[] {
   return references;
 }
 
-/** Whether a reference reads a secret or the run's token: `secrets`, `github.token`, or all of `github`. */
+/** Whether a reference reads a secret or the run's token: `secrets`, `github.token` or any part of it, or all of `github`. */
 const readsSecret = (reference: string): boolean =>
   reference === "secrets" ||
   reference.startsWith("secrets.") ||
   reference === "github" ||
   reference === "github.token" ||
+  reference.startsWith("github.token.") ||
   reference === "github.*";
 
 // ---------------------------------------------------------------------------------------------
@@ -495,7 +505,7 @@ function expressionViolations(context: Context, root: JsonMap): void {
           if (!token && !named) report(context, "secrets", where, `reads ${reference}`);
           continue;
         }
-        if (position === "env" || position === "condition") continue;
+        if (position === "condition") continue;
         const matrixName = /^matrix\.([\w-]+)$/.exec(reference)?.[1];
         const literalMatrixValue =
           matrixName !== undefined && (matrices.get(job)?.has(matrixName) ?? false);
@@ -510,7 +520,8 @@ function expressionViolations(context: Context, root: JsonMap): void {
           }
           continue;
         }
-        if (!literalMatrixValue && !TRUSTED_REFERENCES.some((pattern) => pattern.test(reference))) {
+        const reviewed = position === "env" ? ENV_REFERENCES : TRUSTED_REFERENCES;
+        if (!literalMatrixValue && !reviewed.some((pattern) => pattern.test(reference))) {
           report(
             context,
             "expression",
