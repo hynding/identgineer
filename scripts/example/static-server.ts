@@ -18,7 +18,10 @@ const POLICY_NAME_CHARACTERS = new Set(
  */
 export function policyFor(names: readonly string[]): string {
   for (const name of names) {
-    if (name === "" || [...name].some((character) => !POLICY_NAME_CHARACTERS.has(character))) {
+    if (
+      name === "" ||
+      Array.from(name).some((character) => !POLICY_NAME_CHARACTERS.has(character))
+    ) {
       throw new Error(`${JSON.stringify(name)} is not a Trusted Types policy name`);
     }
   }
