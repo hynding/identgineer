@@ -39,15 +39,19 @@ function attributeText(value: unknown): string | undefined {
 }
 
 /**
- * What a generated directive does with its element. It defines the element when the directive is made
- * (a property written to the first element of a tag before the tag upgrades it is taken over by the
- * element when it connects, as Stencil does), and writes each input that changed: a property as a
+ * What a generated directive does with its element. It defines the element when the directive is made,
+ * and upgrades it right away: the first element of a tag is made before its directive defines the
+ * tag, and one that is out of the document then (projected into a conditional `<ng-content>`, or in a
+ * component checked before it is attached) is not upgraded by the definition. Written un-upgraded,
+ * its inputs would be own properties that the element's class fields overwrite when it upgrades
+ * later, so an input with a default would be lost. It then writes each input that changed: a property as a
  * property, so a boolean, an object or the string `"false"` arrives as itself, and `form` (and the
  * button's `name`) as an attribute. An input that becomes `undefined` puts back the value the element
  * had before it was first written. On a server there is no registry: nothing is defined or written.
  *
- * Stencil re-renders an element on tasks of its own after a write; the writes run outside Angular's
- * zone, so that those tasks do not make a zone app check the whole page again.
+ * Stencil re-renders an element on tasks of its own after a write or an upgrade; the definition, the
+ * upgrade and the writes run outside Angular's zone, so that those tasks do not make a zone app check
+ * the whole page again.
  */
 export class ElementWrapper<Target extends object> {
   readonly element: Target = inject<ElementRef<Target>>(ElementRef).nativeElement;
@@ -62,7 +66,10 @@ export class ElementWrapper<Target extends object> {
     this.#booleans = new Set(definition.booleanProperties);
     this.#attributes = new Set(definition.attributes);
     if (!this.#inBrowser) return;
-    this.#zone.runOutsideAngular(definition.define);
+    this.#zone.runOutsideAngular(() => {
+      definition.define();
+      customElements.upgrade(this.element as Node);
+    });
   }
 
   /** Writes what changed, from the directive's `ngOnChanges`. */

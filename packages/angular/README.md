@@ -76,6 +76,12 @@ the components directly as well, keep it at the version the directives ask for.
   is the form the element is in), so they are set as attributes. A bare attribute is `true` for a
   boolean input (`<idg-button disabled>`). An input that becomes `undefined` puts back the value the
   element had before the directive first wrote it. Inputs that are not bound are not written.
+- **The element is defined, and upgraded, when its directive is made.** The first element of a tag
+  is made before its directive defines the tag, and an element out of the document then (content
+  projected into a conditional `<ng-content>`, or a component created and checked before it is
+  attached) is not upgraded by the definition. The directive upgrades it at once, before it writes an
+  input, so that the element's own defaults (a progress's `max` of 100) do not overwrite what was
+  written when it upgrades later. The example's smoke test covers both cases.
 - **Events are outputs, typed.** `(idgChange)="changed($event)"` receives the `CustomEvent`, with
   its `detail` and `target` typed by the element, as `JSX.IdgInput` of the components declares them.
   The outputs are there for their types: Angular listens for the event on the element, as it does
