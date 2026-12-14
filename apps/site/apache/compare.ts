@@ -60,8 +60,12 @@ export const TRANSFER_HEADERS: ReadonlySet<string> = new Set([
   "vary",
 ]);
 
-/** Apache's own short page for an error, which it sends before it reads any `.htaccess`. */
-const APACHE_ERROR_PAGE = '<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">';
+/**
+ * Apache's own short page for an error, which it sends before it reads any `.htaccess`. Its
+ * document type differs between releases (HTML 2.0 in 2.4.58, HTML 4.01 in 2.4.66), so the start
+ * every release shares is held, and the page's title with it.
+ */
+const APACHE_ERROR_PAGE = '<!DOCTYPE HTML PUBLIC "-//';
 const APACHE_ERROR_TYPE = "text/html; charset=iso-8859-1";
 
 /**
@@ -76,6 +80,7 @@ export const ANSWERED_BEFORE_HTACCESS = [
     status: 404,
     type: APACHE_ERROR_TYPE,
     bodyStart: APACHE_ERROR_PAGE,
+    bodyHolds: "<title>404 Not Found</title>",
     why: "an escaped slash, which Apache refuses unless the host allows it (AllowEncodedSlashes)",
   },
   {
@@ -84,6 +89,7 @@ export const ANSWERED_BEFORE_HTACCESS = [
     status: 404,
     type: APACHE_ERROR_TYPE,
     bodyStart: APACHE_ERROR_PAGE,
+    bodyHolds: "<title>404 Not Found</title>",
     why: "an escaped NUL, which no file's name holds",
   },
   {
@@ -92,6 +98,7 @@ export const ANSWERED_BEFORE_HTACCESS = [
     status: 400,
     type: APACHE_ERROR_TYPE,
     bodyStart: APACHE_ERROR_PAGE,
+    bodyHolds: "<title>400 Bad Request</title>",
     why: "a path that climbs out of the root",
   },
   {
@@ -100,6 +107,7 @@ export const ANSWERED_BEFORE_HTACCESS = [
     status: 200,
     type: "message/http",
     bodyStart: "TRACE / HTTP/1.1",
+    bodyHolds: "",
     why: "TRACE, which Apache echoes unless the host sets TraceEnable Off",
   },
   {
@@ -108,6 +116,7 @@ export const ANSWERED_BEFORE_HTACCESS = [
     status: 200,
     type: undefined,
     bodyStart: "",
+    bodyHolds: "",
     why: "OPTIONS for the server itself, not for a path of the site",
   },
 ] as const;

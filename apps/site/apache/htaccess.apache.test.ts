@@ -112,7 +112,7 @@ describe("Apache with the site's .htaccess", () => {
   // with its own short page and none of the site's headers, where the local server adds them.
   it.each(ANSWERED_BEFORE_HTACCESS)(
     "answers $method $path itself, before any .htaccess: $why",
-    async ({ method, path, status, type, bodyStart }) => {
+    async ({ method, path, status, type, bodyStart, bodyHolds }) => {
       const [there, here] = await Promise.all([
         ask(apache.origin, path, {}, method),
         ask(LOCAL, path, {}, method),
@@ -124,6 +124,7 @@ describe("Apache with the site's .htaccess", () => {
         type: type === undefined ? undefined : [type],
       });
       expect(there.body.startsWith(bodyStart), there.body).toBe(true);
+      expect(there.body).toContain(bodyHolds);
       if (bodyStart === "") expect(there.body).toBe("");
       // The local server answers it as any other request, with the site's headers.
       expect(here.headers["strict-transport-security"]).toEqual(["max-age=63072000"]);
