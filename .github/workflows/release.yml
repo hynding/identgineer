@@ -14,10 +14,11 @@ on:
 
 permissions: {}
 
-# Dry runs and real releases queue apart: a run waiting in a group is replaced by a newer one, so in
-# one shared group a dry run started later would cancel a real release waiting to start.
+# A run waiting in a group is replaced by a newer one in the same group, so dry runs, real releases
+# from main, and real dispatches from any other ref (whose publish is skipped) each queue apart:
+# nothing but a later real release from main can replace a real release from main waiting to start.
 concurrency:
-  group: release-${{ inputs.dry-run && 'dry-run' || 'publish' }}
+  group: release-${{ inputs.dry-run && 'dry-run' || github.ref == 'refs/heads/main' && 'publish' || github.ref }}
   cancel-in-progress: false
 
 jobs:

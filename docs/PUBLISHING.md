@@ -50,17 +50,29 @@ how a release works, what is a placeholder, and the steps to go live.
    points at the commit the run built.
 
 Every npm command of the publish runs in an empty folder of its own (a `package.json` of `{}` and
-nothing else, so npm reads no project `.npmrc` from the checkout or above it), with
-`--userconfig` and `--globalconfig` naming empty files, so no `.npmrc` chooses where npm publishes.
+nothing else, so npm reads no project `.npmrc` from the checkout or above it), which is also its
+home, with `--userconfig` naming a file that holds only the configured registry and
+`--globalconfig` an empty file. npm is given no environment but `PATH`, that home as `HOME`, and
+what npm 11 reads in GitHub Actions to exchange the job's OIDC token and write the provenance
+statement (read from npm 11.21.3's own code, `lib/utils/oidc.js`, `libnpmpublish` and
+`@sigstore/sign`, since npm's documentation does not list them): `ACTIONS_ID_TOKEN_REQUEST_TOKEN`,
+`ACTIONS_ID_TOKEN_REQUEST_URL`, `GITHUB_ACTIONS`, `GITHUB_EVENT_NAME`, `GITHUB_REF`,
+`GITHUB_REPOSITORY`, `GITHUB_REPOSITORY_ID`, `GITHUB_REPOSITORY_OWNER_ID`, `GITHUB_RUN_ATTEMPT`,
+`GITHUB_RUN_ID`, `GITHUB_SERVER_URL`, `GITHUB_SHA`, `GITHUB_WORKFLOW_REF` and
+`RUNNER_ENVIRONMENT`. No `npm_config_…` variable reaches npm; that matters because npm reads them
+before any file, and `npm_config_globalconfig` even beats `--globalconfig`. So no `.npmrc` and no
+variable chooses where npm publishes or what it publishes with.
 The guard refuses a real publish while any of these holds, and the dry run lists them: a placeholder
-remains in `scripts/release/settings.ts`; a tarball's `package.json` is `private`, sets a registry in
-`publishConfig` (`registry` or `<scope>:registry`), or has a pre-release version (the release sets
+remains in `scripts/release/settings.ts`; a tarball's `package.json` is `private`, has a `publishConfig` (pnpm applies it while packing and leaves none, and one left would
+still set npm's registry or dist-tag), or has a pre-release version (the release sets
 no dist-tag, so it publishes no pre-release); a package is not in the configured scope; the run is
 not on `refs/heads/main`; npm is older than 11.5.1; npm, run as the publish runs it, reports a
 `registry` or a `<scope>:registry` other than the configured registry (compared as parsed URLs); a
 variable that sets the registry (`npm_config_registry` or `npm_config_<scope>:registry`, in any
 case) is set; an npm credential variable is set (`NODE_AUTH_TOKEN`, `NPM_TOKEN`, or an
-`npm_config_…` setting ending in `_auth`, `_authToken`, `_password` or `username`, in any case).
+`npm_config_…` setting ending in `_auth`, `_authToken`, `_password` or `username`, in any case); any
+other `npm_config_…` variable is set. npm would never see one, but one being set means the job is not
+what the release expects, so the publish stops instead of carrying on quietly.
 The publish also stops when a
 file differs from the checksums, when the release does not hold exactly one tarball for each shipped
 package, or when a tarball's file name is not its package's name and version. `DRY_RUN` is a dry
@@ -198,9 +210,9 @@ there is no token anywhere.
 ### 4. Protect `main` and the release tags
 
 The `release` environment of step 5 lets only `main` deploy to it, which is only as strong as
-`main`: anyone who can push to `main` can change what the publish job runs. `main` has no branch protection and no rulesets today
-(checked through GitHub's API: no branch protection on `main`, no rulesets in the repository). In
-Settings → Rules → Rulesets, add:
+`main`: anyone who can push to `main` can change what the publish job runs. On 2026-12-14, when this
+guide was written, `main` had no branch protection and the repository had no rulesets (checked through
+GitHub's API); this step adds them. In Settings → Rules → Rulesets, add:
 
 - a **branch ruleset** for the default branch, active, with no bypass: require a pull request before
   merging (with at least one approval if more than one person maintains the repository), require the
@@ -271,6 +283,10 @@ environment `release`. With npm 11.15.0 or newer this is
 `npm trust github <package> --file release.yml --repo hynding/identgineer --env release --allow-publish`.
 Then, in each package's settings, choose "Require two-factor authentication and disallow tokens":
 trusted publishing keeps working, and no token can publish.
+
+Once the workflow has published (step 9), sign out on the computer that did the hand publish of step
+6 with `npm logout` (with `--registry <the registry>` when it is not npm's), and revoke the token that
+sign-in made in the registry's access tokens page, so no credential from the hand publish is left.
 
 ### 9. Publish from the workflow
 
