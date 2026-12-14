@@ -37,7 +37,7 @@ const BUILD: ReadonlyMap<string, string> = new Map([
   ],
   ["p-DDDDDDDD.entry.js", "export const d=1;"],
   ["p-EEEEEEEE.js", 'import{a}from"./p-AAAAAAAA.js";export const e=()=>import("./p-FFFFFFFF.js");'],
-  ["p-FFFFFFFF.js", 'import{e}from"./p-EEEEEEEE.js";export const f=e;'],
+  ["p-FFFFFFFF.js", 'import{e}from"./p-EEEEEEEE.js";export const f=e+"p-12345678";'],
 ]);
 
 function withChange(name: string, content: string): Map<string, string> {
@@ -94,7 +94,7 @@ describe("naming the client build's chunks by their final bytes", () => {
     expect(f).toMatch(/^p-[A-Za-z0-9_-]{8}\.js$/);
     expect(e).not.toBe(f);
     expect(files.get(e)).toBe(`import{a}from"./${a}";export const e=()=>import("./${f}");`);
-    expect(files.get(f)).toBe(`import{e}from"./${e}";export const f=e;`);
+    expect(files.get(f)).toBe(`import{e}from"./${e}";export const f=e+"p-12345678";`);
   });
 
   it("writes every file once, under its new name, and names no old one anywhere", () => {
@@ -136,7 +136,13 @@ describe("naming the client build's chunks by their final bytes", () => {
     [
       "one of two chunks that import each other",
       "p-FFFFFFFF.js",
-      'import{e}from"./p-EEEEEEEE.js";export const f=e ;',
+      'import{e}from"./p-EEEEEEEE.js";export const f=e +"p-12345678";',
+      ["p-EEEEEEEE.js", "p-FFFFFFFF.js"],
+    ],
+    [
+      "a word in two chunks that import each other which only looks like a chunk's name",
+      "p-FFFFFFFF.js",
+      'import{e}from"./p-EEEEEEEE.js";export const f=e+"p-12345679";',
       ["p-EEEEEEEE.js", "p-FFFFFFFF.js"],
     ],
     [
@@ -154,6 +160,34 @@ describe("naming the client build's chunks by their final bytes", () => {
       expect(differ.sort()).toEqual([...changed].sort());
     },
   );
+
+  it("gives one name to one content alone, across builds whose chunks name each other differently", () => {
+    // Three chunks in a ring, then the same three bytes with the ring turned the other way: each
+    // chunk's own text is the same in both, only which of the others it imports differs.
+    const ring = (order: readonly string[]): Map<string, string> =>
+      new Map(
+        order.map((name, at) => [
+          `p-${name.repeat(8)}.js`,
+          `${name};import"./p-${(order[(at + 1) % order.length] ?? "").repeat(8)}.js";`,
+        ]),
+      );
+    const builds = [
+      BUILD,
+      withChange("p-AAAAAAAA.js", "export const a=()=>2;"),
+      withChange("p-FFFFFFFF.js", 'import{e}from"./p-EEEEEEEE.js";export const f=e+"p-12345679";'),
+      ring(["G", "H", "I"]),
+      ring(["G", "I", "H"]),
+    ].map((build) => namedByContent(build, new Set([ENTRY])).files);
+    const contentOf = new Map<string, string>();
+    for (const files of builds) {
+      for (const [name, content] of files) {
+        if (name === ENTRY) continue;
+        expect(contentOf.get(name) ?? content, name).toBe(content);
+        contentOf.set(name, content);
+      }
+    }
+    expect(contentOf.size).toBe(6 + 5 + 2 + 3 + 3);
+  });
 
   it("refuses two chunks of one name, which one bundle's id could not tell apart", () => {
     expect(() =>
