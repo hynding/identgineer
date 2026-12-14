@@ -113,7 +113,7 @@ describe.skipIf(!built)("the built site", () => {
   let styleSources = new Set<string>();
   let pages = new Map<string, BuiltPage>();
   let siteOrigin = "";
-  let headersFile: HeadersFile = { headers: {}, files: {} };
+  let headersFile: HeadersFile = { headers: {}, assets: {}, files: {} };
   let policy = "";
 
   beforeAll(() => {
@@ -313,7 +313,10 @@ describe.skipIf(!built)("the built site", () => {
     const readable = Object.entries(files)
       .filter(([, headers]) => headers["Access-Control-Allow-Origin"] !== undefined)
       .map(([file, headers]) => {
-        expect(headers, file).toEqual({ "Access-Control-Allow-Origin": "*" });
+        // A chunk named by its content is also kept for a year (below), which is not about who reads it.
+        expect({ ...headers, "Cache-Control": undefined }, file).toEqual({
+          "Access-Control-Allow-Origin": "*",
+        });
         return file;
       });
     expect(readable.sort()).toEqual(
@@ -488,13 +491,28 @@ describe.skipIf(!built)("the built site", () => {
     expect(holders).toHaveLength(1);
   });
 
+  it("lets a browser keep each chunk of the client build, which is named by its content, for a year, and asks again for everything else", () => {
+    const chunks = filesIn(WWW).filter(
+      (file) => file.startsWith("build/") && file !== "build/site.esm.js",
+    );
+    expect(chunks.length).toBeGreaterThan(0);
+    for (const file of chunks) expect(file).toMatch(/^build\/p-[\w-]{8}(\.entry)?\.js$/);
+    const kept = Object.entries(headersFile.files)
+      .filter(([, headers]) => headers["Cache-Control"] === "max-age=31536000, immutable")
+      .map(([file]) => file);
+    expect(kept.sort()).toEqual(chunks.sort());
+    expect(headersFile.headers["Cache-Control"]).toBe("no-cache");
+    expect(headersFile.assets["Cache-Control"]).toBe("no-cache");
+    expect(headersFile.files["build/site.esm.js"]?.["Cache-Control"]).toBeUndefined();
+  });
+
   it("keeps each account page, and only those, out of search, out of the sitemap and out of every cache, and the reset page's address out of referrers", () => {
     const accountPages = prerenderedPages(GENERATED).filter((page) => page.view !== undefined);
     const accountFiles = accountPages.map((page) => page.file);
     expect(accountFiles).toHaveLength(6);
     const accountHeaders = Object.fromEntries(
       Object.entries(headersFile.files).filter(
-        ([, headers]) => headers["Cache-Control"] !== undefined,
+        ([, headers]) => headers["Cache-Control"] === "no-store",
       ),
     );
     expect(accountHeaders).toEqual(
