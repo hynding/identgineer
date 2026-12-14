@@ -24,7 +24,13 @@ import { frameCatalogue, sandboxCatalogue } from "../src/sandbox/catalogue-build
 import { brandDemoStylesheetSource } from "./brand-demo-stylesheet.ts";
 import { checkShipped, withoutComments } from "./strip-css-comments.ts";
 import { resolveSiteContent } from "./cms-content.ts";
-import { renderDocument, renderFrameDocument, type DocumentAssets } from "./document.ts";
+import {
+  renderDocument,
+  renderFrameDocument,
+  type CheckedScript,
+  type CheckedStylesheet,
+  type DocumentAssets,
+} from "./document.ts";
 import {
   HEAD_SCRIPT,
   headScript,
@@ -42,6 +48,7 @@ import {
   previewFramePolicy,
 } from "./security-headers.ts";
 import { nameBuildByContent } from "./content-names.ts";
+import { importMapText, integrityOfBytes } from "./subresource-integrity.ts";
 import { HTACCESS_FILE, htaccess } from "./htaccess.ts";
 import { SECURITY_TXT_FILE, securityTxt } from "./security-txt.ts";
 import { prepareServerDocument } from "./server-document.ts";
@@ -69,6 +76,7 @@ function outputFolder(args: readonly string[]): string {
 const WWW = outputFolder(process.argv.slice(2));
 
 const MODULE_FILE = "site.esm.js";
+const BUILD = "build";
 const MODULE_SCRIPT = `/build/${MODULE_FILE}`;
 const ICON = "/assets/favicon.svg";
 const TOKENS = "/assets/tokens.css";
@@ -94,14 +102,44 @@ const BRAND_DEMO_STYLESHEET = "/assets/brand-demo.css";
 /** The preview frame's stylesheets: the tokens and its own, nothing of the site's pages. */
 const FRAME_STYLESHEETS = [TOKENS, "/assets/sandbox-frame.css"];
 
+/** The integrity of the bytes of a file as written in `www`, by its path from the root. */
+function integrityOfPath(path: string): string {
+  return integrityOfBytes(readFileSync(join(WWW, path.slice(1))));
+}
+
 /**
- * The files a page loads; the head script is that of a build that tracks itself or not, and the
- * sandbox's page and each demo's add their own stylesheet.
+ * The pages' import map: the integrity of every file of the client build, any of which the entry
+ * may import, and of the token inspector's stylesheet, which no element of a page names.
  */
-function documentAssets(options: HeadScriptOptions, page: PrerenderedPage): DocumentAssets {
+function pagesImportMap(): string {
+  const paths = [
+    ...readdirSync(join(WWW, BUILD)).map((file) => `/${BUILD}/${file}`),
+    INSPECTOR_STYLESHEET,
+  ];
+  return importMapText(new Map(paths.map((path) => [path, integrityOfPath(path)])));
+}
+
+function checkedStylesheets(paths: readonly string[]): CheckedStylesheet[] {
+  return paths.map((href) => ({ href, integrity: integrityOfPath(href) }));
+}
+
+function checkedScript(src: string): CheckedScript {
+  return { src, integrity: integrityOfPath(src) };
+}
+
+/**
+ * The files a page loads, each with the integrity of its bytes; the head script is that of a build
+ * that tracks itself or not, and the sandbox's page and each demo's add their own stylesheet.
+ */
+function documentAssets(
+  options: HeadScriptOptions,
+  page: PrerenderedPage,
+  importMap: string,
+): DocumentAssets {
   return {
+    importMap,
     bootstrap: headScriptAttributes(options),
-    stylesheets: [
+    stylesheets: checkedStylesheets([
       TOKENS,
       "/assets/site.css",
       "/assets/table-cards.css",
@@ -109,9 +147,9 @@ function documentAssets(options: HeadScriptOptions, page: PrerenderedPage): Docu
       ...(page.component === "site-identity-demo-page" ? [DEMO_STYLESHEET] : []),
       ...(page.component === "site-tracking-demo-page" ? [TRACKING_DEMO_STYLESHEET] : []),
       ...(page.component === "site-brand-demo-page" ? [BRAND_DEMO_STYLESHEET] : []),
-    ],
+    ]),
     ...(page.component === "site-sandbox-page" ? { inlineScript: COMPARE_MARK_SCRIPT } : {}),
-    moduleScript: MODULE_SCRIPT,
+    moduleScript: checkedScript(MODULE_SCRIPT),
     icon: ICON,
   };
 }
@@ -128,10 +166,19 @@ interface PageInput {
   readonly siteUrl: URL;
   readonly backend: SiteBackend | undefined;
   readonly catalogue: Catalogue;
+  readonly importMap: string;
 }
 
 /** The document a page is rendered from: the preview frame's own, or every other page's. */
-function pageDocument({ page, content, labels, siteUrl, backend, catalogue }: PageInput): {
+function pageDocument({
+  page,
+  content,
+  labels,
+  siteUrl,
+  backend,
+  catalogue,
+  importMap,
+}: PageInput): {
   readonly html: string;
   readonly canonicalUrl: string | undefined;
 } {
@@ -141,7 +188,12 @@ function pageDocument({ page, content, labels, siteUrl, backend, catalogue }: Pa
         title: page.title,
         description: page.description,
         attributes: { catalogue: JSON.stringify(frameCatalogue(catalogue)) },
-        assets: { stylesheets: FRAME_STYLESHEETS, moduleScript: MODULE_SCRIPT, icon: ICON },
+        assets: {
+          importMap,
+          stylesheets: checkedStylesheets(FRAME_STYLESHEETS),
+          moduleScript: checkedScript(MODULE_SCRIPT),
+          icon: ICON,
+        },
       }),
       canonicalUrl: undefined,
     };
@@ -158,7 +210,7 @@ function pageDocument({ page, content, labels, siteUrl, backend, catalogue }: Pa
     component: page.component,
     attributes,
     meta: backendMetaTags(backend),
-    assets: documentAssets(headScriptOptions(backend), page),
+    assets: documentAssets(headScriptOptions(backend), page, importMap),
   });
   return { html, canonicalUrl: metadata.canonicalUrl };
 }
@@ -218,6 +270,36 @@ function write(file: string, content: string): void {
   writeFileSync(path, content);
 }
 
+/** The stylesheets and the head script the prerender writes, which the pages load. */
+function writeAssets(backend: SiteBackend | undefined): void {
+  // The rules that draw a table as cards are written from the widths the content code names, so a
+  // page carries them in its head, as a stylesheet, whichever of its blocks is a table.
+  write("assets/table-cards.css", tableCardsCss());
+  write(SANDBOX_STYLESHEET.slice(1), sandboxStylesheet());
+  write(
+    INSPECTOR_STYLESHEET.slice(1),
+    strippedStylesheet(readFileSync(join(SITE, "src/styles/sandbox-inspect.css"), "utf8")),
+  );
+  const demoRules = readFileSync(join(SITE, "src/styles/demo.css"), "utf8");
+  write(DEMO_STYLESHEET.slice(1), strippedStylesheet(demoRules));
+  write(
+    TRACKING_DEMO_STYLESHEET.slice(1),
+    strippedStylesheet(
+      `${demoRules}\n${readFileSync(join(SITE, "src/styles/tracking-demo.css"), "utf8")}`,
+    ),
+  );
+  write(
+    BRAND_DEMO_STYLESHEET.slice(1),
+    strippedStylesheet(
+      brandDemoStylesheetSource(
+        demoRules,
+        readFileSync(join(SITE, "src/styles/brand-demo.css"), "utf8"),
+      ),
+    ),
+  );
+  write(HEAD_SCRIPT, headScript(headScriptOptions(backend)));
+}
+
 /**
  * Renders every page with the hydrate build of the Stencil app, from the CMS's content when one is
  * set and the repository's otherwise, writes each to its file in `www`, with the sitemap and
@@ -230,7 +312,10 @@ async function prerender(): Promise<void> {
   const hydrate = (await import(pathToFileURL(HYDRATE).href)) as HydrateModule;
   for (const file of UNUSED_OUTPUT) rmSync(join(WWW, file), { force: true });
   // Each chunk is kept for a year, so it is named by the bytes it is served with.
-  nameBuildByContent(join(WWW, "build"), MODULE_FILE);
+  nameBuildByContent(join(WWW, BUILD), MODULE_FILE);
+  // Every file a page loads is written before the pages, which give the integrity of its bytes.
+  writeAssets(backend);
+  const importMap = pagesImportMap();
   const styles: string[] = [];
   const {
     pages: contents,
@@ -266,7 +351,15 @@ async function prerender(): Promise<void> {
       throw new Error(`${page.file} has no content page "${page.content}"`);
     }
     if (content?.seo.noIndex === true && page.path !== undefined) noIndex.add(page.path);
-    const rendered = await render(hydrate, { page, content, labels, siteUrl, backend, catalogue });
+    const rendered = await render(hydrate, {
+      page,
+      content,
+      labels,
+      siteUrl,
+      backend,
+      catalogue,
+      importMap,
+    });
     const html = checkedWithoutStyleAttributes(page.file, rendered);
     // The preview frame has a policy of its own, which names its own styles alone.
     (page.component === "site-sandbox-frame" ? frameStyles : styles).push(...inlineStyles(html));
@@ -280,49 +373,23 @@ async function prerender(): Promise<void> {
     }
     write(page.file, html);
   }
-  // The rules that draw a table as cards are written from the widths the content code names, so a
-  // page carries them in its head, as a stylesheet, whichever of its blocks is a table.
-  write("assets/table-cards.css", tableCardsCss());
-  write(SANDBOX_STYLESHEET.slice(1), sandboxStylesheet());
-  write(
-    INSPECTOR_STYLESHEET.slice(1),
-    strippedStylesheet(readFileSync(join(SITE, "src/styles/sandbox-inspect.css"), "utf8")),
-  );
-  const demoRules = readFileSync(join(SITE, "src/styles/demo.css"), "utf8");
-  write(DEMO_STYLESHEET.slice(1), strippedStylesheet(demoRules));
-  write(
-    TRACKING_DEMO_STYLESHEET.slice(1),
-    strippedStylesheet(
-      `${demoRules}\n${readFileSync(join(SITE, "src/styles/tracking-demo.css"), "utf8")}`,
-    ),
-  );
-  write(
-    BRAND_DEMO_STYLESHEET.slice(1),
-    strippedStylesheet(
-      brandDemoStylesheetSource(
-        demoRules,
-        readFileSync(join(SITE, "src/styles/brand-demo.css"), "utf8"),
-      ),
-    ),
-  );
-  write(HEAD_SCRIPT, headScript(headScriptOptions(backend)));
   write("sitemap.xml", sitemapXml(siteUrl, noIndex, generated));
   write("robots.txt", robotsTxt(siteUrl));
   write(SECURITY_TXT_FILE, securityTxt(siteUrl));
-  const policy = contentSecurityPolicy(styles, backend?.origin);
+  const policy = contentSecurityPolicy(styles, backend?.origin, { inlineScripts: [importMap] });
   const privateFiles = pages.flatMap((page) => (page.view === undefined ? [] : [page.file]));
   const secretAddressFiles = pages.flatMap((page) => (page.view === "reset" ? [page.file] : []));
   const sandbox = {
     page: pageFile("/sandbox/"),
     pagePolicy: contentSecurityPolicy(styles, backend?.origin, {
       frames: true,
-      inlineScripts: [COMPARE_MARK_SCRIPT],
+      inlineScripts: [importMap, COMPARE_MARK_SCRIPT],
     }),
     frame: SANDBOX_FRAME_PAGE.file,
-    framePolicy: previewFramePolicy(frameStyles),
+    framePolicy: previewFramePolicy(frameStyles, [importMap]),
     // The frame loads the client build, any of whose chunks a preview may need, and its stylesheets.
     frameAssets: [
-      ...readdirSync(join(WWW, "build"))
+      ...readdirSync(join(WWW, BUILD))
         .sort()
         .map((file) => `build/${file}`),
       ...FRAME_STYLESHEETS.map((path) => path.slice(1)),
@@ -331,13 +398,16 @@ async function prerender(): Promise<void> {
   };
   // Every chunk but the entry is named by its final bytes (above), so a name is only ever served
   // with one content, and may be kept for good.
-  const immutableFiles = readdirSync(join(WWW, "build"))
+  const immutableFiles = readdirSync(join(WWW, BUILD))
     .filter((file) => file !== MODULE_FILE)
     .sort()
     .map((file) => `build/${file}`);
   const logoPages = {
     files: logoFiles,
-    policy: contentSecurityPolicy(styles, backend?.origin, { dataImages: true }),
+    policy: contentSecurityPolicy(styles, backend?.origin, {
+      dataImages: true,
+      inlineScripts: [importMap],
+    }),
   };
   const headers = headersFile(
     policy,

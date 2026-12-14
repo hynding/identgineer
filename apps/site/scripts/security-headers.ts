@@ -83,6 +83,11 @@ export function scriptSource(script: string): string {
   return `'sha256-${createHash("sha256").update(script, "utf8").digest("base64")}'`;
 }
 
+/** The site's own scripts, and each inline script of the page's own head by its hash. */
+function scriptSources(inlineScripts: readonly string[]): string {
+  return ["script-src 'self'", ...[...new Set(inlineScripts.map(scriptSource))].sort()].join(" ");
+}
+
 function hashSources(styles: readonly string[]): string[] {
   return [...new Set(styles.map(styleSource))].sort();
 }
@@ -115,9 +120,10 @@ export interface PolicyOptions {
  * The brand package's sanitiser stays the first defence: the component draws only text that is
  * exactly what the sanitiser returns, and the policy is the second.
  *
- * A page with inline scripts of its own (`inlineScripts`, the sandbox's page alone) may run exactly
- * those texts, each named by its SHA-256 hash, as strictly as a file checked by its integrity: a
- * script of any other text, inline or in an attribute, is refused, and nothing else is added.
+ * A page's inline scripts of its own (`inlineScripts`: every page's import map, and the sandbox's
+ * mark) are allowed exactly as written, each named by its SHA-256 hash, as strictly as a file
+ * checked by its integrity: a script of any other text, inline or in an attribute, is refused, and
+ * nothing else is added.
  */
 export function contentSecurityPolicy(
   styles: readonly string[],
@@ -126,7 +132,7 @@ export function contentSecurityPolicy(
 ): string {
   return [
     "default-src 'none'",
-    ["script-src 'self'", ...[...new Set(inlineScripts.map(scriptSource))].sort()].join(" "),
+    scriptSources(inlineScripts),
     ["style-src 'self'", ...hashSources(styles)].join(" "),
     dataImages ? "img-src 'self' data:" : "img-src 'self'",
     ...(backendOrigin === undefined ? [] : [`connect-src ${backendSource(backendOrigin)}`]),
@@ -141,7 +147,7 @@ export function contentSecurityPolicy(
 
 /**
  * The policy of the sandbox's preview frame, stricter than the site's: it may run the site's own
- * scripts and styles and its own page's inline styles, by hash, show the site's own images and
+ * scripts and styles, its import map and its own page's inline styles, by hash, show the site's own images and
  * images drawn from data, and nothing else: no request of its own (no `connect-src`), no form (`form-action 'none'`), no base,
  * no frame of its own, and only a page of the site may frame it. It runs in an opaque origin
  * (`sandbox="allow-scripts"`), where `'self'` still names the site's origin, the origin of its
@@ -151,10 +157,13 @@ export function contentSecurityPolicy(
  * runs no script and, as SVG, loads nothing of its own, so it can do no more than be shown; and
  * the frame's document holds nothing of the visitor's to show.
  */
-export function previewFramePolicy(styles: readonly string[]): string {
+export function previewFramePolicy(
+  styles: readonly string[],
+  inlineScripts: readonly string[] = [],
+): string {
   return [
     "default-src 'none'",
-    "script-src 'self'",
+    scriptSources(inlineScripts),
     ["style-src 'self'", ...hashSources(styles)].join(" "),
     "img-src 'self' data:",
     "base-uri 'none'",
@@ -175,12 +184,19 @@ export const STRICT_TRANSPORT_SECURITY = "max-age=63072000";
 /**
  * Every header a deployment sends with every page of the site. Only features that browsers know
  * are named in the permissions policy: an unknown one is logged as an error in the console.
+ *
+ * The integrity policy has a browser refuse any script a page loads without an integrity to check
+ * it by, or as a request that is not CORS (where an integrity could not be checked): every page
+ * gives one for each of its files (`scripts/subresource-integrity.ts`). It names scripts alone,
+ * the one destination browsers enforce (Chromium from 138, Firefox from 145); a stylesheet is
+ * still checked by the integrity its link gives.
  */
 export function securityHeaders(policy: string): Readonly<Record<string, string>> {
   return {
     "Content-Security-Policy": policy,
     "Cross-Origin-Opener-Policy": "same-origin",
     "Cross-Origin-Resource-Policy": "same-origin",
+    "Integrity-Policy": "blocked-destinations=(script)",
     "Permissions-Policy": "camera=(), geolocation=(), microphone=(), payment=(), usb=()",
     "Referrer-Policy": "same-origin",
     "Strict-Transport-Security": STRICT_TRANSPORT_SECURITY,

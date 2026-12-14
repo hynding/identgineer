@@ -3,11 +3,11 @@
  * page (`scripts/subresource-integrity.ts`), or `undefined` when it gives none.
  */
 function integrityOf(document: Document, href: string): string | undefined {
-  const map = document.head.querySelector('script[type="importmap"]')?.textContent;
-  if (map === undefined) return undefined;
+  const map = document.head.querySelector<HTMLScriptElement>('script[type="importmap"]');
+  if (map === null) return undefined;
   try {
-    const parsed = JSON.parse(map) as { integrity?: Record<string, unknown> };
-    const integrity = parsed.integrity?.[href];
+    const parsed = JSON.parse(map.text) as { integrity?: Record<string, unknown> } | null;
+    const integrity = parsed?.integrity?.[href];
     return typeof integrity === "string" ? integrity : undefined;
   } catch {
     return undefined;

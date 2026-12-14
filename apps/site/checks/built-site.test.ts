@@ -204,7 +204,7 @@ describe.skipIf(!built)("the built site", () => {
       // written as: a browser hashes those bytes, not a parser's text.
       const read = scriptsIn(readFileSync(join(WWW, file), "utf8"));
       expect(read.handlers).toEqual([]);
-      const [map, ...own] = inline;
+      const [map, ...ownScripts] = inline;
       expect(map?.getAttribute("type")).toBe("importmap");
       expect(read.inline[0]).toEqual({
         text: map?.textContent,
@@ -214,13 +214,13 @@ describe.skipIf(!built)("the built site", () => {
       });
       const mapSource = scriptSource(read.inline[0]?.text ?? "");
       if (file !== SANDBOX_PAGE) {
-        expect(own).toEqual([]);
+        expect(ownScripts).toEqual([]);
         expect(read.inline).toHaveLength(1);
         expect(scriptSources).toEqual(["'self'", mapSource]);
         return;
       }
-      expect(own).toHaveLength(1);
-      const [mark] = own;
+      expect(ownScripts).toHaveLength(1);
+      const [mark] = ownScripts;
       expect(mark?.parentElement?.localName).toBe("head");
       for (const attribute of ["async", "defer", "type", "nonce"]) {
         expect(mark?.hasAttribute(attribute), attribute).toBe(false);
