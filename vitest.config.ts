@@ -93,10 +93,11 @@ export default defineConfig({
       {
         test: {
           name: "site",
-          include: ["apps/site/{src,scripts,checks,browser,lighthouse}/**/*.test.ts"],
+          include: ["apps/site/{src,scripts,checks,browser,lighthouse,apache}/**/*.test.ts"],
           // The Lighthouse tests that drive a browser run in the Lighthouse job
-          // (apps/site/vitest.lighthouse.config.ts), where the browser is installed.
-          exclude: ["**/node_modules/**", "**/*.lighthouse.test.ts"],
+          // (apps/site/vitest.lighthouse.config.ts), where the browser is installed, and those that
+          // run Apache in the Apache job (apps/site/vitest.apache.config.ts), which installs it.
+          exclude: ["**/node_modules/**", "**/*.lighthouse.test.ts", "**/*.apache.test.ts"],
         },
       },
     ],
