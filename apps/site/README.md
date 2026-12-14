@@ -1728,25 +1728,42 @@ notes name. `/sandbox/` is as before, plus a link.
 `lighthouse/budgets.ts` is the one place of the budgets. The default is the limit of every page; a
 page that needs more is named in `PAGE_BUDGETS` with its reason, and may not be given a lower score.
 
-| Measurement              | Budget | Most any page measured                                                                                                                                    |
-| ------------------------ | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Performance              | 95     | 97 at the lowest median (the home page in three layouts), 90 in the lowest single run; the brand demo's medians are 100 (see its section)                 |
-| Accessibility            | 95     | 100 in every run                                                                                                                                          |
-| Best practices           | 95     | 96 in every run of the pages with a backend (the CMS's 401) and of the 404 pages (their 404)                                                              |
-| SEO                      | 95     | 100 in every run, the noindex pages without `is-crawlable` (below)                                                                                        |
-| Largest contentful paint | 2.5 s  | 1356 ms at the slowest median; a single run up to 3.5 s                                                                                                   |
-| Total blocking time      | 300 ms | 207 ms at the slowest median (the home page in the bento layout); 251 ms in a run; the brand demo's medians are 50 to 76 ms                               |
-| Cumulative layout shift  | 0.02   | 0 in every median; 0.043 in the worst of 1470 runs                                                                                                        |
-| JavaScript               | 295 KB | 289.4 KB (the sandbox; the home page 280 KB; the brand components' pages: 307 to 343 KB, the brand demo 295.2 KB, each its own budget)                    |
-| CSS                      | 40 KB  | 38.5 KB (the sandbox: 60.5 KB, its own budget of 62 KB; the identity demo: 44 KB, the tracking demo 44.2 KB, the brand demo 45.3 KB, each its own budget) |
-| Fonts, images            | 0      | 0                                                                                                                                                         |
-| Requests                 | 55     | 51 (the home page in every layout; the brand demo 46)                                                                                                     |
+| Measurement              | Budget        | Most any page measured                                                                                                                                                                                                                      |
+| ------------------------ | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Performance              | 95            | 97 at the lowest median (the home page in three layouts), 90 in the lowest single run; the brand demo's medians are 100 (see its section)                                                                                                   |
+| Accessibility            | 95            | 100 in every run                                                                                                                                                                                                                            |
+| Best practices           | 95            | 96 in every run of the pages with a backend (the CMS's 401) and of the 404 pages (their 404)                                                                                                                                                |
+| SEO                      | 95            | 100 in every run, the noindex pages without `is-crawlable` (below)                                                                                                                                                                          |
+| Largest contentful paint | 2.5 s         | 1356 ms at the slowest median; a single run up to 3.5 s                                                                                                                                                                                     |
+| Total blocking time      | 300 ms        | 207 ms at the slowest median (the home page in the bento layout); 251 ms in a run; the brand demo's medians are 50 to 76 ms                                                                                                                 |
+| Cumulative layout shift  | 0.02          | 0 in every median; 0.043 in the worst of 1470 runs                                                                                                                                                                                          |
+| JavaScript               | 135,300 bytes | 133,902 (`/components/idg-profile/`; the home page 133,640); each its own budget (below): the sandbox 166,549, the brand demo 167,001, the identity demo 139,457, the tracking demo 141,680, the brand components' pages 154,713 to 181,527 |
+| CSS                      | 28,300 bytes  | 27,986 (every page of the shell); each its own budget (below): the sandbox 39,521, the brand demo 30,953, the identity demo 29,576, the tracking demo 29,784                                                                                |
+| Fonts, images            | 0             | 0                                                                                                                                                                                                                                           |
+| Requests                 | 55            | 51 (the home page in every layout; the brand demo 46)                                                                                                                                                                                       |
 
-The figures in this section were measured while every response carried a page's headers, its
+The byte budgets are a little over the most any page measured: about 1%, rounded up to the
+hundred, from all 103 pages measured with `node lighthouse/run.ts` in full Chromium, five runs each
+(the bytes are the same in every run), and a test holds each limit to its measurement
+(`lighthouse/budgets.test.ts`). A page over the default has its own limits in `PAGE_BUDGETS`:
+
+| Page                                                             | JavaScript (measured) | CSS (measured)  |
+| ---------------------------------------------------------------- | --------------------- | --------------- |
+| the default                                                      | 135,300 (133,902)     | 28,300 (27,986) |
+| `/sandbox/`                                                      | 168,300 (166,549)     | 40,000 (39,521) |
+| `/sandbox/brand/`                                                | 168,700 (167,001)     | 31,300 (30,953) |
+| `/sandbox/identity/`                                             | 140,900 (139,457)     | 29,900 (29,576) |
+| `/sandbox/tracking/`                                             | 143,100 (141,680)     | 30,100 (29,784) |
+| `/components/idg-brand-editor/`, `/components/idg-brand-export/` | 183,400 (181,527)     | the default     |
+| `/components/idg-brand-guidelines/`, `-logo/`, `-swatches/`      | 156,300 (154,713)     | the default     |
+
+The figures in the rest of this section, and in the sections above, were measured when each change
+was made, against the budgets of the time, while every response carried a page's headers, its
 policy of about 3.5 KB among them. Since the site was given an `.htaccess` (below, "Shared hosting"),
-only pages are sent that policy, and every other file gets about 300 bytes of headers of its own.
-No budget was changed for it; what each page transfers fell, measured with `node lighthouse/run.ts`
-in full Chromium over five runs, before and after (bytes as gzip transfers them):
+only pages are sent that policy, and every other file gets about 300 bytes of headers of its own;
+what each page transfers fell, measured with `node lighthouse/run.ts` in full Chromium over five
+runs, before and after (bytes as gzip transfers them), and the budgets were lowered to the table
+above:
 
 | Page                 | JavaScript before | after   | CSS before | after  | Requests |
 | -------------------- | ----------------- | ------- | ---------- | ------ | -------- |
