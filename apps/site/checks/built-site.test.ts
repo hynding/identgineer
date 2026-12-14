@@ -316,10 +316,15 @@ describe.skipIf(!built)("the built site", () => {
     const readable = Object.entries(files)
       .filter(([, headers]) => headers["Access-Control-Allow-Origin"] !== undefined)
       .map(([file, headers]) => {
-        // A chunk named by its content is also kept for a year (below), which is not about who reads it.
-        expect({ ...headers, "Cache-Control": undefined }, file).toEqual({
-          "Access-Control-Allow-Origin": "*",
-        });
+        // A chunk of the client build is also kept for a year (below); every other file, read or not, is asked for again.
+        expect(headers, file).toEqual(
+          file.startsWith("build/p-")
+            ? {
+                "Access-Control-Allow-Origin": "*",
+                "Cache-Control": "max-age=31536000, immutable",
+              }
+            : { "Access-Control-Allow-Origin": "*" },
+        );
         return file;
       });
     expect(readable.sort()).toEqual(
@@ -536,10 +541,23 @@ describe.skipIf(!built)("the built site", () => {
     const accountPages = prerenderedPages(GENERATED).filter((page) => page.view !== undefined);
     const accountFiles = accountPages.map((page) => page.file);
     expect(accountFiles).toHaveLength(6);
+    // Every file with a cache rule of its own: the account pages, never stored, and the chunks of
+    // the client build, kept for a year (checked above); nothing else.
+    const cacheRules = Object.fromEntries(
+      Object.entries(headersFile.files)
+        .filter(([, headers]) => headers["Cache-Control"] !== undefined)
+        .map(([file, headers]) => [file, headers["Cache-Control"]]),
+    );
+    expect(cacheRules).toEqual(
+      Object.fromEntries([
+        ...accountFiles.map((file) => [file, "no-store"]),
+        ...filesIn(WWW)
+          .filter((file) => file.startsWith("build/p-"))
+          .map((file) => [file, "max-age=31536000, immutable"]),
+      ]),
+    );
     const accountHeaders = Object.fromEntries(
-      Object.entries(headersFile.files).filter(
-        ([, headers]) => headers["Cache-Control"] === "no-store",
-      ),
+      Object.entries(headersFile.files).filter(([file]) => accountFiles.includes(file)),
     );
     expect(accountHeaders).toEqual(
       Object.fromEntries(
