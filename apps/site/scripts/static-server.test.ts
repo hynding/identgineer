@@ -103,6 +103,8 @@ describe("the static server", () => {
     writeFileSync(join(root, ".well-known", "security.txt"), "Contact: mailto:a@b.example");
     mkdirSync(join(root, "x"));
     writeFileSync(join(root, "x", "index.html"), "x");
+    mkdirSync(join(root, "x", ".well-known"));
+    writeFileSync(join(root, "x", ".well-known", "security.txt"), "Contact: mailto:a@b.example");
     mkdirSync(join(root, "private"));
     writeFileSync(join(root, "private", "index.html"), "mine");
     mkdirSync(join(root, "framed"));
@@ -145,6 +147,7 @@ describe("the static server", () => {
     "/x/../.git/config",
     "/page.css.map",
     "/_headers.json",
+    "/x/.well-known/security.txt",
   ])(
     "refuses %s, a file of the deployment's and not of the site, with the 404 page",
     async (path) => {

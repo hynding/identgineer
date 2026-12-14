@@ -50,6 +50,13 @@ describe("the grade's report", () => {
     });
   });
 
+  it("fails a page graded A, which is under A+", () => {
+    expect(gradeReport([{ path: "/", grade: { score: 95, grade: "A", results: [] } }])).toEqual({
+      passed: false,
+      text: "/   95 A\n1 of the 1 pages scores under A+.",
+    });
+  });
+
   it("fails when there is no page to grade", () => {
     expect(gradeReport([])).toEqual({ passed: false, text: "No page was graded." });
   });
