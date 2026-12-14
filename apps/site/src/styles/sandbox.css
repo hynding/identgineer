@@ -233,7 +233,9 @@
    as the closed second bar and the second stage the page then draws in their place: the bar its
    name alone, closed, in every arrangement, and the stage its frame's least height (128px, as the
    first stage is drawn) or its note's, whichever is the more. So a link that turns the view on
-   moves nothing as the page hydrates, the two looks stacked or side by side. */
+   moves nothing as the page hydrates, the two looks stacked or side by side. The place is held
+   once the first stage has its note, its last part: a page still arriving is painted with what it
+   has, and stacked, a place held before the first stage was whole would move down as it came. */
 .sandbox-bar-second:not([open]) > summary > .sandbox-bar-words {
   display: none;
 }
@@ -246,9 +248,23 @@
   overflow-wrap: anywhere;
 }
 
+/* The two boxes are there only once the first stage is whole (above). */
+:root[data-sandbox-compare]
+  .sandbox-preview:has(> .sandbox-stage > .sandbox-stage-note):not(
+    :has(> .sandbox-bar-second)
+  )::before {
+  content: "Second look";
+}
+
+:root[data-sandbox-compare]
+  .sandbox-preview:has(> .sandbox-stage > .sandbox-stage-note):not(
+    :has(> .sandbox-bar-second)
+  )::after {
+  content: "Loading the preview…";
+}
+
 /* The second bar, closed: its summary's box, with its name. */
 :root[data-sandbox-compare] .sandbox-preview:not(:has(> .sandbox-bar-second))::before {
-  content: "Second look";
   grid-row: 3;
   min-block-size: 2.75rem;
   padding-block: var(--idg-space-2xs);
@@ -267,7 +283,6 @@
    or around the note, as the stage holds both in one cell. */
 :root[data-sandbox-compare] .sandbox-preview:not(:has(> .sandbox-bar-second))::after {
   --_held-border: var(--idg-border-width);
-  content: "Loading the preview…";
   grid-row: 4;
   display: flex;
   align-items: center;
