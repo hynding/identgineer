@@ -34,7 +34,8 @@ function wrapperBlock(
   if (model !== undefined) {
     const own = `${props}[${JSON.stringify(model.property)}]`;
     facts.push(
-      `Holds<Same<${props}["modelValue"], ${own}>>`,
+      // A text model is a number too, for \`v-model.number\`.
+      `Holds<Same<${props}["modelValue"], ${own} | (NonNullable<${own}> extends string ? number : never)>>`,
       `Holds<Same<Parameters<NonNullable<${props}["onUpdate:modelValue"]>>[0], NonNullable<${own}>>>`,
       `Holds<Same<Parameters<NonNullable<${props}["onUpdate:${model.property}"]>>[0], NonNullable<${own}>>>`,
     );

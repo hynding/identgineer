@@ -42,7 +42,9 @@ describe("wrapperChecks", () => {
     expect(text).toContain('Holds<Same<IsAny<InstanceType<typeof IdgInput>["$emit"]>, false>>');
     expect(text).toContain('Holds<Same<IsAny<InstanceType<typeof IdgInput>["$slots"]>, false>>');
     expect(text).toContain('Holds<Same<IsAny<InstanceType<typeof IdgInput>["$props"]>, false>>');
-    expect(text).toContain('Holds<Same<IdgInputProps["modelValue"], IdgInputProps["value"]>>');
+    expect(text).toContain(
+      'Holds<Same<IdgInputProps["modelValue"], IdgInputProps["value"] | (NonNullable<IdgInputProps["value"]> extends string ? number : never)>>',
+    );
     expect(text).toContain(
       'Holds<Same<Parameters<NonNullable<IdgInputProps["onUpdate:modelValue"]>>[0], NonNullable<IdgInputProps["value"]>>>',
     );
