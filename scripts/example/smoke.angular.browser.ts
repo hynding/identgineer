@@ -159,6 +159,25 @@ test.describe("the built page, as Angular's", () => {
     }
   });
 
+  // Every element module imports Stencil's runtime, whose lazy loader builds `import()` of
+  // `./${bundleId}.entry.js`: the build keeps it and warns of the glob, but no element here is lazy.
+  test("keeps the lazy loader of Stencil's runtime, which the build warns of, and never runs it: no `.entry.js` is built or asked for", async ({
+    page,
+  }) => {
+    expect(scripts().join("\n")).toContain(".entry.js");
+    expect(readdirSync(built).filter((file) => file.endsWith(".entry.js"))).toEqual([]);
+    const asked: string[] = [];
+    page.on("request", (request) => asked.push(new URL(request.url()).pathname));
+    await openPage(page, "angular");
+    await page.locator("#reveal").click();
+    await expect(page.locator("#projected-progress.hydrated")).toHaveCount(1);
+    await page.locator("#create-item").click();
+    await expect(page.locator("#created-item.hydrated")).toHaveCount(1);
+    const files = readdirSync(built);
+    expect(asked).toContain("/");
+    expect(asked.filter((path) => path !== "/" && !files.includes(path.slice(1)))).toEqual([]);
+  });
+
   test("is served with the site's policy exactly, and no violation", async ({ page }) => {
     expect(FRAMEWORKS.angular.trustedTypePolicies).toEqual([]);
     expect(policyFor(FRAMEWORKS.angular.trustedTypePolicies)).toBe(ANGULAR_EXAMPLE_POLICY);

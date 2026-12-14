@@ -55,6 +55,12 @@ describe("what the README says of the peers and of the cases that surprise", () 
     expect(flat).toContain("GHSA-p297-fm68-3q8c");
   });
 
+  it("names the empty-glob warning of an app's build, and says that what it warns of never runs", () => {
+    expect(flat).toContain('`import("./**/*.entry.js*")`');
+    expect(flat).toContain("[empty-glob]");
+    expect(flat).toContain("never runs");
+  });
+
   it("says that an output never emits, and that a bubbled event of the same name reaches the handler", () => {
     expect(flat).toContain("the output itself never emits");
     expect(flat).toContain("an event of the same name that bubbles from an element inside it");
