@@ -1,4 +1,17 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+const issued = vi.hoisted(() => [] as string[]);
+vi.mock("node:crypto", async (importOriginal) => {
+  const original = await importOriginal<typeof import("node:crypto")>();
+  return {
+    ...original,
+    randomUUID: () => {
+      const id = original.randomUUID();
+      issued.push(id);
+      return id;
+    },
+  };
+});
 import {
   attributeProblem,
   inlineCodeProblems,
@@ -274,5 +287,13 @@ describe("the end of the page", () => {
       page('<i id="end-of-page-marker"></i><script>alert(1)</script foo><p>x</p>'),
     );
     expect(found).toContainEqual(expect.stringContaining("does not close"));
+  });
+
+  it("is made anew for each call", async () => {
+    issued.length = 0;
+    await inlineCodeProblems(page("<p>a</p>"));
+    await inlineCodeProblems(page("<p>b</p>"));
+    expect(issued).toHaveLength(2);
+    expect(new Set(issued).size).toBe(2);
   });
 });

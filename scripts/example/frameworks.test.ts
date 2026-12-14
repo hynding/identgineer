@@ -38,9 +38,9 @@ describe("the frameworks the examples cover", () => {
     });
   });
 
-  it("name the Trusted Types policies each creates itself: none for React, `vue` for Vue", () => {
+  it("name the Trusted Types policies each creates itself: none for React, `vue` and `default` for Vue", () => {
     expect(FRAMEWORKS.react.trustedTypePolicies).toEqual([]);
-    expect(FRAMEWORKS.vue.trustedTypePolicies).toEqual(["vue"]);
+    expect(FRAMEWORKS.vue.trustedTypePolicies).toEqual(["vue", "default"]);
   });
 
   it("refuse a framework that is not covered, naming the ones that are", () => {
