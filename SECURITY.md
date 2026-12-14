@@ -66,9 +66,11 @@ repository's settings; each states what was observed through GitHub's API on 202
    protection. Add them as step 4 of "Going live" in `docs/PUBLISHING.md` describes: a pull request
    and the CI checks before merging, no force push, no deletion; and for `release-*` tags, no
    update, deletion or force push.
-4. **Dependency graph, Dependabot alerts and Dependabot security updates**: security updates were
-   off; whether the dependency graph and alerts were on could not be read with the token available.
-   Dependency review (`.github/workflows/dependency-review.yml`) needs the dependency graph.
+4. **Dependency graph, Dependabot alerts and Dependabot security updates**: the dependency graph was
+   off. On 2026-12-14 GitHub's API answered 404 for the repository's SBOM and the dependency review
+   job failed with 403 (Forbidden) for that reason. Dependency review
+   (`.github/workflows/dependency-review.yml`) fails on every pull request until the dependency
+   graph is on. Dependabot security updates were off as well; turn on all three.
 5. **Scorecard**: its results go to code scanning, as CodeQL's do, through a job with the
    `security-events` permission. It sets `publish_results: false`, so nothing goes to the Scorecard
    API: publishing would need an OIDC token in that workflow, which only the release job has today.
