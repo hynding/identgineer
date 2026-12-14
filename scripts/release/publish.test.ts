@@ -162,7 +162,7 @@ describe("publishing the packed tarballs", () => {
 
   it("stops at the first tarball npm fails to publish", () => {
     const { directory, sums } = releaseFolder(LIVE.scope, {});
-    const second = SHIPPED_PACKAGE_DIRECTORIES[1] ?? "";
+    const second = SHIPPED_PACKAGE_DIRECTORIES[1];
     const { run, publishes } = recorder("11.21.3", `-${second}-`);
     expect(() =>
       publishRelease({
@@ -175,7 +175,7 @@ describe("publishing the packed tarballs", () => {
         run,
         log: quiet,
       }),
-    ).toThrow(new RegExp(`${second}`));
+    ).toThrow(new RegExp(second));
     expect(publishes()).toHaveLength(2);
   });
 
@@ -225,7 +225,7 @@ describe("publishing the packed tarballs", () => {
     const { directory, tarballs } = releaseFolder(LIVE.scope, {});
     writeFixtureTarball(tarballs[0] ?? "", {
       "package.json": JSON.stringify({
-        name: `@example/${SHIPPED_PACKAGE_DIRECTORIES[0] ?? ""}`,
+        name: `@example/${SHIPPED_PACKAGE_DIRECTORIES[0]}`,
         version: "9.9.9",
       }),
     });
@@ -270,7 +270,9 @@ describe("node scripts/release/run.ts publish", () => {
         ...environment,
       },
     });
-    const calls = existsSync(record) ? readFileSync(record, "utf8").trim().split("\n") : [];
+    const calls = existsSync(record)
+      ? readFileSync(record, "utf8").split("\n").filter(Boolean)
+      : [];
     return { run, calls };
   }
 

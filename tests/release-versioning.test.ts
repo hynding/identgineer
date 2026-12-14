@@ -46,12 +46,13 @@ interface ChangesetsConfig {
   updateInternalDependencies?: string;
 }
 
-const readJson = <T>(path: string): T => JSON.parse(readFileSync(path, "utf8")) as T;
+const readJson = (path: string): unknown => JSON.parse(readFileSync(path, "utf8"));
 const manifestOf = (directory: ShippedPackageDirectory): Manifest =>
-  readJson<Manifest>(join(packageDirectory(directory), "package.json"));
+  readJson(join(packageDirectory(directory), "package.json")) as Manifest;
+const unscoped = (name: string): string => name.slice(name.indexOf("/") + 1);
 const CONFIG_PATH = join(ROOT, ".changeset/config.json");
 const config = (): ChangesetsConfig =>
-  existsSync(CONFIG_PATH) ? readJson<ChangesetsConfig>(CONFIG_PATH) : {};
+  existsSync(CONFIG_PATH) ? (readJson(CONFIG_PATH) as ChangesetsConfig) : {};
 
 const SHIPPED = SHIPPED_PACKAGE_DIRECTORIES.map(packageName);
 /** The wrappers: every shipped package that depends on the components, whatever it is called. */
@@ -67,7 +68,7 @@ function workspacePackageNames(): string[] {
         (entry) =>
           entry.isDirectory() && existsSync(join(ROOT, parent, entry.name, "package.json")),
       )
-      .map((entry) => readJson<Manifest>(join(ROOT, parent, entry.name, "package.json")).name),
+      .map((entry) => (readJson(join(ROOT, parent, entry.name, "package.json")) as Manifest).name),
   );
 }
 
@@ -101,7 +102,7 @@ describe("versioning with changesets", () => {
   });
 
   it("is run as `pnpm changeset`", () => {
-    const root = readJson<Manifest>(join(ROOT, "package.json"));
+    const root = readJson(join(ROOT, "package.json")) as Manifest;
     expect(root.scripts?.changeset).toBe("changeset");
   });
 });
@@ -165,8 +166,7 @@ function workspaceCopy(changesets: Record<string, string>): string {
 }
 
 const versionIn = (copy: string, name: string): string =>
-  readJson<Manifest>(join(copy, "packages", name.replace("@identgineer/", ""), "package.json"))
-    .version;
+  (readJson(join(copy, "packages", unscoped(name), "package.json")) as Manifest).version;
 
 describe("pnpm changeset version, run on a copy of the workspace", () => {
   it(
@@ -179,7 +179,7 @@ describe("pnpm changeset version, run on a copy of the workspace", () => {
       expect(released).not.toBe(manifestOf("components").version);
       for (const name of VERSIONED_TOGETHER) {
         expect(versionIn(copy, name), name).toBe(released);
-        const changelog = join(copy, "packages", name.replace("@identgineer/", ""), "CHANGELOG.md");
+        const changelog = join(copy, "packages", unscoped(name), "CHANGELOG.md");
         expect(readFileSync(changelog, "utf8"), name).toContain(`## ${released}`);
       }
       for (const directory of SHIPPED_PACKAGE_DIRECTORIES) {
@@ -238,9 +238,7 @@ describe.each(SHIPPED_PACKAGE_DIRECTORIES)("the packed ranges of %s", (directory
       const packed = packedManifest(directory);
       for (const [name, range] of Object.entries(source.dependencies ?? {})) {
         if (!range.startsWith("workspace:")) continue;
-        const version = manifestOf(
-          name.replace("@identgineer/", "") as ShippedPackageDirectory,
-        ).version;
+        const version = manifestOf(unscoped(name) as ShippedPackageDirectory).version;
         expect(packed.dependencies?.[name], name).toBe(
           range === "workspace:*" ? version : `^${version}`,
         );
