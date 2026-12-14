@@ -56,7 +56,14 @@ export function makeReport(options: ReportOptions = {}): LighthouseReport {
     scoreDisplayMode: "metricSavings",
     numericValue: options.mainThreadMs ?? 900,
   };
-  const bytes = { script: 50_000, stylesheet: 20_000, font: 0, image: 0, ...options.bytes };
+  const bytes = {
+    script: 50_000,
+    stylesheet: 20_000,
+    font: 0,
+    image: 0,
+    document: 20_000,
+    ...options.bytes,
+  };
   audits["resource-summary"] = {
     score: null,
     scoreDisplayMode: "informative",

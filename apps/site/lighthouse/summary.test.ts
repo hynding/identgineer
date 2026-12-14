@@ -7,7 +7,7 @@ describe("the summary of a Lighthouse report", () => {
     const report = makeReport({
       url: "http://127.0.0.1:4000/identity/",
       requests: ["http://127.0.0.1:4000/identity/", "http://127.0.0.1:4000/assets/site.css"],
-      bytes: { script: 51_000, stylesheet: 31_000, font: 7, image: 9 },
+      bytes: { script: 51_000, stylesheet: 31_000, font: 7, image: 9, document: 23_456 },
       requestCount: 12,
       audits: {
         "largest-contentful-paint": { numericValue: 1234.5 },
@@ -33,7 +33,7 @@ describe("the summary of a Lighthouse report", () => {
         totalBlockingTimeMs: 77,
         cumulativeLayoutShift: 0.015,
       },
-      bytes: { javascript: 51_000, css: 31_000, font: 7, image: 9 },
+      bytes: { javascript: 51_000, css: 31_000, font: 7, image: 9, document: 23_456 },
       requestCount: 12,
       requestUrls: ["http://127.0.0.1:4000/identity/", "http://127.0.0.1:4000/assets/site.css"],
     });
