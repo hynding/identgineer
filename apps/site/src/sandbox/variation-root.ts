@@ -5,7 +5,7 @@ import { REGISTRY, type VariationState } from "@identgineer/variations";
  * registry of `@identgineer/variations`, which every page loads, rather than with its
  * `applyVariations` and `onVariationsChange`. Each other part of the package that the sandbox took
  * alone would be split by the bundler into a chunk of its own on every page that loads it, and each
- * chunk is a request with the site's headers (about 4 KB). Nothing is lost: the variation the page
+ * chunk is a request, with its own headers. Nothing is lost: the variation the page
  * sends is validated (`readPageMessage`), and a component that follows the variation inside the
  * frame (the variation switcher) notices a change of these attributes as it does any other.
  */

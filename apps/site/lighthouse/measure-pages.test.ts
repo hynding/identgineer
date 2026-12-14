@@ -554,7 +554,7 @@ describe("measuring the pages", () => {
       const machine =
         "the machine was too slow or busy to measure by: the calibration page's main-thread work was 99999 99999 99999 99999 99999 99999 ms";
       expect(violations.filter((line) => line.startsWith("/a/"))).toEqual([
-        "/a/: CSS 90000 bytes is over the budget of 40000 bytes in run 2",
+        "/a/: CSS 90000 bytes is over the budget of 28300 bytes in run 2",
         "/a/: total blocking time 900 ms is over the budget of 300 ms",
         expect.stringContaining(`/a/: ${machine}`),
       ]);

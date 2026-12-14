@@ -10,6 +10,9 @@ import {
   styleSource,
   type HeadersFile,
 } from "../scripts/security-headers";
+import { HTACCESS_FILE, htaccess } from "../scripts/htaccess";
+import { SECURITY_TXT_FILE, securityTxt } from "../scripts/security-txt";
+import { CONTENT_TYPES } from "../scripts/static-server";
 import { BACKEND_META, TRACKING_KEY_META, siteBackendFrom } from "../src/account/backend";
 import { styleAttributesWrittenIn } from "./markup-style-attributes";
 import { scriptsIn } from "./page-scripts";
@@ -113,7 +116,7 @@ describe.skipIf(!built)("the built site", () => {
   let styleSources = new Set<string>();
   let pages = new Map<string, BuiltPage>();
   let siteOrigin = "";
-  let headersFile: HeadersFile = { headers: {}, files: {} };
+  let headersFile: HeadersFile = { headers: {}, assets: {}, files: {} };
   let policy = "";
 
   beforeAll(() => {
@@ -313,7 +316,15 @@ describe.skipIf(!built)("the built site", () => {
     const readable = Object.entries(files)
       .filter(([, headers]) => headers["Access-Control-Allow-Origin"] !== undefined)
       .map(([file, headers]) => {
-        expect(headers, file).toEqual({ "Access-Control-Allow-Origin": "*" });
+        // A chunk of the client build is also kept for a year (below); every other file, read or not, is asked for again.
+        expect(headers, file).toEqual(
+          file.startsWith("build/p-")
+            ? {
+                "Access-Control-Allow-Origin": "*",
+                "Cache-Control": "max-age=31536000, immutable",
+              }
+            : { "Access-Control-Allow-Origin": "*" },
+        );
         return file;
       });
     expect(readable.sort()).toEqual(
@@ -410,7 +421,14 @@ describe.skipIf(!built)("the built site", () => {
 
   it("serves nothing that no page needs", () => {
     // What the pages link and load, then every chunk of the client build that one of those names.
-    const needed = new Set<string>([HEADERS_FILE, "sitemap.xml", "robots.txt", ...htmlFiles]);
+    const needed = new Set<string>([
+      HEADERS_FILE,
+      HTACCESS_FILE,
+      SECURITY_TXT_FILE,
+      "sitemap.xml",
+      "robots.txt",
+      ...htmlFiles,
+    ]);
     for (const page of pages.values()) {
       for (const element of page.elements) {
         for (const name of ["href", "src"]) {
@@ -488,14 +506,62 @@ describe.skipIf(!built)("the built site", () => {
     expect(holders).toHaveLength(1);
   });
 
+  it("writes the .htaccess for Apache from the headers file, the local server's types and the site's host", () => {
+    expect(readFileSync(join(WWW, HTACCESS_FILE), "utf8")).toBe(
+      htaccess({
+        headers: headersFile,
+        contentTypes: CONTENT_TYPES,
+        host: new URL(siteOrigin).hostname,
+      }),
+    );
+  });
+
+  it("writes the site's security.txt, naming its own address on the site", () => {
+    expect(readFileSync(join(WWW, SECURITY_TXT_FILE), "utf8")).toBe(
+      securityTxt(new URL(siteOrigin)),
+    );
+  });
+
+  it("lets a browser keep each chunk of the client build, which is named by its content, for a year, and asks again for everything else", () => {
+    const chunks = filesIn(WWW).filter(
+      (file) => file.startsWith("build/") && file !== "build/site.esm.js",
+    );
+    expect(chunks.length).toBeGreaterThan(0);
+    for (const file of chunks) {
+      expect(file).toMatch(/^build\/p-[\w-]{8}(\.entry)?\.js$/);
+      // The toolchain is in each name (scripts/chunk-names.ts), as a comment the minifier drops.
+      expect(readFileSync(join(WWW, file), "utf8"), file).not.toContain("toolchain");
+    }
+    const kept = Object.entries(headersFile.files)
+      .filter(([, headers]) => headers["Cache-Control"] === "max-age=31536000, immutable")
+      .map(([file]) => file);
+    expect(kept.sort()).toEqual(chunks.sort());
+    expect(headersFile.headers["Cache-Control"]).toBe("no-cache");
+    expect(headersFile.assets["Cache-Control"]).toBe("no-cache");
+    expect(headersFile.files["build/site.esm.js"]?.["Cache-Control"]).toBeUndefined();
+  });
+
   it("keeps each account page, and only those, out of search, out of the sitemap and out of every cache, and the reset page's address out of referrers", () => {
     const accountPages = prerenderedPages(GENERATED).filter((page) => page.view !== undefined);
     const accountFiles = accountPages.map((page) => page.file);
     expect(accountFiles).toHaveLength(6);
+    // Every file with a cache rule of its own: the account pages, never stored, and the chunks of
+    // the client build, kept for a year (checked above); nothing else.
+    const cacheRules = Object.fromEntries(
+      Object.entries(headersFile.files)
+        .filter(([, headers]) => headers["Cache-Control"] !== undefined)
+        .map(([file, headers]) => [file, headers["Cache-Control"]]),
+    );
+    expect(cacheRules).toEqual(
+      Object.fromEntries([
+        ...accountFiles.map((file) => [file, "no-store"]),
+        ...filesIn(WWW)
+          .filter((file) => file.startsWith("build/p-"))
+          .map((file) => [file, "max-age=31536000, immutable"]),
+      ]),
+    );
     const accountHeaders = Object.fromEntries(
-      Object.entries(headersFile.files).filter(
-        ([, headers]) => headers["Cache-Control"] !== undefined,
-      ),
+      Object.entries(headersFile.files).filter(([file]) => accountFiles.includes(file)),
     );
     expect(accountHeaders).toEqual(
       Object.fromEntries(

@@ -5,7 +5,7 @@ own components, tokens and variation runtime. Every page re-skins live across th
 axes and reads, without JavaScript, as plain HTML.
 
 ```sh
-pnpm --filter @identgineer/site build         # www/: the pages, assets and _headers.json
+pnpm --filter @identgineer/site build         # www/: the pages, assets, _headers.json and .htaccess
 pnpm --filter @identgineer/site dev           # build, then serve www at http://127.0.0.1:4174
 pnpm --filter @identgineer/site test:browser  # the browser suite (needs the build)
 pnpm --filter @identgineer/site lighthouse    # Lighthouse over every page, against the budgets (needs the build)
@@ -1060,8 +1060,8 @@ mock is held to only through the fake.
 gzip transfers them): 265,307 of JavaScript in 45 requests (the default allows 295,000 and 55), 43,892
 of CSS, a layout shift of 0, performance 100 and TBT under 70 ms. The CSS is over the default 40,000, so
 the page has its own entry in `PAGE_BUDGETS` (44,000), with the reason beside it: the page loads a
-fourth stylesheet, `demo.css` (named `identity-demo.css` until the tracking demo shared it), 1,161 bytes as gzip (served without the comments of its source, which saved about 1,000 bytes of gzip), and each file costs the site's response
-headers, about 4 KB, on top of the three stylesheets' 38.5 KB. The table cards' stylesheet is linked
+fourth stylesheet, `demo.css` (named `identity-demo.css` until the tracking demo shared it), 1,161 bytes as gzip (served without the comments of its source, which saved about 1,000 bytes of gzip), and each file cost the site's response
+headers, about 4 KB then (a page's; other files now have short headers of their own, "Shared hosting"), on top of the three stylesheets' 38.5 KB. The table cards' stylesheet is linked
 by every page of the shell (a build check holds that), and a rule added to `site.css` would be loaded
 by every page, so the page keeps its own. Two things keep the script small: the prerendered page
 draws none of the forms, the profile or the menu (they are drawn in the browser once the client has
@@ -1296,15 +1296,36 @@ require-trusted-types-for 'script'; trusted-types 'none'
   script, never posted.
 
 With the policy, `_headers.json` holds `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy`,
-`Permissions-Policy`, `Referrer-Policy`, `X-Content-Type-Options` and `X-Frame-Options`. The browser
-tests serve the site with exactly these headers (`scripts/static-server.ts`, also used by `dev`).
-`_headers.json` is a build product for the deployment, which turns it into its own header rules; it
-need not be served itself. It is `{ "headers": {…}, "files": {…} }`: `headers` go with every
-response, and `files` names, by its path in `www`, each account page with the headers it adds
-(`Cache-Control: no-store`, `X-Robots-Tag: noindex`, and for the password reset, whose address carries
-its code until the page takes it out, `Referrer-Policy: no-referrer`). The reset page also says
-`<meta name="referrer" content="no-referrer">` first in its head, so a deployment that drops the
-header still sends no referrer.
+`Permissions-Policy`, `Referrer-Policy`, `Strict-Transport-Security` (`max-age=63072000`, two years;
+`includeSubDomains` and `preload` are decisions for going live, `docs/GOING-LIVE.md`),
+`X-Content-Type-Options` and `X-Frame-Options`. The browser tests serve the site with exactly these
+headers (`scripts/static-server.ts`, also used by `dev`), and Apache on shared hosting sends them from
+the `.htaccess` the build writes beside it (below, "Shared hosting"). It is
+`{ "headers": {…}, "assets": {…}, "files": {…} }` (`responseHeaders` reads it):
+
+- `headers` go with every page (every `.html` file, the 404 page included);
+- `assets` go with every other response, a redirect included: a script, a stylesheet, a picture, a
+  text file. A policy governs a document, so the page's (about 3.5 KB, with every inline style's
+  hash) is of no use on a script or a stylesheet, whose response a browser transfers for every file
+  a page loads, and neither is an opener policy, a permissions policy or a frame option. Such a file
+  is a document when it is opened by itself (an SVG, the sitemap), so it gets a policy under which it
+  may run, load and be framed by nothing: `default-src 'none'; frame-ancestors 'none'`, with
+  `Cross-Origin-Resource-Policy`, `Referrer-Policy`, `Strict-Transport-Security` and
+  `X-Content-Type-Options` as a page has them;
+- every response may be kept and is asked for again before it is used (`Cache-Control: no-cache`),
+  but each chunk of the client build (`build/p-<hash>.js`) is kept for a year
+  (`max-age=31536000, immutable`). Stencil names a chunk by a hash of its code before it minifies
+  it, so the name alone would not follow a change of the minifier or of how it is set: the build
+  adds the toolchain's digest (Stencil's version, which brings its minifier, the Stencil
+  configuration and the build command) to each chunk as a comment before it is named
+  (`scripts/chunk-names.ts`), and the minifier drops it, so every name changes with the code and
+  with the toolchain and costs no byte. The entry (`build/site.esm.js`) keeps its name and is asked
+  for again;
+- `files` names, by its path in `www`, each account page with the headers it adds
+  (`Cache-Control: no-store`, `X-Robots-Tag: noindex`, and for the password reset, whose address carries
+  its code until the page takes it out, `Referrer-Policy: no-referrer`). The reset page also says
+  `<meta name="referrer" content="no-referrer">` first in its head, so a deployment that drops the
+  header still sends no referrer.
 
 A header that `files` names for a file replaces the one of the same name in `headers` for that file;
 the others still apply. The sandbox uses that:
@@ -1376,6 +1397,80 @@ nothing runs, no request leaves the page, no dialog opens, the page does not nav
 console says nothing.
 
 A deployment (Feature 14) must send these per-file headers as written.
+
+## Shared hosting
+
+The build writes `www/.htaccess` (`scripts/htaccess.ts`) from the same headers file the local server
+reads, so the two cannot drift: Apache, as shared hosting runs it, sends the same headers for every
+page, every other response and each file `files` names (in `<FilesMatch "\.html$">` and in one
+`<If "%{REQUEST_URI} in { … }">` per set of headers, naming a folder's page by both its addresses),
+with the same types and charsets (`AddType`, from the local server's `CONTENT_TYPES`), the same
+`ErrorDocument` for anything missing, no expiry of the host's (`ExpiresActive Off`, held with
+`mod_expires` on), and the same refusals and redirects, written with
+`mod_rewrite`:
+
+- a file or folder whose name starts with a dot (`.htaccess`, a version control folder) but
+  `.well-known`, a source map, a copy an editor or a deployment leaves beside a file (`~`, `.bak`,
+  `.orig`, `.swp`) and `_headers.json` are the deployment's, not the site's: both servers answer
+  them with the 404 page (`refusedFile`);
+- a folder asked for without its slash is redirected to it (308, its query dropped, as the local
+  server does), and a folder without an index is missing, so no folder is ever listed;
+- a request for the site's own host (`IDG_SITE_URL`, in any case, with its port 80 or its final dot)
+  over plain HTTP is redirected to the same address over HTTPS (308): the path as the visitor sent
+  it, read from the request line (`THE_REQUEST`) with its escapes kept, since the decoded path
+  (`REQUEST_URI`) would turn an escaped `?`, `#`, quote or line break into the real one, then its
+  query.
+
+The file needs `mod_headers`, `mod_rewrite`, `mod_mime` and `mod_dir`. Without one, it refuses every
+request (`Require all denied`, 403) rather than serve the site without its policy, its types, its
+refusals or its folders' pages; a host that refuses one of its directives answers 500 to every request,
+which fails closed too. A host that ignores `.htaccess` altogether serves the site without its
+headers: `docs/GOING-LIVE.md` lists what to ask of a host.
+
+`apache/htaccess.apache.test.ts` runs a real Apache (Ubuntu's 2.4) over a copy of the build with the
+file and nothing else of its own (`apache/apache-server.ts`: `AllowOverride All`, no type list but the
+file's), and holds every answer to the local server's (`apache/compare.ts`): every file of the build
+by its address, every folder's page by its folder's address with and without its slash, and the
+paths a site is probed by (a hidden file, an escaped name, a source map, a folder without an index, a
+query, a path that climbs out of a folder and back). Their statuses must be equal, and so must every
+header but those of the transfer (date, server, length, encoding, `Vary`, `ETag`, `Last-Modified`,
+the connection's own); a header sent twice is a difference, and a redirect's address is compared
+as a path on the server that sent it, while its body's type is the server's own note. It also holds
+the HTTPS redirect, and that Apache without each of the four modules refuses every request. A few
+requests are the comparison's exceptions (`ANSWERED_BEFORE_HTACCESS`), each asserted as Apache
+answers it: Apache answers them itself before it reads any `.htaccess`, with its own short page (or
+none) and none of the site's headers, where the local server adds them. They are an escaped slash
+(`/a%2fb`, 404), an escaped NUL (`/x%00y`, 404), a path that climbs out of the root (`/../x`, 400),
+`TRACE` (echoed, 200, unless the host sets `TraceEnable Off`) and `OPTIONS *` (200, empty). None
+serves anything of the site.
+
+The same job grades every page as Apache serves it (`apache/grade.ts`), by the published rules of
+MDN's HTTP Observatory, version 1.7.2 (npm `@mdn/mdn-http-observatory`, published 2026-10-26,
+scoring algorithm 6): its tests and score table, read from the package's `src/analyzer/tests` and
+`src/grader/charts.js`, are followed test by test in `apache/header-grade.ts` (100, less each
+penalty, plus each bonus when the penalties leave 90 or more; A+ from 100). Each page is asked for
+as it is, with the Observatory's `Origin` header, and over plain HTTP by the site's own host, whose
+redirect is the route graded; Apache answers over HTTP alone, so its answer stands for the HTTPS one,
+which carries the same headers. The grade does not consult the HSTS preload list (a preloaded host
+scores 5 more, never less), and refuses, rather than scores wrongly, what it does not combine (two
+policies, or a policy in a `<meta>`) and what the site never does (a cookie, a script of another
+origin). The 404 page is not graded, as the Observatory grades no page served as missing. Every page
+scores 145 but the sandbox's preview frame, 140 (its page loads no script with `integrity`), and the
+job fails a page under A+ (100).
+
+```sh
+pnpm --filter "@identgineer/site..." build
+pnpm --filter @identgineer/site test:apache    # Apache against the local server, and without each module
+pnpm --filter @identgineer/site grade:headers  # every page's grade, failing under A+
+```
+
+Both run `/usr/sbin/apache2` with the modules in `/usr/lib/apache2/modules` (Ubuntu's `apache2-bin`,
+which CI installs with `.github/actions/install-apache`, after removing the Microsoft package source
+as the browser install does), on port 6476 beside the local server on 6475 (`IDG_APACHE_PORT`,
+`IDG_SITE_PORT`). `IDG_APACHE`, `IDG_APACHE_MODULES` and `IDG_APACHE_LIBRARIES` name another: an
+Apache unpacked from Ubuntu's packages with `dpkg -x`, without installing it, runs with its folder's
+`usr/lib/x86_64-linux-gnu` as `IDG_APACHE_LIBRARIES`. Run as root, Apache serves as `nobody`, so the
+copy of the build is made readable by every user.
 
 ## Lighthouse
 
@@ -1633,19 +1728,50 @@ notes name. `/sandbox/` is as before, plus a link.
 `lighthouse/budgets.ts` is the one place of the budgets. The default is the limit of every page; a
 page that needs more is named in `PAGE_BUDGETS` with its reason, and may not be given a lower score.
 
-| Measurement              | Budget | Most any page measured                                                                                                                                    |
-| ------------------------ | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Performance              | 95     | 97 at the lowest median (the home page in three layouts), 90 in the lowest single run; the brand demo's medians are 100 (see its section)                 |
-| Accessibility            | 95     | 100 in every run                                                                                                                                          |
-| Best practices           | 95     | 96 in every run of the pages with a backend (the CMS's 401) and of the 404 pages (their 404)                                                              |
-| SEO                      | 95     | 100 in every run, the noindex pages without `is-crawlable` (below)                                                                                        |
-| Largest contentful paint | 2.5 s  | 1356 ms at the slowest median; a single run up to 3.5 s                                                                                                   |
-| Total blocking time      | 300 ms | 207 ms at the slowest median (the home page in the bento layout); 251 ms in a run; the brand demo's medians are 50 to 76 ms                               |
-| Cumulative layout shift  | 0.02   | 0 in every median; 0.043 in the worst of 1470 runs                                                                                                        |
-| JavaScript               | 295 KB | 289.4 KB (the sandbox; the home page 280 KB; the brand components' pages: 307 to 343 KB, the brand demo 295.2 KB, each its own budget)                    |
-| CSS                      | 40 KB  | 38.5 KB (the sandbox: 60.5 KB, its own budget of 62 KB; the identity demo: 44 KB, the tracking demo 44.2 KB, the brand demo 45.3 KB, each its own budget) |
-| Fonts, images            | 0      | 0                                                                                                                                                         |
-| Requests                 | 55     | 51 (the home page in every layout; the brand demo 46)                                                                                                     |
+| Measurement              | Budget        | Most any page measured                                                                                                                                                                                                                      |
+| ------------------------ | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Performance              | 95            | 97 at the lowest median (the home page in three layouts), 90 in the lowest single run; the brand demo's medians are 100 (see its section)                                                                                                   |
+| Accessibility            | 95            | 100 in every run                                                                                                                                                                                                                            |
+| Best practices           | 95            | 96 in every run of the pages with a backend (the CMS's 401) and of the 404 pages (their 404)                                                                                                                                                |
+| SEO                      | 95            | 100 in every run, the noindex pages without `is-crawlable` (below)                                                                                                                                                                          |
+| Largest contentful paint | 2.5 s         | 1356 ms at the slowest median; a single run up to 3.5 s                                                                                                                                                                                     |
+| Total blocking time      | 300 ms        | 207 ms at the slowest median (the home page in the bento layout); 251 ms in a run; the brand demo's medians are 50 to 76 ms                                                                                                                 |
+| Cumulative layout shift  | 0.02          | 0 in every median; 0.043 in the worst of 1470 runs                                                                                                                                                                                          |
+| JavaScript               | 135,300 bytes | 133,902 (`/components/idg-profile/`; the home page 133,640); each its own budget (below): the sandbox 166,549, the brand demo 167,001, the identity demo 139,457, the tracking demo 141,680, the brand components' pages 154,713 to 181,527 |
+| CSS                      | 28,300 bytes  | 27,986 (every page of the shell); each its own budget (below): the sandbox 39,521, the brand demo 30,953, the identity demo 29,576, the tracking demo 29,784                                                                                |
+| Fonts, images            | 0             | 0                                                                                                                                                                                                                                           |
+| Requests                 | 55            | 51 (the home page in every layout; the brand demo 46)                                                                                                                                                                                       |
+
+The byte budgets are a little over the most any page measured: about 1%, rounded up to the
+hundred, from all 103 pages measured with `node lighthouse/run.ts` in full Chromium, five runs each
+(the bytes are the same in every run), and a test holds each limit to its measurement
+(`lighthouse/budgets.test.ts`). A page over the default has its own limits in `PAGE_BUDGETS`:
+
+| Page                                                             | JavaScript (measured) | CSS (measured)  |
+| ---------------------------------------------------------------- | --------------------- | --------------- |
+| the default                                                      | 135,300 (133,902)     | 28,300 (27,986) |
+| `/sandbox/`                                                      | 168,300 (166,549)     | 40,000 (39,521) |
+| `/sandbox/brand/`                                                | 168,700 (167,001)     | 31,300 (30,953) |
+| `/sandbox/identity/`                                             | 140,900 (139,457)     | 29,900 (29,576) |
+| `/sandbox/tracking/`                                             | 143,100 (141,680)     | 30,100 (29,784) |
+| `/components/idg-brand-editor/`, `/components/idg-brand-export/` | 183,400 (181,527)     | the default     |
+| `/components/idg-brand-guidelines/`, `-logo/`, `-swatches/`      | 156,300 (154,713)     | the default     |
+
+The figures in the rest of this section, and in the sections above, were measured when each change
+was made, against the budgets of the time, while every response carried a page's headers, its
+policy of about 3.5 KB among them. Since the site was given an `.htaccess` (below, "Shared hosting"),
+only pages are sent that policy, and every other file gets about 300 bytes of headers of its own;
+what each page transfers fell, measured with `node lighthouse/run.ts` in full Chromium over five
+runs, before and after (bytes as gzip transfers them), and the budgets were lowered to the table
+above:
+
+| Page                 | JavaScript before | after   | CSS before | after  | Requests |
+| -------------------- | ----------------- | ------- | ---------- | ------ | -------- |
+| `/`                  | 279,635           | 133,637 | 38,723     | 27,986 | 50       |
+| `/sandbox/`          | 291,196           | 166,539 | 60,995     | 39,521 | 48       |
+| `/sandbox/brand/`    | 295,188           | 166,990 | 45,269     | 30,953 | 46       |
+| `/sandbox/identity/` | 264,096           | 139,458 | 43,892     | 29,576 | 45       |
+| `/sandbox/tracking/` | 273,428           | 141,670 | 44,100     | 29,784 | 47       |
 
 The sandbox's snippets and accessibility notes, with the slot editor, are held to the default 295,000
 bytes of JavaScript and the sandbox's own 62,000 of CSS. Built whole into the page, the writers,
@@ -1667,7 +1793,7 @@ with no budget changed; the script is within the default. A panel built whole in
 from the first paint, was measured first and cost 296,845 and then 296,739 bytes of JavaScript,
 over the budget, so the tabs are drawn as labels until the panel mounts, and a test holds them to
 the real list's measures. Requests, not code, are what the snippets cost here: each script the
-page fetches adds the site's headers (about 4 KB) to its transfer, and the frame fetches the
+page fetches adds its response headers to its transfer (a page's, about 4 KB, until other files got short ones of their own), and the frame fetches the
 page's shared scripts again. A module that the panel shares with the page, or with the gate, is a
 chunk of its own that every visit fetches, once more for the frame: the first merge with the slot
 editor made two of them (the catalogue's checker, and the tab list) and measured 303,298 bytes.
