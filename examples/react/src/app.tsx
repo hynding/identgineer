@@ -120,6 +120,7 @@ export function App() {
   const [agreed, setAgreed] = useState(false);
   const [sent, setSent] = useState<string | undefined>(undefined);
   const [dialogResult, setDialogResult] = useState("not opened");
+  const [subscribed, setSubscribed] = useState("nobody yet");
   const [showHint, setShowHint] = useState(true);
   const [dismissals, setDismissals] = useState(0);
   const dialog = useRef<HTMLIdgDialogElement>(null);
@@ -128,6 +129,12 @@ export function App() {
     event.preventDefault();
     setSent(`Sent by ${name} about a ${topic} on the ${plan} plan.`);
     toast({ title: "Sent", description: `Thank you, ${name}.`, variant: "success" });
+  }
+
+  function subscribe(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const email = new FormData(event.currentTarget).get("email");
+    setSubscribed(typeof email === "string" ? email : "nothing sent");
   }
 
   return (
@@ -227,6 +234,19 @@ export function App() {
           </div>
         </section>
       </form>
+      <section aria-label="Newsletter">
+        {/* The form is empty: its control and its button are elsewhere, and name it with `form`. */}
+        <form id="newsletter" onSubmit={subscribe} />
+        <IdgField label="Email for the newsletter">
+          <IdgInput id="email" name="email" form="newsletter" type="email" />
+        </IdgField>
+        <div className="row">
+          <IdgButton id="subscribe" type="submit" form="newsletter">
+            Subscribe
+          </IdgButton>
+        </div>
+        <p id="subscribed">Subscribed: {subscribed}</p>
+      </section>
       {showHint ? (
         <IdgAlert
           id="hint"

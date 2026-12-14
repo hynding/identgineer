@@ -185,6 +185,22 @@ test("a form is filled in, sent, answered by an alert and a toast", async ({ pag
   await expect(page.locator("idg-toast")).toContainText("Thank you, Ada.");
 });
 
+test("form= names a form elsewhere on the page: the control is in its data and the button submits it", async ({
+  page,
+}) => {
+  await open(page);
+  await page.locator("#email input").fill("ada@example.test");
+  expect(
+    await page.evaluate(() => {
+      const form = document.querySelector("form#newsletter");
+      return form instanceof HTMLFormElement ? Object.fromEntries(new FormData(form)) : null;
+    }),
+  ).toEqual({ email: "ada@example.test" });
+  await expect(page.locator("#subscribe")).toHaveAttribute("form", "newsletter");
+  await page.locator("#subscribe").click(AT_START);
+  await expect(page.locator("#subscribed")).toHaveText("Subscribed: ada@example.test");
+});
+
 test("a dialog opens through a typed ref and reports why it closed", async ({ page }) => {
   await open(page);
   await page.locator("#open-dialog").click();
