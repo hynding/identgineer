@@ -1,0 +1,12 @@
+# @identgineer/angular: every file its tarball may hold, as "pnpm pack" lists them.
+# A change here is a change to what users receive: review it as one. To change it on purpose,
+# run `pnpm tarball-gate --update` and read the diff (docs/PACKAGES.md).
+limit packed-bytes 33000
+limit unpacked-bytes 246000
+LICENSE
+README.md
+dist/fesm2022/identgineer-angular-forms.mjs
+dist/fesm2022/identgineer-angular.mjs
+dist/types/identgineer-angular-forms.d.ts
+dist/types/identgineer-angular.d.ts
+package.json

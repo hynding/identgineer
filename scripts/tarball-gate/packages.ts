@@ -10,6 +10,7 @@ export const SHIPPED_PACKAGE_DIRECTORIES = [
   "components",
   "react",
   "vue",
+  "angular",
 ] as const;
 
 export type ShippedPackageDirectory = (typeof SHIPPED_PACKAGE_DIRECTORIES)[number];

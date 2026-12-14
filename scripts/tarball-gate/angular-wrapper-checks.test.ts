@@ -57,11 +57,18 @@ describe("wrapperChecks", () => {
     );
   });
 
-  it("writes only the tag for an element with no property and no event", () => {
+  it("writes only the tag, the directive and its element for an element with no property and no event", () => {
     const text = wrapperChecks([toastRegion], MODELS);
+    expect(text).toContain(
+      [
+        "export type IdgToastRegionChecks = [",
+        "  Holds<Same<IsAny<IdgToastRegion>, false>>,",
+        '  Holds<Same<IdgToastRegion["element"], HTMLIdgToastRegionElement>>,',
+        "];",
+      ].join("\n"),
+    );
     expect(text).toContain("  template: `<idg-toast-region></idg-toast-region>`,");
-    expect(text).not.toContain('IdgToastRegion["');
-    expect(text).not.toContain("IdgToastRegionCheck {\n  property");
+    expect(text).toContain("export class IdgToastRegionCheck {}");
   });
 
   it("holds the value accessor of the forms entry, on a form control of every element with a model", () => {
