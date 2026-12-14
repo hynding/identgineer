@@ -1,7 +1,8 @@
 // A reader for pnpm-lock.yaml (lockfile version 9.0), and only for the YAML pnpm writes there: block
 // mappings indented by two spaces, block sequences of scalars, one-line flow mappings and sequences,
-// and plain or quoted scalars. Anything else is refused with its line, never guessed at, so an SBOM is
-// never written from a lockfile this does not understand. It needs no YAML library.
+// plain or quoted scalars, and comment lines (pnpm-workspace.yaml, also read with it, has them).
+// Anything else is refused with its line, never guessed at, so an SBOM is never written from a
+// lockfile this does not understand. It needs no YAML library.
 
 export type LockfileValue = string | LockfileValue[] | LockfileMap;
 export interface LockfileMap {
@@ -101,7 +102,7 @@ interface Line {
 function lines(text: string): Line[] {
   return text.split("\n").flatMap((raw, index) => {
     const number = index + 1;
-    if (raw.trim() === "") return [];
+    if (raw.trim() === "" || raw.trimStart().startsWith("#")) return [];
     if (raw.includes("\t")) fail(number, "a tab");
     const indent = raw.length - raw.trimStart().length;
     return [{ number, indent, text: raw.trim() }];

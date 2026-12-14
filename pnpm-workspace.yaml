@@ -17,7 +17,11 @@ blockExoticSubdeps: true
 strictDepBuilds: true
 onlyBuiltDependencies: []
 ignoredBuiltDependencies:
-  - "@parcel/watcher" # builds from source only where no prebuilt binary (an optional dependency) fits
-  - esbuild # only checks the binary that its optional dependency for the platform already installed
-  - lmdb # loads the prebuilt binary of its optional dependency for the platform; nothing to build
-  - msgpackr-extract # the same: a prebuilt optional dependency, and msgpackr works without it
+  # builds from source only where no prebuilt binary (an optional dependency) fits
+  - "@parcel/watcher"
+  # only checks the binary that its optional dependency for the platform already installed
+  - esbuild
+  # loads the prebuilt binary of its optional dependency for the platform; nothing to build
+  - lmdb
+  # the same: a prebuilt optional dependency, and msgpackr works without it
+  - msgpackr-extract
