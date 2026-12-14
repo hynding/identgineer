@@ -57,6 +57,39 @@ jobs:
       - run: pnpm --filter "./packages/*" build
       - run: pnpm tarball-gate
 
+  react-example:
+    # The React wrappers as a user receives them: the packages are packed as a publish would pack them,
+    # and installed from the tarballs (not the workspace) into a copy of examples/react outside it,
+    # which is audited, type-checked with declaration files checked, built, and driven in a browser
+    # under a strict CSP. One run for each major of React the wrappers claim. Nothing is published
+    # and the example is never deployed.
+    name: react example (React ${{ matrix.react }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        react: ["18", "19"]
+    env:
+      REACT_MAJOR: ${{ matrix.react }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter "./packages/*" build
+      - run: node scripts/react-example/example.ts install
+      - run: node scripts/react-example/example.ts audit
+      - run: node scripts/react-example/example.ts typecheck
+      - run: node scripts/react-example/example.ts build
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec playwright test -c scripts/react-example/playwright.config.ts
+
   browser:
     runs-on: ubuntu-latest
     # The whole suite takes about 37 minutes on one runner, so it runs as two halves side by side,

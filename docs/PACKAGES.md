@@ -1,6 +1,6 @@
 # Packages
 
-Six packages are meant for user projects. This page lists what each one publishes, what its
+Seven packages are meant for user projects. This page lists what each one publishes, what its
 tarball holds, how the repository resolves it while you work on it, and how CI holds the tarball to
 that list. Nothing is published yet: every package is `private: true` until the release task.
 
@@ -16,16 +16,17 @@ An entry point is what a user can import. A package lists them in `exports`; the
 `exports` is the only one users see. Every entry is a built file under `dist` (or Stencil's
 `loader`), and every JavaScript entry has its declarations first (`types`, then `default`).
 
-| Package                   | Entry points                                                                                                                                                                                                                                                                                                                                                                                                               | Side effects                                                    |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| `@identgineer/tokens`     | `@identgineer/tokens`, `@identgineer/tokens/contrast`, `@identgineer/tokens/theme-pipeline`, `@identgineer/tokens/manifest` (the generated `TOKEN_MANIFEST`); stylesheets `@identgineer/tokens/css`, `@identgineer/tokens/tokens.css`, `@identgineer/tokens/preferences.css`, `@identgineer/tokens/themes/*.css`, `@identgineer/tokens/designs/*.css`, `@identgineer/tokens/layouts/*.css`, `@identgineer/tokens/ux/*.css` | Stylesheets only (`"sideEffects": ["**/*.css"]`)                |
-| `@identgineer/variations` | `@identgineer/variations`, `@identgineer/variations/bootstrap-tag`, the script `@identgineer/variations/bootstrap.js` and its `@identgineer/variations/bootstrap.sri.json`                                                                                                                                                                                                                                                 | `dist/bootstrap.js` runs when loaded; the modules are pure      |
-| `@identgineer/brand`      | `@identgineer/brand`, `@identgineer/brand/logo`, `@identgineer/brand/presets`, `@identgineer/brand/emit`, `@identgineer/brand/edit`                                                                                                                                                                                                                                                                                        | None                                                            |
-| `@identgineer/identity`   | `@identgineer/identity`, `@identgineer/identity/testing`                                                                                                                                                                                                                                                                                                                                                                   | None                                                            |
-| `@identgineer/tracking`   | `@identgineer/tracking`, `@identgineer/tracking/consent-bootstrap`, `@identgineer/tracking/dashboard`, `@identgineer/tracking/wire`, `@identgineer/tracking/testing`                                                                                                                                                                                                                                                       | None (a test pins that importing it does nothing)               |
-| `@identgineer/components` | `@identgineer/components`, `@identgineer/components/loader`, `@identgineer/components/custom-elements`, `@identgineer/components/custom-elements/idg-*` (one module for each of the 62 elements), `@identgineer/components/docs.json`, `@identgineer/components/button-look.css`                                                                                                                                           | Yes: defining the elements is the point (`"sideEffects": true`) |
+| Package                   | Entry points                                                                                                                                                                                                                                                                                                                                                                                                               | Side effects                                                          |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `@identgineer/tokens`     | `@identgineer/tokens`, `@identgineer/tokens/contrast`, `@identgineer/tokens/theme-pipeline`, `@identgineer/tokens/manifest` (the generated `TOKEN_MANIFEST`); stylesheets `@identgineer/tokens/css`, `@identgineer/tokens/tokens.css`, `@identgineer/tokens/preferences.css`, `@identgineer/tokens/themes/*.css`, `@identgineer/tokens/designs/*.css`, `@identgineer/tokens/layouts/*.css`, `@identgineer/tokens/ux/*.css` | Stylesheets only (`"sideEffects": ["**/*.css"]`)                      |
+| `@identgineer/variations` | `@identgineer/variations`, `@identgineer/variations/bootstrap-tag`, the script `@identgineer/variations/bootstrap.js` and its `@identgineer/variations/bootstrap.sri.json`                                                                                                                                                                                                                                                 | `dist/bootstrap.js` runs when loaded; the modules are pure            |
+| `@identgineer/brand`      | `@identgineer/brand`, `@identgineer/brand/logo`, `@identgineer/brand/presets`, `@identgineer/brand/emit`, `@identgineer/brand/edit`                                                                                                                                                                                                                                                                                        | None                                                                  |
+| `@identgineer/identity`   | `@identgineer/identity`, `@identgineer/identity/testing`                                                                                                                                                                                                                                                                                                                                                                   | None                                                                  |
+| `@identgineer/tracking`   | `@identgineer/tracking`, `@identgineer/tracking/consent-bootstrap`, `@identgineer/tracking/dashboard`, `@identgineer/tracking/wire`, `@identgineer/tracking/testing`                                                                                                                                                                                                                                                       | None (a test pins that importing it does nothing)                     |
+| `@identgineer/components` | `@identgineer/components`, `@identgineer/components/loader`, `@identgineer/components/custom-elements`, `@identgineer/components/custom-elements/idg-*` (one module for each of the 62 elements), `@identgineer/components/docs.json`, `@identgineer/components/button-look.css`                                                                                                                                           | Yes: defining the elements is the point (`"sideEffects": true`)       |
+| `@identgineer/react`      | `@identgineer/react` (one component for each of the 62 elements, and its props type)                                                                                                                                                                                                                                                                                                                                       | None (`"sideEffects": false`; a wrapper's module defines its element) |
 
-Every entry of the components has `types` first and `default` second, as the other five have:
+Every entry of the components has `types` first and `default` second, as the other six have:
 `import` would have named the same file, and a CommonJS `require` of an ES module (Node 22.12 and
 later can do it) sees the same module either way, so nothing is lost by the common spelling.
 
@@ -106,6 +107,7 @@ Their workspace and tarball `exports` are the same.
 | `identity`   | `scripts/build-package.ts`                                                                                   |
 | `tracking`   | `scripts/build-package.ts`                                                                                   |
 | `components` | `stencil build --prod`, then `scripts/finish-declarations.ts`, the button look, and the SDK fixtures         |
+| `react`      | `scripts/generate.ts` writes the wrappers (committed), then `scripts/build-package.ts`                       |
 
 `scripts/build-package.ts` empties `dist`, then runs `tsc -p tsconfig.build.json`. The build config
 lists the published entry files and nothing else, so tsc emits only the modules they reach: test
@@ -144,14 +146,15 @@ what makes `brand` build: a workspace link would resolve to source, which tsc wo
   `engines`, `files` and `sideEffects`; a `LICENSE` file; `types` before the other conditions;
   `main` and `types` agreeing with the root export; every `exports` target a built file that is in
   the tarball; no dependency still written as `workspace:` or `file:`; no dependency on a
-  `@identgineer/*` package that is not one of the six.
+  `@identgineer/*` package that is not one of the seven.
 - **Imports.** Every package that the packed JavaScript or declarations import (`from`, `import`,
   `import()` and `require()`) must be in
   `dependencies` or `peerDependencies`, never only a `devDependency`.
 - **Entry points.** A clean project is made with only the unpacked tarballs in its `node_modules`.
   Node's ESM resolution (`import.meta.resolve`) must find each entry (a wildcard entry is expanded
-  to the files it matches) at the file the manifest names, and every module entry of the five
-  packages that run without a browser is imported. A compiler with `module: nodenext` then imports
+  to the files it matches) at the file the manifest names, and every module entry of the six
+  packages that run without a browser is imported (`@identgineer/react` too: its import under Node
+  must not throw, which is its server-rendering promise). A compiler with `module: nodenext` then imports
   every typed entry with `skipLibCheck: false` (once with `nodenext` and once with `bundler`
   resolution), so declarations are checked too, together with a consumer file for the components, and **any**
   compiler error fails the gate, as does a compiler that exits non-zero without printing one.
@@ -162,8 +165,8 @@ what makes `brand` build: a workspace link would resolve to source, which tsc wo
   holds, so one that leaves the package (`../tokens/README.md`) fails: write the repository's
   absolute URL. Links in code blocks and code spans are examples and are not read.
 
-The entry check needs no network. The third-party packages the tarballs declare (today only
-`@stencil/core`, a dependency of the components) are linked into the clean project from this
+The entry check needs no network. The third-party packages the tarballs declare (`@stencil/core`, a dependency of the components, and `react` and `@types/react`, the
+peers of `@identgineer/react`) are linked into the clean project from this
 workspace's installation, and nothing else is: a tarball that imports a package it does not declare
 fails to resolve it, instead of finding a copy the workspace happens to provide. The scripts run
 with a resolution hook (`module.registerHooks`, Node 22.15 or newer, two minors above the repository's floor of 22.13: this is repository tooling run by CI on the current Node 22, so the gate fails with a message naming 22.15 on an older Node instead of using a slower API) that fails any import from a tarball's file that resolves outside the clean
@@ -224,6 +227,50 @@ patterns whose names are only hashes have their counts pinned too: `p-{hex}.entr
 of groups in `stencil-bundles.ts` (13) and `p-{hash}.js` is 27. `scripts/tarball-gate/components-allowlist.test.ts`
 holds the committed allowlist to these three cases.
 
+## The React wrappers
+
+`@identgineer/react` has one entry and no side effects of its own. Its manifest differs from the
+others in three ways: `@identgineer/components` is a dependency (written `0.0.0` in the tarball),
+`react` is a peer dependency of `^18.2.0 || ^19.0.0`, and `@types/react` is an
+optional peer of the same range. `react-dom` is not a peer: no file of the package imports it, so
+it is a development dependency, for the tests that render. A wrapper takes its props from `JSX.<Element>` of the components'
+declarations and defines its element through that element's own entry
+(`@identgineer/components/custom-elements/idg-*`), so the two packages cannot drift in types, and an
+unused wrapper takes its element out of a bundle with it.
+
+The wrappers are generated from the committed `packages/components/src/components.d.ts` and
+committed themselves (`packages/react/src/generated`). `pnpm --filter @identgineer/react generate`
+rewrites them, the package's build does the same, and a test fails when a committed file differs from
+what the declarations generate. Its `typecheck` reads the components' types from source (as the site's
+does), so it runs before the components are built; the build and the gate read the built ones.
+
+The gate holds the package to what a project writes against it, in the clean consumer project:
+
+- `react-usage.ts` (in `scripts/tarball-gate/run.ts`): refs typed with `HTMLIdgInputElement`, a typed
+  event handler, `spellcheck="false"` and `disabled={false}`, the host's `spellCheck` accepted on an
+  element that has no `spellcheck` of its own, and lines that must be errors (`@ts-expect-error`: a
+  boolean for the string `spellcheck`, the host's `spellCheck` on the input, an event the element
+  lacks, a ref of another element, a string for a boolean).
+- `react-wrapper-checks.ts`, written from the components' declarations
+  (`scripts/tarball-gate/react-wrapper-checks.ts`): for every one of the wrappers, that the component,
+  its props, a property, an event's detail and its ref are not `any`, and that the ref is the
+  element. A wrapper that decays to `any` accepts every prop, so each one is held to this.
+- Every `ts` and `tsx` block of `packages/react/README.md`, as a file of its own
+  (`scripts/tarball-gate/readme-snippets.ts`), so what the README shows cannot stop compiling.
+
+`@identgineer/react` also exports `toast`, which defines `idg-toast-region` and `idg-toast` before it
+calls the components' own `toast`, so an app needs no import from `@identgineer/components`. A form
+control's `form` (and the button's `name`) is set as an attribute, because the element has no
+property for it: React 19 would otherwise set the read-only `form` property, which does nothing.
+
+The example app under `examples/react` installs the tarballs and is built and driven in a browser by
+the `react-example` CI job; see its README. It installs with no lockfile, with a minimum release age
+of three days (`--config.minimum-release-age=4320`), so a package published in the last three days
+is not picked up, and `pnpm audit --audit-level=high` blocks the job. **A new high advisory in the
+example's toolchain therefore fails that job, by design**: the example installs what a user would, so
+a user would see the advisory too. Fix it by moving the example's pinned version, not by relaxing
+the audit.
+
 ## What the tarballs hold
 
 Measured on the build in this repository (`pnpm tarball-gate`), the files in a tarball and its
@@ -237,6 +284,7 @@ sizes:
 | `identity`   |    87 |         72,624 |          248,401 |
 | `tracking`   |   107 |         65,828 |          219,155 |
 | `components` |   840 |      1,618,932 |        6,924,256 |
+| `react`      |   135 |         18,678 |           83,226 |
 
 Each tarball holds `package.json`, `README.md`, `LICENSE` and the built folder. The components
 tarball also holds Stencil's `loader` folder and keeps the CommonJS output (`dist/cjs`, 27 chunks
@@ -257,9 +305,14 @@ For the maintainer, before the first publish:
    them from `publishConfig`; the site and the components import them by the same names.
 4. **How `workspace:*` is written in the tarball.** `pnpm pack` turns it into an exact version
    (`0.0.0`). `workspace:^` would give `^0.0.0` ranges. Choose with the versioning scheme.
-5. **`private`.** Left `true` on all six, as the release task will remove it.
+5. **`private`.** Left `true` on all seven, as the release task will remove it.
 6. **The CommonJS output of the components.** Stencil always writes `dist/cjs` and the loader's
    `index.cjs.js`; they ship but no `exports` entry reaches them. Add a `require` condition, or
    drop them from `files`, when you decide whether CommonJS is supported.
-7. **Fields not set:** `homepage`, `bugs` and `keywords`; `repository` names
+7. **How the wrappers relate to the components.** `@identgineer/components` is a dependency of
+   `@identgineer/react`, so installing the wrappers installs the elements, at the exact version the wrappers were generated
+   from. Two different copies of the components in one app would define `idg-` elements twice and the
+   second definition would fail, so an app that also installs `@identgineer/components` itself keeps
+   it at that version. Make it a peer if a project should choose the components' version itself.
+8. **Fields not set:** `homepage`, `bugs` and `keywords`; `repository` names
    `github.com/hynding/identgineer`.

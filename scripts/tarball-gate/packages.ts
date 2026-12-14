@@ -8,6 +8,7 @@ export const SHIPPED_PACKAGE_DIRECTORIES = [
   "identity",
   "tracking",
   "components",
+  "react",
 ] as const;
 
 export type ShippedPackageDirectory = (typeof SHIPPED_PACKAGE_DIRECTORIES)[number];
