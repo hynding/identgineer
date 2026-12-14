@@ -28,14 +28,13 @@ const TYPES: Readonly<Record<string, string>> = {
 /** Serves a built folder with the strict policy on every response, which is what the page is held to. */
 export function createStaticServer(directory: string): Server {
   const base = normalize(directory);
+  const development = join(base, "dev") + sep;
   return createServer((request, response) => {
-    const development = (request.url ?? "").startsWith("/dev/");
-    const headers = {
-      "Content-Security-Policy": development ? DEVELOPMENT_POLICY : STRICT_POLICY,
-      "Cache-Control": "no-store",
-    };
     const refuse = (status: number): void => {
-      response.writeHead(status, headers);
+      response.writeHead(status, {
+        "Content-Security-Policy": STRICT_POLICY,
+        "Cache-Control": "no-store",
+      });
       response.end();
     };
     if (request.method !== "GET" && request.method !== "HEAD") {
@@ -54,6 +53,12 @@ export function createStaticServer(directory: string): Server {
       refuse(404);
       return;
     }
+    // The policy follows the file that is served, after the path is resolved: the text of the URL
+    // (`/dev/../index.html`) says nothing about which file it is.
+    const headers = {
+      "Content-Security-Policy": path.startsWith(development) ? DEVELOPMENT_POLICY : STRICT_POLICY,
+      "Cache-Control": "no-store",
+    };
     void stat(path)
       .then(async (found) => {
         if (!found.isFile()) {

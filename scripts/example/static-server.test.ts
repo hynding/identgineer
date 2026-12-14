@@ -66,6 +66,34 @@ describe("the static server of the smoke test", () => {
     expect((await fetch(`${origin}/`)).headers.get("content-security-policy")).toBe(STRICT_POLICY);
   });
 
+  it("chooses the policy by the file it serves, not by the text of the URL", async () => {
+    mkdirSync(join(root, "site/dev"), { recursive: true });
+    writeFileSync(join(root, "site/dev/page.html"), "<!doctype html>");
+    const { port } = server.address() as AddressInfo;
+    const ask = (path: string) =>
+      new Promise<{ status: number | undefined; policy: string | undefined }>((resolve) => {
+        request({ host: "127.0.0.1", port, path }, (response) => {
+          response.resume();
+          response.on("end", () => {
+            resolve({
+              status: response.statusCode,
+              policy: response.headers["content-security-policy"] as string | undefined,
+            });
+          });
+        }).end();
+      });
+    // These begin with /dev/ and are the index, or a file elsewhere: the page's own policy applies.
+    for (const path of ["/dev/../index.html", "/dev/%2e%2e/index.html", "/dev%2f..%2findex.html"]) {
+      expect(await ask(path), path).toEqual({ status: 200, policy: STRICT_POLICY });
+    }
+    // These do not begin with /dev/ and are a development page.
+    for (const path of ["/assets/../dev/page.html", "/./dev/page.html"]) {
+      const found = await ask(path);
+      expect(found.status, path).toBe(200);
+      expect(found.policy, path).toContain("trusted-types server-markup");
+    }
+  });
+
   it("answers 404 for a file it does not have, and for a folder", async () => {
     expect((await fetch(`${origin}/missing.js`)).status).toBe(404);
     expect((await fetch(`${origin}/assets/`)).status).toBe(404);
