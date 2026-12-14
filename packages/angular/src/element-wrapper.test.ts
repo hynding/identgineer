@@ -13,6 +13,7 @@ import {
   FakeDirective,
   initTestBed,
   resetWrites,
+  templateHost,
   writes,
   type FakeElement,
 } from "./test-support.ts";
@@ -48,12 +49,7 @@ function fakeIn(fixture: ComponentFixture<unknown>, selector = "idg-fake"): Fake
 
 describe("a directive", () => {
   it("defines its element when it is made, and writes through the element's own properties", async () => {
-    @Component({
-      selector: "test-host",
-      imports: [FakeDirective],
-      template: `<idg-fake label="Name"></idg-fake>`,
-    })
-    class Host {}
+    const Host = templateHost(`<idg-fake label="Name"></idg-fake>`, [FakeDirective]);
     const before = definitions();
     const fixture = await render(Host);
     expect(definitions()).toBe(before + 1);
@@ -64,12 +60,9 @@ describe("a directive", () => {
 
   it("is what matches the element: no schema is needed, and Angular reports nothing unknown", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    @Component({
-      selector: "test-host",
-      imports: [FakeDirective],
-      template: `<idg-fake [label]="'x'" (idgChange)="(0)"></idg-fake>`,
-    })
-    class Host {}
+    const Host = templateHost(`<idg-fake [label]="'x'" (idgChange)="(0)"></idg-fake>`, [
+      FakeDirective,
+    ]);
     await render(Host);
     expect(error).not.toHaveBeenCalled();
   });
@@ -91,12 +84,9 @@ describe("a directive", () => {
 
 describe("properties", () => {
   it("are set as properties: a boolean false is false, not the attribute 'false'", async () => {
-    @Component({
-      selector: "test-host",
-      imports: [FakeDirective],
-      template: `<idg-fake [disabled]="false" [checked]="false"></idg-fake>`,
-    })
-    class Host {}
+    const Host = templateHost(`<idg-fake [disabled]="false" [checked]="false"></idg-fake>`, [
+      FakeDirective,
+    ]);
     const element = fakeIn(await render(Host));
     expect(element.disabled).toBe(false);
     expect(element.checked).toBe(false);
@@ -105,12 +95,7 @@ describe("properties", () => {
   });
 
   it("keep a string property a string: spellcheck='false' is the text, not a boolean", async () => {
-    @Component({
-      selector: "test-host",
-      imports: [FakeDirective],
-      template: `<idg-fake spellcheck="false"></idg-fake>`,
-    })
-    class Host {}
+    const Host = templateHost(`<idg-fake spellcheck="false"></idg-fake>`, [FakeDirective]);
     expect(fakeIn(await render(Host)).spellcheck).toBe("false");
   });
 
@@ -128,12 +113,7 @@ describe("properties", () => {
   });
 
   it("read a bare boolean attribute as true, as a template writes `<idg-fake disabled>`", async () => {
-    @Component({
-      selector: "test-host",
-      imports: [FakeDirective],
-      template: `<idg-fake disabled label=""></idg-fake>`,
-    })
-    class Host {}
+    const Host = templateHost(`<idg-fake disabled label=""></idg-fake>`, [FakeDirective]);
     const element = fakeIn(await render(Host));
     expect(element.disabled).toBe(true);
     // Only a boolean property reads the empty text as true.
@@ -141,8 +121,7 @@ describe("properties", () => {
   });
 
   it("are left alone when no input is given: a boolean that is absent is not written as false", async () => {
-    @Component({ selector: "test-host", imports: [FakeDirective], template: `<idg-fake />` })
-    class Host {}
+    const Host = templateHost(`<idg-fake />`, [FakeDirective]);
     await render(Host);
     expect(writes).toEqual([]);
   });
@@ -198,12 +177,7 @@ describe("properties", () => {
 
 describe("attributes that the element owns (form, and a button's name)", () => {
   it("are set as attributes, never as the read-only property", async () => {
-    @Component({
-      selector: "test-host",
-      imports: [FakeDirective],
-      template: `<idg-fake [form]="'contact'"></idg-fake>`,
-    })
-    class Host {}
+    const Host = templateHost(`<idg-fake [form]="'contact'"></idg-fake>`, [FakeDirective]);
     const element = fakeIn(await render(Host));
     expect(element.getAttribute("form")).toBe("contact");
     expect(writes).toEqual([]);
@@ -231,8 +205,8 @@ describe("events", () => {
       selector: "test-host",
       imports: [FakeDirective],
       changeDetection: ChangeDetectionStrategy.OnPush,
-      template: `<idg-fake (idgChange)="heard.set(heard() + $event.detail.value)"></idg-fake
-        ><p>{{ heard() }}</p>`,
+      template: `<idg-fake (idgChange)="heard.set(heard() + $event.detail.value)"></idg-fake>
+        <p>{{ heard() }}</p>`,
     })
     class Host {
       readonly heard = signal("");

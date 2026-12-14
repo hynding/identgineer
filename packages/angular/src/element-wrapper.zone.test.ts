@@ -20,8 +20,8 @@ afterEach(() => {
 @Component({
   selector: "test-host",
   imports: [FakeDirective],
-  template: `<idg-fake [label]="label" (idgChange)="heard($event.detail.value)"></idg-fake
-    ><p>{{ label }}</p>`,
+  template: `<idg-fake [label]="label" (idgChange)="heard($event.detail.value)"></idg-fake>
+    <p>{{ label }}</p>`,
 })
 class Host {
   label = "start";

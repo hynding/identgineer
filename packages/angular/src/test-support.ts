@@ -2,12 +2,14 @@
 // accessors of the prototype as Stencil's are, and a directive for it made as the generated ones are.
 import "@angular/compiler";
 import {
+  Component,
   Directive,
   forwardRef,
   output,
   type OnChanges,
   type OutputEmitterRef,
   type SimpleChanges,
+  type Type,
 } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { BrowserTestingModule, platformBrowserTesting } from "@angular/platform-browser/testing";
@@ -146,4 +148,14 @@ export function initTestBed(): void {
 export function resetWrites(): void {
   writes.length = 0;
   writesInZone.length = 0;
+}
+
+/** A host component for a template that needs no state of its own. */
+export function templateHost(template: string, imports: readonly Type<unknown>[]): Type<unknown> {
+  @Component({ selector: "test-host", imports: [...imports], template })
+  class Host {
+    /** What the host renders, for a failing test to show. */
+    readonly template = template;
+  }
+  return Host;
 }

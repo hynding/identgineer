@@ -2,7 +2,13 @@
 // The JIT compiler stands in for the linker of a server build: either one is what lets Node run a
 // partially compiled Angular library, Angular's own packages included.
 import "@angular/compiler";
-import { Component, Directive, provideZonelessChangeDetection, type OnChanges, type SimpleChanges } from "@angular/core";
+import {
+  Component,
+  Directive,
+  provideZonelessChangeDetection,
+  type OnChanges,
+  type SimpleChanges,
+} from "@angular/core";
 import { bootstrapApplication, type BootstrapContext } from "@angular/platform-browser";
 import { provideServerRendering, renderApplication } from "@angular/platform-server";
 import { describe, expect, it, vi } from "vitest";
@@ -29,12 +35,19 @@ class FakeDirective implements OnChanges {
 @Component({
   selector: "test-host",
   imports: [FakeDirective],
-  template: `<idg-fake id="a" aria-label="b" [label]="'Name'" [disabled]="false" [form]="'contact'"
+  template: `<idg-fake
+    id="a"
+    aria-label="b"
+    [label]="label"
+    [disabled]="false"
+    [form]="'contact'"
     (idgChange)="(0)"
     >inside</idg-fake
   >`,
 })
-class Host {}
+class Host {
+  readonly label = "Name";
+}
 
 async function render(): Promise<string> {
   const bootstrap = (context: BootstrapContext) =>

@@ -6,12 +6,13 @@ import {
   signal,
 } from "@angular/core";
 import { TestBed, type ComponentFixture } from "@angular/core/testing";
-import { FormControl, FormsModule, ReactiveFormsModule } from "@angular/forms";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { FormControl, FormsModule, ReactiveFormsModule, TouchedChangeEvent } from "@angular/forms";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   fakeDirective,
   initTestBed,
   resetWrites,
+  templateHost,
   writes,
   type FakeElement,
 } from "../test-support.ts";
@@ -33,6 +34,7 @@ beforeEach(() => {
 
 afterEach(() => {
   TestBed.resetTestingModule();
+  vi.restoreAllMocks();
 });
 
 async function render<Host>(host: new () => Host): Promise<ComponentFixture<Host>> {
@@ -104,12 +106,24 @@ describe("a reactive control", () => {
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `<idg-checkbox [formControl]="agreed"><span id="label">I agree</span></idg-checkbox>
       <idg-tabs [formControl]="tab"></idg-tabs>
-      <p id="agreed">{{ agreed.value }}</p>
-      <p id="touched">{{ agreed.touched }}</p>`,
+      <p id="agreed">{{ agreedText }}</p>
+      <p id="touched">{{ touchedText }}</p>`,
   })
   class Host {
     readonly agreed = new FormControl(false, { nonNullable: true });
     readonly tab = new FormControl("first");
+    // Plain fields that a subscription writes, which no signal of the host tracks.
+    agreedText = "";
+    touchedText = "";
+
+    constructor() {
+      this.agreed.valueChanges.subscribe((value) => {
+        this.agreedText = String(value);
+      });
+      this.agreed.events.subscribe((event) => {
+        if (event instanceof TouchedChangeEvent) this.touchedText = String(event.touched);
+      });
+    }
   }
 
   it("is two-way on the property the model pairs, and the page follows with no zone", async () => {
@@ -123,6 +137,14 @@ describe("a reactive control", () => {
     expect(fixture.componentInstance.agreed.value).toBe(false);
     expect(textOf(fixture, "#agreed")).toBe("false");
     expect(elementIn(fixture, "idg-tabs").value).toBe("first");
+  });
+
+  it("stops listening when its element goes", async () => {
+    const fixture = await render(Host);
+    const checkbox = elementIn(fixture, "idg-checkbox");
+    const removed = vi.spyOn(checkbox, "removeEventListener");
+    fixture.destroy();
+    expect(removed.mock.calls.map(([event]) => event)).toEqual(["idgChange", "focusout"]);
   });
 
   it("writes an empty value for a control that is reset to null: an empty text, and unchecked", async () => {
@@ -169,12 +191,16 @@ describe("a reactive control", () => {
 
 describe("an element whose directive is not imported", () => {
   it("is refused, naming what is missing: the directive defines the element and the accessor writes through it", async () => {
-    @Component({
-      selector: "test-host",
-      imports: [FormsModule, IdgValueAccessor],
-      template: `<idg-input ngModel></idg-input>`,
-    })
-    class Host {}
+    const Host = templateHost(`<idg-input ngModel></idg-input>`, [FormsModule, IdgValueAccessor]);
+    await expect(render(Host)).rejects.toThrow(/ELEMENT_WRAPPER/);
+  });
+
+  it("is refused inside another element's directive too, whose element is not the control", async () => {
+    const Host = templateHost(`<idg-tabs><idg-input ngModel></idg-input></idg-tabs>`, [
+      FormsModule,
+      Tabs,
+      IdgValueAccessor,
+    ]);
     await expect(render(Host)).rejects.toThrow(/ELEMENT_WRAPPER/);
   });
 });

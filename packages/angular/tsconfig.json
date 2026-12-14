@@ -5,7 +5,10 @@
     "allowImportingTsExtensions": true,
     "resolveJsonModule": true,
     "experimentalDecorators": true,
-    "paths": { "@identgineer/components": ["../components/src/index.ts"] }
+    "paths": {
+      "@identgineer/components": ["../components/src/index.ts"],
+      "@identgineer/angular": ["./src/index.ts"]
+    }
   },
   "include": ["src", "scripts"]
 }

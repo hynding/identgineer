@@ -42,9 +42,9 @@ function renderElement(element: ElementDeclaration, model: ElementModel | undefi
     ({ handler, event }) =>
       `  /** The element's \`${event}\`, which Angular listens for on the element. */\n  readonly ${event} = output<ElementEvent<JSX.${name}, ${JSON.stringify(handler)}>>();`,
   );
+  const usesTypes = inputs.length > 0 || outputs.length > 0;
   return `${HEADER}
-import { ${angular.join(", ")} } from "@angular/core";
-import type { JSX } from "@identgineer/components";
+import { ${angular.join(", ")} } from "@angular/core";${usesTypes ? '\nimport type { JSX } from "@identgineer/components";' : ""}
 import { defineCustomElement } from "@identgineer/components/custom-elements/${tag}";
 import { ${wrapper.join(", ")} } from "../element-wrapper.ts";
 
@@ -77,14 +77,16 @@ function renderControlModels(
   elements: readonly ElementDeclaration[],
   models: Readonly<Record<string, ElementModel>>,
 ): string {
-  const controls = elements.filter(({ tag }) => models[tag] !== undefined);
-  const entries = controls.map((element) => {
-    const { property, event } = models[element.tag] as ElementModel;
+  const controls = elements.flatMap((element) => {
+    const model = models[element.tag];
+    return model === undefined ? [] : [{ element, model }];
+  });
+  const entries = controls.map(({ element, model: { property, event } }) => {
     const disables = element.properties.includes("disabled");
     return `  ${JSON.stringify(element.tag)}: { property: ${JSON.stringify(property)}, event: ${JSON.stringify(event)}, disables: ${String(disables)} },`;
   });
   const selector = controls
-    .flatMap(({ tag }) => FORM_DIRECTIVES.map((directive) => `${tag}[${directive}]`))
+    .flatMap(({ element }) => FORM_DIRECTIVES.map((directive) => `${element.tag}[${directive}]`))
     .join(", ");
   return `${HEADER}
 import type { ControlModel } from "../control-model.ts";
