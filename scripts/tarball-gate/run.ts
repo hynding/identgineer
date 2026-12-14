@@ -6,7 +6,13 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { createRequire } from "node:module";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
-import { formatAllowlist, parseAllowlist, updateAllowlist, type Allowlist } from "./allowlist.ts";
+import {
+  formatAllowlist,
+  newAllowlist,
+  parseAllowlist,
+  updateAllowlist,
+  type Allowlist,
+} from "./allowlist.ts";
 import { checkEntryPoints } from "./entry-points.ts";
 import { checkTarball } from "./gate.ts";
 import { packPackage, type PackedTarball } from "./pack.ts";
@@ -19,6 +25,12 @@ import {
   type ShippedPackageDirectory,
 } from "./packages.ts";
 import type { Problem } from "./problem.ts";
+import { readElements } from "../wrapper-generator/read-elements.ts";
+import { typedSnippets } from "./readme-snippets.ts";
+import { wrapperChecks } from "./react-wrapper-checks.ts";
+import { wrapperChecks as vueWrapperChecks } from "./vue-wrapper-checks.ts";
+import { VUE_COMPONENT_USAGE, VUE_USAGE } from "./vue-usage.ts";
+import { MODELS } from "../../packages/vue/scripts/models.ts";
 
 // Stencil's custom elements need a DOM to be imported: their entries are resolved and typed here, and
 // one element module is imported and defined in a DOM implementation (the browser suites do the rest).
@@ -42,6 +54,48 @@ const props: Components.IdgInput = { spellcheck: "false", autocapitalize: "none"
 const jsx: JSX.IdgInput = { spellcheck: "false", autocapitalize: "none" };
 void [spellcheck, capitalize, fromQuery, props, jsx];
 export {};
+`;
+// What a React project writes against the wrappers: a ref typed with the element (which is not an
+// HTMLElement for the compiler), an event handler typed by its detail, a string property and a
+// boolean one, and what a wrapper must refuse. A line that stops being an error fails the gate too.
+const REACT_USAGE = `
+import { createElement, createRef, type Ref } from "react";
+import { IdgButton, IdgInput, IdgDialog, type IdgInputProps } from "@identgineer/react";
+const input = createRef<HTMLIdgInputElement>();
+const callback: Ref<HTMLIdgInputElement> = (node) => {
+  const spellcheck: string | undefined = node?.spellcheck;
+  void spellcheck;
+};
+const onIdgInput: IdgInputProps["onIdgInput"] = (event) => {
+  const text: string = event.detail.value;
+  const target: HTMLIdgInputElement = event.target;
+  void [text, target];
+};
+const field = createElement(IdgInput, {
+  ref: input,
+  spellcheck: "false",
+  disabled: false,
+  className: "wide",
+  "aria-label": "Name",
+  "data-test": "name",
+  onIdgInput,
+});
+const other = createElement(IdgInput, { ref: callback }, "text");
+const dialog = createElement(IdgDialog, { onIdgClose: (event) => void event.detail }, "body");
+const button = createElement(IdgButton, { variant: "primary", onClick: () => undefined }, "Go");
+// @ts-expect-error spellcheck is a string, as the attribute is
+createElement(IdgInput, { spellcheck: false });
+// the host's own spellCheck is left to the element where the element has a spellcheck of its own
+const plain = createElement(IdgButton, { spellCheck: false, autoCapitalize: "none" });
+// @ts-expect-error the input's spellcheck is not the host attribute spellCheck
+createElement(IdgInput, { spellCheck: false });
+// @ts-expect-error an element has no event it does not dispatch
+createElement(IdgInput, { onIdgNothing: () => undefined });
+// @ts-expect-error a ref is of the element the wrapper is for
+createElement(IdgInput, { ref: createRef<HTMLIdgButtonElement>() });
+// @ts-expect-error disabled is a boolean
+createElement(IdgInput, { disabled: "false" });
+void [field, other, dialog, button, plain];
 `;
 const UPDATE = process.argv.includes("--update");
 
@@ -67,13 +121,7 @@ function header(directory: ShippedPackageDirectory): string {
 function loadAllowlist(directory: ShippedPackageDirectory, packed: PackedTarball): Allowlist {
   const path = allowlistPath(directory);
   if (existsSync(path)) return parseAllowlist(readFileSync(path, "utf8"), path);
-  const margin = (bytes: number) => Math.ceil((bytes * 1.25) / 1000) * 1000;
-  const unpacked = packed.contents.files.reduce((sum, file) => sum + file.bytes, 0);
-  return {
-    limits: { packedBytes: margin(packed.contents.packedBytes), unpackedBytes: margin(unpacked) },
-    patterns: [],
-    files: [],
-  };
+  return newAllowlist(packed.contents.packedBytes, packed.contents.files);
 }
 
 const workDirectory = mkdtempSync(join(tmpdir(), "identgineer-tarballs-"));
@@ -105,6 +153,14 @@ try {
 
   const consumer = join(workDirectory, "consumer");
   const compiler = createRequire(import.meta.url).resolve("typescript/bin/tsc");
+  // vue-tsc is a development dependency of packages/vue, which is where its version is pinned.
+  const vueCompiler = createRequire(join(REPOSITORY_ROOT, "packages/vue/package.json")).resolve(
+    "vue-tsc/bin/vue-tsc.js",
+  );
+  const declarations = readFileSync(
+    join(REPOSITORY_ROOT, "packages/components/src/components.d.ts"),
+    "utf8",
+  );
   const entryProblems = checkEntryPoints(
     packed.map(({ tarball }) => tarball),
     consumer,
@@ -113,6 +169,22 @@ try {
       resolveOnly: RESOLVE_ONLY,
       workspacePackages: names,
       usage: COMPONENTS_USAGE,
+      usageFiles: {
+        ...typedSnippets(
+          "react-readme",
+          readFileSync(join(REPOSITORY_ROOT, "packages/react/README.md"), "utf8"),
+        ),
+        "react-usage.ts": REACT_USAGE,
+        "react-wrapper-checks.ts": wrapperChecks(readElements(declarations)),
+        ...typedSnippets(
+          "vue-readme",
+          readFileSync(join(REPOSITORY_ROOT, "packages/vue/README.md"), "utf8"),
+        ),
+        "vue-usage.ts": VUE_USAGE,
+        "vue-usage.vue": VUE_COMPONENT_USAGE,
+        "vue-wrapper-checks.ts": vueWrapperChecks(readElements(declarations), MODELS),
+      },
+      vueCompiler,
       define: [
         {
           specifier: "@identgineer/components/custom-elements/idg-button",
