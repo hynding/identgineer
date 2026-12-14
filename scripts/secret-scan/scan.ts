@@ -82,8 +82,10 @@ function addedLines(diff: string): { path: string; line: number; text: string }[
   let next = 0;
   for (const line of diff.split("\n")) {
     if (line.startsWith("+++ ")) {
-      const target = line.slice(4);
-      path = target === "/dev/null" ? undefined : target.replace(/^"?b\//, "").replace(/"$/, "");
+      path = line
+        .slice(4)
+        .replace(/^"?b\//, "")
+        .replace(/"$/, "");
     } else if (line.startsWith("@@ ")) {
       next = Number(/\+(\d+)/.exec(line)?.[1] ?? "0");
     } else if (line.startsWith("+") && path !== undefined) {

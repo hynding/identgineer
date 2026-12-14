@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 import { findSecrets, SECRET_RULES } from "./rules.ts";
 
@@ -29,6 +30,8 @@ const fake = {
   "sk-key": join("s", "k-", repeatTo(RANDOM62, 40)),
   "generic-assignment quoted": `const ${join("pass", "word")} = "${repeatTo(RANDOM62, 24)}";`,
   "generic-assignment JSON": `  "${join("client", "Secret")}": "${repeatTo(RANDOM62, 32)}",`,
+  "generic-assignment camelCase": `const ${join("deploy", "Token")} = '${repeatTo(RANDOM62, 30)}';`,
+  "generic-assignment pair": `${join("SIGNING_PRIVATE", "_KEY")}=${repeatTo(RANDOM62, 32)}`,
   "generic-assignment YAML": `${join("api", "_token")}: ${repeatTo(RANDOM62, 28)}`,
   "generic-assignment env": `${join("AWS_SECRET", "_ACCESS_KEY")}=${repeatTo(`${RANDOM62}/+`, 40)}`,
   "generic-assignment export": `export ${join("DB_PASS", "WORD")}='${repeatTo(RANDOM62, 20)}'`,
@@ -112,11 +115,31 @@ describe("findSecrets on hostile lines", () => {
     "long values": `apiKey: ${"Zq3vK8".repeat(LENGTH / 6)}`,
   };
 
-  it.each(Object.entries(hostile))("answers for %s in under a second", (_name, line) => {
+  // In a process of its own, stopped after ten seconds: a backtracking expression fails the test
+  // instead of hanging the run.
+  const MEASURE = `
+    import { readFileSync } from "node:fs";
+    import { findSecrets } from ${JSON.stringify(new URL("./rules.ts", import.meta.url).href)};
+    const line = readFileSync(0, "utf8");
     const started = performance.now();
     findSecrets(line);
-    expect(performance.now() - started).toBeLessThan(1000);
-  });
+    process.stdout.write(String(performance.now() - started));
+  `;
+
+  it.each(Object.entries(hostile))(
+    "answers for %s in under a second",
+    (_name, line) => {
+      const child = spawnSync(process.execPath, ["--input-type=module", "-e", MEASURE], {
+        input: line,
+        encoding: "utf8",
+        timeout: 10_000,
+      });
+      expect(child.signal, "still running after ten seconds").toBeNull();
+      expect(child.status, child.stderr).toBe(0);
+      expect(Number(child.stdout)).toBeLessThan(1000);
+    },
+    15_000,
+  );
 
   it("uses no regular expression with a quantifier inside a repeated group", () => {
     for (const rule of SECRET_RULES) {

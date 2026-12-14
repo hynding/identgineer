@@ -74,8 +74,6 @@ export function entropy(value: string): number {
 const MINIMUM_ENTROPY = 3.5;
 
 function looksGenerated(value: string): boolean {
-  // A reference to a variable or a template is not a value.
-  if (value.startsWith("$") || value.includes("${")) return false;
   return entropy(value) >= MINIMUM_ENTROPY;
 }
 
@@ -130,7 +128,6 @@ export function findSecrets(line: string): SecretFinding[] {
       for (const match of line.matchAll(global)) {
         if (rule.accept !== undefined && !rule.accept(match.groups ?? {})) continue;
         findings.push({ rule: rule.id, kind: rule.kind, column: match.index + 1 });
-        break;
       }
     }
   }

@@ -101,13 +101,19 @@ describe("the allowlist", () => {
 
   it("hides only the listed line, in the listed file, for the listed rule", () => {
     const findings = [
-      ...scanContent("tests/fake.ts", `${NPM_TOKEN}\n${KEY_HEADER}\nt = "${NPM_TOKEN}"\n`),
+      ...scanContent(
+        "tests/fake.ts",
+        `${NPM_TOKEN}\n${KEY_HEADER}\nt = "${NPM_TOKEN}"\n${PLANTED}\n`,
+      ),
       ...scanContent("src/real.ts", NPM_TOKEN),
     ];
-    const { reported, unused } = applyAllowlist(findings, [entry()]);
+    const { reported, unused } = applyAllowlist(findings, [
+      entry({ lines: [lineHash(NPM_TOKEN), lineHash(PLANTED)] }),
+    ]);
     expect(reported.map(({ path, line, rule }) => `${path}:${String(line)} ${rule}`)).toEqual([
       "tests/fake.ts:2 private-key",
       "tests/fake.ts:3 npm-token",
+      "tests/fake.ts:4 generic-assignment",
       "src/real.ts:1 npm-token",
     ]);
     expect(unused).toEqual([]);
@@ -176,21 +182,43 @@ describe("scanCommits", () => {
   );
 
   it(
-    "finds what a merge commit adds beyond its first parent",
+    "finds what a merge commit adds beyond its first parent, and each line once",
     () => {
       const { root, commit } = repository();
       const base = commit({ "README.md": "hello\n" });
       git(root, "checkout", "-q", "-b", "side");
       commit({ "side.txt": "side\n" });
       git(root, "checkout", "-q", "main");
-      commit({ "main.txt": "main\n" });
+      const onMain = commit({ "main.txt": `${KEY_HEADER}\n` });
       git(root, "merge", "-q", "--no-ff", "--no-commit", "side");
       writeFileSync(join(root, "merged.env"), `${KEY_HEADER}\n`);
       git(root, "add", "-A");
       git(root, "commit", "-q", "-m", "merge");
       const head = git(root, "rev-parse", "HEAD");
+      // Once each: the line on main by its own commit, and only what the merge itself added by the merge.
+      expect(
+        scanCommits(root, base, head).map(({ path, rule, commit: at }) => [path, rule, at]),
+      ).toEqual([
+        ["main.txt", "private-key", onMain],
+        ["merged.env", "private-key", head],
+      ]);
+    },
+    TIMEOUT,
+  );
+});
+
+describe("scanCommits, on a branch with a history of its own", () => {
+  it(
+    "finds what its first commit adds, comparing it with nothing",
+    () => {
+      const { root, commit } = repository();
+      const base = commit({ "README.md": "hello\n" });
+      git(root, "checkout", "-q", "--orphan", "unrelated");
+      git(root, "rm", "-q", "-r", "--cached", ".");
+      rmSync(join(root, "README.md"));
+      const head = commit({ "key.pem": `${KEY_HEADER}\n` });
       expect(scanCommits(root, base, head).map(({ path, rule }) => `${path} ${rule}`)).toEqual([
-        "merged.env private-key",
+        "key.pem private-key",
       ]);
     },
     TIMEOUT,
