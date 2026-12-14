@@ -49,18 +49,23 @@ describe("the Node versions the workspace supports", () => {
     engines?: { node?: string };
   };
 
-  // cms/tests open databases with node:sqlite, which needs no flag only from Node 22.13.
-  it("start at 22.13, in package.json and in the README", () => {
-    expect(manifest.engines?.node).toBe(">=22.13");
-    expect(readFileSync(join(ROOT, "README.md"), "utf8")).toContain("Node.js 22.13 or newer");
+  // Building the Angular package runs the Angular CLI, which refuses a Node older than 22.22.3, so
+  // working on the repository needs that much.
+  it("start at 22.22.3 for working on the repository, in package.json, the README and the getting-started page", () => {
+    expect(manifest.engines?.node).toBe(">=22.22.3");
+    expect(readFileSync(join(ROOT, "README.md"), "utf8")).toContain("Node.js 22.22.3 or newer");
+    expect(
+      readFileSync(join(ROOT, "apps/site/src/content/pages/getting-started.ts"), "utf8"),
+    ).toContain('"Node.js 22.22.3 or newer"');
   });
 
-  // A published package states its engines, so it must not state an older Node than the repository
-  // tests: what a package says is the root's, never its own.
-  it("are the same wherever a package states them, so no package can claim an older Node or add an engine of its own", () => {
+  // What a published package states is what its users need, not what building the repository needs,
+  // and nothing a package runs needs more than the 22.13 it has always stated. One floor for all, so
+  // no package can claim an older Node or add an engine of its own.
+  it("are the same wherever a package states them, starting at 22.13, so no package can claim an older Node or add an engine of its own", () => {
     const stating = listWorkspacePackages().filter(({ manifest }) => "engines" in manifest);
     expect(stating.map(({ manifest: { engines } }) => engines)).toEqual(
-      stating.map(() => manifest.engines),
+      stating.map(() => ({ node: ">=22.13" })),
     );
   });
 });
