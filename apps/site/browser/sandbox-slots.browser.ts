@@ -1294,7 +1294,8 @@ test.describe("the sandbox's slot content as untrusted data", () => {
         .toBe(
           '<idg-card variant="plain" padding="md">&lt;img src=x onerror=alert(1)&gt;<strong>&lt;script&gt;alert(1)&lt;/script&gt;</strong></idg-card>',
         );
-      expect(await frame.locator("img, script:not([src])").count()).toBe(0);
+      // The page's own import map is the one script without an address; it holds no code.
+      expect(await frame.locator("img, script:not([src]):not([type='importmap'])").count()).toBe(0);
       expect(dialogs).toBe(0);
     },
   );
