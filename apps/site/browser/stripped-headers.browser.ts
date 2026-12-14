@@ -46,7 +46,7 @@ function injected(markup: string): (html: string) => string {
 function requestsElsewhere(page: Page): string[] {
   const failed: string[] = [];
   page.on("requestfailed", (request) => {
-    if (request.url().startsWith(ELSEWHERE)) {
+    if (new URL(request.url()).origin === ELSEWHERE) {
       failed.push(`${request.url()} ${request.failure()?.errorText ?? ""}`);
     }
   });
