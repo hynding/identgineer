@@ -32,6 +32,16 @@ const alive = (pid: number): boolean => {
   return !/^\d+ \(.*\) Z/.test(stat);
 };
 
+type Records = ReturnType<ReturnType<typeof fake>["records"]>;
+
+/**
+ * Each server's last boot: a server whose port was taken before it could listen is booted again
+ * on another (by a run sharing IDENTITY_LIVE_PORTS), which records it twice.
+ */
+const booted = (records: Records): Records => [
+  ...new Map(records.map((record) => [record.env.DB_DATABASE, record])).values(),
+];
+
 describe("cms/scripts/live-backend.js", () => {
   const empty = mkdtempSync(join(tmpdir(), "camis-dir-"));
   afterAll(() => {
@@ -67,7 +77,7 @@ describe("cms/scripts/live-backend.js", () => {
       const result = runFake(setup, [NODE, "-e", check]);
       expect(result.stderr).toBe("");
       expect(result.status).toBe(0);
-      const servers = setup.records("server.jsonl");
+      const servers = booted(setup.records("server.jsonl"));
       expect(servers).toHaveLength(10);
       for (const server of servers) expect(server.args[1]).toMatch(/^127\.0\.0\.1:\d+$/);
       // One server answers as Strapi does, so the SDK is checked against both settings.
@@ -85,7 +95,7 @@ describe("cms/scripts/live-backend.js", () => {
     { timeout: 30_000 },
     () => {
       const setup = fake();
-      const result = runFake(setup, [NODE, "-e", ""], { IDENTITY_LIVE_PORTS: "6790-6799" });
+      const result = runFake(setup, [NODE, "-e", ""], { IDENTITY_LIVE_PORTS: "6780-6799" });
       expect(result.stderr).toBe("");
       expect(result.status).toBe(0);
       const ports = setup
@@ -93,7 +103,7 @@ describe("cms/scripts/live-backend.js", () => {
         .map((server) => Number(/^127\.0\.0\.1:(\d+)$/.exec(server.args[1] ?? "")?.[1]));
       expect(ports.length).toBeGreaterThan(0);
       for (const port of ports) {
-        expect(port).toBeGreaterThanOrEqual(6790);
+        expect(port).toBeGreaterThanOrEqual(6780);
         expect(port).toBeLessThanOrEqual(6799);
       }
       expect(new Set(ports).size).toBe(ports.length);
@@ -126,7 +136,7 @@ describe("cms/scripts/live-backend.js", () => {
       const result = runFake(setup, [NODE, "-e", ""]);
       expect(result.stderr).toBe("");
       expect(result.status).toBe(0);
-      const servers = setup.records("server.jsonl");
+      const servers = booted(setup.records("server.jsonl"));
       const named = (name: string) =>
         servers.find((server) => server.env.DB_DATABASE?.endsWith(`${name}.sqlite`))?.env ?? {};
       const failing = named("failing");
@@ -199,13 +209,11 @@ describe("cms/scripts/live-backend.js", () => {
     () => {
       const setup = fake();
       expect(runFake(setup, [NODE, "-e", ""]).status).toBe(0);
-      const rates = setup
-        .records("server.jsonl")
-        .map((server) => [
-          server.env.DB_DATABASE?.replace(/^.*[\\/]/, ""),
-          server.env.CAMIS_ENDPOINT_INGEST_EVENT_THROTTLE_PER_MINUTE,
-          server.env.INGEST_KEY_RATE_PER_MINUTE,
-        ]);
+      const rates = booted(setup.records("server.jsonl")).map((server) => [
+        server.env.DB_DATABASE?.replace(/^.*[\\/]/, ""),
+        server.env.CAMIS_ENDPOINT_INGEST_EVENT_THROTTLE_PER_MINUTE,
+        server.env.INGEST_KEY_RATE_PER_MINUTE,
+      ]);
       expect(rates.filter(([, address]) => address !== "1000")).toEqual([
         ["ingestLimited.sqlite", "6", "3"],
       ]);
