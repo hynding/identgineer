@@ -1,6 +1,12 @@
 {
   "entries": [
     {
+      "path": "apps/site/apache/header-grade.ts",
+      "rule": "generic-assignment",
+      "reason": "A header's value and the name of the grade's result for it: credentialless is a Cross-Origin-Embedder-Policy value, not a credential",
+      "lines": ["d20a0ce465399e99bbb7edc80ac65b301ce4c6918051c1c6c10c56d9729ed9a3"]
+    },
+    {
       "path": "cms/.env.example",
       "rule": "generic-assignment",
       "reason": "Placeholders that tell an operator what to put there (replace-with-...); the real values are set only in the server's environment",
