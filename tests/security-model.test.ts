@@ -20,7 +20,21 @@ const AREAS = [
 
 const TOP_LEVEL = new Set(readdirSync(ROOT).filter((name) => name !== "node_modules"));
 
-const THREAT_HEADER = "| Threat | Control | Test | Open |";
+const THREAT_COLUMNS = ["Threat", "Control", "Test", "Open"];
+
+/** The cells of a table row, trimmed, or none for a line that is not one. */
+function cellsOf(line: string): string[] {
+  if (!line.startsWith("|") || !line.endsWith("|")) return [];
+  return line
+    .slice(1, -1)
+    .split(" | ")
+    .map((cell) => cell.trim());
+}
+
+/** The index of the threat table's header line, or -1. */
+function threatHeader(lines: readonly string[]): number {
+  return lines.findIndex((line) => cellsOf(line).join("|") === THREAT_COLUMNS.join("|"));
+}
 
 /** The text under a second-level heading, up to the next one. */
 function section(markdown: string, heading: string): string {
@@ -55,15 +69,12 @@ interface ThreatRow {
 function threatRows(): ThreatRow[] {
   return AREAS.flatMap((area) => {
     const lines = section(MODEL, area).split("\n");
-    const header = lines.indexOf(THREAT_HEADER);
+    const header = threatHeader(lines);
     if (header === -1) return [];
     const rows: ThreatRow[] = [];
     for (const line of lines.slice(header + 2)) {
-      if (!line.startsWith("|")) break;
-      const cells = line
-        .slice(1, -1)
-        .split(" | ")
-        .map((cell) => cell.trim());
+      const cells = cellsOf(line);
+      if (cells.length === 0) break;
       const [threat = "", control = "", test = "", open = ""] = cells;
       rows.push({ area, threat, control, test, open });
     }
@@ -88,7 +99,7 @@ describe("docs/SECURITY-MODEL.md", () => {
       for (const part of ["Assets", "Actors", "Trust boundaries", "Data flows"]) {
         expect(text, `${area}: ${part}`).toContain(`**${part}**`);
       }
-      expect(text, area).toContain(THREAT_HEADER);
+      expect(threatHeader(text.split("\n")), area).toBeGreaterThanOrEqual(0);
     }
   });
 
