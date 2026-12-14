@@ -35,19 +35,44 @@ how a release works, what is a placeholder, and the steps to go live.
    publishing needs; Node 22 ships npm 10), downloads the artifact, checks the checksums as above,
    runs the guard (`scripts/release/guard.ts`), and publishes each tarball, in build order, with
    `--provenance --access public`. No token is read: npm exchanges the job's OIDC token for a
-   short-lived publish credential.
-6. **GitHub release** (job `github-release`, `contents: write`), after the publish: a release
+   short-lived publish credential. Before publishing anything it asks the registry, with no
+   credentials, for each version's integrity (`npm view <name>@<version> dist.integrity`): a version
+   that is not there is published; one already there with this tarball's SHA-512 is skipped, and the
+   log says so; one there with other contents, or one the registry cannot answer for, refuses the
+   whole release before anything is published. A dry run asks the registry nothing.
+6. **GitHub release** (job `github-release`, `contents: write`, no environment: it runs only after
+   the publish that the environment's reviewers approved in the same run), after the publish: a release
    tagged `release-<run number>` at the commit the run built, with every tarball, SBOM and
    `SHA256SUMS` attached.
 
+Every npm command of the publish runs in an empty folder of its own (a `package.json` of `{}` and
+nothing else, so npm reads no project `.npmrc` from the checkout or above it), with
+`--userconfig` and `--globalconfig` naming empty files, so no `.npmrc` chooses where npm publishes.
 The guard refuses a real publish while any of these holds, and the dry run lists them: a placeholder
-remains in `scripts/release/settings.ts`; a tarball's `package.json` is `private`; a package is not
-in the configured scope; the run is not on `refs/heads/main`; npm is older than 11.5.1; an npm token
-variable (`NODE_AUTH_TOKEN`, `NPM_TOKEN`, or an `npm_config_…` setting ending in `_auth` or
-`_authToken`) is set. The publish also stops when a
+remains in `scripts/release/settings.ts`; a tarball's `package.json` is `private`, sets a registry in
+`publishConfig` (`registry` or `<scope>:registry`), or has a pre-release version (the release sets
+no dist-tag, so it publishes no pre-release); a package is not in the configured scope; the run is
+not on `refs/heads/main`; npm is older than 11.5.1; npm, run as the publish runs it, reports a
+`registry` or a `<scope>:registry` other than the configured registry (compared as parsed URLs); a
+variable that sets the registry (`npm_config_registry` or `npm_config_<scope>:registry`, in any
+case) is set; an npm credential variable is set (`NODE_AUTH_TOKEN`, `NPM_TOKEN`, or an
+`npm_config_…` setting ending in `_auth`, `_authToken`, `_password` or `username`, in any case).
+The publish also stops when a
 file differs from the checksums, when the release does not hold exactly one tarball for each shipped
 package, or when a tarball's file name is not its package's name and version. `DRY_RUN` is a dry
 run unless it is exactly `false`.
+
+### If a publish stops part way
+
+The tarballs are published one at a time, so a publish that fails at the third tarball has published
+the first two. Run the Release workflow again from `main` with `dry-run` unchecked, before anything
+else merges to `main`: the pack gives the same bytes from the same commit, so the run reports each
+version already published with
+`<name>@<version> is already on the registry with this tarball's integrity: skipped`, and publishes
+the rest. If `main` has moved on and a package's tarball changed without a new version, the run
+refuses (`is already on the registry with other contents`) before publishing anything; release a
+new version of that package with a changeset instead. If only the `github-release` job failed,
+re-run that job: the publish it needs has already succeeded in that run.
 
 ### The versioning rule
 
@@ -76,7 +101,9 @@ the manifest it packs asynchronously and wrote each dependency field's keys in t
 rewrites finished, so the packed `package.json` of the components (three workspace dependencies)
 changed order, and size by a few bytes, between runs. `.pnpmfile.cjs` (a `beforePacking` hook) puts
 every dependency field back in the order of the workspace manifest. `tests/reproducible-tarballs.test.ts`
-packs every package four times and compares the bytes.
+packs every package four times and compares the bytes. Editing `.pnpmfile.cjs` changes the
+lockfile's `pnpmfileChecksum`, so run `pnpm install` and commit `pnpm-lock.yaml` with it, or the
+frozen install in CI fails.
 
 ### The SBOM
 
@@ -115,7 +142,7 @@ upload; the release checks its own checksums as well.
 | The npm `scope`                              | `@identgineer`              | `scripts/release/settings.ts` (`scope`, named in `placeholders`); every package's `name`; `packageName` in `scripts/tarball-gate/packages.ts`; `.changeset/config.json`; every import specifier and guide (see below) |
 | The `registry`                               | `https://registry.invalid/` | `scripts/release/settings.ts` (`registry`, named in `placeholders`); `.invalid` is reserved, so nothing can answer there                                                                                              |
 | `private: true`                              | on every shipped package    | each `packages/*/package.json`; held by `tests/package-manifests.test.ts` and `tests/workspace-conventions.test.ts`                                                                                                   |
-| The `release` environment                    | named, not created          | `environment: release` of the `publish` and `github-release` jobs in `.github/workflows/release.yml`                                                                                                                  |
+| The `release` environment                    | named, not created          | `environment: release` of the `publish` job in `.github/workflows/release.yml`                                                                                                                                        |
 | The trusted publisher of each package on npm | not configured              | the registry's package settings                                                                                                                                                                                       |
 
 No token, secret, registry account or real scope appears anywhere in the repository, and none is
@@ -123,7 +150,15 @@ needed: publishing is by OIDC only.
 
 ## Going live
 
-Do these in order. Until the last one, every run stays a dry run or is refused.
+Do these in order. Until step 9, every run stays a dry run or is refused.
+
+The order matters because of three rules of npm's. npm's trusted publishing cannot publish a
+package's first version (npm/cli issue 8544), and a trusted publisher can be added only to a package
+that exists, so each package is first published by hand. npm never publishes a version that is
+already on the registry, so the workflow's first publish has to be a new version of every package.
+And, in npm's words, "A newly created trusted publisher configuration must complete its first successful publish within 2 days."
+So the version change is prepared before the trusted publishers are added, and merged and
+published right after.
 
 ### 1. Choose the scope and the registry
 
@@ -145,54 +180,100 @@ importing `brand`; `.changeset/config.json`; the tests that name packages; and e
 
 In `scripts/release/settings.ts`, set `scope` and `registry` to the chosen values and empty
 `placeholders`. Check that each package's `repository` still names this repository exactly
-(provenance requires it to match, case and all).
+(provenance requires it to match, case and all). Merge this to `main` through a pull request.
 
 ### 3. Remove `private`
 
 Delete `"private": true` from each shipped package's `package.json` (not from the site), and change
 the two tests that hold it (`tests/package-manifests.test.ts`, "is still private", and
 `tests/workspace-conventions.test.ts`, "is private") to hold the opposite for the shipped packages.
-Then version with changesets (`pnpm changeset`, `pnpm changeset version`) and merge to `main`.
+Merge this to `main` through a pull request. The versions on `main` are now the ones the hand
+publish of step 6 publishes. Nothing can publish them yet: the trusted publishers do not exist, and
+there is no token anywhere.
 
-### 4. Create the `release` environment
+### 4. Protect `main` and the release tags
 
-In the repository's Settings → Environments, create `release` before any real run: GitHub creates an
-environment that a job names on first use, without protection. Give it required reviewers (the
-maintainer), allow only the `main` branch to deploy to it, and add no secrets. Every real publish
-then waits for an approval.
+The `release` environment of step 5 lets only `main` deploy to it, which is only as strong as
+`main`: anyone who can push to `main` can change what the publish job runs. `main` has no branch protection and no rulesets today
+(checked through GitHub's API: no branch protection on `main`, no rulesets in the repository). In
+Settings → Rules → Rulesets, add:
 
-### 5. First publish
+- a **branch ruleset** for the default branch, active, with no bypass: require a pull request before
+  merging (with at least one approval if more than one person maintains the repository), require the
+  status checks of `ci.yml` to pass (`release-dry-run` among them), block force pushes, and restrict
+  deletions;
+- a **tag ruleset** for `release-*` (the tags the `github-release` job creates), active: restrict
+  updates, restrict deletions and block force pushes, so a release's tag cannot be moved or removed
+  once made. Restricting creations as well would stop the job's own token from creating the tag
+  unless the ruleset lets it bypass; that has not been checked here, so leave creations open, and
+  check after the first release that its tag points at the commit the run built.
 
-npm's trusted publishing cannot publish a package's first version (npm/cli issue 8544), and a
-trusted publisher can be set only on a package that exists. So each package is published once by
-hand, from the tarballs a dry run packed and gated:
+### 5. Create the `release` environment
+
+In Settings → Environments, create `release` before any real run: GitHub creates an environment that
+a job names on first use, without protection. Give it required reviewers (the maintainer), allow
+only the `main` branch to deploy to it, and add no secrets. Only the `publish` job runs in it, so a
+real release asks for one approval; the `github-release` job runs only after that approved publish,
+in the same run, and has no environment of its own.
+
+### 6. First publish, by hand
+
+Publish each package once, from the tarballs a dry run packed and gated:
 
 1. Run the Release workflow from `main` with `dry-run` checked, and download its `release` artifact.
-2. In that folder, `sha256sum -c SHA256SUMS`, and compare the SHA-256 of `SHA256SUMS` with the
-   `sums` output of the run's pack job.
-3. Signed in to the registry with two-factor authentication, publish each tarball in build order
-   (the order of `scripts/tarball-gate/packages.ts`): `npm publish <tarball> --access public`.
+   Its dry run should print no refusal; if it prints one, fix what it names first.
+2. In that folder, `sha256sum -c SHA256SUMS`, and compare the SHA-256 of `SHA256SUMS`
+   (`sha256sum SHA256SUMS`) with the `sums` output of the run's pack job.
+3. Signed in to the registry with two-factor authentication, from an empty folder with no `.npmrc`,
+   publish each tarball in build order (the order of `scripts/tarball-gate/packages.ts`):
+   `npm publish <path to the tarball> --access public --registry <the registry>`.
 
-These first versions have no provenance. To give every real version provenance, publish a
-placeholder pre-release here instead (for example `0.0.0-reserved.0` under a dist-tag that is not
-`latest`) and the first real version from the workflow.
+These first versions have no provenance; every later version does. Publish no pre-release this way
+or any other: the release sets no dist-tag, npm 11 refuses to publish a pre-release version without
+`--tag`, and the guard refuses a pre-release version so that a release fails safe rather than
+publishing one.
 
-### 6. Trusted publishing
+### 7. Prepare the next version
 
-For each package, add a trusted publisher on the registry: GitHub Actions, this repository
-(`hynding/identgineer`), the workflow file `release.yml`, and the environment `release`. With npm
-11.15.0 or newer this is
+On a branch, add a changeset that releases every shipped package as a patch, for example
+a new file `first-workflow-release.md` in `.changeset/` (with the chosen scope):
+
+```md
+---
+"@identgineer/tokens": patch
+"@identgineer/variations": patch
+"@identgineer/brand": patch
+"@identgineer/identity": patch
+"@identgineer/tracking": patch
+"@identgineer/components": patch
+"@identgineer/react": patch
+"@identgineer/vue": patch
+---
+
+The first release from the Release workflow, with provenance.
+```
+
+Run `pnpm changeset version`, check that every shipped package's version went up by one patch
+(`git diff -- packages/*/package.json`), commit, and open the pull request. Let CI pass. Do not merge
+it yet.
+
+### 8. Trusted publishing
+
+Do this and step 9 on the same day. For each package, add a trusted publisher on the registry:
+GitHub Actions, this repository (`hynding/identgineer`), the workflow file `release.yml`, and the
+environment `release`. With npm 11.15.0 or newer this is
 `npm trust github <package> --file release.yml --repo hynding/identgineer --env release --allow-publish`.
 Then, in each package's settings, choose "Require two-factor authentication and disallow tokens":
-trusted publishing keeps working, and no token can publish. A trusted publisher that has not
-published within two days expires and has to be added again.
+trusted publishing keeps working, and no token can publish.
 
-### 7. Publish from the workflow
+### 9. Publish from the workflow
 
-Run the Release workflow from `main` with `dry-run` unchecked, and approve the `release`
-environment. The guard runs again; if it refuses, the run says why and nothing is published.
+Within the two days, merge the version pull request of step 7, then run the Release workflow from
+`main` with `dry-run` unchecked, and approve the `release` environment. The guard runs again; if it
+refuses, the run says why and nothing is published. If the two days pass first, remove each trusted
+publisher that has not published and add it again (step 8), then run the workflow.
 
-### 8. Check a provenance attestation and an SBOM
+### 10. Check a provenance attestation and an SBOM
 
 - Provenance is generated only when the repository and the package are public. On the registry's
   page of each package version, the provenance names this repository,
@@ -202,3 +283,4 @@ environment. The guard runs again; if it refuses, the run says why and nothing i
   SBOM. An SBOM's `metadata.component.hashes` is the SHA-512 of its tarball
   (`sha512sum <tarball>`), and its components are the lockfile's packages at the commit the run built.
   A CycloneDX tool can validate the file against the 1.6 schema.
+- Check that the `release-<run number>` tag points at the commit the run built (step 4).
