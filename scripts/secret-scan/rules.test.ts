@@ -73,6 +73,16 @@ describe("findSecrets", () => {
       "a commit pin",
       "      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1",
     ],
+    ["code that passes a password on", "        password: isPassword(input.password),"],
+    ["code that reads a token", "        result.accessToken = tokenText(fields.jwt);"],
+    [
+      "a list of names in Markdown",
+      "Design tokens: `shape.radius.sm|md|lg|pill`; `border.width|style|color` and",
+    ],
+    [
+      "a URL given to a token's name",
+      'const tokenEndpoint = "https://auth.example.com/oauth2/v1/token";',
+    ],
     ["a public key", join("-----BEGIN ", "PUBLIC KEY-----")],
     ["a prefix inside a longer word", join("my", "ghp_", repeatTo(RANDOM62, 36))],
   ])("does not report %s", (_name, line) => {
