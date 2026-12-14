@@ -1,11 +1,13 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
+  assetHeaders,
   contentSecurityPolicy,
   drawsVisitorsLogo,
   headersFile,
   inlineStyles,
   previewFramePolicy,
+  responseHeaders,
   scriptSource,
   securityHeaders,
   styleSource,
@@ -266,12 +268,16 @@ describe("the content security policy of a build with a backend", () => {
   });
 });
 
+const PAGES = (policy: string) => ({ ...securityHeaders(policy), "Cache-Control": "no-cache" });
+const ASSETS = { ...assetHeaders(), "Cache-Control": "no-cache" };
+
 describe("the headers file", () => {
-  it("holds the headers of every response, and those of the files drawn for one visitor", () => {
+  it("holds the headers of every page, of every other response, and those of the files drawn for one visitor", () => {
     expect(
       headersFile("default-src 'none'", ["account/index.html", "dashboard/index.html"]),
     ).toEqual({
-      headers: securityHeaders("default-src 'none'"),
+      headers: PAGES("default-src 'none'"),
+      assets: ASSETS,
       files: {
         "account/index.html": { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" },
         "dashboard/index.html": { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" },
@@ -325,15 +331,64 @@ describe("the headers file", () => {
       files: ["sandbox/brand/index.html"],
       policy: "logos",
     });
-    expect(headers).toEqual(securityHeaders("site"));
+    expect(headers).toEqual(PAGES("site"));
     expect(files).toEqual({
       "account/index.html": { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" },
       "sandbox/brand/index.html": { "Content-Security-Policy": "logos" },
     });
   });
 
+  it("lets a browser keep a file named by its content for a year, beside any other header it has", () => {
+    const { files } = headersFile(
+      "site",
+      [],
+      [],
+      {
+        page: "sandbox/index.html",
+        pagePolicy: "framing",
+        frame: "sandbox/frame/index.html",
+        framePolicy: "frame",
+        frameAssets: ["build/p-1a2b3c4d.js", "build/site.esm.js"],
+        samplePictures: [],
+      },
+      undefined,
+      ["build/p-1a2b3c4d.js", "build/p-5e6f7a8b.entry.js"],
+    );
+    expect(files["build/p-1a2b3c4d.js"]).toEqual({
+      "Access-Control-Allow-Origin": "*",
+      "Cache-Control": "max-age=31536000, immutable",
+    });
+    expect(files["build/p-5e6f7a8b.entry.js"]).toEqual({
+      "Cache-Control": "max-age=31536000, immutable",
+    });
+    expect(files["build/site.esm.js"]).toEqual({ "Access-Control-Allow-Origin": "*" });
+  });
+
   it("holds no file's headers when no page is one visitor's", () => {
-    expect(headersFile("x", [])).toEqual({ headers: securityHeaders("x"), files: {} });
+    expect(headersFile("x", [])).toEqual({ headers: PAGES("x"), assets: ASSETS, files: {} });
+  });
+});
+
+describe("the headers of one response", () => {
+  const file = headersFile("site", ["account/index.html"], [], undefined, undefined, [
+    "build/p-1.js",
+  ]);
+
+  it("are a page's, with the page's own, for a page", () => {
+    expect(responseHeaders(file, "index.html")).toEqual(PAGES("site"));
+    expect(responseHeaders(file, "account/index.html")).toEqual({
+      ...PAGES("site"),
+      "Cache-Control": "no-store",
+      "X-Robots-Tag": "noindex",
+    });
+  });
+
+  it("are those of every other response, with the file's own, for any other file", () => {
+    expect(responseHeaders(file, "assets/site.css")).toEqual(ASSETS);
+    expect(responseHeaders(file, "build/p-1.js")).toEqual({
+      ...ASSETS,
+      "Cache-Control": "max-age=31536000, immutable",
+    });
   });
 });
 
@@ -345,8 +400,19 @@ describe("the security headers", () => {
       "Cross-Origin-Resource-Policy": "same-origin",
       "Permissions-Policy": "camera=(), geolocation=(), microphone=(), payment=(), usb=()",
       "Referrer-Policy": "same-origin",
+      "Strict-Transport-Security": "max-age=63072000",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY",
+    });
+  });
+
+  it("are fewer for a response that is not a page, whose policy lets it run, load and be framed by nothing", () => {
+    expect(assetHeaders()).toEqual({
+      "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+      "Cross-Origin-Resource-Policy": "same-origin",
+      "Referrer-Policy": "same-origin",
+      "Strict-Transport-Security": "max-age=63072000",
+      "X-Content-Type-Options": "nosniff",
     });
   });
 });
