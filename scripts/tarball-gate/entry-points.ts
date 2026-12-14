@@ -58,8 +58,8 @@ const GUARD_NEEDS = [22, 15];
 
 /**
  * `module.registerHooks` is what lets the guard see every resolution, and it came in Node 22.15,
- * two minors after the repository's floor of 22.13. This is repository tooling, run by CI on the
- * current Node 22, so it names the version it needs rather than guarding with a slower API.
+ * below the 22.22.3 the repository needs. This is repository tooling, run by CI on the current
+ * Node 22, so on an older Node it names the version it needs rather than guarding with a slower API.
  */
 export function guardNeedsNode(version: string): string | undefined {
   const [major = 0, minor = 0] = version.split(".").map(Number);

@@ -174,7 +174,7 @@ The entry check needs no network. The third-party packages the tarballs declare 
 peers of `@identgineer/react`, `vue`, the peer of `@identgineer/vue`, and `@angular/core` and `@angular/forms`, the peers of `@identgineer/angular`, with `@angular/compiler`, which its entries are imported after) are linked into the clean project from this
 workspace's installation, and nothing else is: a tarball that imports a package it does not declare
 fails to resolve it, instead of finding a copy the workspace happens to provide. The scripts run
-with a resolution hook (`module.registerHooks`, Node 22.15 or newer, two minors above the repository's floor of 22.13: this is repository tooling run by CI on the current Node 22, so the gate fails with a message naming 22.15 on an older Node instead of using a slower API) that fails any import from a tarball's file that resolves outside the clean
+with a resolution hook (`module.registerHooks`, Node 22.15 or newer: older than the 22.22.3 the repository needs, but the gate still names 22.15 when run on an older Node instead of using a slower API) that fails any import from a tarball's file that resolves outside the clean
 project and the linked packages, so a `node_modules` above the temporary folder cannot satisfy an
 import either. This does not check that the declared version range matches the version installed
 here.
