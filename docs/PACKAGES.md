@@ -2,7 +2,8 @@
 
 Eight packages are meant for user projects. This page lists what each one publishes, what its
 tarball holds, how the repository resolves it while you work on it, and how CI holds the tarball to
-that list. Nothing is published yet: every package is `private: true` until the release task.
+that list. Nothing is published yet: every package is `private: true`, and
+[`PUBLISHING.md`](./PUBLISHING.md) says how a release works and the steps to go live.
 
 ## The scope is a placeholder
 
@@ -77,9 +78,10 @@ While you work in the repository, `exports` points at TypeScript source (`src/in
 on), so the site, the tests and the other packages see an edit without a build and there is no
 stale `dist` to trip over. Each package also has a `publishConfig` with the `exports`, `main` and
 `types` of the tarball, and `pnpm pack` writes those over the manifest it packs. The packed
-`package.json` therefore points at `dist`, has no `publishConfig`, and has its `workspace:*`
-dependencies turned into version ranges (exactly `0.0.0` today). Nothing in the tarball points at
-source.
+`package.json` therefore points at `dist`, has no `publishConfig`, and has its `workspace:`
+dependencies turned into versions: `workspace:*` (between the components and their wrappers) into
+the exact version, `workspace:^` (every other one) into `^<version>`. Nothing in the tarball points
+at source.
 
 The `sideEffects` flags are for the bundlers of the projects that install a package. The site's
 Stencil build (`apps/site/stencil.config.ts`, and only that one) bundles the workspace source
@@ -166,6 +168,10 @@ what makes `brand` build: a workspace link would resolve to source, which tsc wo
 - **Packed README links.** A relative link in a packed `.md` file must name a file the tarball
   holds, so one that leaves the package (`../tokens/README.md`) fails: write the repository's
   absolute URL. Links in code blocks and code spans are examples and are not read.
+
+With `--record <file>`, once every tarball has passed, the gate writes the SHA-256 of each tarball it
+checked to that file; the release packs again and publishes only tarballs with those bytes
+([`PUBLISHING.md`](./PUBLISHING.md)).
 
 The entry check needs no network. The third-party packages the tarballs declare (`@stencil/core`, a dependency of the components, and `react` and `@types/react`, the
 peers of `@identgineer/react`, and `vue`, the peer of `@identgineer/vue`) are linked into the clean project from this
@@ -344,11 +350,11 @@ sizes:
 | Package      | Files | Packed (bytes) | Unpacked (bytes) |
 | ------------ | ----: | -------------: | ---------------: |
 | `tokens`     |   158 |         62,375 |          432,338 |
-| `variations` |    41 |         28,179 |           98,411 |
-| `brand`      |   119 |        171,761 |          573,437 |
+| `variations` |    41 |         28,180 |           98,411 |
+| `brand`      |   119 |        171,763 |          573,438 |
 | `identity`   |    87 |         72,624 |          248,401 |
 | `tracking`   |   107 |         65,828 |          219,155 |
-| `components` |   840 |      1,618,932 |        6,924,256 |
+| `components` |   840 |      1,619,040 |        6,924,446 |
 | `react`      |   135 |         18,881 |           83,789 |
 | `vue`        |   135 |         24,203 |          102,584 |
 
@@ -369,9 +375,11 @@ For the maintainer, before the first publish:
    document for an app's own tests, so they are published. If you would rather not support them as
    public API, move them to the workspace-only list in `tests/package-manifests.test.ts` and drop
    them from `publishConfig`; the site and the components import them by the same names.
-4. **How `workspace:*` is written in the tarball.** `pnpm pack` turns it into an exact version
-   (`0.0.0`). `workspace:^` would give `^0.0.0` ranges. Choose with the versioning scheme.
-5. **`private`.** Left `true` on all eight, as the release task will remove it.
+4. **How `workspace:` is written in the tarball.** Settled with the versioning rule: exact within
+   the components and their wrappers, which are released together, and a caret range across the
+   others ([`PUBLISHING.md`](./PUBLISHING.md#the-versioning-rule)).
+5. **`private`.** Left `true` on all eight; removing it is a step of going live
+   ([`PUBLISHING.md`](./PUBLISHING.md#going-live)), and the release refuses a real publish until then.
 6. **The CommonJS output of the components.** Stencil always writes `dist/cjs` and the loader's
    `index.cjs.js`; they ship but no `exports` entry reaches them. Add a `require` condition, or
    drop them from `files`, when you decide whether CommonJS is supported.
