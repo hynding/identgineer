@@ -186,6 +186,18 @@ describe("what each frame draws", () => {
     expect(frameState(COMPARING, "second")).toEqual(withoutLook(OPEN));
   });
 
+  it("follows the page in the second frame where the second look sets nothing, not the first look's axes", () => {
+    const firstSet = { ...BOTH, compare: {} } as SandboxState;
+    expect(frameState(firstSet, "second")).toEqual({
+      tag: OPEN.tag,
+      props: OPEN.props,
+      slots: OPEN.slots,
+      width: 390,
+    });
+    const partly = { ...BOTH, compare: { variation: { design: "glass" } } } as SandboxState;
+    expect(frameState(partly, "second")?.variation).toEqual({ design: "glass" });
+  });
+
   it("is nothing for the second frame while the view does not compare", () => {
     expect(frameState(OPEN, "second")).toBe(undefined);
     expect(frameState({ ...BOTH, compare: undefined }, "second")).toBe(undefined);
