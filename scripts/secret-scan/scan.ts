@@ -57,14 +57,52 @@ export function scanContent(path: string, content: string): Finding[] {
   return content.split("\n").flatMap((line, index) => scanLine(path, line, index + 1));
 }
 
-function git(root: string, args: readonly string[]): string {
+function gitBytes(root: string, args: readonly string[]): Buffer {
   const run = spawnSync("git", ["--literal-pathspecs", "-c", "core.quotePath=false", ...args], {
     cwd: root,
-    encoding: "utf8",
     maxBuffer: 1024 * 1024 * 1024,
   });
-  if (run.status !== 0) throw new Error(`git ${args.join(" ")} failed: ${run.stderr}`);
+  if (run.status !== 0) {
+    throw new Error(`git ${args.join(" ")} failed: ${run.stderr.toString("utf8")}`);
+  }
   return run.stdout;
+}
+
+const git = (root: string, args: readonly string[]): string =>
+  gitBytes(root, args).toString("utf8");
+
+/** A file's text read as UTF-16, when it starts with that encoding's byte order mark. */
+function utf16Text(bytes: Buffer): string | undefined {
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return bytes.subarray(2).toString("utf16le");
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) {
+    // A trailing odd byte is half a character, which holds nothing to find.
+    const even = bytes.subarray(2, bytes.length - (bytes.length % 2));
+    return Buffer.from(even).swap16().toString("utf16le");
+  }
+  return undefined;
+}
+
+/** Each finding once, in the order first found. */
+function withoutRepeats(findings: readonly Finding[]): Finding[] {
+  const seen = new Set<string>();
+  return findings.filter((finding) => {
+    const key = JSON.stringify(finding);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/**
+ * A file read as bytes and, when it starts with a UTF-16 byte order mark, as UTF-16 too: the mark
+ * alone does not make a file UTF-16, so neither reading can stand in for the other.
+ */
+function scanBytes(path: string, bytes: Buffer): Finding[] {
+  const wide = utf16Text(bytes);
+  return withoutRepeats([
+    ...scanContent(path, bytes.toString("utf8")),
+    ...(wide === undefined ? [] : scanContent(path, wide)),
+  ]);
 }
 
 const GITLINK_MODE = "160000";
@@ -74,17 +112,6 @@ const GITLINK_MODE = "160000";
  * the file it points to, which may be outside the repository. A submodule is refused by name: its
  * files are another repository's, to be scanned there.
  */
-/** A file's text: UTF-16 when it starts with that encoding's byte order mark, UTF-8 otherwise. */
-function decodeText(bytes: Buffer): string {
-  if (bytes[0] === 0xff && bytes[1] === 0xfe) return bytes.subarray(2).toString("utf16le");
-  if (bytes[0] === 0xfe && bytes[1] === 0xff) {
-    // A trailing odd byte is half a character, which holds nothing to find.
-    const even = bytes.subarray(2, bytes.length - (bytes.length % 2));
-    return Buffer.from(even).swap16().toString("utf16le");
-  }
-  return bytes.toString("utf8");
-}
-
 export function scanTree(root: string): Finding[] {
   return git(root, ["ls-files", "-s", "-z"])
     .split("\0")
@@ -105,7 +132,7 @@ export function scanTree(root: string): Finding[] {
       if (stat.isDirectory()) {
         throw new Error(`${path} is tracked as a file but is a directory in the working tree`);
       }
-      return scanContent(path, decodeText(readFileSync(file)));
+      return scanBytes(path, readFileSync(file));
     });
 }
 
@@ -136,6 +163,40 @@ export function addedLines(diff: string): { line: number; text: string }[] {
     }
   }
   return added;
+}
+
+/** A file's bytes at a commit, or nothing when it is not a file there. */
+function blobAt(root: string, revision: string, path: string): Buffer | undefined {
+  const entry = git(root, ["ls-tree", "-z", revision, "--", path]).split("\0")[0] ?? "";
+  const [, type, object] = entry.slice(0, entry.indexOf("\t")).split(" ");
+  return type === "blob" && object !== undefined
+    ? gitBytes(root, ["cat-file", "blob", object])
+    : undefined;
+}
+
+/**
+ * The lines a commit adds to a file it leaves starting with a UTF-16 byte order mark, read as
+ * UTF-16: a line is added when the file before held fewer copies of it. The patch cannot be read
+ * this way, since its lines are cut at every newline byte, not every UTF-16 newline.
+ */
+function addedUtf16Lines(
+  root: string,
+  parent: string,
+  commit: string,
+  path: string,
+): { line: number; text: string }[] {
+  const after = utf16Text(blobAt(root, commit, path) ?? Buffer.alloc(0));
+  if (after === undefined) return [];
+  const copiesBefore = new Map<string, number>();
+  for (const text of utf16Text(blobAt(root, parent, path) ?? Buffer.alloc(0))?.split("\n") ?? []) {
+    copiesBefore.set(text, (copiesBefore.get(text) ?? 0) + 1);
+  }
+  return after.split("\n").flatMap((text, index) => {
+    const left = copiesBefore.get(text) ?? 0;
+    if (left === 0) return [{ line: index + 1, text }];
+    copiesBefore.set(text, left - 1);
+    return [];
+  });
 }
 
 /**
@@ -174,8 +235,10 @@ export function scanCommits(root: string, base: string, head: string): Finding[]
         "--",
         path,
       ]);
-      return addedLines(diff).flatMap(({ line, text }) =>
-        scanLine(path, text, line).map((finding) => ({ ...finding, commit })),
+      return withoutRepeats(
+        [...addedLines(diff), ...addedUtf16Lines(root, parent, commit, path)].flatMap(
+          ({ line, text }) => scanLine(path, text, line).map((finding) => ({ ...finding, commit })),
+        ),
       );
     });
   });
