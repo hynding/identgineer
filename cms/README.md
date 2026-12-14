@@ -443,6 +443,39 @@ refused with 400, on both targets; ingestion still writes and checks it.
   here; Vitest checks the SQL Strapi's `mysql` client is sent. Strapi's on PostgreSQL, and MySQL 8
   itself, were not run.
 
+## Backend hardening
+
+strapi-php, the deployed target, answers every request as `docs/GOING-LIVE.md` ("The backend")
+describes, and these hold it there:
+
+| What                                                                                                                                                                                   | Where                                                                                             | Held by                                                                                               |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| The response headers on every answer (HSTS, `nosniff`, `Referrer-Policy`, `X-Frame-Options`, CORP, `Permissions-Policy`, a policy per kind, `no-store`), CORS only for a listed origin | `protected/app/Security/SecurityHeaders.php`, run on every answer by the `AppServiceProvider`     | `protected/tests/Feature/Security`, `tests/live`                                                      |
+| Production refuses to serve with debug on, a missing or placeholder key, salt, secret or mail credential, or a weak session cookie; debug is off in production whatever it says        | `protected/app/Security/DeploymentCheck.php`, `DeploymentGuard.php`, `RefuseUnsafeDeployment.php` | `tests/deployment-check.test.ts` (plain PHP, in CI), `protected/tests/Feature/Security`, `tests/live` |
+| The admin session cookie `Secure`, `HttpOnly`, `SameSite=Strict`                                                                                                                       | `.env.example`                                                                                    | `tests/deployment-env.test.ts`, `tests/live` (the real `Set-Cookie`)                                  |
+| No dotfile, leftover copy, folder listing or file outside `public/` served by Apache                                                                                                   | `protected/public/.htaccess`, `protected/.htaccess`                                               | `tests/htaccess.apache.test.ts` (Ubuntu's Apache, the site-apache CI job)                             |
+| `/.well-known/security.txt` on the API host, the site's contact and expiry                                                                                                             | `protected/app/Security/SecurityTxt.php`, `protected/config/security-txt.php`                     | `tests/security-txt.test.ts`, `protected/tests/Feature/Security`, `tests/live`                        |
+| No framework page at the host's root                                                                                                                                                   | `protected/routes/web.php` (in place of Laravel's welcome page)                                   | `protected/tests/Feature/Security`, `tests/live`                                                      |
+
+`protected/public/.htaccess` replaces Laravel's own (camis does not write it); a fresh scaffold gets
+it from `camis build`, as every protected file. A protected file deleted here stays in an app built
+before; delete it there by hand (`app/Summary/SummaryNoStore.php`, whose `no-store` every answer now
+gets, is one).
+
+**Local Strapi.** `protected/` cannot add a global middleware to Strapi without replacing camis'
+generated `config/middlewares.ts`, nor configure `strapi::security`, which that file lists with
+Strapi's defaults; and `src/index.ts` is camis' too. Local Strapi therefore answers with Strapi's own
+security headers (not checked here: Strapi is not booted by any script), without the
+`Cross-Origin-Resource-Policy`, `Permissions-Policy`, JSON policy, `no-store` or CORS refusal above,
+and with `X-Powered-By: Strapi`. It is never deployed; camis would need a setting for
+`strapi::security` and `strapi::poweredBy` to close the gap.
+
+**Found in camis.** Laravel's CORS (`fruitcake`) answers its one listed origin to a request from any
+origin when `CAMIS_CORS_ORIGIN` lists only one, which no browser lets read but every probe sees;
+`SecurityHeaders` drops those headers from an answer to any other origin. camis' newer releases add
+their own headers middleware to the API group; the protected one sets the same headers over it, on
+every answer, admin and failures included.
+
 ## Commands
 
 camis is not published to npm. Clone it beside this repository and point `CAMIS_DIR` at it:
@@ -474,20 +507,22 @@ lacks its reason, or if the live contract's server runs with other values for th
 ### Live contract test
 
 `pnpm contract:live` (from the repository root) runs the identity SDK, and the brand kit store of
-`packages/brand` through it, against a real strapi-php backend generated from this directory. It
+`packages/brand` through it, against a real strapi-php backend generated from this directory, then
+probes that backend's answers (`tests/live`, [Backend hardening](#backend-hardening)), one test
+file at a time. It
 needs `CAMIS_DIR` and PHP 8.3 or newer with the extensions Laravel and Filament need (it names the PHP it found when older); the first run also
 needs Composer, as it scaffolds the Laravel app with `camis scaffold filament`, which downloads
 packages from Packagist. `scripts/live-backend.js` then, on every run:
 
 1. writes `generated/live/camis.config.json` (the filament target only, into
    `generated/live/strapi-php`) and runs `camis build` with it;
-2. writes the app's `.env` with a fresh `APP_KEY` and salts and the SDK's settings from
-   `.env.example`, with sqlite, mail to the `log` driver and `APP_ENV=production`; PHP gets only
+2. writes the app's `.env` with a fresh `APP_KEY` and salts, the SDK's and the admin session's
+   settings from `.env.example`, with sqlite, mail to the `log` driver and `APP_ENV=production`; PHP gets only
    the shell's path, home, temp, locale, Composer, proxy and CA variables plus these settings, so
    nothing exported in the shell changes the backend under test;
-3. runs the ingestion and summary handlers' PHPUnit tests (`protected/tests/Feature/Ingest` and
-   `protected/tests/Feature/Summary`) in the app, with the shared vector files, and stops if they
-   fail;
+3. runs the ingestion, summary and security PHPUnit tests (`protected/tests/Feature/Ingest`,
+   `protected/tests/Feature/Summary` and `protected/tests/Feature/Security`) in the app, with the
+   shared vector files, and stops if they fail;
 4. migrates and seeds a fresh sqlite database for each of six servers that differ only in email
    confirmation, hidden account existence, throttle rates and access token lifespan (`main`: off,
    relaxed; `confirmation`: on, relaxed; `disclosing`: on, relaxed, accounts shown as Strapi
@@ -495,7 +530,10 @@ packages from Packagist. `scripts/live-backend.js` then, on every run:
    group, refresh included; `shortLived`: off, relaxed, access tokens living 2 seconds;
    `ingestLimited`: off, relaxed, but ingestion limited to 6 a minute per address and 3 per key;
    all but `disclosing` hide accounts), and serves each with PHP's built-in server on a free
-   port of 127.0.0.1 only, logging to `generated/live/<server>.server.log`;
+   port of 127.0.0.1 only, logging to `generated/live/<server>.server.log`; and serves three more
+   that fail on purpose, unmigrated, each up once it answers at all: `failing` (its database file is
+   missing), `unbootable` (a cache store that does not exist, so the app fails while it boots, with
+   debug on) and `misconfigured` (debug on and a placeholder salt, which production refuses);
 5. writes `generated/live/backend.json` describing them, runs the command after `--` with
    `IDENTITY_LIVE_BACKEND` set to its path, and stops the servers.
 
@@ -508,7 +546,7 @@ the tests'.
 
 Without a command (`CAMIS_DIR=../camis node cms/scripts/live-backend.js`) it serves until
 interrupted, so the suite can be run repeatedly with
-`IDENTITY_LIVE_BACKEND=cms/generated/live/backend.json pnpm vitest run --project identity-live`.
+`IDENTITY_LIVE_BACKEND=cms/generated/live/backend.json pnpm vitest run --project identity-live --project cms-live`.
 Each boot starts with fresh databases, throttle buckets and mail bounds; servers kept up keep them
 between runs, so a rerun within a minute may wait out the throttled server's register window.
 
