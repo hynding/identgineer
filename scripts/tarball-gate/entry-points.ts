@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { ANGULAR_CHECK_SCRIPT, angularCheckProblems } from "./angular-diagnostics.ts";
 import { listEntries, type Entry } from "./entry-list.ts";
 import type { PackedTarball } from "./pack.ts";
 import { typeCheckProblems } from "./tsc-diagnostics.ts";
@@ -26,6 +27,19 @@ export interface EntryPointOptions {
   readonly usageFiles?: Readonly<Record<string, string>>;
   /** Absolute path of `vue-tsc`, which checks the components of `usageFiles`; the script of its bin. */
   readonly vueCompiler?: string;
+  /**
+   * Absolute path of the entry of `@angular/compiler-cli`, which checks the files of `usageFiles` whose
+   * name ends in `.ng.ts`: Angular components, checked with their templates, strictly. No other
+   * compiler reads them, since only Angular's checks a template.
+   */
+  readonly angularCompiler?: string;
+  /**
+   * A module to import before the entries of a package run, by the package's name. A library in the
+   * Angular package format is compiled partially: Node imports it only once Angular's compiler is
+   * loaded (an app's build links it instead). The module's package is linked into the consumer as a
+   * third-party dependency of that package.
+   */
+  readonly preload?: Readonly<Record<string, string>>;
 }
 
 export interface ElementDefinition {
@@ -44,8 +58,8 @@ const GUARD_NEEDS = [22, 15];
 
 /**
  * `module.registerHooks` is what lets the guard see every resolution, and it came in Node 22.15,
- * two minors after the repository's floor of 22.13. This is repository tooling, run by CI on the
- * current Node 22, so it names the version it needs rather than guarding with a slower API.
+ * below the 22.22.3 the repository needs. This is repository tooling, run by CI on the current
+ * Node 22, so on an older Node it names the version it needs rather than guarding with a slower API.
  */
 export function guardNeedsNode(version: string): string | undefined {
   const [major = 0, minor = 0] = version.split(".").map(Number);
@@ -113,7 +127,7 @@ import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 const entries = JSON.parse(readFileSync(new URL("./entries.json", import.meta.url), "utf8"));
 const problems = [];
-for (const { specifier, file, packageName, run, json } of entries) {
+for (const { specifier, file, packageName, run, json, preload } of entries) {
   let resolved;
   try {
     resolved = fileURLToPath(import.meta.resolve(specifier));
@@ -128,6 +142,7 @@ for (const { specifier, file, packageName, run, json } of entries) {
   }
   if (!run) continue;
   try {
+    if (preload !== undefined) await import(preload);
     await (json ? import(specifier, { with: { type: "json" } }) : import(specifier));
   } catch (error) {
     problems.push(specifier + " resolves but does not import under Node: " + String(error.message).split("\\n")[0]);
@@ -135,6 +150,10 @@ for (const { specifier, file, packageName, run, json } of entries) {
 }
 console.log(JSON.stringify(problems));
 `;
+
+function isAngularComponent(name: string): boolean {
+  return name.endsWith(".ng.ts");
+}
 
 function isRunnable(entry: Entry): boolean {
   return entry.typed || entry.file.endsWith(".json");
@@ -144,8 +163,21 @@ function run(command: string, args: readonly string[], cwd: string) {
   return spawnSync(command, args, { cwd, encoding: "utf8" });
 }
 
-function thirdPartyDependencies(packed: readonly PackedTarball[], workspace: readonly string[]) {
+/** The package a module specifier names: its first segment, or its first two when it has a scope. */
+function packageOf(specifier: string): string {
+  const segments = specifier.split("/");
+  return segments.slice(0, specifier.startsWith("@") ? 2 : 1).join("/");
+}
+
+function thirdPartyDependencies(
+  packed: readonly PackedTarball[],
+  workspace: readonly string[],
+  preload: Readonly<Record<string, string>>,
+) {
   const wanted = new Map<string, string>();
+  for (const [packageName, module] of Object.entries(preload)) {
+    wanted.set(packageOf(module), packageName);
+  }
   for (const { contents } of packed) {
     const { dependencies, peerDependencies } = contents.manifest;
     for (const name of [
@@ -169,6 +201,7 @@ function entriesOf(packed: readonly PackedTarball[], options: EntryPointOptions)
       packageName: contents.packageName,
       run: isRunnable(entry) && !options.resolveOnly.includes(contents.packageName),
       json: entry.file.endsWith(".json"),
+      preload: options.preload?.[contents.packageName],
     })),
   );
 }
@@ -199,7 +232,11 @@ export function checkEntryPoints(
     mkdirSync(dirname(target), { recursive: true });
     cpSync(unpackedDirectory, target, { recursive: true });
   }
-  for (const [name, wantedBy] of thirdPartyDependencies(packed, options.workspacePackages)) {
+  for (const [name, wantedBy] of thirdPartyDependencies(
+    packed,
+    options.workspacePackages,
+    options.preload ?? {},
+  )) {
     const installed = options.installedDependency(name, wantedBy);
     if (installed === undefined) {
       problems.push({
@@ -248,6 +285,7 @@ export function checkEntryPoints(
       options.usage,
       options.usageFiles,
       options.vueCompiler,
+      options.angularCompiler,
     ),
   );
   return problems;
@@ -287,12 +325,20 @@ function checkTypes(
   usage: string | undefined,
   usageFiles: Readonly<Record<string, string>> = {},
   vueCompiler?: string,
+  angularCompiler?: string,
 ): Problem[] {
   const components = Object.keys(usageFiles).filter((name) => name.endsWith(".vue"));
   if (components.length > 0 && vueCompiler === undefined) {
     return components.map((name) => ({
       rule: "types",
       message: `${name} is a single-file component, and no compiler of Vue was given to check it`,
+    }));
+  }
+  const angularComponents = Object.keys(usageFiles).filter(isAngularComponent);
+  if (angularComponents.length > 0 && angularCompiler === undefined) {
+    return angularComponents.map((name) => ({
+      rule: "types",
+      message: `${name} is an Angular component, and no compiler of Angular was given to check it`,
     }));
   }
   const typed = entries.filter((entry) => entry.typed);
@@ -311,8 +357,16 @@ function checkTypes(
   const scripts = [
     "types.ts",
     ...(usage === undefined ? [] : ["usage.ts"]),
-    ...Object.keys(usageFiles).filter((name) => !name.endsWith(".vue")),
+    ...Object.keys(usageFiles).filter(
+      (name) => !name.endsWith(".vue") && !isAngularComponent(name),
+    ),
   ];
+  const angularSources = Object.fromEntries(
+    angularComponents.map((name) => [name, usageFiles[name] ?? ""]),
+  );
+  if (angularComponents.length > 0) {
+    writeFileSync(join(consumerDirectory, "angular-check.mjs"), ANGULAR_CHECK_SCRIPT);
+  }
   const compilerOptions = (module: string, moduleResolution: string) => ({
     module,
     moduleResolution,
@@ -340,6 +394,27 @@ function checkTypes(
     const problems = typeCheckProblems(
       run(process.execPath, [compiler, "-p", `tsconfig.${name}.json`], consumerDirectory),
     ).map(where);
+    if (angularComponents.length > 0 && angularCompiler !== undefined) {
+      // Components are checked with their templates, strictly: an input of the wrong type is an error.
+      writeFileSync(
+        join(consumerDirectory, `tsconfig.angular-${name}.json`),
+        JSON.stringify({
+          compilerOptions: compilerOptions(module, moduleResolution),
+          files: angularComponents,
+          angularCompilerOptions: { strictTemplates: true },
+        }),
+      );
+      problems.push(
+        ...angularCheckProblems(
+          run(
+            process.execPath,
+            ["angular-check.mjs", angularCompiler, `tsconfig.angular-${name}.json`],
+            consumerDirectory,
+          ),
+          angularSources,
+        ).map(where),
+      );
+    }
     if (components.length === 0 || vueCompiler === undefined) return problems;
     // Components are checked with their templates, strictly: a prop that does not exist is an error.
     writeFileSync(

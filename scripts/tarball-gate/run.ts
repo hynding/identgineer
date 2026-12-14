@@ -13,6 +13,8 @@ import {
   updateAllowlist,
   type Allowlist,
 } from "./allowlist.ts";
+import { wrapperChecks as angularWrapperChecks } from "./angular-wrapper-checks.ts";
+import { ANGULAR_UNIMPORTED_USAGE, ANGULAR_USAGE } from "./angular-usage.ts";
 import { checkEntryPoints } from "./entry-points.ts";
 import { checkTarball } from "./gate.ts";
 import { packPackage, type PackedTarball } from "./pack.ts";
@@ -30,7 +32,7 @@ import { typedSnippets } from "./readme-snippets.ts";
 import { wrapperChecks } from "./react-wrapper-checks.ts";
 import { wrapperChecks as vueWrapperChecks } from "./vue-wrapper-checks.ts";
 import { VUE_COMPONENT_USAGE, VUE_USAGE } from "./vue-usage.ts";
-import { MODELS } from "../../packages/vue/scripts/models.ts";
+import { MODELS } from "../wrapper-generator/models.ts";
 
 // Stencil's custom elements need a DOM to be imported: their entries are resolved and typed here, and
 // one element module is imported and defined in a DOM implementation (the browser suites do the rest).
@@ -97,7 +99,17 @@ createElement(IdgInput, { ref: createRef<HTMLIdgButtonElement>() });
 createElement(IdgInput, { disabled: "false" });
 void [field, other, dialog, button, plain];
 `;
+// A library in the Angular package format is compiled partially, and Node imports it only once
+// Angular's compiler is loaded, as an Angular app's server does unless its build linked the library.
+const PRELOAD = { "@identgineer/angular": "@angular/compiler" };
 const UPDATE = process.argv.includes("--update");
+
+/** README blocks of an Angular package are components, which only the compiler of Angular checks. */
+function angularComponents(files: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(files).map(([name, text]) => [name.replace(/\.ts$/, ".ng.ts"), text]),
+  );
+}
 
 const NOTES: Partial<Record<ShippedPackageDirectory, readonly string[]>> = {
   components: [
@@ -157,6 +169,10 @@ try {
   const vueCompiler = createRequire(join(REPOSITORY_ROOT, "packages/vue/package.json")).resolve(
     "vue-tsc/bin/vue-tsc.js",
   );
+  // The compiler of Angular is a development dependency of packages/angular, which pins its version.
+  const angularCompiler = createRequire(
+    join(REPOSITORY_ROOT, "packages/angular/package.json"),
+  ).resolve("@angular/compiler-cli");
   const declarations = readFileSync(
     join(REPOSITORY_ROOT, "packages/components/src/components.d.ts"),
     "utf8",
@@ -183,8 +199,19 @@ try {
         "vue-usage.ts": VUE_USAGE,
         "vue-usage.vue": VUE_COMPONENT_USAGE,
         "vue-wrapper-checks.ts": vueWrapperChecks(readElements(declarations), MODELS),
+        ...angularComponents(
+          typedSnippets(
+            "angular-readme",
+            readFileSync(join(REPOSITORY_ROOT, "packages/angular/README.md"), "utf8"),
+          ),
+        ),
+        "angular-usage.ng.ts": ANGULAR_USAGE,
+        "angular-unimported.ng.ts": ANGULAR_UNIMPORTED_USAGE,
+        "angular-wrapper-checks.ng.ts": angularWrapperChecks(readElements(declarations), MODELS),
       },
       vueCompiler,
+      angularCompiler,
+      preload: PRELOAD,
       define: [
         {
           specifier: "@identgineer/components/custom-elements/idg-button",

@@ -85,9 +85,10 @@ describe.each(SHIPPED_PACKAGE_DIRECTORIES)("the manifest of %s", (directory) => 
     ).toEqual([]);
   });
 
-  it("states the Node versions the repository does", () => {
-    const root = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as Manifest;
-    expect(manifest.engines?.node).toBe(root.engines?.node);
+  // A user of a package needs less than the repository does: building the Angular package is what
+  // needs Node 22.22.3.
+  it("states the Node versions the packages are tested on, from 22.13", () => {
+    expect(manifest.engines?.node).toBe(">=22.13");
   });
 });
 

@@ -110,7 +110,8 @@ scripts/              Build tooling (package build, tarball gate)
 
 ## Prerequisites
 
-- Node.js 22.13 or newer (see `.nvmrc`)
+- Node.js 22.22.3 or newer (see `.nvmrc`): building the Angular package runs the Angular CLI, which
+  needs it. The published packages themselves state Node 22.13.
 - pnpm 10 (pinned in `package.json` via `packageManager`; enable with `corepack enable`)
 
 ## Common commands

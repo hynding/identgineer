@@ -79,6 +79,12 @@ export default defineConfig({
       },
       {
         test: {
+          name: "angular",
+          include: ["packages/angular/{src,scripts}/**/*.test.ts"],
+        },
+      },
+      {
+        test: {
           name: "cms",
           include: ["cms/tests/**/*.test.ts"],
         },

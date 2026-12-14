@@ -8,7 +8,7 @@ export const GETTING_STARTED = page({
   body: [
     h2("What you need"),
     bullets(
-      "Node.js 22.13 or newer",
+      "Node.js 22.22.3 or newer",
       ["pnpm 10, which ", code("corepack enable"), " sets up at the version the repository names"],
       "A site that serves static files from its own origin: nothing is loaded from anywhere else",
     ),
