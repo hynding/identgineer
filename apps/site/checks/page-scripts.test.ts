@@ -14,6 +14,16 @@ describe("the scripts of a page, read from the parsed page", () => {
     expect(inline).toEqual([{ text: MARK, place: "head", attributes: [], written: true }]);
   });
 
+  it("takes a script with attributes as written when its tag and text are written as read", () => {
+    const map = '{"integrity":{"/build/p-a.js":"sha384-a"}}';
+    expect(scriptsIn(page(`<script type="importmap">${map}</script>`)).inline).toEqual([
+      { text: map, place: "head", attributes: ["type"], written: true },
+    ]);
+    expect(scriptsIn(page(`<script type=importmap>${map}</script>`)).inline).toEqual([
+      { text: map, place: "head", attributes: ["type"], written: false },
+    ]);
+  });
+
   it("finds a script whatever the case of its tag, and one whose tag has a space", () => {
     expect(scriptsIn(page(`<SCRIPT>${MARK}</SCRIPT>`)).inline).toEqual([
       { text: MARK, place: "head", attributes: [], written: false },

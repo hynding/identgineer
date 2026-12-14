@@ -87,6 +87,15 @@ function readPage(file: string): BuiltPage {
   };
 }
 
+/** The integrity of the bytes a root-relative path is served with. */
+function integrityOfPath(path: string): string {
+  const served = servedFile(path);
+  if (served === undefined) throw new Error(`${path} is not served`);
+  return `sha384-${createHash("sha384")
+    .update(readFileSync(join(WWW, served)))
+    .digest("base64")}`;
+}
+
 /** The file a root-relative path is served from, as the deployment serves it. */
 function servedFile(path: string): string | undefined {
   const file = path.endsWith("/") ? `${path.slice(1)}index.html` : path.slice(1);
@@ -170,11 +179,11 @@ describe.skipIf(!built)("the built site", () => {
     expect(pages.get(file)?.duplicateIds).toEqual([]);
   });
 
-  // One page runs one inline script, the sandbox's, which marks its root before the first paint
-  // when its address turns the compare view on; its policy allows exactly that text by its hash,
-  // and no other page's or the frame's names any.
+  // Every page holds one inline script, its import map, which runs nothing; one page runs one more,
+  // the sandbox's, which marks its root before the first paint when its address turns the compare
+  // view on. Each page's policy allows exactly those texts, by their hashes.
   it.each(htmlFiles)(
-    "%s runs no inline script but the sandbox's mark, allowed by its hash, and every other script is the site's own",
+    "%s runs no inline script but its import map and the sandbox's mark, each allowed by its hash, and every other script is the site's own",
     (file) => {
       const scripts = pages.get(file)?.elements.filter((element) => element.localName === "script");
       expect(scripts?.length).toBeGreaterThan(0);
@@ -195,34 +204,101 @@ describe.skipIf(!built)("the built site", () => {
       // written as: a browser hashes those bytes, not a parser's text.
       const read = scriptsIn(readFileSync(join(WWW, file), "utf8"));
       expect(read.handlers).toEqual([]);
+      const [map, ...own] = inline;
+      expect(map?.getAttribute("type")).toBe("importmap");
+      expect(read.inline[0]).toEqual({
+        text: map?.textContent,
+        place: "head",
+        attributes: ["type"],
+        written: true,
+      });
+      const mapSource = scriptSource(read.inline[0]?.text ?? "");
       if (file !== SANDBOX_PAGE) {
-        expect(inline).toEqual([]);
-        expect(read.inline).toEqual([]);
-        expect(scriptSources).toEqual(["'self'"]);
+        expect(own).toEqual([]);
+        expect(read.inline).toHaveLength(1);
+        expect(scriptSources).toEqual(["'self'", mapSource]);
         return;
       }
-      expect(inline).toHaveLength(1);
-      const [mark] = inline;
+      expect(own).toHaveLength(1);
+      const [mark] = own;
       expect(mark?.parentElement?.localName).toBe("head");
       for (const attribute of ["async", "defer", "type", "nonce"]) {
         expect(mark?.hasAttribute(attribute), attribute).toBe(false);
       }
       // The hash of the bytes as served: the text read, written exactly once as it is read.
-      expect(read.inline).toEqual([
+      expect(read.inline.slice(1)).toEqual([
         { text: mark?.textContent, place: "head", attributes: [], written: true },
       ]);
-      expect(scriptSources).toEqual(["'self'", scriptSource(read.inline[0]?.text ?? "")]);
+      expect(scriptSources).toEqual(
+        ["'self'", ...[mapSource, scriptSource(read.inline[1]?.text ?? "")].sort()].sort(),
+      );
     },
   );
 
+  // A browser checks each file a page loads against the integrity the page gives it, and refuses
+  // it on a mismatch: the bootstrap, the stylesheets and the entry by their elements, and every
+  // module the entry imports, at once or later, by the import map.
+  it.each(htmlFiles)(
+    "%s gives the integrity of the bytes of every script and stylesheet it loads",
+    (file) => {
+      const loading = (pages.get(file)?.elements ?? []).filter(
+        (element) =>
+          (element.localName === "script" && element.hasAttribute("src")) ||
+          (element.localName === "link" && element.getAttribute("rel") === "stylesheet"),
+      );
+      expect(loading.length).toBeGreaterThan(1);
+      for (const element of loading) {
+        const path = element.getAttribute("src") ?? element.getAttribute("href") ?? "";
+        expect(element.getAttribute("integrity"), path).toBe(integrityOfPath(path));
+      }
+    },
+  );
+
+  it.each(htmlFiles)(
+    "%s gives, before any other script, an import map with the integrity of every file of the client build and of the inspector's stylesheet",
+    (file) => {
+      const elements = pages.get(file)?.elements ?? [];
+      const first = elements.find(
+        (element) =>
+          element.localName === "script" || element.getAttribute("rel") === "modulepreload",
+      );
+      expect(first?.getAttribute("type")).toBe("importmap");
+      const map = JSON.parse(first?.textContent ?? "") as Record<string, unknown>;
+      const paths = [
+        ...filesIn(join(WWW, "build")).map((path) => `/${path}`),
+        "/assets/sandbox-inspect.css",
+      ].sort();
+      expect(map).toEqual({
+        integrity: Object.fromEntries(paths.map((path) => [path, integrityOfPath(path)])),
+      });
+      expect(Object.keys(map.integrity as object)).toEqual(paths);
+    },
+  );
+
+  it("asks a browser to refuse any script a page loads without its integrity, by CORS", () => {
+    expect(headersFile.headers["Integrity-Policy"]).toBe("blocked-destinations=(script)");
+    for (const file of htmlFiles) {
+      const scripts = (pages.get(file)?.elements ?? []).filter(
+        (element) => element.localName === "script" && element.hasAttribute("src"),
+      );
+      for (const script of scripts) {
+        const cors =
+          script.getAttribute("type") === "module" ||
+          script.getAttribute("crossorigin") === "anonymous";
+        expect(cors, `${file} ${script.getAttribute("src") ?? ""}`).toBe(true);
+      }
+    }
+  });
+
   it.each(shellFiles)(
-    "%s runs the bootstrap script first in the head, blocking and checked by its integrity",
+    "%s runs the bootstrap script first in the head, after the import map, blocking and checked by its integrity",
     (file) => {
       const elements = pages.get(file)?.elements ?? [];
       const loading = elements.filter((element) =>
         ["script", "link", "style"].includes(element.localName),
       );
-      const bootstrap = loading[0];
+      expect(loading[0]?.getAttribute("type")).toBe("importmap");
+      const bootstrap = loading[1];
       expect(bootstrap?.localName).toBe("script");
       expect(bootstrap?.parentElement?.localName).toBe("head");
       for (const attribute of ["async", "defer", "type"]) {
@@ -283,6 +359,7 @@ describe.skipIf(!built)("the built site", () => {
         element.getAttribute("type") ?? element.getAttribute("crossorigin"),
       ]);
     expect(loading).toEqual([
+      ["script", null, "importmap"],
       ["link", "/assets/tokens.css", "anonymous"],
       ["link", "/assets/sandbox-frame.css", "anonymous"],
       ["script", "/build/site.esm.js", "module"],
@@ -298,21 +375,26 @@ describe.skipIf(!built)("the built site", () => {
   it("serves the sandbox's page and preview frame with their own policies, and lets the frame's opaque origin read every file it loads, and only those", () => {
     const { files } = headersFile;
     const sitePolicy = policy;
-    const [read, ...others] = scriptsIn(readFileSync(join(WWW, SANDBOX_PAGE), "utf8")).inline;
+    const [map, read, ...others] = scriptsIn(readFileSync(join(WWW, SANDBOX_PAGE), "utf8")).inline;
     expect(others).toEqual([]);
     expect(read?.written).toBe(true);
     const mark = read?.text;
     expect(mark).toBeDefined();
+    const mapSource = scriptSource(map?.text ?? "");
+    expect(sitePolicy).toContain(`script-src 'self' ${mapSource};`);
     expect(files[SANDBOX_PAGE]).toEqual({
       "Content-Security-Policy": sitePolicy
         .replace("; base-uri", "; frame-src 'self'; base-uri")
-        .replace("script-src 'self';", `script-src 'self' ${scriptSource(mark ?? "")};`),
+        .replace(
+          `script-src 'self' ${mapSource};`,
+          `script-src 'self' ${[mapSource, scriptSource(mark ?? "")].sort().join(" ")};`,
+        ),
     });
     const frame = files[SANDBOX_FRAME_PAGE.file];
     expect(frame?.["X-Frame-Options"]).toBe("SAMEORIGIN");
     expect(frame?.["X-Robots-Tag"]).toBe("noindex");
     expect(frame?.["Content-Security-Policy"]).toMatch(
-      /^default-src 'none'; script-src 'self'; style-src 'self'[^;]*; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; require-trusted-types-for 'script'; trusted-types 'none'$/,
+      /^default-src 'none'; script-src 'self' 'sha256-[A-Za-z0-9+/]+=*'; style-src 'self'[^;]*; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; require-trusted-types-for 'script'; trusted-types 'none'$/,
     );
     const readable = Object.entries(files)
       .filter(([, headers]) => headers["Access-Control-Allow-Origin"] !== undefined)

@@ -221,6 +221,23 @@ describe("the policy of the sandbox's preview frame", () => {
     expect(policy).not.toMatch(/connect-src|frame-src|unsafe-|https?:|\*|blob:/);
     expect(policy.match(/data:/g)).toEqual(["data:"]);
   });
+
+  it("runs the inline scripts of its own head that it is given, each by its hash, and no other", () => {
+    const map = '{"integrity":{}}';
+    expect(previewFramePolicy([], [map, map])).toBe(
+      [
+        "default-src 'none'",
+        `script-src 'self' ${scriptSource(map)}`,
+        "style-src 'self'",
+        "img-src 'self' data:",
+        "base-uri 'none'",
+        "form-action 'none'",
+        "frame-ancestors 'self'",
+        "require-trusted-types-for 'script'",
+        "trusted-types 'none'",
+      ].join("; "),
+    );
+  });
 });
 
 describe("the content security policy of a build with a backend", () => {
@@ -398,6 +415,7 @@ describe("the security headers", () => {
       "Content-Security-Policy": "default-src 'none'",
       "Cross-Origin-Opener-Policy": "same-origin",
       "Cross-Origin-Resource-Policy": "same-origin",
+      "Integrity-Policy": "blocked-destinations=(script)",
       "Permissions-Policy": "camera=(), geolocation=(), microphone=(), payment=(), usb=()",
       "Referrer-Policy": "same-origin",
       "Strict-Transport-Security": "max-age=63072000",

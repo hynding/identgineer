@@ -19,10 +19,25 @@ function pageWith(importMap: string | undefined): Document {
   return document;
 }
 
-function linksIn(document: Document): string[][] {
-  return [...document.head.querySelectorAll("link")].map((link) =>
-    link.getAttributeNames().map((name) => `${name}=${link.getAttribute(name) ?? ""}`),
-  );
+/**
+ * Every link added to the page's head, with its attributes as it was added: the test's page loads
+ * no stylesheet, so a link fails, and is taken out, as soon as it is added.
+ */
+function linksAddedTo(document: Document): string[][] {
+  const added: string[][] = [];
+  const append = document.head.append.bind(document.head);
+  document.head.append = (...nodes: (Node | string)[]) => {
+    for (const node of nodes) {
+      if (typeof node !== "string" && node.nodeName === "LINK") {
+        const link = node as Element;
+        added.push(
+          link.getAttributeNames().map((name) => `${name}=${link.getAttribute(name) ?? ""}`),
+        );
+      }
+    }
+    append(...nodes);
+  };
+  return added;
 }
 
 describe("loading a stylesheet of the site into the page", () => {
@@ -32,10 +47,9 @@ describe("loading a stylesheet of the site into the page", () => {
         integrity: { [STYLESHEET]: "sha384-inspect", "/build/p-a.js": "sha384-a" },
       }),
     );
+    const added = linksAddedTo(document);
     loadStylesheet(document, STYLESHEET).catch(() => undefined);
-    expect(linksIn(document)).toEqual([
-      ["rel=stylesheet", "integrity=sha384-inspect", `href=${STYLESHEET}`],
-    ]);
+    expect(added).toEqual([["rel=stylesheet", "integrity=sha384-inspect", `href=${STYLESHEET}`]]);
   });
 
   it.each([
@@ -45,9 +59,10 @@ describe("loading a stylesheet of the site into the page", () => {
     ["an import map that is not JSON", "{"],
   ])("refuses it, and links nothing, on %s", async (_, importMap) => {
     const document = pageWith(importMap);
+    const added = linksAddedTo(document);
     await expect(loadStylesheet(document, STYLESHEET)).rejects.toThrow(
       `The page gives no integrity for ${STYLESHEET}`,
     );
-    expect(linksIn(document)).toEqual([]);
+    expect(added).toEqual([]);
   });
 });

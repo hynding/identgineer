@@ -1,13 +1,30 @@
 import type { PageComponent } from "../src/routes.ts";
 import type { PageMetadata } from "./metadata.ts";
 
-/** Same-origin paths of what every page loads. */
+/** A script of the site's own, by its path, and the integrity its bytes are checked against. */
+export interface CheckedScript {
+  readonly src: string;
+  readonly integrity: string;
+}
+
+/** A stylesheet of the site's own, by its path, and the integrity its bytes are checked against. */
+export interface CheckedStylesheet {
+  readonly href: string;
+  readonly integrity: string;
+}
+
+/** Same-origin paths of what every page loads, each with its integrity. */
 export interface DocumentAssets {
-  readonly bootstrap: { readonly src: string; readonly integrity: string };
+  /**
+   * The text of the page's import map, which gives the integrity of each module the page imports
+   * as it runs (`scripts/subresource-integrity.ts`): written as it is and allowed by its hash.
+   */
+  readonly importMap: string;
+  readonly bootstrap: CheckedScript;
   /** A script of the page's own, written into its head as it is and allowed by its hash. */
   readonly inlineScript?: string;
-  readonly stylesheets: readonly string[];
-  readonly moduleScript: string;
+  readonly stylesheets: readonly CheckedStylesheet[];
+  readonly moduleScript: CheckedScript;
   readonly icon: string;
 }
 
@@ -39,6 +56,18 @@ function inlineScriptText(script: string): string {
   return script;
 }
 
+/**
+ * The import map, before any script: a browser takes no import map after a module has started to
+ * load, and every module, the entry's imports included, is checked by the integrity it gives.
+ */
+function importMap(text: string): string {
+  return `<script type="importmap">${inlineScriptText(text)}</script>`;
+}
+
+function moduleScript({ src, integrity }: CheckedScript): string {
+  return `<script type="module" src="${escape(src)}" integrity="${escape(integrity)}"></script>`;
+}
+
 function meta(attribute: "name" | "property", key: string, content: string): string {
   return `<meta ${attribute}="${escape(key)}" content="${escape(content)}">`;
 }
@@ -60,7 +89,9 @@ export function renderDocument({
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
     // Before anything the page loads, so no request leaves with the address in its referrer.
     metadata.referrer === undefined ? "" : meta("name", "referrer", metadata.referrer),
-    `<script src="${escape(assets.bootstrap.src)}" integrity="${escape(assets.bootstrap.integrity)}"></script>`,
+    importMap(assets.importMap),
+    // A request by CORS, as the integrity policy asks of every script (security-headers.ts).
+    `<script src="${escape(assets.bootstrap.src)}" integrity="${escape(assets.bootstrap.integrity)}" crossorigin="anonymous"></script>`,
     assets.inlineScript === undefined
       ? ""
       : `<script>${inlineScriptText(assets.inlineScript)}</script>`,
@@ -75,8 +106,11 @@ export function renderDocument({
     `<meta name="theme-color" content="${escape(metadata.themeColors.light)}" media="(prefers-color-scheme: light)">`,
     `<meta name="theme-color" content="${escape(metadata.themeColors.dark)}" media="(prefers-color-scheme: dark)">`,
     `<link rel="icon" href="${escape(assets.icon)}" type="image/svg+xml">`,
-    ...assets.stylesheets.map((href) => `<link rel="stylesheet" href="${escape(href)}">`),
-    `<script type="module" src="${escape(assets.moduleScript)}"></script>`,
+    ...assets.stylesheets.map(
+      ({ href, integrity }) =>
+        `<link rel="stylesheet" href="${escape(href)}" integrity="${escape(integrity)}">`,
+    ),
+    moduleScript(assets.moduleScript),
   ].filter((line) => line !== "");
   return [
     "<!doctype html>",
@@ -113,14 +147,16 @@ export function renderFrameDocument({
   const head = [
     '<meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
+    importMap(assets.importMap),
     `<title>${escape(title)}</title>`,
     meta("name", "description", description),
     meta("name", "robots", "noindex"),
     `<link rel="icon" href="${escape(assets.icon)}" type="image/svg+xml">`,
     ...assets.stylesheets.map(
-      (href) => `<link rel="stylesheet" href="${escape(href)}" crossorigin="anonymous">`,
+      ({ href, integrity }) =>
+        `<link rel="stylesheet" href="${escape(href)}" integrity="${escape(integrity)}" crossorigin="anonymous">`,
     ),
-    `<script type="module" src="${escape(assets.moduleScript)}"></script>`,
+    moduleScript(assets.moduleScript),
   ];
   return [
     "<!doctype html>",
