@@ -17,11 +17,11 @@ Nothing is published, and the example is never deployed.
 
 ```sh
 pnpm --filter "./packages/*" build
-node scripts/example/example.ts install      # REACT_MAJOR=18 for React 18 (19 is the default)
-node scripts/example/example.ts audit
-node scripts/example/example.ts typecheck     # strict, declaration files checked
-node scripts/example/example.ts build
-pnpm exec playwright test -c scripts/example/playwright.config.ts
+node scripts/example/example.ts react install      # REACT_MAJOR=18 for React 18 (19 is the default)
+node scripts/example/example.ts react audit
+node scripts/example/example.ts react typecheck     # strict, declaration files checked
+node scripts/example/example.ts react build         # vite build, then the development build for the hydration check
+pnpm exec playwright test -c scripts/example/playwright.react.config.ts
 ```
 
 The copy is `$TMPDIR/identgineer-react-example-<major>` (or `REACT_EXAMPLE_WORK`). The smoke test
@@ -36,8 +36,7 @@ joins its data through `form=` and a button submits it, that a listener goes wit
 that server markup hydrates in both majors with no warning, and that the built files hold no `eval`,
 no `new Function`, no inline script and no handler or script-scheme URL.
 
-Hydration is checked on a second, development build (`dist/dev`, from `vite build --mode
-development`, because React reports a mismatch only in development) served under `/dev/`. Only that
+Hydration is checked on a second, development build (`dist/dev`, from the script `build:development`, which only the test tooling calls: `example.ts build` runs it after `build`; `.env.development` makes it React's development build, because React reports a mismatch only in development) served under `/dev/`. Only that
 path gets a different policy: the site's, plus `trusted-types server-markup`, the one policy name the
 page needs to hand server markup to `innerHTML`. CI runs the smoke test for React 18 and 19
 (`react-example` in `.github/workflows/ci.yml`). `IDG_CHROMIUM_PATH` points it at another Chromium

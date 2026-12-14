@@ -98,11 +98,7 @@ function eventDetail(member: ts.TypeElement, source: ts.SourceFile): string {
 }
 
 function isBoolean(member: ts.TypeElement): boolean {
-  return (
-    ts.isPropertySignature(member) &&
-    member.type !== undefined &&
-    member.type.kind === ts.SyntaxKind.BooleanKeyword
-  );
+  return ts.isPropertySignature(member) && member.type?.kind === ts.SyntaxKind.BooleanKeyword;
 }
 
 function lowerFirst(text: string): string {

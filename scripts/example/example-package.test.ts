@@ -4,11 +4,16 @@ import { describe, expect, it } from "vitest";
 import type { ExampleManifest } from "./manifest.ts";
 
 const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8");
-const manifest = JSON.parse(read("../../examples/react/package.json")) as ExampleManifest & {
+interface Manifest extends ExampleManifest {
   scripts: Record<string, string>;
-};
+}
 
-describe("the manifest of examples/react", () => {
+describe.each([
+  { name: "react", wrapper: "@identgineer/react", framework: ["react", "react-dom"] },
+])("the manifest of examples/$name", ({ name, wrapper, framework }) => {
+  const folder = `../../examples/${name}`;
+  const manifest = JSON.parse(read(`${folder}/package.json`)) as Manifest;
+
   it("is private, so that it can be neither published nor mistaken for a package", () => {
     expect(manifest.private).toBe(true);
   });
@@ -28,23 +33,33 @@ describe("the manifest of examples/react", () => {
   it("uses the wrappers and the packages the page itself imports", () => {
     expect(Object.keys(manifest.dependencies)).toEqual(
       expect.arrayContaining([
-        "@identgineer/react",
+        wrapper,
         "@identgineer/tokens",
         "@identgineer/variations",
-        "react",
-        "react-dom",
+        ...framework,
       ]),
     );
   });
 
   it("takes the elements, and toast, from the wrappers: it neither depends on nor imports the components", () => {
     expect(manifest.dependencies).not.toHaveProperty("@identgineer/components");
-    const importers = readdirSync(new URL("../../examples/react/src", import.meta.url))
-      .filter((name) => /\.tsx?$/.test(name))
-      .filter((name) =>
-        read(`../../examples/react/src/${name}`).includes("@identgineer/components"),
-      );
+    const importers = readdirSync(new URL(`${folder}/src`, import.meta.url))
+      .filter((file) => /\.(tsx?|vue)$/.test(file))
+      .filter((file) => read(`${folder}/src/${file}`).includes("@identgineer/components"));
     expect(importers).toEqual([]);
+  });
+
+  it("builds only the page for users in `build`: the development build of the test tooling has a script of its own", () => {
+    // `NODE_ENV=development vite build` is a POSIX shell's syntax, and is not what `build` is for.
+    expect(manifest.scripts.build).toBe("vite build");
+    for (const [script, command] of Object.entries(manifest.scripts)) {
+      expect(command, script).not.toMatch(/\bNODE_ENV=/);
+    }
+    if (name === "react") {
+      expect(manifest.scripts["build:development"]).toBe(
+        "vite build --mode development --base /dev/ --outDir dist/dev",
+      );
+    }
   });
 
   it("runs nothing when it is installed", () => {

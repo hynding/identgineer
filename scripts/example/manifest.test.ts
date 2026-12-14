@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  exampleManifest,
-  installArguments,
-  REACT_MAJORS,
-  type ExampleManifest,
-} from "./manifest.ts";
+import { exampleManifest, installArguments, type ExampleManifest } from "./manifest.ts";
 
 const BASE: ExampleManifest = {
   name: "identgineer-react-example",
@@ -24,9 +19,18 @@ const TARBALLS = {
   "@identgineer/components": "/work/tarballs/identgineer-components-0.0.0.tgz",
 };
 
+const VUE_BASE: ExampleManifest = {
+  name: "identgineer-vue-example",
+  version: "0.0.0",
+  private: true,
+  dependencies: { "@identgineer/vue": "0.0.0", vue: "3.5.47" },
+  devDependencies: { vite: "8.4.2", "vue-tsc": "3.4.1" },
+};
+const VUE_TARBALLS = { "@identgineer/vue": "/work/tarballs/identgineer-vue-0.0.0.tgz" };
+
 describe("exampleManifest", () => {
   it("installs every @identgineer package from its tarball, and the ones they need too", () => {
-    const manifest = exampleManifest(BASE, "19", TARBALLS);
+    const manifest = exampleManifest(BASE, "react", "19", TARBALLS);
     expect(manifest.dependencies["@identgineer/react"]).toBe(
       "file:/work/tarballs/identgineer-react-0.0.0.tgz",
     );
@@ -42,40 +46,58 @@ describe("exampleManifest", () => {
   });
 
   it("keeps the versions the example pins for React 19", () => {
-    const manifest = exampleManifest(BASE, "19", TARBALLS);
+    const manifest = exampleManifest(BASE, "react", "19", TARBALLS);
     expect(manifest.dependencies.react).toBe("19.3.1");
     expect(manifest.devDependencies["@types/react"]).toBe("19.3.3");
     expect(manifest.devDependencies.vite).toBe("8.4.2");
   });
 
   it("pins React 18, its renderer and its types together", () => {
-    const manifest = exampleManifest(BASE, "18", TARBALLS);
+    const manifest = exampleManifest(BASE, "react", "18", TARBALLS);
     expect(manifest.dependencies.react).toBe("18.3.1");
     expect(manifest.dependencies["react-dom"]).toBe("18.3.1");
     expect(manifest.devDependencies["@types/react"]).toMatch(/^18\.3\.\d+$/);
     expect(manifest.devDependencies["@types/react-dom"]).toMatch(/^18\.3\.\d+$/);
   });
 
+  it("keeps the Vue the example pins for the line it is written for, and pins the oldest line it claims", () => {
+    expect(exampleManifest(VUE_BASE, "vue", "3.5", VUE_TARBALLS).dependencies.vue).toBe("3.5.47");
+    const old = exampleManifest(VUE_BASE, "vue", "3.4", VUE_TARBALLS);
+    expect(old.dependencies.vue).toBe("3.4.38");
+    expect(old.devDependencies["vue-tsc"]).toBe("3.4.1");
+  });
+
   it("pins every version exactly, and allows no install script to run", () => {
-    for (const major of REACT_MAJORS) {
-      const manifest = exampleManifest(BASE, major, TARBALLS);
+    const cases = [
+      ["react", "18", BASE, TARBALLS],
+      ["react", "19", BASE, TARBALLS],
+      ["vue", "3.4", VUE_BASE, VUE_TARBALLS],
+      ["vue", "3.5", VUE_BASE, VUE_TARBALLS],
+    ] as const;
+    for (const [name, variant, base, tarballs] of cases) {
+      const manifest = exampleManifest(base, name, variant, tarballs);
       const ranges = [
         ...Object.entries(manifest.dependencies),
         ...Object.entries(manifest.devDependencies),
-      ].filter(([name]) => !name.startsWith("@identgineer/"));
-      for (const [name, range] of ranges) expect(range, name).toMatch(/^\d+\.\d+\.\d+$/);
+      ].filter(([dependency]) => !dependency.startsWith("@identgineer/"));
+      for (const [dependency, range] of ranges) {
+        expect(range, `${name} ${variant} ${dependency}`).toMatch(/^\d+\.\d+\.\d+$/);
+      }
       expect(manifest.pnpm).not.toHaveProperty("onlyBuiltDependencies");
     }
   });
 
   it("names the tarball that is missing for a package the example asks for", () => {
-    expect(() => exampleManifest(BASE, "19", { "@identgineer/tokens": "/x.tgz" })).toThrow(
+    expect(() => exampleManifest(BASE, "react", "19", { "@identgineer/tokens": "/x.tgz" })).toThrow(
       /@identgineer\/react.*no tarball/,
     );
   });
 
-  it("refuses a React major it does not test", () => {
-    expect(() => exampleManifest(BASE, "17", TARBALLS)).toThrow(/React 17.*18 or 19/);
+  it("refuses a variant it does not test", () => {
+    expect(() => exampleManifest(BASE, "react", "17", TARBALLS)).toThrow(/React 17.*18 or 19/);
+    expect(() => exampleManifest(VUE_BASE, "vue", "3.3", VUE_TARBALLS)).toThrow(
+      /Vue 3\.3.*3\.4 or 3\.5/,
+    );
   });
 });
 
