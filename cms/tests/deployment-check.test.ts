@@ -97,6 +97,13 @@ describe.skipIf(!hasPhp)(
       expect(named(problems)).toEqual(["APP_DEBUG"]);
     });
 
+    // protected/config/app.php reads debug as off in production whatever APP_DEBUG says, and keeps
+    // what it said as app.requested_debug, so the setting is still refused until it is fixed.
+    it("refuses APP_DEBUG=true in production though debug was read as off", () => {
+      const [problems = []] = check({ ...sound(), "app.requested_debug": true });
+      expect(named(problems)).toEqual(["APP_DEBUG"]);
+    });
+
     it.each([
       ["missing", null],
       ["empty", ""],
