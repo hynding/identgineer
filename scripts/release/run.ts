@@ -24,10 +24,12 @@ function gatedRecordFile(): string {
   return file;
 }
 
-function runCommand(name: string, args: readonly string[]) {
-  // Only a version is read back; npm's own output (the file list of each tarball) goes to the log.
-  const captured = args[0] === "--version";
+function runCommand(name: string, args: readonly string[], options?: { readonly cwd: string }) {
+  // npm's answers (its version, its configuration, the registry's) are read back; what it and gh
+  // print while they publish (the file list of each tarball) goes to the log.
+  const captured = name === "npm" && args[0] !== "publish";
   const result = spawnSync(name, args, {
+    cwd: options?.cwd,
     encoding: "utf8",
     stdio: ["ignore", captured ? "pipe" : "inherit", "inherit"],
   });

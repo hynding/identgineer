@@ -115,7 +115,8 @@ function recorder(stub: StubNpm = {}) {
   const withoutConfig = (call: Call): string[] => call.args.slice(0, -CONFIG_FLAGS);
   const publishes = (): string[][] =>
     calls.filter((call) => call.args[0] === "publish").map(withoutConfig);
-  const views = (): string[][] => calls.filter((call) => call.args[0] === "view").map(withoutConfig);
+  const views = (): string[][] =>
+    calls.filter((call) => call.args[0] === "view").map(withoutConfig);
   return { run, calls, publishes, views };
 }
 
@@ -150,7 +151,6 @@ describe("publishing the packed tarballs", () => {
     });
     expect(publishes()).toEqual(
       tarballs.map((tarball) => [
-        "npm",
         "publish",
         tarball,
         "--provenance",
@@ -199,7 +199,6 @@ describe("publishing the packed tarballs", () => {
     });
     expect(publishes()).toEqual(
       tarballs.map((tarball) => [
-        "npm",
         "publish",
         tarball,
         "--provenance",
@@ -299,7 +298,7 @@ describe("publishing the packed tarballs", () => {
 
   it("publishes nothing when the release holds two tarballs of one package", () => {
     const { directory } = releaseFolder(LIVE.scope, {});
-    const name = `@example/${SHIPPED_PACKAGE_DIRECTORIES[0] ?? ""}`;
+    const name = `@example/${SHIPPED_PACKAGE_DIRECTORIES[0]}`;
     writeFixtureTarball(join(directory, `${name.slice(1).replace("/", "-")}-1.2.4.tgz`), {
       "package.json": JSON.stringify({ name, version: "1.2.4" }),
     });
@@ -379,7 +378,7 @@ describe("publishing the packed tarballs", () => {
 
   it("before a real publish, asks the registry for each version, without credentials, and skips a version already there with the same tarball", () => {
     const { directory, sums, tarballs } = releaseFolder(LIVE.scope, {});
-    const first = `@example/${SHIPPED_PACKAGE_DIRECTORIES[0] ?? ""}@1.2.3`;
+    const first = `@example/${SHIPPED_PACKAGE_DIRECTORIES[0]}@1.2.3`;
     const { run, publishes, views } = recorder({
       published: { [first]: integrityOf(tarballs[0] ?? "") },
     });
@@ -511,7 +510,9 @@ describe("node scripts/release/run.ts publish", () => {
       expect(run.status, run.stderr).toBe(0);
       expect(calls).toHaveLength(SHIPPED_PACKAGE_DIRECTORIES.length);
       for (const call of calls) {
-        expect(call).toMatch(/^publish \S+\.tgz .*--dry-run --offline --userconfig \S+ --globalconfig \S+ $/);
+        expect(call).toMatch(
+          /^publish \S+\.tgz .*--dry-run --offline --userconfig \S+ --globalconfig \S+ $/,
+        );
       }
       expect(run.stdout + run.stderr).toMatch(/a real publish would be refused/i);
     },

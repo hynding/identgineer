@@ -9,6 +9,7 @@ export interface PackedManifest {
   readonly license?: string;
   readonly dependencies?: Readonly<Record<string, string>>;
   readonly optionalDependencies?: Readonly<Record<string, string>>;
+  readonly publishConfig?: unknown;
 }
 
 function field(block: Buffer, start: number, length: number): string {

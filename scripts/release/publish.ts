@@ -1,4 +1,6 @@
-import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { SHIPPED_PACKAGE_DIRECTORIES } from "../tarball-gate/packages.ts";
 import { verifyChecksums } from "./checksums.ts";
@@ -9,6 +11,7 @@ import { readPackedManifest, tarballFileName, type PackedManifest } from "./tarb
 export type CommandRunner = (
   command: string,
   args: readonly string[],
+  options?: { readonly cwd: string },
 ) => { readonly status: number | null; readonly stdout: string };
 
 export interface PublishOptions {
@@ -65,48 +68,140 @@ function releaseTarballs(directory: string, files: readonly string[], scope: str
 }
 
 /**
+ * npm as the release runs it: in an empty folder of its own, with empty user and global
+ * configuration, so no `.npmrc` in the checkout, above it or in the home folder can choose where
+ * npm publishes or what it publishes with. (npm reads a project `.npmrc` from the nearest folder
+ * with a package.json, which is this one.) The folder is removed afterwards.
+ */
+function isolatedNpm<T>(
+  run: CommandRunner,
+  use: (npm: (args: readonly string[]) => ReturnType<CommandRunner>) => T,
+): T {
+  const folder = mkdtempSync(join(tmpdir(), "identgineer-npm-"));
+  try {
+    writeFileSync(join(folder, "package.json"), "{}\n");
+    writeFileSync(join(folder, "user.npmrc"), "");
+    writeFileSync(join(folder, "global.npmrc"), "");
+    const flags = [
+      "--userconfig",
+      join(folder, "user.npmrc"),
+      "--globalconfig",
+      join(folder, "global.npmrc"),
+    ];
+    return use((args) => run("npm", [...args, ...flags], { cwd: folder }));
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+/** The integrity npm gives a tarball: sha512- and the base64 SHA-512 of its bytes. */
+function integrityOf(path: string): string {
+  return `sha512-${createHash("sha512").update(readFileSync(path)).digest("base64")}`;
+}
+
+function errorCode(stdout: string): string {
+  try {
+    const parsed = JSON.parse(stdout) as { error?: { code?: unknown } };
+    return typeof parsed.error?.code === "string" ? parsed.error.code : "no error code";
+  } catch {
+    return "no error code";
+  }
+}
+
+/**
+ * The tarballs a real publish still has to publish. A version already on the registry with the
+ * same bytes was published by an earlier run that stopped part way, and is skipped; one with other
+ * bytes, or one the registry cannot answer for, stops the whole release before anything publishes.
+ */
+function unpublished(
+  tarballs: readonly Tarball[],
+  npm: (args: readonly string[]) => ReturnType<CommandRunner>,
+  registry: string,
+  log: (line: string) => void,
+): Tarball[] {
+  const problems: string[] = [];
+  const remaining = tarballs.filter(({ path, manifest }) => {
+    const id = `${manifest.name}@${manifest.version}`;
+    const view = npm(["view", id, "dist.integrity", "--json", "--registry", registry]);
+    if (view.status !== 0) {
+      const code = errorCode(view.stdout);
+      if (code === "E404") return true;
+      problems.push(`could not tell whether ${id} is on the registry: ${code}`);
+      return false;
+    }
+    let published: unknown;
+    try {
+      published = JSON.parse(view.stdout);
+    } catch {
+      published = undefined;
+    }
+    if (published === integrityOf(path)) {
+      log(`${id} is already on the registry with this tarball's integrity: skipped`);
+    } else {
+      problems.push(`${id} is already on the registry with other contents (${String(published)})`);
+    }
+    return false;
+  });
+  if (problems.length > 0) {
+    throw new Error(`The publish is refused:\n${problems.map((line) => `  - ${line}`).join("\n")}`);
+  }
+  return remaining;
+}
+
+/**
  * Publishes the tarballs the pack job packed and gated, after checking they are those bytes. A dry
- * run asks npm for `--dry-run` of each and only reports what would stop a real one; a real publish
- * stops before npm runs when the guard refuses.
+ * run asks npm for `--dry-run` of each, offline, and only reports what would stop a real one; a real
+ * publish stops before npm publishes anything when the guard refuses, and skips what an earlier run
+ * already published, so a run that stopped part way can be run again.
  */
 export function publishRelease(options: PublishOptions): { refusals: string[] } {
   const files = verifyChecksums(options.directory, options.expectedSums);
   const tarballs = releaseTarballs(options.directory, files, options.settings.scope);
-  const npmVersion = options.run("npm", ["--version"]).stdout.trim();
-  const refusals = publishRefusals(
-    {
-      ref: options.ref,
-      npmVersion,
-      environment: options.environment,
-      manifests: tarballs.map((tarball) => tarball.manifest),
-    },
-    options.settings,
-  );
-  if (!options.dryRun && refusals.length > 0) {
-    throw new Error(`The publish is refused:\n${refusals.map((line) => `  - ${line}`).join("\n")}`);
-  }
-  for (const { path, manifest } of tarballs) {
-    const args = [
-      "publish",
-      path,
-      "--provenance",
-      "--access",
-      "public",
-      "--registry",
-      options.settings.registry,
-      ...(options.dryRun ? ["--dry-run", "--offline"] : []),
-    ];
-    options.log(`npm ${args.join(" ")}`);
-    if (options.run("npm", args).status !== 0) {
+  const { registry, scope } = options.settings;
+  return isolatedNpm(options.run, (npm) => {
+    const printed = (args: readonly string[]): string => npm(args).stdout.trim();
+    const refusals = publishRefusals(
+      {
+        ref: options.ref,
+        npmVersion: printed(["--version"]),
+        npmRegistries: {
+          registry: printed(["config", "get", "registry", "--registry", registry]),
+          scoped: printed(["config", "get", `${scope}:registry`, "--registry", registry]),
+        },
+        environment: options.environment,
+        manifests: tarballs.map((tarball) => tarball.manifest),
+      },
+      options.settings,
+    );
+    if (!options.dryRun && refusals.length > 0) {
       throw new Error(
-        `npm publish of ${manifest.name}@${manifest.version} failed; nothing after it ran`,
+        `The publish is refused:\n${refusals.map((line) => `  - ${line}`).join("\n")}`,
       );
     }
-  }
-  if (options.dryRun && refusals.length > 0) {
-    options.log(
-      `A real publish would be refused now:\n${refusals.map((line) => `  - ${line}`).join("\n")}`,
-    );
-  }
-  return { refusals };
+    const toPublish = options.dryRun ? tarballs : unpublished(tarballs, npm, registry, options.log);
+    for (const { path, manifest } of toPublish) {
+      const args = [
+        "publish",
+        path,
+        "--provenance",
+        "--access",
+        "public",
+        "--registry",
+        registry,
+        ...(options.dryRun ? ["--dry-run", "--offline"] : []),
+      ];
+      options.log(`npm ${args.join(" ")}`);
+      if (npm(args).status !== 0) {
+        throw new Error(
+          `npm publish of ${manifest.name}@${manifest.version} failed; nothing after it ran`,
+        );
+      }
+    }
+    if (options.dryRun && refusals.length > 0) {
+      options.log(
+        `A real publish would be refused now:\n${refusals.map((line) => `  - ${line}`).join("\n")}`,
+      );
+    }
+    return { refusals };
+  });
 }

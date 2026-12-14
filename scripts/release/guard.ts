@@ -9,15 +9,82 @@ export interface PublishContext {
   readonly ref: string | undefined;
   /** What `npm --version` printed. */
   readonly npmVersion: string;
+  /**
+   * What `npm config get` printed, run exactly as the publish runs npm, for `registry` and for
+   * `<scope>:registry` (npm prints `undefined` for a key nothing sets). npm publishes a scoped
+   * package to the scoped registry when one is set, whatever `--registry` says.
+   */
+  readonly npmRegistries: { readonly registry: string; readonly scoped: string };
   readonly environment: Readonly<Record<string, string | undefined>>;
   /** The package.json of every tarball that would be published. */
-  readonly manifests: readonly Pick<PackedManifest, "name" | "version" | "private">[];
+  readonly manifests: readonly Pick<
+    PackedManifest,
+    "name" | "version" | "private" | "publishConfig"
+  >[];
 }
+
+/** npm reads any `npm_config_*` variable, in any case, as configuration. */
+const REGISTRY_VARIABLE = /^npm_config_(?:@[^:]+:)?registry$/i;
+const CREDENTIAL_VARIABLE = /^npm_config_.*(?:_auth|_authtoken|_password|username)$/i;
+const REGISTRY_KEY = /^(?:@[^:]+:)?registry$/i;
+const PRE_RELEASE = /^\d+\.\d+\.\d+-/;
 
 function isNpmCredential(name: string): boolean {
   const upper = name.toUpperCase();
   if (upper === "NODE_AUTH_TOKEN" || upper === "NPM_TOKEN") return true;
-  return upper.startsWith("NPM_CONFIG_") && /_AUTH(TOKEN)?$/.test(upper);
+  return CREDENTIAL_VARIABLE.test(name);
+}
+
+function sameUrl(actual: string, expected: string): boolean {
+  return (
+    URL.canParse(actual) &&
+    URL.canParse(expected) &&
+    new URL(actual).href === new URL(expected).href
+  );
+}
+
+function registryRefusals(context: PublishContext, settings: ReleaseSettings): string[] {
+  const refusals: string[] = [];
+  const { registry, scoped } = context.npmRegistries;
+  if (!sameUrl(registry, settings.registry)) {
+    refusals.push(`npm's registry is ${registry}, not ${settings.registry}`);
+  }
+  if (scoped !== "undefined" && !sameUrl(scoped, settings.registry)) {
+    refusals.push(`npm's ${settings.scope}:registry is ${scoped}, not ${settings.registry}`);
+  }
+  for (const [name, value] of Object.entries(context.environment)) {
+    if (value !== undefined && REGISTRY_VARIABLE.test(name)) {
+      refusals.push(`${name} is set: the registry comes only from scripts/release/settings.ts`);
+    }
+  }
+  return refusals;
+}
+
+function manifestRefusals(
+  manifest: PublishContext["manifests"][number],
+  settings: ReleaseSettings,
+): string[] {
+  const refusals: string[] = [];
+  if (manifest.private === true) refusals.push(`${manifest.name} is private`);
+  if (!manifest.name.startsWith(`${settings.scope}/`)) {
+    refusals.push(`${manifest.name} is not in the scope ${settings.scope}`);
+  }
+  if (PRE_RELEASE.test(manifest.version)) {
+    refusals.push(
+      `${manifest.name}@${manifest.version} is a pre-release, and the release publishes no pre-release (it sets no dist-tag)`,
+    );
+  }
+  const publishConfig = manifest.publishConfig;
+  if (typeof publishConfig === "object" && publishConfig !== null) {
+    for (const key of Object.keys(publishConfig)) {
+      if (REGISTRY_KEY.test(key)) {
+        refusals.push(
+          `${manifest.name} sets publishConfig["${key}"]: the registry comes only from the settings`,
+        );
+      }
+    }
+  }
+  return refusals;
 }
 
 function isOlderThan(version: string, minimum: readonly number[]): boolean {
@@ -54,12 +121,8 @@ export function publishRefusals(context: PublishContext, settings: ReleaseSettin
       refusals.push(`${name} is set: publishing uses trusted publishing, not a token`);
     }
   }
+  refusals.push(...registryRefusals(context, settings));
   if (context.manifests.length === 0) refusals.push("there is nothing to publish");
-  for (const manifest of context.manifests) {
-    if (manifest.private === true) refusals.push(`${manifest.name} is private`);
-    if (!manifest.name.startsWith(`${settings.scope}/`)) {
-      refusals.push(`${manifest.name} is not in the scope ${settings.scope}`);
-    }
-  }
+  for (const manifest of context.manifests) refusals.push(...manifestRefusals(manifest, settings));
   return refusals;
 }
