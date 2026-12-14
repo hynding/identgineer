@@ -158,6 +158,13 @@ describe("the site-apache job", () => {
     expect(install).toBeLessThan(block.indexOf(TEST));
   });
 
+  // The CMS's .htaccess files under the same Apache (cms/tests/htaccess.apache.test.ts).
+  it("runs the CMS's Apache tests once Apache is installed", () => {
+    const cms = "pnpm vitest run --project cms-apache";
+    expect(at(cms)).toBeGreaterThanOrEqual(0);
+    expect(block.indexOf(INSTALL)).toBeLessThan(block.indexOf(cms));
+  });
+
   it("is held to what the other jobs are: actions pinned by full commit, no stored credentials, no secrets", () => {
     const uses = [...block.matchAll(/^\s+- uses: (\S+)/gm)].map((match) => match[1] ?? "");
     for (const action of uses.filter((name) => !name.startsWith("./"))) {
