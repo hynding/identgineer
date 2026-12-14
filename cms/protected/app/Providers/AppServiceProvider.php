@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Ingest\IngestDatabaseFailures;
-use App\Summary\SummaryNoStore;
+use App\Security\DeploymentGuard;
+use App\Security\SecurityHeaders;
+use App\Security\SecurityTxt;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Foundation\Http\Kernel as HttpKernel;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
 /**
@@ -20,7 +23,8 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        //
+        // As early as a provider can: debug goes off in production before anything else may fail.
+        DeploymentGuard::boot($this->app);
     }
 
     public function boot(): void
@@ -28,7 +32,11 @@ class AppServiceProvider extends ServiceProvider
         IngestDatabaseFailures::register($this->app->make(ExceptionHandler::class));
         $kernel = $this->app->make(Kernel::class);
         if ($kernel instanceof HttpKernel) {
-            $kernel->prependMiddleware(SummaryNoStore::class);
+            // First of the global middleware: it wraps every other layer and every answer.
+            $kernel->prependMiddleware(SecurityHeaders::class);
+        }
+        if (! $this->app->routesAreCached()) {
+            Route::get(SecurityTxt::PATH, SecurityTxt::class);
         }
     }
 }

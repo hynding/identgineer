@@ -7,8 +7,8 @@
 //   node cms/scripts/live-backend.js                        serve until interrupted (Ctrl-C)
 //
 // The command gets IDENTITY_LIVE_BACKEND, the path of a JSON file describing the servers. Before
-// booting them it runs the app's PHPUnit tests of the protected ingestion and summary code
-// (tests/Feature/Ingest, tests/Feature/Summary),
+// booting them it runs the app's PHPUnit tests of the protected ingestion, summary and security code
+// (tests/Feature/Ingest, tests/Feature/Summary, tests/Feature/Security),
 // with the vector files they share with the TypeScript tests. Each server logs its requests to
 // <live dir>/<name>.server.log, on a free port (one of IDENTITY_LIVE_PORTS, first-last, when set).
 // A server that exits stops the run at once; SIGINT, SIGTERM and SIGHUP are passed on to the
@@ -419,13 +419,13 @@ const prepareDatabase = async (env) => {
 };
 
 /**
- * The app's PHPUnit tests of the protected ingestion and summary code, reading the vector files the
+ * The app's PHPUnit tests of the protected ingestion, summary and security code, reading the vector files the
  * TypeScript tests read, so both targets' handlers answer alike. phpunit.xml sets the testing environment (an
  * in-memory sqlite, the array cache); the rest comes from the .env written above.
  */
 const runPhpTests = async () => {
-  step("running the ingestion and summary handlers' PHPUnit tests");
-  const suites = ["tests/Feature/Ingest", "tests/Feature/Summary"];
+  step("running the ingestion, summary and security PHPUnit tests");
+  const suites = ["tests/Feature/Ingest", "tests/Feature/Summary", "tests/Feature/Security"];
   await run("php", ["vendor/bin/phpunit", "--colors=never", ...suites], {
     cwd: APP_DIR,
     env: phpEnvironment({
