@@ -189,6 +189,18 @@ describe("naming the client build's chunks by their final bytes", () => {
     expect(contentOf.size).toBe(6 + 5 + 2 + 3 + 3);
   });
 
+  it("renames, when one byte of one chunk of a ring of three changes, all three", () => {
+    const ring = (first: string): Map<string, string> =>
+      new Map([
+        ["p-GGGGGGGG.js", `${first};import"./p-HHHHHHHH.js";`],
+        ["p-HHHHHHHH.js", 'h;import"./p-IIIIIIII.js";'],
+        ["p-IIIIIIII.js", 'i;import"./p-GGGGGGGG.js";'],
+      ]);
+    const before = namedByContent(ring("g"), new Set()).renames;
+    const after = namedByContent(ring("G"), new Set()).renames;
+    for (const [old, name] of before) expect(after.get(old), old).not.toBe(name);
+  });
+
   it("names a chunk that names itself by its new name, and leaves it so when named again", () => {
     const { files, renames: renamed } = namedByContent(
       new Map([["p-SSSSSSSS.js", 'export const s="./p-SSSSSSSS.js";']]),
