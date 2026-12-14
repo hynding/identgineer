@@ -48,6 +48,7 @@ describe("the budgets", () => {
       cssBytes: 28_300,
       fontBytes: 0,
       imageBytes: 0,
+      documentBytes: 43_900,
       requestCount: 55,
     });
   });
@@ -68,8 +69,9 @@ describe("the budgets", () => {
     });
     expect(budgetFor("/sandbox/")).toEqual({
       ...DEFAULT_BUDGET,
-      javascriptBytes: 168_400,
+      javascriptBytes: 168_200,
       cssBytes: 40_000,
+      documentBytes: 93_500,
     });
     expect(budgetFor("/sandbox/frame/")).toEqual(DEFAULT_BUDGET);
     expect(budgetFor("/")).toEqual(DEFAULT_BUDGET);
@@ -78,24 +80,70 @@ describe("the budgets", () => {
 
   // The most each page measured, in full Chromium over five runs (the bytes are the same in every
   // run): the pages with limits of their own, then the most of every other page.
-  const MEASURED: Readonly<Record<string, { javascriptBytes: number; cssBytes: number }>> = {
-    default: { javascriptBytes: 133_941, cssBytes: 27_986 },
-    "/sandbox/": { javascriptBytes: 166_650, cssBytes: 39_521 },
-    "/sandbox/brand/": { javascriptBytes: 167_056, cssBytes: 30_953 },
-    "/sandbox/identity/": { javascriptBytes: 139_510, cssBytes: 29_576 },
-    "/sandbox/tracking/": { javascriptBytes: 141_735, cssBytes: 29_784 },
-    "/components/idg-brand-editor/": { javascriptBytes: 181_579, cssBytes: 27_986 },
-    "/components/idg-brand-export/": { javascriptBytes: 181_579, cssBytes: 27_986 },
-    "/components/idg-brand-guidelines/": { javascriptBytes: 154_762, cssBytes: 27_986 },
-    "/components/idg-brand-logo/": { javascriptBytes: 154_762, cssBytes: 27_986 },
-    "/components/idg-brand-swatches/": { javascriptBytes: 154_762, cssBytes: 27_986 },
+  const MEASURED: Readonly<
+    Record<string, { javascriptBytes: number; cssBytes: number; documentBytes: number }>
+  > = {
+    default: { javascriptBytes: 133_868, cssBytes: 27_986, documentBytes: 43_373 },
+    "/sandbox/": { javascriptBytes: 166_508, cssBytes: 39_521, documentBytes: 92_529 },
+    "/sandbox/brand/": { javascriptBytes: 166_983, cssBytes: 30_953, documentBytes: 35_952 },
+    "/sandbox/identity/": { javascriptBytes: 139_437, cssBytes: 29_576, documentBytes: 25_787 },
+    "/sandbox/tracking/": { javascriptBytes: 141_662, cssBytes: 29_784, documentBytes: 33_070 },
+    "/components/idg-brand-editor/": {
+      javascriptBytes: 181_506,
+      cssBytes: 27_986,
+      documentBytes: 37_854,
+    },
+    "/components/idg-brand-export/": {
+      javascriptBytes: 181_506,
+      cssBytes: 27_986,
+      documentBytes: 30_264,
+    },
+    "/components/idg-brand-guidelines/": {
+      javascriptBytes: 154_689,
+      cssBytes: 27_986,
+      documentBytes: 30_065,
+    },
+    "/components/idg-brand-logo/": {
+      javascriptBytes: 154_689,
+      cssBytes: 27_986,
+      documentBytes: 28_325,
+    },
+    "/components/idg-brand-swatches/": {
+      javascriptBytes: 154_689,
+      cssBytes: 27_986,
+      documentBytes: 28_480,
+    },
   };
+
+  // The limits before the client build's chunks were named by their bytes, which naming them so
+  // was not to raise (issue 143): each page's JavaScript and style may cost no more than then.
+  const BEFORE: Readonly<Record<string, { javascriptBytes: number; cssBytes: number }>> = {
+    default: { javascriptBytes: 135_300, cssBytes: 28_300 },
+    "/sandbox/": { javascriptBytes: 168_300, cssBytes: 40_000 },
+    "/sandbox/brand/": { javascriptBytes: 168_700, cssBytes: 31_300 },
+    "/sandbox/identity/": { javascriptBytes: 140_900, cssBytes: 29_900 },
+    "/sandbox/tracking/": { javascriptBytes: 143_100, cssBytes: 30_100 },
+    "/components/idg-brand-editor/": { javascriptBytes: 183_400, cssBytes: 28_300 },
+    "/components/idg-brand-export/": { javascriptBytes: 183_400, cssBytes: 28_300 },
+    "/components/idg-brand-guidelines/": { javascriptBytes: 156_300, cssBytes: 28_300 },
+    "/components/idg-brand-logo/": { javascriptBytes: 156_300, cssBytes: 28_300 },
+    "/components/idg-brand-swatches/": { javascriptBytes: 156_300, cssBytes: 28_300 },
+  };
+
+  it.each(Object.entries(BEFORE))(
+    "allow %s no more JavaScript or style than before the chunks were named by their bytes",
+    (page, before) => {
+      const budget = page === "default" ? DEFAULT_BUDGET : budgetFor(page);
+      expect(budget.javascriptBytes).toBeLessThanOrEqual(before.javascriptBytes);
+      expect(budget.cssBytes).toBeLessThanOrEqual(before.cssBytes);
+    },
+  );
 
   it.each(Object.entries(MEASURED))(
     "hold %s to a little over the most it measured: about 1%, rounded up to the hundred",
     (page, measured) => {
       const budget = page === "default" ? DEFAULT_BUDGET : budgetFor(page);
-      for (const limit of ["javascriptBytes", "cssBytes"] as const) {
+      for (const limit of ["javascriptBytes", "cssBytes", "documentBytes"] as const) {
         expect(budget[limit], `${page} ${limit}`).toBe(
           Math.max(
             Math.ceil((measured[limit] * 1.01) / 100) * 100,
