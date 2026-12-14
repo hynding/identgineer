@@ -1,0 +1,42 @@
+import { existsSync, readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { STRICT_TRANSPORT_SECURITY } from "../apps/site/scripts/security-headers.ts";
+import {
+  PLACEHOLDER_SECURITY_CONTACT,
+  SECURITY_TXT_EXPIRES,
+} from "../apps/site/scripts/security-txt.ts";
+import { PLACEHOLDER_SITE_URL } from "../apps/site/scripts/site-url.ts";
+
+const PAGE = new URL("../docs/GOING-LIVE.md", import.meta.url);
+
+// Every placeholder the build uses is listed in one place, with what to do before going live.
+describe("the going-live notes", () => {
+  const text = existsSync(PAGE) ? readFileSync(PAGE, "utf8") : "";
+
+  it.each([
+    ["the site's address", PLACEHOLDER_SITE_URL, "IDG_SITE_URL"],
+    ["the security contact", PLACEHOLDER_SECURITY_CONTACT, "PLACEHOLDER_SECURITY_CONTACT"],
+    ["security.txt's expiry", SECURITY_TXT_EXPIRES, "SECURITY_TXT_EXPIRES"],
+    ["Strict Transport Security", STRICT_TRANSPORT_SECURITY, "STRICT_TRANSPORT_SECURITY"],
+  ])("name %s, its value and where it is set", (_name, value, setting) => {
+    const row = text.split("\n").find((line) => line.includes(`\`${value}\``));
+    expect(row, value).toBeDefined();
+    expect(row).toContain(`\`${setting}\``);
+  });
+
+  it("name every module and override the generated .htaccess needs", () => {
+    for (const name of [
+      "mod_headers",
+      "mod_rewrite",
+      "mod_mime",
+      "mod_dir",
+      "FileInfo",
+      "AuthConfig",
+      "Indexes",
+      "Options",
+      "FollowSymLinks",
+    ]) {
+      expect(text).toContain(`\`${name}\``);
+    }
+  });
+});
