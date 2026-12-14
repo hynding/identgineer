@@ -41,7 +41,9 @@ import {
   drawsVisitorsLogo,
   previewFramePolicy,
 } from "./security-headers.ts";
+import { HTACCESS_FILE, htaccess } from "./htaccess.ts";
 import { prepareServerDocument } from "./server-document.ts";
+import { CONTENT_TYPES } from "./static-server.ts";
 import { siteUrlFrom } from "./site-url.ts";
 import { robotsTxt, sitemapXml } from "./sitemap.ts";
 
@@ -331,13 +333,19 @@ async function prerender(): Promise<void> {
     files: logoFiles,
     policy: contentSecurityPolicy(styles, backend?.origin, { dataImages: true }),
   };
+  const headers = headersFile(
+    policy,
+    privateFiles,
+    secretAddressFiles,
+    sandbox,
+    logoPages,
+    immutableFiles,
+  );
+  write(HEADERS_FILE, `${JSON.stringify(headers, null, 2)}\n`);
+  // The same headers for Apache, which shared hosting runs, as the local server sends from the file.
   write(
-    HEADERS_FILE,
-    `${JSON.stringify(
-      headersFile(policy, privateFiles, secretAddressFiles, sandbox, logoPages, immutableFiles),
-      null,
-      2,
-    )}\n`,
+    HTACCESS_FILE,
+    htaccess({ headers, contentTypes: CONTENT_TYPES, host: siteUrl.hostname }),
   );
   console.log(`Prerendered ${String(pages.length)} pages for ${siteUrl.href}`);
 }
