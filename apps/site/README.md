@@ -1060,8 +1060,8 @@ mock is held to only through the fake.
 gzip transfers them): 265,307 of JavaScript in 45 requests (the default allows 295,000 and 55), 43,892
 of CSS, a layout shift of 0, performance 100 and TBT under 70 ms. The CSS is over the default 40,000, so
 the page has its own entry in `PAGE_BUDGETS` (44,000), with the reason beside it: the page loads a
-fourth stylesheet, `demo.css` (named `identity-demo.css` until the tracking demo shared it), 1,161 bytes as gzip (served without the comments of its source, which saved about 1,000 bytes of gzip), and each file costs the site's response
-headers, about 4 KB, on top of the three stylesheets' 38.5 KB. The table cards' stylesheet is linked
+fourth stylesheet, `demo.css` (named `identity-demo.css` until the tracking demo shared it), 1,161 bytes as gzip (served without the comments of its source, which saved about 1,000 bytes of gzip), and each file cost the site's response
+headers, about 4 KB then (a page's; other files now have short headers of their own, "Shared hosting"), on top of the three stylesheets' 38.5 KB. The table cards' stylesheet is linked
 by every page of the shell (a build check holds that), and a rule added to `site.css` would be loaded
 by every page, so the page keeps its own. Two things keep the script small: the prerendered page
 draws none of the forms, the profile or the menu (they are drawn in the browser once the client has
@@ -1728,6 +1728,20 @@ page that needs more is named in `PAGE_BUDGETS` with its reason, and may not be 
 | Fonts, images            | 0      | 0                                                                                                                                                         |
 | Requests                 | 55     | 51 (the home page in every layout; the brand demo 46)                                                                                                     |
 
+The figures in this section were measured while every response carried a page's headers, its
+policy of about 3.5 KB among them. Since the site was given an `.htaccess` (below, "Shared hosting"),
+only pages are sent that policy, and every other file gets about 300 bytes of headers of its own.
+No budget was changed for it; what each page transfers fell, measured with `node lighthouse/run.ts`
+in full Chromium over five runs, before and after (bytes as gzip transfers them):
+
+| Page                 | JavaScript before | after   | CSS before | after  | Requests |
+| -------------------- | ----------------- | ------- | ---------- | ------ | -------- |
+| `/`                  | 279,635           | 133,637 | 38,723     | 27,986 | 50       |
+| `/sandbox/`          | 291,196           | 166,539 | 60,995     | 39,521 | 48       |
+| `/sandbox/brand/`    | 295,188           | 166,990 | 45,269     | 30,953 | 46       |
+| `/sandbox/identity/` | 264,096           | 139,458 | 43,892     | 29,576 | 45       |
+| `/sandbox/tracking/` | 273,428           | 141,670 | 44,100     | 29,784 | 47       |
+
 The sandbox's snippets and accessibility notes, with the slot editor, are held to the default 295,000
 bytes of JavaScript and the sandbox's own 62,000 of CSS. Built whole into the page, the writers,
 the panel and `idg-tabs` with its two elements took its JavaScript from 281 KB to 294,706
@@ -1748,7 +1762,7 @@ with no budget changed; the script is within the default. A panel built whole in
 from the first paint, was measured first and cost 296,845 and then 296,739 bytes of JavaScript,
 over the budget, so the tabs are drawn as labels until the panel mounts, and a test holds them to
 the real list's measures. Requests, not code, are what the snippets cost here: each script the
-page fetches adds the site's headers (about 4 KB) to its transfer, and the frame fetches the
+page fetches adds its response headers to its transfer (a page's, about 4 KB, until other files got short ones of their own), and the frame fetches the
 page's shared scripts again. A module that the panel shares with the page, or with the gate, is a
 chunk of its own that every visit fetches, once more for the frame: the first merge with the slot
 editor made two of them (the catalogue's checker, and the tab list) and measured 303,298 bytes.

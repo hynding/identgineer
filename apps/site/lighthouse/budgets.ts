@@ -54,7 +54,8 @@ export const PAGE_BUDGETS: Readonly<Record<string, PageBudget>> = {
     reason:
       "The page loads a stylesheet of its own besides the tokens, the site's and the table cards' " +
       "(assets/demo.css, 5,596 bytes, 1,161 as gzip). Each file is transferred with the " +
-      "response headers the site sends, about 4 KB, so the fourth costs 5.4 KB over the three's " +
+      "response headers a page has (about 4 KB when this was measured, before files other than pages " +
+      "were given short headers of their own), so the fourth cost 5.4 KB over the three's " +
       "38.5 KB: 43,892 bytes in every run (JavaScript 265,307, within the default). The table " +
       "cards' file is linked by every page of the shell (checks/built-site.test.ts), and a rule " +
       "added to the site's own stylesheet would be loaded by every page, so the page keeps its own.",
@@ -65,7 +66,8 @@ export const PAGE_BUDGETS: Readonly<Record<string, PageBudget>> = {
       "The page loads one stylesheet of its own besides the tokens, the site's and the table cards' " +
       "(assets/tracking-demo.css, 7,305 bytes: the identity demo's rules, 5,596, then the page's " +
       "own, in one file built when the page is prerendered). Each file is transferred with the " +
-      "response headers the site sends, about 4 KB, so the fourth costs 5.6 KB over the three's " +
+      "response headers a page has (about 4 KB when this was measured, before files other than pages " +
+      "were given short headers of their own), so the fourth cost 5.6 KB over the three's " +
       "38.5 KB: 44,100 bytes in every run (JavaScript 274,624, within the default). The shared " +
       "rules are not in the site's own stylesheet, which every page loads.",
     limits: { cssBytes: 44_200 },
