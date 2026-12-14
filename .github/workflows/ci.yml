@@ -94,8 +94,8 @@ jobs:
     # The Vue wrappers as a user receives them: the packages are packed as a publish would pack them,
     # and installed from the tarballs (not the workspace) into a copy of examples/vue outside it,
     # which is audited, type-checked with declaration files checked, built, and driven in a browser
-    # under a strict CSP. One run for the lowest Vue the wrappers claim and one for the newest tested. Nothing is published
-    # and the example is never deployed.
+    # under a strict CSP. One run for the lowest Vue the wrappers claim and one for the newest tested.
+    # Nothing is published and the example is never deployed.
     name: vue example (Vue ${{ matrix.vue }})
     runs-on: ubuntu-latest
     timeout-minutes: 15

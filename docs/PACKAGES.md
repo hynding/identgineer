@@ -279,7 +279,9 @@ the audit.
 components as a dependency (written `0.0.0` in the tarball), and `vue`, `^3.5.42`, as its only peer.
 The floor is 3.5.42 because every earlier Vue (3.4 included, which has no fix) carries a high
 advisory in `@vue/server-renderer`, GHSA-g2v6-rqmx-r4w6, fixed from 3.5.42, which the example's
-audit (blocking at high) reports; Vue 3.4 also has no Trusted Types support. The range is tested at
+audit (blocking at high) reports; Vue 3.4 also has no Trusted Types support. Vue's Trusted Types policy needs naming in a policy of `trusted-types 'none'` (`trusted-types vue`),
+which lets Vue's own markup from strings, `v-html` included, through; the Vue README and the example
+README say what that means for an integrator. The range is tested at
 its floor and at the newest version pinned (3.5.42 and 3.5.47) by the example app, which `vue-tsc`
 type-checks and a browser drives against each; the unit tests run against 3.5.47. The wrappers are
 generated into `packages/vue/src/generated` by the same reader of the components' declarations as the
@@ -295,7 +297,8 @@ What is Vue's own, and tested:
   `idgInput`), `idg-select`, `idg-radio-group`, `idg-tabs` and `idg-property-picker` (`value`, from
   `idgChange`), `idg-checkbox` and `idg-switch` (`checked`, from `idgChange`). A test holds the
   table to the rule behind it (a `value` or `checked` property and an `idgChange` or `idgInput`
-  event): a new element that fits the rule fails until it is decided.
+  event): a new element that fits the rule fails until it is decided. On the two text controls
+  `.trim`, `.number` and `.lazy` work as on an `<input>`, and keep what the user types.
 - **Typed props, emits, slots and a typed `$el`** (the element, `HTMLIdgInputElement`, which is not
   assignable to `HTMLElement`): each wrapper is a constructor type with `$props`, `$emit` (one
   overload for each event), `$slots` and `$el`. Properties are set as properties and `form` (and the
@@ -303,8 +306,10 @@ What is Vue's own, and tested:
   property.
 - **Server rendering**: importing in Node does not throw and defines nothing; `renderToString` renders
   the tag, its slots and the attributes passed on; properties, `class` and the model are applied in
-  the browser. Hydrating that markup raises no warning (tested in a browser engine's DOM against
-  Vue's development build, with an element that adds a class and an attribute to itself).
+  the browser. Hydrating that markup raises no warning: unit-tested in happy-dom
+  against Vue's development build (with an element that adds a class and an attribute to itself, as
+  Stencil's do), and smoke-tested in Chromium on a development build of the example that hydrates
+  server-rendered markup.
 
 The gate holds it to what a project writes, as for React, with `vue-tsc` where a template is
 involved:
@@ -343,9 +348,9 @@ sizes:
 | `brand`      |   119 |        171,761 |          573,437 |
 | `identity`   |    87 |         72,624 |          248,401 |
 | `tracking`   |   107 |         65,828 |          219,155 |
-| `components` |   840 |      1,618,932 |        6,924,256 |
+| `components` |   840 |      1,618,930 |        6,924,256 |
 | `react`      |   135 |         18,881 |           83,789 |
-| `vue`        |   135 |         22,131 |           95,945 |
+| `vue`        |   135 |         24,190 |        102,524 |
 
 Each tarball holds `package.json`, `README.md`, `LICENSE` and the built folder. The components
 tarball also holds Stencil's `loader` folder and keeps the CommonJS output (`dist/cjs`, 27 chunks

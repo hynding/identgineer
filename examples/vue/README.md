@@ -27,9 +27,15 @@ The copy is `$TMPDIR/identgineer-vue-example-<version>` (or `VUE_EXAMPLE_WORK`).
 `dist` on port 5776 (`VUE_EXAMPLE_PORT` changes it) with the site's own policy,
 `contentSecurityPolicy([])` of `apps/site/scripts/security-headers.ts`, with one change: Vue's runtime
 creates a Trusted Types policy called `vue` as it loads, which the site's `trusted-types 'none'` reports
-as a violation (nothing is blocked), so the example is served with `trusted-types vue`: the site's
-policy plus that one name, which is what an integrator under that policy must add. One test serves the
-page under the site's unchanged policy: the page works and the only reports are those about `'vue'`.
+as a violation, so the example is served with `trusted-types vue`: the site's policy plus that one
+name (React's example is served with the site's policy exactly). The policy is pinned as a string in
+the tests. Two things follow for an integrator under the site's policy. First, the name is not
+optional: the page loads without it, but Vue sets markup from a string for a run of 20 or more
+static elements (the "Show the notes" list of this page), and under `'none'` the browser refuses it
+and the list is not rendered; one test shows that, and another that the list renders under
+`trusted-types vue`. Second, the `vue` policy passes every string through, so once it is allowed
+`v-html` and any other markup Vue sets from a string is no longer held by Trusted Types: sanitise
+what you give to `v-html`, or do not use it. The example uses neither.
 The app is built with the runtime-only Vue (the templates are compiled
 at build time), so the policy needs no `unsafe-eval`; the test also checks that the built files hold no
 `eval`, no `new Function`, no inline script and no handler or script-scheme URL.

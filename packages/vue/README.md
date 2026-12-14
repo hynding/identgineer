@@ -102,8 +102,13 @@ directly as well, keep it at the version the wrappers ask for.
 - **Slots: the default one, and the element's named ones.** `<template #end>…</template>` fills the
   `end` slot of an `IdgInput`: the wrapper puts `slot="end"` on each element the template renders,
   and wraps loose text in a `<span slot="end">`. The names of the element's slots are not checked
-  by the types. Writing `<span slot="end">` yourself in the default slot does the same.
-- **Attributes the element does not own are passed on** (`id`, `aria-*`, `data-*`, `title`), and so
+  by the types. Writing `<span slot="end">` yourself in the default slot does the same. A component
+  of your own placed in a named slot must render a single root that passes attributes on (no
+  `inheritAttrs: false`, no fragment): the `slot` attribute goes on the vnode the template renders,
+  and a component that does not hand it to its root puts its content in the default slot. Wrap the
+  component in an element, `<template #end><span><MyIcon /></span></template>`, which carries it.
+- **Attributes the element does not own are passed on** (`id`, `aria-*`, `data-*`, `title`; the
+  types accept `data-testid` and the `dataTestid` that the template checker sees it as), and so
   are `style` and Vue's own listeners such as `@click`. `class` adds its classes to the element
   without taking away the ones the element gives itself (a class that Vue wrote would replace them).
 
@@ -128,6 +133,20 @@ the components' declarations (a rename fails the build of the wrappers, not your
 is the same pair under the property's own name. The two text controls follow each keystroke
 (`idgInput`), as Vue's own `v-model` of an `<input>` does; the others change once, when the user
 chooses. A model whose type is the property's: `string` for `value`, `boolean` for `checked`.
+
+The modifiers of `v-model` work on the two text controls as they do on an `<input>`: `.trim` gives
+the parent the trimmed text, `.number` gives it a number (the leading number of the text, as Vue's
+own does), and `.lazy` updates the model when the element commits (`idgChange`) and not on each
+keystroke. The wrapper leaves the text the user typed alone while the model stands for it (the
+trailing space of `"a b "`, the `.` of `"1."`), as Vue's own `v-model` does, and the element's
+`value` stays a string. `v-model:value.trim` is accepted too. The modifiers are props of the
+wrapper, so they never reach the element as attributes. On the other six elements a modifier has
+nothing to act on.
+
+`v-model` and an explicit `value` (or `checked`) on one element are two sources for one property:
+the explicit prop wins and the model is never written, which leaves the state and the element
+apart. Do not give both; in development the wrapper logs a warning once (the code is dropped from a
+production build).
 
 ```vue
 <script setup lang="ts">
@@ -181,6 +200,33 @@ const open = ref(false);
   <IdgDialog heading="Delete it?" :open="open" @idg-close="open = false">
     This cannot be undone.
   </IdgDialog>
+</template>
+```
+
+A parent that updates its state later than the event (a debounce, an async validation, a request)
+undoes what the user typed, since the prop is the truth until the state changes: with
+`:value="saved"` and a state written 300 ms after the keystroke, typing "abc" quickly gives back
+"a" and then "b", and the keystrokes in between are lost. Keep a local state that the event updates
+at once, and debounce the side effect, not the state:
+
+```vue
+<script setup lang="ts">
+import { ref } from "vue";
+import { IdgInput } from "@identgineer/vue";
+
+const text = ref("");
+let timer: ReturnType<typeof setTimeout> | undefined;
+
+function save(value: string): void {
+  clearTimeout(timer);
+  timer = setTimeout(() => {
+    console.log("save", value);
+  }, 300);
+}
+</script>
+
+<template>
+  <IdgInput v-model="text" @idg-input="(event) => save(event.detail.value)" />
 </template>
 ```
 
@@ -264,13 +310,20 @@ the element shows its defaults, since no property has been applied.
 
 ## Trusted Types
 
-The wrappers set no markup from a string themselves. Vue 3.5 creates a Trusted Types policy called
-`vue` as it loads, and a page with `require-trusted-types-for 'script'` and `trusted-types 'none'`
-(the policy of this repository's site) sees that reported as a violation, although the page works and
-nothing is blocked. To have no report, add the one name to the policy: `trusted-types vue`. Nothing
-else needs adding. `examples/vue` is served with the site's policy and exactly that change, and its
-smoke test checks the page under it for any violation, and under the site's policy as it is, where the
-page works and the only reports are about the `vue` policy.
+The wrappers set no markup from a string themselves. Vue does. Vue 3.5 creates a Trusted Types
+policy called `vue` as it loads, and a page with `require-trusted-types-for 'script'` and
+`trusted-types 'none'` (the policy of this repository's site) sees that reported as a violation.
+The page still loads, but Vue cannot then set markup from a string, which it does for a run of 20
+or more static elements in a template (it builds them from one string, with `innerHTML`) and for
+`v-html`: under `'none'` the browser refuses it, the render throws and the content is missing.
+
+So an app under such a policy needs the name added to it: `trusted-types vue`. Nothing else is
+needed, and `examples/vue` is served with the site's policy and exactly that change (the string is
+pinned in its tests, and a smoke test renders a list of 24 static elements under it, and shows it
+refused under `'none'`). What allowing it costs: the `vue` policy passes every string through, so
+`v-html` and every other markup Vue sets from a string is no longer held by Trusted Types; the app
+must sanitise what it gives to `v-html`, or not use it. A test reads the installed Vue and holds
+that description of its policy.
 
 ## Types
 
