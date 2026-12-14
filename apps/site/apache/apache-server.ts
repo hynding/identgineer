@@ -93,10 +93,17 @@ function configuration(
   ].join("\n");
 }
 
-/** Resolves once something listens on the port, or rejects when the process ended first. */
-async function listening(port: number, process: ChildProcess, errors: () => string): Promise<void> {
+/** Resolves once something listens on the port, or rejects when the process ended or never started. */
+async function listening(
+  port: number,
+  process: ChildProcess,
+  errors: () => string,
+  spawnError: () => Error | undefined,
+): Promise<void> {
   const deadline = Date.now() + 15_000;
   while (Date.now() < deadline) {
+    const failed = spawnError();
+    if (failed !== undefined) throw failed;
     if (process.exitCode !== null) throw new Error(`Apache ended at once:\n${errors()}`);
     const open = await new Promise<boolean>((resolve) => {
       const socket = connect(port, "127.0.0.1");
@@ -161,15 +168,23 @@ export async function startApache({
     }
     return `${output}${log}`;
   };
-  const ended = new Promise<void>((resolve) =>
+  let spawnError: Error | undefined;
+  // A binary that cannot be run is reported as an error, with no exit to wait for.
+  const ended = new Promise<void>((resolve) => {
     child.once("exit", () => {
       resolve();
-    }),
-  );
+    });
+    child.once("error", (error) => {
+      spawnError = new Error(
+        `Apache could not be started from ${install.binary}: ${error.message}`,
+      );
+      resolve();
+    });
+  });
   try {
-    await listening(port, child, errors);
+    await listening(port, child, errors, () => spawnError);
   } catch (error) {
-    if (child.exitCode === null) child.kill("SIGTERM");
+    if (child.exitCode === null && spawnError === undefined) child.kill("SIGTERM");
     await ended;
     rmSync(folder, { recursive: true, force: true });
     throw error;
