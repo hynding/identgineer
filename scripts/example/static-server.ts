@@ -13,8 +13,11 @@ const POLICY_NAME_CHARACTERS = new Set(
 /**
  * The site's policy, with the Trusted Types policies that an example creates itself allowed by name
  * (nothing else about the policy changes: `trusted-types 'none'` is the one directive that does).
- * Vue creates one called `vue` as it loads, and the site's `'none'` makes the browser report that as a
- * violation, though the page works; an app that uses Vue under this policy must name it.
+ * Vue creates one called `vue` as it loads. Under the site's `'none'` that is reported as a violation,
+ * and Vue then cannot set markup from a string, which it does for a run of 20 or more static
+ * elements: such an app must name `vue`. Naming it has a price: that policy passes every string
+ * through, so `v-html` and every other markup Vue sets from a string is no longer held by Trusted
+ * Types, and the app must sanitise it or not use it.
  */
 export function policyFor(names: readonly string[]): string {
   for (const name of names) {

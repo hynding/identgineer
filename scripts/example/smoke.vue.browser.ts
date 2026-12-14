@@ -4,7 +4,11 @@ import { join, sep } from "node:path";
 import { FRAMEWORKS } from "./frameworks.ts";
 import { builtExample } from "./paths.ts";
 import { AT_START, defineSharedSmoke, openPage, test } from "./shared-smoke.ts";
-import { STRICT_POLICY } from "./static-server.ts";
+import { policyFor, STRICT_POLICY } from "./static-server.ts";
+
+// The policy the Vue example is served with, written out: the site's, with `trusted-types vue` in place of `'none'`.
+const VUE_EXAMPLE_POLICY =
+  "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; require-trusted-types-for 'script'; trusted-types vue";
 
 defineSharedSmoke("vue");
 
@@ -70,10 +74,12 @@ test("hydrating server markup raises no warning, keeps what the elements add to 
 });
 
 // The site's policy is `trusted-types 'none'`, and Vue's runtime creates a Trusted Types policy called
-// `vue` as it loads, which that directive makes the browser report as a violation. The page works
-// all the same, and this holds both facts: the example is served with `trusted-types vue` (every
-// other test), and under the site's policy as it is the one report is Vue's policy.
-test("under the site's policy, as it is, the page works and reports only Vue's own policy", async ({
+// `vue` as it loads, which that directive makes the browser report as a violation. The page loads and
+// works all the same, until Vue sets markup from a string: a run of 20 or more static elements is
+// made from one, with `innerHTML`, through that policy, and under `'none'` the browser refuses it. So
+// an app under the site's policy as it is breaks on a long static template, and the policy the example
+// is served with (`trusted-types vue`, which every other test uses) is what such an app needs.
+test("under the site's policy, as it is, the page loads and reports only Vue's own policy, but a long static run is refused", async ({
   page,
   problems,
 }) => {
@@ -93,6 +99,21 @@ test("under the site's policy, as it is, the page works and reports only Vue's o
   for (const problem of problems) expect(problem, problem).toMatch(/trusted/i);
   expect(problems.some((problem) => problem.includes("'vue'"))).toBe(true);
   problems.length = 0;
+
+  await page.locator("#show-notes").click();
+  await expect.poll(() => problems.join("\n")).toMatch(/TrustedHTML/);
+  await expect(page.locator("#notes li")).toHaveCount(0);
+  problems.length = 0;
+});
+
+test("under the policy it is served with, a long static run renders, with no violation", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.locator("idg-input#name.hydrated")).toHaveCount(1);
+  await page.locator("#show-notes").click();
+  await expect(page.locator("#notes li")).toHaveCount(24);
+  await expect(page.locator("#notes li").last()).toHaveText("Note 24");
 });
 
 test.describe("the built page, as Vue's", () => {
@@ -118,6 +139,7 @@ test.describe("the built page, as Vue's", () => {
     page,
   }) => {
     expect(FRAMEWORKS.vue.trustedTypePolicies).toEqual(["vue"]);
+    expect(policyFor(FRAMEWORKS.vue.trustedTypePolicies)).toBe(VUE_EXAMPLE_POLICY);
     const response = await page.goto("/");
     const policy = response?.headers()["content-security-policy"] ?? "";
     expect(policy.split("; ")).toContain("trusted-types vue");

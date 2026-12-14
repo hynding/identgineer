@@ -38,6 +38,7 @@ const agreed = ref(false);
 const sent = ref<string | undefined>(undefined);
 const dialogResult = ref("not opened");
 const subscribed = ref("nobody yet");
+const showNotes = ref(false);
 const showHint = ref(true);
 const dismissals = ref(0);
 const dialog = ref<InstanceType<typeof IdgDialog> | null>(null);
@@ -201,6 +202,36 @@ function subscribe(event: Event): void {
         </form>
       </template>
     </IdgDialog>
+    <section aria-label="Notes">
+      <IdgButton id="show-notes" type="button" @click="showNotes = true">Show the notes</IdgButton>
+      <!-- A long run of static elements (20 or more): Vue builds it from one string, set with innerHTML. -->
+      <ul v-if="showNotes" id="notes">
+        <li><span>Note 1</span></li>
+        <li><span>Note 2</span></li>
+        <li><span>Note 3</span></li>
+        <li><span>Note 4</span></li>
+        <li><span>Note 5</span></li>
+        <li><span>Note 6</span></li>
+        <li><span>Note 7</span></li>
+        <li><span>Note 8</span></li>
+        <li><span>Note 9</span></li>
+        <li><span>Note 10</span></li>
+        <li><span>Note 11</span></li>
+        <li><span>Note 12</span></li>
+        <li><span>Note 13</span></li>
+        <li><span>Note 14</span></li>
+        <li><span>Note 15</span></li>
+        <li><span>Note 16</span></li>
+        <li><span>Note 17</span></li>
+        <li><span>Note 18</span></li>
+        <li><span>Note 19</span></li>
+        <li><span>Note 20</span></li>
+        <li><span>Note 21</span></li>
+        <li><span>Note 22</span></li>
+        <li><span>Note 23</span></li>
+        <li><span>Note 24</span></li>
+      </ul>
+    </section>
     <p id="dialog-result">{{ dialogResult }}</p>
     <p id="dismissals">Dismissals: {{ dismissals }}</p>
     <IdgToastRegion />

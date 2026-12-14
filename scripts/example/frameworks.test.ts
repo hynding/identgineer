@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FRAMEWORK_NAMES, FRAMEWORKS, framework, variantOf } from "./frameworks.ts";
+import { policyFor, STRICT_POLICY } from "./static-server.ts";
 
 describe("the frameworks the examples cover", () => {
   it("are React and Vue, each with the wrapper package, the example folder and the variants it claims", () => {
@@ -41,6 +42,13 @@ describe("the frameworks the examples cover", () => {
   it("name the Trusted Types policies each creates itself: none for React, `vue` for Vue", () => {
     expect(FRAMEWORKS.react.trustedTypePolicies).toEqual([]);
     expect(FRAMEWORKS.vue.trustedTypePolicies).toEqual(["vue"]);
+  });
+
+  it("serve React under exactly the site's policy, and Vue under it with `trusted-types vue` in place of 'none'", () => {
+    expect(policyFor(FRAMEWORKS.react.trustedTypePolicies)).toBe(STRICT_POLICY);
+    expect(policyFor(FRAMEWORKS.vue.trustedTypePolicies)).toBe(
+      "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; require-trusted-types-for 'script'; trusted-types vue",
+    );
   });
 
   it("refuse a framework that is not covered, naming the ones that are", () => {
