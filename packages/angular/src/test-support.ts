@@ -1,7 +1,14 @@
 // What the tests of the directives share: a stand-in for a Stencil element, whose properties are
 // accessors of the prototype as Stencil's are, and a directive for it made as the generated ones are.
 import "@angular/compiler";
-import { Directive, output, type OnChanges, type SimpleChanges } from "@angular/core";
+import {
+  Directive,
+  forwardRef,
+  output,
+  type OnChanges,
+  type OutputEmitterRef,
+  type SimpleChanges,
+} from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { BrowserTestingModule, platformBrowserTesting } from "@angular/platform-browser/testing";
 import { ELEMENT_WRAPPER, ElementWrapper, type BooleanInput } from "./element-wrapper.ts";
@@ -39,15 +46,15 @@ const DEFAULTS: Readonly<Record<string, unknown>> = {
 };
 
 let defined = 0;
-/** How many times the directive asked for the element to be defined. */
+/** How many times a directive asked for its element to be defined. */
 export function definitions(): number {
   return defined;
 }
 
-/** Registers the fake element, as `defineCustomElement` of a component does, once. */
-export function defineFake(): void {
+/** Registers a fake element under a tag, as `defineCustomElement` of a component does, once. */
+function defineFake(tag: string): void {
   defined += 1;
-  if (customElements.get(FAKE_TAG) !== undefined) return;
+  if (customElements.get(tag) !== undefined) return;
   const store = new WeakMap<object, Record<string, unknown>>();
   class Fake extends HTMLElement {}
   for (const name of FAKE_PROPERTIES) {
@@ -65,7 +72,7 @@ export function defineFake(): void {
   }
   // As on a form-associated element, `form` reads the form the element is in and cannot be set.
   Object.defineProperty(Fake.prototype, "form", { get: () => null });
-  customElements.define(FAKE_TAG, Fake);
+  customElements.define(tag, Fake);
 }
 
 function isInZone(): boolean {
@@ -85,33 +92,46 @@ interface FakeOwn {
   form?: string;
 }
 
-/** A directive for the fake element, as the generator writes one for an element with a model. */
-@Directive({
-  selector: "idg-fake",
-  inputs: ["label", "disabled", "spellcheck", "items", "size", "value", "checked", "form"],
-  providers: [{ provide: ELEMENT_WRAPPER, useExisting: FakeDirective }],
-})
-export class FakeDirective implements OnChanges {
-  readonly #wrapper = new ElementWrapper<FakeElement>({
-    define: defineFake,
-    booleanProperties: ["disabled", "checked"],
-    attributes: ["form"],
-  });
-  readonly element: FakeElement = this.#wrapper.element;
-  readonly idgChange = output<CustomEvent<{ value: string }>>();
-  declare label: FakeOwn["label"];
-  declare disabled: BooleanInput<FakeOwn["disabled"]>;
-  declare spellcheck: FakeOwn["spellcheck"];
-  declare items: FakeOwn["items"];
-  declare size: FakeOwn["size"];
-  declare value: FakeOwn["value"];
-  declare checked: BooleanInput<FakeOwn["checked"]>;
-  declare form: FakeOwn["form"];
-
-  ngOnChanges(changes: SimpleChanges): void {
-    this.#wrapper.write(changes);
-  }
+/** The type of a directive for a fake element, as the generator writes one for an element with a model. */
+export interface FakeDirective extends OnChanges {
+  readonly element: FakeElement;
+  readonly idgChange: OutputEmitterRef<CustomEvent<{ value: string }>>;
 }
+
+/** A directive for a fake element under `tag`, made as the generator makes one: a test may name a real tag. */
+export function fakeDirective(tag: string): new () => FakeDirective {
+  @Directive({
+    selector: tag,
+    inputs: ["label", "disabled", "spellcheck", "items", "size", "value", "checked", "form"],
+    providers: [{ provide: ELEMENT_WRAPPER, useExisting: forwardRef(() => Fake) }],
+  })
+  class Fake implements FakeDirective {
+    readonly #wrapper = new ElementWrapper<FakeElement>({
+      define: () => {
+        defineFake(tag);
+      },
+      booleanProperties: ["disabled", "checked"],
+      attributes: ["form"],
+    });
+    readonly element: FakeElement = this.#wrapper.element;
+    readonly idgChange = output<CustomEvent<{ value: string }>>();
+    declare label: FakeOwn["label"];
+    declare disabled: BooleanInput<FakeOwn["disabled"]>;
+    declare spellcheck: FakeOwn["spellcheck"];
+    declare items: FakeOwn["items"];
+    declare size: FakeOwn["size"];
+    declare value: FakeOwn["value"];
+    declare checked: BooleanInput<FakeOwn["checked"]>;
+    declare form: FakeOwn["form"];
+
+    ngOnChanges(changes: SimpleChanges): void {
+      this.#wrapper.write(changes);
+    }
+  }
+  return Fake;
+}
+
+export const FakeDirective = fakeDirective(FAKE_TAG);
 
 let initialised = false;
 /** Sets up Angular's test bed for a browser, once for the file. */
