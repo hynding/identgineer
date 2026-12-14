@@ -536,50 +536,81 @@ const serverExited = (name, code, signal, log) => {
   fail(`live-backend: the ${name} server exited ${how}; its log, ${log}, ends:\n${tail(log)}`);
 };
 
+// What PHP's built-in server says when its port was taken between the probe and its own listen.
+const PORT_TAKEN = "Address already in use";
+const BOOT_ATTEMPTS = 3;
+
+/**
+ * Boots a server on a free port. A port can be taken between freePort's probe and PHP's listen (by
+ * another run sharing IDENTITY_LIVE_PORTS, say): a server that exits before it is up saying so is
+ * booted again on another port, up to BOOT_ATTEMPTS times. Once up, a server that exits stops the run.
+ */
 const startServer = async (server, shared) => {
-  const port = await freePort();
-  const env = phpEnvironment({ ...shared, ...serverEnvironment(server, port) });
-  if (server.migrated === false) rmSync(env.DB_DATABASE, { force: true });
-  else await prepareDatabase(env);
-  // PHP's built-in server with Laravel's router script, as `php artisan serve` runs it, but with
-  // this process's environment passed through so each server gets its own settings.
-  const router = join(
-    APP_DIR,
-    "vendor",
-    "laravel",
-    "framework",
-    "src",
-    "Illuminate",
-    "Foundation",
-    "resources",
-    "server.php",
-  );
-  // The server logs every request to stderr: a file, never a pipe this process would have to drain.
-  const logPath = join(LIVE_DIR, `${server.name}.server.log`);
-  const log = openSync(logPath, "w");
-  const child = spawn("php", ["-S", `${HOST}:${String(port)}`, router], {
-    cwd: join(APP_DIR, "public"),
-    env,
-    stdio: ["ignore", log, log],
-  });
-  closeSync(log);
-  children.push(child);
-  let exited = false;
-  child.on("exit", (code, signal) => {
-    exited = true;
-    serverExited(server.name, code, signal, logPath);
-  });
-  await waitUntilUp(env.APP_URL, () => exited, server.upOnAnyAnswer === true);
-  step(`${server.name} server on ${env.APP_URL}`);
-  return {
-    name: server.name,
-    url: env.APP_URL,
-    emailConfirmation: server.emailConfirmation,
-    hideAccountExistence: server.hideAccountExistence ?? true,
-    accessTokenLifetimeSeconds: server.accessTokenLifespan ?? ACCESS_TOKEN_LIFESPAN,
-    ...ratesOf(server),
-    database: env.DB_DATABASE,
-  };
+  for (let attempt = 1; ; attempt += 1) {
+    const port = await freePort();
+    const env = phpEnvironment({ ...shared, ...serverEnvironment(server, port) });
+    if (attempt === 1) {
+      if (server.migrated === false) rmSync(env.DB_DATABASE, { force: true });
+      else await prepareDatabase(env);
+    }
+    // PHP's built-in server with Laravel's router script, as `php artisan serve` runs it, but with
+    // this process's environment passed through so each server gets its own settings.
+    const router = join(
+      APP_DIR,
+      "vendor",
+      "laravel",
+      "framework",
+      "src",
+      "Illuminate",
+      "Foundation",
+      "resources",
+      "server.php",
+    );
+    // The server logs every request to stderr: a file, never a pipe this process would have to drain.
+    const logPath = join(LIVE_DIR, `${server.name}.server.log`);
+    const log = openSync(logPath, "w");
+    const child = spawn("php", ["-S", `${HOST}:${String(port)}`, router], {
+      cwd: join(APP_DIR, "public"),
+      env,
+      stdio: ["ignore", log, log],
+    });
+    closeSync(log);
+    children.push(child);
+    let up = false;
+    let exited = false;
+    const ended = new Promise((resolveEnd) => {
+      child.on("exit", (code, signal) => {
+        exited = true;
+        resolveEnd();
+        if (up || attempt >= BOOT_ATTEMPTS || !tail(logPath).includes(PORT_TAKEN)) {
+          serverExited(server.name, code, signal, logPath);
+        }
+      });
+    });
+    try {
+      await waitUntilUp(env.APP_URL, () => exited, server.upOnAnyAnswer === true);
+    } catch (error) {
+      if (!exited) throw error;
+    }
+    if (exited) {
+      // Taken before it could listen (serverExited stopped the run otherwise): another port.
+      await ended;
+      children.splice(children.indexOf(child), 1);
+      step(`${server.name} server: port ${String(port)} was taken; booting it on another`);
+      continue;
+    }
+    up = true;
+    step(`${server.name} server on ${env.APP_URL}`);
+    return {
+      name: server.name,
+      url: env.APP_URL,
+      emailConfirmation: server.emailConfirmation,
+      hideAccountExistence: server.hideAccountExistence ?? true,
+      accessTokenLifetimeSeconds: server.accessTokenLifespan ?? ACCESS_TOKEN_LIFESPAN,
+      ...ratesOf(server),
+      database: env.DB_DATABASE,
+    };
+  }
 };
 
 /**
