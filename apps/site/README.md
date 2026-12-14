@@ -1400,7 +1400,8 @@ reads, so the two cannot drift: Apache, as shared hosting runs it, sends the sam
 page, every other response and each file `files` names (in `<FilesMatch "\.html$">` and in one
 `<If "%{REQUEST_URI} in { … }">` per set of headers, naming a folder's page by both its addresses),
 with the same types and charsets (`AddType`, from the local server's `CONTENT_TYPES`), the same
-`ErrorDocument` for anything missing, and the same refusals and redirects, written with
+`ErrorDocument` for anything missing, no expiry of the host's (`ExpiresActive Off`, held with
+`mod_expires` on), and the same refusals and redirects, written with
 `mod_rewrite`:
 
 - a file or folder whose name starts with a dot (`.htaccess`, a version control folder) but

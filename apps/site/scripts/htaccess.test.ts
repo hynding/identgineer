@@ -55,6 +55,11 @@ const EXPECTED = String.raw`# The site's headers and rules for Apache, as shared
 </IfModule>
 ErrorDocument 404 /404.html
 
+# A host's expiry for every file would add its own Expires and Cache-Control beside the site's.
+<IfModule mod_expires.c>
+  ExpiresActive Off
+</IfModule>
+
 <IfModule mod_mime.c>
   AddType "text/html; charset=utf-8" .html
   AddType "text/javascript; charset=utf-8" .js

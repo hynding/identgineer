@@ -22,7 +22,7 @@ hosting. CI runs it in Ubuntu's Apache and holds every answer to the local serve
 (`apps/site/README.md`, "Shared hosting"). On the real host, check:
 
 - **`.htaccess` is read.** The host must allow overrides for the site's folder: `FileInfo` (headers,
-  types, rewrites, the 404 page), `AuthConfig` (the refusal below) and `Indexes` (folder indexes).
+  types, rewrites, the 404 page), `AuthConfig` (the refusal below) and `Indexes` (folder indexes, the host's expiry).
   An override the host refuses makes Apache answer 500 to every request; a host that ignores
   `.htaccess` altogether (`AllowOverride None`) serves the site without its headers, so ask the host
   before relying on one.
@@ -39,8 +39,9 @@ hosting. CI runs it in Ubuntu's Apache and holds every answer to the local serve
   `TRACE`, which it echoes back; only the host's own settings can turn that off.
 - **Compression.** The byte budgets assume the host compresses text (`apps/site/README.md`,
   "Served as deployed"); the file does not configure it.
-- **No header of the host's own is doubled.** A host that adds a header the site sends (a
-  `Cache-Control` from `mod_expires`, an `X-Frame-Options` of its own) sends it twice. Ask the
+- **No header of the host's own is doubled.** The file turns off a host's expiry for every file
+  (`ExpiresActive Off`, which needs the `Indexes` override; CI holds it with `mod_expires` on), but a
+  host that adds another header the site sends (an `X-Frame-Options` of its own) sends it twice. Ask the
   pages with `curl -sI https://<the real host>/` and compare with `_headers.json`.
 
 Then check the address from outside: every page should be A+ on the
