@@ -14,12 +14,12 @@ export const IdgSelect: WrapperComponent<HTMLIdgSelectElement, IdgSelectProps> =
       "accessibleDescription",
       "accessibleLabel",
       "disabled",
-      "form",
       "invalid",
       "name",
       "required",
       "size",
       "value",
     ],
+    attributes: ["form"],
     events: { onIdgChange: "idgChange", onIdgInput: "idgInput" },
   });

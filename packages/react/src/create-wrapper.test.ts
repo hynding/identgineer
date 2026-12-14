@@ -12,6 +12,7 @@ interface FakeOwn {
   spellcheck?: string;
   items?: readonly string[];
   size?: string;
+  form?: string;
   onIdgChange?: (event: CustomEvent<string>) => void;
   onIdgOpen?: (event: CustomEvent<void>) => void;
 }
@@ -44,11 +45,14 @@ function makeWrapper(define: () => void = () => undefined) {
       },
     });
   }
+  // As on a form-associated element, `form` reads the form the element is in and cannot be set.
+  Object.defineProperty(Fake.prototype, "form", { get: () => null });
   customElements.define(tag, Fake);
   const component = createWrapper<FakeElement, FakeOwn>({
     tag,
     define,
     properties: ["label", "disabled", "spellcheck", "items", "size"],
+    attributes: ["form"],
     events: { onIdgChange: "idgChange", onIdgOpen: "idgOpen" },
   });
   return { tag, component };
@@ -145,6 +149,35 @@ describe("properties", () => {
   });
 });
 
+describe("attributes of the element that are no properties", () => {
+  it("sets the attribute, and no property of that name", () => {
+    const { tag, component } = makeWrapper();
+    render(createElement(component, { form: "f2" }));
+    expect(host(tag).getAttribute("form")).toBe("f2");
+    expect(Object.hasOwn(host(tag), "form")).toBe(false);
+  });
+
+  it("changes the attribute with the prop, and removes it when the prop is gone or undefined", () => {
+    const { tag, component } = makeWrapper();
+    render(createElement(component, { form: "f2" }));
+    render(createElement(component, { form: "f3" }));
+    expect(host(tag).getAttribute("form")).toBe("f3");
+    render(createElement(component, { form: undefined }));
+    expect(host(tag).hasAttribute("form")).toBe(false);
+    render(createElement(component, { form: "f4" }));
+    render(createElement(component, {}));
+    expect(host(tag).hasAttribute("form")).toBe(false);
+  });
+
+  it("does not touch an attribute that the wrapper was never given", () => {
+    const { tag, component } = makeWrapper();
+    render(createElement(component, {}));
+    host(tag).setAttribute("form", "set by someone else");
+    render(createElement(component, { label: "x" }));
+    expect(host(tag).getAttribute("form")).toBe("set by someone else");
+  });
+});
+
 describe("events", () => {
   it("calls the handler with the event the element dispatched", () => {
     const { tag, component } = makeWrapper();
@@ -227,6 +260,65 @@ describe("refs", () => {
     const element = host(tag);
     render(null);
     expect(calls).toEqual([element, null]);
+  });
+
+  it("calls the cleanup a callback ref returns, and not the ref with null, when it unmounts", () => {
+    const { tag, component } = makeWrapper();
+    const calls: string[] = [];
+    const ref: Ref<FakeElement> = (node) => {
+      calls.push(node === null ? "null" : "element");
+      return () => {
+        calls.push("cleanup");
+      };
+    };
+    render(createElement(component, { ref }));
+    expect(host(tag)).toBeInstanceOf(HTMLElement);
+    render(null);
+    expect(calls).toEqual(["element", "cleanup"]);
+  });
+
+  it("cleans up the old callback ref and calls the new one when the ref changes", () => {
+    const { tag, component } = makeWrapper();
+    const calls: string[] = [];
+    const named = (name: string): Ref<FakeElement> => {
+      return () => {
+        calls.push(`${name} set`);
+        return () => {
+          calls.push(`${name} cleanup`);
+        };
+      };
+    };
+    render(createElement(component, { ref: named("a") }));
+    render(createElement(component, { ref: named("b") }));
+    expect(host(tag)).toBeInstanceOf(HTMLElement);
+    render(null);
+    expect(calls).toEqual(["a set", "a cleanup", "b set", "b cleanup"]);
+  });
+
+  it("gives a ref that returns nothing null when the ref changes, as React 18 does", () => {
+    const { component } = makeWrapper();
+    const first: (FakeElement | null)[] = [];
+    const second: (FakeElement | null)[] = [];
+    render(createElement(component, { ref: (node: FakeElement | null) => void first.push(node) }));
+    render(createElement(component, { ref: (node: FakeElement | null) => void second.push(node) }));
+    expect(first.map((node) => node === null)).toEqual([false, true]);
+    expect(second.map((node) => node === null)).toEqual([false]);
+  });
+
+  it("keeps the pairs of a callback ref with a cleanup under StrictMode", () => {
+    const { component } = makeWrapper();
+    let open = 0;
+    let closed = 0;
+    const ref: Ref<FakeElement> = () => {
+      open += 1;
+      return () => {
+        closed += 1;
+      };
+    };
+    render(createElement(StrictMode, null, createElement(component, { ref })));
+    expect(open - closed).toBe(1);
+    render(null);
+    expect(open).toBe(closed);
   });
 
   it("gives the element's own methods through the ref", () => {

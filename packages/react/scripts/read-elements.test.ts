@@ -10,6 +10,15 @@ declare global {
         "idg-alert": HTMLIdgAlertElement;
     }
 }
+export namespace Components {
+    interface IdgAlert {
+        "dismissible": boolean;
+        "variant"?: AlertVariant;
+    }
+    interface IdgToastRegion {
+        "label"?: string;
+    }
+}
 declare namespace LocalJSX {
     interface IdgAlert {
         "dismissible"?: boolean;
@@ -32,10 +41,28 @@ describe("readElements", () => {
         tag: "idg-alert",
         name: "IdgAlert",
         properties: ["dismissible", "variant"],
+        attributes: [],
         events: [{ handler: "onIdgDismiss", event: "idgDismiss" }],
       },
-      { tag: "idg-toast-region", name: "IdgToastRegion", properties: ["label"], events: [] },
+      {
+        tag: "idg-toast-region",
+        name: "IdgToastRegion",
+        properties: ["label"],
+        attributes: [],
+        events: [],
+      },
     ]);
+  });
+
+  it("takes a member that only the JSX interface has as an attribute, not a property", () => {
+    const withForm = DECLARATIONS.replace(
+      '"dismissible"?: boolean;\n        /**',
+      '"dismissible"?: boolean;\n        "form"?: string;\n        /**',
+    );
+    expect(readElements(withForm)[0]).toMatchObject({
+      properties: ["dismissible", "variant"],
+      attributes: ["form"],
+    });
   });
 
   it("names the element whose JSX interface is missing", () => {
@@ -44,7 +71,7 @@ describe("readElements", () => {
   });
 
   it("refuses a property that the wrapper reserves for React", () => {
-    const reserved = DECLARATIONS.replace('"label"?: string;', '"className"?: string;');
+    const reserved = DECLARATIONS.replaceAll('"label"?: string;', '"className"?: string;');
     expect(() => readElements(reserved)).toThrow(/idg-toast-region.*className/);
   });
 

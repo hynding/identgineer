@@ -15,12 +15,12 @@ export const IdgCheckbox: WrapperComponent<HTMLIdgCheckboxElement, IdgCheckboxPr
       "accessibleLabel",
       "checked",
       "disabled",
-      "form",
       "indeterminate",
       "invalid",
       "name",
       "required",
       "value",
     ],
+    attributes: ["form"],
     events: { onIdgChange: "idgChange" },
   });

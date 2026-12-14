@@ -15,7 +15,14 @@ export interface ElementDeclaration {
   readonly tag: string;
   /** The name of the element's JSX interface, which is also the name of its wrapper: `IdgInput`. */
   readonly name: string;
+  /** Members that the element has as properties: those of `Components.<Name>` too. */
   readonly properties: readonly string[];
+  /**
+   * Members that only `LocalJSX.<Name>` has: Stencil adds them as HTML attributes (`form`, and `name`
+   * of the button). The element has no property to set for them, or one that does nothing (`el.form`
+   * is the form the element is in, and setting it associates nothing), so they are set as attributes.
+   */
+  readonly attributes: readonly string[];
   readonly events: readonly ElementEvent[];
 }
 
@@ -62,8 +69,14 @@ function lowerFirst(text: string): string {
   return text.charAt(0).toLowerCase() + text.slice(1);
 }
 
-function describe(tag: string, name: string, declaration: ts.InterfaceDeclaration) {
+function describe(
+  tag: string,
+  name: string,
+  declaration: ts.InterfaceDeclaration,
+  elementProperties: ReadonlySet<string>,
+) {
   const properties: string[] = [];
+  const attributes: string[] = [];
   const events: ElementEvent[] = [];
   for (const member of declaration.members) {
     const memberText = memberName(member);
@@ -74,24 +87,34 @@ function describe(tag: string, name: string, declaration: ts.InterfaceDeclaratio
       throw new Error(
         `<${tag}> declares the property "${memberText}", which a React wrapper cannot take: React uses that name`,
       );
-    } else {
+    } else if (elementProperties.has(memberText)) {
       properties.push(memberText);
+    } else {
+      attributes.push(memberText);
     }
   }
-  return { tag, name, properties, events };
+  return { tag, name, properties, attributes, events };
 }
 
 /** Every element of the declaration file, ordered by tag. */
 export function readElements(declarations: string): ElementDeclaration[] {
   const source = ts.createSourceFile("components.d.ts", declarations, ts.ScriptTarget.Latest, true);
   const interfaces = namespaceInterfaces(source, "LocalJSX");
+  const components = namespaceInterfaces(source, "Components");
   const elements = [...tagNameMap(source)].map(([tag, elementType]) => {
     const name = elementType.replace(/^HTML/, "").replace(/Element$/, "");
     const declaration = interfaces.get(name);
     if (declaration === undefined) {
       throw new Error(`<${tag}> has no JSX interface ${name} in LocalJSX`);
     }
-    return describe(tag, name, declaration);
+    const element = components.get(name);
+    if (element === undefined) throw new Error(`<${tag}> has no interface ${name} in Components`);
+    return describe(
+      tag,
+      name,
+      declaration,
+      new Set(element.members.map(memberName).filter((member) => member !== undefined)),
+    );
   });
   if (elements.length === 0) throw new Error("the declarations hold no elements");
   return elements.sort((a, b) => (a.tag < b.tag ? -1 : a.tag > b.tag ? 1 : 0));

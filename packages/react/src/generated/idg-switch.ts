@@ -15,11 +15,11 @@ export const IdgSwitch: WrapperComponent<HTMLIdgSwitchElement, IdgSwitchProps> =
       "accessibleLabel",
       "checked",
       "disabled",
-      "form",
       "invalid",
       "name",
       "required",
       "value",
     ],
+    attributes: ["form"],
     events: { onIdgChange: "idgChange" },
   });

@@ -11,9 +11,16 @@ declare global {
         "idg-alert": HTMLIdgAlertElement;
     }
 }
+export namespace Components {
+    interface IdgAlert {
+        "dismissible": boolean;
+        "variant"?: AlertVariant;
+    }
+}
 declare namespace LocalJSX {
     interface IdgAlert {
         "dismissible"?: boolean;
+        "form"?: string;
         "onIdgDismiss"?: (event: IdgAlertCustomEvent<void>) => void;
         "variant"?: AlertVariant;
     }
@@ -37,6 +44,7 @@ export const IdgAlert: WrapperComponent<HTMLIdgAlertElement, IdgAlertProps> =
     tag: "idg-alert",
     define: defineCustomElement,
     properties: ["dismissible", "variant"],
+    attributes: ["form"],
     events: { onIdgDismiss: "idgDismiss" },
   });
 `);

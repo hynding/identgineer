@@ -16,11 +16,9 @@ export const IdgButton: WrapperComponent<HTMLIdgButtonElement, IdgButtonProps> =
       "accessibleExpanded",
       "accessibleHaspopup",
       "disabled",
-      "form",
       "fullWidth",
       "href",
       "loading",
-      "name",
       "rel",
       "shortcut",
       "size",
@@ -29,5 +27,6 @@ export const IdgButton: WrapperComponent<HTMLIdgButtonElement, IdgButtonProps> =
       "unavailable",
       "variant",
     ],
+    attributes: ["form", "name"],
     events: {},
   });

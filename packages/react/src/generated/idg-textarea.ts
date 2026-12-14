@@ -18,7 +18,6 @@ export const IdgTextarea: WrapperComponent<HTMLIdgTextareaElement, IdgTextareaPr
       "autogrow",
       "counter",
       "disabled",
-      "form",
       "invalid",
       "maxlength",
       "minlength",
@@ -31,5 +30,6 @@ export const IdgTextarea: WrapperComponent<HTMLIdgTextareaElement, IdgTextareaPr
       "spellcheck",
       "value",
     ],
+    attributes: ["form"],
     events: { onIdgChange: "idgChange", onIdgInput: "idgInput" },
   });

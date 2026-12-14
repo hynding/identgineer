@@ -12,6 +12,7 @@ export const IdgPropertyPicker: WrapperComponent<
 > = /*#__PURE__*/ createWrapper<HTMLIdgPropertyPickerElement, JSX.IdgPropertyPicker>({
   tag: "idg-property-picker",
   define: defineCustomElement,
-  properties: ["disabled", "form", "label", "labels", "loading", "name", "properties", "value"],
+  properties: ["disabled", "label", "labels", "loading", "name", "properties", "value"],
+  attributes: ["form"],
   events: { onIdgChange: "idgChange" },
 });

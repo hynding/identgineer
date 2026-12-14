@@ -14,12 +14,12 @@ export const IdgRadioGroup: WrapperComponent<HTMLIdgRadioGroupElement, IdgRadioG
       "accessibleDescription",
       "accessibleLabel",
       "disabled",
-      "form",
       "invalid",
       "name",
       "orientation",
       "required",
       "value",
     ],
+    attributes: ["form"],
     events: { onIdgChange: "idgChange" },
   });

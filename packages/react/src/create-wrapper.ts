@@ -15,10 +15,16 @@ import {
 /** The props of an element's JSX interface, which `exactOptionalPropertyTypes` would not let a caller leave `undefined`. */
 type Loosened<Own> = { [Name in keyof Own]?: Own[Name] | undefined };
 
-/** What React gives every host element, less what the element declares itself. */
+/**
+ * What React gives every host element, less what the element declares itself. `spellCheck` and
+ * `autoCapitalize` are React's spelling of two attributes: they are left out only where the element
+ * has its own string property of the lower case name (`idg-input`, `idg-textarea`).
+ */
 type HostAttributes<Own> = Omit<
   HTMLAttributes<HTMLElement>,
-  keyof Own | "spellCheck" | "autoCapitalize"
+  | keyof Own
+  | ("spellcheck" extends keyof Own ? "spellCheck" : never)
+  | ("autocapitalize" extends keyof Own ? "autoCapitalize" : never)
 >;
 
 /**
@@ -45,6 +51,12 @@ export interface WrapperDefinition<Own> {
   readonly define: () => void;
   /** Props that are set on the element as properties. Every other prop is an attribute of the host. */
   readonly properties: readonly PropertyName<Own>[];
+  /**
+   * Props that are set on the element as attributes, though its JSX interface has them: `form`, and
+   * `name` of the button. The element has no property for them that would do the same (`el.form` is
+   * the form it is in), and React 19 would set that property, so they are written here.
+   */
+  readonly attributes?: readonly PropertyName<Own>[];
   /** The event each `on…` prop listens for. */
   readonly events: Readonly<Record<EventHandlerName<Own>, string>>;
 }
@@ -59,27 +71,46 @@ function classTokens(className: unknown): string[] {
   return typeof className === "string" ? className.split(/\s+/).filter(Boolean) : [];
 }
 
-function assignRef<Element>(ref: Ref<Element> | undefined, node: Element | null): void {
-  if (typeof ref === "function") ref(node);
-  else if (ref) ref.current = node;
+/** An attribute's text: nothing for a value that is absent, `false` or not text; a boolean attribute's `true` is empty. */
+function attributeText(value: unknown): string | undefined {
+  if (value === true) return "";
+  if (typeof value === "string") return value;
+  if (typeof value === "number") return String(value);
+  return undefined;
+}
+
+/** Hands the element to a ref, and returns the cleanup a callback ref returned, as React 19 allows. */
+function assignRef<Element>(
+  ref: Ref<Element> | undefined,
+  node: Element | null,
+): (() => void) | undefined {
+  if (typeof ref === "function") {
+    const returned: unknown = ref(node);
+    return typeof returned === "function" ? (returned as () => void) : undefined;
+  }
+  if (ref) ref.current = node;
+  return undefined;
 }
 
 /** Splits what a caller passed into what goes to the element as properties, as listeners, and as attributes. */
 function splitProps(
   props: Readonly<Record<string, unknown>>,
   properties: ReadonlySet<string>,
+  attributeNames: ReadonlySet<string>,
   events: Readonly<Record<string, string>>,
 ) {
   const own: Record<string, unknown> = {};
   const handlers: Record<string, Handler | undefined> = {};
   const attributes: Record<string, unknown> = {};
+  const written: Record<string, unknown> = {};
   for (const [name, value] of Object.entries(props)) {
     if (name === "className") continue;
     if (name in events) handlers[name] = value as Handler | undefined;
     else if (properties.has(name)) own[name] = value;
+    else if (attributeNames.has(name)) written[name] = value;
     else attributes[name] = value;
   }
-  return { own, handlers, attributes };
+  return { own, handlers, attributes, written };
 }
 
 /**
@@ -97,6 +128,7 @@ export function createWrapper<Element extends object, Own extends object>(
 ): WrapperComponent<Element, WrapperProps<Own>> {
   const { tag, define } = definition;
   const properties: ReadonlySet<string> = new Set(definition.properties);
+  const attributeNames: ReadonlySet<string> = new Set(definition.attributes);
   const events: Readonly<Record<string, string>> = definition.events;
   if (typeof customElements !== "undefined") define();
 
@@ -105,13 +137,29 @@ export function createWrapper<Element extends object, Own extends object>(
     const handlersRef = useRef<Record<string, Handler | undefined>>({});
     const applied = useRef(new Map<string, unknown>());
     const classes = useRef<string[]>([]);
-    const { own, handlers, attributes } = splitProps(props, properties, events);
+    const cleanup = useRef<(() => void) | undefined>(undefined);
+    const writtenNames = useRef(new Set<string>());
+    const { own, handlers, attributes, written } = splitProps(
+      props,
+      properties,
+      attributeNames,
+      events,
+    );
 
     const setHost = useCallback(
       (node: HTMLElement | null) => {
         hostRef.current = node;
         // The element is one of `Element`: the wrapper is made with the type of its element.
-        assignRef(forwardedRef, node as unknown as Element | null);
+        const element = node as unknown as Element | null;
+        if (element !== null) {
+          cleanup.current = assignRef(forwardedRef, element);
+        } else if (cleanup.current === undefined) {
+          assignRef(forwardedRef, null);
+        } else {
+          // A callback ref that returned a cleanup (React 19) is done with by calling it, not with null.
+          cleanup.current();
+          cleanup.current = undefined;
+        }
       },
       [forwardedRef],
     );
@@ -133,6 +181,25 @@ export function createWrapper<Element extends object, Own extends object>(
         if (own[name] !== undefined) continue;
         applied.current.delete(name);
         element[name] = original;
+      }
+    });
+
+    useBeforePaint(() => {
+      const host = hostRef.current;
+      if (host === null) return;
+      for (const [name, value] of Object.entries(written)) {
+        const text = attributeText(value);
+        if (text === undefined) {
+          if (writtenNames.current.delete(name)) host.removeAttribute(name);
+        } else {
+          writtenNames.current.add(name);
+          if (host.getAttribute(name) !== text) host.setAttribute(name, text);
+        }
+      }
+      for (const name of writtenNames.current) {
+        if (name in written) continue;
+        writtenNames.current.delete(name);
+        host.removeAttribute(name);
       }
     });
 

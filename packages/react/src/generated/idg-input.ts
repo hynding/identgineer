@@ -17,7 +17,6 @@ export const IdgInput: WrapperComponent<HTMLIdgInputElement, IdgInputProps> =
       "autocomplete",
       "disabled",
       "enterkeyhint",
-      "form",
       "inputmode",
       "invalid",
       "max",
@@ -37,5 +36,6 @@ export const IdgInput: WrapperComponent<HTMLIdgInputElement, IdgInputProps> =
       "type",
       "value",
     ],
+    attributes: ["form"],
     events: { onIdgChange: "idgChange", onIdgInput: "idgInput" },
   });
