@@ -1,9 +1,11 @@
 import { test as base, expect } from "@playwright/test";
+import { listPolicyViolations } from "./policy-violations";
 import { BACKEND_ORIGIN } from "./port";
 
 /**
  * Every page is served with the headers the build wrote, so a policy or Trusted Types violation
- * shows up as a console error. Treating any console error or warning, uncaught exception or request
+ * shows up as a console error, and each policy violation the page reports is a problem as well
+ * (`policy-violations.ts`), as is every other console error. Treating any console error or warning, uncaught exception or request
  * to another origin as a failure turns each browser test into a policy test as well.
  *
  * The expected errors are the browser's note that the 404 page itself came with a 404 status, and
@@ -15,6 +17,7 @@ export const test = base.extend({
   page: async ({ page, baseURL }, use) => {
     const origin = new URL(baseURL ?? "http://invalid").origin;
     const problems: string[] = [];
+    await listPolicyViolations(page, problems);
     page.on("console", (message) => {
       if (message.type() !== "error" && message.type() !== "warning") return;
       const location = message.location().url;

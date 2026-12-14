@@ -1,6 +1,7 @@
 import type { Frame, Page } from "@playwright/test";
 import { REGISTRY } from "@identgineer/variations";
 import { expect, test } from "./fixtures";
+import { watchPolicyViolations } from "./policy-violations";
 import { TOKEN_MANIFEST } from "@identgineer/tokens/manifest";
 import { expectNoAxeViolations } from "./accessibility";
 import { setBrowserTextSize } from "./identity-demo-page";
@@ -847,13 +848,7 @@ test.describe("the compare mark", () => {
       const context = await browser.newContext({ baseURL: SERVED_IN_TWO_ORIGIN });
       try {
         const page = await context.newPage();
-        await page.addInitScript(() => {
-          const refused: string[] = [];
-          Object.assign(window, { refused });
-          document.addEventListener("securitypolicyviolation", (event) => {
-            refused.push(`${event.effectiveDirective} ${event.sample}`);
-          });
-        });
+        const refused = await watchPolicyViolations(page);
         await page.route("**/sandbox/?*", async (route) => {
           const answer = await route.fetch();
           const html = (await answer.text()).replace(
@@ -868,13 +863,16 @@ test.describe("the compare mark", () => {
           await page.evaluate(() => ({
             marked: document.documentElement.hasAttribute("data-sandbox-compare"),
             injected: document.documentElement.hasAttribute("data-injected"),
-            refused: (window as unknown as { refused: string[] }).refused,
           })),
-        ).toEqual({
-          marked: true,
-          injected: false,
-          refused: [expect.stringMatching(/^script-src-elem/) as unknown as string],
-        });
+        ).toEqual({ marked: true, injected: false });
+        // Refused by the policy in the header and by the one the page states, each once.
+        const inline = {
+          directive: "script-src-elem",
+          blocked: "inline",
+          // A report names its document without the fragment.
+          document: page.url().split("#")[0],
+        };
+        expect(refused).toEqual([inline, inline]);
       } finally {
         await context.close();
         await served.close();

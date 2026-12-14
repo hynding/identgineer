@@ -9,6 +9,7 @@ import { SANDBOX_PROTOCOL, SANDBOX_PROTOCOL_VERSION } from "../src/sandbox/proto
 import { expectNoAxeViolations } from "./accessibility";
 import { expect, test } from "./fixtures";
 import { LAYOUTS, hydrated, sidewaysScroll } from "./pages";
+import { watchPolicyViolations } from "./policy-violations";
 import { FRAME_PATH, drawn, measured, openSandbox, previewFrame } from "./sandbox-page";
 
 // The sandbox's page and its preview frame: the frame runs in an opaque origin under its own
@@ -1047,20 +1048,10 @@ plain.describe("framing anything else", () => {
       page.on("console", (message) => {
         if (message.type() === "error") errors.push(message.text());
       });
-      // Each policy violation the page reports, as the page's own event gives it.
-      await page.addInitScript(() => {
-        const seen: object[] = [];
-        Object.defineProperty(window, "violations", { value: seen });
-        document.addEventListener("securitypolicyviolation", (event) => {
-          seen.push({
-            directive: event.effectiveDirective,
-            blocked: event.blockedURI,
-            document: event.documentURI,
-          });
-        });
-      });
-      const violations = () =>
-        page.evaluate(() => (window as unknown as { violations: object[] }).violations);
+      // Each policy violation the page reports, as the page's own event gives it: once for the
+      // policy in its header and once for the one it states in its markup, which both refuse.
+      const seen = await watchPolicyViolations(page);
+      const violations = () => [...seen];
       const frameAddresses = () => page.frames().map((frame) => frame.url());
 
       await page.goto("/sandbox/");
@@ -1074,19 +1065,23 @@ plain.describe("framing anything else", () => {
       });
       // The other origin is refused by the sandbox page's own policy; the site's other page refuses
       // to be framed, which its policy reports, not the page that framed it.
-      await expect.poll(violations).toEqual([
-        {
-          directive: "frame-src",
-          blocked: "https://example.com",
-          document: `${origin}/sandbox/`,
-        },
-      ]);
-      // The two frames load at once, so their errors come in either order.
+      const refusedElsewhere = {
+        directive: "frame-src",
+        blocked: "https://example.com",
+        document: `${origin}/sandbox/`,
+      };
+      await expect.poll(violations).toEqual([refusedElsewhere, refusedElsewhere]);
+      // The two frames load at once, so their errors come in either order. The other origin is
+      // refused by both of the page's policies; framing is refused by the header's alone, as a
+      // policy stated in markup cannot carry frame-ancestors.
+      const refusedHere =
+        "Framing 'https://example.com/' violates the following Content Security Policy directive: \"frame-src 'self'\". The request has been blocked.\n";
       await expect
         .poll(() => [...errors].sort())
         .toEqual(
           [
-            "Framing 'https://example.com/' violates the following Content Security Policy directive: \"frame-src 'self'\". The request has been blocked.\n",
+            refusedHere,
+            refusedHere,
             `Framing '${origin}/' violates the following Content Security Policy directive: "frame-ancestors 'none'". The request has been blocked.\n`,
           ].sort(),
         );
@@ -1099,6 +1094,7 @@ plain.describe("framing anything else", () => {
 
       // A page of the site that is not the sandbox frames nothing at all, the frame included.
       errors.length = 0;
+      seen.length = 0;
       await page.goto("/identity/");
       await hydrated(page, "site-content-page");
       await page.evaluate(() => {
@@ -1106,13 +1102,12 @@ plain.describe("framing anything else", () => {
         frame.src = "/sandbox/frame/";
         document.body.append(frame);
       });
-      await expect.poll(violations).toEqual([
-        {
-          directive: "frame-src",
-          blocked: `${origin}${FRAME_PATH}`,
-          document: `${origin}/identity/`,
-        },
-      ]);
+      const refusedFrame = {
+        directive: "frame-src",
+        blocked: `${origin}${FRAME_PATH}`,
+        document: `${origin}/identity/`,
+      };
+      await expect.poll(violations).toEqual([refusedFrame, refusedFrame]);
       expect(frameAddresses()).toEqual([`${origin}/identity/`, "chrome-error://chromewebdata/"]);
     },
   );

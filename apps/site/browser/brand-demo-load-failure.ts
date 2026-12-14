@@ -1,4 +1,5 @@
 import { test as base } from "@playwright/test";
+import { listPolicyViolations } from "./policy-violations";
 
 /**
  * The test that makes the browser fail to fetch the editor's script gets the console's own notes of
@@ -13,6 +14,7 @@ export const test = base.extend<{ problems: string[] }>({
   problems: async ({ page, baseURL }, use) => {
     const origin = new URL(baseURL ?? "http://invalid").origin;
     const problems: string[] = [];
+    await listPolicyViolations(page, problems);
     page.on("console", (message) => {
       if (message.type() !== "error" && message.type() !== "warning") return;
       if (!FETCH_FAILURE.test(message.text())) {
