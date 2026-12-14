@@ -312,6 +312,36 @@ jobs:
       # The CMS's .htaccess files (strapi-php on shared hosting) under the same Apache.
       - run: pnpm vitest run --config cms/vitest.apache.config.ts
 
+  contract-live:
+    # The identity SDK and the CMS's hardening against a running strapi-php backend (pnpm
+    # contract:live, cms/scripts/live-backend.js): camis, which is public and not on npm, generates the
+    # backend from cms/ onto a Laravel app Composer scaffolds (PHP 8.3 and Composer come with the
+    # runner), the app's PHPUnit tests run, then the live tests against its servers. camis is pinned
+    # to the commit the backend is checked against.
+    name: contract (live)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: hynding/camis
+          ref: ae48c4f5a9bfbeafb38f0b723779771aa313f84a
+          path: camis
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --dir camis install --frozen-lockfile
+      - run: pnpm contract:live
+        env:
+          CAMIS_DIR: ${{ github.workspace }}/camis
+
   lighthouse:
     name: lighthouse (${{ matrix.shard }})
     runs-on: ubuntu-latest
