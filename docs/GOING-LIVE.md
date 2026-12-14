@@ -1,0 +1,45 @@
+# Going live
+
+The site is built and tested against placeholders: a reserved domain, a contact that reaches no one,
+and host decisions left open. This page lists every one of them, and what to do with each before the
+site is served at its real address. The deployment guide links here. A test
+(`tests/going-live-docs.test.ts`) holds that each placeholder the build uses is named below, so one
+added to the build without a line here fails.
+
+## The placeholders
+
+| Placeholder                     | Value now                             | Where it is set                                                       | Before going live                                                                                                                                                                                                                       |
+| ------------------------------- | ------------------------------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The site's address              | `https://identgineer.example/`        | `IDG_SITE_URL` at build time (`apps/site/scripts/site-url.ts`)        | Build with `IDG_SITE_URL` set to the real origin. Canonical links, Open Graph addresses, the sitemap, `robots.txt`, `security.txt`'s `Canonical` and the `.htaccess` redirect to HTTPS all follow it.                                   |
+| The security contact            | `mailto:security@identgineer.example` | `PLACEHOLDER_SECURITY_CONTACT` (`apps/site/scripts/security-txt.ts`)  | Replace it with an address someone reads (RFC 9116 `Contact`), and drop the placeholder comment from the file.                                                                                                                          |
+| `security.txt`'s expiry         | `2027-06-30T00:00:00.000Z`            | `SECURITY_TXT_EXPIRES` (`apps/site/scripts/security-txt.ts`)          | Keep it under a year ahead (RFC 9116). `apps/site/scripts/security-txt.test.ts` fails from a month before it lapses: confirm the contact, then move the date on.                                                                         |
+| Strict Transport Security       | `max-age=63072000`                    | `STRICT_TRANSPORT_SECURITY` (`apps/site/scripts/security-headers.ts`) | Decide `includeSubDomains` (it binds every subdomain of the real domain to HTTPS) and `preload` (it adds the domain to browsers' built-in list, which takes months to undo). Neither is sent now; both need every subdomain on HTTPS. |
+
+## The host
+
+The built site carries a generated `.htaccess` (`apps/site/scripts/htaccess.ts`) for Apache on shared
+hosting. CI runs it in Ubuntu's Apache and holds every answer to the local server's
+(`apps/site/README.md`, "Shared hosting"). On the real host, check:
+
+- **`.htaccess` is read.** The host must allow overrides for the site's folder: `FileInfo` (headers,
+  types, rewrites, the 404 page), `AuthConfig` (the refusal below), `Indexes` (folder indexes) and
+  `Options` (no folder listing). An override the host refuses makes Apache answer 500 to every
+  request; a host that ignores `.htaccess` altogether (`AllowOverride None`) serves the site without
+  its headers, so ask the host before relying on one.
+- **The modules are there:** `mod_headers`, `mod_rewrite`, `mod_mime` and `mod_dir`. Without one, the
+  file refuses every request (403) rather than serve the site without its policy.
+- **`mod_rewrite` may run:** it needs `FollowSymLinks` (or `SymLinksIfOwnerMatch`) in the `Options` of the
+  folder, or every request is refused.
+- **HTTPS is Apache's own.** The file redirects plain HTTP for the site's host to HTTPS when Apache
+  says the request was not over TLS (`%{HTTPS}`). Behind a proxy that ends TLS and asks Apache over
+  plain HTTP, that rule would redirect forever: such a host forces HTTPS itself, and the rule must
+  then be dropped from `htaccess.ts`.
+- **Compression.** The byte budgets assume the host compresses text (`apps/site/README.md`,
+  "Served as deployed"); the file does not configure it.
+- **No header of the host's own is doubled.** A host that adds a header the site sends (a
+  `Cache-Control` from `mod_expires`, an `X-Frame-Options` of its own) sends it twice. Ask the
+  pages with `curl -sI https://<the real host>/` and compare with `_headers.json`.
+
+Then check the address from outside: every page should be A+ on the
+[HTTP Observatory](https://developer.mozilla.org/en-US/observatory), as the build's own grade
+(`pnpm --filter @identgineer/site grade:headers`) finds it.

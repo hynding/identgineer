@@ -170,7 +170,7 @@ export function previewFramePolicy(styles: readonly string[]): string {
  * `includeSubDomains` nor `preload` is sent: both bind hosts beyond the site's own and cannot be taken
  * back quickly, so they are decided when the site goes live (README, "Going live").
  */
-const STRICT_TRANSPORT_SECURITY = "max-age=63072000";
+export const STRICT_TRANSPORT_SECURITY = "max-age=63072000";
 
 /**
  * Every header a deployment sends with every page of the site. Only features that browsers know
