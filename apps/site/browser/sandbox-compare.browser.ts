@@ -700,6 +700,42 @@ test.describe("the compare mark", () => {
       };
     });
 
+  // The place held is space, not text: assistive technology reads the first stage's note, once,
+  // and nothing of the two boxes, until the page draws the second look with its own.
+  test(
+    "is read by assistive technology as nothing while the place is held",
+    TAG,
+    async ({ page }) => {
+      const served = await held(page, COMPARED);
+      try {
+        expect((await markOf(page)).reserve).toEqual([true, true]);
+        const client = await page.context().newCDPSession(page);
+        await client.send("Accessibility.enable");
+        const { nodes } = await client.send("Accessibility.getFullAXTree");
+        // The tree may list a node twice; each text is counted once, by its id.
+        const read = (text: string) =>
+          new Set(
+            nodes
+              .filter(
+                (node) =>
+                  node.role?.value === "StaticText" &&
+                  typeof node.name?.value === "string" &&
+                  node.name.value.includes(text),
+              )
+              .map((node) => node.nodeId),
+          ).size;
+        expect({ loading: read("Loading the preview"), second: read("Second look") }).toEqual({
+          loading: 1,
+          second: 0,
+        });
+      } finally {
+        served.release();
+        await page.goto("about:blank");
+        await served.close();
+      }
+    },
+  );
+
   for (const [hash, compared, kept] of [
     [COMPARED, true, true],
     [SINGLE, false, false],
