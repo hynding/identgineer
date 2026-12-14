@@ -63,11 +63,11 @@ ErrorDocument 404 /404.html
 <IfModule mod_rewrite.c>
   RewriteEngine On
   # The site's own host (in any case, with its port or its final dot) is asked for over HTTPS only,
-  # at the address the visitor sent, escapes and all: decoded, an escaped character would become a
-  # separator, a character an address may not hold, or the end of the header.
+  # at the path the visitor sent, escapes and all (decoded, an escaped character would become a
+  # separator, a character an address may not hold, or the end of the header), with its query.
   RewriteCond %{HTTPS} !=on
   RewriteCond %{HTTP_HOST} ^identgineer\.example\.?(?::80)?$ [NC]
-  RewriteCond %{THE_REQUEST} ^\S+\s+(?:[a-z][a-z0-9+.-]*://[^/\s]*)?(/\S*) [NC]
+  RewriteCond %{THE_REQUEST} ^\S+\s+(?:[a-z][a-z0-9+.-]*://[^/\s]*)?(/[^?\s]*) [NC]
   RewriteRule ^ https://identgineer.example%1 [R=308,L,NE]
   # A file whose name starts with a dot (but .well-known), a source map, an editor's or a
   # deployment's leftover copy and the headers file are the deployment's, not the site's.

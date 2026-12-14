@@ -1409,8 +1409,11 @@ with the same types and charsets (`AddType`, from the local server's `CONTENT_TY
   them with the 404 page (`refusedFile`);
 - a folder asked for without its slash is redirected to it (308, its query dropped, as the local
   server does), and a folder without an index is missing, so no folder is ever listed;
-- a request for the site's own host (`IDG_SITE_URL`) over plain HTTP is redirected to the same
-  address over HTTPS (308).
+- a request for the site's own host (`IDG_SITE_URL`, in any case, with its port 80 or its final dot)
+  over plain HTTP is redirected to the same address over HTTPS (308): the path as the visitor sent
+  it, read from the request line (`THE_REQUEST`) with its escapes kept, since the decoded path
+  (`REQUEST_URI`) would turn an escaped `?`, `#`, quote or line break into the real one, then its
+  query.
 
 The file needs `mod_headers`, `mod_rewrite`, `mod_mime` and `mod_dir`. Without one, it refuses every
 request (`Require all denied`, 403) rather than serve the site without its policy, its types, its
