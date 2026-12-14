@@ -1,0 +1,99 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Security;
+
+use App\Security\DeploymentGuard;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+/**
+ * In production the app refuses every request, with a plain 503 and a log line naming each setting
+ * to fix, while App\Security\DeploymentCheck finds a problem; debug is off whatever APP_DEBUG says,
+ * so nothing the refusal or an error answers shows the app's insides. DeploymentGuard runs when the
+ * protected AppServiceProvider boots; these tests run it again after changing the settings.
+ */
+final class DeploymentGuardTest extends TestCase
+{
+    private string $salt;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->salt = Str::random(40);
+        $this->app['env'] = 'production';
+        config([
+            'app.env' => 'production',
+            'app.debug' => false,
+            'app.key' => 'base64:'.base64_encode(random_bytes(32)),
+            'camis.api_tokens.salt' => $this->salt,
+            'camis.transfer_tokens.salt' => Str::random(40),
+            'camis.admin_auth.secret' => Str::random(64),
+            'mail.default' => 'log',
+            'database.default' => 'sqlite',
+            'session.secure' => true,
+            'session.http_only' => true,
+            'session.same_site' => 'strict',
+        ]);
+    }
+
+    public function test_a_sound_production_configuration_is_served(): void
+    {
+        Log::spy();
+        DeploymentGuard::boot($this->app);
+
+        $this->get('/up')->assertOk();
+        Log::shouldNotHaveReceived('critical');
+    }
+
+    public function test_debug_in_production_is_turned_off_and_every_request_refused(): void
+    {
+        config(['app.debug' => true]);
+        Log::spy();
+        DeploymentGuard::boot($this->app);
+
+        $this->assertFalse(config('app.debug'));
+        foreach (['/up', '/api/pages', '/admin/login', '/no-such-page'] as $uri) {
+            $response = $this->get($uri);
+            $response->assertStatus(503);
+            $this->assertSame('Service Unavailable', $response->getContent());
+            $this->assertStringStartsWith('text/plain', (string) $response->headers->get('Content-Type'));
+            $this->assertSame('nosniff', $response->headers->get('X-Content-Type-Options'));
+            $this->assertSame("default-src 'none'; frame-ancestors 'none'", $response->headers->get('Content-Security-Policy'));
+            $this->assertFalse($response->headers->has('Set-Cookie'));
+        }
+        Log::shouldHaveReceived('critical')
+            ->withArgs(static fn (string $message): bool => str_contains($message, 'APP_DEBUG'));
+    }
+
+    public function test_the_log_line_names_each_setting_and_no_value(): void
+    {
+        // A placeholder salt, and a secret too short: a value that is not a secret's is not printed either.
+        config(['camis.api_tokens.salt' => 'replace-with-random-salt', 'camis.admin_auth.secret' => substr($this->salt, 0, 20)]);
+        $logged = [];
+        Log::listen(static function ($event) use (&$logged): void {
+            $logged[] = $event->message;
+        });
+        DeploymentGuard::boot($this->app);
+
+        $this->get('/api/pages')->assertStatus(503);
+
+        $line = implode("\n", $logged);
+        $this->assertStringContainsString('API_TOKEN_SALT', $line);
+        $this->assertStringContainsString('ADMIN_JWT_SECRET', $line);
+        $this->assertStringNotContainsString('replace-with-random-salt', $line);
+        $this->assertStringNotContainsString(substr($this->salt, 0, 20), $line);
+    }
+
+    public function test_outside_production_nothing_is_refused(): void
+    {
+        $this->app['env'] = 'local';
+        config(['app.env' => 'local', 'app.debug' => true, 'camis.api_tokens.salt' => null]);
+        DeploymentGuard::boot($this->app);
+
+        $this->get('/up')->assertOk();
+        $this->assertTrue(config('app.debug'));
+    }
+}
