@@ -13,8 +13,8 @@ import {
 // A real Apache over the strapi-php app's layout with the protected .htaccess files
 // (protected/.htaccess for the app directory, protected/public/.htaccess for public/), without PHP:
 // index.php is served as its text, which tells a request Laravel would answer from one Apache
-// answers itself. Run by the site-apache CI job (pnpm vitest run --project cms-apache); locally
-// with IDG_APACHE as for the site (apps/site/README.md, "Apache").
+// answers itself. Run by the site-apache CI job from cms/vitest.apache.config.ts; locally with
+// IDG_APACHE as for the site (apps/site/README.md, "Apache").
 
 const PROTECTED = fileURLToPath(new URL("../protected", import.meta.url));
 const PORT = Number(process.env.IDG_CMS_APACHE_PORT ?? 6477);

@@ -310,7 +310,7 @@ jobs:
       - run: pnpm --filter @identgineer/site test:apache
       - run: pnpm --filter @identgineer/site grade:headers
       # The CMS's .htaccess files (strapi-php on shared hosting) under the same Apache.
-      - run: pnpm vitest run --project cms-apache
+      - run: pnpm vitest run --config cms/vitest.apache.config.ts
 
   lighthouse:
     name: lighthouse (${{ matrix.shard }})
