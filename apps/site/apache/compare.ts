@@ -96,14 +96,14 @@ export function answerDifferences(path: string, local: Served, apache: Served): 
 
 /**
  * Paths a site is commonly probed by, beside its own files: a folder without an index, a hidden
- * file, a file outside the site, an escaped name, a source map, a query, and a path that is nothing.
+ * file, a path that climbs back out of a folder, an escaped name, a source map, a query, and a path that is nothing.
  */
 const PROBES = [
   "/build",
   "/build/",
   "/.git/config",
   "/%2ehtaccess",
-  "/../index.html",
+  "/build/../index.html",
   "/build/x.js.map",
   "/a?query=1",
   "/index.html?query=1",

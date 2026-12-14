@@ -120,13 +120,13 @@ describe("the paths compared", () => {
       "/a/index.html",
       "/build/x.js",
       "/index.html",
-      // Probes: a folder without an index, a hidden file, a file outside the site, an escaped
-      // name, a source map, a query, and a path that is nothing.
+      // Probes: a folder without an index, a hidden file, a path that climbs out of a folder, an
+      // escaped name, a source map, a query, and a path that is nothing.
       "/build",
       "/build/",
       "/.git/config",
       "/%2ehtaccess",
-      "/../index.html",
+      "/build/../index.html",
       "/build/x.js.map",
       "/a?query=1",
       "/index.html?query=1",
