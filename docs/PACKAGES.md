@@ -1,6 +1,6 @@
 # Packages
 
-Seven packages are meant for user projects. This page lists what each one publishes, what its
+Eight packages are meant for user projects. This page lists what each one publishes, what its
 tarball holds, how the repository resolves it while you work on it, and how CI holds the tarball to
 that list. Nothing is published yet: every package is `private: true` until the release task.
 
@@ -25,8 +25,9 @@ An entry point is what a user can import. A package lists them in `exports`; the
 | `@identgineer/tracking`   | `@identgineer/tracking`, `@identgineer/tracking/consent-bootstrap`, `@identgineer/tracking/dashboard`, `@identgineer/tracking/wire`, `@identgineer/tracking/testing`                                                                                                                                                                                                                                                       | None (a test pins that importing it does nothing)                     |
 | `@identgineer/components` | `@identgineer/components`, `@identgineer/components/loader`, `@identgineer/components/custom-elements`, `@identgineer/components/custom-elements/idg-*` (one module for each of the 62 elements), `@identgineer/components/docs.json`, `@identgineer/components/button-look.css`                                                                                                                                           | Yes: defining the elements is the point (`"sideEffects": true`)       |
 | `@identgineer/react`      | `@identgineer/react` (one component for each of the 62 elements, and its props type)                                                                                                                                                                                                                                                                                                                                       | None (`"sideEffects": false`; a wrapper's module defines its element) |
+| `@identgineer/vue`        | `@identgineer/vue` (one component for each of the 62 elements, its props type, and `toast`)                                                                                                                                                                                                                                                                                                                                | None (`"sideEffects": false`; a wrapper's module defines its element) |
 
-Every entry of the components has `types` first and `default` second, as the other six have:
+Every entry of the components has `types` first and `default` second, as the others have:
 `import` would have named the same file, and a CommonJS `require` of an ES module (Node 22.12 and
 later can do it) sees the same module either way, so nothing is lost by the common spelling.
 
@@ -108,6 +109,7 @@ Their workspace and tarball `exports` are the same.
 | `tracking`   | `scripts/build-package.ts`                                                                                   |
 | `components` | `stencil build --prod`, then `scripts/finish-declarations.ts`, the button look, and the SDK fixtures         |
 | `react`      | `scripts/generate.ts` writes the wrappers (committed), then `scripts/build-package.ts`                       |
+| `vue`        | `scripts/generate.ts` writes the wrappers (committed), then `scripts/build-package.ts`                       |
 
 `scripts/build-package.ts` empties `dist`, then runs `tsc -p tsconfig.build.json`. The build config
 lists the published entry files and nothing else, so tsc emits only the modules they reach: test
@@ -146,15 +148,15 @@ what makes `brand` build: a workspace link would resolve to source, which tsc wo
   `engines`, `files` and `sideEffects`; a `LICENSE` file; `types` before the other conditions;
   `main` and `types` agreeing with the root export; every `exports` target a built file that is in
   the tarball; no dependency still written as `workspace:` or `file:`; no dependency on a
-  `@identgineer/*` package that is not one of the seven.
+  `@identgineer/*` package that is not one of the eight.
 - **Imports.** Every package that the packed JavaScript or declarations import (`from`, `import`,
   `import()` and `require()`) must be in
   `dependencies` or `peerDependencies`, never only a `devDependency`.
 - **Entry points.** A clean project is made with only the unpacked tarballs in its `node_modules`.
   Node's ESM resolution (`import.meta.resolve`) must find each entry (a wildcard entry is expanded
   to the files it matches) at the file the manifest names, and every module entry of the six
-  packages that run without a browser is imported (`@identgineer/react` too: its import under Node
-  must not throw, which is its server-rendering promise). A compiler with `module: nodenext` then imports
+  packages that run without a browser is imported (`@identgineer/react` and `@identgineer/vue` too: their import under Node
+  must not throw, which is their server-rendering promise). A compiler with `module: nodenext` then imports
   every typed entry with `skipLibCheck: false` (once with `nodenext` and once with `bundler`
   resolution), so declarations are checked too, together with a consumer file for the components, and **any**
   compiler error fails the gate, as does a compiler that exits non-zero without printing one.
@@ -166,7 +168,7 @@ what makes `brand` build: a workspace link would resolve to source, which tsc wo
   absolute URL. Links in code blocks and code spans are examples and are not read.
 
 The entry check needs no network. The third-party packages the tarballs declare (`@stencil/core`, a dependency of the components, and `react` and `@types/react`, the
-peers of `@identgineer/react`) are linked into the clean project from this
+peers of `@identgineer/react`, and `vue`, the peer of `@identgineer/vue`) are linked into the clean project from this
 workspace's installation, and nothing else is: a tarball that imports a package it does not declare
 fails to resolve it, instead of finding a copy the workspace happens to provide. The scripts run
 with a resolution hook (`module.registerHooks`, Node 22.15 or newer, two minors above the repository's floor of 22.13: this is repository tooling run by CI on the current Node 22, so the gate fails with a message naming 22.15 on an older Node instead of using a slower API) that fails any import from a tarball's file that resolves outside the clean
@@ -271,6 +273,61 @@ example's toolchain therefore fails that job, by design**: the example installs 
 a user would see the advisory too. Fix it by moving the example's pinned version, not by relaxing
 the audit.
 
+## The Vue wrappers
+
+`@identgineer/vue` is built like the React package: one entry, no side effects of its own, the
+components as a dependency (written `0.0.0` in the tarball), and `vue`, `^3.4.0`, as its only peer.
+The range is tested at its ends (Vue 3.4.38 and 3.5.47) by the example app, which `vue-tsc`
+type-checks and a browser drives against each; the unit tests run against 3.5.47. The wrappers are
+generated into `packages/vue/src/generated` by the same reader of the components' declarations as the
+React wrappers (`scripts/wrapper-generator/read-elements.ts`, one file both generators import, which
+is repository tooling and is in neither tarball), so the two packages cannot disagree about which
+elements, properties, events and boolean properties there are; a test holds the two lists of files
+equal.
+
+What is Vue's own, and tested:
+
+- **`v-model` on eight elements**, from a reviewed table (`packages/vue/scripts/models.ts`) that the
+  generator checks against the declarations: `idg-input` and `idg-textarea` (`value`, from
+  `idgInput`), `idg-select`, `idg-radio-group`, `idg-tabs` and `idg-property-picker` (`value`, from
+  `idgChange`), `idg-checkbox` and `idg-switch` (`checked`, from `idgChange`). A test holds the
+  table to the rule behind it (a `value` or `checked` property and an `idgChange` or `idgInput`
+  event): a new element that fits the rule fails until it is decided.
+- **Typed props, emits, slots and a typed `$el`** (the element, `HTMLIdgInputElement`, which is not
+  assignable to `HTMLElement`): each wrapper is a constructor type with `$props`, `$emit` (one
+  overload for each event), `$slots` and `$el`. Properties are set as properties and `form` (and the
+  button's `name`) as attributes, as in the React package; a bare attribute is `true` for a boolean
+  property.
+- **Server rendering**: importing in Node does not throw and defines nothing; `renderToString` renders
+  the tag, its slots and the attributes passed on; properties, `class` and the model are applied in
+  the browser. Hydrating that markup raises no warning (tested in a browser engine's DOM against
+  Vue's development build, with an element that adds a class and an attribute to itself).
+
+The gate holds it to what a project writes, as for React, with `vue-tsc` where a template is
+involved:
+
+- `vue-usage.ts`: a ref typed `InstanceType<typeof IdgInput>` with an `$el` typed as the element,
+  props objects, the emit, and lines that must be errors (`@ts-expect-error`).
+- `vue-usage.vue`: a single-file component checked with `vue-tsc` and `strictTemplates`, with the
+  same facts in a template (`@vue-expect-error`).
+- `vue-wrapper-checks.ts`, written from the declarations
+  (`scripts/tarball-gate/vue-wrapper-checks.ts`): for every wrapper, that the component, its props,
+  `$props`, `$emit`, `$slots`, a property and an event's detail are not `any`, that `$el` is the
+  element, and that a model has the type of its property.
+- Every `ts` block and every `vue` block (a single-file component, with `<script setup lang="ts">`)
+  of `packages/vue/README.md`, as a file of its own. What is not covered: a block in any other
+  language, a template that is not in a `vue` block, and the runtime behaviour of what a block
+  shows (the unit tests and the example's smoke test cover the behaviour).
+
+Both wrapper packages are also held to a fact about `toast`: its parameter is the components'
+`ToastOptions`, its result their `ToastHandle`, and none of them is `any`, which a declaration that
+decayed to `any` would pass.
+
+The example app under `examples/vue` is the same page as the React one, installed from the tarballs
+and driven by the `vue-example` CI job. Both examples share their scripts (`scripts/example`): the
+installer, the audit, the static server with the site's policy, the check of the built page, and
+the smoke tests that both pages answer (each example has a spec of its own for what only it has).
+
 ## What the tarballs hold
 
 Measured on the build in this repository (`pnpm tarball-gate`), the files in a tarball and its
@@ -285,6 +342,7 @@ sizes:
 | `tracking`   |   107 |         65,828 |          219,155 |
 | `components` |   840 |      1,618,932 |        6,924,256 |
 | `react`      |   135 |         18,678 |           83,226 |
+| `vue`        |   135 |         21,752 |           95,039 |
 
 Each tarball holds `package.json`, `README.md`, `LICENSE` and the built folder. The components
 tarball also holds Stencil's `loader` folder and keeps the CommonJS output (`dist/cjs`, 27 chunks
@@ -305,14 +363,14 @@ For the maintainer, before the first publish:
    them from `publishConfig`; the site and the components import them by the same names.
 4. **How `workspace:*` is written in the tarball.** `pnpm pack` turns it into an exact version
    (`0.0.0`). `workspace:^` would give `^0.0.0` ranges. Choose with the versioning scheme.
-5. **`private`.** Left `true` on all seven, as the release task will remove it.
+5. **`private`.** Left `true` on all eight, as the release task will remove it.
 6. **The CommonJS output of the components.** Stencil always writes `dist/cjs` and the loader's
    `index.cjs.js`; they ship but no `exports` entry reaches them. Add a `require` condition, or
    drop them from `files`, when you decide whether CommonJS is supported.
 7. **How the wrappers relate to the components.** `@identgineer/components` is a dependency of
-   `@identgineer/react`, so installing the wrappers installs the elements, at the exact version the wrappers were generated
-   from. Two different copies of the components in one app would define `idg-` elements twice and the
-   second definition would fail, so an app that also installs `@identgineer/components` itself keeps
-   it at that version. Make it a peer if a project should choose the components' version itself.
+   `@identgineer/react` and `@identgineer/vue`, so installing the wrappers installs the elements, at the exact version the wrappers were generated
+   from. Two different copies of the components in one app would each carry the `idg-` elements: the
+   copy that defines a tag first keeps it, with no error, so an app that also installs
+   `@identgineer/components` itself keeps it at that version. Make it a peer if a project should choose the components' version itself.
 8. **Fields not set:** `homepage`, `bugs` and `keywords`; `repository` names
    `github.com/hynding/identgineer`.
