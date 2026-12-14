@@ -536,8 +536,9 @@ const serverExited = (name, code, signal, log) => {
   fail(`live-backend: the ${name} server exited ${how}; its log, ${log}, ends:\n${tail(log)}`);
 };
 
-// What PHP's built-in server says when its port was taken between the probe and its own listen.
-const PORT_TAKEN = "Address already in use";
+// What a server says when its port was taken between the probe and its own listen: PHP's built-in
+// server ("Address already in use"), or Node's for the stand-in of this script's tests.
+const PORT_TAKEN = /address already in use/i;
 const BOOT_ATTEMPTS = 3;
 
 /**
@@ -582,7 +583,7 @@ const startServer = async (server, shared) => {
       child.on("exit", (code, signal) => {
         exited = true;
         resolveEnd();
-        if (up || attempt >= BOOT_ATTEMPTS || !tail(logPath).includes(PORT_TAKEN)) {
+        if (up || attempt >= BOOT_ATTEMPTS || !PORT_TAKEN.test(tail(logPath))) {
           serverExited(server.name, code, signal, logPath);
         }
       });
