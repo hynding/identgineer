@@ -4,11 +4,12 @@
 //     env DRY_RUN ("true" unless exactly "false"), EXPECTED_SUMS (the pack job's digest of SHA256SUMS),
 //     GITHUB_REF (set by GitHub Actions)
 //   node scripts/release/run.ts github-release <release folder>
-//     env DRY_RUN, EXPECTED_SUMS, and GITHUB_REF, GITHUB_SHA, GITHUB_RUN_NUMBER (set by GitHub Actions);
+//     env DRY_RUN, EXPECTED_SUMS, and GITHUB_REF, GITHUB_SHA, GITHUB_RUN_NUMBER, GITHUB_REPOSITORY
+//     (set by GitHub Actions);
 //     gh reads GH_TOKEN
-import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 import { readFileSync } from "node:fs";
+import { runCommand } from "./command.ts";
 import { githubRelease } from "./github-release.ts";
 import { packRelease } from "./pack.ts";
 import { dryRunFrom, publishRelease } from "./publish.ts";
@@ -22,18 +23,6 @@ function gatedRecordFile(): string {
   if (file === undefined)
     throw new Error("pack needs --gated <the file the gate's --record wrote>");
   return file;
-}
-
-function runCommand(name: string, args: readonly string[], options?: { readonly cwd: string }) {
-  // npm's answers (its version, its configuration, the registry's) are read back; what it and gh
-  // print while they publish (the file list of each tarball) goes to the log.
-  const captured = name === "npm" && args[0] !== "publish";
-  const result = spawnSync(name, args, {
-    cwd: options?.cwd,
-    encoding: "utf8",
-    stdio: ["ignore", captured ? "pipe" : "inherit", "inherit"],
-  });
-  return { status: result.status, stdout: captured ? result.stdout : "" };
 }
 
 try {
@@ -70,6 +59,7 @@ try {
         ref: process.env.GITHUB_REF,
         sha: process.env.GITHUB_SHA,
         runNumber: process.env.GITHUB_RUN_NUMBER,
+        repository: process.env.GITHUB_REPOSITORY,
         settings: RELEASE_SETTINGS,
         run: runCommand,
         log: (line) => {
