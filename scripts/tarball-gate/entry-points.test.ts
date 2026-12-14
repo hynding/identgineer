@@ -186,6 +186,24 @@ describe("checkEntryPoints", () => {
     },
   );
 
+  it(
+    "does not take a single-file component for TypeScript: it needs the compiler of Vue, and says so when it has none",
+    { timeout: 30_000 },
+    () => {
+      const found = checkEntryPoints(
+        [elementPackage(true)],
+        join(temporary(), "consumer"),
+        compiler,
+        options({ define: DEFINE, usageFiles: { "page.vue": "<template><p /></template>" } }),
+      );
+      expect(found.map((problem) => problem.message)).toEqual([
+        expect.stringContaining(
+          "page.vue is a single-file component, and no compiler of Vue was given",
+        ),
+      ]);
+    },
+  );
+
   it("says which Node the resolution guard needs, because module.registerHooks came in 22.15", () => {
     expect(guardNeedsNode("22.13.0")).toBe(
       "the entry-point check needs Node 22.15 or newer (module.registerHooks), and this is Node 22.13.0",

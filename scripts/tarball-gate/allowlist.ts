@@ -197,3 +197,18 @@ export function updateAllowlist(allowlist: Allowlist, files: readonly PackedFile
 function compareCodePoints(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
+
+/** The limit that is allowed for a size: a quarter more, to the next thousand bytes, so growth is a decision. */
+export function limitWithMargin(bytes: number): number {
+  return Math.ceil((bytes * 1.25) / 1000) * 1000;
+}
+
+/** The allowlist of a package that has none: its limits from what its tarball holds, and nothing listed. */
+export function newAllowlist(packedBytes: number, files: readonly PackedFile[]): Allowlist {
+  const unpacked = files.reduce((sum, file) => sum + file.bytes, 0);
+  return {
+    limits: { packedBytes: limitWithMargin(packedBytes), unpackedBytes: limitWithMargin(unpacked) },
+    patterns: [],
+    files: [],
+  };
+}

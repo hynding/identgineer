@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   compareWithAllowlist,
   formatAllowlist,
+  limitWithMargin,
+  newAllowlist,
   parseAllowlist,
   updateAllowlist,
 } from "./allowlist.ts";
@@ -178,5 +180,35 @@ describe("updateAllowlist", () => {
     ]);
     expect(updated.limits).toEqual({ packedBytes: 5000, unpackedBytes: 20000 });
     expect(updated.patterns).toHaveLength(1);
+  });
+});
+
+describe("limitWithMargin", () => {
+  it("is a quarter more than the size, rounded up to a thousand bytes", () => {
+    expect(limitWithMargin(18_678)).toBe(24_000);
+    expect(limitWithMargin(83_226)).toBe(105_000);
+    expect(limitWithMargin(1_000)).toBe(2_000);
+    expect(limitWithMargin(800)).toBe(1_000);
+  });
+
+  it("never allows less than the size", () => {
+    for (const bytes of [1, 799, 800, 801, 1_000, 99_999, 123_456]) {
+      expect(limitWithMargin(bytes)).toBeGreaterThan(bytes);
+    }
+  });
+});
+
+describe("newAllowlist", () => {
+  it("sets the limits of a package that has none from what its tarball holds now, with the margin", () => {
+    expect(
+      newAllowlist(21_577, [
+        { path: "a", bytes: 90_000 },
+        { path: "b", bytes: 4_510 },
+      ]),
+    ).toEqual({
+      limits: { packedBytes: 27_000, unpackedBytes: 119_000 },
+      patterns: [],
+      files: [],
+    });
   });
 });

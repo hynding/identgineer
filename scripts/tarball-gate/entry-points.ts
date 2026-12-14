@@ -19,8 +19,13 @@ export interface EntryPointOptions {
   readonly define?: readonly ElementDefinition[];
   /** TypeScript a consumer writes against the entries, checked with them (`usage.ts`). */
   readonly usage?: string;
-  /** More TypeScript a consumer writes, by file name, each checked with the entries like `usage`. */
+  /**
+   * More TypeScript a consumer writes, by file name, each checked with the entries like `usage`. A
+   * name that ends in `.vue` is a single-file component, which only the compiler of Vue reads.
+   */
   readonly usageFiles?: Readonly<Record<string, string>>;
+  /** Absolute path of `vue-tsc`, which checks the components of `usageFiles`; the script of its bin. */
+  readonly vueCompiler?: string;
 }
 
 export interface ElementDefinition {
@@ -242,6 +247,7 @@ export function checkEntryPoints(
       typescriptCompiler,
       options.usage,
       options.usageFiles,
+      options.vueCompiler,
     ),
   );
   return problems;
@@ -280,7 +286,15 @@ function checkTypes(
   compiler: string,
   usage: string | undefined,
   usageFiles: Readonly<Record<string, string>> = {},
+  vueCompiler?: string,
 ): Problem[] {
+  const components = Object.keys(usageFiles).filter((name) => name.endsWith(".vue"));
+  if (components.length > 0 && vueCompiler === undefined) {
+    return components.map((name) => ({
+      rule: "types",
+      message: `${name} is a single-file component, and no compiler of Vue was given to check it`,
+    }));
+  }
   const typed = entries.filter((entry) => entry.typed);
   const lines = typed.map(
     (entry, index) => `import * as entry${String(index)} from ${JSON.stringify(entry.specifier)};`,
@@ -294,38 +308,53 @@ function checkTypes(
   for (const [name, text] of Object.entries(usageFiles)) {
     writeFileSync(join(consumerDirectory, name), text);
   }
-  const consumerFiles = [
+  const scripts = [
     "types.ts",
     ...(usage === undefined ? [] : ["usage.ts"]),
-    ...Object.keys(usageFiles),
+    ...Object.keys(usageFiles).filter((name) => !name.endsWith(".vue")),
   ];
+  const compilerOptions = (module: string, moduleResolution: string) => ({
+    module,
+    moduleResolution,
+    target: "es2022",
+    lib: ["es2022", "dom", "dom.iterable"],
+    strict: true,
+    jsx: "react-jsx",
+    skipLibCheck: false,
+    noEmit: true,
+    types: [],
+  });
   return RESOLUTIONS.flatMap(({ name, module, moduleResolution }) => {
-    writeFileSync(
-      join(consumerDirectory, `tsconfig.${name}.json`),
-      JSON.stringify({
-        compilerOptions: {
-          module,
-          moduleResolution,
-          target: "es2022",
-          lib: ["es2022", "dom", "dom.iterable"],
-          strict: true,
-          jsx: "react-jsx",
-          skipLibCheck: false,
-          noEmit: true,
-          types: [],
-        },
-        files: consumerFiles,
-      }),
-    );
-    const result = run(
-      process.execPath,
-      [compiler, "-p", `tsconfig.${name}.json`],
-      consumerDirectory,
-    );
-    return typeCheckProblems(result).map((problem) => ({
+    const where = (problem: Problem): Problem => ({
       ...problem,
       message:
         name === "nodenext" ? problem.message : `${problem.message} (under ${name} resolution)`,
-    }));
+    });
+    writeFileSync(
+      join(consumerDirectory, `tsconfig.${name}.json`),
+      JSON.stringify({
+        compilerOptions: compilerOptions(module, moduleResolution),
+        files: scripts,
+      }),
+    );
+    const problems = typeCheckProblems(
+      run(process.execPath, [compiler, "-p", `tsconfig.${name}.json`], consumerDirectory),
+    ).map(where);
+    if (components.length === 0 || vueCompiler === undefined) return problems;
+    // Components are checked with their templates, strictly: a prop that does not exist is an error.
+    writeFileSync(
+      join(consumerDirectory, `tsconfig.vue-${name}.json`),
+      JSON.stringify({
+        compilerOptions: compilerOptions(module, moduleResolution),
+        files: components,
+        vueCompilerOptions: { strictTemplates: true, checkUnknownEvents: true },
+      }),
+    );
+    return [
+      ...problems,
+      ...typeCheckProblems(
+        run(process.execPath, [vueCompiler, "-p", `tsconfig.vue-${name}.json`], consumerDirectory),
+      ).map(where),
+    ];
   });
 }

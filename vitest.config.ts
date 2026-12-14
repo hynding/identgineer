@@ -73,6 +73,12 @@ export default defineConfig({
       },
       {
         test: {
+          name: "vue",
+          include: ["packages/vue/{src,scripts}/**/*.test.ts"],
+        },
+      },
+      {
+        test: {
           name: "cms",
           include: ["cms/tests/**/*.test.ts"],
         },

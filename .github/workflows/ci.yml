@@ -83,12 +83,45 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter "./packages/*" build
-      - run: node scripts/react-example/example.ts install
-      - run: node scripts/react-example/example.ts audit
-      - run: node scripts/react-example/example.ts typecheck
-      - run: node scripts/react-example/example.ts build
+      - run: node scripts/example/example.ts react install
+      - run: node scripts/example/example.ts react audit
+      - run: node scripts/example/example.ts react typecheck
+      - run: node scripts/example/example.ts react build
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm exec playwright test -c scripts/react-example/playwright.config.ts
+      - run: pnpm exec playwright test -c scripts/example/playwright.react.config.ts
+
+  vue-example:
+    # The Vue wrappers as a user receives them: the packages are packed as a publish would pack them,
+    # and installed from the tarballs (not the workspace) into a copy of examples/vue outside it,
+    # which is audited, type-checked with declaration files checked, built, and driven in a browser
+    # under a strict CSP. One run for the lowest Vue the wrappers claim and one for the newest tested.
+    # Nothing is published and the example is never deployed.
+    name: vue example (Vue ${{ matrix.vue }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        vue: ["3.5.42", "3.5.47"]
+    env:
+      VUE_VERSION: ${{ matrix.vue }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter "./packages/*" build
+      - run: node scripts/example/example.ts vue install
+      - run: node scripts/example/example.ts vue audit
+      - run: node scripts/example/example.ts vue typecheck
+      - run: node scripts/example/example.ts vue build
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec playwright test -c scripts/example/playwright.vue.config.ts
 
   browser:
     runs-on: ubuntu-latest
