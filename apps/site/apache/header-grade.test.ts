@@ -134,6 +134,28 @@ describe("the header grade", () => {
     const graded = gradePage(responses({ ...SITE_HEADERS, "x-content-type-options": undefined }));
     expect([graded.score, graded.grade]).toEqual([140, "A+"]);
   });
+
+  // Every modifier is a multiple of 5, so 85 is the one score from 85 to 89 a page can have.
+  it.each([
+    [
+      "an HSTS under six months (-10): exactly 90, so the bonuses (45) count",
+      { "strict-transport-security": "max-age=60" },
+      [135, "A+"],
+    ],
+    [
+      "an embedder policy that is invalid and no X-Content-Type-Options (-5 each): exactly 90",
+      { "cross-origin-embedder-policy": "1", "x-content-type-options": undefined },
+      [135, "A+"],
+    ],
+    [
+      "an HSTS under six months and no X-Content-Type-Options (-15): 85, so no bonus counts",
+      { "strict-transport-security": "max-age=60", "x-content-type-options": undefined },
+      [85, "A-"],
+    ],
+  ])("scores a page with %s", (_, headers, expected) => {
+    const graded = gradePage(responses({ ...SITE_HEADERS, ...headers }));
+    expect([graded.score, graded.grade]).toEqual(expected);
+  });
 });
 
 describe("the policy test", () => {
