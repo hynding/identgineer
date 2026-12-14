@@ -1,0 +1,11 @@
+{
+  "changelog": "@changesets/cli/changelog",
+  "commit": false,
+  "fixed": [["@identgineer/components", "@identgineer/react", "@identgineer/vue"]],
+  "linked": [],
+  "access": "public",
+  "baseBranch": "main",
+  "updateInternalDependencies": "patch",
+  "ignore": ["@identgineer/site"],
+  "privatePackages": { "version": true, "tag": false }
+}

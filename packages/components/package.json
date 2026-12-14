@@ -77,9 +77,9 @@
     "test:browser": "playwright test --trace off"
   },
   "dependencies": {
-    "@identgineer/brand": "workspace:*",
-    "@identgineer/tokens": "workspace:*",
-    "@identgineer/variations": "workspace:*",
+    "@identgineer/brand": "workspace:^",
+    "@identgineer/tokens": "workspace:^",
+    "@identgineer/variations": "workspace:^",
     "@stencil/core": "4.45.5"
   },
   "devDependencies": {
