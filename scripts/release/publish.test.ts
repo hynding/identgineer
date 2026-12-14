@@ -1,8 +1,10 @@
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   chmodSync,
   existsSync,
   mkdirSync,
+  readdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -54,18 +56,67 @@ function releaseFolder(
   return { directory, sums: digestOf(join(directory, CHECKSUM_FILE)), tarballs };
 }
 
-function recorder(npmVersion = "11.21.3", failOn?: string) {
-  const calls: string[][] = [];
-  const run: CommandRunner = (command, args) => {
-    calls.push([command, ...args]);
-    if (args[0] === "--version") return { status: 0, stdout: `${npmVersion}\n` };
-    if (failOn !== undefined && args.some((arg) => arg.includes(failOn))) {
+/** The integrity npm records for a tarball: sha512- and the base64 SHA-512 of its bytes. */
+function integrityOf(path: string): string {
+  return `sha512-${createHash("sha512").update(readFileSync(path)).digest("base64")}`;
+}
+
+interface StubNpm {
+  readonly npmVersion?: string;
+  /** Fails the publish of any tarball whose path holds this. */
+  readonly failOn?: string;
+  /** What `npm config get <key>` prints, by key; `undefined` for anything not listed. */
+  readonly config?: Readonly<Record<string, string>>;
+  /** What the registry holds: the integrity of each `name@version` already published. */
+  readonly published?: Readonly<Record<string, string>>;
+  /** The error code `npm view` reports for a version it does not find, E404 unless given. */
+  readonly viewError?: string;
+}
+
+interface Call {
+  readonly args: string[];
+  readonly cwd: string | undefined;
+  /** What the folder npm ran in held when npm ran: file name and contents. */
+  readonly folder: Readonly<Record<string, string>>;
+}
+
+const CONFIG_FLAGS = 4;
+
+/** npm as the release runs it, recording each call and the folder it ran in. */
+function recorder(stub: StubNpm = {}) {
+  const calls: Call[] = [];
+  const run: CommandRunner = (command, args, options) => {
+    expect(command).toBe("npm");
+    const cwd = options?.cwd;
+    const folder: Record<string, string> = {};
+    if (cwd !== undefined) {
+      for (const file of readdirSync(cwd)) folder[file] = readFileSync(join(cwd, file), "utf8");
+    }
+    calls.push({ args: [...args], cwd, folder });
+    const [verb, ...rest] = args.slice(0, -CONFIG_FLAGS);
+    if (verb === "--version") return { status: 0, stdout: `${stub.npmVersion ?? "11.21.3"}\n` };
+    if (verb === "config") {
+      const key = rest[1] ?? "";
+      const registryFlag = rest.indexOf("--registry");
+      const fallback = key === "registry" ? rest[registryFlag + 1] : undefined;
+      return { status: 0, stdout: `${stub.config?.[key] ?? fallback ?? "undefined"}\n` };
+    }
+    if (verb === "view") {
+      const integrity = stub.published?.[rest[0] ?? ""];
+      if (integrity !== undefined) return { status: 0, stdout: `${JSON.stringify(integrity)}\n` };
+      const code = stub.viewError ?? "E404";
+      return { status: 1, stdout: JSON.stringify({ error: { code, summary: "not found" } }) };
+    }
+    if (stub.failOn !== undefined && args.some((arg) => arg.includes(stub.failOn ?? ""))) {
       return { status: 1, stdout: "" };
     }
     return { status: 0, stdout: "" };
   };
-  const publishes = (): string[][] => calls.filter((call) => call[1] === "publish");
-  return { run, calls, publishes };
+  const withoutConfig = (call: Call): string[] => call.args.slice(0, -CONFIG_FLAGS);
+  const publishes = (): string[][] =>
+    calls.filter((call) => call.args[0] === "publish").map(withoutConfig);
+  const views = (): string[][] => calls.filter((call) => call.args[0] === "view").map(withoutConfig);
+  return { run, calls, publishes, views };
 }
 
 const quiet = (): void => undefined;
@@ -163,7 +214,7 @@ describe("publishing the packed tarballs", () => {
   it("stops at the first tarball npm fails to publish", () => {
     const { directory, sums } = releaseFolder(LIVE.scope, {});
     const second = SHIPPED_PACKAGE_DIRECTORIES[1];
-    const { run, publishes } = recorder("11.21.3", `-${second}-`);
+    const { run, publishes } = recorder({ failOn: `-${second}-` });
     expect(() =>
       publishRelease({
         directory,
@@ -245,6 +296,173 @@ describe("publishing the packed tarballs", () => {
     ).toThrow(/9\.9\.9/);
     expect(calls).toEqual([]);
   });
+
+  it("publishes nothing when the release holds two tarballs of one package", () => {
+    const { directory } = releaseFolder(LIVE.scope, {});
+    const name = `@example/${SHIPPED_PACKAGE_DIRECTORIES[0] ?? ""}`;
+    writeFixtureTarball(join(directory, `${name.slice(1).replace("/", "-")}-1.2.4.tgz`), {
+      "package.json": JSON.stringify({ name, version: "1.2.4" }),
+    });
+    writeChecksums(directory);
+    const { run, calls } = recorder();
+    expect(() =>
+      publishRelease({
+        directory,
+        dryRun: true,
+        expectedSums: digestOf(join(directory, CHECKSUM_FILE)),
+        ref: "refs/heads/main",
+        environment: {},
+        settings: LIVE,
+        run,
+        log: quiet,
+      }),
+    ).toThrow(new RegExp(`missing none; unexpected ${name}$`));
+    expect(calls).toEqual([]);
+  });
+
+  it("runs every npm command in an empty folder of its own, with empty user and global configuration, and removes it after", () => {
+    const { directory, sums } = releaseFolder(LIVE.scope, {});
+    const { run, calls } = recorder();
+    publishRelease({
+      directory,
+      dryRun: false,
+      expectedSums: sums,
+      ref: "refs/heads/main",
+      environment: {},
+      settings: LIVE,
+      run,
+      log: quiet,
+    });
+    expect(calls.length).toBeGreaterThan(SHIPPED_PACKAGE_DIRECTORIES.length * 2);
+    const cwd = calls[0]?.cwd ?? "";
+    expect(cwd).not.toBe("");
+    expect(cwd).not.toBe(process.cwd());
+    for (const call of calls) {
+      expect(call.cwd).toBe(cwd);
+      expect(call.folder).toEqual({ "package.json": "{}\n", "user.npmrc": "", "global.npmrc": "" });
+      expect(call.args.slice(-CONFIG_FLAGS)).toEqual([
+        "--userconfig",
+        join(cwd, "user.npmrc"),
+        "--globalconfig",
+        join(cwd, "global.npmrc"),
+      ]);
+    }
+    expect(existsSync(cwd)).toBe(false);
+  });
+
+  it("asks npm, run that way, which registry it would publish the scope to, and refuses a real publish when it is not the configured one", () => {
+    const { directory, sums } = releaseFolder(LIVE.scope, {});
+    const { run, calls, publishes } = recorder({
+      config: { [`${LIVE.scope}:registry`]: "https://elsewhere.invalid/" },
+    });
+    expect(() =>
+      publishRelease({
+        directory,
+        dryRun: false,
+        expectedSums: sums,
+        ref: "refs/heads/main",
+        environment: {},
+        settings: LIVE,
+        run,
+        log: quiet,
+      }),
+    ).toThrow(`npm's ${LIVE.scope}:registry is https://elsewhere.invalid/, not ${LIVE.registry}`);
+    expect(calls.map((call) => call.args.slice(0, -CONFIG_FLAGS))).toContainEqual([
+      "config",
+      "get",
+      "registry",
+      "--registry",
+      LIVE.registry,
+    ]);
+    expect(publishes()).toEqual([]);
+  });
+
+  it("before a real publish, asks the registry for each version, without credentials, and skips a version already there with the same tarball", () => {
+    const { directory, sums, tarballs } = releaseFolder(LIVE.scope, {});
+    const first = `@example/${SHIPPED_PACKAGE_DIRECTORIES[0] ?? ""}@1.2.3`;
+    const { run, publishes, views } = recorder({
+      published: { [first]: integrityOf(tarballs[0] ?? "") },
+    });
+    const lines: string[] = [];
+    publishRelease({
+      directory,
+      dryRun: false,
+      expectedSums: sums,
+      ref: "refs/heads/main",
+      environment: {},
+      settings: LIVE,
+      run,
+      log: (line) => lines.push(line),
+    });
+    expect(views()).toEqual(
+      SHIPPED_PACKAGE_DIRECTORIES.map((name) => [
+        "view",
+        `@example/${name}@1.2.3`,
+        "dist.integrity",
+        "--json",
+        "--registry",
+        LIVE.registry,
+      ]),
+    );
+    expect(publishes().map((call) => call[1])).toEqual(tarballs.slice(1));
+    expect(lines).toContain(
+      `${first} is already on the registry with this tarball's integrity: skipped`,
+    );
+  });
+
+  it("refuses the whole release, before publishing anything, when the registry holds a version with other bytes", () => {
+    const { directory, sums } = releaseFolder(LIVE.scope, {});
+    const last = `@example/${SHIPPED_PACKAGE_DIRECTORIES.at(-1) ?? ""}@1.2.3`;
+    const { run, publishes } = recorder({ published: { [last]: "sha512-c29tZXRoaW5nIGVsc2U=" } });
+    expect(() =>
+      publishRelease({
+        directory,
+        dryRun: false,
+        expectedSums: sums,
+        ref: "refs/heads/main",
+        environment: {},
+        settings: LIVE,
+        run,
+        log: quiet,
+      }),
+    ).toThrow(`${last} is already on the registry with other contents`);
+    expect(publishes()).toEqual([]);
+  });
+
+  it("refuses the release, publishing nothing, when the registry cannot say whether a version is there", () => {
+    const { directory, sums } = releaseFolder(LIVE.scope, {});
+    const { run, publishes } = recorder({ viewError: "ETIMEDOUT" });
+    expect(() =>
+      publishRelease({
+        directory,
+        dryRun: false,
+        expectedSums: sums,
+        ref: "refs/heads/main",
+        environment: {},
+        settings: LIVE,
+        run,
+        log: quiet,
+      }),
+    ).toThrow(/could not tell whether .* is on the registry: ETIMEDOUT/);
+    expect(publishes()).toEqual([]);
+  });
+
+  it("does not ask the registry anything in a dry run", () => {
+    const { directory, sums } = releaseFolder(LIVE.scope, {});
+    const { run, views, publishes } = recorder();
+    publishRelease({
+      directory,
+      dryRun: true,
+      expectedSums: sums,
+      ref: "refs/heads/main",
+      environment: {},
+      settings: LIVE,
+      run,
+      log: quiet,
+    });
+    expect(views()).toEqual([]);
+    expect(publishes()).toHaveLength(SHIPPED_PACKAGE_DIRECTORIES.length);
+  });
 });
 
 // The script as the workflow runs it: `node scripts/release/run.ts publish <folder>`, with npm a stub
@@ -257,7 +475,17 @@ describe("node scripts/release/run.ts publish", () => {
     const record = join(bin, "..", "npm-calls");
     writeFileSync(
       join(bin, "npm"),
-      '#!/bin/bash\nif [ "$1" = --version ]; then echo 11.21.3; exit 0; fi\nprintf \'%s \' "$@" >> "$RECORD"\necho >> "$RECORD"\n',
+      [
+        "#!/bin/bash",
+        'if [ "$1" = --version ]; then echo 11.21.3; exit 0; fi',
+        'if [ "$1" = config ]; then',
+        `  if [ "$3" = registry ]; then echo ${RELEASE_SETTINGS.registry}; else echo undefined; fi`,
+        "  exit 0",
+        "fi",
+        'printf \'%s \' "$@" >> "$RECORD"',
+        'echo >> "$RECORD"',
+        "",
+      ].join("\n"),
     );
     chmodSync(join(bin, "npm"), 0o755);
     const run = spawnSync(process.execPath, [CLI, "publish", directory], {
@@ -282,7 +510,9 @@ describe("node scripts/release/run.ts publish", () => {
       const { run, calls } = runCli({});
       expect(run.status, run.stderr).toBe(0);
       expect(calls).toHaveLength(SHIPPED_PACKAGE_DIRECTORIES.length);
-      for (const call of calls) expect(call).toMatch(/^publish \S+\.tgz .*--dry-run --offline $/);
+      for (const call of calls) {
+        expect(call).toMatch(/^publish \S+\.tgz .*--dry-run --offline --userconfig \S+ --globalconfig \S+ $/);
+      }
       expect(run.stdout + run.stderr).toMatch(/a real publish would be refused/i);
     },
     TIMEOUT,
@@ -297,6 +527,32 @@ describe("node scripts/release/run.ts publish", () => {
       expect(calls).toEqual([]);
     },
     TIMEOUT,
+  );
+
+  it(
+    "runs the real npm in a folder of its own, so no .npmrc around it or in the home folder chooses the registry",
+    () => {
+      const { directory, sums } = releaseFolder(RELEASE_SETTINGS.scope);
+      const hostile = temporary();
+      const npmrc = `${RELEASE_SETTINGS.scope}:registry=https://elsewhere.invalid/\nregistry=https://elsewhere.invalid/\n`;
+      writeFileSync(join(hostile, ".npmrc"), npmrc);
+      writeFileSync(join(hostile, "package.json"), "{}\n");
+      const run = spawnSync(process.execPath, [CLI, "publish", directory], {
+        cwd: hostile,
+        encoding: "utf8",
+        env: {
+          PATH: process.env.PATH ?? "",
+          HOME: hostile,
+          EXPECTED_SUMS: sums,
+          GITHUB_REF: "refs/heads/main",
+        },
+      });
+      const output = run.stdout + run.stderr;
+      expect(run.status, output).toBe(0);
+      expect(output).toMatch(/a real publish would be refused/i);
+      expect(output).not.toContain("elsewhere.invalid");
+    },
+    TIMEOUT * 4,
   );
 
   it(
