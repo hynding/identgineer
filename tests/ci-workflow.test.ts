@@ -169,7 +169,7 @@ describe("the browser install", () => {
 
   it("removes the Microsoft package source, whatever its file is called, before it installs", () => {
     const steps = actionSteps();
-    const removal = steps.findIndex((step) => step.includes("packages.microsoft.com"));
+    const removal = steps.findIndex((step) => step.includes("name: Remove the Microsoft package source"));
     const install = steps.findIndex((step) => step.includes("playwright"));
     expect(removal).toBeGreaterThanOrEqual(0);
     expect(install).toBeGreaterThanOrEqual(0);
