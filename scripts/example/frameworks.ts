@@ -13,9 +13,12 @@ export interface Framework {
   readonly variantVariable: string;
   /**
    * The Trusted Types policies the framework's runtime creates as it loads, which the site's
-   * `trusted-types 'none'` would report as violations: Vue's runtime-dom creates `vue`.
+   * `trusted-types 'none'` would report as violations: Vue's runtime-dom creates `vue`. Angular
+   * creates its policies only when it first sets markup from a string, so it has none here.
    */
   readonly trustedTypePolicies: readonly string[];
+  /** How the built index.html names its script: Vite puts it under /assets/, Angular beside the page. */
+  readonly scriptSource: string;
   readonly portVariable: string;
   readonly workVariable: string;
 }
@@ -29,6 +32,7 @@ export const FRAMEWORKS = {
     defaultVariant: "19",
     defaultPort: 5775,
     trustedTypePolicies: [],
+    scriptSource: 'src="/assets/',
     variantVariable: "REACT_MAJOR",
     portVariable: "REACT_EXAMPLE_PORT",
     workVariable: "REACT_EXAMPLE_WORK",
@@ -41,9 +45,23 @@ export const FRAMEWORKS = {
     defaultVariant: "3.5.47",
     defaultPort: 5776,
     trustedTypePolicies: ["vue"],
+    scriptSource: 'src="/assets/',
     variantVariable: "VUE_VERSION",
     portVariable: "VUE_EXAMPLE_PORT",
     workVariable: "VUE_EXAMPLE_WORK",
+  },
+  angular: {
+    label: "Angular",
+    example: "examples/angular",
+    wrapper: "angular",
+    variants: ["22.0.2", "22.3.3"],
+    defaultVariant: "22.3.3",
+    defaultPort: 5777,
+    trustedTypePolicies: [],
+    scriptSource: 'src="main-',
+    variantVariable: "ANGULAR_VERSION",
+    portVariable: "ANGULAR_EXAMPLE_PORT",
+    workVariable: "ANGULAR_EXAMPLE_WORK",
   },
 } as const satisfies Record<string, Framework>;
 

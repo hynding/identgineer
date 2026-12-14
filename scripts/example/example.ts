@@ -1,12 +1,13 @@
 // Installs an example the way a user would, and checks it:
-//   node scripts/example/example.ts <react|vue> install     pack the packages, install from the tarballs
-//   node scripts/example/example.ts <react|vue> audit       pnpm audit of what that installed
-//   node scripts/example/example.ts <react|vue> typecheck   the example's type check, declarations checked
-//   node scripts/example/example.ts <react|vue> build       vite build (and the development build, if the example has one)
-// The variable of the framework (REACT_MAJOR, 18 or 19; VUE_VERSION, 3.5.42 or 3.5.47; see frameworks.ts) picks
-// the version under test; REACT_EXAMPLE_WORK or VUE_EXAMPLE_WORK the folder that holds the copy and the
-// tarballs (default: a folder of the system's temporary one, beside none of this repository's
-// node_modules, so nothing resolves to its workspace).
+//   node scripts/example/example.ts <react|vue|angular> install     pack the packages, install from the tarballs
+//   node scripts/example/example.ts <react|vue|angular> audit       pnpm audit of what that installed
+//   node scripts/example/example.ts <react|vue|angular> typecheck   the example's type check, declarations checked
+//   node scripts/example/example.ts <react|vue|angular> build       the example's build (and the development build, if the example has one)
+// The variable of the framework (REACT_MAJOR, 18 or 19; VUE_VERSION, 3.5.42 or 3.5.47; ANGULAR_VERSION,
+// 22.0.2 or 22.3.3; see frameworks.ts) picks the version under test; REACT_EXAMPLE_WORK, VUE_EXAMPLE_WORK
+// or ANGULAR_EXAMPLE_WORK the folder that holds the copy and the tarballs (default: a folder of the
+// system's temporary one, beside none of this repository's node_modules, so nothing resolves to its
+// workspace).
 import { spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
