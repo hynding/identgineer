@@ -79,16 +79,16 @@ describe("the budgets", () => {
   // The most each page measured, in full Chromium over five runs (the bytes are the same in every
   // run): the pages with limits of their own, then the most of every other page.
   const MEASURED: Readonly<Record<string, { javascriptBytes: number; cssBytes: number }>> = {
-    default: { javascriptBytes: 133_902, cssBytes: 27_986 },
-    "/sandbox/": { javascriptBytes: 166_549, cssBytes: 39_521 },
-    "/sandbox/brand/": { javascriptBytes: 167_001, cssBytes: 30_953 },
-    "/sandbox/identity/": { javascriptBytes: 139_457, cssBytes: 29_576 },
-    "/sandbox/tracking/": { javascriptBytes: 141_680, cssBytes: 29_784 },
-    "/components/idg-brand-editor/": { javascriptBytes: 181_527, cssBytes: 27_986 },
-    "/components/idg-brand-export/": { javascriptBytes: 181_527, cssBytes: 27_986 },
-    "/components/idg-brand-guidelines/": { javascriptBytes: 154_713, cssBytes: 27_986 },
-    "/components/idg-brand-logo/": { javascriptBytes: 154_713, cssBytes: 27_986 },
-    "/components/idg-brand-swatches/": { javascriptBytes: 154_713, cssBytes: 27_986 },
+    default: { javascriptBytes: 133_941, cssBytes: 27_986 },
+    "/sandbox/": { javascriptBytes: 166_650, cssBytes: 39_521 },
+    "/sandbox/brand/": { javascriptBytes: 167_056, cssBytes: 30_953 },
+    "/sandbox/identity/": { javascriptBytes: 139_510, cssBytes: 29_576 },
+    "/sandbox/tracking/": { javascriptBytes: 141_735, cssBytes: 29_784 },
+    "/components/idg-brand-editor/": { javascriptBytes: 181_579, cssBytes: 27_986 },
+    "/components/idg-brand-export/": { javascriptBytes: 181_579, cssBytes: 27_986 },
+    "/components/idg-brand-guidelines/": { javascriptBytes: 154_762, cssBytes: 27_986 },
+    "/components/idg-brand-logo/": { javascriptBytes: 154_762, cssBytes: 27_986 },
+    "/components/idg-brand-swatches/": { javascriptBytes: 154_762, cssBytes: 27_986 },
   };
 
   it.each(Object.entries(MEASURED))(
