@@ -265,7 +265,7 @@ export function defineSharedSmoke(name: FrameworkName): void {
       }
       const html = readFileSync(join(built, "index.html"), "utf8");
       expect(await inlineCodeProblems(html)).toEqual([]);
-      expect(html).toContain('src="/assets/');
+      expect(html).toContain(FRAMEWORKS[name].scriptSource);
     });
   });
 }

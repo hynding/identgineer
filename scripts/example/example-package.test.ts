@@ -8,10 +8,37 @@ interface Manifest extends ExampleManifest {
   scripts: Record<string, string>;
 }
 
+const VITE_DEVELOPMENT_BUILD = "vite build --mode development --base /dev/ --outDir dist/dev";
+
 describe.each([
-  { name: "react", wrapper: "@identgineer/react", framework: ["react", "react-dom"] },
-  { name: "vue", wrapper: "@identgineer/vue", framework: ["vue"] },
-])("the manifest of examples/$name", ({ name, wrapper, framework }) => {
+  {
+    name: "react",
+    wrapper: "@identgineer/react",
+    framework: ["react", "react-dom"],
+    build: "vite build",
+    developmentBuild: VITE_DEVELOPMENT_BUILD,
+  },
+  {
+    name: "vue",
+    wrapper: "@identgineer/vue",
+    framework: ["vue"],
+    build: "vite build",
+    developmentBuild: VITE_DEVELOPMENT_BUILD,
+  },
+  {
+    name: "angular",
+    wrapper: "@identgineer/angular",
+    framework: [
+      "@angular/core",
+      "@angular/forms",
+      "@angular/platform-browser",
+      "@angular/compiler",
+    ],
+    build: "ng build",
+    // Nothing is checked on a development build of the Angular example: hydration is not claimed.
+    developmentBuild: undefined,
+  },
+])("the manifest of examples/$name", ({ name, wrapper, framework, build, developmentBuild }) => {
   const folder = `../../examples/${name}`;
   const manifest = JSON.parse(read(`${folder}/package.json`)) as Manifest;
 
@@ -52,13 +79,11 @@ describe.each([
 
   it("builds only the page for users in `build`: the development build of the test tooling has a script of its own", () => {
     // `NODE_ENV=development vite build` is a POSIX shell's syntax, and is not what `build` is for.
-    expect(manifest.scripts.build).toBe("vite build");
+    expect(manifest.scripts.build).toBe(build);
     for (const [script, command] of Object.entries(manifest.scripts)) {
       expect(command, script).not.toMatch(/\bNODE_ENV=/);
     }
-    expect(manifest.scripts["build:development"]).toBe(
-      "vite build --mode development --base /dev/ --outDir dist/dev",
-    );
+    expect(manifest.scripts["build:development"]).toBe(developmentBuild);
   });
 
   it("runs nothing when it is installed", () => {

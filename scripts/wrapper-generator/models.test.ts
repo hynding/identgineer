@@ -1,12 +1,12 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { readElements } from "../../../scripts/wrapper-generator/read-elements.ts";
+import { readElements } from "./read-elements.ts";
 import { checkModels, MODELS, modelCandidates, type ElementModel } from "./models.ts";
 
 const elements = readElements(
   readFileSync(
-    fileURLToPath(new URL("../../components/src/components.d.ts", import.meta.url)),
+    fileURLToPath(new URL("../../packages/components/src/components.d.ts", import.meta.url)),
     "utf8",
   ),
 );
@@ -17,7 +17,7 @@ function modelOf(tag: string): ElementModel {
   return model;
 }
 
-describe("the elements that have a v-model", () => {
+describe("the elements that have a model", () => {
   it("are these, with the property and the event that each one pairs: a reviewed table", () => {
     expect(
       Object.entries(MODELS).map(([tag, { property, event }]) => `${tag}: ${property} / ${event}`),

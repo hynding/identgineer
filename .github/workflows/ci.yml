@@ -132,6 +132,39 @@ jobs:
       - uses: ./.github/actions/install-browser
       - run: pnpm exec playwright test -c scripts/example/playwright.vue.config.ts
 
+  angular-example:
+    # The Angular directives as a user receives them: the packages are packed as a publish would pack
+    # them, and installed from the tarballs (not the workspace) into a copy of examples/angular outside
+    # it, which is audited, type-checked with strict templates and declaration files checked, built,
+    # and driven in a browser under a strict CSP. One run for the lowest Angular the directives claim
+    # and one for the newest tested. Nothing is published and the example is never deployed.
+    name: angular example (Angular ${{ matrix.angular }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        angular: ["22.1.1", "22.3.3"]
+    env:
+      ANGULAR_VERSION: ${{ matrix.angular }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter "./packages/*" build
+      - run: node scripts/example/example.ts angular install
+      - run: node scripts/example/example.ts angular audit
+      - run: node scripts/example/example.ts angular typecheck
+      - run: node scripts/example/example.ts angular build
+      - uses: ./.github/actions/install-browser
+      - run: pnpm exec playwright test -c scripts/example/playwright.angular.config.ts
+
   browser:
     runs-on: ubuntu-latest
     # The whole suite takes about 37 minutes on one runner, so it runs as two halves side by side,

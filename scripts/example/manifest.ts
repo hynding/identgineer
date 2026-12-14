@@ -21,6 +21,8 @@ interface Pins {
 // What the example pins for a variant that is not the one its own package.json is written for: the
 // renderer must match the framework, and so must the types. The versions of the variant the example
 // is written for are the example's own package.json; these are the floor of the range, or the older major.
+// Angular's compiler-cli must be the framework's own version; its toolchain (@angular/build and
+// @angular/cli) stays at the one release whose dependencies pass the audit, which builds both.
 const OLDER_VARIANTS: Readonly<Record<FrameworkName, Readonly<Record<string, Pins>>>> = {
   react: {
     "18": {
@@ -30,6 +32,18 @@ const OLDER_VARIANTS: Readonly<Record<FrameworkName, Readonly<Record<string, Pin
   },
   vue: {
     "3.5.42": { dependencies: { vue: "3.5.42" }, devDependencies: {} },
+  },
+  angular: {
+    "22.1.1": {
+      dependencies: {
+        "@angular/common": "22.1.1",
+        "@angular/compiler": "22.1.1",
+        "@angular/core": "22.1.1",
+        "@angular/forms": "22.1.1",
+        "@angular/platform-browser": "22.1.1",
+      },
+      devDependencies: { "@angular/compiler-cli": "22.1.1" },
+    },
   },
 };
 

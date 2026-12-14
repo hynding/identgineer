@@ -1,7 +1,9 @@
 {
   "changelog": "@changesets/cli/changelog",
   "commit": false,
-  "fixed": [["@identgineer/components", "@identgineer/react", "@identgineer/vue"]],
+  "fixed": [
+    ["@identgineer/components", "@identgineer/react", "@identgineer/vue", "@identgineer/angular"]
+  ],
   "linked": [],
   "access": "public",
   "baseBranch": "main",

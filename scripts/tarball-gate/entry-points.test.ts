@@ -2,8 +2,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, describe, expect, it } from "vitest";
 import { checkEntryPoints, guardNeedsNode } from "./entry-points.ts";
+import type { PackedManifest } from "./manifest-check.ts";
 import type { PackedTarball } from "./pack.ts";
 
 const compiler = createRequire(import.meta.url).resolve("typescript/bin/tsc");
@@ -74,6 +75,103 @@ function options(extra: object = {}) {
 const DEFINE = [
   { specifier: "@identgineer/fake/custom-elements/idg-fake", tag: "idg-fake", domModule: happyDom },
 ];
+
+const angularRequire = createRequire(
+  join(import.meta.dirname, "../../packages/angular/package.json"),
+);
+const angularCore = dirname(angularRequire.resolve("@angular/core/package.json"));
+const angularCompiler = angularRequire.resolve("@angular/compiler-cli");
+
+function writePackage(manifest: PackedManifest, files: Record<string, string>): PackedTarball {
+  const root = join(temporary(), "package");
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), text);
+  }
+  writeFileSync(join(root, "package.json"), JSON.stringify(manifest));
+  return {
+    unpackedDirectory: root,
+    contents: {
+      packageName: manifest.name,
+      manifest,
+      packedBytes: 0,
+      files: Object.keys(files).map((path) => ({ path, bytes: 1 })),
+      texts: new Map(),
+    },
+  };
+}
+
+/** A package with one directive, declared as a partially compiled Angular library declares it. */
+function directivePackage(): PackedTarball {
+  return writePackage(
+    {
+      name: "@identgineer/fake-angular",
+      version: "0.0.0",
+      type: "module",
+      peerDependencies: { "@angular/core": "^22.1.1" },
+      exports: { ".": { types: "./index.d.ts", default: "./index.js" } },
+    },
+    {
+      "index.js": "export class IdgFake {}\n",
+      "index.d.ts": [
+        'import * as i0 from "@angular/core";',
+        "export declare class IdgFake {",
+        "  value: string;",
+        "  static ɵfac: i0.ɵɵFactoryDeclaration<IdgFake, never>;",
+        '  static ɵdir: i0.ɵɵDirectiveDeclaration<IdgFake, "idg-fake", never, { "value": { "alias": "value"; "required": false; }; }, {}, never, never, true, never>;',
+        "}",
+        "",
+      ].join("\n"),
+    },
+  );
+}
+
+function component(template: string): string {
+  return [
+    'import { Component } from "@angular/core";',
+    'import { IdgFake } from "@identgineer/fake-angular";',
+    '@Component({ selector: "app-page", imports: [IdgFake], template: `',
+    "<p></p>",
+    template,
+    "` })",
+    "export class Page {}",
+    "",
+  ].join("\n");
+}
+
+/** A package whose entry throws unless a module of another package has run first. */
+function needsSetupPackage(): PackedTarball {
+  return writePackage(
+    {
+      name: "@identgineer/needs-setup",
+      version: "0.0.0",
+      type: "module",
+      exports: { ".": { types: "./index.d.ts", default: "./index.js" } },
+    },
+    {
+      "index.js": 'if (!globalThis.setUp) throw new Error("set up first");\nexport {};\n',
+      "index.d.ts": "export {};\n",
+    },
+  );
+}
+
+/** The package `setup-global`, whose `register` module sets the global that the entry above needs. */
+const setupGlobal = (() => {
+  const root = mkdtempSync(join(tmpdir(), "setup-global-"));
+  writeFileSync(
+    join(root, "package.json"),
+    JSON.stringify({
+      name: "setup-global",
+      type: "module",
+      exports: { "./register": "./register.js" },
+    }),
+  );
+  writeFileSync(join(root, "register.js"), "globalThis.setUp = true;\n");
+  return root;
+})();
+afterAll(() => {
+  rmSync(setupGlobal, { recursive: true, force: true });
+});
 
 describe("checkEntryPoints", () => {
   it(
@@ -200,6 +298,73 @@ describe("checkEntryPoints", () => {
         expect.stringContaining(
           "page.vue is a single-file component, and no compiler of Vue was given",
         ),
+      ]);
+    },
+  );
+
+  it(
+    "does not take an Angular component for TypeScript: it needs the compiler of Angular, and says so when it has none",
+    { timeout: 30_000 },
+    () => {
+      const found = checkEntryPoints(
+        [elementPackage(true)],
+        join(temporary(), "consumer"),
+        compiler,
+        options({ define: DEFINE, usageFiles: { "page.ng.ts": "export {};" } }),
+      );
+      expect(found.map((problem) => problem.message)).toEqual([
+        expect.stringContaining(
+          "page.ng.ts is an Angular component, and no compiler of Angular was given",
+        ),
+      ]);
+    },
+  );
+
+  it(
+    "checks an Angular component's template against a directive of a package, with the lines that must fail marked",
+    { timeout: 60_000 },
+    () => {
+      const run = (template: string) =>
+        checkEntryPoints([directivePackage()], join(temporary(), "consumer"), compiler, {
+          resolveOnly: ["@identgineer/fake-angular"],
+          workspacePackages: ["@identgineer/fake-angular"],
+          installedDependency: (name: string) =>
+            name === "@angular/core" ? angularCore : undefined,
+          usageFiles: { "page.ng.ts": component(template) },
+          angularCompiler,
+        }).map((problem) => problem.message);
+      expect(run('<idg-fake value="text" />')).toEqual([]);
+      expect(
+        run('<!-- @ng-expect-error TS2322: value is a string -->\n<idg-fake [value]="1" />'),
+      ).toEqual([]);
+      expect(run('<idg-fake [value]="1" />')).toEqual([
+        "templates do not check: page.ng.ts(5): error TS2322: Type 'number' is not assignable to type 'string'.",
+        "templates do not check: page.ng.ts(5): error TS2322: Type 'number' is not assignable to type 'string'. (under bundler resolution)",
+      ]);
+      expect(
+        run('<!-- @ng-expect-error TS2322: value is a string -->\n<idg-fake value="text" />'),
+      ).toEqual([
+        "page.ng.ts(6): expected error TS2322, and the line compiles",
+        "page.ng.ts(6): expected error TS2322, and the line compiles (under bundler resolution)",
+      ]);
+    },
+  );
+
+  it(
+    "imports a package's entries after the module it says they need, linked into the consumer",
+    { timeout: 30_000 },
+    () => {
+      const run = (preload: Record<string, string> | undefined) =>
+        checkEntryPoints([needsSetupPackage()], join(temporary(), "consumer"), compiler, {
+          resolveOnly: [],
+          workspacePackages: ["@identgineer/needs-setup"],
+          installedDependency: (name: string) =>
+            name === "setup-global" ? setupGlobal : undefined,
+          ...(preload === undefined ? {} : { preload }),
+        }).map((problem) => problem.message);
+      expect(run({ "@identgineer/needs-setup": "setup-global/register" })).toEqual([]);
+      expect(run(undefined)).toEqual([
+        "@identgineer/needs-setup resolves but does not import under Node: set up first",
       ]);
     },
   );

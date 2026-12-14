@@ -17,16 +17,17 @@ An entry point is what a user can import. A package lists them in `exports`; the
 `exports` is the only one users see. Every entry is a built file under `dist` (or Stencil's
 `loader`), and every JavaScript entry has its declarations first (`types`, then `default`).
 
-| Package                   | Entry points                                                                                                                                                                                                                                                                                                                                                                                                               | Side effects                                                          |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| `@identgineer/tokens`     | `@identgineer/tokens`, `@identgineer/tokens/contrast`, `@identgineer/tokens/theme-pipeline`, `@identgineer/tokens/manifest` (the generated `TOKEN_MANIFEST`); stylesheets `@identgineer/tokens/css`, `@identgineer/tokens/tokens.css`, `@identgineer/tokens/preferences.css`, `@identgineer/tokens/themes/*.css`, `@identgineer/tokens/designs/*.css`, `@identgineer/tokens/layouts/*.css`, `@identgineer/tokens/ux/*.css` | Stylesheets only (`"sideEffects": ["**/*.css"]`)                      |
-| `@identgineer/variations` | `@identgineer/variations`, `@identgineer/variations/bootstrap-tag`, the script `@identgineer/variations/bootstrap.js` and its `@identgineer/variations/bootstrap.sri.json`                                                                                                                                                                                                                                                 | `dist/bootstrap.js` runs when loaded; the modules are pure            |
-| `@identgineer/brand`      | `@identgineer/brand`, `@identgineer/brand/logo`, `@identgineer/brand/presets`, `@identgineer/brand/emit`, `@identgineer/brand/edit`                                                                                                                                                                                                                                                                                        | None                                                                  |
-| `@identgineer/identity`   | `@identgineer/identity`, `@identgineer/identity/testing`                                                                                                                                                                                                                                                                                                                                                                   | None                                                                  |
-| `@identgineer/tracking`   | `@identgineer/tracking`, `@identgineer/tracking/consent-bootstrap`, `@identgineer/tracking/dashboard`, `@identgineer/tracking/wire`, `@identgineer/tracking/testing`                                                                                                                                                                                                                                                       | None (a test pins that importing it does nothing)                     |
-| `@identgineer/components` | `@identgineer/components`, `@identgineer/components/loader`, `@identgineer/components/custom-elements`, `@identgineer/components/custom-elements/idg-*` (one module for each of the 62 elements), `@identgineer/components/docs.json`, `@identgineer/components/button-look.css`                                                                                                                                           | Yes: defining the elements is the point (`"sideEffects": true`)       |
-| `@identgineer/react`      | `@identgineer/react` (one component for each of the 62 elements, and its props type)                                                                                                                                                                                                                                                                                                                                       | None (`"sideEffects": false`; a wrapper's module defines its element) |
-| `@identgineer/vue`        | `@identgineer/vue` (one component for each of the 62 elements, its props type, and `toast`)                                                                                                                                                                                                                                                                                                                                | None (`"sideEffects": false`; a wrapper's module defines its element) |
+| Package                   | Entry points                                                                                                                                                                                                                                                                                                                                                                                                               | Side effects                                                            |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `@identgineer/tokens`     | `@identgineer/tokens`, `@identgineer/tokens/contrast`, `@identgineer/tokens/theme-pipeline`, `@identgineer/tokens/manifest` (the generated `TOKEN_MANIFEST`); stylesheets `@identgineer/tokens/css`, `@identgineer/tokens/tokens.css`, `@identgineer/tokens/preferences.css`, `@identgineer/tokens/themes/*.css`, `@identgineer/tokens/designs/*.css`, `@identgineer/tokens/layouts/*.css`, `@identgineer/tokens/ux/*.css` | Stylesheets only (`"sideEffects": ["**/*.css"]`)                        |
+| `@identgineer/variations` | `@identgineer/variations`, `@identgineer/variations/bootstrap-tag`, the script `@identgineer/variations/bootstrap.js` and its `@identgineer/variations/bootstrap.sri.json`                                                                                                                                                                                                                                                 | `dist/bootstrap.js` runs when loaded; the modules are pure              |
+| `@identgineer/brand`      | `@identgineer/brand`, `@identgineer/brand/logo`, `@identgineer/brand/presets`, `@identgineer/brand/emit`, `@identgineer/brand/edit`                                                                                                                                                                                                                                                                                        | None                                                                    |
+| `@identgineer/identity`   | `@identgineer/identity`, `@identgineer/identity/testing`                                                                                                                                                                                                                                                                                                                                                                   | None                                                                    |
+| `@identgineer/tracking`   | `@identgineer/tracking`, `@identgineer/tracking/consent-bootstrap`, `@identgineer/tracking/dashboard`, `@identgineer/tracking/wire`, `@identgineer/tracking/testing`                                                                                                                                                                                                                                                       | None (a test pins that importing it does nothing)                       |
+| `@identgineer/components` | `@identgineer/components`, `@identgineer/components/loader`, `@identgineer/components/custom-elements`, `@identgineer/components/custom-elements/idg-*` (one module for each of the 62 elements), `@identgineer/components/docs.json`, `@identgineer/components/button-look.css`                                                                                                                                           | Yes: defining the elements is the point (`"sideEffects": true`)         |
+| `@identgineer/react`      | `@identgineer/react` (one component for each of the 62 elements, and its props type)                                                                                                                                                                                                                                                                                                                                       | None (`"sideEffects": false`; a wrapper's module defines its element)   |
+| `@identgineer/vue`        | `@identgineer/vue` (one component for each of the 62 elements, its props type, and `toast`)                                                                                                                                                                                                                                                                                                                                | None (`"sideEffects": false`; a wrapper's module defines its element)   |
+| `@identgineer/angular`    | `@identgineer/angular` (re-exports the others), `@identgineer/angular/idg-*` (one entry for each of the 62 directives; listed under [The Angular directives](#the-angular-directives)), `@identgineer/angular/forms` (the value accessor), `@identgineer/angular/toast`, `@identgineer/angular/element-wrapper` (what the directives share)                                                                                | None (`"sideEffects": false`; a directive's module defines its element) |
 
 Every entry of the components has `types` first and `default` second, as the others have:
 `import` would have named the same file, and a CommonJS `require` of an ES module (Node 22.12 and
@@ -112,6 +113,7 @@ Their workspace and tarball `exports` are the same.
 | `components` | `stencil build --prod`, then `scripts/finish-declarations.ts`, the button look, and the SDK fixtures         |
 | `react`      | `scripts/generate.ts` writes the wrappers (committed), then `scripts/build-package.ts`                       |
 | `vue`        | `scripts/generate.ts` writes the wrappers (committed), then `scripts/build-package.ts`                       |
+| `angular`    | `scripts/generate.ts` writes the directives (committed) and the manifest's entries, then `scripts/build.ts`  |
 
 `scripts/build-package.ts` empties `dist`, then runs `tsc -p tsconfig.build.json`. The build config
 lists the published entry files and nothing else, so tsc emits only the modules they reach: test
@@ -150,7 +152,7 @@ what makes `brand` build: a workspace link would resolve to source, which tsc wo
   `engines`, `files` and `sideEffects`; a `LICENSE` file; `types` before the other conditions;
   `main` and `types` agreeing with the root export; every `exports` target a built file that is in
   the tarball; no dependency still written as `workspace:` or `file:`; no dependency on a
-  `@identgineer/*` package that is not one of the eight.
+  `@identgineer/*` package that is not one of the nine.
 - **Imports.** Every package that the packed JavaScript or declarations import (`from`, `import`,
   `import()` and `require()`) must be in
   `dependencies` or `peerDependencies`, never only a `devDependency`.
@@ -158,7 +160,8 @@ what makes `brand` build: a workspace link would resolve to source, which tsc wo
   Node's ESM resolution (`import.meta.resolve`) must find each entry (a wildcard entry is expanded
   to the files it matches) at the file the manifest names, and every module entry of the six
   packages that run without a browser is imported (`@identgineer/react` and `@identgineer/vue` too: their import under Node
-  must not throw, which is their server-rendering promise). A compiler with `module: nodenext` then imports
+  must not throw, which is their server-rendering promise; and every entry of `@identgineer/angular`, once
+  `@angular/compiler` has been imported, as a library in the Angular package format needs). A compiler with `module: nodenext` then imports
   every typed entry with `skipLibCheck: false` (once with `nodenext` and once with `bundler`
   resolution), so declarations are checked too, together with a consumer file for the components, and **any**
   compiler error fails the gate, as does a compiler that exits non-zero without printing one.
@@ -174,10 +177,10 @@ checked to that file; the release packs again and publishes only tarballs with t
 ([`PUBLISHING.md`](./PUBLISHING.md)).
 
 The entry check needs no network. The third-party packages the tarballs declare (`@stencil/core`, a dependency of the components, and `react` and `@types/react`, the
-peers of `@identgineer/react`, and `vue`, the peer of `@identgineer/vue`) are linked into the clean project from this
+peers of `@identgineer/react`, `vue`, the peer of `@identgineer/vue`, and `@angular/core` and `@angular/forms`, the peers of `@identgineer/angular`, with `@angular/compiler`, which its entries are imported after) are linked into the clean project from this
 workspace's installation, and nothing else is: a tarball that imports a package it does not declare
 fails to resolve it, instead of finding a copy the workspace happens to provide. The scripts run
-with a resolution hook (`module.registerHooks`, Node 22.15 or newer, two minors above the repository's floor of 22.13: this is repository tooling run by CI on the current Node 22, so the gate fails with a message naming 22.15 on an older Node instead of using a slower API) that fails any import from a tarball's file that resolves outside the clean
+with a resolution hook (`module.registerHooks`, Node 22.15 or newer: older than the 22.22.3 the repository needs, but the gate still names 22.15 when run on an older Node instead of using a slower API) that fails any import from a tarball's file that resolves outside the clean
 project and the linked packages, so a `node_modules` above the temporary folder cannot satisfy an
 import either. This does not check that the declared version range matches the version installed
 here.
@@ -298,7 +301,7 @@ equal.
 
 What is Vue's own, and tested:
 
-- **`v-model` on eight elements**, from a reviewed table (`packages/vue/scripts/models.ts`) that the
+- **`v-model` on eight elements**, from a reviewed table (`scripts/wrapper-generator/models.ts`) that the
   generator checks against the declarations: `idg-input` and `idg-textarea` (`value`, from
   `idgInput`), `idg-select`, `idg-radio-group`, `idg-tabs` and `idg-property-picker` (`value`, from
   `idgChange`), `idg-checkbox` and `idg-switch` (`checked`, from `idgChange`). A test holds the
@@ -342,6 +345,77 @@ and driven by the `vue-example` CI job. Both examples share their scripts (`scri
 installer, the audit, the static server with the site's policy, the check of the built page, and
 the smoke tests that both pages answer (each example has a spec of its own for what only it has).
 
+## The Angular directives
+
+`@identgineer/angular` is in the Angular package format, compiled in partial mode by the Angular CLI's
+library builder (`@angular/build:library`; ng-packagr is deprecated in its favour), so that any
+Angular of the range links it when an app is built. `scripts/build.ts` runs the builder and keeps only
+the bundles (`dist/fesm2022`) and their declarations (`dist/types`): the builder's own manifest (for
+publishing `dist` itself), its copy of the licence and the source maps are removed, since the package
+is packed from its directory like the others. Its peers are `@angular/core`, `^22.1.1`, and
+`@angular/forms`, `^22.1.1`, which is optional; the components are a dependency, as for the other
+wrappers. The floor is 22.1.1 because every earlier Angular 22 carries an advisory: high ones in
+`@angular/core`, `@angular/common` and `@angular/compiler` before 22.0.2, GHSA-hh8m-fm6v-7cvg (moderate,
+`@angular/core` and `@angular/compiler`) before 22.1.0 and GHSA-p297-fm68-3q8c (moderate,
+`@angular/common`) before 22.1.1, which the example's audit, blocking at high, would not stop; 22.1.1
+audits clean at every level. Angular 20 and 21 are left out because every release of them is built with an
+`@angular/cli` whose dependencies fail the example's audit (blocking at high) with no fixed release.
+The example's toolchain (`@angular/build` and `@angular/cli`) is 22.3.1 for both variants, the release
+whose dependencies pass that audit; `@angular/compiler-cli` follows the framework's version. The range
+is tested at its floor and at the newest version pinned (22.1.1 and 22.3.3) by the example app, which
+`ngc` type-checks with `strictTemplates` and a browser drives against each; the unit tests (JIT, in
+happy-dom, zoneless and with zone.js, and on a server with `@angular/platform-server`) run against
+22.3.3. The directives are generated into `packages/angular/src/generated` by the same reader as the
+React and Vue wrappers, and the table of models is the one the Vue wrappers use.
+
+Each directive is an entry of its own, and `@identgineer/angular` re-exports them all: the library
+builder flattens an entry into one module, and in one module the imports of all 62 element modules
+(the components have side effects) would stay in every app. The generator writes the entries into the
+package's `exports` and `publishConfig.exports`, and a test holds them to the declarations. The
+example's smoke test checks that its bundle holds the elements it uses and not one it never imports.
+The entries of the directives: `@identgineer/angular/idg-accordion`, `@identgineer/angular/idg-accordion-item`, `@identgineer/angular/idg-alert`, `@identgineer/angular/idg-avatar`, `@identgineer/angular/idg-avatar-group`, `@identgineer/angular/idg-badge`, `@identgineer/angular/idg-brand-editor`, `@identgineer/angular/idg-brand-export`, `@identgineer/angular/idg-brand-guidelines`, `@identgineer/angular/idg-brand-logo`, `@identgineer/angular/idg-brand-swatches`, `@identgineer/angular/idg-breadcrumb`, `@identgineer/angular/idg-breadcrumb-item`, `@identgineer/angular/idg-button`, `@identgineer/angular/idg-card`, `@identgineer/angular/idg-checkbox`, `@identgineer/angular/idg-cluster`, `@identgineer/angular/idg-consent-banner`, `@identgineer/angular/idg-consent-preferences`, `@identgineer/angular/idg-cover`, `@identgineer/angular/idg-dialog`, `@identgineer/angular/idg-divider`, `@identgineer/angular/idg-event-table`, `@identgineer/angular/idg-field`, `@identgineer/angular/idg-grid`, `@identgineer/angular/idg-icon`, `@identgineer/angular/idg-input`, `@identgineer/angular/idg-layout`, `@identgineer/angular/idg-link`, `@identgineer/angular/idg-menu`, `@identgineer/angular/idg-menu-group`, `@identgineer/angular/idg-menu-item`, `@identgineer/angular/idg-menu-separator`, `@identgineer/angular/idg-pagination`, `@identgineer/angular/idg-password-reset`, `@identgineer/angular/idg-popover`, `@identgineer/angular/idg-profile`, `@identgineer/angular/idg-progress`, `@identgineer/angular/idg-property-picker`, `@identgineer/angular/idg-radio`, `@identgineer/angular/idg-radio-group`, `@identgineer/angular/idg-register`, `@identgineer/angular/idg-select`, `@identgineer/angular/idg-session-guard`, `@identgineer/angular/idg-sidebar`, `@identgineer/angular/idg-sign-in`, `@identgineer/angular/idg-skeleton`, `@identgineer/angular/idg-sparkline`, `@identgineer/angular/idg-stack`, `@identgineer/angular/idg-stat`, `@identgineer/angular/idg-switch`, `@identgineer/angular/idg-switcher`, `@identgineer/angular/idg-tab`, `@identgineer/angular/idg-tab-panel`, `@identgineer/angular/idg-table`, `@identgineer/angular/idg-tabs`, `@identgineer/angular/idg-textarea`, `@identgineer/angular/idg-toast`, `@identgineer/angular/idg-toast-region`, `@identgineer/angular/idg-tooltip`, `@identgineer/angular/idg-user-menu`, `@identgineer/angular/idg-variation-switcher`.
+
+What is Angular's own, and tested:
+
+- **A standalone directive for each element, selected by its tag**, so a template needs no
+  `CUSTOM_ELEMENTS_SCHEMA`, and `strictTemplates` checks its inputs and events. Inputs are set as
+  properties, and `form` (and the button's `name`) as attributes; a bare attribute is `true` for a
+  boolean input, and `false` stays false. Outputs are typed by the element's events but never emit:
+  Angular adds its own listener for an `(event)` binding on an element, and an output of the same name
+  would call the handler twice. So a bubbled event of the same name reaches a handler too, as for any
+  DOM event in Angular; the README says so. Writes run outside Angular's zone.
+- **Forms, in a secondary entry** (`@identgineer/angular/forms`): one `ControlValueAccessor` for the
+  eight elements of the table of models, under `ngModel`, `formControl` and `formControlName`. It
+  writes through the element's own directive, which provides a token from
+  `@identgineer/angular/element-wrapper` (the entry both import, so that they share one token); it sets
+  `disabled` where the element has one, and marks the control touched when the focus leaves the
+  element. An app that does not import the entry does not need `@angular/forms`.
+- **Server rendering**: once `@angular/compiler` is loaded (or the app's build has linked the
+  package), importing in Node does not throw and defines nothing, and `renderApplication` renders the
+  tag with nothing written. Hydration is not tested and not claimed.
+- **Trusted Types**: the directives make no policy, and Angular makes `angular` (sanitised markup,
+  `[innerHTML]`), `angular#unsafe-bypass` (`bypassSecurityTrust…`) and, only when it compiles in the
+  browser, `angular#unsafe-jit`, each only when first needed. The example is served with the site's
+  policy unchanged; a test reads the installed Angular for those names and what they do.
+
+The gate holds it to what a project writes with Angular's compiler (`@angular/compiler-cli`, run
+through its API with `strictTemplates`): a template has no `@ts-expect-error`, so a line that must
+fail is marked on the line before it, `<!-- @ng-expect-error TS2322: why -->`, and an error must be
+of that code on that line; a marker whose line compiles fails the gate
+(`scripts/tarball-gate/angular-diagnostics.ts`). The files, named `*.ng.ts`, are:
+
+- `angular-usage.ng.ts`: a component with inputs, typed events, `ngModel` and reactive controls, a
+  typed query of the element, and lines that must fail (a boolean `spellcheck`, a text `disabled`,
+  an input that does not exist, a handler of the wrong type).
+- `angular-unimported.ng.ts`: a tag whose directive is not imported fails (NG8001), so no schema
+  makes it known.
+- `angular-wrapper-checks.ng.ts`, written from the declarations
+  (`scripts/tarball-gate/angular-wrapper-checks.ts`): for every directive, that it, a property and an
+  event's detail are not `any` and that `element` and the event's target are the element, and a
+  component that binds that property and that event on the tag; and the value accessor on a form
+  control of each element with a model.
+- Every `ts` block of `packages/angular/README.md`, as a component of its own.
+
 ## What the tarballs hold
 
 Measured on the build in this repository (`pnpm tarball-gate`), the files in a tarball and its
@@ -357,6 +431,7 @@ sizes:
 | `components` |   840 |      1,619,040 |        6,924,446 |
 | `react`      |   135 |         18,881 |           83,789 |
 | `vue`        |   135 |         24,203 |          102,584 |
+| `angular`    |   135 |         33,803 |          243,176 |
 
 Each tarball holds `package.json`, `README.md`, `LICENSE` and the built folder. The components
 tarball also holds Stencil's `loader` folder and keeps the CommonJS output (`dist/cjs`, 27 chunks
@@ -378,19 +453,20 @@ For the maintainer, before the first publish:
 4. **How `workspace:` is written in the tarball.** Settled with the versioning rule: exact within
    the components and their wrappers, which are released together, and a caret range across the
    others ([`PUBLISHING.md`](./PUBLISHING.md#the-versioning-rule)).
-5. **`private`.** Left `true` on all eight; removing it is a step of going live
+5. **`private`.** Left `true` on all nine; removing it is a step of going live
    ([`PUBLISHING.md`](./PUBLISHING.md#going-live)), and the release refuses a real publish until then.
 6. **The CommonJS output of the components.** Stencil always writes `dist/cjs` and the loader's
    `index.cjs.js`; they ship but no `exports` entry reaches them. Add a `require` condition, or
    drop them from `files`, when you decide whether CommonJS is supported.
 7. **How the wrappers relate to the components.** `@identgineer/components` is a dependency of
-   `@identgineer/react` and `@identgineer/vue`, so installing the wrappers installs the elements, at the exact version the wrappers were generated
+   `@identgineer/react`, `@identgineer/vue` and `@identgineer/angular`, so installing the wrappers installs the elements, at the exact version the wrappers were generated
    from. Two different copies of the components in one app would each carry the `idg-` elements: the
    copy that defines a tag first keeps it, with no error, so an app that also installs
    `@identgineer/components` itself keeps it at that version. Make it a peer if a project should choose the components' version itself.
-8. **The `toast` code is in both wrapper packages.** `packages/react/src/toast.ts` and
-   `packages/vue/src/toast.ts` hold the same logic, each with its own tests and gate facts. Lift it
-   into a shared package, or leave it, before a third wrapper is added; adapters never import each
-   other, so it cannot be shared sideways.
+8. **The `toast` code is in the three wrapper packages.** `packages/react/src/toast.ts`,
+   `packages/vue/src/toast.ts` and `packages/angular/src/toast.ts` hold the same logic, each with its
+   own tests and gate facts. The Angular package copied it rather than moving it, since moving it
+   would change the React and Vue packages; lift it into a shared package, or leave it, before a
+   fourth wrapper is added. Adapters never import each other, so it cannot be shared sideways.
 9. **Fields not set:** `homepage`, `bugs` and `keywords`; `repository` names
    `github.com/hynding/identgineer`.

@@ -77,7 +77,7 @@ re-run that job: the publish it needs has already succeeded in that run.
 ### The versioning rule
 
 The components and their wrappers (every shipped package that depends on
-`@identgineer/components`: today `react` and `vue`) are released together and always share one
+`@identgineer/components`: today `react`, `vue` and `angular`) are released together and always share one
 version (`fixed` in `.changeset/config.json`), because a wrapper is generated from the components'
 declarations and depends on exactly that version. Every other package has a version of its own.
 `tests/release-versioning.test.ts` derives the wrappers from the workspace, so a new wrapper fails
@@ -172,7 +172,7 @@ npm's, so another registry must support both). Confirm the licence holder (open 
 If the scope is not `@identgineer`, replace it everywhere: `git grep -l "@identgineer"` lists about
 500 files. It touches every package's `name` and the workspace dependencies between them; every
 import specifier in `packages/`, `apps/site`, `examples/`, `cms/tests` and `scripts/`; the wrapper
-generator and the generated wrappers (`pnpm --filter "./packages/{react,vue}" generate`);
+generator and the generated wrappers (`pnpm --filter "./packages/{react,vue,angular}" generate`);
 `packageName` and the scope check of the tarball gate (`scripts/tarball-gate`); the allowlist
 headers (`pnpm tarball-gate --update` rewrites them); the ESLint rule that keeps `tokens` from
 importing `brand`; `.changeset/config.json`; the tests that name packages; and every guide under
@@ -248,6 +248,7 @@ a new file `first-workflow-release.md` in `.changeset/` (with the chosen scope):
 "@identgineer/components": patch
 "@identgineer/react": patch
 "@identgineer/vue": patch
+"@identgineer/angular": patch
 ---
 
 The first release from the Release workflow, with provenance.
