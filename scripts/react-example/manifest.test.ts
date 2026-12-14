@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { exampleManifest, REACT_MAJORS, type ExampleManifest } from "./manifest.ts";
+import {
+  exampleManifest,
+  installArguments,
+  REACT_MAJORS,
+  type ExampleManifest,
+} from "./manifest.ts";
 
 const BASE: ExampleManifest = {
   name: "identgineer-react-example",
@@ -71,5 +76,16 @@ describe("exampleManifest", () => {
 
   it("refuses a React major it does not test", () => {
     expect(() => exampleManifest(BASE, "17", TARBALLS)).toThrow(/React 17.*18 or 19/);
+  });
+});
+
+describe("installArguments", () => {
+  it("installs outside the workspace, and takes no version newer than three days", () => {
+    expect(installArguments()).toEqual([
+      "install",
+      "--ignore-workspace",
+      "--no-frozen-lockfile",
+      "--config.minimum-release-age=4320",
+    ]);
   });
 });

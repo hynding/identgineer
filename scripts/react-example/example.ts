@@ -11,7 +11,7 @@ import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { exampleManifest, type ExampleManifest } from "./manifest.ts";
+import { exampleManifest, installArguments, type ExampleManifest } from "./manifest.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const MAJOR = process.env.REACT_MAJOR ?? "19";
@@ -66,7 +66,7 @@ function install(): void {
   const manifest = exampleManifest(base, MAJOR, tarballs);
   writeFileSync(join(PROJECT, "package.json"), `${JSON.stringify(manifest, null, 2)}\n`);
   // The copy is outside any workspace, and pnpm 10 skips dependency install scripts: nothing runs.
-  run("pnpm", ["install", "--ignore-workspace", "--no-frozen-lockfile"], PROJECT);
+  run("pnpm", installArguments(), PROJECT);
   console.log(
     `react ${MAJOR} example installed in ${PROJECT} from ${Object.keys(tarballs).join(", ")}`,
   );

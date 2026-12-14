@@ -62,3 +62,20 @@ export function exampleManifest(
   );
   return { ...base, dependencies, devDependencies, pnpm: { overrides } };
 }
+
+/**
+ * A minute count, three days: the example has no lockfile of its own (the tarballs' hashes change
+ * with every build), so what its toolchain resolves to is whatever is newest. A release younger than
+ * this is not taken, so a version published to harm is not installed before it is noticed.
+ */
+const MINIMUM_RELEASE_AGE_MINUTES = 4320;
+
+/** The arguments of the install: outside the workspace, with no lockfile, and nothing fresh. */
+export function installArguments(): string[] {
+  return [
+    "install",
+    "--ignore-workspace",
+    "--no-frozen-lockfile",
+    `--config.minimum-release-age=${String(MINIMUM_RELEASE_AGE_MINUTES)}`,
+  ];
+}
