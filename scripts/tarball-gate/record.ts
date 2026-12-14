@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 
 /** The file `--record <file>` asks the gate to write once every tarball has passed, if asked. */
 export function recordPath(argv: readonly string[]): string | undefined {
@@ -23,4 +23,18 @@ export function gatedRecord(tarballs: readonly { name: string; tarball: string }
     ]),
   );
   return `${JSON.stringify(record, null, 2)}\n`;
+}
+
+/**
+ * Writes the record to `path` when one was asked for and the gate found no problem, and says whether
+ * it did: the release packs only from a record, so a gate that failed must leave none.
+ */
+export function writeGatedRecord(
+  path: string | undefined,
+  problemCount: number,
+  tarballs: readonly { name: string; tarball: string }[],
+): boolean {
+  if (path === undefined || problemCount !== 0) return false;
+  writeFileSync(path, gatedRecord(tarballs));
+  return true;
 }

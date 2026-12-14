@@ -150,6 +150,12 @@ class Graph {
       );
     }
     const version = resolved.split("(")[0] ?? resolved;
+    // pnpm writes an `npm:` alias as the real package's name and version, where a version belongs.
+    if (version.includes("@")) {
+      throw new Error(
+        `pnpm-lock.yaml: ${name} is an npm: alias of ${version}, which the SBOM does not describe`,
+      );
+    }
     const reference = purlOf(name, version);
     if (this.nodes.has(reference)) return reference;
     const key = `${name}@${version}`;

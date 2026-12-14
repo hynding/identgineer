@@ -28,7 +28,7 @@ import {
   type ShippedPackageDirectory,
 } from "./packages.ts";
 import type { Problem } from "./problem.ts";
-import { gatedRecord, recordPath } from "./record.ts";
+import { recordPath, writeGatedRecord } from "./record.ts";
 import { readElements } from "../wrapper-generator/read-elements.ts";
 import { typedSnippets } from "./readme-snippets.ts";
 import { wrapperChecks } from "./react-wrapper-checks.ts";
@@ -213,18 +213,15 @@ try {
     `entry points: ${entryProblems.length === 0 ? "every entry resolves, imports and has types" : "failed"}`,
   );
   report(entryProblems);
-  if (RECORD !== undefined && problemCount === 0) {
-    writeFileSync(
-      RECORD,
-      gatedRecord(
-        packed.map(({ directory, tarball }) => ({
-          name: packageName(directory),
-          tarball: tarball.tarball,
-        })),
-      ),
-    );
-    console.log(`recorded the checked tarballs in ${RECORD}`);
-  }
+  const recorded = writeGatedRecord(
+    RECORD,
+    problemCount,
+    packed.map(({ directory, tarball }) => ({
+      name: packageName(directory),
+      tarball: tarball.tarball,
+    })),
+  );
+  if (recorded) console.log(`recorded the checked tarballs in ${String(RECORD)}`);
 } finally {
   rmSync(workDirectory, { recursive: true, force: true });
 }
