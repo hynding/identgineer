@@ -131,8 +131,36 @@ export function gradeFor(score: number): string {
   return GRADES.find(([least]) => floored >= least)?.[1] ?? "F";
 }
 
-function first(answer: GradedAnswer, name: string): string | undefined {
-  return answer.headers[name]?.[0];
+/**
+ * The headers Node keeps the first of when one is sent twice; it joins every other with ", ". The
+ * Observatory reads headers as Node gives them (axios), so the grade does too.
+ */
+const FIRST_ONLY = new Set([
+  "age",
+  "authorization",
+  "content-length",
+  "content-type",
+  "etag",
+  "expires",
+  "from",
+  "host",
+  "if-modified-since",
+  "if-unmodified-since",
+  "last-modified",
+  "location",
+  "max-forwards",
+  "proxy-authorization",
+  "referer",
+  "retry-after",
+  "server",
+  "user-agent",
+]);
+
+/** A header's value as Node gives it: the first, or every value joined with ", ". */
+function headerValue(answer: GradedAnswer, name: string): string | undefined {
+  const values = answer.headers[name];
+  if (values === undefined || values.length === 0) return undefined;
+  return FIRST_ONLY.has(name) ? values[0] : values.join(", ");
 }
 
 type Policy = Map<string, Set<string>>;
@@ -259,7 +287,7 @@ function contentSecurityPolicy(
 ): string {
   if (policy === undefined) return "csp-header-invalid";
   if (policy === null) {
-    return first(responses.page, "content-security-policy-report-only") === undefined
+    return headerValue(responses.page, "content-security-policy-report-only") === undefined
       ? "csp-not-implemented"
       : "csp-not-implemented-but-reporting-enabled";
   }
@@ -347,12 +375,12 @@ function crossOriginOpenerPolicy({ page }: PageResponses): string {
 }
 
 function crossOriginResourceSharing({ cors }: PageResponses): string {
-  const allowed = first(cors, "access-control-allow-origin");
+  const allowed = headerValue(cors, "access-control-allow-origin");
   if (allowed === undefined) return "cross-origin-resource-sharing-not-implemented";
   if (allowed.trim().toLowerCase() === "*") {
     return "cross-origin-resource-sharing-implemented-with-public-access";
   }
-  const credentials = first(cors, "access-control-allow-credentials");
+  const credentials = headerValue(cors, "access-control-allow-credentials");
   return allowed === CORS_ORIGIN && credentials?.toLowerCase().trim() === "true"
     ? "cross-origin-resource-sharing-implemented-with-universal-access"
     : "cross-origin-resource-sharing-implemented-with-restricted-access";
@@ -399,7 +427,7 @@ function referrerPolicy({ page }: PageResponses): string {
 }
 
 function strictTransportSecurity({ page }: PageResponses): string {
-  const value = first(page, "strict-transport-security");
+  const value = headerValue(page, "strict-transport-security");
   if (value === undefined) return "hsts-not-implemented";
   const text = value.slice(0, 1024);
   if (text.includes(",")) return "hsts-header-invalid";
@@ -423,7 +451,7 @@ function onTheSite(source: string): boolean {
 }
 
 function subresourceIntegrity(responses: PageResponses, document: Document): string {
-  const type = (first(responses.page, "content-type") ?? "").split(";", 1)[0] ?? "";
+  const type = (headerValue(responses.page, "content-type") ?? "").split(";", 1)[0] ?? "";
   if (type !== "" && !HTML_TYPES.has(type)) return "sri-not-implemented-response-not-html";
   const scripts = [...document.querySelectorAll("script")];
   if (scripts.length === 0) return "sri-not-implemented-but-no-scripts-loaded";
@@ -443,7 +471,7 @@ function subresourceIntegrity(responses: PageResponses, document: Document): str
 }
 
 function xContentTypeOptions({ page }: PageResponses): string {
-  const value = first(page, "x-content-type-options");
+  const value = headerValue(page, "x-content-type-options");
   if (value === undefined) return "x-content-type-options-not-implemented";
   return value.slice(0, 256).trim().toLowerCase() === "nosniff"
     ? "x-content-type-options-nosniff"
@@ -452,7 +480,7 @@ function xContentTypeOptions({ page }: PageResponses): string {
 
 function xFrameOptions({ page }: PageResponses, policy: Policy | null | undefined): string {
   if (policy?.has("frame-ancestors") === true) return "x-frame-options-implemented-via-csp";
-  const value = first(page, "x-frame-options")?.slice(0, 1024).trim().toLowerCase();
+  const value = headerValue(page, "x-frame-options")?.slice(0, 1024).trim().toLowerCase();
   if (value === undefined) return "x-frame-options-not-implemented";
   if (value === "deny" || value === "sameorigin") return "x-frame-options-sameorigin-or-deny";
   return value.startsWith("allow-from")
