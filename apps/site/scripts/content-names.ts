@@ -12,8 +12,11 @@ import { join } from "node:path";
  * A chunk that names no chunk which names it back is named by the digest of its bytes. Chunks that
  * name each other (a cycle) cannot each hold the other's digest, so they are named together: each by
  * a digest of the group's bytes with their names of each other taken out, and its place in the
- * group. Each one's bytes are then its group's bytes and the names they give each other, which come
- * from those, so a name still stands for one content.
+ * group. The places come from the bytes and from who names whom alone (`canonicalOrder`), so the
+ * same group is named the same whatever it was named before. Each one's bytes are then its group's
+ * bytes and the names they give each other, which come from those, so a name still stands for one
+ * content; two chunks of other bytes given one name, or names one host could not keep apart, are
+ * refused.
  */
 export interface NamedBuild {
   /** Every file of the build under its final name, with its final content. */
@@ -40,10 +43,6 @@ interface Chunk {
 /** Code units' order, which no locale changes. */
 function compare(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
-}
-
-function digest(text: string): string {
-  return createHash("sha256").update(text, "utf8").digest("base64url");
 }
 
 /** The content cut where it names a chunk of the build; any other look-alike stays text. */
@@ -109,40 +108,135 @@ function chunkOf(name: string, content: string, stems: ReadonlySet<string>): Chu
   return { name, stem: match[1] ?? "", suffix: match[2] ?? "", pieces, names };
 }
 
+/** A digest of text, in the characters a chunk's name is made of (base64url). */
+export type Digest = (text: string) => string;
+
+function sha256(text: string): string {
+  return createHash("sha256").update(text, "utf8").digest("base64url");
+}
+
+/** Code units' order of texts, or the order of lists of numbers by their first difference. */
+function compareKeys(a: string | readonly number[], b: string | readonly number[]): number {
+  if (typeof a === "string" || typeof b === "string") return compare(String(a), String(b));
+  for (let at = 0; at < Math.min(a.length, b.length); at += 1) {
+    const difference = (a[at] ?? 0) - (b[at] ?? 0);
+    if (difference !== 0) return difference;
+  }
+  return a.length - b.length;
+}
+
+/** Each member's rank: the place of its key among the distinct keys. */
+function ranked(
+  group: readonly Chunk[],
+  key: (chunk: Chunk) => string | readonly number[],
+): Map<Chunk, number> {
+  const keys = new Map(group.map((chunk) => [chunk, key(chunk)]));
+  const distinct = [...keys.values()]
+    .sort(compareKeys)
+    .filter((value, at, sorted) => at === 0 || compareKeys(value, sorted[at - 1] ?? value) !== 0);
+  return new Map(
+    [...keys].map(([chunk, value]) => [
+      chunk,
+      distinct.findIndex((other) => compareKeys(other, value) === 0),
+    ]),
+  );
+}
+
+/**
+ * A group's members in an order that depends on their bytes and on whom they name alone, never on
+ * how they were named before. Members are ranked by their bytes with every name of the group as one
+ * mark, then again and again by their rank and the ranks of the members they name, in the order they
+ * name them, until no rank splits. Where members are still tied, each of them is put first in turn
+ * and the rest ranked again, and the order kept is the one whose group text is least. Two orders
+ * with one text give each place the same bytes, so the names and bytes are the same either way.
+ */
+function canonicalOrder(
+  group: readonly Chunk[],
+  text: (order: readonly Chunk[]) => string,
+): Chunk[] {
+  const byStem = new Map(group.map((chunk) => [chunk.stem, chunk]));
+  const named = (chunk: Chunk): Chunk[] =>
+    chunk.pieces.flatMap((piece) => {
+      const member = "chunk" in piece ? byStem.get(piece.chunk) : undefined;
+      return member === undefined ? [] : [member];
+    });
+  const refined = (start: ReadonlyMap<Chunk, number>): Map<Chunk, number> => {
+    let ranks = new Map(start);
+    for (;;) {
+      const current = ranks;
+      const next = ranked(group, (chunk) =>
+        [chunk, ...named(chunk)].map((member) => current.get(member) ?? 0),
+      );
+      if (new Set(next.values()).size === new Set(current.values()).size) return next;
+      ranks = next;
+    }
+  };
+  const orders = (start: ReadonlyMap<Chunk, number>): Chunk[][] => {
+    const ranks = refined(start);
+    const rankOf = (chunk: Chunk): number => ranks.get(chunk) ?? 0;
+    const tied = [...new Set(ranks.values())]
+      .sort((a, b) => a - b)
+      .map((rank) => group.filter((chunk) => rankOf(chunk) === rank))
+      .find((members) => members.length > 1);
+    if (tied === undefined) return [[...group].sort((a, b) => rankOf(a) - rankOf(b))];
+    return tied.flatMap((first) =>
+      orders(
+        new Map(
+          group.map((chunk) => [
+            chunk,
+            rankOf(chunk) * 2 + (tied.includes(chunk) && chunk !== first ? 1 : 0),
+          ]),
+        ),
+      ),
+    );
+  };
+  const shape = (chunk: Chunk): string =>
+    JSON.stringify(
+      chunk.pieces.map((piece) =>
+        "text" in piece ? piece.text : byStem.has(piece.chunk) ? 0 : piece.chunk,
+      ),
+    );
+  let least: { readonly order: Chunk[]; readonly text: string } | undefined;
+  for (const order of orders(ranked(group, shape))) {
+    const candidate = text(order);
+    if (least === undefined || compare(candidate, least.text) < 0) {
+      least = { order, text: candidate };
+    }
+  }
+  return least?.order ?? [];
+}
+
 /** The new stems of one group, from the bytes of its chunks with their names of each other out. */
 function groupStems(
   group: readonly Chunk[],
   renamed: ReadonlyMap<string, string>,
+  digest: Digest,
 ): Map<string, string> {
   const members = new Set(group.map((chunk) => chunk.stem));
-  const only = group[0];
-  if (group.length === 1 && only !== undefined && !only.names.has(only.stem)) {
-    const bytes = joined(only.pieces, (stem) => renamed.get(stem) ?? stem);
-    return new Map([[only.stem, `p-${digest(bytes).slice(0, 8)}`]]);
+  // Each member with the names of chunks outside the group already new, as the text they are.
+  const local = group.map((chunk) => ({
+    ...chunk,
+    pieces: chunk.pieces.map((piece) =>
+      "chunk" in piece && !members.has(piece.chunk)
+        ? { text: renamed.get(piece.chunk) ?? piece.chunk }
+        : piece,
+    ),
+  }));
+  const only = local[0];
+  if (local.length === 1 && only !== undefined && !only.names.has(only.stem)) {
+    return new Map([[only.stem, `p-${digest(joined(only.pieces, (stem) => stem)).slice(0, 8)}`]]);
   }
-  // A member's shape: its bytes with every name of the group as one mark. Ordered by shape, the
-  // group is numbered the same however its chunks were named before.
-  const shape = (chunk: Chunk): string =>
-    JSON.stringify(
-      chunk.pieces.map((piece) =>
-        "text" in piece ? piece.text : members.has(piece.chunk) ? 0 : renamed.get(piece.chunk),
+  // The group's bytes with each name of the group as the place of the member it names.
+  const text = (order: readonly Chunk[]): string => {
+    const place = new Map(order.map((chunk, at) => [chunk.stem, at]));
+    return JSON.stringify(
+      order.map((chunk) =>
+        chunk.pieces.map((piece) => ("text" in piece ? piece.text : place.get(piece.chunk))),
       ),
     );
-  const ordered = [...group].sort((a, b) => compare(shape(a), shape(b)) || compare(a.stem, b.stem));
-  const place = new Map(ordered.map((chunk, at) => [chunk.stem, at]));
-  const groupDigest = digest(
-    JSON.stringify(
-      ordered.map((chunk) =>
-        chunk.pieces.map((piece) =>
-          "text" in piece
-            ? piece.text
-            : members.has(piece.chunk)
-              ? place.get(piece.chunk)
-              : renamed.get(piece.chunk),
-        ),
-      ),
-    ),
-  );
+  };
+  const ordered = canonicalOrder(local, text);
+  const groupDigest = digest(text(ordered));
   return new Map(
     ordered.map((chunk, at) => [
       chunk.stem,
@@ -170,6 +264,7 @@ export function checkDistinctNames(names: readonly string[]): void {
 export function namedByContent(
   build: ReadonlyMap<string, string>,
   fixed: ReadonlySet<string>,
+  digest: Digest = sha256,
 ): NamedBuild {
   const names = [...build.keys()].filter((name) => !fixed.has(name)).sort();
   const stemOf = new Map<string, string>();
@@ -193,15 +288,25 @@ export function namedByContent(
       const chunk = chunks.get(stem);
       return chunk === undefined ? [] : [chunk];
     });
-    for (const [stem, next] of groupStems(members, renamed)) renamed.set(stem, next);
+    for (const [stem, next] of groupStems(members, renamed, digest)) renamed.set(stem, next);
   }
   const rename = (stem: string): string => renamed.get(stem) ?? stem;
   const files = new Map<string, string>();
   const renames = new Map<string, string>();
+  // A new stem is one file's: a chunk and a bundle of one stem could not be told apart by an id.
+  const stemFrom = new Map<string, string>();
   for (const chunk of chunks.values()) {
     const name = `${rename(chunk.stem)}${chunk.suffix}`;
+    const content = joined(chunk.pieces, rename);
+    const other = stemFrom.get(rename(chunk.stem));
+    if (other !== undefined && (renames.get(other) !== name || files.get(name) !== content)) {
+      throw new Error(
+        `${other} and ${chunk.name} would both be named ${rename(chunk.stem)}, with other bytes`,
+      );
+    }
+    stemFrom.set(rename(chunk.stem), chunk.name);
     renames.set(chunk.name, name);
-    files.set(name, joined(chunk.pieces, rename));
+    files.set(name, content);
   }
   for (const name of [...fixed].filter((file) => build.has(file)).sort()) {
     files.set(name, joined(piecesOf(build.get(name) ?? "", stems), rename));

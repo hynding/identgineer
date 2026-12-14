@@ -272,7 +272,11 @@ describe("naming the client build's chunks by their final bytes", () => {
       ["p-CCCCCCCC.js", "3"],
     ]);
     expect(() => namedByContent(build, new Set(), () => "sameSAME-and-more")).toThrow(
-      "p-AAAAAAAA.js and p-CCCCCCCC.js would both be p-sameSAME.js, with other bytes",
+      "p-AAAAAAAA.js and p-BBBBBBBB.entry.js would both be named p-sameSAME, with other bytes",
+    );
+    build.delete("p-BBBBBBBB.entry.js");
+    expect(() => namedByContent(build, new Set(), () => "sameSAME-and-more")).toThrow(
+      "p-AAAAAAAA.js and p-CCCCCCCC.js would both be named p-sameSAME, with other bytes",
     );
   });
 
