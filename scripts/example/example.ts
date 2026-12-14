@@ -1,8 +1,8 @@
 // Installs examples/react the way a user would, and checks it:
-//   node scripts/react-example/example.ts install     pack the packages, install from the tarballs
-//   node scripts/react-example/example.ts audit       pnpm audit of what that installed
-//   node scripts/react-example/example.ts typecheck   tsc over the example, declarations checked
-//   node scripts/react-example/example.ts build       vite build
+//   node scripts/example/example.ts install     pack the packages, install from the tarballs
+//   node scripts/example/example.ts audit       pnpm audit of what that installed
+//   node scripts/example/example.ts typecheck   tsc over the example, declarations checked
+//   node scripts/example/example.ts build       vite build
 // REACT_MAJOR (18 or 19, default 19) picks the React under test; REACT_EXAMPLE_WORK the folder that
 // holds the copy and the tarballs (default: a folder of the system's temporary one, beside none of
 // this repository's node_modules, so nothing resolves to its workspace).

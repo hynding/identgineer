@@ -83,12 +83,12 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter "./packages/*" build
-      - run: node scripts/react-example/example.ts install
-      - run: node scripts/react-example/example.ts audit
-      - run: node scripts/react-example/example.ts typecheck
-      - run: node scripts/react-example/example.ts build
+      - run: node scripts/example/example.ts install
+      - run: node scripts/example/example.ts audit
+      - run: node scripts/example/example.ts typecheck
+      - run: node scripts/example/example.ts build
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm exec playwright test -c scripts/react-example/playwright.config.ts
+      - run: pnpm exec playwright test -c scripts/example/playwright.config.ts
 
   browser:
     runs-on: ubuntu-latest

@@ -7,7 +7,7 @@ import { createStaticServer } from "./static-server.ts";
 export default async function globalSetup(): Promise<() => Promise<void>> {
   if (!existsSync(join(BUILT_EXAMPLE, "index.html"))) {
     throw new Error(
-      `${BUILT_EXAMPLE} holds no build: run "node scripts/react-example/example.ts install" and "build" first`,
+      `${BUILT_EXAMPLE} holds no build: run "node scripts/example/example.ts install" and "build" first`,
     );
   }
   const server = createStaticServer(BUILT_EXAMPLE);

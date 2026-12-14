@@ -47,7 +47,7 @@ describe("the react-example job", () => {
   const steps = commands("react-example");
   const block = jobBlock("react-example");
   const at = (command: string): number => steps.indexOf(command);
-  const EXAMPLE = "node scripts/react-example/example.ts";
+  const EXAMPLE = "node scripts/example/example.ts";
 
   it("exists, and builds the packages before it packs and installs them", () => {
     expect(block).not.toBe("");
@@ -61,7 +61,7 @@ describe("the react-example job", () => {
       `${EXAMPLE} audit`,
       `${EXAMPLE} typecheck`,
       `${EXAMPLE} build`,
-      "pnpm exec playwright test -c scripts/react-example/playwright.config.ts",
+      "pnpm exec playwright test -c scripts/example/playwright.config.ts",
     ].map(at);
     expect(order.every((index) => index >= 0)).toBe(true);
     expect(order).toEqual([...order].sort((a, b) => a - b));
@@ -70,7 +70,7 @@ describe("the react-example job", () => {
   it("installs the browser it drives, with the system packages it needs", () => {
     expect(steps).toContain("pnpm exec playwright install --with-deps chromium");
     expect(at("pnpm exec playwright install --with-deps chromium")).toBeLessThan(
-      at("pnpm exec playwright test -c scripts/react-example/playwright.config.ts"),
+      at("pnpm exec playwright test -c scripts/example/playwright.config.ts"),
     );
   });
 
