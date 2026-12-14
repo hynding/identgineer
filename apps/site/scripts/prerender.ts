@@ -41,6 +41,7 @@ import {
   drawsVisitorsLogo,
   previewFramePolicy,
 } from "./security-headers.ts";
+import { nameBuildByContent } from "./content-names.ts";
 import { HTACCESS_FILE, htaccess } from "./htaccess.ts";
 import { SECURITY_TXT_FILE, securityTxt } from "./security-txt.ts";
 import { prepareServerDocument } from "./server-document.ts";
@@ -67,7 +68,8 @@ function outputFolder(args: readonly string[]): string {
 
 const WWW = outputFolder(process.argv.slice(2));
 
-const MODULE_SCRIPT = "/build/site.esm.js";
+const MODULE_FILE = "site.esm.js";
+const MODULE_SCRIPT = `/build/${MODULE_FILE}`;
 const ICON = "/assets/favicon.svg";
 const TOKENS = "/assets/tokens.css";
 /** The sandbox page's own stylesheet, which no other page loads. */
@@ -226,6 +228,9 @@ async function prerender(): Promise<void> {
   const { backend, warnings: backendWarnings } = siteBackendFrom(process.env);
   for (const warning of backendWarnings) console.warn(warning);
   const hydrate = (await import(pathToFileURL(HYDRATE).href)) as HydrateModule;
+  for (const file of UNUSED_OUTPUT) rmSync(join(WWW, file), { force: true });
+  // Each chunk is kept for a year, so it is named by the bytes it is served with.
+  nameBuildByContent(join(WWW, "build"), MODULE_FILE);
   const styles: string[] = [];
   const {
     pages: contents,
@@ -304,7 +309,6 @@ async function prerender(): Promise<void> {
   write("sitemap.xml", sitemapXml(siteUrl, noIndex, generated));
   write("robots.txt", robotsTxt(siteUrl));
   write(SECURITY_TXT_FILE, securityTxt(siteUrl));
-  for (const file of UNUSED_OUTPUT) rmSync(join(WWW, file), { force: true });
   const policy = contentSecurityPolicy(styles, backend?.origin);
   const privateFiles = pages.flatMap((page) => (page.view === undefined ? [] : [page.file]));
   const secretAddressFiles = pages.flatMap((page) => (page.view === "reset" ? [page.file] : []));
@@ -325,11 +329,10 @@ async function prerender(): Promise<void> {
     ],
     samplePictures: SAMPLE_PICTURES.map((path) => path.slice(1)),
   };
-  // Stencil names every chunk but the entry by a hash of its code before it minifies it
-  // (p-<hash>.js); the toolchain that minifies it is in the name too (scripts/chunk-names.ts), so a
-  // name is only ever served with one content, and may be kept for good.
+  // Every chunk but the entry is named by its final bytes (above), so a name is only ever served
+  // with one content, and may be kept for good.
   const immutableFiles = readdirSync(join(WWW, "build"))
-    .filter((file) => file !== MODULE_SCRIPT.split("/").pop())
+    .filter((file) => file !== MODULE_FILE)
     .sort()
     .map((file) => `build/${file}`);
   const logoPages = {

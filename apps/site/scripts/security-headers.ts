@@ -210,8 +210,8 @@ export function assetHeaders(): Readonly<Record<string, string>> {
 /**
  * Every response may be kept, but is asked for again before it is used (a page, a stylesheet and
  * the client build's entry keep their names from one build to the next); a chunk of the client
- * build is kept for a year without asking, since its name changes with its code and with the
- * toolchain that minifies it after it is named (`scripts/chunk-names.ts`).
+ * build is kept for a year without asking, since it is named by the bytes it is served with
+ * (`scripts/content-names.ts`).
  */
 const REVALIDATED: Readonly<Record<string, string>> = { "Cache-Control": "no-cache" };
 const IMMUTABLE: Readonly<Record<string, string>> = {
@@ -298,8 +298,8 @@ export function responseHeaders(file: HeadersFile, path: string): Readonly<Recor
 /**
  * The headers file a deployment reads: every page carries `headers`, every other response
  * `assets`, and the response that serves one of `files` (by its path in `www`, whatever address
- * asked for it) carries its headers too. A chunk whose name changes with all that makes it
- * (`immutableFiles`, `scripts/chunk-names.ts`) may be kept for a year. The account's pages are one visitor's, so no cache keeps them and no search engine lists them.
+ * asked for it) carries its headers too. A chunk named by the bytes it is served with
+ * (`immutableFiles`, `scripts/content-names.ts`) may be kept for a year. The account's pages are one visitor's, so no cache keeps them and no search engine lists them.
  * A page whose address carries a secret (the reset's code, until the page takes it out) sends no
  * referrer, so the requests for its own scripts and styles do not carry the address either. The
  * sandbox's page and preview frame are sent with their own policies, and the files the frame loads

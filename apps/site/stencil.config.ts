@@ -3,7 +3,6 @@ import {
   keepWorkspaceSideEffects,
   transpileWorkspaceSources,
 } from "@identgineer/components/stencil-workspace-sources";
-import { siteToolchain, toolchainFingerprint, toolchainInChunkNames } from "./scripts/chunk-names";
 
 export const config: Config = {
   namespace: "site",
@@ -18,14 +17,6 @@ export const config: Config = {
   bundles: [{ components: ["site-sandbox-inspector"] }],
   rollupPlugins: {
     before: [transpileWorkspaceSources, keepWorkspaceSideEffects],
-    // Each chunk is named by its code before it is minified: the toolchain that minifies it goes
-    // into the name too (scripts/chunk-names.ts), so that a name is only ever served with one content.
-    // Stencil reads this file in the site's folder (and cannot read import.meta here).
-    after: [
-      toolchainInChunkNames(
-        toolchainFingerprint(siteToolchain(new URL(`file://${process.cwd()}/`))),
-      ),
-    ],
   },
   outputTargets: [
     {

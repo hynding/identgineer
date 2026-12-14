@@ -53,11 +53,12 @@ hosting. CI runs it in Ubuntu's Apache and holds every answer to the local serve
   `~user` folder: its pages, scripts and styles are linked from the root (`/build/…`), and the
   `.htaccess` names the 404 page, the folder redirect and every file with its own headers by
   their address from the root.
-- **A chunk's name follows its bytes.** Each chunk of the client build is kept for a year; its name
-  follows its code and the toolchain that minifies it (Stencil, its configuration, the build
-  command: `apps/site/scripts/chunk-names.ts`). Anything else that changed a chunk after it is
-  named would not change its name: a plugin of Stencil's that runs then must be added to that
-  digest.
+- **A chunk's name is a digest of its bytes.** Each chunk of the client build is kept for a year,
+  so the build names it by the bytes it is served with (`apps/site/scripts/content-names.ts`), and
+  a built site's check names them again and finds every name unchanged. A host must serve the
+  chunks byte for byte as built: one that rewrites or minifies scripts on the way out would serve
+  other bytes under the name, which browsers then refuse, since every page gives each script's
+  digest (below).
 
 Then check the address from outside: every page should be A+ on the
 [HTTP Observatory](https://developer.mozilla.org/en-US/observatory), as the build's own grade
