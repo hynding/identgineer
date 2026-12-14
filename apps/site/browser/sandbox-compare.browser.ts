@@ -985,6 +985,105 @@ test.describe("the place held for the second look", () => {
       },
     );
   }
+
+  // The parser may stop anywhere in the preview and the browser paint what it has: the place is
+  // held from where it stays, so nothing in the preview, nor the place, moves as the rest arrives.
+  const SPLITS = [
+    { before: '<details class="sandbox-bar"', has: ".sandbox-preview", not: ".sandbox-bar" },
+    { before: '<div class="sandbox-stage"', has: ".sandbox-bar", not: ".sandbox-stage" },
+    { before: '<iframe class="sandbox-frame"', has: ".sandbox-stage", not: ".sandbox-frame" },
+    { before: '<p class="sandbox-stage-note"', has: ".sandbox-frame", not: ".sandbox-stage-note" },
+    { before: '<div class="sandbox-panels"', has: ".sandbox-stage-note", not: ".sandbox-panels" },
+  ] as const;
+  const ARRIVALS = [
+    { layout: "split-hero", width: 1024, height: 768 },
+    { layout: "split-hero", width: 1440, height: 900 },
+    { layout: "top-bar", width: 390, height: 844 },
+    { layout: "top-bar", width: 1440, height: 900 },
+  ] as const;
+  for (const { before, has, not } of SPLITS) {
+    for (const { layout, width, height } of ARRIVALS) {
+      test(
+        `is held where it stays when the document stops before ${before}>, in ${layout} at ${String(width)}x${String(height)}`,
+        TAG,
+        async ({ page }) => {
+          test.setTimeout(60_000);
+          const served = await serveInTwo("/sandbox/", before);
+          try {
+            await recordShifts(page);
+            await page.setViewportSize({ width, height });
+            await page.goto(
+              `/sandbox/?idg-layout=${layout}#v=1&component=idg-button&compare=1&compare.theme=ember`,
+              { waitUntil: "commit" },
+            );
+            await page.waitForFunction(
+              ([present, absent]) =>
+                document.querySelector(present) !== null && document.querySelector(absent) === null,
+              [has, not] as const,
+            );
+            await page.evaluate(
+              () =>
+                new Promise((resolve) =>
+                  requestAnimationFrame(() => requestAnimationFrame(resolve)),
+                ),
+            );
+            expect(await page.evaluate(() => document.readyState)).toBe("loading");
+            const reserved = await page.evaluate(() => {
+              const preview = document.querySelector(".sandbox-preview");
+              return (["::before", "::after"] as const).map((part) =>
+                preview === null ? false : getComputedStyle(preview, part).content !== "none",
+              );
+            });
+            const held = await heldPlaces(page);
+            served.release();
+            await hydrated(page, "site-sandbox-page");
+            await expect(page.locator(".sandbox-stage")).toHaveCount(2);
+            const drawn = await drawnPlaces(page);
+            // Held at all only as a whole, and then where the second look is drawn.
+            expect(reserved[0]).toBe(reserved[1]);
+            if (reserved[0] === true) {
+              const apart = held.some((box, which) =>
+                box.some((edge, at) => Math.abs(edge - (drawn[which]?.[at] ?? Infinity)) > 1),
+              );
+              expect(apart, `held ${JSON.stringify(held)}, drawn ${JSON.stringify(drawn)}`).toBe(
+                false,
+              );
+            }
+            await page.waitForLoadState("load");
+            await page.waitForTimeout(300);
+            const moved = await page.evaluate(() => {
+              const preview = document.querySelector(".sandbox-preview");
+              const recorded = (
+                window as unknown as {
+                  moved: { element: Element | null; before: number[]; after: number[] }[];
+                }
+              ).moved;
+              return recorded
+                .filter(
+                  ({ element, after }) =>
+                    element !== null &&
+                    preview?.contains(element) === true &&
+                    !(
+                      element.matches(".sandbox-stage.is-shown > .sandbox-stage-note") &&
+                      after.every((measure) => measure === 0)
+                    ),
+                )
+                .map(({ element, before: was, after }) => ({
+                  element: `${element?.localName ?? ""}.${element?.className ?? ""}`,
+                  before: was,
+                  after,
+                }));
+            });
+            expect(moved).toEqual([]);
+          } finally {
+            served.release();
+            await page.goto("about:blank");
+            await served.close();
+          }
+        },
+      );
+    }
+  }
 });
 
 test.describe("the token inspector, compared", () => {
