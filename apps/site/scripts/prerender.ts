@@ -321,6 +321,12 @@ async function prerender(): Promise<void> {
     ],
     samplePictures: SAMPLE_PICTURES.map((path) => path.slice(1)),
   };
+  // Stencil names every chunk but the entry by a hash of its content (p-<hash>.js), so a change to
+  // a chunk is a new name and the old one may be kept for good.
+  const immutableFiles = readdirSync(join(WWW, "build"))
+    .filter((file) => file !== MODULE_SCRIPT.split("/").pop())
+    .sort()
+    .map((file) => `build/${file}`);
   const logoPages = {
     files: logoFiles,
     policy: contentSecurityPolicy(styles, backend?.origin, { dataImages: true }),
@@ -328,7 +334,7 @@ async function prerender(): Promise<void> {
   write(
     HEADERS_FILE,
     `${JSON.stringify(
-      headersFile(policy, privateFiles, secretAddressFiles, sandbox, logoPages),
+      headersFile(policy, privateFiles, secretAddressFiles, sandbox, logoPages, immutableFiles),
       null,
       2,
     )}\n`,
