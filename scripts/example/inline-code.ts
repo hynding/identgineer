@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 
@@ -27,7 +28,80 @@ export interface DocumentSnapshot {
 }
 
 // Attributes that load or navigate to what their value names.
-const URL_ATTRIBUTES = ["href", "src", "action", "formaction", "xlink:href", "poster"];
+const URL_ATTRIBUTES = [
+  "href",
+  "src",
+  "action",
+  "formaction",
+  "xlink:href",
+  "poster",
+  "manifest",
+  "ping",
+];
+// Attributes that hold a list of candidates, each a URL and a descriptor.
+const SRCSET_ATTRIBUTES = ["srcset", "imagesrcset"];
+// What an SVG animation may change into: a URL, when the attribute it animates is one.
+const ANIMATION_VALUES = ["to", "from", "by", "values"];
+
+const isSpace = (character: string | undefined) =>
+  character === " " ||
+  character === "\t" ||
+  character === "\n" ||
+  character === "\r" ||
+  character === "\f";
+
+/** The URL of each candidate of a `srcset`, read as the HTML standard reads it: a comma inside a URL stays in it. */
+export function srcsetUrls(value: string): string[] {
+  const urls: string[] = [];
+  let position = 0;
+  while (position < value.length) {
+    while (position < value.length && (isSpace(value[position]) || value[position] === ",")) {
+      position += 1;
+    }
+    if (position >= value.length) break;
+    const start = position;
+    while (position < value.length && !isSpace(value[position])) position += 1;
+    let url = value.slice(start, position);
+    if (url.endsWith(",")) {
+      while (url.endsWith(",")) url = url.slice(0, -1);
+    } else {
+      // The descriptors run to the next comma outside parentheses.
+      let depth = 0;
+      while (position < value.length && !(value[position] === "," && depth === 0)) {
+        if (value[position] === "(") depth += 1;
+        if (value[position] === ")" && depth > 0) depth -= 1;
+        position += 1;
+      }
+    }
+    if (url !== "") urls.push(url);
+  }
+  return urls;
+}
+
+/** The URL a `<meta http-equiv="refresh">` goes to, if it goes anywhere: `5;url=/next` is `/next`, `5` is nothing. */
+export function refreshTarget(content: string): string | undefined {
+  let position = 0;
+  while (position < content.length && "0123456789.".includes(content[position] ?? "")) {
+    position += 1;
+  }
+  while (
+    position < content.length &&
+    (isSpace(content[position]) || ";,".includes(content[position] ?? ""))
+  ) {
+    position += 1;
+  }
+  let target = content.slice(position).trim();
+  if (target.slice(0, 3).toLowerCase() === "url") {
+    const afterName = target.slice(3).trimStart();
+    if (afterName.startsWith("=")) target = afterName.slice(1).trim();
+  }
+  const quote = target[0];
+  if (quote === "'" || quote === '"') {
+    const end = target.indexOf(quote, 1);
+    target = end === -1 ? target.slice(1) : target.slice(1, end);
+  }
+  return target === "" ? undefined : target;
+}
 
 /**
  * Why an attribute is not allowed, if it is not. A value that names a URL must resolve, against the
@@ -56,6 +130,48 @@ export function attributeProblem(
   return `${name} on <${tag}> holds ${JSON.stringify(value)}, which is not a URL of the page's own origin`;
 }
 
+/** Why a URL that sits in the value of another attribute (a candidate, a target) is not allowed. */
+function urlProblem(tag: string, value: string, base: string): string | undefined {
+  return attributeProblem(tag, "href", value, base);
+}
+
+type Attributes = readonly { readonly name: string; readonly value: string }[];
+
+function attributeValue(attributes: Attributes, wanted: string): string | undefined {
+  return attributes.find(({ name }) => name.toLowerCase() === wanted)?.value;
+}
+
+/** The rules that read more than one attribute of an element, or a list inside one. */
+function elementProblems(tag: string, attributes: Attributes, base: string): string[] {
+  const problems: string[] = [];
+  for (const { name, value } of attributes) {
+    if (!SRCSET_ATTRIBUTES.includes(name.toLowerCase())) continue;
+    for (const url of srcsetUrls(value)) {
+      const problem = urlProblem(tag, url, base);
+      if (problem !== undefined) problems.push(`${name.toLowerCase()} candidate: ${problem}`);
+    }
+  }
+  if (tag === "meta" && attributeValue(attributes, "http-equiv")?.toLowerCase() === "refresh") {
+    const target = refreshTarget(attributeValue(attributes, "content") ?? "");
+    const problem = target === undefined ? undefined : urlProblem(tag, target, base);
+    if (problem !== undefined) problems.push(`a refresh: ${problem}`);
+  }
+  const animated = attributeValue(attributes, "attributename")?.toLowerCase();
+  if ((tag === "animate" || tag === "set") && animated !== undefined) {
+    if (URL_ATTRIBUTES.includes(animated)) {
+      for (const { name, value } of attributes) {
+        if (!ANIMATION_VALUES.includes(name.toLowerCase())) continue;
+        for (const candidate of value.split(";")) {
+          const problem = urlProblem(tag, candidate.trim(), base);
+          if (problem !== undefined)
+            problems.push(`${name.toLowerCase()} of an animation of ${animated}: ${problem}`);
+        }
+      }
+    }
+  }
+  return problems;
+}
+
 /** The rules applied to a document, however it was read. */
 export function snapshotProblems(snapshot: DocumentSnapshot, base: string): string[] {
   const problems: string[] = [];
@@ -68,11 +184,10 @@ export function snapshotProblems(snapshot: DocumentSnapshot, base: string): stri
       const problem = attributeProblem(tag, name, value, base);
       if (problem !== undefined) problems.push(problem);
     }
+    problems.push(...elementProblems(tag, attributes, base));
   }
   return problems;
 }
-
-const END_MARKER = "end-of-page-marker";
 const HAPPY_DOM = createRequire(
   new URL("../../packages/variations/package.json", import.meta.url),
 ).resolve("happy-dom");
@@ -100,9 +215,11 @@ export async function inlineCodeProblems(
   try {
     // A parser that meets an element it cannot close reads the rest of the page as its text, and the
     // end of the page then never appears: the marker says whether everything was read.
-    window.document.write(`${html}<i id="${END_MARKER}"></i>`);
+    // The marker's id is made for each call, so that a page cannot hold one that stands in for it.
+    const marker = `end-of-page-${randomUUID()}`;
+    window.document.write(`${html}<i id="${marker}"></i>`);
     const problems: string[] = [];
-    if (window.document.querySelector(`#${END_MARKER}`) === null) {
+    if (window.document.querySelector(`#${marker}`) === null) {
       problems.push("markup that does not close, so that the rest of the page was not read");
     }
     const elements = [...window.document.querySelectorAll("*")];

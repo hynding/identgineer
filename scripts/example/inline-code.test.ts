@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { attributeProblem, inlineCodeProblems, snapshotProblems } from "./inline-code.ts";
+import {
+  attributeProblem,
+  inlineCodeProblems,
+  refreshTarget,
+  snapshotProblems,
+  srcsetUrls,
+} from "./inline-code.ts";
 
 const page = (body: string) => `<!doctype html><html><head></head><body>${body}</body></html>`;
 
@@ -158,5 +164,115 @@ describe("snapshotProblems, which the browser's document is read through", () =>
     expect(
       snapshotProblems({ scripts: [{ hasSrc: false, text: "" }], elements: [] }, BASE),
     ).toEqual(["an inline script"]);
+  });
+});
+
+describe("srcsetUrls", () => {
+  it("lists the URL of every candidate, whatever its descriptor", () => {
+    expect(srcsetUrls("/a.png 1x, /b.png 2x,/c.png 320w")).toEqual(["/a.png", "/b.png", "/c.png"]);
+    expect(srcsetUrls("  /only.png  ")).toEqual(["/only.png"]);
+    expect(srcsetUrls("")).toEqual([]);
+  });
+
+  it("keeps a comma inside a URL, as a data URL has one", () => {
+    expect(srcsetUrls("data:image/png;base64,AAAA 1x, /b.png 2x")).toEqual([
+      "data:image/png;base64,AAAA",
+      "/b.png",
+    ]);
+  });
+
+  it("ends a candidate at a comma that follows its URL, which has no descriptor then", () => {
+    expect(srcsetUrls("/a.png, /b.png")).toEqual(["/a.png", "/b.png"]);
+  });
+});
+
+describe("refreshTarget", () => {
+  it.each([
+    ["0;url=/next", "/next"],
+    ["0; URL=/next", "/next"],
+    ["5, url='https://other.test/x'", "https://other.test/x"],
+    ['0;url="javascript:alert(1)"', "javascript:alert(1)"],
+    ["0; /bare", "/bare"],
+  ])("reads the target of %j", (content, target) => {
+    expect(refreshTarget(content)).toBe(target);
+  });
+
+  it("finds none in a refresh that only reloads", () => {
+    expect(refreshTarget("5")).toBeUndefined();
+    expect(refreshTarget("5;")).toBeUndefined();
+  });
+});
+
+describe("the URLs that are not in an attribute named href or src", () => {
+  it.each([
+    ["a candidate of srcset", '<img srcset="/a.png 1x, https://other.test/b.png 2x">'],
+    ["a data URL in srcset", '<img srcset="data:image/png;base64,AAAA 1x">'],
+    [
+      "a candidate of imagesrcset",
+      '<link rel="preload" as="image" imagesrcset="/a.png 1x, //other.test/b.png 2x">',
+    ],
+    [
+      "a source's srcset",
+      '<picture><source srcset="javascript:x() 1x"><img src="/a.png"></picture>',
+    ],
+    [
+      "a meta refresh to another origin",
+      '<meta http-equiv="refresh" content="0;url=https://other.test/">',
+    ],
+    [
+      "a meta refresh to a script",
+      '<meta HTTP-EQUIV="Refresh" content="0; URL=\'javascript:alert(1)\'">',
+    ],
+    ["a manifest", '<p manifest="https://other.test/m.appcache">x</p>'],
+    ["a ping", '<a href="/a" ping="https://other.test/p">x</a>'],
+    [
+      "an animated href",
+      '<svg><a><animate attributeName="href" to="javascript:alert(1)"/></a></svg>',
+    ],
+    [
+      "a set of xlink:href",
+      '<svg><a><set attributeName="xlink:href" to="data:text/html,x"/></a></svg>',
+    ],
+    [
+      "an animation from a script URL",
+      '<svg><a><animate attributeName="href" from="javascript:x()" to="#a"/></a></svg>',
+    ],
+    [
+      "an animation's list of values",
+      '<svg><a><animate attributeName="href" values="#a;javascript:x();#b"/></a></svg>',
+    ],
+    [
+      "an animation that adds to a URL",
+      '<svg><a><animate attributeName="href" by="javascript:x()"/></a></svg>',
+    ],
+  ])("refuses %s", async (_name, markup) => {
+    expect(await inlineCodeProblems(page(markup)), markup).toHaveLength(1);
+  });
+
+  it.each([
+    ["srcset of the page's own files", '<img srcset="/a.png 1x, /b.png 2x" src="/a.png">'],
+    ["a meta refresh that only reloads", '<meta http-equiv="refresh" content="30">'],
+    ["a meta refresh to the page's own path", '<meta http-equiv="refresh" content="0;url=/next">'],
+    ["a meta that is no refresh", '<meta name="description" content="0;url=https://other.test/">'],
+    [
+      "an animation of something that is no URL",
+      '<svg><rect><animate attributeName="width" to="javascript:x()"/></rect></svg>',
+    ],
+    [
+      "an animation of href to a fragment",
+      '<svg><a><animate attributeName="href" values="#a;#b"/></a></svg>',
+    ],
+    ["a ping to the page", '<a href="/a" ping="/p">x</a>'],
+  ])("accepts %s", async (_name, markup) => {
+    expect(await inlineCodeProblems(page(markup)), markup).toEqual([]);
+  });
+});
+
+describe("the end of the page", () => {
+  it("is found by a marker that a page cannot know: a fixed id in the page does not stand in for it", async () => {
+    const found = await inlineCodeProblems(
+      page('<i id="end-of-page-marker"></i><script>alert(1)</script foo><p>x</p>'),
+    );
+    expect(found).toContainEqual(expect.stringContaining("does not close"));
   });
 });
