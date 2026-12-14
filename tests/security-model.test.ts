@@ -144,6 +144,20 @@ describe("docs/SECURITY-MODEL.md", () => {
     expect(quoted).toBeGreaterThan(10);
   });
 
+  it("says that it checks a quoted title exists, not that the test proves the control", () => {
+    expect(MODEL).toMatch(
+      /checks that each quoted title is in its file[^.]*not that the test proves/,
+    );
+  });
+
+  it("names the threats a pull request could use against the checks themselves", () => {
+    const text = section(MODEL, "CI and release");
+    expect(text).toContain("`.github/CODEOWNERS`");
+    expect(text).toContain("`tests/codeowners.test.ts`");
+    expect(text).toMatch(/Playwright/);
+    expect(text).toMatch(/pushed directly to `main`/);
+  });
+
   it("leaves the site's header delivery on shared hosting to issue 143", () => {
     expect(section(MODEL, "Deployment to shared hosting")).toContain(
       "https://github.com/hynding/identgineer/issues/143",
