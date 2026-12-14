@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { RELEASE_SETTINGS } from "../scripts/release/settings.ts";
+import { SHIPPED_PACKAGE_DIRECTORIES } from "../scripts/tarball-gate/packages.ts";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const PATH = join(ROOT, "docs/PUBLISHING.md");
@@ -51,17 +52,73 @@ describe("docs/PUBLISHING.md", () => {
       "Choose the scope and the registry",
       "Rename",
       "Remove `private`",
+      "Protect `main` and the release tags",
       "Create the `release` environment",
-      "First publish",
+      "First publish, by hand",
+      "Prepare the next version",
       "Trusted publishing",
       "Publish from the workflow",
       "Check a provenance attestation and an SBOM",
-    ].map((step) => live.indexOf(step));
+    ].map((step) => live.indexOf(`. ${step}\n`));
     expect(
       steps.every((index) => index >= 0),
       String(steps),
     ).toBe(true);
     expect(steps).toEqual([...steps].sort((a, b) => a - b));
+  });
+
+  // npm will not publish a version twice, so the workflow's first publish has to be a version the
+  // hand publish did not take: a changeset that bumps every shipped package, merged after the
+  // trusted publishers exist and close enough to them for npm's two days.
+  it("bumps every shipped package between the hand publish and the workflow's, within npm's two days", () => {
+    const live = section("Going live");
+    const changeset = /```md\n---\n((?:.*\n)*?)---\n/.exec(live)?.[1] ?? "";
+    expect(changeset.split("\n").filter(Boolean).sort()).toEqual(
+      SHIPPED_PACKAGE_DIRECTORIES.map(
+        (name) => `"${RELEASE_SETTINGS.scope}/${name}": patch`,
+      ).sort(),
+    );
+    expect(live).toContain(
+      "A newly created trusted publisher configuration must complete its first successful publish within 2 days.",
+    );
+    const trusted = live.indexOf(". Trusted publishing\n");
+    const merge = live.indexOf("merge the version pull request", trusted);
+    expect(merge).toBeGreaterThan(trusted);
+    expect(live).not.toMatch(/reserved/);
+  });
+
+  it("protects main and the release tags before the environment that trusts them, and says main has no protection today", () => {
+    const live = section("Going live");
+    expect(live).toMatch(/`main` has no branch protection and no rulesets today/);
+    expect(live).toMatch(/`release-\*`/);
+    expect(RELEASE).toMatch(/release create|github-release/);
+  });
+
+  it("says how to recover from a publish that stopped part way", () => {
+    expect(PAGE).toMatch(/### If a publish stops part way\n/);
+    expect(PAGE).toContain("is already on the registry with this tarball's integrity: skipped");
+  });
+
+  it("names only files that exist and pnpm scripts the workspace has", () => {
+    const scripts = Object.keys(
+      (JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { scripts: object }).scripts,
+    );
+    const paths = [
+      ...PAGE.matchAll(
+        /`((?:scripts|tests|docs|\.github|\.changeset)\/[\w./-]+|\.pnpmfile\.cjs|pnpm-lock\.yaml)`/g,
+      ),
+    ].map((match) => match[1] ?? "");
+    expect(paths.length).toBeGreaterThan(10);
+    for (const path of paths) expect(existsSync(join(ROOT, path)), path).toBe(true);
+    const commands = [...PAGE.matchAll(/`pnpm ([a-z][\w:-]*)/g)].map((match) => match[1] ?? "");
+    expect(commands.length).toBeGreaterThan(3);
+    for (const command of commands) {
+      expect(["install", ...scripts], command).toContain(command);
+    }
+  });
+
+  it("says editing the pack hook needs pnpm install, for the lockfile's pnpmfileChecksum", () => {
+    expect(PAGE).toMatch(/`\.pnpmfile\.cjs`[^]*`pnpmfileChecksum`[^]*`pnpm install`/);
   });
 
   it("is linked from the packages page", () => {
