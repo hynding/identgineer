@@ -15,7 +15,7 @@ vi.mock("@identgineer/components/custom-elements", () => ({
   },
 }));
 
-const { toast } = await import("./toast.ts");
+const { toast } = await import("./toast");
 
 describe("toast", () => {
   beforeEach(() => {

@@ -1,8 +1,8 @@
 import { DestroyRef, Directive, forwardRef, inject } from "@angular/core";
 import { NG_VALUE_ACCESSOR, type ControlValueAccessor } from "@angular/forms";
 import { ELEMENT_WRAPPER } from "@identgineer/angular";
-import type { ControlModel } from "./control-model.ts";
-import { CONTROL_MODELS, CONTROL_SELECTOR } from "./generated/models.ts";
+import type { ControlModel } from "./control-model";
+import { CONTROL_MODELS, CONTROL_SELECTOR } from "./generated/models";
 
 function modelOf(tag: string): ControlModel {
   const model = CONTROL_MODELS[tag];

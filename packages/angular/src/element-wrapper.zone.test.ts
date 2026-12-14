@@ -4,7 +4,7 @@ import "zone.js";
 import { Component, NgZone, provideZoneChangeDetection } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { FakeDirective, initTestBed, resetWrites, writes, writesInZone } from "./test-support.ts";
+import { FakeDirective, initTestBed, resetWrites, writes, writesInZone } from "./test-support";
 
 initTestBed();
 

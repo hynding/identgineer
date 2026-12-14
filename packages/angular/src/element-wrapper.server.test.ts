@@ -12,7 +12,7 @@ import {
 import { bootstrapApplication, type BootstrapContext } from "@angular/platform-browser";
 import { provideServerRendering, renderApplication } from "@angular/platform-server";
 import { describe, expect, it, vi } from "vitest";
-import { ElementWrapper, type BooleanInput } from "./element-wrapper.ts";
+import { ElementWrapper, type BooleanInput } from "./element-wrapper";
 
 const define = vi.fn();
 
@@ -71,7 +71,7 @@ describe("on a server, with no DOM of the browser's", () => {
   });
 
   it("imports every directive of the package without throwing, and defines nothing", async () => {
-    const entry = await import("./index.ts");
+    const entry = await import("./index");
     expect(Object.keys(entry)).toContain("IdgInput");
     expect(typeof customElements).toBe("undefined");
   });

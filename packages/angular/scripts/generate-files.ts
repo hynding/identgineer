@@ -24,6 +24,7 @@ function renderElement(element: ElementDeclaration, model: ElementModel | undefi
     ...(model === undefined ? [] : ["forwardRef"]),
     ...(events.length === 0 ? [] : ["output"]),
     "type OnChanges",
+    ...(events.length === 0 ? [] : ["type OutputEmitterRef"]),
     "type SimpleChanges",
   ];
   const wrapper = [
@@ -40,13 +41,13 @@ function renderElement(element: ElementDeclaration, model: ElementModel | undefi
   );
   const outputs = events.map(
     ({ handler, event }) =>
-      `  /** The element's \`${event}\`, which Angular listens for on the element. */\n  readonly ${event} = output<ElementEvent<JSX.${name}, ${JSON.stringify(handler)}>>();`,
+      `  /** The element's \`${event}\`, which Angular listens for on the element. */\n  readonly ${event}: OutputEmitterRef<ElementEvent<JSX.${name}, ${JSON.stringify(handler)}>> = output();`,
   );
   const usesTypes = inputs.length > 0 || outputs.length > 0;
   return `${HEADER}
 import { ${angular.join(", ")} } from "@angular/core";${usesTypes ? '\nimport type { JSX } from "@identgineer/components";' : ""}
 import { defineCustomElement } from "@identgineer/components/custom-elements/${tag}";
-import { ${wrapper.join(", ")} } from "../element-wrapper.ts";
+import { ${wrapper.join(", ")} } from "../element-wrapper";
 
 /** A standalone directive for \`<${tag}>\`: its inputs set the element's properties, and its outputs type its events. */
 @Directive({
@@ -69,7 +70,7 @@ ${[...outputs, ...inputs].join("\n")}
 }
 
 function renderIndex(elements: readonly ElementDeclaration[]): string {
-  const lines = elements.map(({ tag, name }) => `export { ${name} } from "./${tag}.ts";`);
+  const lines = elements.map(({ tag, name }) => `export { ${name} } from "./${tag}";`);
   return `${HEADER}\n${lines.join("\n")}\n`;
 }
 
@@ -89,7 +90,7 @@ function renderControlModels(
     .flatMap(({ element }) => FORM_DIRECTIVES.map((directive) => `${element.tag}[${directive}]`))
     .join(", ");
   return `${HEADER}
-import type { ControlModel } from "../control-model.ts";
+import type { ControlModel } from "../control-model";
 
 /** The elements that have a model, each with what its value accessor reads and writes. */
 export const CONTROL_MODELS: Readonly<Record<string, ControlModel>> = {

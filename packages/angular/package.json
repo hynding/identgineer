@@ -21,8 +21,23 @@
     ".": "./src/index.ts",
     "./forms": "./src/forms/index.ts"
   },
+  "publishConfig": {
+    "main": "./dist/fesm2022/identgineer-angular.mjs",
+    "types": "./dist/types/identgineer-angular.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/types/identgineer-angular.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular.mjs"
+      },
+      "./forms": {
+        "types": "./dist/types/identgineer-angular-forms.d.ts",
+        "default": "./dist/fesm2022/identgineer-angular-forms.mjs"
+      }
+    }
+  },
   "scripts": {
     "generate": "node scripts/generate.ts",
+    "build": "node scripts/generate.ts && node scripts/build.ts",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {

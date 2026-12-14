@@ -76,7 +76,7 @@ import {
 } from "@angular/core";
 import type { JSX } from "@identgineer/components";
 import { defineCustomElement } from "@identgineer/components/custom-elements/idg-alert";
-import { ElementWrapper, type BooleanInput, type ElementEvent } from "../element-wrapper.ts";
+import { ElementWrapper, type BooleanInput, type ElementEvent } from "../element-wrapper";
 
 /** A standalone directive for \`<idg-alert>\`: its inputs set the element's properties, and its outputs type its events. */
 @Directive({
@@ -117,7 +117,7 @@ import {
 } from "@angular/core";
 import type { JSX } from "@identgineer/components";
 import { defineCustomElement } from "@identgineer/components/custom-elements/idg-tabs";
-import { ELEMENT_WRAPPER, ElementWrapper, type ElementEvent } from "../element-wrapper.ts";
+import { ELEMENT_WRAPPER, ElementWrapper, type ElementEvent } from "../element-wrapper";
 
 /** A standalone directive for \`<idg-tabs>\`: its inputs set the element's properties, and its outputs type its events. */
 @Directive({
@@ -145,16 +145,16 @@ export class IdgTabs implements OnChanges {
   it("writes an index that exports every directive", async () => {
     const files = await generateFiles(DECLARATIONS, FIXTURE_MODELS);
     expect(files.get("generated/index.ts")).toBe(`${HEADER}
-export { IdgAlert } from "./idg-alert.ts";
-export { IdgInput } from "./idg-input.ts";
-export { IdgTabs } from "./idg-tabs.ts";
+export { IdgAlert } from "./idg-alert";
+export { IdgInput } from "./idg-input";
+export { IdgTabs } from "./idg-tabs";
 `);
   });
 
   it("writes the table of the forms entry: each model, whether its element can be disabled, and the selector", async () => {
     const files = await generateFiles(DECLARATIONS, FIXTURE_MODELS);
     expect(files.get("forms/generated/models.ts")).toBe(`${HEADER}
-import type { ControlModel } from "../control-model.ts";
+import type { ControlModel } from "../control-model";
 
 /** The elements that have a model, each with what its value accessor reads and writes. */
 export const CONTROL_MODELS: Readonly<Record<string, ControlModel>> = {

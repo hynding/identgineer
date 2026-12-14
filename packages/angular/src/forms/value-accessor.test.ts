@@ -15,8 +15,8 @@ import {
   templateHost,
   writes,
   type FakeElement,
-} from "../test-support.ts";
-import { IdgValueAccessor } from "./value-accessor.ts";
+} from "../test-support";
+import { IdgValueAccessor } from "./value-accessor";
 
 // Fakes under the tags of real controls, which the accessor's selector and table name: a text
 // control (value, from idgInput), a checkbox (checked, from idgChange) and tabs (value, from

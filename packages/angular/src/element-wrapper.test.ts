@@ -16,7 +16,7 @@ import {
   templateHost,
   writes,
   type FakeElement,
-} from "./test-support.ts";
+} from "./test-support";
 
 initTestBed();
 

@@ -1,9 +1,5 @@
-export * from "./generated/index.ts";
-export {
-  ELEMENT_WRAPPER,
-  type BooleanInput,
-  type ElementEvent,
-  type WrappedElement,
-} from "./element-wrapper.ts";
-export { toast } from "./toast.ts";
-export type { ToastAction, ToastHandle, ToastOptions } from "./toast.ts";
+export * from "./generated/index";
+export { ELEMENT_WRAPPER } from "./element-wrapper";
+export type { BooleanInput, ElementEvent, WrappedElement } from "./element-wrapper";
+export { toast } from "./toast";
+export type { ToastAction, ToastHandle, ToastOptions } from "./toast";

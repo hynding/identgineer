@@ -1,1 +1,1 @@
-export { IdgValueAccessor } from "./value-accessor.ts";
+export { IdgValueAccessor } from "./value-accessor";

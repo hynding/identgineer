@@ -13,7 +13,7 @@ import {
 } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { BrowserTestingModule, platformBrowserTesting } from "@angular/platform-browser/testing";
-import { ELEMENT_WRAPPER, ElementWrapper, type BooleanInput } from "./element-wrapper.ts";
+import { ELEMENT_WRAPPER, ElementWrapper, type BooleanInput } from "./element-wrapper";
 
 export interface FakeElement extends Omit<HTMLElement, "spellcheck"> {
   label?: string;
