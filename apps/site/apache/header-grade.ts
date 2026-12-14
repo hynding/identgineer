@@ -275,13 +275,45 @@ function cookies({ page }: PageResponses): string {
   return "cookies-not-found";
 }
 
-/** A structured field's token (RFC 8941), with any parameters after it; otherwise null. */
+// The parts of a structured field (RFC 8941) the grade reads, each matched at one place
+// (sticky) by one quantifier over one class, so that reading a field takes time in proportion to it.
+const FIELD_TOKEN = /[A-Za-z*][!#$%&'*+.^_`|~0-9A-Za-z:/-]*/y;
+const FIELD_KEY = /[a-z*][a-z0-9_.*-]*/y;
+const FIELD_QUOTED = /"[^"\\]*"/y;
+const FIELD_UNQUOTED = /[^\s;"]+/y;
+const FIELD_SPACE = /\s*/y;
+
+/** The end of what `pattern` matches at `at` in `text`, or -1 when it matches nothing there. */
+function matchedTo(pattern: RegExp, text: string, at: number): number {
+  pattern.lastIndex = at;
+  return pattern.test(text) ? pattern.lastIndex : -1;
+}
+
+/** The end of a parameter (`;`, a key, and an optional `=value`) at `at`, or -1. */
+function parameterTo(text: string, at: number): number {
+  const semicolon = matchedTo(FIELD_SPACE, text, at);
+  if (text[semicolon] !== ";") return -1;
+  const key = matchedTo(FIELD_KEY, text, matchedTo(FIELD_SPACE, text, semicolon + 1));
+  if (key === -1 || text[key] !== "=") return key;
+  const value = key + 1;
+  return text[value] === '"'
+    ? matchedTo(FIELD_QUOTED, text, value)
+    : matchedTo(FIELD_UNQUOTED, text, value);
+}
+
+/**
+ * A structured field's token (RFC 8941), with any parameters after it; otherwise null. A
+ * parameter's value is a whole quoted string, or has no quote and no space.
+ */
 export function structuredFieldToken(value: string): string | null {
-  const match =
-    /^([A-Za-z*][!#$%&'*+.^_`|~0-9A-Za-z:/-]*)(?:\s*;\s*[a-z*][a-z0-9_.*-]*(?:=(?:"[^"\\]*"|[^\s;]+))?)*$/.exec(
-      value.trim(),
-    );
-  return match?.[1] ?? null;
+  const text = value.trim();
+  const tokenEnd = matchedTo(FIELD_TOKEN, text, 0);
+  if (tokenEnd === -1) return null;
+  for (let at = tokenEnd; at < text.length;) {
+    at = parameterTo(text, at);
+    if (at === -1) return null;
+  }
+  return text.slice(0, tokenEnd);
 }
 
 function openerOrEmbedder(
