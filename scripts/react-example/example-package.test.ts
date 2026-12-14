@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import type { ExampleManifest } from "./manifest.ts";
@@ -29,13 +29,22 @@ describe("the manifest of examples/react", () => {
     expect(Object.keys(manifest.dependencies)).toEqual(
       expect.arrayContaining([
         "@identgineer/react",
-        "@identgineer/components",
         "@identgineer/tokens",
         "@identgineer/variations",
         "react",
         "react-dom",
       ]),
     );
+  });
+
+  it("takes the elements, and toast, from the wrappers: it neither depends on nor imports the components", () => {
+    expect(manifest.dependencies).not.toHaveProperty("@identgineer/components");
+    const importers = readdirSync(new URL("../../examples/react/src", import.meta.url))
+      .filter((name) => /\.tsx?$/.test(name))
+      .filter((name) =>
+        read(`../../examples/react/src/${name}`).includes("@identgineer/components"),
+      );
+    expect(importers).toEqual([]);
   });
 
   it("runs nothing when it is installed", () => {

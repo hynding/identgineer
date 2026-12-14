@@ -3,3 +3,6 @@
 declare module "@identgineer/components/custom-elements/idg-*" {
   export const defineCustomElement: () => void;
 }
+declare module "@identgineer/components/custom-elements" {
+  export { toast } from "@identgineer/components";
+}

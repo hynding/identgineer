@@ -11,15 +11,10 @@ import {
   IdgSelect,
   IdgTextarea,
   IdgToastRegion,
+  toast,
 } from "@identgineer/react";
-import { toast } from "@identgineer/components/custom-elements";
-import { defineCustomElement as defineToast } from "@identgineer/components/custom-elements/idg-toast";
 import { DESIGN_IDS, LAYOUT_IDS, THEME_IDS, UX_MODE_IDS } from "@identgineer/tokens";
 import { applyVariations } from "@identgineer/variations";
-
-// toast() makes its <idg-toast> from script, so no wrapper of the page names that element: it is
-// defined here, through the per-element entry the wrappers are built on.
-defineToast();
 
 const PLANS = ["free", "team"] as const;
 const TOPICS = ["question", "idea", "bug"] as const;
