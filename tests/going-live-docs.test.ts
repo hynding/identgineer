@@ -42,6 +42,22 @@ describe("the going-live notes", () => {
     }
   });
 
+  it("say what a page keeps, and what it loses, on a host that drops the site's headers", () => {
+    for (const phrase of [
+      '`<meta http-equiv="Content-Security-Policy">`',
+      "`frame-ancestors`",
+      "`Integrity-Policy`",
+      "`Access-Control-Allow-Origin`",
+    ]) {
+      expect(text).toContain(phrase);
+    }
+  });
+
+  it("say that a chunk's name is a digest of its bytes, which a host must serve as built", () => {
+    expect(text).toContain("`apps/site/scripts/content-names.ts`");
+    expect(text).toContain("`apps/site/scripts/subresource-integrity.ts`");
+  });
+
   it("name every module and override the generated .htaccess needs", () => {
     for (const name of [
       "mod_headers",
