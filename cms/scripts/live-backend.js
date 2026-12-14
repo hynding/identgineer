@@ -15,7 +15,7 @@
 // command (or to camis or artisan while they set up), and the script exits with 128 and the signal's number. After scaffolding it strips
 // the VCS checkouts Composer may leave in vendor.
 import { spawn, spawnSync } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomInt } from "node:crypto";
 import { constants } from "node:os";
 import {
   closeSync,
@@ -115,6 +115,14 @@ const sharedEnvironment = () => ({
   CAMIS_EMAIL_CONFIRMATION_REDIRECTION: `${SITE_ORIGIN}/confirmed`,
 });
 
+/** What the servers that fail on purpose share: no database, and up whatever they answer. */
+const BROKEN = {
+  emailConfirmation: false,
+  rate: RELAXED_RATE,
+  migrated: false,
+  upOnAnyAnswer: true,
+};
+
 /** The servers: their name in the description file and what sets them apart. */
 const SERVERS = [
   { name: "main", emailConfirmation: false, rate: RELAXED_RATE },
@@ -139,6 +147,17 @@ const SERVERS = [
     rate: RELAXED_RATE,
     ingestRate: INGEST_LIMITED_ADDRESS_RATE,
     ingestKeyRate: INGEST_LIMITED_KEY_RATE,
+  },
+  // Three servers that fail on purpose, for what a failure shows (cms/tests/live): none is migrated,
+  // and each counts as up once it answers at all. One whose database file is missing, so every
+  // query fails; one that fails while the app boots, before any middleware runs; and one that
+  // production refuses to serve, with debug on and a placeholder salt.
+  { ...BROKEN, name: "failing" },
+  { ...BROKEN, name: "unbootable", settings: { CACHE_STORE: "not-a-cache-store" } },
+  {
+    ...BROKEN,
+    name: "misconfigured",
+    settings: { APP_DEBUG: "true", API_TOKEN_SALT: "replace-with-random-salt" },
   },
 ];
 
@@ -252,7 +271,11 @@ const taken = new Set();
 const freePort = async () => {
   const range = portRange();
   if (range === undefined) return (await listenable(0)) ?? 0;
-  for (let port = range.first; port <= range.last; port += 1) {
+  // From a random place in the range, so two runs sharing it rarely try the same port at once.
+  const size = range.last - range.first + 1;
+  const start = randomInt(size);
+  for (let step = 0; step < size; step += 1) {
+    const port = range.first + ((start + step) % size);
     if (taken.has(port) || (await listenable(port)) === undefined) continue;
     taken.add(port);
     return port;
@@ -405,6 +428,7 @@ const serverEnvironment = (server, port) => {
     CAMIS_REFRESH_THROTTLE_PER_MINUTE: String(rates.refreshThrottlePerMinute),
     CAMIS_ENDPOINT_INGEST_EVENT_THROTTLE_PER_MINUTE: String(rates.ingestThrottlePerMinute),
     INGEST_KEY_RATE_PER_MINUTE: String(rates.ingestKeyRatePerMinute),
+    ...server.settings,
   };
 };
 
@@ -446,12 +470,12 @@ const runPhpTests = async () => {
   });
 };
 
-const waitUntilUp = async (url, exited) => {
+const waitUntilUp = async (url, exited, anyAnswer) => {
   const deadline = Date.now() + BOOT_TIMEOUT_MS;
   while (Date.now() < deadline && !exited()) {
     try {
       const response = await fetch(`${url}/up`);
-      if (response.ok) return;
+      if (response.ok || anyAnswer) return;
     } catch {
       // not listening yet
     }
@@ -491,7 +515,8 @@ const serverExited = (name, code, signal, log) => {
 const startServer = async (server, shared) => {
   const port = await freePort();
   const env = phpEnvironment({ ...shared, ...serverEnvironment(server, port) });
-  await prepareDatabase(env);
+  if (server.migrated === false) rmSync(env.DB_DATABASE, { force: true });
+  else await prepareDatabase(env);
   // PHP's built-in server with Laravel's router script, as `php artisan serve` runs it, but with
   // this process's environment passed through so each server gets its own settings.
   const router = join(
@@ -520,7 +545,7 @@ const startServer = async (server, shared) => {
     exited = true;
     serverExited(server.name, code, signal, logPath);
   });
-  await waitUntilUp(env.APP_URL, () => exited);
+  await waitUntilUp(env.APP_URL, () => exited, server.upOnAnyAnswer === true);
   step(`${server.name} server on ${env.APP_URL}`);
   return {
     name: server.name,
