@@ -130,7 +130,11 @@ describe("cms/scripts/live-backend.js", () => {
         servers.find((server) => server.env.DB_DATABASE?.endsWith(`${name}.sqlite`))?.env ?? {};
       const failing = named("failing");
       expect(existsSync(failing.DB_DATABASE ?? "")).toBe(false);
-      expect(named("unbootable").CACHE_STORE).toBe("not-a-cache-store");
+      // Debug on too: an app that fails while it boots must show nothing even then.
+      expect([named("unbootable").CACHE_STORE, named("unbootable").APP_DEBUG]).toEqual([
+        "not-a-cache-store",
+        "true",
+      ]);
       const misconfigured = named("misconfigured");
       expect([misconfigured.APP_ENV, misconfigured.APP_DEBUG]).toEqual(["production", "true"]);
       expect(misconfigured.API_TOKEN_SALT).toMatch(/^replace-/);

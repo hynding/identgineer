@@ -291,7 +291,7 @@ describe.skipIf(backend === undefined)(
     });
 
     it.each(["/up", "/api/pages", "/admin/login"])(
-      "an app that fails while it boots answers %s with a bare 500 and the headers",
+      "an app that fails while it boots, debug on, answers %s with a bare 500 and the headers",
       async (path) => {
         const answer = await ask(live.servers.unbootable, path);
         expect(answer.status).toBe(500);
