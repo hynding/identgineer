@@ -69,22 +69,31 @@ const ask = async (server: Server, path: string, init: RequestInit = {}): Promis
 /**
  * The answer's whole header set: the hardening headers with their values, the policy of its kind,
  * and no header beyond those, the transport's and `extra`, so nothing like X-Powered-By slips in.
+ * An answer the app's CORS saw (every path, config/cors.php) varies by the caller's origin; one
+ * refused or failed before it ran (`throughCors` false) does not.
  */
 const expectHardened = (
   answer: Answer,
   kind: keyof typeof POLICIES,
   extra: readonly string[] = [],
+  throughCors = true,
 ): void => {
   const names = [...new Set(answer.headers.keys())].sort();
   expect(names).toEqual(
     [
-      ...Object.keys(HARDENING),
-      "content-security-policy",
-      "content-type",
-      ...TRANSPORT,
-      ...extra,
+      ...new Set([
+        ...Object.keys(HARDENING),
+        "content-security-policy",
+        "content-type",
+        ...TRANSPORT,
+        ...extra,
+        ...(throughCors ? ["vary"] : []),
+      ]),
     ].sort(),
   );
+  if (throughCors) {
+    expect(answer.headers.get("vary")?.toLowerCase().split(/,\s*/)).toContain("origin");
+  }
   for (const [name, value] of Object.entries(HARDENING)) {
     expect(answer.headers.get(name), name).toBe(value);
   }
@@ -316,7 +325,7 @@ describe.skipIf(backend === undefined)(
       async (path) => {
         const answer = await ask(live.servers.unbootable, path);
         expect(answer.status).toBe(500);
-        expectHardened(answer, "page");
+        expectHardened(answer, "page", [], false);
         expectNothingInternal(answer);
       },
     );
@@ -353,7 +362,7 @@ describe.skipIf(backend === undefined)(
         const answer = await ask(live.servers.misconfigured, path);
         expect([answer.status, answer.body]).toEqual([503, "Service Unavailable"]);
         expect(answer.headers.get("content-type")).toBe("text/plain; charset=utf-8");
-        expectHardened(answer, "data");
+        expectHardened(answer, "data", [], false);
       },
     );
 

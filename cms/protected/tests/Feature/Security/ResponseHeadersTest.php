@@ -168,16 +168,21 @@ final class ResponseHeadersTest extends TestCase
         $this->assertSame('true', $own->headers->get('Access-Control-Allow-Credentials'));
     }
 
-    /** An answer for every origin (Access-Control-Allow-Origin: *) keeps it, and any origin may load it. */
+    /**
+     * An answer for every origin (Access-Control-Allow-Origin: *) keeps it, and any origin may load
+     * it. Announced as the kernel does: Laravel's CORS, which answers every path here, would name its
+     * own origin on a route's answer (the ingestion endpoint is left to camis, IngestEventEndpointTest).
+     */
     public function test_an_answer_for_every_origin_keeps_its_wildcard_and_is_open_to_any_origin(): void
     {
-        Route::get('/api/security-headers-wildcard', static fn () => response('{}', 200, [
+        $request = Request::create('/api/anything', server: ['HTTP_ORIGIN' => 'https://any.example']);
+        $response = new Response('{}', 200, [
             'Content-Type' => 'application/json',
             'Access-Control-Allow-Origin' => '*',
             'Access-Control-Expose-Headers' => 'Retry-After',
-        ]));
+        ]);
 
-        $response = $this->get('/api/security-headers-wildcard', ['Origin' => 'https://any.example']);
+        event(new RequestHandled($request, $response));
 
         $this->assertSame('*', $response->headers->get('Access-Control-Allow-Origin'));
         $this->assertSame('Retry-After', $response->headers->get('Access-Control-Expose-Headers'));

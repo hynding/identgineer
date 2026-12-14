@@ -20,9 +20,11 @@ use Symfony\Component\HttpFoundation\Response;
  * - X-Content-Type-Options, Referrer-Policy, Strict-Transport-Security (the site's value, two years,
  *   without includeSubDomains or preload: docs/GOING-LIVE.md), X-Frame-Options and
  *   Permissions-Policy (camis' default) on every answer.
- * - Cross-Origin-Resource-Policy: same-origin. It binds only what a page loads without CORS (an
- *   image, a script); the site and the tracked sites call the API with fetch or a beacon, which CORS
- *   governs instead, and nothing embeds the API's answers.
+ * - Cross-Origin-Resource-Policy: same-origin, which binds what another origin's page loads without
+ *   CORS: an image, a script, and a beacon (navigator.sendBeacon is a no-cors request, which CORS
+ *   does not govern). An answer for every origin (Access-Control-Allow-Origin: *, the ingestion
+ *   endpoint's, its refusals and throttling included) is cross-origin instead, so a tracked site's
+ *   beacon is not reported blocked; the site calls the API with fetch, which CORS governs.
  * - Content-Security-Policy: an HTML page (the admin panel, an error page) frames nothing in and is
  *   framed by nothing, posts forms only to its own origin and loads no plugin; scripts and styles
  *   stay open, since Filament and Livewire run inline scripts and Alpine evaluates expressions
@@ -30,7 +32,8 @@ use Symfony\Component\HttpFoundation\Response;
  * - Cache-Control: no-store, unless the app marked the answer public (a versioned asset): an answer
  *   with a token, an account or an owner's rows is never kept by a browser or a proxy.
  * - CORS headers only for the origin they name: Laravel's CORS answers its one listed origin to any
- *   caller, which no browser lets read but every probe sees.
+ *   caller, which no browser lets read but every probe sees. An answer whose CORS depends on the
+ *   caller's origin says Vary: Origin, so no cache hands one origin's answer to another.
  * - No X-Powered-By, which names PHP's version.
  */
 final class SecurityHeaders
@@ -95,6 +98,9 @@ final class SecurityHeaders
             $response->headers->set('Cache-Control', 'no-store');
         }
         self::keepCorsToItsOrigin($request, $response);
+        if ($response->headers->get('Access-Control-Allow-Origin') === '*') {
+            $response->headers->set('Cross-Origin-Resource-Policy', 'cross-origin');
+        }
 
         return $response;
     }
@@ -104,11 +110,21 @@ final class SecurityHeaders
         return str_starts_with(strtolower((string) $response->headers->get('Content-Type')), 'text/html');
     }
 
-    /** A wildcard answers every origin alike and is kept; a named origin only for that origin. */
+    /**
+     * A wildcard answers every origin alike and is kept; a named origin only for that origin, and
+     * the answer varies by the caller's origin either way.
+     */
     private static function keepCorsToItsOrigin(Request $request, Response $response): void
     {
         $allowed = $response->headers->get('Access-Control-Allow-Origin');
-        if ($allowed === null || $allowed === '*' || $allowed === $request->headers->get('Origin')) {
+        if ($allowed === null || $allowed === '*') {
+            return;
+        }
+        $varies = array_map('trim', explode(',', strtolower(implode(',', $response->headers->all('Vary')))));
+        if (! in_array('origin', $varies, true)) {
+            $response->headers->set('Vary', 'Origin', false);
+        }
+        if ($allowed === $request->headers->get('Origin')) {
             return;
         }
         foreach (self::CORS_HEADERS as $name) {

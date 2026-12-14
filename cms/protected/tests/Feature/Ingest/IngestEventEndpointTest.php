@@ -368,7 +368,7 @@ final class IngestEventEndpointTest extends TestCase
                 'HTTP_ACCESS_CONTROL_REQUEST_METHOD' => 'POST',
             ]),
         ];
-        $this->assertSame([202, 429, 400, 404, 403], array_map(static fn (TestResponse $answer): int => $answer->getStatusCode(), array_slice($answers, 0, 5)));
+        $this->assertSame([202, 429, 400, 404, 403], array_values(array_map(static fn (TestResponse $answer): int => $answer->getStatusCode(), array_slice($answers, 0, 5))));
         foreach ($answers as $name => $answer) {
             $this->assertSame('cross-origin', $answer->headers->get('Cross-Origin-Resource-Policy'), $name);
             $this->assertSame('*', $answer->headers->get('Access-Control-Allow-Origin'), $name);
