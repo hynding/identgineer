@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { type FrameworkName } from "./frameworks.ts";
+import { FRAMEWORKS, type FrameworkName } from "./frameworks.ts";
 import { builtExample, examplePort } from "./paths.ts";
 import { createStaticServer } from "./static-server.ts";
 
@@ -13,7 +13,7 @@ export function globalSetupFor(name: FrameworkName): () => Promise<() => Promise
         `${built} holds no build: run "node scripts/example/example.ts ${name} install" and "build" first`,
       );
     }
-    const server = createStaticServer(built);
+    const server = createStaticServer(built, FRAMEWORKS[name].trustedTypePolicies);
     const port = examplePort(name, process.env);
     await new Promise<void>((resolve, reject) => {
       server.once("error", reject);

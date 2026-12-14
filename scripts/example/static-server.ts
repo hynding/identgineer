@@ -6,15 +6,38 @@ import { extname, join, normalize, sep } from "node:path";
 /** The policy of the site: its own function writes it, for a page with no inline style and no backend. */
 export const STRICT_POLICY = contentSecurityPolicy([]);
 
+const POLICY_NAME_CHARACTERS = new Set(
+  "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.#=/@%",
+);
+
+/**
+ * The site's policy, with the Trusted Types policies that an example creates itself allowed by name
+ * (nothing else about the policy changes: `trusted-types 'none'` is the one directive that does).
+ * Vue creates one called `vue` as it loads, and the site's `'none'` makes the browser report that as a
+ * violation, though the page works; an app that uses Vue under this policy must name it.
+ */
+export function policyFor(names: readonly string[]): string {
+  for (const name of names) {
+    if (name === "" || [...name].some((character) => !POLICY_NAME_CHARACTERS.has(character))) {
+      throw new Error(`${JSON.stringify(name)} is not a Trusted Types policy name`);
+    }
+  }
+  if (names.length === 0) return STRICT_POLICY;
+  return STRICT_POLICY.split("; ")
+    .map((directive) =>
+      directive === "trusted-types 'none'" ? `trusted-types ${names.join(" ")}` : directive,
+    )
+    .join("; ");
+}
+
 /**
  * The development pages under /dev/ (the hydration check) put a string into the page as a server's
- * markup would be, which Trusted Types refuse: they may make one policy, of one name, and nothing else
- * changes. The example itself is served with the site's policy.
+ * markup would be, which Trusted Types refuse: they may make one policy more, of one name, and nothing
+ * else changes. The example itself is served with the site's policy.
  */
-const DEVELOPMENT_POLICY = STRICT_POLICY.replace(
-  "trusted-types 'none'",
-  "trusted-types server-markup",
-);
+function developmentPolicy(names: readonly string[]): string {
+  return policyFor(["server-markup", ...names]);
+}
 
 const TYPES: Readonly<Record<string, string>> = {
   ".html": "text/html; charset=utf-8",
@@ -26,8 +49,13 @@ const TYPES: Readonly<Record<string, string>> = {
 };
 
 /** Serves a built folder with the strict policy on every response, which is what the page is held to. */
-export function createStaticServer(directory: string): Server {
+export function createStaticServer(
+  directory: string,
+  trustedTypePolicies: readonly string[] = [],
+): Server {
   const base = normalize(directory);
+  const servedPolicy = policyFor(trustedTypePolicies);
+  const servedDevelopmentPolicy = developmentPolicy(trustedTypePolicies);
   const development = join(base, "dev") + sep;
   return createServer((request, response) => {
     const refuse = (status: number): void => {
@@ -56,7 +84,9 @@ export function createStaticServer(directory: string): Server {
     // The policy follows the file that is served, after the path is resolved: the text of the URL
     // (`/dev/../index.html`) says nothing about which file it is.
     const headers = {
-      "Content-Security-Policy": path.startsWith(development) ? DEVELOPMENT_POLICY : STRICT_POLICY,
+      "Content-Security-Policy": path.startsWith(development)
+        ? servedDevelopmentPolicy
+        : servedPolicy,
       "Cache-Control": "no-store",
     };
     void stat(path)

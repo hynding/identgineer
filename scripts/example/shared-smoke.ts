@@ -4,7 +4,8 @@ import { expect, test as base, type Page } from "@playwright/test";
 import { inlineCodeProblems, snapshotProblems } from "./inline-code.ts";
 import type { FrameworkName } from "./frameworks.ts";
 import { builtExample } from "./paths.ts";
-import { STRICT_POLICY } from "./static-server.ts";
+import { FRAMEWORKS } from "./frameworks.ts";
+import { policyFor } from "./static-server.ts";
 
 // Every test also fails on anything the page reports as an error, including a violation of the
 // policy it is served under.
@@ -50,9 +51,11 @@ export const TAGS = [
 // aimed at the start, where the box and its label are.
 export const AT_START = { position: { x: 12, y: 12 } } as const;
 
-export async function open(page: Page): Promise<void> {
+export async function openPage(page: Page, name: FrameworkName): Promise<void> {
   const response = await page.goto("/");
-  expect(response?.headers()["content-security-policy"]).toBe(STRICT_POLICY);
+  expect(response?.headers()["content-security-policy"]).toBe(
+    policyFor(FRAMEWORKS[name].trustedTypePolicies),
+  );
   await expect(page.locator("idg-input#name.hydrated")).toHaveCount(1);
 }
 
@@ -69,6 +72,7 @@ export function token(page: Page, name: string): Promise<string> {
  */
 export function defineSharedSmoke(name: FrameworkName): void {
   const built = builtExample(name, process.env);
+  const open = (page: Page) => openPage(page, name);
 
   test("the loaded document has no inline script, handler, style or URL outside its own origin", async ({
     page,

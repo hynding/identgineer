@@ -11,6 +11,11 @@ export interface Framework {
   readonly defaultPort: number;
   /** The environment variable that picks the variant under test. */
   readonly variantVariable: string;
+  /**
+   * The Trusted Types policies the framework's runtime creates as it loads, which the site's
+   * `trusted-types 'none'` would report as violations: Vue's runtime-dom creates `vue`.
+   */
+  readonly trustedTypePolicies: readonly string[];
   readonly portVariable: string;
   readonly workVariable: string;
 }
@@ -23,6 +28,7 @@ export const FRAMEWORKS = {
     variants: ["18", "19"],
     defaultVariant: "19",
     defaultPort: 5775,
+    trustedTypePolicies: [],
     variantVariable: "REACT_MAJOR",
     portVariable: "REACT_EXAMPLE_PORT",
     workVariable: "REACT_EXAMPLE_WORK",
@@ -34,6 +40,7 @@ export const FRAMEWORKS = {
     variants: ["3.4", "3.5"],
     defaultVariant: "3.5",
     defaultPort: 5776,
+    trustedTypePolicies: ["vue"],
     variantVariable: "VUE_LINE",
     portVariable: "VUE_EXAMPLE_PORT",
     workVariable: "VUE_EXAMPLE_WORK",

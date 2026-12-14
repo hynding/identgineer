@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { contentSecurityPolicy } from "../../apps/site/scripts/security-headers.ts";
-import { createStaticServer, STRICT_POLICY } from "./static-server.ts";
+import { createStaticServer, policyFor, STRICT_POLICY } from "./static-server.ts";
 
 let root: string;
 let server: Server;
@@ -26,6 +26,31 @@ beforeEach(async () => {
 afterEach(async () => {
   await new Promise((resolve) => server.close(resolve));
   rmSync(root, { recursive: true, force: true });
+});
+
+describe("policyFor", () => {
+  it("is the site's policy, as it is, for an example that creates no Trusted Types policy of its own", () => {
+    expect(policyFor([])).toBe(STRICT_POLICY);
+  });
+
+  it("names the one policy an example creates, and changes nothing else of the site's", () => {
+    const own = policyFor(["vue"]).split("; ");
+    const site = STRICT_POLICY.split("; ");
+    expect(own).toHaveLength(site.length);
+    expect(own.filter((directive, index) => directive !== site[index])).toEqual([
+      "trusted-types vue",
+    ]);
+  });
+
+  it("names every policy it is given, once", () => {
+    expect(policyFor(["a", "b"])).toContain("; trusted-types a b");
+  });
+
+  it("refuses a name that is not a policy name, which could add a directive or a keyword", () => {
+    for (const name of ["a; script-src *", "'none'", "*", "", "two words"]) {
+      expect(() => policyFor([name]), name).toThrow(/Trusted Types policy name/);
+    }
+  });
 });
 
 describe("the static server of the smoke test", () => {
@@ -51,6 +76,24 @@ describe("the static server of the smoke test", () => {
     expect(STRICT_POLICY).toBe(
       "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; require-trusted-types-for 'script'; trusted-types 'none'",
     );
+  });
+
+  it("serves with the policy of the example it is made for: its own Trusted Types policy name, and the site's policy otherwise", async () => {
+    const own = createStaticServer(join(root, "site"), ["vue"]);
+    await new Promise<void>((resolve) => own.listen(0, "127.0.0.1", resolve));
+    try {
+      const { port } = own.address() as AddressInfo;
+      const response = await fetch(`http://127.0.0.1:${String(port)}/`);
+      expect(response.headers.get("content-security-policy")).toBe(policyFor(["vue"]));
+      mkdirSync(join(root, "site/dev"), { recursive: true });
+      writeFileSync(join(root, "site/dev/page.html"), "<!doctype html>");
+      const dev = await fetch(`http://127.0.0.1:${String(port)}/dev/page.html`);
+      expect(dev.headers.get("content-security-policy")).toContain(
+        "trusted-types server-markup vue",
+      );
+    } finally {
+      await new Promise((resolve) => own.close(resolve));
+    }
   });
 
   it("lets the development pages under /dev/ make one Trusted Types policy of their own, and no more", async () => {
