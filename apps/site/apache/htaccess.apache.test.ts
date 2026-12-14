@@ -33,6 +33,10 @@ const PLANTED = [
   ".well-known/.hidden",
   "build/site.esm.js.map",
   "assets/site.css.map",
+  "index.html~",
+  "index.html.bak",
+  "assets/site.css.orig",
+  "build/site.esm.js.swp",
 ];
 
 /** Every file of a folder, by its path in it, the deployment's own included. */
