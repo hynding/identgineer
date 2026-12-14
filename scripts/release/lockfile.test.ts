@@ -73,6 +73,12 @@ describe("reading pnpm-lock.yaml", () => {
     expect(parseLockfile("key: 'it''s'\n")).toEqual({ key: "it's" });
   });
 
+  it("skips comment lines, as pnpm-workspace.yaml holds them", () => {
+    expect(parseLockfile('# why\npackages:\n  # which\n  - "packages/*"\n\n# end\n')).toEqual({
+      packages: ["packages/*"],
+    });
+  });
+
   it.each([
     ["a tab for indentation", "a:\n\tb: c\n"],
     ["a block scalar", "a: |\n  text\n"],

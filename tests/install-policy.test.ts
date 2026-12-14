@@ -163,7 +163,11 @@ describe("pnpm's settings (pnpm-workspace.yaml)", () => {
     expect(workspaceSetting("ignoredBuiltDependencies")).toEqual(IGNORED_BUILDS);
     const text = read("pnpm-workspace.yaml");
     for (const name of IGNORED_BUILDS) {
-      expect(text, name).toMatch(new RegExp(`^ {2}- "?${escapeRegExp(name)}"? # \\S.{20,}$`, "m"));
+      // The reason is a comment line of its own above the entry: the release reads this file with
+      // the lockfile's parser, which takes comment lines but no comment after a value.
+      expect(text, name).toMatch(
+        new RegExp(`^ {2}# \\S.{20,}\\n {2}- "?${escapeRegExp(name)}"?$`, "m"),
+      );
       expect(LOCKFILE, name).toMatch(new RegExp(`^ {2}'?${escapeRegExp(name)}@`, "m"));
     }
   });
