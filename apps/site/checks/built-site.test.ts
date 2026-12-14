@@ -10,6 +10,8 @@ import {
   styleSource,
   type HeadersFile,
 } from "../scripts/security-headers";
+import { HTACCESS_FILE, htaccess } from "../scripts/htaccess";
+import { CONTENT_TYPES } from "../scripts/static-server";
 import { BACKEND_META, TRACKING_KEY_META, siteBackendFrom } from "../src/account/backend";
 import { styleAttributesWrittenIn } from "./markup-style-attributes";
 import { scriptsIn } from "./page-scripts";
@@ -413,7 +415,13 @@ describe.skipIf(!built)("the built site", () => {
 
   it("serves nothing that no page needs", () => {
     // What the pages link and load, then every chunk of the client build that one of those names.
-    const needed = new Set<string>([HEADERS_FILE, "sitemap.xml", "robots.txt", ...htmlFiles]);
+    const needed = new Set<string>([
+      HEADERS_FILE,
+      HTACCESS_FILE,
+      "sitemap.xml",
+      "robots.txt",
+      ...htmlFiles,
+    ]);
     for (const page of pages.values()) {
       for (const element of page.elements) {
         for (const name of ["href", "src"]) {
@@ -489,6 +497,16 @@ describe.skipIf(!built)("the built site", () => {
         file.startsWith("build/") && readFileSync(join(WWW, file), "utf8").includes(`/${sheet}`),
     );
     expect(holders).toHaveLength(1);
+  });
+
+  it("writes the .htaccess for Apache from the headers file, the local server's types and the site's host", () => {
+    expect(readFileSync(join(WWW, HTACCESS_FILE), "utf8")).toBe(
+      htaccess({
+        headers: headersFile,
+        contentTypes: CONTENT_TYPES,
+        host: new URL(siteOrigin).hostname,
+      }),
+    );
   });
 
   it("lets a browser keep each chunk of the client build, which is named by its content, for a year, and asks again for everything else", () => {
