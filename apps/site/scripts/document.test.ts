@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { scriptsIn } from "../checks/page-scripts";
 import {
-  POLICY_PLACEHOLDER,
+  policyPlace,
   renderDocument,
   renderFrameDocument,
   withPolicy,
@@ -10,6 +10,9 @@ import {
 import type { PageMetadata } from "./metadata";
 
 const IMPORT_MAP = '{"integrity":{"/build/p-a.js":"sha384-a"}}';
+
+/** What this document holds where its policy goes, as a build makes it once (`policyPlace`). */
+const POLICY_PLACE = "policy-0123456789abcdef0123456789abcdef";
 
 const ASSETS: DocumentAssets = {
   importMap: IMPORT_MAP,
@@ -20,6 +23,7 @@ const ASSETS: DocumentAssets = {
   ],
   moduleScript: { src: "/build/site.esm.js", integrity: "sha384-entry" },
   icon: "/favicon.svg",
+  policyPlace: POLICY_PLACE,
 };
 
 const METADATA: PageMetadata = {
@@ -54,26 +58,41 @@ describe("the document a page is rendered from", () => {
   it("states its policy right after its charset, before anything it loads, to be written once the policy is known", () => {
     expect(
       head.startsWith(
-        `<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${POLICY_PLACEHOLDER}"><meta name="viewport"`,
+        `<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${POLICY_PLACE}"><meta name="viewport"`,
       ),
     ).toBe(true);
-    const stated = withPolicy(html, "default-src 'none'; script-src 'self'");
+    const stated = withPolicy(html, POLICY_PLACE, "default-src 'none'; script-src 'self'");
     expect(stated).toBe(
       html
-        .split(`content="${POLICY_PLACEHOLDER}"`)
+        .split(`content="${POLICY_PLACE}"`)
         .join(`content="default-src 'none'; script-src 'self'"`),
     );
-    expect(stated).not.toContain(POLICY_PLACEHOLDER);
+    expect(stated).not.toContain(POLICY_PLACE);
+  });
+
+  it("makes a new place for the policy for each build, which no page's content can know of", () => {
+    const places = [policyPlace(), policyPlace()];
+    for (const place of places) expect(place).toMatch(/^policy-[0-9a-f]{32}$/);
+    expect(places[0]).not.toBe(places[1]);
+  });
+
+  it("states its policy in a page whose content shows a policy's place in a code sample", () => {
+    const sample =
+      '<pre><code>&lt;meta http-equiv="Content-Security-Policy" content="{policy}"&gt;' +
+      ` content="${policyPlace()}"</code></pre>`;
+    const rendered = html.replace("</body>", `${sample}</body>`);
+    const stated = withPolicy(rendered, POLICY_PLACE, "default-src 'none'");
+    expect(stated).toBe(
+      rendered.split(`content="${POLICY_PLACE}"`).join(`content="default-src 'none'"`),
+    );
+    expect(stated).toContain(sample);
   });
 
   it.each([
     ["a document without the place for it", "<head></head>"],
-    [
-      "a document with two",
-      `<meta content="${POLICY_PLACEHOLDER}"><meta content="${POLICY_PLACEHOLDER}">`,
-    ],
+    ["a document with two", `<meta content="${POLICY_PLACE}"><meta content="${POLICY_PLACE}">`],
   ])("refuses to state a policy in %s", (_, document) => {
-    expect(() => withPolicy(document, "default-src 'none'")).toThrow(
+    expect(() => withPolicy(document, POLICY_PLACE, "default-src 'none'")).toThrow(
       "A document must hold the place for its policy exactly once",
     );
   });
@@ -81,7 +100,9 @@ describe("the document a page is rendered from", () => {
   it.each(['a"b', "a&b", "a<b", "a>b"])(
     "refuses to state a policy that would need escaping, %j",
     (policy) => {
-      expect(() => withPolicy(html, policy)).toThrow('A policy may not hold " & < or >');
+      expect(() => withPolicy(html, POLICY_PLACE, policy)).toThrow(
+        'A policy may not hold " & < or >',
+      );
     },
   );
 
@@ -300,6 +321,7 @@ describe("the document of the sandbox's preview frame", () => {
           ],
           moduleScript: { src: "/build/site.esm.js", integrity: "sha384-entry" },
           icon: "/assets/favicon.svg",
+          policyPlace: POLICY_PLACE,
         },
       }),
     ).toBe(
@@ -308,7 +330,7 @@ describe("the document of the sandbox's preview frame", () => {
         '<html lang="en">',
         "<head>" +
           '<meta charset="utf-8">' +
-          `<meta http-equiv="Content-Security-Policy" content="${POLICY_PLACEHOLDER}">` +
+          `<meta http-equiv="Content-Security-Policy" content="${POLICY_PLACE}">` +
           '<meta name="viewport" content="width=device-width, initial-scale=1">' +
           `<script type="importmap">${IMPORT_MAP}</script>` +
           "<title>Sandbox preview</title>" +
