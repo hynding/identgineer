@@ -43,6 +43,10 @@ const PLANTED = [
   "index.html.bak",
   "assets/site.css.orig",
   "build/site.esm.js.swp",
+  "index.html.BAK",
+  "assets/site.css.Orig",
+  "build/site.esm.js.SWP",
+  "assets/site.css.MAP",
 ];
 
 /** Every file of a folder, by its path in it, the deployment's own included. */
@@ -173,10 +177,14 @@ describe("Apache with the site's .htaccess", () => {
     30_000,
   );
 
-  it("serves a request for another host as it is, without sending it to HTTPS", async () => {
-    const answer = await ask(apache.origin, "/sandbox/", { Host: "other.example" });
-    expect(answer.status).toBe(200);
-  }, 30_000);
+  it.each(["other.example", "xidentgineer.example", "identgineer.example.other.example"])(
+    "serves a request for another host, %s, as it is, without sending it to HTTPS",
+    async (host) => {
+      const answer = await ask(apache.origin, "/sandbox/", { Host: host });
+      expect(answer.status).toBe(200);
+    },
+    30_000,
+  );
 });
 
 // Many hosts set an expiry for every file (mod_expires), which adds an Expires header and a

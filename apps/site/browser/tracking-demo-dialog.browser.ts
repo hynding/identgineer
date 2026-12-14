@@ -22,6 +22,7 @@ import {
   watchAnnouncements,
   whereIsFocus,
 } from "./tracking-demo-page";
+import { watchPage } from "./watch-page";
 
 const TAG = { tag: TRACKING_DEMO_TAG };
 
@@ -745,6 +746,7 @@ test(
         baseURL: baseURL ?? "",
         viewport: { width: 1280, height: 600 },
       });
+      const problems = await watchPage(page, baseURL ?? "http://invalid");
       await openDemo(page, { frozen: false });
       const bar = await page.evaluate(
         () => window.innerWidth - document.documentElement.clientWidth,
@@ -764,6 +766,7 @@ test(
       await expect(preferencesDialog(page)).toBeHidden();
       await atRest(page);
       expect(await geometryOf(page)).toEqual(before);
+      expect(problems).toEqual([]);
     } finally {
       await browser.close();
     }

@@ -6,6 +6,7 @@ import {
   drawsVisitorsLogo,
   headersFile,
   inlineStyles,
+  metaPolicy,
   previewFramePolicy,
   responseHeaders,
   scriptSource,
@@ -221,6 +222,23 @@ describe("the policy of the sandbox's preview frame", () => {
     expect(policy).not.toMatch(/connect-src|frame-src|unsafe-|https?:|\*|blob:/);
     expect(policy.match(/data:/g)).toEqual(["data:"]);
   });
+
+  it("runs the inline scripts of its own head that it is given, each by its hash, and no other", () => {
+    const map = '{"integrity":{}}';
+    expect(previewFramePolicy([], [map, map])).toBe(
+      [
+        "default-src 'none'",
+        `script-src 'self' ${scriptSource(map)}`,
+        "style-src 'self'",
+        "img-src 'self' data:",
+        "base-uri 'none'",
+        "form-action 'none'",
+        "frame-ancestors 'self'",
+        "require-trusted-types-for 'script'",
+        "trusted-types 'none'",
+      ].join("; "),
+    );
+  });
 });
 
 describe("the content security policy of a build with a backend", () => {
@@ -398,6 +416,7 @@ describe("the security headers", () => {
       "Content-Security-Policy": "default-src 'none'",
       "Cross-Origin-Opener-Policy": "same-origin",
       "Cross-Origin-Resource-Policy": "same-origin",
+      "Integrity-Policy": "blocked-destinations=(script)",
       "Permissions-Policy": "camera=(), geolocation=(), microphone=(), payment=(), usb=()",
       "Referrer-Policy": "same-origin",
       "Strict-Transport-Security": "max-age=63072000",
@@ -414,5 +433,27 @@ describe("the security headers", () => {
       "Strict-Transport-Security": "max-age=63072000",
       "X-Content-Type-Options": "nosniff",
     });
+  });
+});
+
+describe("the policy a page states in its own markup", () => {
+  it("is the policy it is served with, but for what a meta element may not carry", () => {
+    expect(
+      metaPolicy(
+        "default-src 'none'; script-src 'self' 'sha256-a='; sandbox allow-scripts; report-uri /r; frame-ancestors 'none'; require-trusted-types-for 'script'; trusted-types 'none'",
+      ),
+    ).toBe(
+      "default-src 'none'; script-src 'self' 'sha256-a='; require-trusted-types-for 'script'; trusted-types 'none'",
+    );
+  });
+
+  it("is the site's own policy, with its frame-ancestors left to the header", () => {
+    const policy = contentSecurityPolicy([":host{display:block}"], undefined, {
+      inlineScripts: ["a()"],
+    });
+    expect(metaPolicy(policy)).toBe(policy.replace("; frame-ancestors 'none'", ""));
+    expect(metaPolicy(previewFramePolicy([]))).toBe(
+      previewFramePolicy([]).replace("; frame-ancestors 'self'", ""),
+    );
   });
 });

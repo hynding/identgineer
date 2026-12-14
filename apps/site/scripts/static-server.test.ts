@@ -97,7 +97,16 @@ describe("the static server", () => {
     writeFileSync(join(root, "mark.png"), Buffer.alloc(300, 7));
     writeFileSync(join(root, ".htaccess"), "Header always set X y");
     writeFileSync(join(root, "page.css.map"), "{}");
-    for (const leftover of ["index.html~", "index.html.bak", "page.css.orig", "page.css.swp"]) {
+    writeFileSync(join(root, "page.css.MAP"), "{}");
+    for (const leftover of [
+      "index.html~",
+      "index.html.bak",
+      "page.css.orig",
+      "page.css.swp",
+      "index.html.BAK",
+      "page.css.Orig",
+      "page.css.SWP",
+    ]) {
       writeFileSync(join(root, leftover), "an editor's or a deployment's copy");
     }
     mkdirSync(join(root, ".git"));
@@ -155,6 +164,10 @@ describe("the static server", () => {
     "/index.html.bak",
     "/page.css.orig",
     "/page.css.swp",
+    "/index.html.BAK",
+    "/page.css.Orig",
+    "/page.css.SWP",
+    "/page.css.MAP",
   ])(
     "refuses %s, a file of the deployment's and not of the site, with the 404 page",
     async (path) => {

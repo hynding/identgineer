@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { Frame, Page } from "@playwright/test";
 import { REGISTRY } from "@identgineer/variations";
 import { expect, test } from "./fixtures";
@@ -21,6 +22,7 @@ import {
 import { RESOLVABLE, shownValues } from "./sandbox-inspect-page";
 import { FRAME_PATH, drawn, openSandbox, revealBar } from "./sandbox-page";
 import { SERVED_IN_TWO_ORIGIN, serveInTwo } from "./served-in-two";
+import { watchPage } from "./watch-page";
 
 /** Every token, with the property that resolves it where it is a colour, a shadow or a gradient. */
 const ALL_TOKENS = TOKEN_MANIFEST.flatMap((group) =>
@@ -348,10 +350,12 @@ test.describe("the compare view on and off", () => {
       await check(page);
       const other = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 } });
       const shared = await other.newPage();
+      const sharedProblems = await watchPage(shared, baseURL ?? "http://invalid");
       await shared.goto(`/sandbox/${address}`);
       await hydrated(shared, "site-sandbox-page");
       await check(shared);
       await other.close();
+      expect(sharedProblems).toEqual([]);
     },
   );
 
@@ -836,6 +840,9 @@ test.describe("the compare mark", () => {
     }
   });
 
+  /** A script of another text than the page's own, which the page's policies must refuse. */
+  const INJECTED = 'document.documentElement.setAttribute("data-injected","")';
+
   test(
     "is set by the page's own script alone: an inline script of any other text is refused",
     TAG,
@@ -847,18 +854,17 @@ test.describe("the compare mark", () => {
       const context = await browser.newContext({ baseURL: SERVED_IN_TWO_ORIGIN });
       try {
         const page = await context.newPage();
-        await page.addInitScript(() => {
-          const refused: string[] = [];
-          Object.assign(window, { refused });
-          document.addEventListener("securitypolicyviolation", (event) => {
-            refused.push(`${event.effectiveDirective} ${event.sample}`);
-          });
-        });
+        const problems = await watchPage(page, SERVED_IN_TWO_ORIGIN);
+        let scriptSources = "";
         await page.route("**/sandbox/?*", async (route) => {
           const answer = await route.fetch();
+          scriptSources =
+            (answer.headers()["content-security-policy"] ?? "")
+              .split("; ")
+              .find((directive) => directive.startsWith("script-src ")) ?? "";
           const html = (await answer.text()).replace(
             "<title>",
-            '<script>document.documentElement.setAttribute("data-injected","")</script><title>',
+            `<script>${INJECTED}</script><title>`,
           );
           await route.fulfill({ response: answer, body: html });
         });
@@ -868,13 +874,14 @@ test.describe("the compare mark", () => {
           await page.evaluate(() => ({
             marked: document.documentElement.hasAttribute("data-sandbox-compare"),
             injected: document.documentElement.hasAttribute("data-injected"),
-            refused: (window as unknown as { refused: string[] }).refused,
           })),
-        ).toEqual({
-          marked: true,
-          injected: false,
-          refused: [expect.stringMatching(/^script-src-elem/) as unknown as string],
-        });
+        ).toEqual({ marked: true, injected: false });
+        // Refused by the policy in the header and by the one the page states, each once.
+        // A report names its document without the fragment.
+        const inline = `policy violation: script-src-elem inline in ${page.url().split("#")[0] ?? ""}`;
+        const said = `console error: Executing inline script violates the following Content Security Policy directive '${scriptSources}'. Either the 'unsafe-inline' keyword, a hash ('sha256-${createHash("sha256").update(INJECTED).digest("base64")}'), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.`;
+        expect(scriptSources).toMatch(/^script-src 'self' /);
+        expect([...problems].sort()).toEqual([said, said, inline, inline].sort());
       } finally {
         await context.close();
         await served.close();
@@ -1207,11 +1214,13 @@ test.describe("the token inspector, compared", () => {
       const alone = async (look: string) => {
         const other = await browser.newContext({ baseURL, viewport: { width: 1440, height: 900 } });
         const single = await other.newPage();
+        const singleProblems = await watchPage(single, baseURL ?? "http://invalid");
         await single.goto(`/sandbox/#v=1&component=idg-button${look}&inspect=1`);
         await hydrated(single, "site-sandbox-page");
         await expect(inspectorRows(single).first()).toBeVisible();
         const values = await shownValues(single);
         await other.close();
+        expect(singleProblems).toEqual([]);
         return values;
       };
       const firstAlone = await alone(FIRST_LOOK);

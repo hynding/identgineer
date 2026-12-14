@@ -29,6 +29,7 @@ import {
 } from "./sandbox-inspect-page";
 import { readableColours } from "../src/sandbox/inspector/readable-colours";
 import { expectedTokens, type Look } from "./token-expectations";
+import { watchPage } from "./watch-page";
 
 // The sandbox's token inspector: a disclosure at the end of the page, closed until opened, that lists
 // every token of the tokens package with the value it has in the look the preview is shown in.
@@ -949,11 +950,16 @@ test.describe("the token inspector moves nothing", () => {
         );
       const plain = await browser.newContext({ viewport, baseURL });
       const served = await plain.newPage();
+      const servedProblems = await watchPage(served, baseURL ?? "http://invalid");
       await served.route(/\.js(\?|$)/, (route) => route.abort());
       await served.goto(CLOSED);
       await served.waitForTimeout(500);
       const before = await served.evaluate(measures);
       await plain.close();
+      // The two scripts it loads, the head script and the client build's entry, are refused.
+      expect(servedProblems).toEqual(
+        Array.from({ length: 2 }, () => "console error: Failed to load resource: net::ERR_FAILED"),
+      );
       await page.setViewportSize(viewport);
       await recordShifts(page);
       await openPage(page, CLOSED);

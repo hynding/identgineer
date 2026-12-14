@@ -70,6 +70,8 @@ export interface RunSummary {
     readonly css: number;
     readonly font: number;
     readonly image: number;
+    /** The page's HTML documents: its own, and its frames'. */
+    readonly document: number;
   };
   readonly requestCount: number;
   /** The address of every request the page made. */
@@ -217,6 +219,7 @@ export function summarise(report: LighthouseReport): RunSummary {
       css: transferred(report, "stylesheet"),
       font: transferred(report, "font"),
       image: transferred(report, "image"),
+      document: transferred(report, "document"),
     },
     requestCount: counted(report, "total", "requestCount"),
     requestUrls: items(report, "network-requests").map((item) => String(item.url)),

@@ -2,6 +2,8 @@ import type { Page } from "@playwright/test";
 import { BACKEND_SITE, fakeBackend } from "./backend";
 import { expectNoAxeViolations } from "./accessibility";
 import { expect, test } from "./fixtures";
+import { withClientBuild, withoutClientBuild } from "./without-client-build";
+import { watchPage } from "./watch-page";
 
 // The consent banner is drawn into every page of the build with a backend, hidden, and the head
 // script shows it before the first paint to a visitor the tracker will ask: such a visitor sees it
@@ -57,12 +59,6 @@ function shiftsOf(page: Page): Promise<number> {
       0,
     );
   });
-}
-
-async function holdClientBuild(page: Page): Promise<void> {
-  await page.route(CLIENT_BUILD, (route) =>
-    route.fulfill({ contentType: "text/javascript", body: "" }),
-  );
 }
 
 /**
@@ -142,13 +138,13 @@ test.describe("the consent banner from the first paint @account-consent", () => 
         await fakeBackend(context);
         await page.setViewportSize({ width, height: 800 });
         await recordShifts(page);
-        await holdClientBuild(page);
+        await withoutClientBuild(page);
         await page.goto(path);
         await page.evaluate(() => document.fonts.ready);
         const prerendered = await bannerSeen(page);
         expect(prerendered?.name).toBe("Analytics choice");
         expect(prerendered?.buttons).toHaveLength(3);
-        await page.unroute(CLIENT_BUILD);
+        await withClientBuild(page);
         await page.goto(path);
         await page.evaluate(() => document.fonts.ready);
         const beforeHydration = await shiftsOf(page);
@@ -171,10 +167,10 @@ test.describe("the consent banner from the first paint @account-consent", () => 
     await page.addInitScript((key) => {
       localStorage.setItem(key, JSON.stringify({ state: "denied", version: 1, decidedAt: 1 }));
     }, CONSENT_KEY);
-    await holdClientBuild(page);
+    await withoutClientBuild(page);
     await page.goto("/");
     expect(await bannerSeen(page)).toBeNull();
-    await page.unroute(CLIENT_BUILD);
+    await withClientBuild(page);
     await page.goto("/");
     await hydratedPage(page, "site-home");
     expect(await bannerSeen(page)).toBeNull();
@@ -188,10 +184,10 @@ test.describe("the consent banner from the first paint @account-consent", () => 
     await page.addInitScript(() => {
       Object.defineProperty(Navigator.prototype, "globalPrivacyControl", { get: () => true });
     });
-    await holdClientBuild(page);
+    await withoutClientBuild(page);
     await page.goto("/");
     expect(await bannerSeen(page)).toBeNull();
-    await page.unroute(CLIENT_BUILD);
+    await withClientBuild(page);
     await page.goto("/");
     await hydratedPage(page, "site-home");
     expect(await bannerSeen(page)).toBeNull();
@@ -273,7 +269,11 @@ test.describe("the consent banner from the first paint @account-consent", () => 
     expect(await bannerSeen(page)).toBeNull();
   });
 
-  test("comes back when the choice is cleared in another tab", async ({ page, context }) => {
+  test("comes back when the choice is cleared in another tab", async ({
+    page,
+    context,
+    baseURL,
+  }) => {
     await fakeBackend(context);
     await choiceMadeBefore(page, "denied");
     await page.goto("/");
@@ -281,12 +281,14 @@ test.describe("the consent banner from the first paint @account-consent", () => 
     await hydratedPage(page, "idg-consent-banner.site-consent");
     expect(await bannerSeen(page)).toBeNull();
     const other = await context.newPage();
+    const otherProblems = await watchPage(other, baseURL ?? "http://invalid");
     await other.goto("/identity/");
     await other.evaluate((key) => {
       localStorage.removeItem(key);
     }, CONSENT_KEY);
     await expect.poll(() => bannerSeen(page)).toMatchObject({ name: "Analytics choice" });
     expect(await marked(page)).toBe(true);
+    expect(otherProblems).toEqual([]);
   });
 
   test.describe("without JavaScript", () => {

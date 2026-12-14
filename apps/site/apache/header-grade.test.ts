@@ -212,7 +212,7 @@ describe("the policy test", () => {
     );
   });
 
-  it("refuses to score more than one policy, or a policy in the page, which it does not combine", () => {
+  it("refuses to score more than one policy in its headers, which it does not combine", () => {
     expect(() =>
       gradePage(
         responses({
@@ -221,11 +221,65 @@ describe("the policy test", () => {
         }),
       ),
     ).toThrow("The grade reads one policy, in one header: combining several is not implemented");
-    expect(() =>
+  });
+
+  // The Observatory reads a policy in the page with the header's, keeping of each directive the
+  // sources both give, and frame-ancestors from the header alone. A page that states its header's
+  // policy, but what a meta element may not carry, is therefore scored as its header is.
+  it("scores a page that states its header's policy in its markup as it scores the header", () => {
+    const stated = (SITE_HEADERS["content-security-policy"] ?? "").replace(
+      "; frame-ancestors 'none'",
+      "",
+    );
+    const body = SITE_BODY.replace(
+      "<head>",
+      `<head><meta http-equiv="Content-Security-Policy" content="${stated}">`,
+    );
+    expect(gradePage(responses(SITE_HEADERS, { body }))).toEqual(gradePage(responses()));
+    const sandboxed = `${stated}; sandbox; report-uri /r`;
+    expect(
       gradePage(
         responses(SITE_HEADERS, {
-          body: '<html><head><meta http-equiv="Content-Security-Policy" content="default-src \'none\'"></head></html>',
+          body: SITE_BODY.replace(
+            "<head>",
+            `<head><meta http-equiv="content-security-policy" content="${sandboxed}">`,
+          ),
         }),
+      ),
+    ).toEqual(gradePage(responses()));
+  });
+
+  it.each([
+    [
+      "a policy in its markup that its header does not give",
+      "default-src 'none'; script-src 'self' 'unsafe-inline'",
+    ],
+    ["a policy in its markup that leaves out a directive of its header's", "default-src 'none'"],
+  ])("refuses to score %s, which it does not combine", (_, stated) => {
+    const body = SITE_BODY.replace(
+      "<head>",
+      `<head><meta http-equiv="Content-Security-Policy" content="${stated}">`,
+    );
+    expect(() => gradePage(responses(SITE_HEADERS, { body }))).toThrow(
+      "The grade reads a policy in the page only where it is the header's, but what a meta element may not carry",
+    );
+  });
+
+  it("refuses to score a policy in the page without one in its header, or two in the page", () => {
+    const meta = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'">`;
+    expect(() =>
+      gradePage(
+        responses(
+          { ...SITE_HEADERS, "content-security-policy": undefined },
+          { body: SITE_BODY.replace("<head>", `<head>${meta}`) },
+        ),
+      ),
+    ).toThrow(
+      "The grade reads a policy in the page only where it is the header's, but what a meta element may not carry",
+    );
+    expect(() =>
+      gradePage(
+        responses(SITE_HEADERS, { body: SITE_BODY.replace("<head>", `<head>${meta}${meta}`) }),
       ),
     ).toThrow("The grade reads one policy, in one header: combining several is not implemented");
   });

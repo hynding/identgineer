@@ -10,7 +10,7 @@ export interface InlineScript {
   /** The names of its attributes. */
   readonly attributes: readonly string[];
   /**
-   * Whether the page's bytes hold `<script>`, the text and `</script>` exactly once, so that the
+   * Whether the page's bytes hold its opening tag, the text and `</script>` exactly once, so that the
    * text read is the bytes between the tags as written, which a browser hashes for the policy.
    */
   readonly written: boolean;
@@ -57,6 +57,12 @@ function elementsUnder(root: ParentNode, place: ScriptPlace): [Element, ScriptPl
   });
 }
 
+/** A script's opening tag as the page's own build writes it: each attribute quoted, in order. */
+function openingTag(element: Element): string {
+  const attributes = [...element.attributes].map(({ name, value }) => ` ${name}="${value}"`);
+  return `<script${attributes.join("")}>`;
+}
+
 /**
  * The scripts and event handlers of a page, read from the page as an HTML parser builds it, so
  * that no spelling of a tag, and nothing inside a comment, is taken for what it is not.
@@ -85,7 +91,7 @@ export function scriptsIn(html: string): PageScripts {
       text,
       place,
       attributes: names,
-      written: names.length === 0 && occurrences(html, `<script>${text}</script>`) === 1,
+      written: occurrences(html, `${openingTag(element)}${text}</script>`) === 1,
     });
   }
   return { inline, external, handlers };
