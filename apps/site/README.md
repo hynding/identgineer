@@ -1219,8 +1219,11 @@ prerendered, so that the page costs the response headers of four files, as the i
    `tsconfig.json` maps `@identgineer/components` to its source, whose `src/components.d.ts` is
    committed. `tsconfig.build.json` drops the mapping, so Stencil reads the built collection. Both
    `src/components.d.ts` files are written again by every build, and CI fails if that changes them.
-2. **`scripts/prerender.ts`** renders every page with the hydrate build's `renderToString`. The
-   document it starts from (`scripts/document.ts`) puts the head script, `assets/bootstrap.js`,
+2. **`scripts/prerender.ts`** first renames each chunk of the client build by a digest of the
+   bytes it is served with (`scripts/content-names.ts`, below under the headers), then writes the
+   stylesheets and the head script, so that every page can give the integrity of each file it
+   loads, and renders every page with the hydrate build's `renderToString`. The document it starts
+   from (`scripts/document.ts`) puts the head script, `assets/bootstrap.js`,
    first in the head, blocking and checked by its integrity, then the stylesheets as plain links, so
    a stored or URL-given choice is on the root before the first paint. The prerenderer writes that
    script (`scripts/head-script.ts`): the variation bootstrap's text
@@ -1235,11 +1238,18 @@ prerendered, so that the page costs the response headers of four files, as the i
    render, which the prerender serialises as an attribute the policy forbids, and the browser
    writes the same property again through the style object when the component loads, which the
    policy allows. The pages of the components reference are made here from `docs.json`.
+   Every page gives the integrity (SHA-384) of each file it loads: its head script, its
+   stylesheets and the client build's entry carry an `integrity` attribute, and an import map
+   (`<script type="importmap">`, the first script of the head, `scripts/subresource-integrity.ts`)
+   gives that of every chunk the entry imports, at once or later, and of the token inspector's
+   stylesheet, which the inspector adds as it is opened and checks by it
+   (`src/sandbox/inspector/load-stylesheet.ts`). A browser refuses a file whose bytes differ.
 3. The prerenderer then writes **`www/_headers.json`**: the content security policy and the other
    security headers, which a deployment must send with every response. It also removes what
    Stencil's `www` output writes that no page loads (its dev server's `host.config.json`, the loader
    for browsers without modules and an empty entry); the built-site check fails on any file in
-   `www` that no page needs.
+   `www` that no page needs. Last, it writes each page with the policy it is served with stated in
+   its own markup (below, "The policy").
 
 Stencil's own prerender (`www` with `prerenderConfig`) was not used: it inlines component styles and
 loader scripts into each page, which the policy would have to allow or the build would have to
@@ -1274,14 +1284,20 @@ place is still compared.
 The build writes the policy the pages need; nothing else may be loaded:
 
 ```text
-default-src 'none'; script-src 'self'; style-src 'self' 'sha256-…' …; img-src 'self';
+default-src 'none'; script-src 'self' 'sha256-<the import map>'; style-src 'self' 'sha256-…' …; img-src 'self';
 connect-src <the backend's origin>; base-uri 'none'; form-action 'self'; frame-ancestors 'none';
 require-trusted-types-for 'script'; trusted-types 'none'
 ```
 
-- **Scripts** are the bootstrap script and the client build, both files of the site's own origin.
-  No page holds an inline script but the sandbox's, whose compare mark (above) is a script in its
-  head, allowed in that page's policy alone by its SHA-256 hash (below).
+- **Scripts** are the bootstrap script and the client build, both files of the site's own origin,
+  each checked by its integrity. Every page holds one inline script, its import map, which runs
+  nothing and is allowed by its SHA-256 hash; the sandbox's page holds one more, its compare mark
+  (above), allowed in that page's policy alone by its hash (below). The `Integrity-Policy` header
+  (`blocked-destinations=(script)`) has a browser refuse any script without an integrity, or asked
+  for without CORS, so the bootstrap script is a CORS request (`crossorigin="anonymous"`); browsers
+  enforce it for scripts alone (Chromium 138 and Firefox 145 on), so it names no stylesheets, whose
+  links are checked by their integrity all the same. `require-sri-for` is not sent: it was dropped
+  from the specification and no browser enforces it.
 - **Styles** are the two stylesheets and the components' styles inside their declarative shadow
   roots, each allowed by its SHA-256 hash. The hashes are taken from the pages as written, so a
   change to a component's style changes the policy at the next build. No page has a `style`
@@ -1295,8 +1311,16 @@ require-trusted-types-for 'script'; trusted-types 'none'
 - **Forms** may post to the site itself only (`form-action 'self'`): the account's forms are sent by
   script, never posted.
 
+Every page also states the policy it is served with in its own markup, in a
+`<meta http-equiv="Content-Security-Policy">` right after its charset and before anything it loads,
+all of it but `frame-ancestors`, which a meta element may not carry (`metaPolicy`). Where the header
+is sent, a browser enforces both and the statement refuses nothing the header allows; on a host that
+drops the headers, a page still refuses an injected script, a script or frame of another origin and
+any inline content it does not name (`docs/GOING-LIVE.md` says what it loses there). The browser
+suite serves pages without any header to hold that (`browser/stripped-headers.browser.ts`).
+
 With the policy, `_headers.json` holds `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy`,
-`Permissions-Policy`, `Referrer-Policy`, `Strict-Transport-Security` (`max-age=63072000`, two years;
+`Integrity-Policy`, `Permissions-Policy`, `Referrer-Policy`, `Strict-Transport-Security` (`max-age=63072000`, two years;
 `includeSubDomains` and `preload` are decisions for going live, `docs/GOING-LIVE.md`),
 `X-Content-Type-Options` and `X-Frame-Options`. The browser tests serve the site with exactly these
 headers (`scripts/static-server.ts`, also used by `dev`), and Apache on shared hosting sends them from
@@ -1337,12 +1361,12 @@ the others still apply. The sandbox uses that:
   script changes the policy at the next build, and a page whose script was changed after the build
   is refused by the browser and fails `checks/built-site.test.ts`. It is a hash, not
   `'unsafe-inline'`, `'unsafe-hashes'` or a nonce: no other inline script runs on the page, an
-  injected one included, and no other page's policy, nor the frame's, names a hash or allows an
-  inline script. The script takes nothing from the address but the fact that the view is on, and
+  injected one included, and no other page's policy, nor the frame's, names a hash of a script but
+  its import map's. The script takes nothing from the address but the fact that the view is on, and
   writes only the one attribute: it writes no HTML, runs no text and reads no storage, which a
   unit test holds of its source.
 - `sandbox/frame/index.html`, the preview frame, has a policy of its own: `default-src 'none';
-script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none';
+script-src 'self' 'sha256-<the import map>'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none';
 frame-ancestors 'self'; require-trusted-types-for 'script'; trusted-types 'none'` (`style-src` would
   name the hash of an inline style, as the site's does; the frame's page has none; `data:` images are
   allowed in the frame alone, for a brand's logo, which `idg-brand-logo` takes as a sanitised data
@@ -1453,10 +1477,10 @@ as it is, with the Observatory's `Origin` header, and over plain HTTP by the sit
 redirect is the route graded; Apache answers over HTTP alone, so its answer stands for the HTTPS one,
 which carries the same headers. The grade does not consult the HSTS preload list (a preloaded host
 scores 5 more, never less), and refuses, rather than scores wrongly, what it does not combine (two
-policies, or a policy in a `<meta>`) and what the site never does (a cookie, a script of another
+policies, or a policy in a `<meta>` other than its header's, which the Observatory reads with the
+header's to the same effect) and what the site never does (a cookie, a script of another
 origin). The 404 page is not graded, as the Observatory grades no page served as missing. Every page
-scores 145 but the sandbox's preview frame, 140 (its page loads no script with `integrity`), and the
-job fails a page under A+ (100).
+scores 145, and the job fails a page under A+ (100).
 
 ```sh
 pnpm --filter "@identgineer/site..." build
@@ -2047,8 +2071,11 @@ prerender and to every page's HTML left to its own task.
   required on CI): every live route has a file and is in the sitemap, which robots.txt names, every
   internal link, fragment and asset resolves, no page uses an id twice in one tree, an outbound link is an `https:` link with
   `noopener noreferrer` and nothing is loaded from another origin, the
-  bootstrap script comes first, blocking and with the integrity of the file served, no page holds an
-  inline script, a `style` or event handler attribute, or an inline style the policy does not name,
+  bootstrap script comes first after the import map, blocking and with the integrity of the file
+  served, every script and stylesheet carries the integrity of its file and the import map that of
+  every chunk, every chunk is named by its final bytes, each page states the policy it is served
+  with, no page holds an inline script but its import map and the sandbox's mark, a `style` or event
+  handler attribute, or an inline style the policy does not name,
   and `www` holds nothing that no page needs; the generated component pages and the gallery are
   among the pages it checks.
 - **Browser** (`pnpm --filter @identgineer/site test:browser`, a CI job of its own): every page in
