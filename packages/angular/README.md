@@ -44,13 +44,16 @@ whose directive is not imported is an unknown element, as for any component.
 
 ## Peer dependencies
 
-`@angular/core`, `^22.0.2`, and `@angular/forms`, `^22.0.2`, which is optional: only the forms entry
-uses it. The floor is 22.0.2 because Angular 22.0.0 and 22.0.1 carry high advisories in
-`@angular/core`, `@angular/common` and `@angular/compiler` that 22.0.2 fixes, and every release of
+`@angular/core`, `^22.1.1`, and `@angular/forms`, `^22.1.1`, which is optional: only the forms entry
+uses it. The floor is 22.1.1 because every earlier Angular 22 carries an advisory: high ones in
+`@angular/core`, `@angular/common` and `@angular/compiler` before 22.0.2, then GHSA-hh8m-fm6v-7cvg (a
+sanitisation bypass through a directive's host bindings, in `@angular/core` and `@angular/compiler`)
+before 22.1.0 and GHSA-p297-fm68-3q8c (an information leak in `@angular/common`'s HTTP transfer
+cache) before 22.1.1; 22.1.1 audits clean at every level. Every release of
 Angular 20 and 21 is installed with a toolchain (`@angular/cli`) that fails `pnpm audit
 --audit-level=high`, the level the examples are held to, with no fix released for it. The range is
 tested at its floor and at the newest version tried: the example app is built, type-checked with
-`strictTemplates` and driven in a browser against Angular 22.0.2 and 22.3.3 (CI runs the two side by
+`strictTemplates` and driven in a browser against Angular 22.1.1 and 22.3.3 (CI runs the two side by
 side), and the unit tests of the directives run against 22.3.3. Angular 22 itself needs Node
 22.22.3 or newer and TypeScript 6.0. The components need a browser with custom elements and shadow
 DOM.

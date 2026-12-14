@@ -4,7 +4,7 @@
 //   node scripts/example/example.ts <react|vue|angular> typecheck   the example's type check, declarations checked
 //   node scripts/example/example.ts <react|vue|angular> build       the example's build (and the development build, if the example has one)
 // The variable of the framework (REACT_MAJOR, 18 or 19; VUE_VERSION, 3.5.42 or 3.5.47; ANGULAR_VERSION,
-// 22.0.2 or 22.3.3; see frameworks.ts) picks the version under test; REACT_EXAMPLE_WORK, VUE_EXAMPLE_WORK
+// 22.1.1 or 22.3.3; see frameworks.ts) picks the version under test; REACT_EXAMPLE_WORK, VUE_EXAMPLE_WORK
 // or ANGULAR_EXAMPLE_WORK the folder that holds the copy and the tarballs (default: a folder of the
 // system's temporary one, beside none of this repository's node_modules, so nothing resolves to its
 // workspace).

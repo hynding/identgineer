@@ -54,7 +54,7 @@ export const FRAMEWORKS = {
     label: "Angular",
     example: "examples/angular",
     wrapper: "angular",
-    variants: ["22.0.2", "22.3.3"],
+    variants: ["22.1.1", "22.3.3"],
     defaultVariant: "22.3.3",
     defaultPort: 5777,
     trustedTypePolicies: [],

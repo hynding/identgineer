@@ -34,15 +34,15 @@ const OLDER_VARIANTS: Readonly<Record<FrameworkName, Readonly<Record<string, Pin
     "3.5.42": { dependencies: { vue: "3.5.42" }, devDependencies: {} },
   },
   angular: {
-    "22.0.2": {
+    "22.1.1": {
       dependencies: {
-        "@angular/common": "22.0.2",
-        "@angular/compiler": "22.0.2",
-        "@angular/core": "22.0.2",
-        "@angular/forms": "22.0.2",
-        "@angular/platform-browser": "22.0.2",
+        "@angular/common": "22.1.1",
+        "@angular/compiler": "22.1.1",
+        "@angular/core": "22.1.1",
+        "@angular/forms": "22.1.1",
+        "@angular/platform-browser": "22.1.1",
       },
-      devDependencies: { "@angular/compiler-cli": "22.0.2" },
+      devDependencies: { "@angular/compiler-cli": "22.1.1" },
     },
   },
 };

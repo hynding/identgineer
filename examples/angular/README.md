@@ -21,16 +21,18 @@ example's toolchain. Nothing is published, and the example is never deployed.
 
 ```sh
 pnpm --filter "./packages/*" build
-node scripts/example/example.ts angular install     # ANGULAR_VERSION=22.0.2 for the floor (22.3.3 is the default)
+node scripts/example/example.ts angular install     # ANGULAR_VERSION=22.1.1 for the floor (22.3.3 is the default)
 node scripts/example/example.ts angular audit
 node scripts/example/example.ts angular typecheck   # ngc, strict templates, declaration files checked
 node scripts/example/example.ts angular build       # ng build
 pnpm exec playwright test -c scripts/example/playwright.angular.config.ts
 ```
 
-For the floor, the framework's packages and `@angular/compiler-cli` are pinned to 22.0.2; the
+For the floor, the framework's packages and `@angular/compiler-cli` are pinned to 22.1.1; the
 toolchain (`@angular/build` and `@angular/cli`) stays at 22.3.1 for both, the release whose
-dependencies pass the audit, and it builds 22.0.2 as well.
+dependencies pass the audit, and it builds 22.1.1 as well. The floor is 22.1.1, not 22.0.2, because
+22.0.2 still carries two moderate advisories, GHSA-hh8m-fm6v-7cvg and GHSA-p297-fm68-3q8c, which the
+audit (blocking at high) lets through; 22.1.1 audits clean at every level.
 
 The copy is `$TMPDIR/identgineer-angular-example-<version>` (or `ANGULAR_EXAMPLE_WORK`). The smoke test
 serves its `dist` on port 5777 (`ANGULAR_EXAMPLE_PORT` changes it) with the site's own policy,
@@ -49,6 +51,6 @@ inline script and no handler or script-scheme URL.
 The test also checks the build for what it bundles: the elements the page uses are in it, and elements
 it never imports (`idg-sparkline`, `idg-event-table`) are not, because each directive is an entry of
 its own. There is no development build and no hydration check: server rendering is covered by the
-directives' unit tests, and hydration is not claimed. CI runs the smoke test for Angular 22.0.2 (the
+directives' unit tests, and hydration is not claimed. CI runs the smoke test for Angular 22.1.1 (the
 floor of the range) and 22.3.3 (`angular-example` in `.github/workflows/ci.yml`). `IDG_CHROMIUM_PATH`
 points it at another Chromium.

@@ -135,7 +135,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        angular: ["22.0.2", "22.3.3"]
+        angular: ["22.1.1", "22.3.3"]
     env:
       ANGULAR_VERSION: ${{ matrix.angular }}
     steps:

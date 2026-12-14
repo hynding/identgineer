@@ -346,14 +346,17 @@ library builder (`@angular/build:library`; ng-packagr is deprecated in its favou
 Angular of the range links it when an app is built. `scripts/build.ts` runs the builder and keeps only
 the bundles (`dist/fesm2022`) and their declarations (`dist/types`): the builder's own manifest (for
 publishing `dist` itself), its copy of the licence and the source maps are removed, since the package
-is packed from its directory like the others. Its peers are `@angular/core`, `^22.0.2`, and
-`@angular/forms`, `^22.0.2`, which is optional; the components are a dependency, as for the other
-wrappers. The floor is 22.0.2 because 22.0.0 and 22.0.1 carry high advisories in `@angular/core`,
-`@angular/common` and `@angular/compiler`, and because every Angular 20 and 21 is built with an
+is packed from its directory like the others. Its peers are `@angular/core`, `^22.1.1`, and
+`@angular/forms`, `^22.1.1`, which is optional; the components are a dependency, as for the other
+wrappers. The floor is 22.1.1 because every earlier Angular 22 carries an advisory: high ones in
+`@angular/core`, `@angular/common` and `@angular/compiler` before 22.0.2, GHSA-hh8m-fm6v-7cvg (moderate,
+`@angular/core` and `@angular/compiler`) before 22.1.0 and GHSA-p297-fm68-3q8c (moderate,
+`@angular/common`) before 22.1.1, which the example's audit, blocking at high, would not stop; 22.1.1
+audits clean at every level. Angular 20 and 21 are left out because every release of them is built with an
 `@angular/cli` whose dependencies fail the example's audit (blocking at high) with no fixed release.
 The example's toolchain (`@angular/build` and `@angular/cli`) is 22.3.1 for both variants, the release
 whose dependencies pass that audit; `@angular/compiler-cli` follows the framework's version. The range
-is tested at its floor and at the newest version pinned (22.0.2 and 22.3.3) by the example app, which
+is tested at its floor and at the newest version pinned (22.1.1 and 22.3.3) by the example app, which
 `ngc` type-checks with `strictTemplates` and a browser drives against each; the unit tests (JIT, in
 happy-dom, zoneless and with zone.js, and on a server with `@angular/platform-server`) run against
 22.3.3. The directives are generated into `packages/angular/src/generated` by the same reader as the
