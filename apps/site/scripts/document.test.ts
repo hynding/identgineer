@@ -61,6 +61,31 @@ describe("the document a page is rendered from", () => {
     expect(scriptsIn(html).inline).toEqual([]);
   });
 
+  // A script's text ends at the first `</script` in any case, and `<!--` in it can change where the
+  // parser takes it to end: either would let the page run text other than the text hashed.
+  it.each(["a</script>", "a</SCRIPT", "a</ScRiPt >b", "a</", "<!--", "a<!--<script>b"])(
+    "refuses an inline script whose text holds %j",
+    (text) => {
+      expect(() =>
+        renderDocument({
+          metadata: METADATA,
+          component: "site-sandbox-page",
+          assets: { ...ASSETS, inlineScript: text },
+        }),
+      ).toThrow("An inline script may not hold </ or <!--");
+    },
+  );
+
+  it("writes an inline script whose text holds a < that ends nothing", () => {
+    const text = "if(a<b&&c>d)e()";
+    const own = renderDocument({
+      metadata: METADATA,
+      component: "site-sandbox-page",
+      assets: { ...ASSETS, inlineScript: text },
+    });
+    expect(scriptsIn(own).inline).toEqual([{ text, place: "head", attributes: [], written: true }]);
+  });
+
   it("links every stylesheet as a render-blocking link, tokens first", () => {
     expect(head).toContain('<link rel="stylesheet" href="/assets/tokens.css">');
     expect(head).toContain('<link rel="stylesheet" href="/assets/site.css">');
