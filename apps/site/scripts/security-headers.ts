@@ -204,8 +204,9 @@ export const STRICT_TRANSPORT_SECURITY = "max-age=63072000";
  * The integrity policy has a browser refuse any script a page loads without an integrity to check
  * it by, or as a request that is not CORS (where an integrity could not be checked): every page
  * gives one for each of its files (`scripts/subresource-integrity.ts`). It names scripts alone,
- * the one destination browsers enforce (Chromium from 138, Firefox from 145); a stylesheet is
- * still checked by the integrity its link gives.
+ * the one destination browsers enforce (README, "The policy": Chrome from 138 and Firefox from 145
+ * by caniuse; Chromium 153 and 157 here refuse a script without one and say `style` is not
+ * supported); a stylesheet is still checked by the integrity its link gives.
  */
 export function securityHeaders(policy: string): Readonly<Record<string, string>> {
   return {

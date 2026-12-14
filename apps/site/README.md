@@ -1294,9 +1294,14 @@ require-trusted-types-for 'script'; trusted-types 'none'
   nothing and is allowed by its SHA-256 hash; the sandbox's page holds one more, its compare mark
   (above), allowed in that page's policy alone by its hash (below). The `Integrity-Policy` header
   (`blocked-destinations=(script)`) has a browser refuse any script without an integrity, or asked
-  for without CORS, so the bootstrap script is a CORS request (`crossorigin="anonymous"`); browsers
-  enforce it for scripts alone (Chromium 138 and Firefox 145 on), so it names no stylesheets, whose
-  links are checked by their integrity all the same. `require-sri-for` is not sent: it was dropped
+  for without CORS, so the bootstrap script is a CORS request (`crossorigin="anonymous"`). Browsers
+  enforce it for scripts alone: Chrome and Edge from 138 and Firefox from 145, with partial support
+  in Safari 26, by [caniuse](https://caniuse.com/mdn-http_headers_integrity-policy_blocked-destinations_script),
+  which lists no browser that enforces it for
+  [stylesheets](https://caniuse.com/mdn-http_headers_integrity-policy_blocked-destinations_style)
+  (Firefox has it behind a setting). Chromium 153 and 157, as the suites run them here, refuse a
+  script without an integrity and say that `style` is not supported. So the header names no
+  stylesheets, whose links are checked by their integrity all the same. `require-sri-for` is not sent: it was dropped
   from the specification and no browser enforces it.
 - **Styles** are the two stylesheets and the components' styles inside their declarative shadow
   roots, each allowed by its SHA-256 hash. The hashes are taken from the pages as written, so a
