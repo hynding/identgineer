@@ -326,6 +326,26 @@ describe("the SBOM of a package", () => {
     ).toThrow(/leaf@3\.0\.0/);
   });
 
+  it.each(["leaf-fork@3.0.0", "@x/leaf-fork@3.0.0"])(
+    "refuses an npm: alias (resolved as %s), naming it, rather than describe the wrong package",
+    (resolved) => {
+      expect(() =>
+        packageSbom({
+          ...INPUT,
+          lockfile: {
+            ...LOCKFILE,
+            snapshots: {
+              ...(LOCKFILE.snapshots as object),
+              "opt@2.0.0": { dependencies: { leaf: resolved } },
+            },
+          },
+        }),
+      ).toThrow(
+        `pnpm-lock.yaml: leaf is an npm: alias of ${resolved}, which the SBOM does not describe`,
+      );
+    },
+  );
+
   it("of the components, from the repository's lockfile, names Stencil at the locked version with its hash", () => {
     const root = new URL("../../", import.meta.url);
     const workspace = new Map(

@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 import { SHIPPED_PACKAGE_DIRECTORIES } from "../tarball-gate/packages.ts";
 import { CHECKSUM_FILE, digestOf, writeChecksums } from "./checksums.ts";
-import { fixtureManifest, writeFixtureTarball } from "./fixture-tarball.ts";
+import { fixtureManifest, stubNpm, writeFixtureTarball } from "./fixture-tarball.ts";
 import { dryRunFrom, publishRelease, type CommandRunner } from "./publish.ts";
 import { RELEASE_SETTINGS, type ReleaseSettings } from "./settings.ts";
 
@@ -472,20 +472,7 @@ describe("node scripts/release/run.ts publish", () => {
     const bin = join(temporary(), "bin");
     mkdirSync(bin);
     const record = join(bin, "..", "npm-calls");
-    writeFileSync(
-      join(bin, "npm"),
-      [
-        "#!/bin/bash",
-        'if [ "$1" = --version ]; then echo 11.21.3; exit 0; fi',
-        'if [ "$1" = config ]; then',
-        `  if [ "$3" = registry ]; then echo ${RELEASE_SETTINGS.registry}; else echo undefined; fi`,
-        "  exit 0",
-        "fi",
-        'printf \'%s \' "$@" >> "$RECORD"',
-        'echo >> "$RECORD"',
-        "",
-      ].join("\n"),
-    );
+    writeFileSync(join(bin, "npm"), stubNpm("RECORD"));
     chmodSync(join(bin, "npm"), 0o755);
     const run = spawnSync(process.execPath, [CLI, "publish", directory], {
       encoding: "utf8",

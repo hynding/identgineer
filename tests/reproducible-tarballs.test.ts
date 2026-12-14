@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -67,4 +68,53 @@ describe.each(SHIPPED_PACKAGE_DIRECTORIES)("the tarball of %s", (directory) => {
     },
     TIMEOUT,
   );
+});
+
+type Manifest = Record<string, Record<string, string> | string>;
+const { hooks } = createRequire(import.meta.url)("../.pnpmfile.cjs") as {
+  hooks: { beforePacking: (manifest: Manifest, directory: string) => Manifest };
+};
+
+// No shipped package has a workspace peer today, so the packs above cannot show the hook keeps peer
+// dependencies in order; a manifest made for it can.
+describe("the pack hook", () => {
+  it("puts every dependency field, peer dependencies too, back in the workspace manifest's order, with anything added after it, sorted", () => {
+    const directory = mkdtempSync(join(tmpdir(), "identgineer-pnpmfile-"));
+    scratch.push(directory);
+    const source = {
+      name: "@x/a",
+      dependencies: { zeta: "workspace:^", alpha: "1.0.0" },
+      peerDependencies: { "@x/z": "workspace:^", "@x/b": "workspace:^", react: "^19.0.0" },
+    };
+    writeFileSync(join(directory, "package.json"), JSON.stringify(source));
+    const packed = hooks.beforePacking(
+      {
+        name: "@x/a",
+        dependencies: { alpha: "1.0.0", zeta: "^2.0.0" },
+        peerDependencies: {
+          react: "^19.0.0",
+          "@x/b": "^1.0.0",
+          added: "1",
+          "@x/z": "^3.0.0",
+          aardvark: "1",
+        },
+      },
+      directory,
+    );
+    expect(Object.keys(packed.dependencies as object)).toEqual(["zeta", "alpha"]);
+    expect(Object.keys(packed.peerDependencies as object)).toEqual([
+      "@x/z",
+      "@x/b",
+      "react",
+      "aardvark",
+      "added",
+    ]);
+    expect(packed.peerDependencies).toEqual({
+      "@x/z": "^3.0.0",
+      "@x/b": "^1.0.0",
+      react: "^19.0.0",
+      aardvark: "1",
+      added: "1",
+    });
+  });
 });

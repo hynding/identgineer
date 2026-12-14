@@ -1,11 +1,11 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
-import { gatedRecord, recordPath } from "../tarball-gate/record.ts";
+import { gatedRecord, recordPath, writeGatedRecord } from "../tarball-gate/record.ts";
 import {
   packageDirectory,
   packageName,
@@ -60,6 +60,19 @@ describe("the gate's record of what it checked", () => {
     expect(JSON.parse(gatedRecord([{ name: "@x/a", tarball: join(directory, "a.tgz") }]))).toEqual({
       "@x/a": createHash("sha256").update("a").digest("hex"),
     });
+  });
+
+  it("is written only when the gate found no problem, so a failing gate leaves nothing to pack from", () => {
+    const directory = temporary();
+    writeFileSync(join(directory, "a.tgz"), "a");
+    const tarballs = [{ name: "@x/a", tarball: join(directory, "a.tgz") }];
+    const failed = join(directory, "failed.json");
+    expect(writeGatedRecord(failed, 1, tarballs)).toBe(false);
+    expect(existsSync(failed)).toBe(false);
+    const passed = join(directory, "passed.json");
+    expect(writeGatedRecord(passed, 0, tarballs)).toBe(true);
+    expect(readFileSync(passed, "utf8")).toBe(gatedRecord(tarballs));
+    expect(writeGatedRecord(undefined, 0, tarballs)).toBe(false);
   });
 });
 

@@ -14,7 +14,11 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 import { CHECKSUM_FILE, digestOf, writeChecksums } from "../scripts/release/checksums.ts";
-import { fixtureManifest, writeFixtureTarball } from "../scripts/release/fixture-tarball.ts";
+import {
+  fixtureManifest,
+  stubNpm,
+  writeFixtureTarball,
+} from "../scripts/release/fixture-tarball.ts";
 import { RELEASE_SETTINGS } from "../scripts/release/settings.ts";
 import { SHIPPED_PACKAGE_DIRECTORIES } from "../scripts/tarball-gate/packages.ts";
 import {
@@ -58,6 +62,8 @@ const PINS: Record<string, { commit: string; tag: string }> = {
 // The Node the jobs that run npm publish use: its bundled npm (11.21.3, nodejs.org/dist/index.json)
 // is newer than the 11.5.1 trusted publishing needs. Node 22's npm (10.9) is too old.
 const PUBLISH_NODE = "24.24.0";
+// A dependency cache, but not setup-node's input that turns its package-manager cache off.
+const CACHE = /actions\/cache|(?<![\w-])cache/;
 
 const runs = (block: string): string[] =>
   steps(block).flatMap((step) => {
@@ -79,6 +85,18 @@ describe("the release workflow (release.yml)", () => {
 
   it("grants nothing for the whole workflow, so each job states what it needs", () => {
     expect(topLevel(RELEASE, "permissions")).toBe("{}");
+  });
+
+  it("queues dry runs and real releases apart, so a dry run cannot cancel a real release waiting to start", () => {
+    const concurrency = topLevel(RELEASE, "concurrency");
+    const group =
+      /^ {2}group: release-\$\{\{ inputs\.dry-run && '([\w-]+)' \|\| '([\w-]+)' \}\}$/m.exec(
+        concurrency,
+      );
+    expect(group, concurrency).not.toBeNull();
+    expect(group?.[1]).toBe("dry-run");
+    expect(group?.[2]).toBe("publish");
+    expect(concurrency).toMatch(/^ {2}cancel-in-progress: false$/m);
   });
 
   it("has three jobs: the pack (with its dry run), the publish, and the GitHub release", () => {
@@ -117,8 +135,12 @@ describe("the release workflow (release.yml)", () => {
         expect.stringMatching(/^actions\/download-artifact@/),
         undefined,
       ]);
-      expect(stepMap(publishSteps[1] ?? "", "with")).toEqual({ "node-version": PUBLISH_NODE });
-      expect(publish).not.toMatch(/pnpm|npm (ci|install)|cache/);
+      expect(stepMap(publishSteps[1] ?? "", "with")).toEqual({
+        "node-version": PUBLISH_NODE,
+        "package-manager-cache": "false",
+      });
+      expect(publish).not.toMatch(/pnpm|npm (ci|install)/);
+      expect(publish).not.toMatch(CACHE);
     });
 
     it("publishes the packed tarballs through the release script, with the input's dry-run setting and the pack job's digest", () => {
@@ -141,7 +163,12 @@ describe("the release workflow (release.yml)", () => {
     it("runs only after the publish, may write the repository's releases, and has no OIDC token", () => {
       expect(jobKey(release, "needs")).toBe("[pack, publish]");
       expect(jobPermissions(release)).toEqual({ contents: "write" });
-      expect(jobKey(release, "environment")).toBe("release");
+    });
+
+    // It needs the publish, which runs only once the environment's reviewers approve; a second
+    // environment here would ask them again for a step that publishes nothing to npm.
+    it("is not in the release environment: only the publish asks for approval", () => {
+      expect(jobKey(release, "environment")).toBe("");
     });
 
     it("creates the release through the release script, with the run's own token", () => {
@@ -219,7 +246,7 @@ describe("the pack workflow (release-pack.yml), which pull requests run too", ()
     });
 
     it("uses no dependency cache, so nothing another run saved goes into a release", () => {
-      expect(pack).not.toMatch(/cache/);
+      expect(pack).not.toMatch(CACHE);
     });
   });
 
@@ -229,8 +256,12 @@ describe("the pack workflow (release-pack.yml), which pull requests run too", ()
 
     it("runs after the pack, with the Node the publish job uses, and installs nothing", () => {
       expect(jobKey(dryRun, "needs")).toBe("pack");
-      expect(stepMap(dryRunSteps[1] ?? "", "with")).toEqual({ "node-version": PUBLISH_NODE });
-      expect(dryRun).not.toMatch(/pnpm|npm (ci|install)|cache/);
+      expect(stepMap(dryRunSteps[1] ?? "", "with")).toEqual({
+        "node-version": PUBLISH_NODE,
+        "package-manager-cache": "false",
+      });
+      expect(dryRun).not.toMatch(/pnpm|npm (ci|install)/);
+      expect(dryRun).not.toMatch(CACHE);
     });
 
     it("runs the publish script as the publish job does, with a dry run it cannot turn off", () => {
@@ -280,6 +311,18 @@ describe.each(Object.entries(RELEASE_WORKFLOWS))("%s, as a whole", (name, workfl
         expect(stepMap(step, "with"), `${name} ${job}`).toEqual({ "persist-credentials": "false" });
       }
     }
+  });
+
+  it("turns off setup-node's package-manager cache wherever it sets up Node", () => {
+    let setups = 0;
+    for (const job of jobNames(workflow)) {
+      for (const step of steps(jobBlock(workflow, job))) {
+        if (stepUses(step)?.startsWith("actions/setup-node@") !== true) continue;
+        setups += 1;
+        expect(stepMap(step, "with")["package-manager-cache"], `${name} ${job}`).toBe("false");
+      }
+    }
+    expect(setups).toBeGreaterThan(0);
   });
 
   it("interpolates no expression into a script: values reach a step through env", () => {
@@ -373,17 +416,14 @@ describe("the release's steps, run", () => {
   function bash(script: string, environment: Record<string, string>) {
     const bin = join(environment.RUNNER_TEMP ?? "", "bin");
     mkdirSync(bin, { recursive: true });
-    writeFileSync(
-      join(bin, "npm"),
-      '#!/bin/bash\nif [ "$1" = --version ]; then echo 11.21.3; exit 0; fi\nprintf \'%s \' "$@" >> "$RUNNER_TEMP/npm-calls"\necho >> "$RUNNER_TEMP/npm-calls"\n',
-    );
+    writeFileSync(join(bin, "npm"), stubNpm("NPM_CALLS"));
     chmodSync(join(bin, "npm"), 0o755);
+    const record = join(environment.RUNNER_TEMP ?? "", "npm-calls");
     const run = spawnSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c", script], {
       cwd: ROOT,
       encoding: "utf8",
-      env: { PATH: `${bin}:${process.env.PATH ?? ""}`, ...environment },
+      env: { PATH: `${bin}:${process.env.PATH ?? ""}`, NPM_CALLS: record, ...environment },
     });
-    const record = join(environment.RUNNER_TEMP ?? "", "npm-calls");
     const calls = existsSync(record)
       ? readFileSync(record, "utf8").split("\n").filter(Boolean)
       : [];
@@ -426,7 +466,10 @@ describe("the release's steps, run", () => {
       });
       expect(run.status, run.stderr).toBe(0);
       expect(calls).toHaveLength(SHIPPED_PACKAGE_DIRECTORIES.length);
-      for (const call of calls) expect(call).toMatch(/^publish \S+\.tgz .*--dry-run --offline $/);
+      for (const call of calls)
+        expect(call).toMatch(
+          /^publish \S+\.tgz .*--dry-run --offline --userconfig \S+ --globalconfig \S+ $/,
+        );
     },
     TIMEOUT,
   );
