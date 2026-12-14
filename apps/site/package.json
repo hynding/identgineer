@@ -12,6 +12,7 @@
     "test:browser:parts": "node browser/parts.ts --check",
     "test:lighthouse": "vitest run --config vitest.lighthouse.config.ts",
     "test:apache": "vitest run --config vitest.apache.config.ts",
+    "grade:headers": "node apache/grade.ts",
     "lighthouse": "node lighthouse/run.ts",
     "lighthouse:check": "node lighthouse/run.ts --check"
   },
