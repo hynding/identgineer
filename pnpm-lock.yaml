@@ -7,6 +7,8 @@ settings:
 overrides:
   cross-spawn: 7.1.2
 
+pnpmfileChecksum: sha256-5w0sMWO8ZEZSHYv+3XamiM7aAw4DJPpMznI6r0fznKM=
+
 importers:
 
   .:

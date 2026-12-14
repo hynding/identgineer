@@ -43,7 +43,7 @@ function pack(directory: ShippedPackageDirectory): Buffer {
 /** The packed package.json, read from the tar stream (its 512-byte headers, then the file). */
 function packedManifest(tarball: Buffer): Record<string, unknown> {
   const tar = gunzipSync(tarball);
-  for (let offset = 0; offset + 512 <= tar.length; ) {
+  for (let offset = 0; offset + 512 <= tar.length;) {
     const name = tar.toString("utf8", offset, offset + 100).replace(/\0.*$/s, "");
     const size = Number.parseInt(tar.toString("utf8", offset + 124, offset + 136).trim(), 8);
     if (name === "") break;
