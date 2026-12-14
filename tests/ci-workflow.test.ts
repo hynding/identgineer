@@ -133,6 +133,74 @@ describe.each([
   });
 });
 
+// The built site as shared hosting serves it: a real Apache over the build, with the .htaccess the
+// build writes, answering as the local server does, and every page graded A+.
+describe("the site-apache job", () => {
+  const steps = commands("site-apache");
+  const block = jobBlock("site-apache");
+  const at = (command: string): number => steps.indexOf(command);
+  const BUILD = 'pnpm --filter "@identgineer/site..." build';
+  const TEST = "pnpm --filter @identgineer/site test:apache";
+  const GRADE = "pnpm --filter @identgineer/site grade:headers";
+  const INSTALL = "      - uses: ./.github/actions/install-apache\n";
+
+  it("exists, builds the site, then compares Apache with the local server and grades every page", () => {
+    expect(block).not.toBe("");
+    expect([at(BUILD), at(TEST), at(GRADE)].every((index) => index >= 0)).toBe(true);
+    expect(at(BUILD)).toBeLessThan(at(TEST));
+    expect(at(TEST)).toBeLessThan(at(GRADE));
+  });
+
+  it("installs Apache through the local action, after the checkout that provides it and before the tests", () => {
+    const install = block.indexOf(INSTALL);
+    expect(install).toBeGreaterThanOrEqual(0);
+    expect(block.indexOf("uses: actions/checkout@")).toBeLessThan(install);
+    expect(install).toBeLessThan(block.indexOf(TEST));
+  });
+
+  it("is held to what the other jobs are: actions pinned by full commit, no stored credentials, no secrets", () => {
+    const uses = [...block.matchAll(/^\s+- uses: (\S+)/gm)].map((match) => match[1] ?? "");
+    for (const action of uses.filter((name) => !name.startsWith("./"))) {
+      expect(action).toMatch(/@[0-9a-f]{40}$/);
+    }
+    expect(
+      block.match(/uses: actions\/checkout@\S+ # \S+\n\s+with:\n\s+persist-credentials: false/g),
+    ).toHaveLength(1);
+    expect(block).not.toMatch(/secrets\./);
+    expect(block).not.toMatch(/permissions:/);
+  });
+});
+
+describe("the Apache install", () => {
+  const read = (name: string): string => {
+    const path = new URL(`../.github/actions/${name}/action.yml`, import.meta.url);
+    return existsSync(path) ? readFileSync(path, "utf8") : "";
+  };
+  const APACHE = read("install-apache");
+  const BROWSER = read("install-browser");
+  const stepsOf = (action: string): string[] => action.split(/^ {4}- /m).slice(1);
+  const REMOVE = "name: Remove the Microsoft package source\n";
+
+  it("is a local composite action", () => {
+    expect(APACHE).toMatch(/^runs:\n {2}using: composite$/m);
+  });
+
+  it("removes the Microsoft package source first, with the very step the browser install runs", () => {
+    const [first] = stepsOf(APACHE);
+    expect(first?.startsWith(REMOVE)).toBe(true);
+    expect(first).toBe(stepsOf(BROWSER).find((step) => step.startsWith(REMOVE)));
+  });
+
+  it("installs Ubuntu's Apache alone, strictly: nothing hides a failure", () => {
+    const install = stepsOf(APACHE).find((step) => step.includes("apt-get install")) ?? "";
+    expect(install).toContain("sudo apt-get update");
+    expect(install).toContain("sudo apt-get install --yes --no-install-recommends apache2-bin");
+    expect(install).not.toMatch(/\|\| true|continue-on-error|--allow-unauthenticated|--force/);
+    expect(APACHE).not.toMatch(/continue-on-error|secrets\./);
+    expect(APACHE).not.toMatch(/^\s+(?:- )?uses:/m);
+  });
+});
+
 describe("the workflow as a whole", () => {
   it("has only read permission for the whole workflow, and publishes nothing anywhere", () => {
     expect(WORKFLOW).toMatch(/^permissions:\n {2}contents: read\n/m);
