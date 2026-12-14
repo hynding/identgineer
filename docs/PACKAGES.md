@@ -165,7 +165,7 @@ what makes `brand` build: a workspace link would resolve to source, which tsc wo
   holds, so one that leaves the package (`../tokens/README.md`) fails: write the repository's
   absolute URL. Links in code blocks and code spans are examples and are not read.
 
-The entry check needs no network. The third-party packages the tarballs declare (`@stencil/core`, a dependency of the components, and `react`, `react-dom` and `@types/react`, the
+The entry check needs no network. The third-party packages the tarballs declare (`@stencil/core`, a dependency of the components, and `react` and `@types/react`, the
 peers of `@identgineer/react`) are linked into the clean project from this
 workspace's installation, and nothing else is: a tarball that imports a package it does not declare
 fails to resolve it, instead of finding a copy the workspace happens to provide. The scripts run
@@ -231,8 +231,9 @@ holds the committed allowlist to these three cases.
 
 `@identgineer/react` has one entry and no side effects of its own. Its manifest differs from the
 others in three ways: `@identgineer/components` is a dependency (written `0.0.0` in the tarball),
-`react` and `react-dom` are peer dependencies of `^18.2.0 || ^19.0.0`, and `@types/react` is an
-optional peer of the same range. A wrapper takes its props from `JSX.<Element>` of the components'
+`react` is a peer dependency of `^18.2.0 || ^19.0.0`, and `@types/react` is an
+optional peer of the same range. `react-dom` is not a peer: no file of the package imports it, so
+it is a development dependency, for the tests that render. A wrapper takes its props from `JSX.<Element>` of the components'
 declarations and defines its element through that element's own entry
 (`@identgineer/components/custom-elements/idg-*`), so the two packages cannot drift in types, and an
 unused wrapper takes its element out of a bundle with it.
@@ -243,12 +244,32 @@ rewrites them, the package's build does the same, and a test fails when a commit
 what the declarations generate. Its `typecheck` reads the components' types from source (as the site's
 does), so it runs before the components are built; the build and the gate read the built ones.
 
-The gate holds the package to a consumer file (`react-usage.ts`, in `scripts/tarball-gate/run.ts`):
-refs typed with `HTMLIdgInputElement`, a typed event handler, `spellcheck="false"` and
-`disabled={false}`, and four lines that must be errors (`@ts-expect-error`: a boolean for the string
-`spellcheck`, an event the element lacks, a ref of another element, a string for a boolean). The
-example app under `examples/react` installs the tarballs and is built and driven in a browser by the
-`react-example` CI job; see its README.
+The gate holds the package to what a project writes against it, in the clean consumer project:
+
+- `react-usage.ts` (in `scripts/tarball-gate/run.ts`): refs typed with `HTMLIdgInputElement`, a typed
+  event handler, `spellcheck="false"` and `disabled={false}`, the host's `spellCheck` accepted on an
+  element that has no `spellcheck` of its own, and lines that must be errors (`@ts-expect-error`: a
+  boolean for the string `spellcheck`, the host's `spellCheck` on the input, an event the element
+  lacks, a ref of another element, a string for a boolean).
+- `react-wrapper-checks.ts`, written from the components' declarations
+  (`scripts/tarball-gate/react-wrapper-checks.ts`): for every one of the wrappers, that the component,
+  its props, a property, an event's detail and its ref are not `any`, and that the ref is the
+  element. A wrapper that decays to `any` accepts every prop, so each one is held to this.
+- Every `ts` and `tsx` block of `packages/react/README.md`, as a file of its own
+  (`scripts/tarball-gate/readme-snippets.ts`), so what the README shows cannot stop compiling.
+
+`@identgineer/react` also exports `toast`, which defines `idg-toast-region` and `idg-toast` before it
+calls the components' own `toast`, so an app needs no import from `@identgineer/components`. A form
+control's `form` (and the button's `name`) is set as an attribute, because the element has no
+property for it: React 19 would otherwise set the read-only `form` property, which does nothing.
+
+The example app under `examples/react` installs the tarballs and is built and driven in a browser by
+the `react-example` CI job; see its README. It installs with no lockfile, with a minimum release age
+of three days (`--config.minimum-release-age=4320`), so a package published in the last three days
+is not picked up, and `pnpm audit --audit-level=high` blocks the job. **A new high advisory in the
+example's toolchain therefore fails that job, by design**: the example installs what a user would, so
+a user would see the advisory too. Fix it by moving the example's pinned version, not by relaxing
+the audit.
 
 ## What the tarballs hold
 
@@ -263,7 +284,7 @@ sizes:
 | `identity`   |    87 |         72,624 |          248,401 |
 | `tracking`   |   107 |         65,828 |          219,155 |
 | `components` |   840 |      1,618,932 |        6,924,256 |
-| `react`      |   133 |         16,040 |           74,541 |
+| `react`      |   135 |         18,678 |           83,226 |
 
 Each tarball holds `package.json`, `README.md`, `LICENSE` and the built folder. The components
 tarball also holds Stencil's `loader` folder and keeps the CommonJS output (`dist/cjs`, 27 chunks
@@ -289,7 +310,9 @@ For the maintainer, before the first publish:
    `index.cjs.js`; they ship but no `exports` entry reaches them. Add a `require` condition, or
    drop them from `files`, when you decide whether CommonJS is supported.
 7. **How the wrappers relate to the components.** `@identgineer/components` is a dependency of
-   `@identgineer/react`, so installing the wrappers installs the elements. Make it a peer if a
-   project should choose the components' version itself.
+   `@identgineer/react`, so installing the wrappers installs the elements, at the exact version the wrappers were generated
+   from. Two different copies of the components in one app would define `idg-` elements twice and the
+   second definition would fail, so an app that also installs `@identgineer/components` itself keeps
+   it at that version. Make it a peer if a project should choose the components' version itself.
 8. **Fields not set:** `homepage`, `bugs` and `keywords`; `repository` names
    `github.com/hynding/identgineer`.
