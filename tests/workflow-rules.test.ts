@@ -408,6 +408,122 @@ describe("the workflow rules, on a workflow written to break one", () => {
     expect(rulesBroken("new.yml", replaced(GOOD, from, to))).toContain(rule);
   });
 
+  it.each(
+    (
+      [
+        [
+          "anchors a key",
+          "    runs-on: ubuntu-latest\n",
+          "    &k runs-on: ubuntu-latest\n",
+          "yaml",
+        ],
+        [
+          "anchors a value it never reads",
+          "    runs-on: ubuntu-latest\n",
+          "    runs-on: &runner ubuntu-latest\n",
+          "yaml",
+        ],
+        [
+          "merges keys into a job",
+          "    timeout-minutes: 10\n",
+          "    timeout-minutes: 10\n    <<:\n      continue-on-error: true\n",
+          "yaml",
+        ],
+        [
+          "fills a matrix entry from the event",
+          "        part: [a, b]\n",
+          "        part: [a, b]\n        include:\n          - part: ${{ github.head_ref }}\n",
+          "run-expression",
+        ],
+        [
+          "reads a secret in a condition without ${{ }}",
+          "      - run: |\n",
+          "      - if: secrets.NPM_TOKEN != ''\n        run: |\n",
+          "secrets",
+        ],
+        [
+          "reads the github context by a computed index",
+          "TITLE: ${{ github.event.pull_request.title }}",
+          "TITLE: ${{ github[matrix.part] }}",
+          "secrets",
+        ],
+        [
+          "reads a secret inside a computed index",
+          "TITLE: ${{ github.event.pull_request.title }}",
+          "TITLE: ${{ github.event.pull_request[secrets.NPM_TOKEN] }}",
+          "secrets",
+        ],
+        [
+          "hides an expression after }} in a string",
+          SCRIPT_LINE,
+          `      - run: echo \${{ format('}}', github.head_ref) }}\n`,
+          "run-expression",
+        ],
+        [
+          "leaves an expression open",
+          SCRIPT_LINE,
+          "      - run: echo ${{ github.head_ref\n",
+          "run-expression",
+        ],
+        [
+          "lets a job continue past a failure",
+          "    timeout-minutes: 10\n",
+          "    timeout-minutes: 10\n    continue-on-error: true\n",
+          "continue-on-error",
+        ],
+        [
+          "gives a job a permission level that is not one",
+          "    timeout-minutes: 10\n",
+          "    timeout-minutes: 10\n    permissions:\n      contents: admin\n",
+          "job-permissions",
+        ],
+        [
+          "gives a job no time at all",
+          "    timeout-minutes: 10\n",
+          "    timeout-minutes: 0\n",
+          "timeout",
+        ],
+      ] as const
+    ).map(([what, from, to, rule]) => [what, rule, from, to] as const),
+  )("a workflow that %s breaks the rule %s", (_what, rule, from, to) => {
+    expect(rulesBroken("new.yml", replaced(GOOD, from, to))).toContain(rule);
+  });
+
+  // tests/workflow-text.ts reads the workflows line by line for the per-workflow tests; whatever
+  // it would misread is refused, so those tests read every workflow as GitHub does.
+  it.each([
+    ["a quoted key", SCRIPT_LINE, '      - "run": echo hi\n'],
+    ["a key spaced from its colon", SCRIPT_LINE, "      - run : echo hi\n"],
+    ["an explicit key", SCRIPT_LINE, "      - ? run\n        : echo hi\n"],
+    ["an item spaced from its dash", SCRIPT_LINE, "      -   run: echo hi\n"],
+    ["an item on the line after its dash", SCRIPT_LINE, "      -\n        run: echo hi\n"],
+    ["a block header with an indicator", SCRIPT_LINE, "      - run: |2\n          echo hi\n"],
+    ["a block header with a comment", SCRIPT_LINE, "      - run: | # why\n          echo hi\n"],
+    ["a plain scalar over two lines", SCRIPT_LINE, "      - run: echo\n          hi\n"],
+  ])("refuses %s as layout", (_what, from, to) => {
+    expect(rulesBroken("new.yml", replaced(GOOD, from, to))).toEqual(["layout"]);
+  });
+
+  it.each([
+    [
+      "a condition on the event",
+      "      - run: |\n",
+      "      - if: github.event.pull_request.draft == false\n        run: |\n",
+    ],
+    [
+      "a function and a string in an input",
+      "          node-version-file: .nvmrc\n",
+      "          node-version-file: ${{ format('{0}.nvmrc', github.ref) }}\n",
+    ],
+    [
+      "a literal index",
+      "          node-version-file: .nvmrc\n",
+      "          node-version-file: ${{ needs['build'].outputs.file }}\n",
+    ],
+  ])("reads %s as GitHub does, and finds nothing wrong", (_what, from, to) => {
+    expect(workflowViolations("new.yml", replaced(GOOD, from, to))).toEqual([]);
+  });
+
   it("lets only a reviewed job read the run's token, and only into env", () => {
     const token = replaced(
       GOOD,

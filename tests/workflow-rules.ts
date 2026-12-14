@@ -326,19 +326,15 @@ function parseFile(file: string, text: string, workflow: boolean): ParsedFile {
       }
       const name = key.value;
       if (name === "<<") yamlProblem(`${path.join(".")}: a merge key`);
-      if (isAlias(key) || key.anchor !== undefined || key.tag !== undefined) {
+      if (key.anchor !== undefined || key.tag !== undefined) {
         yamlProblem(`${path.join(".")}: an anchored or tagged key`);
       }
       const keyStart = key.range?.[0] ?? 0;
       const keyEnd = key.range?.[1] ?? 0;
       const childPath = [...path, name];
       if (node.flow !== true) {
-        const prefix = text.slice(text.lastIndexOf("\n", keyStart - 1) + 1, keyStart);
         const written =
-          key.type === Scalar.PLAIN &&
-          text[keyEnd] === ":" &&
-          /^ *(?:- )?$/.test(prefix) &&
-          columnOf(text, keyStart) === indent;
+          key.type === Scalar.PLAIN && text[keyEnd] === ":" && columnOf(text, keyStart) === indent;
         if (!written) {
           layoutProblem(
             keyStart,
@@ -504,7 +500,7 @@ function expressionViolations(context: Context, root: JsonMap): void {
         const literalMatrixValue =
           matrixName !== undefined && (matrices.get(job)?.has(matrixName) ?? false);
         if (position === "script") {
-          if (!(context.workflow && literalMatrixValue)) {
+          if (!literalMatrixValue) {
             report(
               context,
               "run-expression",
