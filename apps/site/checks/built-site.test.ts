@@ -12,6 +12,7 @@ import {
 } from "../scripts/security-headers";
 import { BACKEND_META, TRACKING_KEY_META, siteBackendFrom } from "../src/account/backend";
 import { styleAttributesWrittenIn } from "./markup-style-attributes";
+import { scriptsIn } from "./page-scripts";
 import { tableCardsCss } from "../src/content/table-cards";
 import { generatedRoutes } from "../src/reference/generated-routes";
 import { SAMPLE_PICTURES } from "../src/sandbox/catalogue";
@@ -186,8 +187,13 @@ describe.skipIf(!built)("the built site", () => {
         .find((directive) => directive.startsWith("script-src "))
         ?.split(" ")
         .slice(1);
+      // The file read again by a second parser, which also reads the bytes each inline script is
+      // written as: a browser hashes those bytes, not a parser's text.
+      const read = scriptsIn(readFileSync(join(WWW, file), "utf8"));
+      expect(read.handlers).toEqual([]);
       if (file !== SANDBOX_PAGE) {
         expect(inline).toEqual([]);
+        expect(read.inline).toEqual([]);
         expect(scriptSources).toEqual(["'self'"]);
         return;
       }
@@ -197,12 +203,11 @@ describe.skipIf(!built)("the built site", () => {
       for (const attribute of ["async", "defer", "type", "nonce"]) {
         expect(mark?.hasAttribute(attribute), attribute).toBe(false);
       }
-      // The hash of the bytes as served, read from the file rather than the parsed element.
-      const html = readFileSync(join(WWW, file), "utf8");
-      const written = [...html.matchAll(/<script>([^<]*)<\/script>/g)].map((match) => match[1]);
-      expect(written).toHaveLength(1);
-      expect(written[0]).toBe(mark?.textContent);
-      expect(scriptSources).toEqual(["'self'", scriptSource(written[0] ?? "")]);
+      // The hash of the bytes as served: the text read, written exactly once as it is read.
+      expect(read.inline).toEqual([
+        { text: mark?.textContent, place: "head", attributes: [], written: true },
+      ]);
+      expect(scriptSources).toEqual(["'self'", scriptSource(read.inline[0]?.text ?? "")]);
     },
   );
 
@@ -289,9 +294,10 @@ describe.skipIf(!built)("the built site", () => {
   it("serves the sandbox's page and preview frame with their own policies, and lets the frame's opaque origin read every file it loads, and only those", () => {
     const { files } = headersFile;
     const sitePolicy = policy;
-    const mark = /<script>([^<]*)<\/script>/.exec(
-      readFileSync(join(WWW, SANDBOX_PAGE), "utf8"),
-    )?.[1];
+    const [read, ...others] = scriptsIn(readFileSync(join(WWW, SANDBOX_PAGE), "utf8")).inline;
+    expect(others).toEqual([]);
+    expect(read?.written).toBe(true);
+    const mark = read?.text;
     expect(mark).toBeDefined();
     expect(files[SANDBOX_PAGE]).toEqual({
       "Content-Security-Policy": sitePolicy

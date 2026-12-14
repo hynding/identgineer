@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { scriptsIn } from "../checks/page-scripts";
 import { renderDocument, renderFrameDocument, type DocumentAssets } from "./document";
 import type { PageMetadata } from "./metadata";
 
@@ -52,10 +53,12 @@ describe("the document a page is rendered from", () => {
       component: "site-sandbox-page",
       assets: { ...ASSETS, inlineScript: script },
     });
-    expect(own).toContain(`<script>${script}</script>`);
+    expect(scriptsIn(own).inline).toEqual([
+      { text: script, place: "head", attributes: [], written: true },
+    ]);
     expect(own.indexOf(`<script>${script}`)).toBeGreaterThan(own.indexOf("/assets/bootstrap.js"));
     expect(own.indexOf(`<script>${script}`)).toBeLessThan(own.indexOf("/assets/tokens.css"));
-    expect(html).not.toMatch(/<script>/);
+    expect(scriptsIn(html).inline).toEqual([]);
   });
 
   it("links every stylesheet as a render-blocking link, tokens first", () => {
