@@ -45,7 +45,7 @@ function withChange(name: string, content: string): Map<string, string> {
 }
 
 /** Where each of the build's chunks went: its old name to its new one. */
-function renames(build: ReadonlyMap<string, string>): Map<string, string> {
+function renames(build: ReadonlyMap<string, string>): ReadonlyMap<string, string> {
   const named = namedByContent(build, new Set([ENTRY]));
   return named.renames;
 }
@@ -164,7 +164,7 @@ describe("naming the client build's chunks by their final bytes", () => {
         ]),
         new Set(),
       ),
-    ).toThrow("p-AAAAAAAA.js and p-AAAAAAAA.entry.js have one name, p-AAAAAAAA");
+    ).toThrow("p-AAAAAAAA.entry.js and p-AAAAAAAA.js have one name, p-AAAAAAAA");
   });
 
   it("refuses a file of the build it cannot name", () => {
@@ -174,10 +174,12 @@ describe("naming the client build's chunks by their final bytes", () => {
   });
 
   it("refuses two names that a host which ignores case would take for one", () => {
-    expect(() => checkDistinctNames(["p-abcdefgh.js", "p-12345678.js", "p-ABCDEFGH.js"])).toThrow(
-      "p-ABCDEFGH.js and p-abcdefgh.js would be one file on a host that ignores case",
-    );
-    expect(() => checkDistinctNames(["p-abcdefgh.js", "p-ABCDEFGi.js"])).not.toThrow();
+    expect(() => {
+      checkDistinctNames(["p-abcdefgh.js", "p-12345678.js", "p-ABCDEFGH.js"]);
+    }).toThrow("p-abcdefgh.js and p-ABCDEFGH.js would be one file on a host that ignores case");
+    expect(() => {
+      checkDistinctNames(["p-abcdefgh.js", "p-ABCDEFGi.js"]);
+    }).not.toThrow();
   });
 });
 
@@ -207,6 +209,6 @@ describe("naming a built folder's chunks by their final bytes", () => {
     expect(() => nameBuildByContent(folder, ENTRY)).toThrow(
       "build/p-AAAAAAAA.js is not UTF-8 text, so it cannot be renamed in",
     );
-    expect(readdirSync(folder).sort()).toEqual([ENTRY, "p-AAAAAAAA.js"]);
+    expect(readdirSync(folder).sort()).toEqual(["p-AAAAAAAA.js", ENTRY]);
   });
 });
