@@ -146,7 +146,7 @@ describe("docs/SECURITY-MODEL.md", () => {
 
   it("says that it checks a quoted title exists, not that the test proves the control", () => {
     expect(MODEL).toMatch(
-      /checks that each quoted title is in its file[^.]*not that the test proves/,
+      /checks\s+that\s+each\s+quoted\s+title\s+is\s+in\s+its\s+file[^.]*not\s+that\s+the\s+test\s+proves/,
     );
   });
 

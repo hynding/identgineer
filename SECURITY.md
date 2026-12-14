@@ -37,9 +37,10 @@ still open.
 
 ## Checks in the repository
 
-- Every workflow and local action is held to one set of rules (least permissions, actions pinned
-  by commit, no stored token, no untrusted expression in a script, no secret, a timeout on every
-  job) by `tests/workflow-rules.test.ts`.
+- Every workflow and local action is parsed as YAML and held to one set of rules (least
+  permissions, actions pinned by commit, no stored token, no untrusted expression in a script, no
+  secret or run token outside a reviewed job, GitHub-hosted runners, no container image, a timeout
+  on every job) by `tests/workflow-rules.test.ts`.
 - The install policy (one lockfile, frozen installs, exact versions, no install script but
   reviewed ones, a minimum release age, registry-only resolutions) is held by
   `tests/install-policy.test.ts`.
@@ -65,7 +66,11 @@ repository's settings; each states what was observed through GitHub's API on 202
 3. **Rulesets** for `main` and the release tags: there were none, and `main` had no branch
    protection. Add them as step 4 of "Going live" in `docs/PUBLISHING.md` describes: a pull request
    and the CI checks before merging, no force push, no deletion; and for `release-*` tags, no
-   update, deletion or force push.
+   update, deletion or force push. In the branch ruleset, also require review from code owners:
+   `.github/CODEOWNERS` gives the workflows, the secret scan and its allowlist, the workflow rules
+   and the release to the maintainer, and without that requirement a pull request that changes
+   them only asks for the review. Requiring pull requests also closes the gap the commit scan
+   leaves for pushes made directly to `main`.
 4. **Dependency graph, Dependabot alerts and Dependabot security updates**: the dependency graph was
    off. On 2026-12-14 GitHub's API answered 404 for the repository's SBOM and the dependency review
    job failed with 403 (Forbidden) for that reason. Dependency review

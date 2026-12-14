@@ -1,0 +1,8 @@
+# What a pull request could change to let itself through: the workflows and the local action, the
+# secret scan and its allowlist, the rules every workflow is held to, and the release. A review by
+# the code owner is requested for each; a ruleset that requires it makes it binding (SECURITY.md).
+/.github/ @hynding
+/scripts/secret-scan/ @hynding
+/tests/workflow-rules.ts @hynding
+/tests/workflow-rules.test.ts @hynding
+/scripts/release/ @hynding
