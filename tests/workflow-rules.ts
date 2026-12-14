@@ -1,9 +1,26 @@
 // The rules every workflow and local action of the repository is held to, in one place, so that a
-// workflow added later cannot escape them (tests/workflow-rules.test.ts lists the folders). They read
-// the workflow's text as tests/workflow-text.ts does, and the layout rule refuses whatever that reader
-// would misread, so nothing can hide from the other rules by being written differently.
+// workflow added later cannot escape them (tests/workflow-rules.test.ts lists the folders). Each file
+// is parsed as YAML, as GitHub reads it, and the rules apply to what the parser returns: a key quoted,
+// spaced or written as an explicit key is the same key, and a script in any scalar style is the same
+// script. What a parse would leave open to more than one reading (anchors, aliases, merge keys, tags,
+// several documents, duplicate keys, any parse warning) is refused before any rule runs.
+//
+// The layout rule refuses, besides, whatever tests/workflow-text.ts, the reader the per-workflow
+// tests use, would misread: keys that are not written `key:` at the indentation of their level,
+// multi-line plain or quoted scalars, block scalar headers other than `|`, `|-`, `>` and `>-`, flow
+// mappings, tabs, and lines after the jobs that are not part of them.
 import { basename } from "node:path";
-import { jobBlock, jobKey, jobNames, topLevel } from "./workflow-text.ts";
+import {
+  isAlias,
+  isMap,
+  isScalar,
+  isSeq,
+  parseAllDocuments,
+  Scalar,
+  type Node,
+  type YAMLMap,
+  type YAMLSeq,
+} from "yaml";
 
 export interface Violation {
   readonly rule: string;
@@ -61,311 +78,668 @@ export const JOB_WRITE_GRANTS: Readonly<
 /** The secrets a workflow may read, by file. None: publishing is by OIDC and nothing else needs one. */
 export const SECRETS_ALLOWED: Readonly<Record<string, readonly string[]>> = {};
 
+/**
+ * The jobs that may read the run's own token (`github.token`), by workflow file, and only into a
+ * step's `env`: the GitHub release is created with it, under the job's reviewed write grant.
+ */
+export const TOKEN_READS: Readonly<Record<string, readonly string[]>> = {
+  "release.yml": ["github-release"],
+};
+
+/** GitHub-hosted runners only: a self-hosted runner keeps state from one run to the next. */
+export const RUNNERS: ReadonlySet<string> = new Set([
+  "ubuntu-latest",
+  "ubuntu-24.04",
+  "ubuntu-22.04",
+]);
+
 /** The longest a job may run, in minutes: GitHub's default is six hours. */
 const LONGEST_JOB_MINUTES = 60;
 
-/** The only expressions a workflow's script may hold: matrix values, which the workflow itself lists. */
-const TRUSTED_IN_SCRIPT = /^matrix\.[A-Za-z_][\w-]*$/;
+/**
+ * What an expression may read where its value is not a script, an `env` entry or a condition: an
+ * action's input, a job's output, a name or a group. None of it is chosen by whoever opens a pull
+ * request.
+ */
+const TRUSTED_REFERENCES: readonly RegExp[] = [
+  /^runner\.[\w-]+$/,
+  /^steps\.[\w-]+\.outputs\.[\w-]+$/,
+  /^needs\.[\w-]+\.outputs\.[\w-]+$/,
+  /^jobs\.[\w-]+\.outputs\.[\w-]+$/,
+  /^inputs\.[\w-]+$/,
+  /^github\.(?:ref|ref_name|sha|workflow|event_name|repository|run_id|run_attempt)$/,
+  /^github\.event\.repository\.default_branch$/,
+];
 
-const indentOf = (line: string): number => line.length - line.trimStart().length;
+type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
+type JsonMap = Record<string, Json>;
 
-/** The lines of the file that are YAML structure: not the contents of a `|` or `>` block. */
-function structuralLines(text: string): { line: string; number: number }[] {
-  const result: { line: string; number: number }[] = [];
-  let blockIndent: number | undefined;
-  text.split("\n").forEach((line, index) => {
-    if (blockIndent !== undefined) {
-      if (line.trim() === "" || indentOf(line) > blockIndent) return;
-      blockIndent = undefined;
+const isJsonMap = (value: Json | undefined): value is JsonMap =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+// ---------------------------------------------------------------------------------------------
+// Expressions
+
+/** The text inside each `${{ }}` of a string, read past `}}` inside a quoted string. */
+export function expressionsOf(text: string): string[] {
+  const found: string[] = [];
+  let at = text.indexOf("${{");
+  while (at !== -1) {
+    let index = at + 3;
+    let end = -1;
+    while (index < text.length) {
+      if (text[index] === "'") {
+        const close = text.indexOf("'", index + 1);
+        index = close === -1 ? text.length : close + 1;
+        continue;
+      }
+      if (text.startsWith("}}", index)) {
+        end = index;
+        break;
+      }
+      index += 1;
     }
-    result.push({ line, number: index + 1 });
-    if (/:\s*[|>][+-]?\s*$/.test(line)) blockIndent = indentOf(line);
-  });
-  return result;
+    // An expression left open is read to the end, so nothing after it escapes the rules.
+    found.push(text.slice(at + 3, end === -1 ? text.length : end));
+    at = end === -1 ? -1 : text.indexOf("${{", end + 2);
+  }
+  return found;
 }
 
-/** Each `run` script: a one-line value, or the lines of its block. */
-function runScripts(text: string): string[] {
-  const lines = text.split("\n");
-  const scripts: string[] = [];
-  lines.forEach((line, index) => {
-    const found = /^(\s*)(?:- )?run:\s*(.*)$/.exec(line);
-    if (found === null) return;
-    const value = found[2] ?? "";
-    if (!/^[|>][+-]?\s*$/.test(value)) {
-      scripts.push(value);
+const LITERALS = new Set(["true", "false", "null"]);
+
+/**
+ * The context properties an expression reads, lower-cased, with a literal index as a property
+ * (`secrets['A']` is `secrets.a`) and any other index as `*`. Function names are not references;
+ * their arguments are.
+ */
+export function referencesOf(expression: string): string[] {
+  const references: string[] = [];
+  let index = 0;
+  const skipSpaces = (): void => {
+    while (/\s/.test(expression[index] ?? "")) index += 1;
+  };
+  while (index < expression.length) {
+    const character = expression[index] ?? "";
+    if (character === "'") {
+      const close = expression.indexOf("'", index + 1);
+      index = close === -1 ? expression.length : close + 1;
+      continue;
+    }
+    if (/\d/.test(character)) {
+      while (/[\w.]/.test(expression[index] ?? "")) index += 1;
+      continue;
+    }
+    if (!/[A-Za-z_]/.test(character)) {
+      index += 1;
+      continue;
+    }
+    const start = index;
+    while (/[\w-]/.test(expression[index] ?? "")) index += 1;
+    let path = expression.slice(start, index).toLowerCase();
+    const name = path;
+    for (;;) {
+      const before = index;
+      skipSpaces();
+      if (expression[index] === "." && /[\w*-]/.test(expression[index + 1] ?? "")) {
+        index += 1;
+        const segment = index;
+        while (/[\w*-]/.test(expression[index] ?? "")) index += 1;
+        path += `.${expression.slice(segment, index).toLowerCase()}`;
+        continue;
+      }
+      if (expression[index] === "[") {
+        let depth = 0;
+        let close = index;
+        for (; close < expression.length; close += 1) {
+          const inside = expression[close];
+          if (inside === "'") {
+            const quote = expression.indexOf("'", close + 1);
+            close = quote === -1 ? expression.length : quote;
+          } else if (inside === "[") depth += 1;
+          else if (inside === "]") {
+            depth -= 1;
+            if (depth === 0) break;
+          }
+        }
+        const inner = expression.slice(index + 1, close).trim();
+        const literal = /^'((?:[^']|'')*)'$/.exec(inner);
+        path +=
+          literal === null ? ".*" : `.${(literal[1] ?? "").replace(/''/g, "'").toLowerCase()}`;
+        if (literal === null) references.push(...referencesOf(inner));
+        index = close + 1;
+        continue;
+      }
+      index = before;
+      break;
+    }
+    skipSpaces();
+    const call = expression[index] === "(" && path === name;
+    if (!call && !LITERALS.has(path)) references.push(path);
+  }
+  return references;
+}
+
+/** Whether a reference reads a secret or the run's token: `secrets`, `github.token`, or all of `github`. */
+const readsSecret = (reference: string): boolean =>
+  reference === "secrets" ||
+  reference.startsWith("secrets.") ||
+  reference === "github" ||
+  reference === "github.token" ||
+  reference === "github.*";
+
+// ---------------------------------------------------------------------------------------------
+// Parsing
+
+interface ParsedFile {
+  readonly value: Json | undefined;
+  readonly problems: Violation[];
+  readonly layout: Violation[];
+  readonly uses: readonly UsesNode[];
+}
+
+interface UsesNode {
+  readonly value: string;
+  readonly comment: string;
+  readonly jobLevel: boolean;
+  readonly line: number;
+}
+
+const lineOf = (text: string, offset: number): number => text.slice(0, offset).split("\n").length;
+const columnOf = (text: string, offset: number): number =>
+  offset - text.lastIndexOf("\n", offset - 1) - 1;
+const restOfLine = (text: string, offset: number): string => {
+  const end = text.indexOf("\n", offset);
+  return text.slice(offset, end === -1 ? text.length : end);
+};
+
+function parseFile(file: string, text: string, workflow: boolean): ParsedFile {
+  const problems: Violation[] = [];
+  const layout: Violation[] = [];
+  const uses: UsesNode[] = [];
+  const yamlProblem = (message: string): void => {
+    problems.push({ rule: "yaml", message: `${file}: ${message}` });
+  };
+  const layoutProblem = (offset: number, message: string): void => {
+    layout.push({ rule: "layout", message: `${file}:${String(lineOf(text, offset))}: ${message}` });
+  };
+  const documents = parseAllDocuments(text, {
+    uniqueKeys: true,
+    merge: false,
+    prettyErrors: false,
+    strict: true,
+  });
+  if (!Array.isArray(documents) || documents.length !== 1) {
+    yamlProblem("is not exactly one YAML document");
+    return { value: undefined, problems, layout, uses };
+  }
+  const [document] = documents;
+  if (document === undefined) return { value: undefined, problems, layout, uses };
+  for (const issue of [...document.errors, ...document.warnings]) {
+    yamlProblem(`${issue.code}: ${issue.message.split("\n")[0] ?? ""}`);
+  }
+
+  const visitNode = (node: unknown, indent: number, path: readonly string[]): void => {
+    if (isAlias(node)) {
+      yamlProblem(`${path.join(".")}: an alias`);
       return;
     }
-    const keyIndent = indentOf(line) + (line.trimStart().startsWith("- ") ? 2 : 0);
-    const body: string[] = [];
-    for (const next of lines.slice(index + 1)) {
-      if (next.trim() !== "" && indentOf(next) <= keyIndent) break;
-      body.push(next);
-    }
-    scripts.push(body.join("\n"));
-  });
-  return scripts;
-}
+    if (!isScalar(node) && !isMap(node) && !isSeq(node)) return;
+    const typed = node as Node;
+    if (typed.anchor !== undefined) yamlProblem(`${path.join(".")}: an anchor`);
+    if (typed.tag !== undefined) yamlProblem(`${path.join(".")}: an explicit tag ${typed.tag}`);
+    const start = typed.range?.[0] ?? 0;
+    if (isMap(node)) visitMap(node, indent, path, start);
+    else if (isSeq(node)) visitSeq(node, indent, path, start);
+    else visitScalar(node, path);
+  };
 
-interface Uses {
-  readonly action: string;
-  readonly comment: string;
-  readonly line: number;
-  readonly jobLevel: boolean;
-}
-
-function allUses(text: string, workflow: boolean): Uses[] {
-  return text.split("\n").flatMap((line, index) => {
-    const found = /^(\s*)(- )?uses:\s*(\S+)(?:\s+#\s*(.*?))?\s*$/.exec(line);
-    if (found === null) return [];
-    return [
-      {
-        action: found[3] ?? "",
-        comment: found[4] ?? "",
-        line: index + 1,
-        jobLevel: workflow && found[2] === undefined && (found[1] ?? "") === "    ",
-      },
-    ];
-  });
-}
-
-/** The lines of the step that holds the given line: from its dash to the next line as far out. */
-function stepAround(lines: readonly string[], index: number): string {
-  const line = lines[index] ?? "";
-  const keyIndent = indentOf(line) + (line.trimStart().startsWith("- ") ? 2 : 0);
-  const dash = keyIndent - 2;
-  let start = index;
-  while (
-    start > 0 &&
-    !(lines[start]?.slice(dash, dash + 2) === "- " && indentOf(lines[start] ?? "") === dash)
-  ) {
-    start -= 1;
-  }
-  let end = index + 1;
-  while (
-    end < lines.length &&
-    ((lines[end] ?? "").trim() === "" || indentOf(lines[end] ?? "") > dash)
-  ) {
-    end += 1;
-  }
-  return lines.slice(start, end).join("\n");
-}
-
-function pinViolations(file: string, text: string, workflow: boolean): Violation[] {
-  return allUses(text, workflow).flatMap(({ action, comment, line, jobLevel }): Violation[] => {
-    if (jobLevel || action.startsWith("./")) return [];
-    const where = `${file}:${String(line)}`;
-    const at = action.lastIndexOf("@");
-    const name = at < 0 ? action : action.slice(0, at);
-    const commit = at < 0 ? "" : action.slice(at + 1);
-    const pin = ACTION_PINS[name];
-    if (pin === undefined) {
-      return [{ rule: "pinned", message: `${where}: ${name} is not one of the reviewed actions` }];
-    }
-    if (commit !== pin.commit || comment !== pin.tag) {
-      return [
-        {
-          rule: "pinned",
-          message: `${where}: ${action} # ${comment} is not ${name}@${pin.commit} # ${pin.tag}`,
-        },
-      ];
-    }
-    return [];
-  });
-}
-
-function checkoutViolations(file: string, text: string): Violation[] {
-  const lines = text.split("\n");
-  return lines.flatMap((line, index): Violation[] => {
-    if (!/^\s*(?:- )?uses:\s*actions\/checkout@/.test(line)) return [];
-    if (/^\s+persist-credentials: false\s*$/m.test(stepAround(lines, index))) return [];
-    return [
-      {
-        rule: "checkout",
-        message: `${file}:${String(index + 1)}: checks out without persist-credentials: false`,
-      },
-    ];
-  });
-}
-
-function scriptViolations(file: string, text: string, trusted: RegExp | undefined): Violation[] {
-  return runScripts(text).flatMap((script) =>
-    [...script.matchAll(/\$\{\{(.*?)\}\}/gs)].flatMap((found): Violation[] => {
-      const expression = (found[1] ?? "").trim();
-      if (trusted?.test(expression) === true) return [];
-      return [
-        {
-          rule: "run-expression",
-          message: `${file}: a script interpolates \${{ ${expression} }}; pass it through env`,
-        },
-      ];
-    }),
-  );
-}
-
-function secretViolations(file: string, text: string): Violation[] {
-  const allowed = SECRETS_ALLOWED[basename(file)] ?? [];
-  return [
-    ...text.matchAll(/\bsecrets\s*(?:\.\s*([\w-]+)|\[\s*['"]?([^'"\]]*)['"]?\s*\])/g),
-  ].flatMap((found): Violation[] => {
-    const name = found[1] ?? found[2] ?? "";
-    if (name !== "" && allowed.includes(name)) return [];
-    return [{ rule: "secrets", message: `${file}: reads secrets${name === "" ? "" : `.${name}`}` }];
-  });
-}
-
-function continueViolations(file: string, text: string): Violation[] {
-  return /^\s*(?:- )?continue-on-error:/m.test(text)
-    ? [{ rule: "continue-on-error", message: `${file}: a step or job continues past a failure` }]
-    : [];
-}
-
-function layoutViolations(file: string, text: string): Violation[] {
-  const problems: string[] = [];
-  for (const { line, number } of structuralLines(text)) {
-    const where = `${file}:${String(number)}`;
-    if (line.includes("\t")) problems.push(`${where}: a tab`);
-    if (line.trim() === "" || line.trimStart().startsWith("#")) continue;
-    if (indentOf(line) % 2 !== 0) problems.push(`${where}: an odd indentation`);
-    if (/^\s*(?:- )?run:/.test(line)) continue;
-    const bare = line
-      .replace(/\$\{\{.*?\}\}/g, "")
-      .replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, "")
-      .replace(/\s#.*$/, "");
-    if (bare.replace(/\{\}/g, "").includes("{")) problems.push(`${where}: a mapping in flow style`);
-    if (/(?:^|:\s|-\s)[&*][A-Za-z]|<<:/.test(bare.trim())) {
-      problems.push(`${where}: a YAML anchor or alias`);
-    }
-  }
-  return problems.map((message) => ({ rule: "layout", message }));
-}
-
-/** The jobs as the reader sees them: every line two spaces in names a job, or comments on the next. */
-function jobLayoutViolations(file: string, text: string): Violation[] {
-  const found = /^jobs:\n((?: {2}.*\n|\n)*)/m.exec(text);
-  if (found === null) return [{ rule: "layout", message: `${file}: no jobs the rules can read` }];
-  const problems: string[] = [];
-  const rest = text.slice(found.index + found[0].length);
-  if (rest.trim() !== "") problems.push(`${file}: lines after the jobs that are not part of them`);
-  const lines = (found[1] ?? "").split("\n");
-  lines.forEach((line, index) => {
-    if (!/^ {2}\S/.test(line)) return;
-    if (/^ {2}[A-Za-z][\w-]*:$/.test(line)) return;
-    if (line.startsWith("  #")) {
-      const next = lines
-        .slice(index + 1)
-        .find((after) => after.trim() !== "" && !after.startsWith("  #"));
-      if (next !== undefined && /^ {2}[A-Za-z][\w-]*:$/.test(next)) return;
-    }
-    problems.push(`${file}: "${line.trim()}" is not a job the rules can read`);
-  });
-  if (jobNames(text).length === 0) problems.push(`${file}: no jobs the rules can read`);
-  return problems.map((message) => ({ rule: "layout", message }));
-}
-
-function permissionViolations(file: string, text: string): Violation[] {
-  const value = topLevel(text, "permissions").trim();
-  if (value === "{}" || value === "contents: read") return [];
-  return [
-    {
-      rule: "permissions",
-      message: `${file}: the workflow's permissions must be {} or contents: read, not ${JSON.stringify(value)}`,
-    },
-  ];
-}
-
-function jobViolations(file: string, text: string): Violation[] {
-  const granted = JOB_WRITE_GRANTS[basename(file)] ?? {};
-  return jobNames(text).flatMap((job): Violation[] => {
-    const block = jobBlock(text, job);
-    const where = `${file}: job ${job}`;
-    const problems: Violation[] = [];
-    const raw = jobKey(block, "permissions");
-    if (raw !== "") {
-      const entries =
-        raw === "{}"
-          ? []
-          : [...raw.matchAll(/^ {6}([\w-]+): (\S+)$/gm)].map((m): [string, string] => [
-              m[1] ?? "",
-              m[2] ?? "",
-            ]);
-      const listed = raw === "{}" ? 0 : raw.split("\n").filter((line) => line.trim() !== "").length;
-      if (
-        entries.length !== listed ||
-        entries.some(([, level]) => !["read", "write", "none"].includes(level))
-      ) {
-        problems.push({
-          rule: "job-permissions",
-          message: `${where}: permissions ${JSON.stringify(raw)}`,
-        });
-      } else {
-        const writes: Record<string, string> = Object.fromEntries(
-          entries.filter(([, level]) => level === "write"),
+  const visitScalar = (node: Scalar, path: readonly string[]): void => {
+    const [start, valueEnd] = node.range ?? [0, 0, 0];
+    if (node.type === Scalar.BLOCK_LITERAL || node.type === Scalar.BLOCK_FOLDED) {
+      const header = restOfLine(text, start).trimEnd();
+      if (!["|", "|-", ">", ">-"].includes(header)) {
+        layoutProblem(
+          start,
+          `${path.join(".")}: the block scalar header ${JSON.stringify(header)}`,
         );
-        const expected = granted[job] ?? {};
-        if (JSON.stringify(writes) !== JSON.stringify(expected)) {
-          problems.push({
-            rule: "job-permissions",
-            message: `${where}: may write ${JSON.stringify(writes)}, the reviewed grant is ${JSON.stringify(expected)}`,
-          });
+      }
+    } else if (text.slice(start, valueEnd).includes("\n")) {
+      layoutProblem(start, `${path.join(".")}: a plain or quoted scalar over several lines`);
+    }
+  };
+
+  const visitMap = (
+    node: YAMLMap,
+    indent: number,
+    path: readonly string[],
+    start: number,
+  ): void => {
+    if (node.flow === true) {
+      if (node.items.length > 0) layoutProblem(start, `${path.join(".")}: a mapping in flow style`);
+    }
+    for (const pair of node.items) {
+      const key = pair.key;
+      if (!isScalar(key) || typeof key.value !== "string") {
+        yamlProblem(`${path.join(".")}: a key that is not a string`);
+        continue;
+      }
+      const name = key.value;
+      if (name === "<<") yamlProblem(`${path.join(".")}: a merge key`);
+      if (isAlias(key) || key.anchor !== undefined || key.tag !== undefined) {
+        yamlProblem(`${path.join(".")}: an anchored or tagged key`);
+      }
+      const keyStart = key.range?.[0] ?? 0;
+      const keyEnd = key.range?.[1] ?? 0;
+      const childPath = [...path, name];
+      if (node.flow !== true) {
+        const prefix = text.slice(text.lastIndexOf("\n", keyStart - 1) + 1, keyStart);
+        const written =
+          key.type === Scalar.PLAIN &&
+          text[keyEnd] === ":" &&
+          /^ *(?:- )?$/.test(prefix) &&
+          columnOf(text, keyStart) === indent;
+        if (!written) {
+          layoutProblem(
+            keyStart,
+            `${childPath.join(".")}: a key not written as \`${name}:\` at column ${String(indent)}`,
+          );
+        }
+        const value = pair.value;
+        if ((isMap(value) || isSeq(value)) && value.flow !== true) {
+          if (restOfLine(text, keyEnd + 1).trim() !== "") {
+            layoutProblem(
+              keyEnd,
+              `${childPath.join(".")}: text after a key whose value is on the next lines`,
+            );
+          }
+        }
+      }
+      if (name === "uses" && isScalar(pair.value) && typeof pair.value.value === "string") {
+        const valueEnd = pair.value.range?.[1] ?? 0;
+        const comment = /^\s+#\s*(.*?)\s*$/.exec(restOfLine(text, valueEnd))?.[1] ?? "";
+        uses.push({
+          value: pair.value.value,
+          comment,
+          jobLevel: workflow && path.length === 2 && path[0] === "jobs",
+          line: lineOf(text, keyStart),
+        });
+      }
+      visitNode(pair.value, indent + 2, childPath);
+    }
+  };
+
+  const visitSeq = (
+    node: YAMLSeq,
+    indent: number,
+    path: readonly string[],
+    start: number,
+  ): void => {
+    node.items.forEach((item, index) => {
+      const itemPath = [...path, `[${String(index)}]`];
+      if (node.flow !== true && (isMap(item) || isScalar(item))) {
+        const itemStart = item.range?.[0] ?? 0;
+        if (
+          text.slice(itemStart - 2, itemStart) !== "- " ||
+          columnOf(text, itemStart) !== indent + 2
+        ) {
+          layoutProblem(
+            itemStart,
+            `${itemPath.join(".")}: an item not written as \`- \` at column ${String(indent)}`,
+          );
+        }
+      }
+      visitNode(item, indent + 2, itemPath);
+    });
+    if (node.flow === true && node.items.some((item) => isMap(item) || isSeq(item))) {
+      layoutProblem(start, `${path.join(".")}: a collection inside a flow sequence`);
+    }
+  };
+
+  visitNode(document.contents, 0, []);
+  if (text.includes("\t")) layoutProblem(text.indexOf("\t"), "a tab");
+  if (workflow) {
+    const jobs = /^jobs:\n/m.exec(text);
+    const after = jobs === null ? "" : text.slice(jobs.index + jobs[0].length);
+    if (/^\S/m.test(after))
+      layoutProblem(text.length, "lines after the jobs that are not part of them");
+  }
+  if (problems.length > 0) return { value: undefined, problems, layout, uses };
+  return { value: document.toJS({ maxAliasCount: 0 }) as Json, problems, layout, uses };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Rules
+
+interface Context {
+  readonly file: string;
+  readonly workflow: boolean;
+  readonly problems: Violation[];
+}
+
+const report = (context: Context, rule: string, where: string, message: string): void => {
+  context.problems.push({ rule, message: `${context.file}: ${where}: ${message}` });
+};
+
+/** The matrix variables of a job whose every value is written out, so a script may read them. */
+function literalMatrix(job: JsonMap): Set<string> {
+  const trusted = new Set<string>();
+  const strategy = job.strategy;
+  const matrix = isJsonMap(strategy) ? strategy.matrix : undefined;
+  if (!isJsonMap(matrix)) return trusted;
+  const literal = (value: Json | undefined): boolean =>
+    (typeof value === "string" && !value.includes("${{")) ||
+    typeof value === "number" ||
+    typeof value === "boolean";
+  const untrusted = new Set<string>();
+  for (const [name, values] of Object.entries(matrix)) {
+    if (name === "include" || name === "exclude") continue;
+    if (Array.isArray(values) && values.every(literal)) trusted.add(name.toLowerCase());
+    else untrusted.add(name.toLowerCase());
+  }
+  const include = matrix.include;
+  if (include !== undefined) {
+    const entries = Array.isArray(include) ? include : [include];
+    for (const entry of entries) {
+      if (!isJsonMap(entry)) return new Set();
+      for (const [name, value] of Object.entries(entry)) {
+        if (!literal(value)) untrusted.add(name.toLowerCase());
+        else if (!untrusted.has(name.toLowerCase())) trusted.add(name.toLowerCase());
+      }
+    }
+  }
+  for (const name of untrusted) trusted.delete(name);
+  return trusted;
+}
+
+type Position = "script" | "env" | "condition" | "other";
+
+function positionOf(path: readonly string[]): Position {
+  const last = path[path.length - 1] ?? "";
+  if (last === "run" || last === "shell") return "script";
+  if (last === "if") return "condition";
+  if (path.includes("env")) return "env";
+  return "other";
+}
+
+/** Every string of a value with the path of keys to it. */
+function* strings(value: Json, path: readonly string[]): Generator<[string, readonly string[]]> {
+  if (typeof value === "string") yield [value, path];
+  else if (Array.isArray(value)) {
+    for (const [index, item] of value.entries())
+      yield* strings(item, [...path, `[${String(index)}]`]);
+  } else if (isJsonMap(value)) {
+    for (const [key, item] of Object.entries(value)) yield* strings(item, [...path, key]);
+  }
+}
+
+function expressionViolations(context: Context, root: JsonMap): void {
+  const jobs = context.workflow && isJsonMap(root.jobs) ? root.jobs : {};
+  const matrices = new Map(
+    Object.entries(jobs).map(([name, job]) => [
+      name,
+      isJsonMap(job) ? literalMatrix(job) : new Set<string>(),
+    ]),
+  );
+  const tokenJobs = TOKEN_READS[basename(context.file)] ?? [];
+  const allowedSecrets = SECRETS_ALLOWED[basename(context.file)] ?? [];
+  for (const [text, path] of strings(root, [])) {
+    const position = positionOf(path);
+    const expressions = expressionsOf(text);
+    if (position === "condition" && expressions.length === 0) expressions.push(text);
+    const job = context.workflow && path[0] === "jobs" ? (path[1] ?? "") : "";
+    const where = path.join(".");
+    for (const expression of expressions) {
+      for (const reference of referencesOf(expression)) {
+        if (readsSecret(reference)) {
+          const token =
+            reference === "github.token" && position === "env" && tokenJobs.includes(job);
+          const named =
+            reference.startsWith("secrets.") && allowedSecrets.includes(reference.slice(8));
+          if (!token && !named) report(context, "secrets", where, `reads ${reference}`);
+          continue;
+        }
+        if (position === "env" || position === "condition") continue;
+        const matrixName = /^matrix\.([\w-]+)$/.exec(reference)?.[1];
+        const literalMatrixValue =
+          matrixName !== undefined && (matrices.get(job)?.has(matrixName) ?? false);
+        if (position === "script") {
+          if (!(context.workflow && literalMatrixValue)) {
+            report(
+              context,
+              "run-expression",
+              where,
+              `a script interpolates ${reference}; pass it through env`,
+            );
+          }
+          continue;
+        }
+        if (!literalMatrixValue && !TRUSTED_REFERENCES.some((pattern) => pattern.test(reference))) {
+          report(
+            context,
+            "expression",
+            where,
+            `reads ${reference}, which is not on the reviewed list for this position`,
+          );
         }
       }
     }
-    const called = jobKey(block, "uses");
-    if (called !== "") {
-      if (!/^\.\/\.github\/workflows\/[\w-]+\.yml$/.test(called)) {
-        problems.push({
-          rule: "reusable",
-          message: `${where}: calls ${called}, not a workflow of this repository`,
-        });
+  }
+}
+
+function pinViolations(context: Context, uses: readonly UsesNode[]): void {
+  for (const { value, comment, jobLevel, line } of uses) {
+    const where = `line ${String(line)}`;
+    if (jobLevel) {
+      if (!/^\.\/\.github\/workflows\/[\w-]+\.yml$/.test(value)) {
+        report(context, "reusable", where, `calls ${value}, not a workflow of this repository`);
       }
-    } else if (jobKey(block, "runs-on") !== "") {
-      const minutes = jobKey(block, "timeout-minutes");
-      const value = /^\d+$/.test(minutes) ? Number(minutes) : NaN;
-      if (!(value >= 1 && value <= LONGEST_JOB_MINUTES)) {
-        problems.push({
-          rule: "timeout",
-          message: `${where}: timeout-minutes must be a number from 1 to ${String(LONGEST_JOB_MINUTES)}, not ${JSON.stringify(minutes)}`,
-        });
-      }
-    } else {
-      problems.push({ rule: "timeout", message: `${where}: neither runs-on nor uses` });
+      continue;
     }
-    return problems;
+    if (value.startsWith("./")) {
+      if (!/^\.\/\.github\/actions\/[\w-]+$/.test(value)) {
+        report(context, "pinned", where, `${value} is not a local action under ./.github/actions/`);
+      }
+      continue;
+    }
+    const at = value.lastIndexOf("@");
+    const name = at < 0 ? value : value.slice(0, at);
+    const commit = at < 0 ? "" : value.slice(at + 1);
+    const pin = Object.hasOwn(ACTION_PINS, name) ? ACTION_PINS[name] : undefined;
+    if (pin === undefined) {
+      report(context, "pinned", where, `${name} is not one of the reviewed actions`);
+    } else if (commit !== pin.commit || comment !== pin.tag) {
+      report(
+        context,
+        "pinned",
+        where,
+        `${value} # ${comment} is not ${name}@${pin.commit} # ${pin.tag}`,
+      );
+    }
+  }
+}
+
+function stepViolations(context: Context, steps: Json | undefined, where: string): void {
+  if (steps === undefined) return;
+  if (!Array.isArray(steps)) {
+    report(context, "layout", where, "steps that are not a list");
+    return;
+  }
+  steps.forEach((step, index) => {
+    const at = `${where}[${String(index)}]`;
+    if (!isJsonMap(step)) {
+      report(context, "layout", at, "a step that is not a mapping");
+      return;
+    }
+    const uses = step.uses;
+    if (uses !== undefined && typeof uses !== "string")
+      report(context, "pinned", at, "uses that is not a string");
+    if (typeof uses === "string" && uses.split("@")[0] === "actions/checkout") {
+      const inputs = step.with;
+      if (!(isJsonMap(inputs) && inputs["persist-credentials"] === false)) {
+        report(context, "checkout", at, "checks out without persist-credentials: false in with");
+      }
+    }
+    if (Object.hasOwn(step, "continue-on-error")) {
+      report(context, "continue-on-error", at, "continues past a failure");
+    }
   });
 }
 
-function triggerViolations(file: string, text: string): Violation[] {
-  const on = topLevel(text, "on");
-  return [...on.matchAll(/\b(pull_request_target|workflow_run)\b/g)].map((found) => ({
-    rule: "trigger",
-    message: `${file}: started by ${found[1] ?? ""}, which runs with the base repository's rights on another's code`,
-  }));
+function permissionsOf(value: Json | undefined): Record<string, string> | undefined {
+  if (!isJsonMap(value)) return undefined;
+  const entries = Object.entries(value);
+  if (
+    entries.some(
+      ([, level]) => typeof level !== "string" || !["read", "write", "none"].includes(level),
+    )
+  ) {
+    return undefined;
+  }
+  return Object.fromEntries(entries) as Record<string, string>;
+}
+
+function triggersOf(on: Json | undefined): string[] {
+  if (typeof on === "string") return [on];
+  if (Array.isArray(on))
+    return on.map((item) => (typeof item === "string" ? item : JSON.stringify(item)));
+  if (isJsonMap(on)) return Object.keys(on);
+  return [];
+}
+
+function jobViolations(context: Context, root: JsonMap): void {
+  const granted = JOB_WRITE_GRANTS[basename(context.file)] ?? {};
+  const jobs = root.jobs;
+  if (!isJsonMap(jobs) || Object.keys(jobs).length === 0) {
+    report(context, "layout", "jobs", "no jobs");
+    return;
+  }
+  for (const [name, job] of Object.entries(jobs)) {
+    const where = `job ${name}`;
+    if (!isJsonMap(job)) {
+      report(context, "layout", where, "a job that is not a mapping");
+      continue;
+    }
+    if (Object.hasOwn(job, "permissions")) {
+      const permissions = permissionsOf(job.permissions);
+      if (permissions === undefined) {
+        report(context, "job-permissions", where, `permissions ${JSON.stringify(job.permissions)}`);
+      } else {
+        const writes = Object.fromEntries(
+          Object.entries(permissions).filter(([, level]) => level === "write"),
+        );
+        const expected = Object.hasOwn(granted, name) ? (granted[name] ?? {}) : {};
+        if (
+          JSON.stringify(Object.entries(writes).sort()) !==
+          JSON.stringify(Object.entries(expected).sort())
+        ) {
+          report(
+            context,
+            "job-permissions",
+            where,
+            `may write ${JSON.stringify(writes)}, the reviewed grant is ${JSON.stringify(expected)}`,
+          );
+        }
+      }
+    }
+    if (Object.hasOwn(job, "secrets"))
+      report(context, "secrets", where, "passes secrets to a called workflow");
+    if (Object.hasOwn(job, "continue-on-error"))
+      report(context, "continue-on-error", where, "continues past a failure");
+    for (const key of ["container", "services"]) {
+      if (Object.hasOwn(job, key))
+        report(context, "image", where, `runs a ${key} image; none is reviewed`);
+    }
+    if (Object.hasOwn(job, "uses")) continue;
+    const runner = job["runs-on"];
+    if (typeof runner !== "string" || !RUNNERS.has(runner)) {
+      report(
+        context,
+        "runner",
+        where,
+        `runs-on ${JSON.stringify(runner ?? null)} is not a GitHub-hosted runner`,
+      );
+    }
+    const minutes = job["timeout-minutes"];
+    if (!(
+      typeof minutes === "number" &&
+      Number.isInteger(minutes) &&
+      minutes >= 1 &&
+      minutes <= LONGEST_JOB_MINUTES
+    )) {
+      report(
+        context,
+        "timeout",
+        where,
+        `timeout-minutes must be a whole number from 1 to ${String(LONGEST_JOB_MINUTES)}, not ${JSON.stringify(minutes ?? null)}`,
+      );
+    }
+    stepViolations(context, job.steps, `${where} steps`);
+  }
+}
+
+function workflowRules(context: Context, root: JsonMap): void {
+  const permissions = root.permissions;
+  const allowed =
+    (isJsonMap(permissions) && Object.keys(permissions).length === 0) ||
+    (isJsonMap(permissions) &&
+      Object.keys(permissions).length === 1 &&
+      permissions.contents === "read");
+  if (!allowed) {
+    report(
+      context,
+      "permissions",
+      "permissions",
+      `must be {} or contents: read, not ${JSON.stringify(permissions ?? null)}`,
+    );
+  }
+  for (const trigger of triggersOf(root.on)) {
+    if (trigger === "pull_request_target" || trigger === "workflow_run") {
+      report(
+        context,
+        "trigger",
+        "on",
+        `started by ${trigger}, which runs with the base repository's rights on another's code`,
+      );
+    }
+  }
+  jobViolations(context, root);
+}
+
+function actionRules(context: Context, root: JsonMap): void {
+  const runs = root.runs;
+  if (!isJsonMap(runs) || runs.using !== "composite") {
+    report(
+      context,
+      "action-runs",
+      "runs",
+      "a local action must be composite: no image or script of its own",
+    );
+    return;
+  }
+  stepViolations(context, runs.steps, "runs.steps");
+}
+
+function violations(file: string, text: string, workflow: boolean): Violation[] {
+  const parsed = parseFile(file, text, workflow);
+  if (parsed.value === undefined) return [...parsed.problems, ...parsed.layout];
+  const context: Context = { file, workflow, problems: [...parsed.layout] };
+  if (!isJsonMap(parsed.value)) {
+    report(context, "layout", "document", "not a mapping");
+    return context.problems;
+  }
+  if (workflow) workflowRules(context, parsed.value);
+  else actionRules(context, parsed.value);
+  pinViolations(context, parsed.uses);
+  expressionViolations(context, parsed.value);
+  return context.problems;
 }
 
 export function workflowViolations(file: string, text: string): Violation[] {
-  return [
-    ...layoutViolations(file, text),
-    ...jobLayoutViolations(file, text),
-    ...permissionViolations(file, text),
-    ...jobViolations(file, text),
-    ...triggerViolations(file, text),
-    ...pinViolations(file, text, true),
-    ...checkoutViolations(file, text),
-    ...scriptViolations(file, text, TRUSTED_IN_SCRIPT),
-    ...secretViolations(file, text),
-    ...continueViolations(file, text),
-  ];
+  return violations(file, text, true);
 }
 
 /** A local action takes no expression into a script at all: its inputs are the caller's values. */
 export function actionViolations(file: string, text: string): Violation[] {
-  return [
-    ...layoutViolations(file, text),
-    ...pinViolations(file, text, false),
-    ...checkoutViolations(file, text),
-    ...scriptViolations(file, text, undefined),
-    ...secretViolations(file, text),
-    ...continueViolations(file, text),
-  ];
+  return violations(file, text, false);
 }
