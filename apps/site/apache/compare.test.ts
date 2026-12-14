@@ -108,7 +108,7 @@ describe("two servers' answers to one path", () => {
 });
 
 describe("the paths compared", () => {
-  it("are every file, each folder by its address with and without its slash, and the paths a site is probed by", () => {
+  it("are every file, each folder by its address with and without its slash and with a query, and the paths a site is probed by", () => {
     expect(
       comparedPaths(["index.html", "a/index.html", "a/b/index.html", "build/x.js", ".htaccess"]),
     ).toEqual([
@@ -119,18 +119,19 @@ describe("the paths compared", () => {
       "/a/b",
       "/a/b/",
       "/a/b/index.html",
+      "/a/b?query=1",
       "/a/index.html",
+      "/a?query=1",
       "/build/x.js",
       "/index.html",
       // Probes: a folder without an index, a hidden file, a path that climbs out of a folder, an
-      // escaped name, a source map, a query, and a path that is nothing.
+      // escaped name, a source map, a file with a query, and a path that is nothing.
       "/build",
       "/build/",
       "/.git/config",
       "/%2ehtaccess",
       "/build/../index.html",
       "/build/x.js.map",
-      "/a?query=1",
       "/index.html?query=1",
       "/missing",
       "/missing/",
