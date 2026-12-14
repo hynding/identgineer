@@ -4,7 +4,7 @@ import { Window } from "happy-dom";
  * The rules the grade scores by, as published: MDN's HTTP Observatory, whose tests and score table
  * (`src/analyzer/tests/*.js`, `src/grader/charts.js`) this module follows test by test, for what a
  * static site served by Apache can send. What it does not combine (several policies, a policy in a
- * `<meta>`), and what the site never does (a cookie, a script of another origin), it refuses to
+ * `<meta>` other than its header's), and what the site never does (a cookie, a script of another origin), it refuses to
  * score rather than score wrongly. The HSTS preload list is not consulted: a preloaded host would
  * score 5 more, never less.
  */
@@ -269,16 +269,52 @@ function documentOf(html: string): Document {
 const ONE_POLICY =
   "The grade reads one policy, in one header: combining several is not implemented";
 
-/** The page's one policy, or none; undefined when it cannot be read. */
+const STATED_AS_HEADER =
+  "The grade reads a policy in the page only where it is the header's, but what a meta element may not carry";
+
+/** What the Observatory weeds out of a policy in a `<meta>` (`cspParser.js`). */
+const NOT_IN_META = ["frame-ancestors", "report-uri", "sandbox"];
+
+/** Whether two parsed policies give the same directives with the same sources. */
+function samePolicy(a: Policy, b: Policy): boolean {
+  return (
+    a.size === b.size &&
+    [...a].every(([directive, sources]) => {
+      const other = b.get(directive);
+      return other?.size === sources.size && [...sources].every((source) => other.has(source));
+    })
+  );
+}
+
+/**
+ * The page's one policy, or none; undefined when it cannot be read. The Observatory reads a policy
+ * in the page's `<meta>` with the header's, keeping of each directive the sources both give, and
+ * `frame-ancestors` from the header alone (`tests/csp.js`): a page that states its header's policy,
+ * but what a meta element may not carry, scores as the header does, and is read so. Any other
+ * statement is refused.
+ */
 function thePolicy(responses: PageResponses, document: Document): Policy | null | undefined {
   const headers = responses.page.headers["content-security-policy"] ?? [];
   const policies = headers.flatMap((value) => value.split(",").map((part) => part.trim()));
-  const inPage = [...document.querySelectorAll("meta[http-equiv]")].some(
-    (meta) => meta.getAttribute("http-equiv")?.toLowerCase() === "content-security-policy",
-  );
-  if (policies.length > 1 || inPage) throw new Error(ONE_POLICY);
+  const stated = [...document.querySelectorAll("meta[http-equiv]")]
+    .filter((meta) => meta.getAttribute("http-equiv")?.toLowerCase() === "content-security-policy")
+    .map((meta) => meta.getAttribute("content") ?? "");
+  if (policies.length > 1 || stated.length > 1) throw new Error(ONE_POLICY);
   const [text] = policies;
-  return text === undefined ? null : parsePolicy(text);
+  const header = text === undefined ? null : parsePolicy(text);
+  const [statedText] = stated;
+  if (statedText === undefined) return header;
+  const inPage = parsePolicy(statedText);
+  if (header === null || header === undefined || inPage === undefined) {
+    throw new Error(STATED_AS_HEADER);
+  }
+  const headerInPage = new Map(header);
+  for (const directive of NOT_IN_META) {
+    headerInPage.delete(directive);
+    inPage.delete(directive);
+  }
+  if (!samePolicy(headerInPage, inPage)) throw new Error(STATED_AS_HEADER);
+  return header;
 }
 
 function contentSecurityPolicy(

@@ -1294,7 +1294,21 @@ test.describe("the sandbox's slot content as untrusted data", () => {
         .toBe(
           '<idg-card variant="plain" padding="md">&lt;img src=x onerror=alert(1)&gt;<strong>&lt;script&gt;alert(1)&lt;/script&gt;</strong></idg-card>',
         );
-      expect(await frame.locator("img, script:not([src])").count()).toBe(0);
+      // The one script without an address is the page's own import map, in its head, which holds
+      // no code; no picture is drawn anywhere, and nothing that could run is drawn in the preview.
+      expect(
+        await frame.evaluate(() => ({
+          inline: Array.from(document.querySelectorAll("script:not([src])"), (script) =>
+            [script.parentElement?.localName, script.getAttribute("type")].join(" "),
+          ),
+          pictures: document.querySelectorAll("img").length,
+          drawn: Array.from(
+            document.querySelectorAll(
+              "script, img, iframe, svg, blink, [onclick], [onerror], [style]",
+            ),
+          ).filter((element) => element.closest(".sandbox-frame-root") !== null).length,
+        })),
+      ).toEqual({ inline: ["head importmap"], pictures: 0, drawn: 0 });
       expect(dialogs).toBe(0);
     },
   );

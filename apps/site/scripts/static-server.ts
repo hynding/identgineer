@@ -52,12 +52,15 @@ const WELL_KNOWN = ".well-known";
 const LEFTOVER_ENDINGS = ["~", ".bak", ".orig", ".swp"];
 
 export function refusedFile(file: string): boolean {
-  const names = file.split("/");
+  // In any case, as Apache's rule matches (`[NC]`): a copy's ending is written in any case
+  // (`index.html.BAK`), and a host whose file names ignore case serves `_HEADERS.JSON` too.
+  const named = file.toLowerCase();
+  const names = named.split("/");
   return (
     names.some((name, index) => name.startsWith(".") && !(index === 0 && name === WELL_KNOWN)) ||
-    file.endsWith(".map") ||
-    LEFTOVER_ENDINGS.some((ending) => file.endsWith(ending)) ||
-    file === HEADERS_FILE
+    named.endsWith(".map") ||
+    LEFTOVER_ENDINGS.some((ending) => named.endsWith(ending)) ||
+    named === HEADERS_FILE
   );
 }
 

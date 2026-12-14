@@ -19,6 +19,7 @@ const BUDGET: Budget = {
   cssBytes: 60_000,
   fontBytes: 0,
   imageBytes: 0,
+  documentBytes: 30_000,
   requestCount: 60,
 };
 
@@ -36,7 +37,7 @@ const IMAGES = 70;
 /**
  * A page that is heavy on purpose, and wrong: a megabyte of blocking script that then keeps the
  * main thread busy, a large blocking stylesheet, dozens of images without a text alternative or a
- * size, no description, and a request to a host outside the machine. It is not part of the site.
+ * size, no description, a large document, and a request to a host outside the machine. It is not part of the site.
  */
 function writeHeavySite(root: string): void {
   writeFileSync(join(root, "_headers.json"), JSON.stringify({ headers: {}, files: {} }));
@@ -60,7 +61,7 @@ function writeHeavySite(root: string): void {
   ).join("");
   writeFileSync(
     join(root, "index.html"),
-    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Heavy</title><link rel="stylesheet" href="/heavy.css"><link rel="stylesheet" href="https://fonts.example/inter.css"><script src="/heavy.js"></script></head><body><h1>Heavy</h1>${images}</body></html>`,
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Heavy</title><link rel="stylesheet" href="/heavy.css"><link rel="stylesheet" href="https://fonts.example/inter.css"><script src="/heavy.js"></script></head><body><h1>Heavy</h1>${images}<!-- ${incompressible(100_000)} --></body></html>`,
   );
 }
 
@@ -106,6 +107,7 @@ describe("a page that is heavy on purpose, measured by the run as CI runs it", (
       /^stderr: \/: JavaScript \d+ bytes is over the budget of 300000 bytes in every run$/,
       /^stderr: \/: CSS \d+ bytes is over the budget of 60000 bytes in every run$/,
       /^stderr: \/: images \d+ bytes is over the budget of 0 bytes in every run$/,
+      /^stderr: \/: documents \d+ bytes is over the budget of 30000 bytes in every run$/,
       /^stderr: \/: 74 requests is over the budget of 60 requests in every run$/,
       /^stderr: \/: performance score \d+(\.\d+)? is below the budget of 95$/,
       /^stderr: \/: largest contentful paint \d+(\.\d+)? ms is over the budget of 2500 ms$/,
@@ -119,7 +121,7 @@ describe("a page that is heavy on purpose, measured by the run as CI runs it", (
     expect(
       said.filter((line) => line.startsWith("::error title=Lighthouse budget::/: ")),
     ).toHaveLength(ways.length);
-    expect(said.at(-1 - ways.length)).toBe("10 budgets broken.");
+    expect(said.at(-1 - ways.length)).toBe("11 budgets broken.");
   });
 
   it("is measured once, as what it broke does not depend on the machine, with a calibration before and after each pass", () => {

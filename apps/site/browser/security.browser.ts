@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { HEADERS_FILE, responseHeaders, type HeadersFile } from "../scripts/security-headers.ts";
 import { pageFile } from "../src/routes.ts";
 import { expect, test } from "./fixtures";
+import { isPolicyMessage } from "./policy-violations";
 import { MISSING_PATH, PAGES, hydrated } from "./pages";
 
 const HEADERS_WRITTEN = JSON.parse(
@@ -17,7 +18,7 @@ for (const { name, path, component } of PAGES) {
   }) => {
     const violations: string[] = [];
     page.on("console", (message) => {
-      if (/Content Security Policy|Trusted Type/i.test(message.text())) {
+      if (isPolicyMessage(message)) {
         violations.push(message.text());
       }
     });

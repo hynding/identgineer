@@ -3,7 +3,6 @@ import {
   keepWorkspaceSideEffects,
   transpileWorkspaceSources,
 } from "@identgineer/components/stencil-workspace-sources";
-import { siteToolchain, toolchainFingerprint, toolchainInChunkNames } from "./scripts/chunk-names";
 
 export const config: Config = {
   namespace: "site",
@@ -15,17 +14,32 @@ export const config: Config = {
   // The token inspector is fetched when it is opened. Left to the bundler it joins the bundle of
   // the components the sandbox's page draws at load (with the snippet gate), which it would make
   // the page fetch at once; alone, it has no component of the library to regroup.
-  bundles: [{ components: ["site-sandbox-inspector"] }],
+  //
+  // Components used together are bundled together: a parent with the children it holds, and the
+  // layout primitives as one family, as the menu's already are. Each bundle is a name in the lazy
+  // loader's map, which every page loads (and the sandbox's page twice, with its frame), and a name
+  // carries the 48 bits of digest its bytes are named by (`scripts/content-names.ts`), which do not
+  // compress: eight fewer names keep every page's JavaScript within the budget it had before the
+  // chunks were named by their bytes (README, "The budgets"). A family's page, and a preview of one
+  // of its members, loads the family's other members too, about 1.5 KB.
+  bundles: [
+    { components: ["site-sandbox-inspector"] },
+    { components: ["idg-breadcrumb", "idg-breadcrumb-item"] },
+    { components: ["idg-accordion", "idg-accordion-item"] },
+    { components: ["idg-toast-region", "idg-toast"] },
+    {
+      components: [
+        "idg-stack",
+        "idg-divider",
+        "idg-grid",
+        "idg-cover",
+        "idg-switcher",
+        "idg-sidebar",
+      ],
+    },
+  ],
   rollupPlugins: {
     before: [transpileWorkspaceSources, keepWorkspaceSideEffects],
-    // Each chunk is named by its code before it is minified: the toolchain that minifies it goes
-    // into the name too (scripts/chunk-names.ts), so that a name is only ever served with one content.
-    // Stencil reads this file in the site's folder (and cannot read import.meta here).
-    after: [
-      toolchainInChunkNames(
-        toolchainFingerprint(siteToolchain(new URL(`file://${process.cwd()}/`))),
-      ),
-    ],
   },
   outputTargets: [
     {

@@ -75,8 +75,8 @@ ErrorDocument 404 /404.html
   RewriteCond %{THE_REQUEST} ^\S+\s+(?:[a-z][a-z0-9+.-]*://[^/\s]*)?(/[^?\s]*) [NC]
   RewriteRule ^ https://identgineer.example%1 [R=308,L,NE]
   # A file whose name starts with a dot (but .well-known), a source map, an editor's or a
-  # deployment's leftover copy and the headers file are the deployment's, not the site's.
-  RewriteRule ^\.(?!well-known(?:/|$))|/\.|\.(?:map|bak|orig|swp)$|~$|^_headers\.json$ - [R=404,L]
+  # deployment's leftover copy and the headers file are the deployment's, not the site's, in any case.
+  RewriteRule ^\.(?!well-known(?:/|$))|/\.|\.(?:map|bak|orig|swp)$|~$|^_headers\.json$ - [NC,R=404,L]
   # A folder asked for without its slash is redirected to it, and a folder without an index is missing.
   RewriteCond %{REQUEST_FILENAME} -d
   RewriteCond %{REQUEST_FILENAME}/index.html -f

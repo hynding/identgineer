@@ -10,6 +10,7 @@ import {
   settled,
   sizeReports,
 } from "./sandbox-page";
+import { watchPage } from "./watch-page";
 
 // The variation bar is a disclosure above the preview at every width, closed until opened: closed it
 // is one row that says the look in words, so it adds little above the stage and the stage is in
@@ -123,11 +124,16 @@ test.describe("the variation bar above the preview, closed", () => {
       // The page as it is served, with no script fetched, and as it is once hydrated.
       const plain = await browser.newContext({ viewport, baseURL });
       const served = await plain.newPage();
+      const servedProblems = await watchPage(served, baseURL ?? "http://invalid");
       await served.route(/\.js(\?|$)/, (route) => route.abort());
       await served.goto("/sandbox/");
       await served.waitForTimeout(500);
       const before = await served.evaluate(heights);
       await plain.close();
+      // The two scripts it loads, the head script and the client build's entry, are refused.
+      expect(servedProblems).toEqual(
+        Array.from({ length: 2 }, () => "console error: Failed to load resource: net::ERR_FAILED"),
+      );
       await page.setViewportSize(viewport);
       await page.addInitScript(() => {
         const moved: string[] = [];

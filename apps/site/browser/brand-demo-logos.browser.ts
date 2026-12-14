@@ -16,6 +16,7 @@ import {
 } from "./brand-demo-page";
 import { expect, test } from "./fixtures";
 import { BRAND_DEMO_TAG } from "./parts";
+import { watchPage } from "./watch-page";
 
 const TAG = { tag: BRAND_DEMO_TAG };
 const CORPUS = fileURLToPath(
@@ -209,6 +210,7 @@ for (let shard = 0; shard < SHARDS; shard += 1) {
       // A context of its own: a second page of the demo's would put the demo's page in the background, where it draws no frames.
       const readerContext = await browser.newContext();
       const reader = await readerContext.newPage();
+      const readerProblems = await watchPage(reader, baseURL ?? "http://invalid");
       const problems = await guard(page, baseURL);
       await watchImages(page);
       await openDemo(page);
@@ -234,6 +236,7 @@ for (let shard = 0; shard < SHARDS; shard += 1) {
       }
       expect(seen).toEqual(Object.fromEntries(files.map((file) => [file, expected(file)])));
       await readerContext.close();
+      expect(readerProblems).toEqual([]);
       expect(await tripped(page)).toEqual([]);
       expect(problems).toEqual([]);
     },
@@ -462,6 +465,7 @@ for (const path of EDITOR_PAGES) {
     async ({ page, browser, baseURL }) => {
       const readerContext = await browser.newContext();
       const reader = await readerContext.newPage();
+      const readerProblems = await watchPage(reader, baseURL ?? "http://invalid");
       const problems = await guard(page, baseURL, path);
       await watchImages(page);
       for (const [file, outcome] of EDITOR_UPLOADS) {
@@ -488,6 +492,7 @@ for (const path of EDITOR_PAGES) {
         expect(await tripped(page), file).toEqual([]);
       }
       await readerContext.close();
+      expect(readerProblems).toEqual([]);
       expect(problems).toEqual([]);
     },
   );

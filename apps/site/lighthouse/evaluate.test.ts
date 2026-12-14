@@ -14,6 +14,7 @@ const BUDGET: Budget = {
   cssBytes: 40_000,
   fontBytes: 1_000,
   imageBytes: 1_000,
+  documentBytes: 30_000,
   requestCount: 10,
 };
 
@@ -74,6 +75,7 @@ describe("a page within every budget", () => {
     expect(outcome.violations).toEqual([]);
     expect(outcome.medians.metrics.totalBlockingTimeMs).toBe(120);
     expect(outcome.medians.bytes.javascript).toBe(40_000);
+    expect(outcome.medians.bytes.document).toBe(20_000);
     expect(outcome.medians.requestCount).toBe(6);
   });
 
@@ -99,7 +101,7 @@ describe("a page over a budget", () => {
           "total-blocking-time": { numericValue: 250 },
           "cumulative-layout-shift": { numericValue: 0.03 },
         },
-        bytes: { script: 70_000, stylesheet: 45_000, font: 2_000, image: 3_000 },
+        bytes: { script: 70_000, stylesheet: 45_000, font: 2_000, image: 3_000, document: 31_000 },
         requestCount: 12,
       }),
     );
@@ -108,6 +110,7 @@ describe("a page over a budget", () => {
       "/page/: CSS 45000 bytes is over the budget of 40000 bytes in every run",
       "/page/: fonts 2000 bytes is over the budget of 1000 bytes in every run",
       "/page/: images 3000 bytes is over the budget of 1000 bytes in every run",
+      "/page/: documents 31000 bytes is over the budget of 30000 bytes in every run",
       "/page/: 12 requests is over the budget of 10 requests in every run",
       "/page/: cumulative layout shift 0.03 is over the budget of 0.02",
       "/page/: largest contentful paint 2500 ms is over the budget of 2000 ms",
@@ -330,6 +333,11 @@ describe("what a page is judged by", () => {
     ],
     ["font", 1_001, "/page/: fonts 1001 bytes is over the budget of 1000 bytes in run 4"],
     ["image", 5_000, "/page/: images 5000 bytes is over the budget of 1000 bytes in runs 3, 4"],
+    [
+      "document",
+      30_001,
+      "/page/: documents 30001 bytes is over the budget of 30000 bytes in run 4",
+    ],
   ])(
     "is every run for the %s bytes: one run over is enough to fail, with the most it measured",
     (kind, value, message) => {

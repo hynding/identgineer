@@ -139,6 +139,7 @@ function describe(page: Target, result: PageOutcome | Error): string {
     `CSS ${String(bytes.css)}`,
     `font ${String(bytes.font)}`,
     `image ${String(bytes.image)}`,
+    `document ${String(bytes.document)}`,
     `requests ${String(requestCount)}`,
   ].join("  ");
   return result.violations.length === 0 ? line : `${line}\n${describeRuns(result.runs)}`;

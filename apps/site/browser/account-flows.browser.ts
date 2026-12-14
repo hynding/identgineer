@@ -9,6 +9,7 @@ import {
 } from "./account-page";
 import { expect, test } from "./fixtures";
 import { hydrated } from "./pages";
+import { watchPage } from "./watch-page";
 
 // The account's flows in the build with a backend, each against the identity package's fake of the
 // CMS: signing in, registering, resetting a password, the profile and signing out, and what the
@@ -365,17 +366,19 @@ test.describe("the profile and signing out @account-flows", () => {
     await landsOn(page, "/dashboard/");
   });
 
-  test("follows a sign-out in another tab", async ({ page, context }) => {
+  test("follows a sign-out in another tab", async ({ page, context, baseURL }) => {
     const backend = await fakeBackend(context);
     backend.addUser();
     await backend.signIn();
     await openAccount(page, "/account/properties/");
     const other = await context.newPage();
+    const otherProblems = await watchPage(other, baseURL ?? "http://invalid");
     await other.goto("/account/");
     await hydrated(other, "site-account-page");
     await other.locator(".account-card").getByRole("button", { name: "Sign out" }).click();
     await expect(other).toHaveURL(`${BACKEND_SITE}/account/sign-in/`, { timeout: 10_000 });
     await landsOn(page, "/account/sign-in/?next=%2Faccount%2Fproperties%2F");
     await other.close();
+    expect(otherProblems).toEqual([]);
   });
 });

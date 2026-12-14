@@ -1219,8 +1219,11 @@ prerendered, so that the page costs the response headers of four files, as the i
    `tsconfig.json` maps `@identgineer/components` to its source, whose `src/components.d.ts` is
    committed. `tsconfig.build.json` drops the mapping, so Stencil reads the built collection. Both
    `src/components.d.ts` files are written again by every build, and CI fails if that changes them.
-2. **`scripts/prerender.ts`** renders every page with the hydrate build's `renderToString`. The
-   document it starts from (`scripts/document.ts`) puts the head script, `assets/bootstrap.js`,
+2. **`scripts/prerender.ts`** first renames each chunk of the client build by a digest of the
+   bytes it is served with (`scripts/content-names.ts`, below under the headers), then writes the
+   stylesheets and the head script, so that every page can give the integrity of each file it
+   loads, and renders every page with the hydrate build's `renderToString`. The document it starts
+   from (`scripts/document.ts`) puts the head script, `assets/bootstrap.js`,
    first in the head, blocking and checked by its integrity, then the stylesheets as plain links, so
    a stored or URL-given choice is on the root before the first paint. The prerenderer writes that
    script (`scripts/head-script.ts`): the variation bootstrap's text
@@ -1235,11 +1238,18 @@ prerendered, so that the page costs the response headers of four files, as the i
    render, which the prerender serialises as an attribute the policy forbids, and the browser
    writes the same property again through the style object when the component loads, which the
    policy allows. The pages of the components reference are made here from `docs.json`.
+   Every page gives the integrity (SHA-384) of each file it loads: its head script, its
+   stylesheets and the client build's entry carry an `integrity` attribute, and an import map
+   (`<script type="importmap">`, the first script of the head, `scripts/subresource-integrity.ts`)
+   gives that of every chunk the entry imports, at once or later, and of the token inspector's
+   stylesheet, which the inspector adds as it is opened and checks by it
+   (`src/sandbox/inspector/load-stylesheet.ts`). A browser refuses a file whose bytes differ.
 3. The prerenderer then writes **`www/_headers.json`**: the content security policy and the other
    security headers, which a deployment must send with every response. It also removes what
    Stencil's `www` output writes that no page loads (its dev server's `host.config.json`, the loader
    for browsers without modules and an empty entry); the built-site check fails on any file in
-   `www` that no page needs.
+   `www` that no page needs. Last, it writes each page with the policy it is served with stated in
+   its own markup (below, "The policy").
 
 Stencil's own prerender (`www` with `prerenderConfig`) was not used: it inlines component styles and
 loader scripts into each page, which the policy would have to allow or the build would have to
@@ -1274,14 +1284,25 @@ place is still compared.
 The build writes the policy the pages need; nothing else may be loaded:
 
 ```text
-default-src 'none'; script-src 'self'; style-src 'self' 'sha256-…' …; img-src 'self';
+default-src 'none'; script-src 'self' 'sha256-<the import map>'; style-src 'self' 'sha256-…' …; img-src 'self';
 connect-src <the backend's origin>; base-uri 'none'; form-action 'self'; frame-ancestors 'none';
 require-trusted-types-for 'script'; trusted-types 'none'
 ```
 
-- **Scripts** are the bootstrap script and the client build, both files of the site's own origin.
-  No page holds an inline script but the sandbox's, whose compare mark (above) is a script in its
-  head, allowed in that page's policy alone by its SHA-256 hash (below).
+- **Scripts** are the bootstrap script and the client build, both files of the site's own origin,
+  each checked by its integrity. Every page holds one inline script, its import map, which runs
+  nothing and is allowed by its SHA-256 hash; the sandbox's page holds one more, its compare mark
+  (above), allowed in that page's policy alone by its hash (below). The `Integrity-Policy` header
+  (`blocked-destinations=(script)`) has a browser refuse any script without an integrity, or asked
+  for without CORS, so the bootstrap script is a CORS request (`crossorigin="anonymous"`). Browsers
+  enforce it for scripts alone: Chrome and Edge from 138 and Firefox from 145, with partial support
+  in Safari 26, by [caniuse](https://caniuse.com/mdn-http_headers_integrity-policy_blocked-destinations_script),
+  which lists no browser that enforces it for
+  [stylesheets](https://caniuse.com/mdn-http_headers_integrity-policy_blocked-destinations_style)
+  (Firefox has it behind a setting). Chromium 153 and 157, as the suites run them here, refuse a
+  script without an integrity and say that `style` is not supported. So the header names no
+  stylesheets, whose links are checked by their integrity all the same. `require-sri-for` is not sent: it was dropped
+  from the specification and no browser enforces it.
 - **Styles** are the two stylesheets and the components' styles inside their declarative shadow
   roots, each allowed by its SHA-256 hash. The hashes are taken from the pages as written, so a
   change to a component's style changes the policy at the next build. No page has a `style`
@@ -1295,8 +1316,16 @@ require-trusted-types-for 'script'; trusted-types 'none'
 - **Forms** may post to the site itself only (`form-action 'self'`): the account's forms are sent by
   script, never posted.
 
+Every page also states the policy it is served with in its own markup, in a
+`<meta http-equiv="Content-Security-Policy">` right after its charset and before anything it loads,
+all of it but `frame-ancestors`, which a meta element may not carry (`metaPolicy`). Where the header
+is sent, a browser enforces both and the statement refuses nothing the header allows; on a host that
+drops the headers, a page still refuses an injected script, a script or frame of another origin and
+any inline content it does not name (`docs/GOING-LIVE.md` says what it loses there). The browser
+suite serves pages without any header to hold that (`browser/stripped-headers.browser.ts`).
+
 With the policy, `_headers.json` holds `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy`,
-`Permissions-Policy`, `Referrer-Policy`, `Strict-Transport-Security` (`max-age=63072000`, two years;
+`Integrity-Policy`, `Permissions-Policy`, `Referrer-Policy`, `Strict-Transport-Security` (`max-age=63072000`, two years;
 `includeSubDomains` and `preload` are decisions for going live, `docs/GOING-LIVE.md`),
 `X-Content-Type-Options` and `X-Frame-Options`. The browser tests serve the site with exactly these
 headers (`scripts/static-server.ts`, also used by `dev`), and Apache on shared hosting sends them from
@@ -1315,12 +1344,24 @@ the `.htaccess` the build writes beside it (below, "Shared hosting"). It is
 - every response may be kept and is asked for again before it is used (`Cache-Control: no-cache`),
   but each chunk of the client build (`build/p-<hash>.js`) is kept for a year
   (`max-age=31536000, immutable`). Stencil names a chunk by a hash of its code before it minifies
-  it, so the name alone would not follow a change of the minifier or of how it is set: the build
-  adds the toolchain's digest (Stencil's version, which brings its minifier, the Stencil
-  configuration and the build command) to each chunk as a comment before it is named
-  (`scripts/chunk-names.ts`), and the minifier drops it, so every name changes with the code and
-  with the toolchain and costs no byte. The entry (`build/site.esm.js`) keeps its name and is asked
-  for again;
+  it, so its name would not follow a change of the minifier or of anything else that runs after:
+  the prerender renames every chunk by a digest of the bytes it is served with, after the chunks it
+  names are renamed (`scripts/content-names.ts`). Chunks that import each other cannot each hold
+  the other's digest, so they are named together, by a digest of their bytes with their names of
+  each other taken out and each one's place among them, a place that depends on their bytes and on
+  which of them names which alone, so the same chunks are named the same whatever Stencil called
+  them; a name still stands for one content, and two contents given one name, or two names that
+  differ only in case, fail the build. A name is the first 8 characters of the digest in base64url,
+  48 bits. The entry (`build/site.esm.js`) keeps its name, holds the new names, and is asked for
+  again. Those names cost bytes: the entry's loader map names every lazily loaded bundle, which
+  Stencil had named by 32 bits in hex, and 48 bits do not compress (54 more bytes of the entry as
+  gzip sends it, on every page). Names in lower case, which would keep 48 bits only by being longer,
+  cost more, not less: 4 to 36 bytes more JavaScript on a page as 10 characters of base32, 102 to
+  208 as 12 of hex.
+  Components used together are bundled together instead (`stencil.config.ts`): a parent with the
+  children it holds and the layout primitives as one family, eight bundles and their names fewer,
+  which keeps every page's JavaScript within the budget it had before (below, "The budgets"); the
+  pages of the six layout primitives load the family, about 1.5 KB more each;
 - `files` names, by its path in `www`, each account page with the headers it adds
   (`Cache-Control: no-store`, `X-Robots-Tag: noindex`, and for the password reset, whose address carries
   its code until the page takes it out, `Referrer-Policy: no-referrer`). The reset page also says
@@ -1337,12 +1378,12 @@ the others still apply. The sandbox uses that:
   script changes the policy at the next build, and a page whose script was changed after the build
   is refused by the browser and fails `checks/built-site.test.ts`. It is a hash, not
   `'unsafe-inline'`, `'unsafe-hashes'` or a nonce: no other inline script runs on the page, an
-  injected one included, and no other page's policy, nor the frame's, names a hash or allows an
-  inline script. The script takes nothing from the address but the fact that the view is on, and
+  injected one included, and no other page's policy, nor the frame's, names a hash of a script but
+  its import map's. The script takes nothing from the address but the fact that the view is on, and
   writes only the one attribute: it writes no HTML, runs no text and reads no storage, which a
   unit test holds of its source.
 - `sandbox/frame/index.html`, the preview frame, has a policy of its own: `default-src 'none';
-script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none';
+script-src 'self' 'sha256-<the import map>'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none';
 frame-ancestors 'self'; require-trusted-types-for 'script'; trusted-types 'none'` (`style-src` would
   name the hash of an inline style, as the site's does; the frame's page has none; `data:` images are
   allowed in the frame alone, for a brand's logo, which `idg-brand-logo` takes as a sanitised data
@@ -1453,10 +1494,10 @@ as it is, with the Observatory's `Origin` header, and over plain HTTP by the sit
 redirect is the route graded; Apache answers over HTTP alone, so its answer stands for the HTTPS one,
 which carries the same headers. The grade does not consult the HSTS preload list (a preloaded host
 scores 5 more, never less), and refuses, rather than scores wrongly, what it does not combine (two
-policies, or a policy in a `<meta>`) and what the site never does (a cookie, a script of another
+policies, or a policy in a `<meta>` other than its header's, which the Observatory reads with the
+header's to the same effect) and what the site never does (a cookie, a script of another
 origin). The 404 page is not graded, as the Observatory grades no page served as missing. Every page
-scores 145 but the sandbox's preview frame, 140 (its page loads no script with `integrity`), and the
-job fails a page under A+ (100).
+scores 145, and the job fails a page under A+ (100).
 
 ```sh
 pnpm --filter "@identgineer/site..." build
@@ -1730,32 +1771,43 @@ page that needs more is named in `PAGE_BUDGETS` with its reason, and may not be 
 
 | Measurement              | Budget        | Most any page measured                                                                                                                                                                                                                      |
 | ------------------------ | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Performance              | 95            | 97 at the lowest median (the home page in three layouts), 90 in the lowest single run; the brand demo's medians are 100 (see its section)                                                                                                   |
+| Performance              | 95            | 98 at the lowest median (the home page), 95 in the lowest single run; the brand demo's medians are 100 (see its section)                                                                                                                    |
 | Accessibility            | 95            | 100 in every run                                                                                                                                                                                                                            |
 | Best practices           | 95            | 96 in every run of the pages with a backend (the CMS's 401) and of the 404 pages (their 404)                                                                                                                                                |
 | SEO                      | 95            | 100 in every run, the noindex pages without `is-crawlable` (below)                                                                                                                                                                          |
-| Largest contentful paint | 2.5 s         | 1356 ms at the slowest median; a single run up to 3.5 s                                                                                                                                                                                     |
-| Total blocking time      | 300 ms        | 207 ms at the slowest median (the home page in the bento layout); 251 ms in a run; the brand demo's medians are 50 to 76 ms                                                                                                                 |
-| Cumulative layout shift  | 0.02          | 0 in every median; 0.043 in the worst of 1470 runs                                                                                                                                                                                          |
-| JavaScript               | 135,300 bytes | 133,902 (`/components/idg-profile/`; the home page 133,640); each its own budget (below): the sandbox 166,549, the brand demo 167,001, the identity demo 139,457, the tracking demo 141,680, the brand components' pages 154,713 to 181,527 |
+| Largest contentful paint | 2.5 s         | 1356 ms at the slowest median but the sandbox's 1653 ms; a single run up to 3.5 s                                                                                                                                                           |
+| Total blocking time      | 300 ms        | 165 ms at the slowest median (the home page in the bento layout); 256 ms in a run; the brand demo's medians are 50 to 76 ms                                                                                                                 |
+| Cumulative layout shift  | 0.02          | 0 in every median; 0.048 in the worst run                                                                                                                                                                                                   |
+| JavaScript               | 135,300 bytes | 133,868 (`/components/idg-profile/`; the home page 133,611); each its own budget (below): the sandbox 166,508, the brand demo 166,983, the identity demo 139,437, the tracking demo 141,662, the brand components' pages 154,689 to 181,506 |
 | CSS                      | 28,300 bytes  | 27,986 (every page of the shell); each its own budget (below): the sandbox 39,521, the brand demo 30,953, the identity demo 29,576, the tracking demo 29,784                                                                                |
+| Documents                | 43,900 bytes  | 43,373 (`/variations/`; the home page 42,774); its own budget (below): the sandbox 92,529, its frame's document with its own                                                                                                                |
 | Fonts, images            | 0             | 0                                                                                                                                                                                                                                           |
-| Requests                 | 55            | 51 (the home page in every layout; the brand demo 46)                                                                                                                                                                                       |
+| Requests                 | 55            | 50 (the home page in a layout; the brand demo 46)                                                                                                                                                                                           |
 
 The byte budgets are a little over the most any page measured: about 1%, rounded up to the
 hundred, from all 103 pages measured with `node lighthouse/run.ts` in full Chromium, five runs each
 (the bytes are the same in every run), and a test holds each limit to its measurement
 (`lighthouse/budgets.test.ts`). A page over the default has its own limits in `PAGE_BUDGETS`:
 
-| Page                                                             | JavaScript (measured) | CSS (measured)  |
-| ---------------------------------------------------------------- | --------------------- | --------------- |
-| the default                                                      | 135,300 (133,902)     | 28,300 (27,986) |
-| `/sandbox/`                                                      | 168,300 (166,549)     | 40,000 (39,521) |
-| `/sandbox/brand/`                                                | 168,700 (167,001)     | 31,300 (30,953) |
-| `/sandbox/identity/`                                             | 140,900 (139,457)     | 29,900 (29,576) |
-| `/sandbox/tracking/`                                             | 143,100 (141,680)     | 30,100 (29,784) |
-| `/components/idg-brand-editor/`, `/components/idg-brand-export/` | 183,400 (181,527)     | the default     |
-| `/components/idg-brand-guidelines/`, `-logo/`, `-swatches/`      | 156,300 (154,713)     | the default     |
+| Page                                                             | JavaScript (measured) | CSS (measured)  | Documents (measured) |
+| ---------------------------------------------------------------- | --------------------- | --------------- | -------------------- |
+| the default                                                      | 135,300 (133,868)     | 28,300 (27,986) | 43,900 (43,373)      |
+| `/sandbox/`                                                      | 168,200 (166,508)     | 40,000 (39,521) | 93,500 (92,529)      |
+| `/sandbox/brand/`                                                | 168,700 (166,983)     | 31,300 (30,953) | the default          |
+| `/sandbox/identity/`                                             | 140,900 (139,437)     | 29,900 (29,576) | the default          |
+| `/sandbox/tracking/`                                             | 143,100 (141,662)     | 30,100 (29,784) | the default          |
+| `/components/idg-brand-editor/`, `/components/idg-brand-export/` | 183,400 (181,506)     | the default     | the default          |
+| `/components/idg-brand-guidelines/`, `-logo/`, `-swatches/`      | 156,300 (154,689)     | the default     | the default          |
+
+No limit is higher than before the client build's chunks were named by their bytes (above, "The
+policy"), which a test holds (`lighthouse/budgets.test.ts`): the names cost each page 40 to 65
+bytes of JavaScript, and regrouping the bundles gave more back. The documents were first measured
+then, and each page's is 5.9 to 8.6 KB larger than before as gzip sends it (8.9 to 12.5 KB of
+HTML): the import map, about 5.0 KB, which gives the integrity of each of the build's files and
+is the same on every page, and the policy each page states, about 2.3 KB, which repeats the header's
+so that a host that drops the headers serves it too. Neither can be shorter without weakening it: a
+page may load any chunk of the build (its loader names every component), so its import map names
+them all, and the policy holds the hash of every inline style.
 
 The figures in the rest of this section, and in the sections above, were measured when each change
 was made, against the budgets of the time, while every response carried a page's headers, its
@@ -2047,8 +2099,11 @@ prerender and to every page's HTML left to its own task.
   required on CI): every live route has a file and is in the sitemap, which robots.txt names, every
   internal link, fragment and asset resolves, no page uses an id twice in one tree, an outbound link is an `https:` link with
   `noopener noreferrer` and nothing is loaded from another origin, the
-  bootstrap script comes first, blocking and with the integrity of the file served, no page holds an
-  inline script, a `style` or event handler attribute, or an inline style the policy does not name,
+  bootstrap script comes first after the import map, blocking and with the integrity of the file
+  served, every script and stylesheet carries the integrity of its file and the import map that of
+  every chunk, every chunk is named by its final bytes, each page states the policy it is served
+  with, no page holds an inline script but its import map and the sandbox's mark, a `style` or event
+  handler attribute, or an inline style the policy does not name,
   and `www` holds nothing that no page needs; the generated component pages and the gallery are
   among the pages it checks.
 - **Browser** (`pnpm --filter @identgineer/site test:browser`, a CI job of its own): every page in

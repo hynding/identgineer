@@ -1,8 +1,8 @@
 import type { Browser, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { LAYOUTS, PAGES, hydrated } from "./pages";
-
-const CLIENT_BUILD = "**/build/site.esm.js";
+import { withClientBuild, withoutClientBuild } from "./without-client-build";
+import { watchPage } from "./watch-page";
 
 /**
  * How many times slower than this machine the page's CPU runs (IDG_CPU_THROTTLE, default 1), to
@@ -45,12 +45,10 @@ async function screens(page: Page): Promise<[Buffer, Buffer]> {
  * what a visitor sees before hydration, including what depends on scripting being enabled.
  */
 async function prerendered(page: Page, url: string): Promise<[Buffer, Buffer]> {
-  await page.route(CLIENT_BUILD, (route) =>
-    route.fulfill({ contentType: "text/javascript", body: "" }),
-  );
+  await withoutClientBuild(page);
   await page.goto(url);
   const shots = await screens(page);
-  await page.unroute(CLIENT_BUILD);
+  await withClientBuild(page);
   return shots;
 }
 
@@ -61,8 +59,10 @@ async function prerendered(page: Page, url: string): Promise<[Buffer, Buffer]> {
  */
 async function changedShare(browser: Browser, before: Buffer, after: Buffer): Promise<number> {
   const scratch = await browser.newPage();
+  // A blank page of its own, which loads nothing.
+  const problems = await watchPage(scratch, "about:blank");
   try {
-    return await scratch.evaluate(
+    const share = await scratch.evaluate(
       async ([first, second]) => {
         const pixels = async (base64: string) => {
           const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
@@ -88,6 +88,8 @@ async function changedShare(browser: Browser, before: Buffer, after: Buffer): Pr
       },
       [before.toString("base64"), after.toString("base64")] as const,
     );
+    expect(problems).toEqual([]);
+    return share;
   } finally {
     await scratch.close();
   }

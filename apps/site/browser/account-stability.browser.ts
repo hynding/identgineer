@@ -5,13 +5,13 @@ import { BACKEND_SITE, fakeBackend } from "./backend";
 import { expect, test } from "./fixtures";
 import { LAYOUTS, hydrated } from "./pages";
 import { BACKEND_ORIGIN } from "./port";
+import { withClientBuild, withoutClientBuild } from "./without-client-build";
 
 // The account's forms are drawn once the browser knows nobody is signed in. Until then the page
 // says it is checking, and the form's own place is kept, so the footer under it is where it will
 // stay: a visitor who started to read the page does not see it jump, and the browser records no
 // layout shift. The consent banner comes last in the page, over its end, and moves nothing either.
 
-const CLIENT_BUILD = "**/build/site.esm.js";
 const DESIGNS = REGISTRY.design.variations.map((variation) => variation.id);
 const UX_MODES = REGISTRY.ux.variations.map((variation) => variation.id);
 
@@ -94,13 +94,11 @@ test.describe("the account's forms keep their place while the session is checked
           await page.setViewportSize({ width, height: 900 });
 
           // As prerendered, before any script: the page the browser first draws.
-          await page.route(CLIENT_BUILD, (route) =>
-            route.fulfill({ contentType: "text/javascript", body: "" }),
-          );
+          await withoutClientBuild(page);
           await page.goto(address);
           await page.evaluate(() => document.fonts.ready);
           const prerendered = await places(page);
-          await page.unroute(CLIENT_BUILD);
+          await withClientBuild(page);
 
           // Hydrated, with the server's answer held: the page says it is checking.
           const held = backend.gate();
