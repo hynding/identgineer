@@ -99,7 +99,8 @@ export function answerDifferences(path: string, local: Served, apache: Served): 
 
 /**
  * Paths a site is commonly probed by, beside its own files: a folder without an index, a hidden
- * file, a path that climbs back out of a folder, an escaped name, a source map, a query, and a path that is nothing.
+ * file, a path that climbs back out of a folder, an escaped name, a source map, a file with a
+ * query, and a path that is nothing.
  */
 const PROBES = [
   "/build",
@@ -108,7 +109,6 @@ const PROBES = [
   "/%2ehtaccess",
   "/build/../index.html",
   "/build/x.js.map",
-  "/a?query=1",
   "/index.html?query=1",
   "/missing",
   "/missing/",
@@ -117,14 +117,15 @@ const PROBES = [
 
 /**
  * Every path whose answers are compared: each file of the built site by its own address, each
- * folder's index also by the folder's address with and without its slash, then the probes.
+ * folder's index also by the folder's address with and without its slash and with a query (which
+ * the redirect drops), then the probes.
  */
 export function comparedPaths(files: readonly string[]): string[] {
   const own = files.flatMap((file) => {
     if (file === "index.html") return ["/", "/index.html"];
     if (!file.endsWith("/index.html")) return [`/${file}`];
     const folder = file.slice(0, -"/index.html".length);
-    return [`/${folder}`, `/${folder}/`, `/${file}`];
+    return [`/${folder}`, `/${folder}/`, `/${file}`, `/${folder}?query=1`];
   });
   return [...new Set(own)].sort().concat(PROBES);
 }
