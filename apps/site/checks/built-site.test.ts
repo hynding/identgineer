@@ -11,6 +11,7 @@ import {
   type HeadersFile,
 } from "../scripts/security-headers";
 import { HTACCESS_FILE, htaccess } from "../scripts/htaccess";
+import { SECURITY_TXT_FILE, securityTxt } from "../scripts/security-txt";
 import { CONTENT_TYPES } from "../scripts/static-server";
 import { BACKEND_META, TRACKING_KEY_META, siteBackendFrom } from "../src/account/backend";
 import { styleAttributesWrittenIn } from "./markup-style-attributes";
@@ -418,6 +419,7 @@ describe.skipIf(!built)("the built site", () => {
     const needed = new Set<string>([
       HEADERS_FILE,
       HTACCESS_FILE,
+      SECURITY_TXT_FILE,
       "sitemap.xml",
       "robots.txt",
       ...htmlFiles,
@@ -506,6 +508,12 @@ describe.skipIf(!built)("the built site", () => {
         contentTypes: CONTENT_TYPES,
         host: new URL(siteOrigin).hostname,
       }),
+    );
+  });
+
+  it("writes the site's security.txt, naming its own address on the site", () => {
+    expect(readFileSync(join(WWW, SECURITY_TXT_FILE), "utf8")).toBe(
+      securityTxt(new URL(siteOrigin)),
     );
   });
 
