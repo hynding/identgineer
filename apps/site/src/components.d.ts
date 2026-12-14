@@ -9,6 +9,7 @@ import { BrandTheme } from "@identgineer/brand";
 import { DashboardSource } from "@identgineer/components";
 import { SiteBackend } from "./account/backend";
 import { VariationState } from "@identgineer/variations";
+import { ComparedLook } from "./components/site-sandbox-inspector/site-sandbox-inspector";
 import { Catalogue, CatalogueEntry } from "./sandbox/catalogue";
 import { SandboxState } from "./sandbox/state";
 import { FrameworkTab } from "./sandbox/snippets/frameworks";
@@ -16,6 +17,7 @@ export { BrandTheme } from "@identgineer/brand";
 export { DashboardSource } from "@identgineer/components";
 export { SiteBackend } from "./account/backend";
 export { VariationState } from "@identgineer/variations";
+export { ComparedLook } from "./components/site-sandbox-inspector/site-sandbox-inspector";
 export { Catalogue, CatalogueEntry } from "./sandbox/catalogue";
 export { SandboxState } from "./sandbox/state";
 export { FrameworkTab } from "./sandbox/snippets/frameworks";
@@ -178,6 +180,10 @@ export namespace Components {
      * with it.
      */
     interface SiteSandboxInspector {
+        /**
+          * The compare view's second look and its words, while the preview is compared: the tokens are shown in either look, and those whose values differ between the two are marked.
+         */
+        "compared": ComparedLook | undefined;
         /**
           * The look to show the tokens in: the page's, with each axis the preview sets.
          */
@@ -713,6 +719,10 @@ declare namespace LocalJSX {
      * with it.
      */
     interface SiteSandboxInspector {
+        /**
+          * The compare view's second look and its words, while the preview is compared: the tokens are shown in either look, and those whose values differ between the two are marked.
+         */
+        "compared"?: ComparedLook | undefined;
         /**
           * The look to show the tokens in: the page's, with each axis the preview sets.
          */

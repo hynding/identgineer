@@ -105,9 +105,11 @@
   visibility: visible;
 }
 
+/* At the stage's start, not its middle: compared, the first stage is narrower, and a note in its
+   middle would move as a link that turns the view on hydrates the page. */
 .sandbox-stage-note {
   align-self: center;
-  justify-self: center;
+  justify-self: start;
   padding: var(--idg-space-m);
   color: var(--idg-color-text-muted);
 }
@@ -116,13 +118,20 @@
   visibility: hidden;
 }
 
-/* The controls, the content and the events: side by side where each has room for a column of
-   fields, one under another where not. */
+/* The controls, the content, the events and the accessibility notes: side by side where each has
+   room for a column of fields, one under another where not. The columns are as many as the width
+   holds, up to the four panels, and are the same however many panels the browser has yet: a page
+   painted while it is still arriving puts each panel in the column it keeps once the next arrives
+   (an auto-fit grid would spread the first two across the row, then move them as a third came). */
 .sandbox-panels {
+  --_panels-gap: calc(var(--idg-space-l) * var(--idg-density-gap-scale));
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--idg-size-m)), 1fr));
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(max(min(100%, var(--idg-size-m)), (100% - 3 * var(--_panels-gap)) / 4), 1fr)
+  );
   align-items: start;
-  gap: calc(var(--idg-space-l) * var(--idg-density-gap-scale));
+  gap: var(--_panels-gap);
 }
 
 .sandbox-panel {
@@ -164,12 +173,14 @@
    row that says the look in words, so the preview is in view on load; opened it pushes the preview
    down by its controls, which is the visitor's own doing. Above the preview, no change of the
    preview's height can move the controls in use. */
-.sandbox-bar {
+.sandbox-bar,
+.sandbox-bar-second {
   justify-self: stretch;
   min-inline-size: 0;
 }
 
 .sandbox-bar > summary,
+.sandbox-bar-second > summary,
 .sandbox-inspect-body > summary {
   display: list-item;
   box-sizing: border-box;
@@ -181,7 +192,8 @@
 
 /* Open, the controls say the look; the summary is only its name, so a longer look cannot wrap it and
    move the controls under it. */
-.sandbox-bar[open] > summary > .sandbox-bar-words {
+.sandbox-bar[open] > summary > .sandbox-bar-words,
+.sandbox-bar-second[open] > summary > .sandbox-bar-words {
   display: none;
 }
 
@@ -189,23 +201,178 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--idg-size-s)), 1fr));
 }
 
-.sandbox-bar > .sandbox-bar-controls {
+.sandbox-bar > .sandbox-bar-controls,
+.sandbox-bar-second > .sandbox-bar-controls {
   padding-block-start: var(--idg-space-xs);
 }
 
-.sandbox-bar-follow {
+.sandbox-bar-follow,
+.sandbox-bar-actions {
   align-self: end;
   justify-self: start;
 }
 
-/* Opened in a wide window, the eight controls are two rows of four. */
+/* The follow button and the compare view's switch share a cell, side by side where they fit. */
+.sandbox-bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--idg-space-2xs) var(--idg-space-m);
+}
+
+/* Compared, the second bar and stage follow the first stage, under it. Where the sandbox has room
+   for two, the stages are side by side, and the bars too while the first is closed, each summary
+   its bar's name alone, so the row is as tall as the first bar was; open, the first bar spans both
+   and the second is over its stage. So turning the view on, which is done in the open first bar,
+   moves nothing above the first stage.
+
+   The arrangement follows the root's compare mark (`data-sandbox-compare`), not the page's own
+   markup: a script in the head sets it before the first paint when the address turns the view on,
+   and the page keeps it equal to its state from then on. Until the page has drawn the second look,
+   its place is held by two boxes of the preview's own (its `::before` and `::after`), each as large
+   as the closed second bar and the second stage the page then draws in their place: the bar its
+   name alone, closed, in every arrangement, and the stage its frame's least height (128px, as the
+   first stage is drawn) or its note's, whichever is the more. So a link that turns the view on
+   moves nothing as the page hydrates, the two looks stacked or side by side. The place is held
+   once the first stage has its note, its last part: a page still arriving is painted with what it
+   has, and stacked, a place held before the first stage was whole would move down as it came. */
+.sandbox-bar-second:not([open]) > summary > .sandbox-bar-words {
+  display: none;
+}
+
+:root[data-sandbox-compare] .sandbox-preview:not(:has(> .sandbox-bar-second))::before,
+:root[data-sandbox-compare] .sandbox-preview:not(:has(> .sandbox-bar-second))::after {
+  display: block;
+  box-sizing: border-box;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The two boxes are there only once the first stage is whole (above). Their text is there for its
+   size alone and is not read: the bar's is hidden, and the stage's has an empty alternative, as
+   the first stage's note already says the preview is loading and the second look's own note is
+   read once it is drawn. A browser without alternative text for `content` keeps the declaration
+   before, and reads the note twice until the page hydrates. */
+:root[data-sandbox-compare]
+  .sandbox-preview:has(> .sandbox-stage > .sandbox-stage-note):not(
+    :has(> .sandbox-bar-second)
+  )::before {
+  content: "Second look";
+}
+
+:root[data-sandbox-compare]
+  .sandbox-preview:has(> .sandbox-stage > .sandbox-stage-note):not(
+    :has(> .sandbox-bar-second)
+  )::after {
+  content: "Loading the preview…";
+  content: "Loading the preview…" / "";
+}
+
+/* The second bar, closed: its summary's box, with its name. */
+:root[data-sandbox-compare] .sandbox-preview:not(:has(> .sandbox-bar-second))::before {
+  grid-row: 3;
+  min-block-size: 2.75rem;
+  padding-block: var(--idg-space-2xs);
+  visibility: hidden;
+}
+
+/* The border width as a length: a design may give it as a bare 0, which a sum in `calc()` would
+   not take, leaving the box as short as its note. */
+@property --_held-border {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* The second stage, its frame not yet shown: the stage's border around the frame's least height,
+   or around the note, as the stage holds both in one cell. */
+:root[data-sandbox-compare] .sandbox-preview:not(:has(> .sandbox-bar-second))::after {
+  --_held-border: var(--idg-border-width);
+  grid-row: 4;
+  display: flex;
+  align-items: center;
+  min-block-size: calc(128px + 2 * var(--_held-border));
+  padding: var(--idg-space-m);
+  border: var(--idg-border-width) var(--idg-border-style) var(--idg-color-border);
+  border-radius: var(--idg-shape-radius-md);
+  background: var(--idg-color-bg);
+  color: var(--idg-color-text-muted);
+}
+
+@container sandbox (min-width: 44rem) {
+  :root[data-sandbox-compare] .sandbox-preview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    column-gap: calc(var(--idg-space-m) * var(--idg-density-gap-scale));
+  }
+
+  :root[data-sandbox-compare] .sandbox-preview > .sandbox-bar {
+    grid-area: 1 / 1;
+  }
+
+  :root[data-sandbox-compare] .sandbox-preview > .sandbox-bar-second,
+  :root[data-sandbox-compare] .sandbox-preview:not(:has(> .sandbox-bar-second))::before {
+    grid-area: 1 / 2;
+  }
+
+  :root[data-sandbox-compare] .sandbox-preview > .sandbox-bar + .sandbox-stage {
+    grid-area: 2 / 1;
+  }
+
+  :root[data-sandbox-compare] .sandbox-preview > .sandbox-bar-second + .sandbox-stage,
+  :root[data-sandbox-compare] .sandbox-preview:not(:has(> .sandbox-bar-second))::after {
+    grid-area: 2 / 2;
+  }
+
+  /* Side by side, each box of the place held is as tall as its row: the first bar's, closed, and
+     the first stage's, which the second's are as they are drawn. */
+  :root[data-sandbox-compare] .sandbox-preview:not(:has(> .sandbox-bar-second))::before,
+  :root[data-sandbox-compare] .sandbox-preview:not(:has(> .sandbox-bar-second))::after {
+    align-self: stretch;
+  }
+
+  :root[data-sandbox-compare] .sandbox-preview > .sandbox-bar[open] {
+    grid-column: 1 / -1;
+  }
+
+  :root[data-sandbox-compare]
+    .sandbox-preview:has(> .sandbox-bar[open])
+    > .sandbox-bar
+    + .sandbox-stage {
+    grid-row: 2 / span 2;
+  }
+
+  :root[data-sandbox-compare] .sandbox-preview:has(> .sandbox-bar[open]) > .sandbox-bar-second {
+    grid-row: 2;
+  }
+
+  :root[data-sandbox-compare]
+    .sandbox-preview:has(> .sandbox-bar[open])
+    > .sandbox-bar-second
+    + .sandbox-stage {
+    grid-row: 3;
+  }
+
+  :root[data-sandbox-compare] .sandbox-preview > * > summary > .sandbox-bar-words {
+    display: none;
+  }
+}
+
+/* Opened in a wide window, the eight controls are two rows of four, where the sandbox's column
+   gives each of the four a cell its widest control fits: the follow button's longest word and its
+   padding, which in a design that writes it in capitals at a UX mode's larger text is near 9rem.
+   Four such cells and their gaps take a column of 40rem; a layout that leaves the sandbox less (a
+   split hero's, at a window of 64 to 80rem) has the columns the width fits, as a narrower window
+   has. */
 @media (min-width: 64rem) {
-  .sandbox-bar > .sandbox-bar-controls {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: calc(var(--idg-space-2xs) * var(--idg-density-gap-scale));
-    /* A step smaller and tighter for the labels and the fields in it, which read these tokens. */
-    --idg-font-size-step-0: var(--idg-font-size-step-neg1);
-    --idg-font-body-line-height: 1.25;
+  @container sandbox (min-width: 40rem) {
+    .sandbox-bar > .sandbox-bar-controls {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: calc(var(--idg-space-2xs) * var(--idg-density-gap-scale));
+      /* A step smaller and tighter for the labels and the fields in it, which read these tokens. */
+      --idg-font-size-step-0: var(--idg-font-size-step-neg1);
+      --idg-font-body-line-height: 1.25;
+    }
   }
 }
 

@@ -168,3 +168,56 @@ site-sandbox-inspector {
   border-radius: var(--idg-shape-radius-sm);
   background: var(--inspect-swatch, transparent);
 }
+
+/* While the preview is compared: which look's values are shown, and only those that differ. */
+.inspect-compare {
+  display: grid;
+  gap: var(--idg-space-3xs);
+  margin-block-end: var(--idg-space-s);
+}
+
+.inspect-compare .inspect-look {
+  margin: 0;
+}
+
+.inspect-sides {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--idg-space-3xs) var(--idg-space-m);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.inspect-sides legend {
+  padding: 0;
+  overflow-wrap: break-word;
+}
+
+.inspect-sides label,
+.inspect-only {
+  display: flex;
+  align-items: center;
+  gap: var(--idg-space-2xs);
+  min-block-size: 1.5rem;
+  min-inline-size: 0;
+  overflow-wrap: break-word;
+}
+
+.inspect-compare input {
+  flex: none;
+  inline-size: 1rem;
+  block-size: 1rem;
+  margin: 0;
+}
+
+/* Said in words, with a border to find it by, never by its colour alone. */
+.inspect-differs {
+  margin-inline-start: var(--idg-space-2xs);
+  padding-inline: var(--idg-space-3xs);
+  border: var(--idg-border-width) var(--idg-border-style) var(--idg-color-border-strong);
+  border-radius: var(--idg-shape-radius-sm);
+  font-size: 0.875em;
+  white-space: nowrap;
+}

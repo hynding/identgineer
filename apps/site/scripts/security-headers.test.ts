@@ -6,6 +6,7 @@ import {
   headersFile,
   inlineStyles,
   previewFramePolicy,
+  scriptSource,
   securityHeaders,
   styleSource,
   styleAttributes,
@@ -149,6 +150,27 @@ describe("the policy of a page that draws a brand's logo", () => {
       expect(logos).not.toMatch(/blob:|https:(?!\/\/cms\.example\.com)|unsafe-|\*/);
     }
     expect(contentSecurityPolicy(styles)).not.toContain("data:");
+  });
+
+  it("is the site's policy that may also run exactly the inline scripts it is given, each by its hash", () => {
+    const script = '(function(){document.documentElement.setAttribute("data-x","")})();';
+    const hash = `'sha256-${createHash("sha256").update(script, "utf8").digest("base64")}'`;
+    expect(scriptSource(script)).toBe(hash);
+    for (const backend of [undefined, "https://cms.example.com"]) {
+      const site = contentSecurityPolicy(styles, backend, { frames: true });
+      const marked = contentSecurityPolicy(styles, backend, {
+        frames: true,
+        inlineScripts: [script],
+      });
+      expect(marked).toBe(site.replace("script-src 'self';", `script-src 'self' ${hash};`));
+      expect(marked).not.toMatch(/unsafe-|nonce-|strict-dynamic|\*/);
+    }
+    expect(contentSecurityPolicy(styles, undefined, { inlineScripts: [] })).toBe(
+      contentSecurityPolicy(styles),
+    );
+    expect(
+      contentSecurityPolicy(styles, undefined, { inlineScripts: [`${script} `] }),
+    ).not.toContain(hash);
   });
 });
 

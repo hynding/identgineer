@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { scriptsIn } from "../checks/page-scripts";
 import { renderDocument, renderFrameDocument, type DocumentAssets } from "./document";
 import type { PageMetadata } from "./metadata";
 
@@ -43,6 +44,46 @@ describe("the document a page is rendered from", () => {
     expect(position("/assets/bootstrap.js")).toBeLessThan(position("/assets/tokens.css"));
     expect(position("/assets/bootstrap.js")).toBeLessThan(position("<title>"));
     expect(head).not.toMatch(/bootstrap\.js"[^>]*(?:async|defer|type=)/);
+  });
+
+  it("runs a page's own inline script, where it has one, right after the bootstrap and before any stylesheet", () => {
+    const script = '(function(){document.documentElement.setAttribute("data-x","")})();';
+    const own = renderDocument({
+      metadata: METADATA,
+      component: "site-sandbox-page",
+      assets: { ...ASSETS, inlineScript: script },
+    });
+    expect(scriptsIn(own).inline).toEqual([
+      { text: script, place: "head", attributes: [], written: true },
+    ]);
+    expect(own.indexOf(`<script>${script}`)).toBeGreaterThan(own.indexOf("/assets/bootstrap.js"));
+    expect(own.indexOf(`<script>${script}`)).toBeLessThan(own.indexOf("/assets/tokens.css"));
+    expect(scriptsIn(html).inline).toEqual([]);
+  });
+
+  // A script's text ends at the first `</script` in any case, and `<!--` in it can change where the
+  // parser takes it to end: either would let the page run text other than the text hashed.
+  it.each(["a</script>", "a</SCRIPT", "a</ScRiPt >b", "a</", "<!--", "a<!--<script>b"])(
+    "refuses an inline script whose text holds %j",
+    (text) => {
+      expect(() =>
+        renderDocument({
+          metadata: METADATA,
+          component: "site-sandbox-page",
+          assets: { ...ASSETS, inlineScript: text },
+        }),
+      ).toThrow("An inline script may not hold </ or <!--");
+    },
+  );
+
+  it("writes an inline script whose text holds a < that ends nothing", () => {
+    const text = "if(a<b&&c>d)e()";
+    const own = renderDocument({
+      metadata: METADATA,
+      component: "site-sandbox-page",
+      assets: { ...ASSETS, inlineScript: text },
+    });
+    expect(scriptsIn(own).inline).toEqual([{ text, place: "head", attributes: [], written: true }]);
   });
 
   it("links every stylesheet as a render-blocking link, tokens first", () => {

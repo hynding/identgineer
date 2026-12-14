@@ -16,16 +16,15 @@ import {
   type UrlKind,
 } from "../../sandbox/catalogue";
 import {
-  FIRST_SIZING,
   FRAME_FLOOR,
   drawn,
   frameBounds,
   frameHeight,
-  reported,
   shownHeight,
   type FrameBounds,
-  type FrameSizing,
 } from "../../sandbox/frame-height";
+import { FIRST_VIEW, sideOf, viewAfter, type FrameView } from "../../sandbox/frame-sides";
+import { COMPARE_MARK } from "../../sandbox/compare-mark";
 import {
   PRESET_WIDTHS,
   WIDTH_MAX,
@@ -33,6 +32,7 @@ import {
   parseWidth,
   shownVariation,
   variationChoices,
+  type PreviewVariation,
   type VariationChoice,
 } from "../../sandbox/preview-look";
 import { describeLook } from "../../sandbox/inspector/describe-look";
@@ -56,6 +56,7 @@ import {
 import {
   decodeState,
   encodeState,
+  frameState,
   onlyInspectChanged,
   onlyTextChanged,
   startState,
@@ -63,6 +64,7 @@ import {
   withInspectOf,
   withLookOf,
   type EditRefusal,
+  type FrameSide,
   type SandboxState,
   type StateEdit,
 } from "../../sandbox/state";
@@ -88,10 +90,15 @@ const UNSET = "unset";
 const CUSTOM_WIDTH = "custom";
 const BAR_CONTROLS = variationChoices();
 
+/** The compare view's frames, the first always there. */
+const SIDES: readonly FrameSide[] = ["first", "second"];
+
 interface LoggedEvent {
   readonly id: number;
   readonly name: string;
   readonly detail: string;
+  /** The frame it came from, said while the preview is compared. */
+  readonly side?: FrameSide;
 }
 
 /** What a field shows while a visitor types a value its control does not take. */
@@ -226,15 +233,15 @@ export class SiteSandboxPage {
   @State() drafts: Readonly<Record<string, string>> = {};
   /** Text typed in the width field while it is not a width: the preview keeps the width it had. */
   @State() widthDraft: string | undefined;
-  /** Whether the bar is open where it is a disclosure; the visitor's, and not in the address. */
-  @State() frameShown = false;
+  /**
+   * What the page shows of the preview's frame: whether it has drawn, refused or not started, and
+   * its height (`frame-height.ts`), from the least, which the page is prerendered with.
+   */
+  @State() first: FrameView = FIRST_VIEW;
+  /** The same of the compare view's second frame, only while the preview is compared. */
+  @State() second: FrameView | undefined;
   /** How many times the page's own look has changed, which the inspector, open, shows the tokens in. */
   @State() appearance = 0;
-  @State() refused = false;
-  /** Whether the frame has said nothing since the page was hydrated, for longer than it should. */
-  @State() frameSilent = false;
-  /** The frame's height (`frame-height.ts`), from the least, which the page is prerendered with. */
-  @State() sizing: FrameSizing = FIRST_SIZING;
   @State() bounds: FrameBounds = { floor: FRAME_FLOOR, cap: FRAME_FLOOR };
   @State() log: readonly LoggedEvent[] = [];
   /** Text typed for a property of a component in a slot's block, by slot, block and property. */
@@ -261,12 +268,19 @@ export class SiteSandboxPage {
    */
   private generation = 0;
   private parsed: Catalogue | undefined;
-  private frame: HTMLIFrameElement | undefined;
+  /** The frame of each side there is; the second only while it is drawn. */
+  private readonly frames: Record<FrameSide, HTMLIFrameElement | undefined> = {
+    first: undefined,
+    second: undefined,
+  };
   private heading: HTMLElement | undefined;
   private stopVariations: (() => void) | undefined;
   private nextEventId = 0;
-  private heard = false;
-  private silenceTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Each side heard from since it was given its address. */
+  private readonly heard = new Set<FrameSide>();
+  private readonly silenceTimers: Partial<Record<FrameSide, ReturnType<typeof setTimeout>>> = {};
+  /** Whether the page has loaded, after which a frame drawn is given its address when the page is idle. */
+  private loaded = false;
   /** What to focus once the blocks are drawn again after a block was added, moved or removed. */
   private focusNext:
     { readonly slot: string; readonly index: number; readonly action: string } | undefined;
@@ -300,6 +314,7 @@ export class SiteSandboxPage {
     const decoded = decodeState(window.location.hash, this.parsed, first);
     this.state = decoded.state;
     this.dropped = decoded.dropped;
+    if (decoded.state.compare !== undefined) this.second = FIRST_VIEW;
   }
 
   connectedCallback() {
@@ -309,35 +324,82 @@ export class SiteSandboxPage {
     window.addEventListener("hashchange", this.addressChanged);
     window.addEventListener("resize", this.windowResized);
     this.stopVariations = followVariation(document.documentElement, () => {
-      this.send(true);
+      for (const side of SIDES) this.send(side, true);
       this.appearance += 1;
     });
   }
 
+  /**
+   * The root's compare mark (`COMPARE_MARK`), which the head's script sets from the address before
+   * the first paint and the stylesheet holds the second look's place by, is the page's state from
+   * the first render on: set while the second look is drawn and taken off while it is not, before
+   * the render that draws or removes it, so no place is held for a look that is not drawn.
+   */
+  componentWillRender() {
+    const root = document.documentElement;
+    if (this.second === undefined) root.removeAttribute(COMPARE_MARK);
+    else root.setAttribute(COMPARE_MARK, "");
+  }
+
   componentDidLoad() {
-    this.loadFrameWhenIdle();
-    this.silenceTimer = setTimeout(() => {
-      if (!this.heard) this.frameSilent = true;
-    }, FRAME_ANSWER_MS);
+    this.loaded = true;
+    for (const side of SIDES) this.loadFrameWhenIdle(side);
   }
 
   /**
-   * Gives the frame its address once the page is idle, not in the prerendered page: the frame's
+   * Gives a frame its address once the page is idle, not in the prerendered page: the frame's
    * document, script and drawing then come after the page's own work, which they would otherwise
    * lengthen (the page's total blocking time went from about 205 to 65ms in Lighthouse). The frame
    * says it is ready once it listens, and the page sends it the state then. Its address is set once:
-   * setting it again would load the frame again, even to the same address.
+   * setting it again would load the frame again, even to the same address. A frame that says nothing
+   * for a while after that is said not to have started.
    */
-  private loadFrameWhenIdle() {
+  private loadFrameWhenIdle(side: FrameSide) {
+    const frame = this.frames[side];
+    if (frame === undefined) return;
+    clearTimeout(this.silenceTimers[side]);
+    this.heard.delete(side);
+    this.silenceTimers[side] = setTimeout(() => {
+      const view = this.viewOf(side);
+      if (!this.heard.has(side) && view !== undefined)
+        this.setView(side, { ...view, silent: true });
+    }, FRAME_ANSWER_MS);
     const load = () => {
-      if (this.frame !== undefined && !this.frame.hasAttribute("src")) this.frame.src = FRAME_PATH;
+      if (this.frames[side] === frame && !frame.hasAttribute("src")) frame.src = FRAME_PATH;
     };
     if ("requestIdleCallback" in window) requestIdleCallback(load, { timeout: FRAME_IDLE_WAIT_MS });
     else setTimeout(load, 0);
   }
 
+  /**
+   * Keeps the frame element of a side as it is drawn, or gone, and gives a new one drawn once the
+   * page has loaded its address (the second frame, as the compare view is turned on).
+   */
+  private frameDrawn(side: FrameSide, element: HTMLIFrameElement | undefined) {
+    const before = this.frames[side];
+    if (element === before) return;
+    if (element === undefined) {
+      this.frames[side] = undefined;
+      clearTimeout(this.silenceTimers[side]);
+      return;
+    }
+    this.frames[side] = element;
+    if (this.loaded) this.loadFrameWhenIdle(side);
+  }
+
+  private viewOf(side: FrameSide): FrameView | undefined {
+    return side === "first" ? this.first : this.second;
+  }
+
+  /** Sets a side's view; the second's only while the preview is compared. */
+  private setView(side: FrameSide, view: FrameView) {
+    if (side === "first") this.first = view;
+    else if (this.second !== undefined) this.second = view;
+  }
+
   disconnectedCallback() {
-    clearTimeout(this.silenceTimer);
+    document.documentElement.removeAttribute(COMPARE_MARK);
+    for (const side of SIDES) clearTimeout(this.silenceTimers[side]);
     window.removeEventListener("message", this.received);
     window.removeEventListener("hashchange", this.addressChanged);
     window.removeEventListener("resize", this.windowResized);
@@ -349,16 +411,19 @@ export class SiteSandboxPage {
   }
 
   /**
-   * Sends the frame what to draw, numbered, and measured from the frame's most height unless only
-   * the slot's text changed; as a new element when it is opened, so nothing the visitor did in the
-   * one drawn before stays, and otherwise as an update of it. Its origin is opaque, so no target
-   * origin can name it.
+   * Sends a frame what it draws (`frameState`: the component in that frame's own look), numbered,
+   * and measured from the frame's most height unless only the slot's text changed; as a new element
+   * when it is opened, so nothing the visitor did in the one drawn before stays, and otherwise as an
+   * update of it. Its origin is opaque, so no target origin can name it.
    */
-  private send(measure: boolean, fresh = false) {
-    if (this.state === undefined) return;
-    this.sizing = drawn(this.sizing, measure, this.bounds);
-    this.frame?.contentWindow?.postMessage(
-      renderMessage(getVariations(), this.state, this.sizing.draw, fresh),
+  private send(side: FrameSide, measure: boolean, fresh = false) {
+    const state = this.state === undefined ? undefined : frameState(this.state, side);
+    const view = this.viewOf(side);
+    if (state === undefined || view === undefined) return;
+    const sizing = drawn(view.sizing, measure, this.bounds);
+    this.setView(side, { ...view, sizing });
+    this.frames[side]?.contentWindow?.postMessage(
+      renderMessage(getVariations(), state, sizing.draw, fresh),
       "*",
     );
   }
@@ -371,61 +436,68 @@ export class SiteSandboxPage {
   private readonly windowResized = () => {
     const before = this.bounds;
     this.bounds = frameBounds(document.documentElement.clientHeight);
-    if (this.bounds.cap === before.cap || this.sizing.draw === 0) return;
-    this.sizing = drawn(this.sizing, true, before);
-    this.frame?.contentWindow?.postMessage(
-      sandboxMessage({ type: "measure", draw: this.sizing.draw }),
-      "*",
-    );
+    if (this.bounds.cap === before.cap) return;
+    for (const side of SIDES) {
+      const view = this.viewOf(side);
+      if (view === undefined || view.sizing.draw === 0) continue;
+      const sizing = drawn(view.sizing, true, before);
+      this.setView(side, { ...view, sizing });
+      this.frames[side]?.contentWindow?.postMessage(
+        sandboxMessage({ type: "measure", draw: sizing.draw }),
+        "*",
+      );
+    }
   };
 
-  /** Keeps a new state in the address, without a new entry in the history, and draws it. */
+  /**
+   * Keeps a new state in the address, without a new entry in the history, and draws it: each frame
+   * is sent what it draws where that changed (a frame's look, the component, its properties or
+   * content), or where the compare view was turned on or off, which changes the first frame's width.
+   */
   private change(state: SandboxState, fresh = false) {
-    const measure = fresh || !onlyTextChanged(this.state, state);
-    // Opening the inspector changes nothing the frame draws: it is not asked to draw or measure again.
-    const quiet = !fresh && onlyInspectChanged(this.state, state);
+    const before = this.state;
+    // Opening the inspector changes nothing a frame draws: none is asked to draw or measure again.
+    const quiet = !fresh && onlyInspectChanged(before, state);
+    const toggled = (before?.compare === undefined) !== (state.compare === undefined);
+    if (toggled) this.second = state.compare === undefined ? undefined : FIRST_VIEW;
     this.state = state;
     history.replaceState(history.state, "", `#${encodeState(state)}`);
-    if (!quiet) this.send(measure, fresh);
+    if (quiet) return;
+    for (const side of SIDES) {
+      const next = frameState(state, side);
+      const previous = before === undefined ? undefined : frameState(before, side);
+      if (next === undefined) continue;
+      const same = previous !== undefined && encodeState(previous) === encodeState(next);
+      if (fresh || toggled || !same) {
+        this.send(side, fresh || toggled || !onlyTextChanged(previous, next), fresh);
+      }
+    }
   }
 
+  /**
+   * Hears each frame by its window alone: a message is the frame's whose window sent it, in the
+   * opaque origin, and changes that frame's view and nothing of the other's; any other window is not
+   * heard, nor a message that is not one of the protocol's for the component open.
+   */
   private readonly received = (event: MessageEvent) => {
     const entry = this.entry();
-    // Only the preview frame, in its opaque origin, is heard.
-    if (
-      entry === undefined ||
-      event.source !== this.frame?.contentWindow ||
-      event.origin !== "null"
-    ) {
-      return;
-    }
+    const side = sideOf(event.source, event.origin, {
+      first: this.frames.first?.contentWindow,
+      second: this.frames.second?.contentWindow,
+    });
+    const view = side === undefined ? undefined : this.viewOf(side);
+    if (entry === undefined || side === undefined || view === undefined) return;
     const message = readFrameMessage(event.data, entry);
-    if (message !== undefined) {
-      this.heard = true;
-      this.frameSilent = false;
-    }
-    switch (message?.type) {
-      case "ready":
-        this.send(true);
-        break;
-      case "rendered":
-        this.frameShown = true;
-        this.refused = false;
-        break;
-      case "refused":
-        this.refused = true;
-        break;
-      case "size":
-        this.sizing = reported(this.sizing, message, this.bounds);
-        break;
-      case "event":
-        this.log = [
-          ...this.log.slice(1 - LOG_SIZE),
-          { id: (this.nextEventId += 1), name: message.name, detail: message.detail },
-        ];
-        break;
-      default:
-        break;
+    if (message === undefined) return;
+    this.heard.add(side);
+    this.setView(side, viewAfter(view, message, this.bounds));
+    if (message.type === "ready") this.send(side, true);
+    else if (message.type === "event") {
+      const logged = { id: (this.nextEventId += 1), name: message.name, detail: message.detail };
+      this.log = [
+        ...this.log.slice(1 - LOG_SIZE),
+        this.second === undefined ? logged : { ...logged, side },
+      ];
     }
   };
 
@@ -584,19 +656,23 @@ export class SiteSandboxPage {
   }
 
   /**
-   * One axis (or the scheme) of the preview's variation: a choice of "Follow the page", which is
-   * the default and sets nothing, or a value of the registry.
+   * One axis (or the scheme) of the preview's variation, or of the compare view's second look
+   * (`second`): a choice of "Follow the page", which is the default and sets nothing, or a value of
+   * the registry.
    */
-  private renderLookChoice(choice: VariationChoice, state: SandboxState) {
+  private renderLookChoice(choice: VariationChoice, state: SandboxState, second = false) {
     const drawnIn = this.generation;
-    const control = `look/${choice.key}`;
+    const control = `${second ? "second" : "look"}/${choice.key}`;
     const refused = this.refusalAt(control);
-    const value = state.variation?.[choice.key];
-    const held = () => this.state?.variation?.[choice.key] ?? UNSET;
+    const lookOf = (from: SandboxState | undefined) =>
+      second ? from?.compare?.variation : from?.variation;
+    const value = lookOf(state)?.[choice.key];
+    const held = () => lookOf(this.state)?.[choice.key] ?? UNSET;
+    const label = second ? choice.label.replace("Preview", "Second") : choice.label;
     return (
       <idg-field
         class="sandbox-control"
-        label={choice.label}
+        label={label}
         {...(refused === undefined ? {} : { error: refused })}
       >
         <idg-select
@@ -605,10 +681,17 @@ export class SiteSandboxPage {
           onIdgChange={(event: CustomEvent<{ readonly value: string }>) => {
             const next = event.detail.value === UNSET ? undefined : event.detail.value;
             const named = choice.options.find((option) => option.value === next)?.label;
+            const edit: StateEdit = {
+              tag: state.tag,
+              drawnIn,
+              kind: "variation",
+              key: choice.key,
+              value: next,
+            };
             this.editLook(
-              { tag: state.tag, drawnIn, kind: "variation", key: choice.key, value: next },
+              second ? { ...edit, second } : edit,
               control,
-              `${choice.label}: ${named ?? "follows the page"}.`,
+              `${label}: ${named ?? "follows the page"}.`,
               () => {
                 (event.target as FieldElement).value = held();
               },
@@ -730,18 +813,22 @@ export class SiteSandboxPage {
     ];
   }
 
-  /** The look in words, for the bar's summary: what is chosen, or that the page's look is followed. */
-  private lookInWords(state: SandboxState): string {
+  /**
+   * The look in words, for a bar's summary: what is chosen, or that the page's look is followed, and
+   * the width, for the first bar, where it is set.
+   */
+  private lookInWords(variation: PreviewVariation | undefined, width?: number | "shared"): string {
     const chosen = BAR_CONTROLS.flatMap((choice) => {
-      const value = state.variation?.[choice.key];
+      const value = variation?.[choice.key];
       const named = choice.options.find((option) => option.value === value)?.label;
       return named === undefined
         ? []
         : [`${choice.key === "ux" ? "UX mode" : choice.key} ${named}`];
     });
-    const width = state.width === undefined ? "Fit" : `${String(state.width)} pixels wide`;
-    if (chosen.length === 0) return `following the page, ${width}`;
-    return state.width === undefined ? chosen.join(", ") : `${chosen.join(", ")}, ${width}`;
+    if (width === "shared") return chosen.length === 0 ? "following the page" : chosen.join(", ");
+    const wide = width === undefined ? "Fit" : `${String(width)} pixels wide`;
+    if (chosen.length === 0) return `following the page, ${wide}`;
+    return width === undefined ? chosen.join(", ") : `${chosen.join(", ")}, ${wide}`;
   }
 
   /**
@@ -759,36 +846,182 @@ export class SiteSandboxPage {
         {/* The words are for the closed bar; open, the controls say the look and the summary is
             only its name, so no change of the look can wrap it and move a control in use. */}
         <summary>
-          Preview look<span class="sandbox-bar-words">: {this.lookInWords(state)}</span>
+          Preview look
+          <span class="sandbox-bar-words">: {this.lookInWords(state.variation, state.width)}</span>
         </summary>
         <div class="sandbox-bar-controls">
           {BAR_CONTROLS.map((choice) => this.renderLookChoice(choice, state))}
           {this.renderWidth(state)}
+          {/* One cell for both, so the bar's eight cells are as they were. */}
+          <div class="sandbox-bar-actions">
+            <idg-button
+              class="sandbox-bar-follow"
+              variant="secondary"
+              size="sm"
+              unavailable={follows}
+              onClick={() => {
+                this.editLook(
+                  { tag: state.tag, drawnIn, kind: "follow" },
+                  "look/follow",
+                  "The preview follows the page in every choice.",
+                  () => undefined,
+                );
+              }}
+            >
+              Follow the page<span class="visually-hidden"> in every choice of the preview</span>
+            </idg-button>
+            {this.renderCompareToggle(state)}
+          </div>
+        </div>
+      </details>
+    );
+  }
+
+  /**
+   * Turns the compare view on or off: on, the preview is drawn a second time, in a frame of its own,
+   * in a second look with its own bar; off, that frame and its look are gone.
+   */
+  private renderCompareToggle(state: SandboxState) {
+    const drawnIn = this.generation;
+    const refused = this.refusalAt("compare");
+    return (
+      <idg-checkbox
+        class="sandbox-compare-toggle"
+        checked={state.compare !== undefined}
+        accessible-description={`Draws the preview a second time, beside this one, in a second look of its own.${refused === undefined ? "" : ` ${refused}`}`}
+        onIdgChange={(event: CustomEvent<{ readonly checked: boolean }>) => {
+          const on = event.detail.checked;
+          this.editLook(
+            { tag: state.tag, drawnIn, kind: "compare", on },
+            "compare",
+            on
+              ? "Compare: the preview is drawn a second time, in the second look."
+              : "Compare is off: the second preview is gone.",
+            () => {
+              (event.target as EventTarget & { checked: boolean }).checked =
+                this.state?.compare !== undefined;
+              if (this.refusal !== undefined) this.announce(this.refusal.text);
+            },
+          );
+        }}
+      >
+        Compare
+      </idg-checkbox>
+    );
+  }
+
+  /**
+   * The compare view's second bar: the axes and the scheme of the second look, which follow the page
+   * until chosen; the width is the first bar's, as both frames are seen in one window. A disclosure,
+   * closed until opened, as the first bar is.
+   */
+  private renderSecondBar(state: SandboxState) {
+    const drawnIn = this.generation;
+    const variation = state.compare?.variation;
+    return (
+      <details class="sandbox-bar-second" role="group" aria-label="Second look">
+        <summary>
+          Second look
+          <span class="sandbox-bar-words">: {this.lookInWords(variation, "shared")}</span>
+        </summary>
+        <div class="sandbox-bar-controls">
+          {BAR_CONTROLS.map((choice) => this.renderLookChoice(choice, state, true))}
           <idg-button
             class="sandbox-bar-follow"
             variant="secondary"
             size="sm"
-            unavailable={follows}
+            unavailable={variation === undefined}
             onClick={() => {
               this.editLook(
-                { tag: state.tag, drawnIn, kind: "follow" },
-                "look/follow",
-                "The preview follows the page in every choice.",
+                { tag: state.tag, drawnIn, kind: "follow", second: true },
+                "second/follow",
+                "The second look follows the page in every choice.",
                 () => undefined,
               );
             }}
           >
-            Follow the page<span class="visually-hidden"> in every choice of the preview</span>
+            Follow the page<span class="visually-hidden"> in every choice of the second look</span>
           </idg-button>
         </div>
       </details>
     );
   }
 
-  /** The inspector, given the look the preview is shown in and the look in words. */
+  /**
+   * A frame's stage: the frame, hidden until it has drawn what the page sent, and the note shown
+   * until then, at the height the frame's view gives it.
+   */
+  private renderStage(
+    side: FrameSide,
+    entry: CatalogueEntry,
+    state: SandboxState,
+    view: FrameView,
+  ) {
+    const second = side === "second";
+    const { sizing } = view;
+    return (
+      <div
+        class={{
+          "sandbox-stage": true,
+          "is-shown": view.shown,
+          "is-measuring": sizing.measuring,
+          "has-width": state.width !== undefined,
+        }}
+        // A stage that may scroll sideways is a region the keyboard reaches and names.
+        {...(state.width === undefined
+          ? {}
+          : {
+              role: "region",
+              tabindex: 0,
+              "aria-label": second ? "Second preview stage" : "Preview stage",
+            })}
+        // While the frame is measured at its most, the stage keeps the height it showed.
+        style={
+          sizing.measuring
+            ? { blockSize: `${String(shownHeight(sizing, this.bounds))}px` }
+            : undefined
+        }
+      >
+        <iframe
+          class="sandbox-frame"
+          // No address until the page is idle (loadFrameWhenIdle).
+          sandbox="allow-scripts"
+          title={second ? `Preview of ${entry.tag}, second look` : `Preview of ${entry.tag}`}
+          height={String(frameHeight(sizing, this.bounds))}
+          // The frame takes the width chosen, and its window is that wide: the preview's media and
+          // container queries answer to it. The stage scrolls sideways when the frame is wider.
+          style={state.width === undefined ? undefined : { inlineSize: `${String(state.width)}px` }}
+          ref={(element) => {
+            this.frameDrawn(side, element ?? undefined);
+          }}
+        />
+        <p class="sandbox-stage-note" aria-hidden={view.shown ? "true" : undefined}>
+          {view.refused
+            ? "The preview could not draw these settings."
+            : view.silent
+              ? "The preview has not started: it needs a browser that runs scripts in a sandboxed frame. Each component's reference page shows it with an example."
+              : "Loading the preview…"}
+        </p>
+      </div>
+    );
+  }
+
+  /**
+   * The inspector, given the look the preview is shown in and the look in words, and the second
+   * look and its words while the preview is compared.
+   */
   private renderInspector(state: SandboxState) {
-    const look = shownVariation(getVariations(), state.variation);
-    return <site-sandbox-inspector look={look} words={describeLook(look)} />;
+    const page = getVariations();
+    const look = shownVariation(page, state.variation);
+    const second =
+      state.compare === undefined ? undefined : shownVariation(page, state.compare.variation);
+    return (
+      <site-sandbox-inspector
+        look={look}
+        words={describeLook(look)}
+        compared={second === undefined ? undefined : { look: second, words: describeLook(second) }}
+      />
+    );
   }
 
   private renderControl(prop: ControlledProp, state: SandboxState) {
@@ -1410,6 +1643,11 @@ export class SiteSandboxPage {
           <ol>
             {this.log.map((logged) => (
               <li key={logged.id}>
+                {logged.side === undefined ? null : (
+                  <span class="sandbox-log-side">
+                    {logged.side === "first" ? "First look: " : "Second look: "}
+                  </span>
+                )}
                 <code>{logged.name}</code> <span class="sandbox-log-detail">{logged.detail}</span>
               </li>
             ))}
@@ -1469,49 +1707,14 @@ export class SiteSandboxPage {
               : `${plural(this.dropped, "setting")} in the address could not be used and ${this.dropped === 1 ? "was" : "were"} left out.`}
           </p>
         </div>
+        {/* Compared, the second bar and stage follow the first stage: beside it where there is room
+            for two, the bars side by side while the first is closed, and under it where not. */}
         <div class="sandbox-preview">
           {this.renderBar(state)}
-          <div
-            class={{
-              "sandbox-stage": true,
-              "is-shown": this.frameShown,
-              "is-measuring": this.sizing.measuring,
-              "has-width": state.width !== undefined,
-            }}
-            // A stage that may scroll sideways is a region the keyboard reaches and names.
-            {...(state.width === undefined
-              ? {}
-              : { role: "region", tabindex: 0, "aria-label": "Preview stage" })}
-            // While the frame is measured at its most, the stage keeps the height it showed.
-            style={
-              this.sizing.measuring
-                ? { blockSize: `${String(shownHeight(this.sizing, this.bounds))}px` }
-                : undefined
-            }
-          >
-            <iframe
-              class="sandbox-frame"
-              // No address until the page is idle (loadFrameWhenIdle).
-              sandbox="allow-scripts"
-              title={`Preview of ${entry.tag}`}
-              height={String(frameHeight(this.sizing, this.bounds))}
-              // The frame takes the width chosen, and its window is that wide: the preview's media and
-              // container queries answer to it. The stage scrolls sideways when the frame is wider.
-              style={
-                state.width === undefined ? undefined : { inlineSize: `${String(state.width)}px` }
-              }
-              ref={(element) => {
-                this.frame = element;
-              }}
-            />
-            <p class="sandbox-stage-note" aria-hidden={this.frameShown ? "true" : undefined}>
-              {this.refused
-                ? "The preview could not draw these settings."
-                : this.frameSilent
-                  ? "The preview has not started: it needs a browser that runs scripts in a sandboxed frame. Each component's reference page shows it with an example."
-                  : "Loading the preview…"}
-            </p>
-          </div>
+          {this.renderStage("first", entry, state, this.first)}
+          {this.second === undefined
+            ? null
+            : [this.renderSecondBar(state), this.renderStage("second", entry, state, this.second)]}
         </div>
         <div class="sandbox-panels">
           <section class="sandbox-panel" aria-labelledby="sandbox-properties">
