@@ -243,6 +243,32 @@ describe("naming the client build's chunks by their final bytes", () => {
     }
   });
 
+  it("names chunks that name each other the same however they were named before, when ranks cannot tell them apart", () => {
+    // Each names two of the group, so ranking by whom they name splits nothing, yet they differ:
+    // only C names one member twice. Each is tried first, and the least text decides.
+    const group = (a: string, b: string, c: string): Map<string, string> =>
+      new Map([
+        [`${a}.js`, `x;import"./${b}.js";import"./${c}.js"`],
+        [`${b}.js`, `x;import"./${c}.js";import"./${a}.js"`],
+        [`${c}.js`, `x;import"./${a}.js";import"./${a}.js"`],
+      ]);
+    const names = ["p-aaaaaaaa", "p-bbbbbbbb", "p-cccccccc"];
+    const first = [
+      ...namedByContent(group(names[0] ?? "", names[1] ?? "", names[2] ?? ""), new Set()).files,
+    ].sort();
+    for (const [a = "", b = "", c = ""] of [
+      [names[0], names[2], names[1]],
+      [names[1], names[0], names[2]],
+      [names[1], names[2], names[0]],
+      [names[2], names[0], names[1]],
+      [names[2], names[1], names[0]],
+    ]) {
+      expect([...namedByContent(group(a, b, c), new Set()).files].sort(), [a, b, c].join()).toEqual(
+        first,
+      );
+    }
+  });
+
   it("names a chunk that names itself by its new name, and leaves it so when named again", () => {
     const { files, renames: renamed } = namedByContent(
       new Map([["p-SSSSSSSS.js", 'export const s="./p-SSSSSSSS.js";']]),
