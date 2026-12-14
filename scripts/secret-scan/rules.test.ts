@@ -100,6 +100,116 @@ describe("findSecrets", () => {
   });
 });
 
+// The tarball gate's rule before it shared these: any 32 or more credential characters, quoted and
+// given to a name that contains a credential word, as the review that found the gap wrote it.
+const OLD_GATE =
+  /\b\w*(?:api[_-]?key|secret|passw(?:or)?d|auth[_-]?token|access[_-]?token)\w*["']?\s*[:=]\s*["'][A-Za-z0-9+/_=-]{32,}["']/i;
+
+/** A seeded generator, so the random values are the same on every run. */
+function seeded(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let value = state;
+    value = Math.imul(value ^ (value >>> 15), value | 1);
+    value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+    return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const HEX = "0123456789abcdef";
+const BASE64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+const BASE64URL = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+const randomOf = (next: () => number, alphabet: string, length: number): string =>
+  Array.from({ length }, () => alphabet[Math.floor(next() * alphabet.length)] ?? "").join("");
+
+describe("findSecrets, as strict as the tarball gate was", () => {
+  it("finds every random 32-character hex value given to clientSecret, as the old gate did", () => {
+    const next = seeded(145);
+    for (let index = 0; index < 5000; index += 1) {
+      const line = `  "${join("client", "Secret")}": "${randomOf(next, HEX, 32)}",`;
+      expect(OLD_GATE.test(line), line).toBe(true);
+      expect(findSecrets(line).length, line).toBeGreaterThan(0);
+    }
+  });
+
+  it.each([
+    ["hex", HEX],
+    ["base64", BASE64],
+    ["base64url", BASE64URL],
+  ])(
+    "finds every random %s value of 20 to 64 characters given to a credential's name",
+    (_name, alphabet) => {
+      const next = seeded(alphabet.length);
+      const names = [
+        join("pass", "word"),
+        join("api", "Key"),
+        join("DB_PASS", "WORD"),
+        join("auth", "_token"),
+        join("my", "secret"),
+      ];
+      for (let index = 0; index < 3000; index += 1) {
+        const name = names[index % names.length] ?? "";
+        const value = randomOf(next, alphabet, 20 + (index % 45));
+        for (const line of [`${name} = "${value}"`, `${name}=${value}`, `${name}: ${value}`]) {
+          expect(findSecrets(line).length, line).toBeGreaterThan(0);
+        }
+      }
+    },
+  );
+
+  it.each([
+    join("my", "secret"),
+    join("DB_PASS", "WORD2"),
+    join("stripe", "SecretKey"),
+    join("admin", "password"),
+    join("x_api", "key"),
+    join("SERVICE_AUTH", "TOKEN"),
+    join("github", "TokenV1"),
+  ])("takes %s for a credential's name", (name) => {
+    const value = repeatTo(RANDOM62, 24);
+    expect(
+      OLD_GATE.test(`${name} = "${value}${value}"`) || !/secret|pass|key|token/i.test(name),
+    ).toBe(true);
+    expect(findSecrets(`${name} = "${value}"`).map((finding) => finding.rule)).toContain(
+      "generic-assignment",
+    );
+  });
+
+  it("reads a line that ends in a carriage return as the line", () => {
+    for (const line of [
+      `${join("API_", "TOKEN")}=${repeatTo(RANDOM62, 32)}\r`,
+      `${join("api", "_token")}: ${repeatTo(RANDOM62, 32)}\r`,
+    ]) {
+      expect(
+        findSecrets(line).map((finding) => finding.rule),
+        JSON.stringify(line),
+      ).toContain("generic-assignment");
+    }
+  });
+
+  it("finds a token after an underscore, as in a name it was pasted after", () => {
+    expect(
+      findSecrets(join("TOKEN_", fake["github-token classic"])).map((finding) => finding.rule),
+    ).toContain("github-token");
+    expect(findSecrets(join("KEY_", fake["npm-token"])).map((finding) => finding.rule)).toContain(
+      "npm-token",
+    );
+  });
+
+  it.each([
+    ["a placeholder of one character", `${join("pass", "word")} = "${"x".repeat(40)}"`],
+    ["a placeholder that repeats a word", `${join("sec", "ret")} = "${"changeme".repeat(5)}"`],
+    ["a placeholder of a few characters", `${join("TO", "KEN")}=${"abab-cdcd".repeat(4)}a`],
+    [
+      "a word with no digit given to a short value",
+      `${join("pass", "word")} = "correcthorsebatterystap"`,
+    ],
+  ])("does not report %s", (_name, line) => {
+    expect(findSecrets(line)).toEqual([]);
+  });
+});
+
 // A line built to make a backtracking regular expression take time: each rule must still answer in
 // time linear in the line's length, so a minified file cannot stall the scan (or be used to).
 describe("findSecrets on hostile lines", () => {
