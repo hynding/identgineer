@@ -322,8 +322,10 @@ describe("the release script the publish job runs", () => {
       if (seen.has(file)) return;
       seen.add(file);
       const source = readFileSync(file, "utf8");
-      for (const match of source.matchAll(/^import (?:type )?[^"]*from "([^"]+)";$/gm)) {
-        const specifier = match[1] ?? "";
+      for (const match of source.matchAll(
+        /^(?:import|export) (?:(?:type )?[^"]*from )?"([^"]+)";$|\bimport\(\s*"([^"]+)"/gm,
+      )) {
+        const specifier = match[1] ?? match[2] ?? "";
         if (specifier.startsWith("node:")) continue;
         expect(specifier, `${file} imports ${specifier}`).toMatch(/^\.\.?\//);
         visit(fileURLToPath(new URL(specifier, `file://${file}`)));
