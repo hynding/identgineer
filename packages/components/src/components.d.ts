@@ -23,7 +23,7 @@ import { BrandSwatchesTheme } from "./components/brand-swatches/brand-swatches-t
 import { BreadcrumbSeparator } from "./components/breadcrumb/breadcrumb-options";
 import { ButtonSize, ButtonType, ButtonVariant } from "./components/button/button-options";
 import { CardPadding, CardVariant } from "./components/card/card-options";
-import { CheckedDetail, ValueDetail } from "./utils/event-details";
+import { CheckedDetail, RadioSelectDetail, ValueDetail } from "./utils/event-details";
 import { GapStep, SizeStep } from "./utils/layout-steps";
 import { ClusterAlignment, ClusterJustification } from "./components/cluster/cluster-options";
 import { ConsentChangeDetail, ConsentClient } from "./consent/consent-types";
@@ -50,7 +50,7 @@ import { ProfileLabels } from "./components/profile/profile-labels";
 import { ProfileSavedDetail, SessionRevokedDetail } from "./components/profile/profile-types";
 import { ProgressSize } from "./components/progress/progress-options";
 import { PropertyPickerLabels } from "./components/property-picker/property-picker-labels";
-import { RadioSelectDetail } from "./components/radio/radio";
+import { RadioGroupOrientation } from "./components/radio-group/radio-group-options";
 import { RegisterLabels } from "./components/register/register-labels";
 import { RegisteredDetail } from "./components/register/register-types";
 import { SessionGuardLabels } from "./components/session-guard/session-guard-labels";
@@ -88,7 +88,7 @@ export { BrandSwatchesTheme } from "./components/brand-swatches/brand-swatches-t
 export { BreadcrumbSeparator } from "./components/breadcrumb/breadcrumb-options";
 export { ButtonSize, ButtonType, ButtonVariant } from "./components/button/button-options";
 export { CardPadding, CardVariant } from "./components/card/card-options";
-export { CheckedDetail, ValueDetail } from "./utils/event-details";
+export { CheckedDetail, RadioSelectDetail, ValueDetail } from "./utils/event-details";
 export { GapStep, SizeStep } from "./utils/layout-steps";
 export { ClusterAlignment, ClusterJustification } from "./components/cluster/cluster-options";
 export { ConsentChangeDetail, ConsentClient } from "./consent/consent-types";
@@ -115,7 +115,7 @@ export { ProfileLabels } from "./components/profile/profile-labels";
 export { ProfileSavedDetail, SessionRevokedDetail } from "./components/profile/profile-types";
 export { ProgressSize } from "./components/progress/progress-options";
 export { PropertyPickerLabels } from "./components/property-picker/property-picker-labels";
-export { RadioSelectDetail } from "./components/radio/radio";
+export { RadioGroupOrientation } from "./components/radio-group/radio-group-options";
 export { RegisterLabels } from "./components/register/register-labels";
 export { RegisteredDetail } from "./components/register/register-types";
 export { SessionGuardLabels } from "./components/session-guard/session-guard-labels";
@@ -2012,7 +2012,7 @@ export namespace Components {
           * How the radios are laid out.
           * @default "vertical"
          */
-        "orientation": Orientation;
+        "orientation": RadioGroupOrientation;
         /**
           * Whether a choice has been made, showing the browser's message when it has not.
          */
@@ -6784,7 +6784,7 @@ declare namespace LocalJSX {
           * How the radios are laid out.
           * @default "vertical"
          */
-        "orientation"?: Orientation;
+        "orientation"?: RadioGroupOrientation;
         /**
           * @default false
          */
@@ -8034,7 +8034,7 @@ declare namespace LocalJSX {
         "value": string;
         "required": boolean;
         "disabled": boolean;
-        "orientation": Orientation;
+        "orientation": RadioGroupOrientation;
         "accessibleLabel": string;
         "accessibleDescription": string;
         "invalid": boolean;

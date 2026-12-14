@@ -2,7 +2,7 @@
 
 Brand identity: a brand kit (name, colours, a font pairing, corners and tone) turned into a
 complete colour theme for your own project. A generated theme is one more value of `data-theme`,
-next to the eight built-in themes of [`@identgineer/tokens`](../tokens/README.md), and is held to
+next to the eight built-in themes of [`@identgineer/tokens`](https://github.com/hynding/identgineer/blob/main/packages/tokens/README.md), and is held to
 the same checks they are.
 
 Pure TypeScript: no DOM and no dependency besides `@identgineer/tokens`. Only the
@@ -41,7 +41,7 @@ Serve the CSS after the tokens stylesheet and set the id like any theme:
 ```
 
 The variations runtime only accepts theme ids it knows. Register the generated id before applying
-it (see [Generated themes](../variations/README.md#generated-themes)):
+it (see [Generated themes](https://github.com/hynding/identgineer/blob/main/packages/variations/README.md#generated-themes)):
 
 ```ts
 import { applyVariations, isVariationId, registerThemeIds } from "@identgineer/variations";
@@ -201,7 +201,7 @@ Tested on every run:
 is scoped exactly like a built-in theme file: `[data-theme="<id>"]` for light, `[data-scheme="dark"]`
 for forced dark, and the `prefers-color-scheme: dark` rule for a page without `data-scheme`. It
 never answers to a bare `:root`; only the default theme does. Like the built-in theme files, each scheme also
-carries the derived `accent-edge` (see the [tokens README](../tokens/README.md#accent-fills-and-indicators)):
+carries the derived `accent-edge` (see the [tokens README](https://github.com/hynding/identgineer/blob/main/packages/tokens/README.md#accent-fills-and-indicators)):
 the accent border where the accent does not stand out on the page, `transparent` where it does.
 
 The corners are a preference, not an override. A separate rule in the `idg.brand` cascade layer
@@ -210,7 +210,7 @@ design language: a design that declares `followsBrandCorners: true` (flat, eleva
 outline, soft) resolves each `--idg-shape-radius-*` as `var(--idg-brand-radius-*, <its own value>)`,
 so it takes the brand's corners; a design whose identity is its corners declares `false`
 (brutalist, editorial, pixel) and keeps its own whatever the brand says. See
-[Brand corners](../tokens/README.md#brand-corners). As with any theme, put `data-design` on the
+[Brand corners](https://github.com/hynding/identgineer/blob/main/packages/tokens/README.md#brand-corners). As with any theme, put `data-design` on the
 same element as `data-theme` or on a descendant of it. The preference inherits like any custom property: a built-in theme
 nested inside a brand-themed ancestor does not set it, so designs that follow brand corners still
 take the brand's corners there.
@@ -1334,7 +1334,7 @@ directly), and `img-src 'self'` is enough. A `blob:` URL made in the page from t
 in the policy; it is no safer than a data URL, and must be revoked when the image is gone.
 
 The components package does this for you: `idg-brand-logo` in
-[`@identgineer/components`](../components/README.md#idg-brand-logo) checks the text with
+[`@identgineer/components`](https://github.com/hynding/identgineer/blob/main/packages/components/README.md#idg-brand-logo) checks the text with
 `isSanitisedSvgLogo`, sets the `src` from `logoDataUrl`, gives the image the frame's size before it
 decodes, and shows the name in its place for anything that is not the sanitiser's output. It
 imports `@identgineer/brand/logo`, an entry of those functions alone, so a bundle that only draws
@@ -1406,7 +1406,7 @@ refusal of a logo the sanitiser itself could have written, not one some other vi
 ## Storing a brand kit
 
 `createBrandKitStore` keeps a user's kits in the CMS (the BrandKit content type of
-[`cms/`](../../cms/README.md#brand-kits)), each owned by the user who created it:
+[`cms/`](https://github.com/hynding/identgineer/blob/main/cms/README.md#brand-kits)), each owned by the user who created it:
 
 ```ts
 import { createBrandKitStore, MAX_BRAND_KIT_PAGE_SIZE } from "@identgineer/brand";
@@ -1532,7 +1532,7 @@ a getter that throws, a body chunk that is not a `Uint8Array`) is a `malformed-r
 
 A signed-in user reads other users' public kits with `listPublic` and `getPublic`, as the public
 role: `list` and `get` see the user's own kits only (see the CMS README's
-[Roles](../../cms/README.md#roles) for why). The live contract test checks the store against
+[Roles](https://github.com/hynding/identgineer/blob/main/cms/README.md#roles) for why). The live contract test checks the store against
 strapi-php, including that an update clears the optional fields, the logo and mark among them,
 without a `not-applied` error (this needs a camis with the fix for hynding/camis#122).
 

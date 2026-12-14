@@ -22,7 +22,9 @@ export const config: Config = {
       // which a strict CSP forbids, and that page is what checks the library itself under one.
       copy: [
         { src: "demo.css" },
-        { src: "demo.js" },
+        // demo.js lives outside src for the same reason: Stencil copies every script under src into
+        // the dist collection, and the demo page's script is not part of the package.
+        { src: "../demo/demo.js", dest: "demo.js" },
         { src: "csp-demo.html" },
         // The browser fixtures live outside src: Stencil copies every script and SVG under src into
         // the dist collection, and test pages are not part of the package.

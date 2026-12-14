@@ -9,7 +9,7 @@ const WORKSPACE_PARENTS = ["packages", "apps"];
 
 interface WorkspacePackage {
   directory: string;
-  manifest: { name?: string; private?: boolean };
+  manifest: { name?: string; private?: boolean; engines?: { node?: string } };
 }
 
 function listWorkspacePackages(): WorkspacePackage[] {
@@ -55,8 +55,12 @@ describe("the Node versions the workspace supports", () => {
     expect(readFileSync(join(ROOT, "README.md"), "utf8")).toContain("Node.js 22.13 or newer");
   });
 
-  it("are stated only by the root package.json, so no package can claim an older one", () => {
+  // A published package states its engines, so it must not state an older Node than the repository
+  // tests: what a package says is the root's, never its own.
+  it("are the same wherever a package states them, so no package can claim an older Node or add an engine of its own", () => {
     const stating = listWorkspacePackages().filter(({ manifest }) => "engines" in manifest);
-    expect(stating.map(({ directory }) => directory)).toEqual([]);
+    expect(stating.map(({ manifest: { engines } }) => engines)).toEqual(
+      stating.map(() => manifest.engines),
+    );
   });
 });

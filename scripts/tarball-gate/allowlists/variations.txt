@@ -1,0 +1,46 @@
+# @identgineer/variations: every file its tarball may hold, as "pnpm pack" lists them.
+# A change here is a change to what users receive: review it as one. To change it on purpose,
+# run `pnpm tarball-gate --update` and read the diff (docs/PACKAGES.md).
+limit packed-bytes 36000
+limit unpacked-bytes 123000
+LICENSE
+README.md
+dist/bootstrap-config.d.ts
+dist/bootstrap-config.js
+dist/bootstrap-files.d.ts
+dist/bootstrap-files.js
+dist/bootstrap-source.d.ts
+dist/bootstrap-source.js
+dist/bootstrap-tag.d.ts
+dist/bootstrap-tag.js
+dist/bootstrap.js
+dist/bootstrap.sri.json
+dist/constants.d.ts
+dist/constants.js
+dist/generated/registry-data.d.ts
+dist/generated/registry-data.js
+dist/index.d.ts
+dist/index.js
+dist/read-variations.d.ts
+dist/read-variations.js
+dist/registry.d.ts
+dist/registry.js
+dist/root.d.ts
+dist/root.js
+dist/shuffle-variations.d.ts
+dist/shuffle-variations.js
+dist/storage.d.ts
+dist/storage.js
+dist/theme-registration.d.ts
+dist/theme-registration.js
+dist/url.d.ts
+dist/url.js
+dist/validate.d.ts
+dist/validate.js
+dist/variation-state.d.ts
+dist/variation-state.js
+dist/variations-events.d.ts
+dist/variations-events.js
+dist/variations-state.d.ts
+dist/variations-state.js
+package.json

@@ -17,7 +17,8 @@
     "cms:validate": "node cms/scripts/camis.js validate camis.json",
     "cms:generate": "node cms/scripts/camis.js generate --config camis.config.json",
     "cms:build": "node cms/scripts/camis.js build --config camis.config.json",
-    "contract:live": "node cms/scripts/live-backend.js -- vitest run --project identity-live"
+    "contract:live": "node cms/scripts/live-backend.js -- vitest run --project identity-live",
+    "tarball-gate": "node scripts/tarball-gate/run.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

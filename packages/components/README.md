@@ -2,7 +2,7 @@
 
 Stencil web components, namespace `identgineer`, tag prefix `idg-`. Every colour, size, radius,
 border, shadow and duration comes from an `--idg-*` token of
-[`@identgineer/tokens`](../tokens/README.md), so the components follow the theme, design language,
+[`@identgineer/tokens`](https://github.com/hynding/identgineer/blob/main/packages/tokens/README.md), so the components follow the theme, design language,
 layout and UX mode set on the page and never carry a style of their own.
 
 ## Accent fills and state indicators
@@ -73,8 +73,19 @@ through shadow DOM, so nothing else is needed.
 Two builds are produced by `pnpm --filter @identgineer/components build`:
 
 - **Lazy loader** (`dist/identgineer/identgineer.esm.js`, or `import { defineCustomElements } from "@identgineer/components/loader"`). Components load on first use.
-- **Custom elements** (`@identgineer/components/custom-elements`). Tree-shakeable, needs a bundler
-  to resolve `@stencil/core`.
+- **Custom elements** (`@identgineer/components/custom-elements/idg-<name>`, one module for each of
+  the 62 elements). Tree-shakeable, needs a bundler to resolve `@stencil/core`. Each module exports
+  the element's class and a `defineCustomElement()` that registers it and the elements it uses, so
+  importing one is not enough: call it. `@identgineer/components/custom-elements` itself defines no
+  element; it exports Stencil's helpers (`setAssetPath`, `setNonce`, `setPlatformOptions`, `render`)
+  and the package's own (`toast`, `parseTrackedEvents`, ...). Only the `idg-*` modules are exported;
+  the shared chunks beside them in `dist/components` are internal and cannot be imported.
+
+```ts
+import { defineCustomElement } from "@identgineer/components/custom-elements/idg-button";
+
+defineCustomElement(); // <idg-button> is now registered
+```
 
 `dist/docs.json` describes every component (props, events, methods, slots, parts and custom
 properties) for the sandbox, and the site's components reference is generated from it at build
@@ -234,7 +245,10 @@ strings and `url()`, whose whitespace it keeps, and never an escaped one. A page
 some sizes and variants can make the look with those alone, at its own build, with
 `buttonLookOfComponent({ sizes: ["sm"], variants: ["ghost"] })` from
 `@identgineer/components/button-look`, and write it into a stylesheet it already loads (the site's
-sandbox does, since each file it serves carries headers larger than the look).
+sandbox does, since each file it serves carries headers larger than the look). That entry is for
+this repository's own builds: it reads the component's stylesheets from `src`, so it is not in the
+published package (see [docs/PACKAGES.md](https://github.com/hynding/identgineer/blob/main/docs/PACKAGES.md)); a project outside the repository
+uses the finished `button-look.css`.
 
 ```html
 <link rel="stylesheet" href="button-look.css" />
@@ -387,8 +401,12 @@ And with an `idg-button` as the default button, `SubmitEvent.submitter` is `null
 native control is inside its own shadow root, so it cannot be the form's submitter; read the
 button's value some other way. A native submit button is the submitter as usual.
 
-`spellcheck` is given to the native input as an attribute, so `spellcheck="false"` turns spell
-checking off.
+`spellcheck` and `autocapitalize` are given to the native input as attributes, so `spellcheck="false"`
+turns spell checking off. Both are string properties of the element (`input.spellcheck = "false"`),
+as they are attributes, and the same holds for `idg-textarea`. The declarations say so: `HTMLElement`
+types them differently (`spellcheck` is a boolean), so the element interfaces of these two
+components leave those two properties of `HTMLElement` out, which means a `HTMLIdgInputElement`
+is not assignable to `HTMLElement` for a compiler, though it is one at run time. For the same reason `if (el instanceof HTMLElement)` narrows such an element to `never`: write `el instanceof Element`, or check `el.localName === "idg-input"`, instead.
 
 **Autofill and password managers.** Everything a password manager reads is on the native input:
 `type`, `name`, `autocomplete` (use `username` and `current-password` or `new-password`) and
@@ -1036,7 +1054,7 @@ same markup works in a narrow column of a wide page, and they use no breakpoint 
 except where noted.
 
 Their defaults come from the layout axis (`data-layout`, see the
-[tokens](../tokens/README.md#design-languages-layouts-and-ux-modes)), so the same markup has a
+[tokens](https://github.com/hynding/identgineer/blob/main/packages/tokens/README.md#design-languages-layouts-and-ux-modes)), so the same markup has a
 different measure, gap and column count under each of the eight layouts. A prop overrides the
 layout with a **step** of a token scale; it never takes a length.
 
@@ -1346,7 +1364,7 @@ than the line.
 ### `idg-variation-switcher`
 
 A control panel with which a visitor changes the four variation axes and the colour scheme of the
-page. It is built on [`@identgineer/variations`](../variations/README.md), which this package
+page. It is built on [`@identgineer/variations`](https://github.com/hynding/identgineer/blob/main/packages/variations/README.md), which this package
 depends on, and it always acts on the document's root element: the page's attributes stay the
 single truth. Put the bootstrap script of that package in the `<head>` so a remembered or shared
 choice is applied before first paint.
@@ -1413,10 +1431,9 @@ none`) and get an edge in `CanvasText`. The panel has no motion of its own.
   (about 5 KB gzipped); `@identgineer/tokens` is not part of it. This holds for the lazy loader
   (`dist/identgineer`), the custom-elements build (`dist/components`) and `www`. The `dist/collection`
   output is different: it is not bundled, so its switcher files keep a bare
-  `import … from "@identgineer/variations"`, and that package is TypeScript source until it is
-  published with built output (planned with the publishing feature). Until then the collection
-  output is not a supported entry for this component outside this repository: consume the loader or
-  the custom-elements build. Inside it, `apps/site` consumes the collection, with the same transpile
+  `import … from "@identgineer/variations"`, which is a dependency of this package and ships built
+  output. The collection is not an exported entry: consume the loader or the custom-elements
+  modules. Inside the repository, `apps/site` consumes the collection, with the same transpile
   step for the workspace sources as this package's own build.
 - **Types.** The switcher's public types (`VariationsChangeDetail`, `VariationState`, `StateKey`,
   `ThemeId`, `DesignId`, `LayoutId`, `UxModeId`, `SchemeChoice`, `SwitcherOrientation`) are declared in
@@ -1435,9 +1452,9 @@ no shipped source, declaration or bundle carries it) and store nothing in the br
 assigned late or swapped is followed, and the old one is unsubscribed; so is every client when
 the element leaves the page.
 
-Guides: [plain HTML](../../docs/identity/plain-html.md), [React](../../docs/identity/react.md),
-[Vue](../../docs/identity/vue.md), [Angular](../../docs/identity/angular.md), and the
-[security notes](../../docs/identity/security.md), which say what the elements do not do:
+Guides: [plain HTML](https://github.com/hynding/identgineer/blob/main/docs/identity/plain-html.md), [React](https://github.com/hynding/identgineer/blob/main/docs/identity/react.md),
+[Vue](https://github.com/hynding/identgineer/blob/main/docs/identity/vue.md), [Angular](https://github.com/hynding/identgineer/blob/main/docs/identity/angular.md), and the
+[security notes](https://github.com/hynding/identgineer/blob/main/docs/identity/security.md), which say what the elements do not do:
 `idg-session-guard` is not access control.
 
 What the forms share:
@@ -1590,9 +1607,9 @@ every object when the element leaves the page, and an element moved in the page 
 A consent object whose methods throw, or that cannot store the choice, gives an inline `idg-alert`
 and never an exception.
 
-Guides: [plain HTML](../../docs/consent/plain-html.md), [React](../../docs/consent/react.md),
-[Vue](../../docs/consent/vue.md), [Angular](../../docs/consent/angular.md), and
-[the rules the banner follows and why](../../docs/consent/rules.md), which also covers placement,
+Guides: [plain HTML](https://github.com/hynding/identgineer/blob/main/docs/consent/plain-html.md), [React](https://github.com/hynding/identgineer/blob/main/docs/consent/react.md),
+[Vue](https://github.com/hynding/identgineer/blob/main/docs/consent/vue.md), [Angular](https://github.com/hynding/identgineer/blob/main/docs/consent/angular.md), and
+[the rules the banner follows and why](https://github.com/hynding/identgineer/blob/main/docs/consent/rules.md), which also covers placement,
 localisation and what the site owner remains responsible for (their own legal assessment).
 
 ### `idg-consent-banner`
@@ -1725,9 +1742,9 @@ Everything in an event or property is untrusted text. The elements draw it as te
 `innerHTML`, no value ever becomes a link or style), replace control, bidirectional, invisible and
 lone-surrogate characters with a visible mark, isolate it in `<bdi>`, and cut it to a fixed length.
 
-Guides: [plain HTML](../../docs/dashboard/plain-html.md), [React](../../docs/dashboard/react.md),
-[Vue](../../docs/dashboard/vue.md), [Angular](../../docs/dashboard/angular.md), and
-[what the source must enforce and how text is treated](../../docs/dashboard/rules.md).
+Guides: [plain HTML](https://github.com/hynding/identgineer/blob/main/docs/dashboard/plain-html.md), [React](https://github.com/hynding/identgineer/blob/main/docs/dashboard/react.md),
+[Vue](https://github.com/hynding/identgineer/blob/main/docs/dashboard/vue.md), [Angular](https://github.com/hynding/identgineer/blob/main/docs/dashboard/angular.md), and
+[what the source must enforce and how text is treated](https://github.com/hynding/identgineer/blob/main/docs/dashboard/rules.md).
 
 ### `idg-property-picker`
 
@@ -2134,7 +2151,7 @@ pnpm --filter @identgineer/components test:browser   # real-browser tests agains
 - **Variations in the build.** `@identgineer/variations` is TypeScript source with `.ts` import
   specifiers. Stencil only compiles its own `src`, so `stencil.config.ts` uses a small rollup
   plugin, `stencil-workspace-sources.ts` (exported as
-  `@identgineer/components/stencil-workspace-sources` for `apps/site`'s build), that transpiles
+  `@identgineer/components/stencil-workspace-sources` for `apps/site`'s build, and not published), that transpiles
   that package's files (and nothing else), and `tsconfig.json` allows `.ts`
   import specifiers for the type check while `tsconfig.build.json` turns that off again, which
   emit requires. The `variation-switcher.html` fixture loads the bootstrap script from

@@ -2,7 +2,21 @@
   "name": "@identgineer/tracking",
   "version": "0.0.0",
   "private": true,
+  "description": "A consent-first, privacy-first browser event tracker: nothing is sent, queued or stored before consent, and only declared events are collected.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hynding/identgineer.git",
+    "directory": "packages/tracking"
+  },
   "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22.13"
+  },
+  "files": [
+    "dist"
+  ],
   "exports": {
     ".": "./src/index.ts",
     "./consent-bootstrap": "./src/consent-bootstrap.ts",
@@ -10,7 +24,34 @@
     "./testing": "./src/testing/index.ts",
     "./wire": "./src/wire.ts"
   },
+  "publishConfig": {
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./consent-bootstrap": {
+        "types": "./dist/consent-bootstrap.d.ts",
+        "default": "./dist/consent-bootstrap.js"
+      },
+      "./dashboard": {
+        "types": "./dist/dashboard.d.ts",
+        "default": "./dist/dashboard.js"
+      },
+      "./wire": {
+        "types": "./dist/wire.d.ts",
+        "default": "./dist/wire.js"
+      },
+      "./testing": {
+        "types": "./dist/testing/index.d.ts",
+        "default": "./dist/testing/index.js"
+      }
+    }
+  },
   "scripts": {
+    "build": "node ../../scripts/build-package.ts",
     "typecheck": "tsc -p tsconfig.json"
   }
 }
