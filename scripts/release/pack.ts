@@ -24,6 +24,7 @@ export interface PackOptions {
 export function workspacePackages(): Map<string, WorkspacePackage> {
   const workspace = parseLockfile(
     readFileSync(join(REPOSITORY_ROOT, "pnpm-workspace.yaml"), "utf8"),
+    "pnpm-workspace.yaml",
   );
   const globs = workspace.packages;
   if (!Array.isArray(globs)) throw new Error("pnpm-workspace.yaml lists no packages");
