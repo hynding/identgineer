@@ -87,6 +87,17 @@ export default defineConfig({
         test: {
           name: "cms",
           include: ["cms/tests/**/*.test.ts"],
+          exclude: ["**/node_modules/**", "cms/tests/**/*.apache.test.ts"],
+        },
+      },
+      {
+        test: {
+          // Apache over the strapi-php app's .htaccess files: the site-apache CI job, or IDG_APACHE.
+          name: "cms-apache",
+          include: ["cms/tests/**/*.apache.test.ts"],
+          // One Apache at a time, on one port.
+          fileParallelism: false,
+          hookTimeout: 30_000,
         },
       },
       "packages/components/vitest.*.config.ts",
