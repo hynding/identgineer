@@ -126,6 +126,18 @@ describe("scanTree", () => {
   );
 
   it(
+    "refuses a tracked file that is a directory in the working tree, by name",
+    () => {
+      const { root, commit } = repository();
+      commit({ "notes.txt": "hello\n" });
+      rmSync(join(root, "notes.txt"));
+      mkdirSync(join(root, "notes.txt"));
+      expect(() => scanTree(root)).toThrow(/notes\.txt.*directory/);
+    },
+    TIMEOUT,
+  );
+
+  it(
     "refuses a submodule, which it cannot read, by name",
     () => {
       const { root, commit } = repository();
@@ -286,11 +298,37 @@ describe("scanCommits, on lines a patch reader could mistake", () => {
   );
 
   it(
-    "names a file whose name holds a quote, a tab or a non-ASCII letter as it is",
+    "reads each hunk's header, so a line in a later hunk has its own number",
+    () => {
+      const { root, commit } = repository();
+      const base = commit({ "notes.txt": "-- a\n-- b\nkeep\nkeep too\n" });
+      const head = commit({ "notes.txt": `-- a\n-- c\nkeep\nkeep too\n++ ${PLANTED}\n` });
+      expect(
+        scanCommits(root, base, head).map(
+          ({ path, line, rule }) => `${path}:${String(line)} ${rule}`,
+        ),
+      ).toEqual(["notes.txt:5 generic-assignment", "notes.txt:5 npm-token"]);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "reads a file name as a name, never as a pattern that takes in other files",
     () => {
       const { root, commit } = repository();
       const base = commit({ "README.md": "hello\n" });
-      const name = 'we"ird\tnäme +++.txt';
+      const head = commit({ "key*": "nothing here\n", "key.pem": `${KEY_HEADER}\n` });
+      expect(scanCommits(root, base, head).map(({ path }) => path)).toEqual(["key.pem"]);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "names a file whose name holds a quote, a tab, a non-ASCII letter or glob characters as it is",
+    () => {
+      const { root, commit } = repository();
+      const base = commit({ "README.md": "hello\n" });
+      const name = 'we"ird\tnäme [+++] *.txt';
       const head = commit({ [name]: `${KEY_HEADER}\n` });
       expect(scanCommits(root, base, head).map(({ path }) => path)).toEqual([name]);
     },

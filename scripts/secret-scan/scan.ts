@@ -117,7 +117,6 @@ export function addedLines(diff: string): { line: number; text: string }[] {
       }
       continue;
     }
-    if (line.startsWith("\\")) continue;
     if (line.startsWith("-")) removing -= 1;
     else if (line.startsWith("+")) {
       added.push({ line: next, text: line.slice(1) });
