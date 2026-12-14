@@ -41,7 +41,10 @@ import {
   drawsVisitorsLogo,
   previewFramePolicy,
 } from "./security-headers.ts";
+import { HTACCESS_FILE, htaccess } from "./htaccess.ts";
+import { SECURITY_TXT_FILE, securityTxt } from "./security-txt.ts";
 import { prepareServerDocument } from "./server-document.ts";
+import { CONTENT_TYPES } from "./static-server.ts";
 import { siteUrlFrom } from "./site-url.ts";
 import { robotsTxt, sitemapXml } from "./sitemap.ts";
 
@@ -300,6 +303,7 @@ async function prerender(): Promise<void> {
   write(HEAD_SCRIPT, headScript(headScriptOptions(backend)));
   write("sitemap.xml", sitemapXml(siteUrl, noIndex, generated));
   write("robots.txt", robotsTxt(siteUrl));
+  write(SECURITY_TXT_FILE, securityTxt(siteUrl));
   for (const file of UNUSED_OUTPUT) rmSync(join(WWW, file), { force: true });
   const policy = contentSecurityPolicy(styles, backend?.origin);
   const privateFiles = pages.flatMap((page) => (page.view === undefined ? [] : [page.file]));
@@ -321,18 +325,28 @@ async function prerender(): Promise<void> {
     ],
     samplePictures: SAMPLE_PICTURES.map((path) => path.slice(1)),
   };
+  // Stencil names every chunk but the entry by a hash of its code before it minifies it
+  // (p-<hash>.js); the toolchain that minifies it is in the name too (scripts/chunk-names.ts), so a
+  // name is only ever served with one content, and may be kept for good.
+  const immutableFiles = readdirSync(join(WWW, "build"))
+    .filter((file) => file !== MODULE_SCRIPT.split("/").pop())
+    .sort()
+    .map((file) => `build/${file}`);
   const logoPages = {
     files: logoFiles,
     policy: contentSecurityPolicy(styles, backend?.origin, { dataImages: true }),
   };
-  write(
-    HEADERS_FILE,
-    `${JSON.stringify(
-      headersFile(policy, privateFiles, secretAddressFiles, sandbox, logoPages),
-      null,
-      2,
-    )}\n`,
+  const headers = headersFile(
+    policy,
+    privateFiles,
+    secretAddressFiles,
+    sandbox,
+    logoPages,
+    immutableFiles,
   );
+  write(HEADERS_FILE, `${JSON.stringify(headers, null, 2)}\n`);
+  // The same headers for Apache, which shared hosting runs, as the local server sends from the file.
+  write(HTACCESS_FILE, htaccess({ headers, contentTypes: CONTENT_TYPES, host: siteUrl.hostname }));
   console.log(`Prerendered ${String(pages.length)} pages for ${siteUrl.href}`);
 }
 

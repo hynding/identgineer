@@ -307,6 +307,31 @@ jobs:
       - run: pnpm --filter "@identgineer/site..." build
       - run: pnpm --filter @identgineer/site test:browser:part ${{ matrix.part }}
 
+  site-apache:
+    # The built site as shared hosting serves it: Ubuntu's Apache over the build, with the .htaccess the
+    # build writes from the headers the local server sends. Every path of the site, and the paths a site
+    # is probed by, must be answered with the same status and headers by both; without a module the
+    # file needs, Apache must refuse every request; and every page must score A+ on the header grade
+    # (the HTTP Observatory's published rules, apps/site/apache/header-grade.ts).
+    name: site (apache)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/install-apache
+      # The site and the workspace packages it is built from, and nothing else.
+      - run: pnpm --filter "@identgineer/site..." build
+      - run: pnpm --filter @identgineer/site test:apache
+      - run: pnpm --filter @identgineer/site grade:headers
+
   lighthouse:
     name: lighthouse (${{ matrix.shard }})
     runs-on: ubuntu-latest

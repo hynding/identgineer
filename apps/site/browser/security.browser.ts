@@ -1,17 +1,17 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { HEADERS_FILE, type HeadersFile } from "../scripts/security-headers.ts";
+import { HEADERS_FILE, responseHeaders, type HeadersFile } from "../scripts/security-headers.ts";
 import { pageFile } from "../src/routes.ts";
 import { expect, test } from "./fixtures";
 import { MISSING_PATH, PAGES, hydrated } from "./pages";
 
-const { headers: EVERY_RESPONSE, files: FILES } = JSON.parse(
+const HEADERS_WRITTEN = JSON.parse(
   readFileSync(fileURLToPath(new URL(`../www/${HEADERS_FILE}`, import.meta.url)), "utf8"),
 ) as HeadersFile;
 
 for (const { name, path, component } of PAGES) {
   const file = path === MISSING_PATH ? "404.html" : pageFile(path);
-  const HEADERS = { ...EVERY_RESPONSE, ...FILES[file] };
+  const HEADERS = responseHeaders(HEADERS_WRITTEN, file);
   test(`${name} is served with the headers the build wrote, and hydrates under them`, async ({
     page,
   }) => {

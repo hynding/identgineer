@@ -11,6 +11,6 @@
     "exactOptionalPropertyTypes": false,
     "paths": { "@identgineer/components": ["../../packages/components/src/index.ts"] }
   },
-  "include": ["src", "scripts", "checks", "browser", "lighthouse", "*.config.ts"],
+  "include": ["src", "scripts", "checks", "browser", "lighthouse", "apache", "*.config.ts"],
   "exclude": ["node_modules", "www", "hydrate"]
 }

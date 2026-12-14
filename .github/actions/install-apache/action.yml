@@ -1,0 +1,38 @@
+name: Install Apache
+description: >-
+  Installs Ubuntu's Apache (the server binary and its modules, without the service) for the job,
+  after disabling the runner image's package sources that the install does not need, as the
+  browser install does: one of them (packages.microsoft.com) sometimes answers 403 to `apt-get
+  update`, which fails the job before any test runs.
+
+runs:
+  using: composite
+  steps:
+    - name: Remove the Microsoft package source
+      shell: bash
+      run: |
+        # Only a missing directory or a source that is not there is tolerated. Content, not file name,
+        # decides, so the .list and the deb822 .sources forms are found whatever they are called, and
+        # -xtype f also takes a symlinked file (the link is removed). sudo reads as well as removes:
+        # a file the job user cannot read would otherwise look clean.
+        dir="/etc/apt/sources.list.d"
+        if [ -d "$dir" ]; then
+          find "$dir" -maxdepth 1 -xtype f \( -name '*.list' -o -name '*.sources' \) \
+            -exec sudo grep -qsF packages.microsoft.com {} \; \
+            -exec sudo rm -f -- {} \; \
+            -print
+          # Only what apt reads (depth one, .list and .sources) counts: backups such as .list.save and
+          # files in subdirectories are not sources, and must not fail a job.
+          remaining="$(find "$dir" -maxdepth 1 -xtype f \( -name '*.list' -o -name '*.sources' \) \
+            -exec sudo grep -qsF packages.microsoft.com {} \; -print)"
+          if [ -n "$remaining" ]; then
+            echo "::error::A package source naming packages.microsoft.com is still in $dir:" >&2
+            echo "$remaining" >&2
+            exit 1
+          fi
+        fi
+    - name: Install Apache
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install --yes --no-install-recommends apache2-bin

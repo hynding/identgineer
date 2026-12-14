@@ -9,7 +9,8 @@ import { NOT_FOUND_REQUEST, NO_BACKEND } from "./targets.ts";
  * and the requests are held in every one of a page's five runs; the times in their median.
  *
  * The bytes and the requests are a little over the most any page measured, which does not vary
- * between runs, transferred as gzip compresses them (README, "Served as deployed"). The times vary
+ * between runs, transferred as gzip compresses them (README, "Served as deployed"): the bytes about
+ * 1% over, rounded up to the hundred, from every page measured in full Chromium. The times vary
  * with the machine (README, "How steady it is"): the largest contentful paint, which the simulated
  * connection decides, is 1354 ms to within a few on nearly every run and a frame or more later in
  * a few; the total blocking time, which the speed of the machine decides, is up to about 200 ms in
@@ -21,8 +22,9 @@ export const DEFAULT_BUDGET: Budget = {
   largestContentfulPaintMs: 2_500,
   totalBlockingTimeMs: 300,
   cumulativeLayoutShift: 0.02,
-  javascriptBytes: 295_000,
-  cssBytes: 40_000,
+  // The most of any page without limits of its own: 133,902 (/components/idg-profile/) and 27,986.
+  javascriptBytes: 135_300,
+  cssBytes: 28_300,
   // The site names the fonts of the visitor's machine and loads no file, and draws no image.
   fontBytes: 0,
   imageBytes: 0,
@@ -37,75 +39,79 @@ export interface PageBudget {
 
 /**
  * The sandbox's page holds its preview frame, a document of its own in an opaque origin, whose
- * requests the page's load counts: the client build's entry and the sandbox's code again (49 KB,
- * which the page's script is within the default with), and the tokens again with the frame's own
- * stylesheet (16 KB). The frame asks for them anonymously, from its opaque origin, and the browser
- * keeps what such a document loads apart from what the page loaded, so they are transferred again,
- * from any host, cached or not.
+ * requests the page's load counts: the client build's entry and the sandbox's code again, and the
+ * tokens again with the frame's own stylesheet. The frame asks for them anonymously, from its opaque
+ * origin, and the browser keeps what such a document loads apart from what the page loaded, so they
+ * are transferred again, from any host, cached or not.
  */
 const SANDBOX_FRAME_LOAD =
-  "The page loads its preview frame, whose stylesheets are counted with the page's: ";
+  "The page loads its preview frame, whose scripts and stylesheets are counted with the page's: ";
 
 const BRAND_CHUNKS =
   "The page's examples run the brand components, whose code is loaded for them: ";
 
+/** The style every page of the shell loads: the tokens, the site's and the table cards'. */
+const SHELL_STYLE = "27,986 bytes";
+
 export const PAGE_BUDGETS: Readonly<Record<string, PageBudget>> = {
   "/sandbox/identity/": {
     reason:
-      "The page loads a stylesheet of its own besides the tokens, the site's and the table cards' " +
-      "(assets/demo.css, 5,596 bytes, 1,161 as gzip). Each file is transferred with the " +
-      "response headers the site sends, about 4 KB, so the fourth costs 5.4 KB over the three's " +
-      "38.5 KB: 43,892 bytes in every run (JavaScript 265,307, within the default). The table " +
-      "cards' file is linked by every page of the shell (checks/built-site.test.ts), and a rule " +
-      "added to the site's own stylesheet would be loaded by every page, so the page keeps its own.",
-    limits: { cssBytes: 44_000 },
+      "The page runs the identity demo, whose flows and requests load the identity client: " +
+      "139,457 bytes of JavaScript in every run, over the 133,902 of any page without limits of " +
+      "its own. It loads a stylesheet of its own besides the tokens, the site's and the table " +
+      `cards' (assets/demo.css, 5,596 bytes, 1,161 as gzip): 29,576 bytes of style, over the ${SHELL_STYLE} ` +
+      "of every other page. The table cards' file is linked by every page of the shell " +
+      "(checks/built-site.test.ts), and a rule added to the site's own stylesheet would be loaded " +
+      "by every page, so the page keeps its own.",
+    limits: { javascriptBytes: 140_900, cssBytes: 29_900 },
   },
   "/sandbox/tracking/": {
     reason:
-      "The page loads one stylesheet of its own besides the tokens, the site's and the table cards' " +
-      "(assets/tracking-demo.css, 7,305 bytes: the identity demo's rules, 5,596, then the page's " +
-      "own, in one file built when the page is prerendered). Each file is transferred with the " +
-      "response headers the site sends, about 4 KB, so the fourth costs 5.6 KB over the three's " +
-      "38.5 KB: 44,100 bytes in every run (JavaScript 274,624, within the default). The shared " +
+      "The page runs the tracking demo, whose state and requests load the tracking client: " +
+      "141,680 bytes of JavaScript in every run. It loads one stylesheet of its own besides the " +
+      "tokens, the site's and the table cards' (assets/tracking-demo.css, 7,305 bytes: the " +
+      "identity demo's rules, 5,596, then the page's own, in one file built when the page is " +
+      `prerendered): 29,784 bytes of style, over the ${SHELL_STYLE} of every other page. The shared ` +
       "rules are not in the site's own stylesheet, which every page loads.",
-    limits: { cssBytes: 44_200 },
+    limits: { javascriptBytes: 143_100, cssBytes: 30_100 },
   },
   "/sandbox/brand/": {
     reason:
       "The page draws the logo, with the library's card, alert, progress bar, stat and badges: " +
-      "295,112 bytes of JavaScript in every run, which is 112 over the default. The brand " +
-      "generator, the editor (343 KB, the largest of the brand components) and the session that " +
-      "holds them are not part of that: they are loaded when a visitor asks for the editor, the " +
-      "export or the colours of the saved kit, and cost nothing before. It loads one stylesheet " +
-      "of its own besides the tokens, the site's and the table cards' (assets/brand-demo.css, " +
-      "13,018 bytes: the demo pages' shared rules, the page's own and the example kit's theme as " +
-      "the brand package emits it, in one file built when the page is prerendered): 45,269 bytes " +
-      "of style in every run, with the response headers the site sends on each file.",
-    limits: { javascriptBytes: 295_300, cssBytes: 45_300 },
+      "167,001 bytes of JavaScript in every run. The brand generator, the editor and the session " +
+      "that holds them are not part of that: they are loaded when a visitor asks for the editor, " +
+      "the export or the colours of the saved kit, and cost nothing before. It loads one " +
+      "stylesheet of its own besides the tokens, the site's and the table cards' " +
+      "(assets/brand-demo.css, 13,018 bytes: the demo pages' shared rules, the page's own and the " +
+      "example kit's theme as the brand package emits it, in one file built when the page is " +
+      "prerendered): 30,953 bytes of style in every run.",
+    limits: { javascriptBytes: 168_700, cssBytes: 31_300 },
   },
   "/sandbox/": {
-    reason: `${SANDBOX_FRAME_LOAD}60 KB of style in all, the frame's 15 KB of it.`,
-    limits: { cssBytes: 62_000 },
+    reason:
+      `${SANDBOX_FRAME_LOAD}166,549 bytes of JavaScript and 39,521 of style in every run, ` +
+      "the frame's 33,018 and 9,248 of them.",
+    limits: { javascriptBytes: 168_300, cssBytes: 40_000 },
   },
   "/components/idg-brand-editor/": {
-    reason: `${BRAND_CHUNKS}the editor is the largest, at 343 KB.`,
-    limits: { javascriptBytes: 353_000 },
+    reason: `${BRAND_CHUNKS}181,527 bytes of JavaScript in every run, with the export's page the most.`,
+    limits: { javascriptBytes: 183_400 },
   },
   "/components/idg-brand-export/": {
-    reason: `${BRAND_CHUNKS}the export is 324 KB.`,
-    limits: { javascriptBytes: 334_000 },
+    reason: `${BRAND_CHUNKS}181,527 bytes of JavaScript in every run, with the editor's page the most.`,
+    limits: { javascriptBytes: 183_400 },
   },
   "/components/idg-brand-guidelines/": {
-    reason: `${BRAND_CHUNKS}the guidelines are 316 KB.`,
-    limits: { javascriptBytes: 326_000 },
+    reason: `${BRAND_CHUNKS}154,713 bytes of JavaScript in every run.`,
+    limits: { javascriptBytes: 156_300 },
   },
   "/components/idg-brand-logo/": {
-    reason: `${BRAND_CHUNKS}the logo is 307 KB.`,
-    limits: { javascriptBytes: 317_000 },
+    reason: `${BRAND_CHUNKS}154,713 bytes of JavaScript in every run.`,
+    limits: { javascriptBytes: 156_300 },
   },
   "/components/idg-brand-swatches/": {
-    reason: `${BRAND_CHUNKS}the swatches are 307 KB.`,
-    limits: { javascriptBytes: 317_000 },
+    reason: `${BRAND_CHUNKS}154,713 bytes of JavaScript in every run.`,
+    limits: { javascriptBytes: 156_300 },
   },
 };
 

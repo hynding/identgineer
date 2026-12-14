@@ -2,9 +2,10 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { readFileSync, statSync } from "node:fs";
 import { extname, join, normalize, posix, relative, sep } from "node:path";
 import { brotliCompressSync, constants, gzipSync } from "node:zlib";
-import { HEADERS_FILE, type HeadersFile } from "./security-headers.ts";
+import { HEADERS_FILE, responseHeaders, type HeadersFile } from "./security-headers.ts";
 
-const CONTENT_TYPES: Readonly<Record<string, string>> = {
+/** The type each kind of file the site has is sent as. */
+export const CONTENT_TYPES: Readonly<Record<string, string>> = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",
@@ -39,6 +40,27 @@ const COMPRESSORS = {
 
 const NOT_FOUND_FILE = "404.html";
 
+/** The one folder of the site whose name starts with a dot: RFC 8615's, which holds `security.txt`. */
+const WELL_KNOWN = ".well-known";
+
+/**
+ * Whether a file of the built folder (by its path in it) is the deployment's and not the site's, and
+ * so is answered as missing: a file or folder whose name starts with a dot (`.htaccess`, a version
+ * control folder), but for `.well-known`; a source map; a leftover copy an editor or a deployment
+ * may leave beside a file (`LEFTOVER_ENDINGS`); and the headers file.
+ */
+const LEFTOVER_ENDINGS = ["~", ".bak", ".orig", ".swp"];
+
+export function refusedFile(file: string): boolean {
+  const names = file.split("/");
+  return (
+    names.some((name, index) => name.startsWith(".") && !(index === 0 && name === WELL_KNOWN)) ||
+    file.endsWith(".map") ||
+    LEFTOVER_ENDINGS.some((ending) => file.endsWith(ending)) ||
+    file === HEADERS_FILE
+  );
+}
+
 function isFile(path: string): boolean {
   try {
     return statSync(path).isFile();
@@ -64,18 +86,18 @@ function resolveInside(root: string, pathname: string): string | undefined {
 }
 
 /**
- * Serves a built site the way its deployment does: every response, errors included, carries the
- * headers the build wrote to `_headers.json`, and the response that serves a file it names the
- * headers it gives that file; a folder is served by its `index.html`, a folder asked for without
- * its slash is redirected to it, and anything else is the 404 page. Text is compressed as every host
+ * Serves a built site the way its deployment does (`.htaccess`, which a test holds to the same
+ * answers, but for the few requests Apache answers itself before it reads the file:
+ * `ANSWERED_BEFORE_HTACCESS` in `apache/compare.ts`): every response, errors included, carries
+ * the headers the build wrote to `_headers.json` for a page or for any other response, and the
+ * response that serves a file it names the headers it gives that file; a folder is served by its `index.html`, a folder asked for
+ * without its slash is redirected to it, a file of the deployment's (`refusedFile`) and anything
+ * else is the 404 page. Text is compressed as every host
  * the site is deployed to compresses it (Brotli, else gzip, by what the visitor accepts), since the
- * size a visitor downloads is what a speed measurement is about. Nothing is cached, so a test
- * always reads the build it was given.
+ * size a visitor downloads is what a speed measurement is about.
  */
 export function startStaticServer(root: string, port: number, host = "127.0.0.1"): Promise<Server> {
-  const { headers, files } = JSON.parse(
-    readFileSync(join(root, HEADERS_FILE), "utf8"),
-  ) as HeadersFile;
+  const headersFile = JSON.parse(readFileSync(join(root, HEADERS_FILE), "utf8")) as HeadersFile;
   const send = (
     request: IncomingMessage,
     response: ServerResponse,
@@ -88,9 +110,7 @@ export function startStaticServer(root: string, port: number, host = "127.0.0.1"
     const body = encoding === undefined ? content : COMPRESSORS[encoding](content);
     response
       .writeHead(status, {
-        ...headers,
-        "Cache-Control": "no-store",
-        ...files[file],
+        ...responseHeaders(headersFile, file),
         "Content-Type": CONTENT_TYPES[extname(path)] ?? "application/octet-stream",
         ...(isText(path) ? { Vary: "Accept-Encoding" } : {}),
         ...(encoding === undefined ? {} : { "Content-Encoding": encoding }),
@@ -102,13 +122,17 @@ export function startStaticServer(root: string, port: number, host = "127.0.0.1"
     // Leading slashes are one: a request target that starts with two would be read as a host.
     const target = (request.url ?? "/").replace(/^\/+/, "/");
     const pathname = new URL(target, "http://localhost").pathname;
-    const path = resolveInside(root, pathname);
+    const found = resolveInside(root, pathname);
+    const path =
+      found !== undefined && refusedFile(relative(root, found).split(sep).join("/"))
+        ? undefined
+        : found;
     if (path !== undefined && isFile(path)) {
       send(request, response, 200, path);
     } else if (path !== undefined && isFile(join(path, "index.html"))) {
       // Tidied again, so the answer is never a path that starts with two slashes, another host.
       const folder = posix.normalize(pathname).replace(/^\/+/, "");
-      response.writeHead(308, { ...headers, Location: `/${folder}/` }).end();
+      response.writeHead(308, { ...headersFile.assets, Location: `/${folder}/` }).end();
     } else {
       send(request, response, 404, join(root, NOT_FOUND_FILE));
     }
