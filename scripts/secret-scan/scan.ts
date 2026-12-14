@@ -4,14 +4,11 @@
 // hides that line and nothing else in the file.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, readlinkSync } from "node:fs";
 import { isAbsolute, join, normalize } from "node:path";
 import { findSecrets, SECRET_RULES } from "./rules.ts";
 
 export const ALLOWLIST_PATH = "scripts/secret-scan/allowlist.json";
-
-/** A file whose first bytes hold a NUL is binary, as git decides it. */
-const BINARY_PROBE_BYTES = 8000;
 
 /** Git's empty tree, the parent a root commit is compared with. */
 const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
@@ -52,13 +49,16 @@ function scanLine(path: string, line: string, number: number): Finding[] {
     }));
 }
 
+/**
+ * Every line of a file, binary or not: a NUL would otherwise be a cheap way to hide a token, and the
+ * rules only take runs of the characters credentials are made of, which a binary file seldom holds.
+ */
 export function scanContent(path: string, content: string): Finding[] {
-  if (content.slice(0, BINARY_PROBE_BYTES).includes("\0")) return [];
   return content.split("\n").flatMap((line, index) => scanLine(path, line, index + 1));
 }
 
 function git(root: string, args: readonly string[]): string {
-  const run = spawnSync("git", ["-c", "core.quotePath=false", ...args], {
+  const run = spawnSync("git", ["--literal-pathspecs", "-c", "core.quotePath=false", ...args], {
     cwd: root,
     encoding: "utf8",
     maxBuffer: 1024 * 1024 * 1024,
@@ -67,30 +67,62 @@ function git(root: string, args: readonly string[]): string {
   return run.stdout;
 }
 
-/** Every file git tracks, as it is in the working tree. */
+const GITLINK_MODE = "160000";
+
+/**
+ * Every file git tracks, as it is in the working tree; a symbolic link as the path it holds, never
+ * the file it points to, which may be outside the repository. A submodule is refused by name: its
+ * files are another repository's, to be scanned there.
+ */
 export function scanTree(root: string): Finding[] {
-  return git(root, ["ls-files", "-z"])
+  return git(root, ["ls-files", "-s", "-z"])
     .split("\0")
-    .filter((path) => path !== "" && existsSync(join(root, path)))
-    .flatMap((path) => scanContent(path, readFileSync(join(root, path), "utf8")));
+    .filter(Boolean)
+    .flatMap((entry) => {
+      const tab = entry.indexOf("\t");
+      const mode = entry.slice(0, entry.indexOf(" "));
+      const path = entry.slice(tab + 1);
+      if (mode === GITLINK_MODE) {
+        throw new Error(
+          `${path} is a submodule, which the secret scan cannot read; scan it in its own repository`,
+        );
+      }
+      const file = join(root, path);
+      const stat = lstatSync(file, { throwIfNoEntry: false });
+      if (stat === undefined) return [];
+      if (stat.isSymbolicLink()) return scanContent(path, readlinkSync(file, "utf8"));
+      if (stat.isDirectory()) {
+        throw new Error(`${path} is tracked as a file but is a directory in the working tree`);
+      }
+      return scanContent(path, readFileSync(file, "utf8"));
+    });
 }
 
-/** The lines a diff adds, by file and line number in the new file. */
-function addedLines(diff: string): { path: string; line: number; text: string }[] {
-  const added: { path: string; line: number; text: string }[] = [];
-  let path: string | undefined;
+/**
+ * The lines a one-file diff adds, with their line numbers in the new file. Each hunk is read by the
+ * counts its header gives, so no line of it is taken for a header, whatever it starts with.
+ */
+export function addedLines(diff: string): { line: number; text: string }[] {
+  const added: { line: number; text: string }[] = [];
+  let removing = 0;
+  let adding = 0;
   let next = 0;
   for (const line of diff.split("\n")) {
-    if (line.startsWith("+++ ")) {
-      path = line
-        .slice(4)
-        .replace(/^"?b\//, "")
-        .replace(/"$/, "");
-    } else if (line.startsWith("@@ ")) {
-      next = Number(/\+(\d+)/.exec(line)?.[1] ?? "0");
-    } else if (line.startsWith("+") && path !== undefined) {
-      added.push({ path, line: next, text: line.slice(1) });
+    if (removing === 0 && adding === 0) {
+      const hunk = /^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(line);
+      if (hunk !== null) {
+        removing = Number(hunk[1] ?? "1");
+        next = Number(hunk[2]);
+        adding = Number(hunk[3] ?? "1");
+      }
+      continue;
+    }
+    if (line.startsWith("\\")) continue;
+    if (line.startsWith("-")) removing -= 1;
+    else if (line.startsWith("+")) {
+      added.push({ line: next, text: line.slice(1) });
       next += 1;
+      adding -= 1;
     }
   }
   return added;
@@ -105,19 +137,37 @@ export function scanCommits(root: string, base: string, head: string): Finding[]
     .split("\n")
     .filter(Boolean);
   return commits.flatMap((commit) => {
-    const parent = git(root, ["rev-list", "--parents", "-n", "1", commit]).trim().split(" ")[1];
-    const diff = git(root, [
+    const parent =
+      git(root, ["rev-list", "--parents", "-n", "1", commit]).trim().split(" ")[1] ?? EMPTY_TREE;
+    // Each file on its own, named by git with -z, so no name has to be read back out of a patch.
+    const paths = git(root, [
       "diff",
-      "--no-color",
-      "--no-ext-diff",
+      "--name-only",
+      "-z",
       "--no-renames",
-      "--unified=0",
-      parent ?? EMPTY_TREE,
+      "--diff-filter=d",
+      parent,
       commit,
-    ]);
-    return addedLines(diff).flatMap(({ path, line, text }) =>
-      scanLine(path, text, line).map((finding) => ({ ...finding, commit })),
-    );
+    ])
+      .split("\0")
+      .filter(Boolean);
+    return paths.flatMap((path) => {
+      const diff = git(root, [
+        "diff",
+        "--no-color",
+        "--no-ext-diff",
+        "--no-renames",
+        "--text",
+        "--unified=0",
+        parent,
+        commit,
+        "--",
+        path,
+      ]);
+      return addedLines(diff).flatMap(({ line, text }) =>
+        scanLine(path, text, line).map((finding) => ({ ...finding, commit })),
+      );
+    });
   });
 }
 
