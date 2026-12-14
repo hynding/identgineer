@@ -248,7 +248,11 @@
   overflow-wrap: anywhere;
 }
 
-/* The two boxes are there only once the first stage is whole (above). */
+/* The two boxes are there only once the first stage is whole (above). Their text is there for its
+   size alone and is not read: the bar's is hidden, and the stage's has an empty alternative, as
+   the first stage's note already says the preview is loading and the second look's own note is
+   read once it is drawn. A browser without alternative text for `content` keeps the declaration
+   before, and reads the note twice until the page hydrates. */
 :root[data-sandbox-compare]
   .sandbox-preview:has(> .sandbox-stage > .sandbox-stage-note):not(
     :has(> .sandbox-bar-second)
@@ -261,6 +265,7 @@
     :has(> .sandbox-bar-second)
   )::after {
   content: "Loading the preview…";
+  content: "Loading the preview…" / "";
 }
 
 /* The second bar, closed: its summary's box, with its name. */
