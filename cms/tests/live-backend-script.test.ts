@@ -406,6 +406,21 @@ describe("cms/scripts/live-backend.js", () => {
     expect(result.stderr).toContain("Failed to listen on 127.0.0.1:");
   });
 
+  it(
+    "boots a server again on another port when its port was taken before it could listen",
+    { timeout: 30_000 },
+    () => {
+      const setup = fake({ serverMode: "busy-once" });
+      const result = runFake(setup, [NODE, "-e", ""]);
+      expect(result.stderr).toBe("");
+      expect(result.status).toBe(0);
+      const [busy, again, ...others] = setup.records("server.jsonl");
+      expect(others).toHaveLength(9);
+      expect(again?.env.DB_DATABASE).toBe(busy?.env.DB_DATABASE);
+      expect(again?.args[1]).not.toBe(busy?.args[1]);
+    },
+  );
+
   it("stops the command and fails when a server dies during the run", { timeout: 30_000 }, () => {
     const setup = fake({ serverMode: "die-after-up" });
     const started = Date.now();

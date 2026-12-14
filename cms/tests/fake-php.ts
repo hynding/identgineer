@@ -20,7 +20,7 @@ export const NODE = process.execPath;
  * `php-version`, `artisan` records its environment, `vendor/bin/phpunit` records its arguments and
  * environment (and fails when the file `phpunit-mode` says `fail`), and `-S` serves `/up` (with 503
  * while debug is on in production, as strapi-php refuses then; or, as
- * the file `server-mode` says, fails at boot or exits a moment after coming up), recording its
+ * the file `server-mode` says, fails at boot, fails at boot once, or exits a moment after coming up), recording its
  * arguments, environment and process id.
  */
 const FAKE_PHP = `#!${NODE}
@@ -43,7 +43,10 @@ if (first === "-r") {
 } else if (first === "-S") {
   const mode = existsSync(join(here, "server-mode")) ? readFileSync(join(here, "server-mode"), "utf8") : "ok";
   record("server.jsonl", { args: process.argv.slice(2), env: process.env, pid: process.pid });
-  if (mode === "die-at-boot") {
+  // busy-once: the first server finds its port taken between the probe and its own listen.
+  const busyOnce = mode === "busy-once" && !existsSync(join(here, "busy-done"));
+  if (busyOnce) appendFileSync(join(here, "busy-done"), "");
+  if (mode === "die-at-boot" || busyOnce) {
     process.stderr.write("Failed to listen on " + second + " (reason: Address already in use)\\n");
     process.exit(1);
   }
