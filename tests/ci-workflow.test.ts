@@ -186,6 +186,45 @@ describe("the site-apache job", () => {
   });
 });
 
+// The SDK and the CMS's hardening against a running strapi-php backend (pnpm contract:live): camis,
+// public and not on npm, generates the backend onto a Laravel app Composer scaffolds, the app's
+// PHPUnit tests run, then the live tests. camis is pinned to a commit, so a change there cannot turn
+// this job red by itself.
+describe("the contract-live job", () => {
+  const steps = commands("contract-live");
+  const block = jobBlock("contract-live");
+  const at = (command: string): number => steps.indexOf(command);
+  const CAMIS_CHECKOUT =
+    /uses: actions\/checkout@[0-9a-f]{40} # \S+\n\s+with:\n\s+repository: hynding\/camis\n\s+ref: [0-9a-f]{40}\n\s+path: (\S+)\n\s+persist-credentials: false\n/;
+
+  it("exists, installs this workspace and camis, then runs the live contract with camis there", () => {
+    expect(block).not.toBe("");
+    const path = CAMIS_CHECKOUT.exec(block)?.[1];
+    expect(path).toBeDefined();
+    const install = "pnpm install --frozen-lockfile";
+    const camis = `pnpm --dir ${String(path)} install --frozen-lockfile`;
+    const live = "pnpm contract:live";
+    expect([at(install), at(camis), at(live)].every((index) => index >= 0)).toBe(true);
+    expect(at(install)).toBeLessThan(at(live));
+    expect(at(camis)).toBeLessThan(at(live));
+    expect(block).toContain(`CAMIS_DIR: \${{ github.workspace }}/${String(path)}\n`);
+  });
+
+  it("has a time limit", () => {
+    expect(block).toMatch(/^ {4}timeout-minutes: \d+\n/m);
+  });
+
+  it("is held to what the other jobs are: actions pinned by full commit, no stored credentials, no secrets", () => {
+    const uses = [...block.matchAll(/^\s+- uses: (\S+)/gm)].map((match) => match[1] ?? "");
+    for (const action of uses) expect(action).toMatch(/@[0-9a-f]{40}$/);
+    // This repository's checkout and camis', neither keeping a credential.
+    expect(block.match(/uses: actions\/checkout@/g)).toHaveLength(2);
+    expect(block.match(/\n\s+persist-credentials: false\n/g)).toHaveLength(2);
+    expect(block).not.toMatch(/secrets\./);
+    expect(block).not.toMatch(/permissions:/);
+  });
+});
+
 describe("the Apache install", () => {
   const read = (name: string): string => {
     const path = new URL(`../.github/actions/${name}/action.yml`, import.meta.url);
