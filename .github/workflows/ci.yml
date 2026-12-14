@@ -87,7 +87,7 @@ jobs:
       - run: node scripts/example/example.ts react audit
       - run: node scripts/example/example.ts react typecheck
       - run: node scripts/example/example.ts react build
-      - run: pnpm exec playwright install --with-deps chromium
+      - uses: ./.github/actions/install-browser
       - run: pnpm exec playwright test -c scripts/example/playwright.react.config.ts
 
   vue-example:
@@ -120,7 +120,7 @@ jobs:
       - run: node scripts/example/example.ts vue audit
       - run: node scripts/example/example.ts vue typecheck
       - run: node scripts/example/example.ts vue build
-      - run: pnpm exec playwright install --with-deps chromium
+      - uses: ./.github/actions/install-browser
       - run: pnpm exec playwright test -c scripts/example/playwright.vue.config.ts
 
   browser:
@@ -143,7 +143,9 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @identgineer/components exec playwright install --with-deps chromium
+      - uses: ./.github/actions/install-browser
+        with:
+          package: "@identgineer/components"
       - run: pnpm build
       - run: pnpm --filter @identgineer/components test:browser --shard=${{ matrix.shard }}/2
 
@@ -231,7 +233,9 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @identgineer/site exec playwright install --with-deps chromium
+      - uses: ./.github/actions/install-browser
+        with:
+          package: "@identgineer/site"
       # The site and the workspace packages it is built from, and nothing else.
       - run: pnpm --filter "@identgineer/site..." build
       - run: pnpm --filter @identgineer/site test:browser:part ${{ matrix.part }}
@@ -265,7 +269,10 @@ jobs:
       # It downloads in seconds; the system packages Playwright would add came from a mirror that took
       # 6.5 to 7.8 minutes, and the runner's image already has what Chromium links to, so they are
       # installed only when the browser does not start.
-      - run: pnpm --filter @identgineer/site exec playwright install chromium
+      - uses: ./.github/actions/install-browser
+        with:
+          package: "@identgineer/site"
+          with-deps: "false"
       - run: pnpm --filter @identgineer/site exec node lighthouse/chromium-starts.ts || pnpm --filter @identgineer/site exec playwright install-deps chromium
       - run: pnpm --filter "@identgineer/site..." build
       # A heavy page must fail its budgets: the one shard that runs this shows the job can fail.

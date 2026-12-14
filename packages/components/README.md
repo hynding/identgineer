@@ -2145,7 +2145,9 @@ pnpm --filter @identgineer/components test:browser   # real-browser tests agains
   the 8 UX modes, no sideways page scroll at 320, 768, 1280 and 2560px under all 8 layouts, and the
   layout primitives' wrapping, column counts and right-to-left placement, on pages in `fixtures/` (outside `src`, so they never reach the dist collection; `button.html`, `forms.html`, `surfaces.html`, `overlays.html`, `navigation.html`, `layout-primitives.html`, `layout-shell.html`, `variation-switcher.html`, `identity.html`, `brand.html`, `brand-export.html`, `brand-editor.html`; copied to `www/fixtures/`; static HTML, no inline
   script or style). Build first. Playwright's own Chromium is installed with
-  `pnpm --filter @identgineer/components exec playwright install --with-deps chromium`; where that is
+  `pnpm --filter @identgineer/components exec playwright install --with-deps chromium` (CI uses the
+  local action `.github/actions/install-browser`, which first removes the runner's Microsoft package
+  source, whose 403 would fail the `apt-get update` inside that command); where that is
   not possible, set `IDG_CHROMIUM_PATH` to a Chromium binary (`/opt/pw-browsers/chromium` is used if it
   exists). `IDG_BROWSER_PORT` changes the port (4173). Only Chromium is run.
 - **Variations in the build.** `@identgineer/variations` is TypeScript source with `.ts` import
