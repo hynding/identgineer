@@ -46,7 +46,7 @@ final class DeploymentCheck
         }
 
         return array_values(array_filter([
-            $config('app.debug') === true ? 'APP_DEBUG is on in production, where an error would answer with its stack trace, queries and settings' : null,
+            $config('app.debug') === true || $config('app.requested_debug') === true ? 'APP_DEBUG is on in production, where an error would answer with its stack trace, queries and settings' : null,
             self::validKey($config('app.key'), (string) $config('app.cipher')) ? null : 'APP_KEY is missing, a placeholder or not a key for the cipher (php artisan key:generate)',
             self::secret($config('camis.api_tokens.salt'), self::SALT_LENGTH) ? null : 'API_TOKEN_SALT is missing, a placeholder or shorter than '.self::SALT_LENGTH.' characters',
             self::secret($config('camis.transfer_tokens.salt'), self::SALT_LENGTH) ? null : 'TRANSFER_TOKEN_SALT is missing, a placeholder or shorter than '.self::SALT_LENGTH.' characters',
