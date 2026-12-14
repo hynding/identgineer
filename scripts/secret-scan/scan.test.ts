@@ -144,6 +144,21 @@ describe("scanTree", () => {
   );
 
   it(
+    "reads a big-endian UTF-16 file of an odd number of bytes rather than failing on it",
+    () => {
+      const { root, commit } = repository();
+      const text = Buffer.from(`${KEY_HEADER}\n`, "utf16le").swap16();
+      writeFileSync(
+        join(root, "odd.txt"),
+        Buffer.concat([Buffer.from([0xfe, 0xff]), text, Buffer.from([0])]),
+      );
+      commit({});
+      expect(scanTree(root).map(({ path }) => path)).toEqual(["odd.txt"]);
+    },
+    TIMEOUT,
+  );
+
+  it(
     "refuses a tracked file that is a directory in the working tree, by name",
     () => {
       const { root, commit } = repository();
