@@ -56,9 +56,9 @@ export function unwatchedPages(source: string): string[] {
     }
     const rest = source.slice(match.index + match[0].length);
     const statementEnd = rest.indexOf(";");
-    const nextUse = new RegExp(`(?<![\\w$.])${name.replace(/\$/g, "\\$")}(?![\\w$])`).exec(
-      rest.slice(statementEnd + 1),
-    );
+    const nextUse = new RegExp(
+      `(?<![\\w$.])${name.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")}(?![\\w$])`,
+    ).exec(rest.slice(statementEnd + 1));
     const before = rest.slice(statementEnd + 1, statementEnd + 1 + (nextUse?.index ?? 0));
     if (nextUse === null || !/watchPage\(\s*$/.test(before)) unwatched.push(name);
   }
