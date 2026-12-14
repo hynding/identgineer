@@ -57,6 +57,21 @@ final class SecurityHeaders
         'Access-Control-Max-Age',
     ];
 
+    /**
+     * What public/index.php sends before Laravel exists: every answer's headers and the data
+     * policy, but no Cache-Control, which Laravel's response would add a second of.
+     */
+    public static function sendBeforeTheApp(): void
+    {
+        if (headers_sent()) {
+            return;
+        }
+        header_remove('X-Powered-By');
+        foreach ([...self::EVERY_ANSWER, 'Content-Security-Policy' => self::DATA_POLICY] as $name => $value) {
+            header("{$name}: {$value}");
+        }
+    }
+
     public function handle(RequestHandled $event): void
     {
         self::harden($event->request, $event->response);
@@ -64,8 +79,12 @@ final class SecurityHeaders
 
     public static function harden(Request $request, Response $response): Response
     {
-        if (function_exists('header_remove') && ! headers_sent()) {
-            header_remove('X-Powered-By');
+        // What PHP itself would send: X-Powered-By, and the headers sendBeforeTheApp sent, which
+        // Symfony would send a second of beside the response's own.
+        if (! headers_sent()) {
+            foreach (['X-Powered-By', 'Content-Security-Policy', ...array_keys(self::EVERY_ANSWER)] as $name) {
+                header_remove($name);
+            }
         }
         $response->headers->remove('X-Powered-By');
         foreach (self::EVERY_ANSWER as $name => $value) {
@@ -96,5 +115,4 @@ final class SecurityHeaders
             $response->headers->remove($name);
         }
     }
-
 }

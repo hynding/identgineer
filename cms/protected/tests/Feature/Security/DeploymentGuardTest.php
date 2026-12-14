@@ -31,7 +31,7 @@ final class DeploymentGuardTest extends TestCase
             'camis.api_tokens.salt' => $this->salt,
             'camis.transfer_tokens.salt' => Str::random(40),
             'camis.admin_auth.secret' => Str::random(64),
-            'mail.default' => 'log',
+            'mail.default' => 'sendmail',
             'database.default' => 'sqlite',
             'session.secure' => true,
             'session.http_only' => true,

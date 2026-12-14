@@ -383,7 +383,7 @@ describe("cms/scripts/live-backend.js", () => {
     expect(environments.length).toBeGreaterThan(4);
     for (const { env } of environments) {
       expect(env).toMatchObject({
-        MAIL_MAILER: "log",
+        MAIL_MAILER: "sendmail",
         DB_CONNECTION: "sqlite",
         APP_ENV: "production",
         CAMIS_CORS_ORIGIN: "http://127.0.0.1:5173",
@@ -391,7 +391,7 @@ describe("cms/scripts/live-backend.js", () => {
       expect(env.SOME_TOKEN).toBeUndefined();
     }
     const written = readFileSync(join(setup.live, "strapi-php", ".env"), "utf8");
-    expect(written).toContain("MAIL_MAILER=log\n");
+    expect(written).toContain("MAIL_MAILER=sendmail\n");
   });
 
   it("stops at once when a server fails to boot, with its log", { timeout: 30_000 }, () => {

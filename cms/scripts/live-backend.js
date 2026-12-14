@@ -39,6 +39,9 @@ const HOST = "127.0.0.1";
 // The page the SDK runs on in the test: same site as the API (the host), another origin (port).
 const SITE_ORIGIN = "http://127.0.0.1:5173";
 const MAIL_LOG = join(APP_DIR, "storage", "logs", "laravel.log");
+// Production refuses a mailer that keeps mail in the app (log, array), so the servers send with
+// sendmail through a script that writes each mail to Laravel's log as the log mailer would.
+const SENDMAIL = fileURLToPath(new URL("./live-sendmail.js", import.meta.url));
 const BOOT_TIMEOUT_MS = 30_000;
 const MINIMUM_PHP_VERSION_ID = 80300;
 // What PHP and Composer need from this shell. Nothing else passes to them: a variable exported
@@ -78,6 +81,14 @@ const INGEST_LIMITED_KEY_RATE = 3;
 const ACCESS_TOKEN_LIFESPAN = 600;
 const SHORT_ACCESS_TOKEN_LIFESPAN = 2;
 
+/** The command Laravel's sendmail mailer runs (a shell's): the script, writing to Laravel's log. */
+const sendmailCommand = () => {
+  const words = [process.execPath, SENDMAIL, MAIL_LOG];
+  const unquotable = words.find((word) => /['"\\$]/.test(word));
+  if (unquotable !== undefined) fail(`live-backend: cannot quote ${unquotable} for sendmail`);
+  return `${words.map((word) => `'${word}'`).join(" ")} -i -t`;
+};
+
 /**
  * The deployment settings of cms/.env.example that the SDK needs, as the test run sets them. Only
  * the database, the URLs and the rates differ between the servers.
@@ -98,7 +109,8 @@ const sharedEnvironment = () => ({
   QUEUE_CONNECTION: "sync",
   LOG_CHANNEL: "single",
   LOG_LEVEL: "debug",
-  MAIL_MAILER: "log",
+  MAIL_MAILER: "sendmail",
+  MAIL_SENDMAIL_PATH: sendmailCommand(),
   MAIL_FROM_ADDRESS: "cms@example.test",
   API_TOKEN_SALT: randomBytes(16).toString("hex"),
   ADMIN_JWT_SECRET: randomBytes(32).toString("hex"),
@@ -148,15 +160,22 @@ const SERVERS = [
     ingestRate: INGEST_LIMITED_ADDRESS_RATE,
     ingestKeyRate: INGEST_LIMITED_KEY_RATE,
   },
-  // Three servers that fail on purpose, for what a failure shows (cms/tests/live): none is migrated,
+  // Four servers that fail on purpose, for what a failure shows (cms/tests/live): none is migrated,
   // and each counts as up once it answers at all. One whose database file is missing, so every
   // query fails; one that fails while the app boots, before any middleware runs, with debug on;
-  // and one that production refuses to serve, with debug on and a placeholder salt.
+  // one with a provider that throws before the protected one registers, as a package's may, with
+  // debug on (protected/config/app.php); and one that production refuses to serve, with debug on
+  // and a placeholder salt.
   { ...BROKEN, name: "failing" },
   {
     ...BROKEN,
     name: "unbootable",
     settings: { CACHE_STORE: "not-a-cache-store", APP_DEBUG: "true" },
+  },
+  {
+    ...BROKEN,
+    name: "providerFails",
+    settings: { APP_DEBUG: "true", IDENTGINEER_FAIL_WHILE_REGISTERING: "true" },
   },
   {
     ...BROKEN,
@@ -287,9 +306,10 @@ const freePort = async () => {
   throw new Error(`no free port left in IDENTITY_LIVE_PORTS=${range.value}`);
 };
 
+/** A value with a space goes in double quotes, which hold no quote, backslash or dollar here. */
 const dotenv = (values) =>
   Object.entries(values)
-    .map(([key, value]) => `${key}=${value}`)
+    .map(([key, value]) => `${key}=${/\s/.test(value) ? `"${value}"` : value}`)
     .join("\n") + "\n";
 
 const checkPrerequisites = () => {
