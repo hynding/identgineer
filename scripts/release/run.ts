@@ -1,13 +1,24 @@
 // The release's steps, as the workflows run them (docs/PUBLISHING.md):
+//   node scripts/release/run.ts pack <release folder> --gated <file the gate's --record wrote>
 //   node scripts/release/run.ts publish <release folder>
 //     env DRY_RUN ("true" unless exactly "false"), EXPECTED_SUMS (the pack job's digest of SHA256SUMS),
 //     GITHUB_REF (set by GitHub Actions)
 import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
+import { readFileSync } from "node:fs";
+import { packRelease } from "./pack.ts";
 import { dryRunFrom, publishRelease } from "./publish.ts";
 import { RELEASE_SETTINGS } from "./settings.ts";
 
-const [command, directory] = process.argv.slice(2);
+const [command, directory, ...options] = process.argv.slice(2);
+
+function gatedRecordFile(): string {
+  const at = options.indexOf("--gated");
+  const file = at === -1 ? undefined : options[at + 1];
+  if (file === undefined)
+    throw new Error("pack needs --gated <the file the gate's --record wrote>");
+  return file;
+}
 
 function runCommand(name: string, args: readonly string[]) {
   // Only a version is read back; npm's own output (the file list of each tarball) goes to the log.
@@ -20,8 +31,16 @@ function runCommand(name: string, args: readonly string[]) {
 }
 
 try {
-  if (directory === undefined) throw new Error("usage: run.ts <publish> <release folder>");
+  if (directory === undefined) throw new Error("usage: run.ts <pack|publish> <release folder>");
   switch (command) {
+    case "pack":
+      for (const { name, file } of packRelease({
+        outDirectory: resolve(directory),
+        gated: JSON.parse(readFileSync(gatedRecordFile(), "utf8")) as Record<string, string>,
+      })) {
+        console.log(`${name}: ${file}, the tarball the gate checked`);
+      }
+      break;
     case "publish":
       publishRelease({
         directory: resolve(directory),

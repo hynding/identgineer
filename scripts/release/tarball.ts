@@ -6,6 +6,7 @@ export interface PackedManifest {
   readonly name: string;
   readonly version: string;
   readonly private?: unknown;
+  readonly license?: string;
   readonly dependencies?: Readonly<Record<string, string>>;
   readonly optionalDependencies?: Readonly<Record<string, string>>;
 }

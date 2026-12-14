@@ -96,7 +96,11 @@ interface Node {
 class Graph {
   readonly nodes = new Map<string, Node>();
 
-  constructor(private readonly input: SbomInput) {}
+  private readonly input: SbomInput;
+
+  constructor(input: SbomInput) {
+    this.input = input;
+  }
 
   importerNode(importer: string): string {
     const pkg = this.input.workspace.get(importer);

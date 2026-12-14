@@ -2,6 +2,9 @@
 // allowlist and to the rules of gate.ts, then imports every entry from a clean project.
 //   node scripts/tarball-gate/run.ts            check (CI runs this after the build)
 //   node scripts/tarball-gate/run.ts --update   rewrite the allowlists to what the tarballs hold now
+//   node scripts/tarball-gate/run.ts --record <file>
+//                                               check, and once every tarball has passed, write the
+//                                               SHA-256 of each to <file> (the release publishes those)
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { homedir, tmpdir } from "node:os";
@@ -25,6 +28,7 @@ import {
   type ShippedPackageDirectory,
 } from "./packages.ts";
 import type { Problem } from "./problem.ts";
+import { gatedRecord, recordPath } from "./record.ts";
 import { readElements } from "../wrapper-generator/read-elements.ts";
 import { typedSnippets } from "./readme-snippets.ts";
 import { wrapperChecks } from "./react-wrapper-checks.ts";
@@ -98,6 +102,7 @@ createElement(IdgInput, { disabled: "false" });
 void [field, other, dialog, button, plain];
 `;
 const UPDATE = process.argv.includes("--update");
+const RECORD = recordPath(process.argv.slice(2));
 
 const NOTES: Partial<Record<ShippedPackageDirectory, readonly string[]>> = {
   components: [
@@ -208,6 +213,18 @@ try {
     `entry points: ${entryProblems.length === 0 ? "every entry resolves, imports and has types" : "failed"}`,
   );
   report(entryProblems);
+  if (RECORD !== undefined && problemCount === 0) {
+    writeFileSync(
+      RECORD,
+      gatedRecord(
+        packed.map(({ directory, tarball }) => ({
+          name: packageName(directory),
+          tarball: tarball.tarball,
+        })),
+      ),
+    );
+    console.log(`recorded the checked tarballs in ${RECORD}`);
+  }
 } finally {
   rmSync(workDirectory, { recursive: true, force: true });
 }
