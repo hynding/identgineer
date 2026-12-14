@@ -16,7 +16,13 @@ import { HTACCESS_FILE } from "../scripts/htaccess.ts";
 import { siteUrlFrom } from "../scripts/site-url.ts";
 import { startStaticServer } from "../scripts/static-server.ts";
 import { HOST_MODULES, apacheInstall, startApache, type RunningApache } from "./apache-server.ts";
-import { answerDifferences, ask, comparedPaths } from "./compare.ts";
+import {
+  ANSWERED_BEFORE_HTACCESS,
+  TRANSFER_HEADERS,
+  answerDifferences,
+  ask,
+  comparedPaths,
+} from "./compare.ts";
 
 const WWW = fileURLToPath(new URL("../www", import.meta.url));
 const LOCAL_PORT = Number(process.env.IDG_SITE_PORT ?? 6475);
@@ -100,6 +106,29 @@ describe("Apache with the site's .htaccess", () => {
     for (const file of PLANTED)
       expect((await ask(apache.origin, `/${file}`)).status, file).toBe(404);
   }, 120_000);
+
+  // The comparison's exceptions: requests Apache answers itself before it reads the site's file, so
+  // with its own short page and none of the site's headers, where the local server adds them.
+  it.each(ANSWERED_BEFORE_HTACCESS)(
+    "answers $method $path itself, before any .htaccess: $why",
+    async ({ method, path, status, type, bodyStart }) => {
+      const [there, here] = await Promise.all([
+        ask(apache.origin, path, {}, method),
+        ask(LOCAL, path, {}, method),
+      ]);
+      const own = Object.keys(there.headers).filter((name) => !TRANSFER_HEADERS.has(name));
+      expect({ status: there.status, headers: own, type: there.headers["content-type"] }).toEqual({
+        status,
+        headers: type === undefined ? [] : ["content-type"],
+        type: type === undefined ? undefined : [type],
+      });
+      expect(there.body.startsWith(bodyStart), there.body).toBe(true);
+      if (bodyStart === "") expect(there.body).toBe("");
+      // The local server answers it as any other request, with the site's headers.
+      expect(here.headers["strict-transport-security"]).toEqual(["max-age=63072000"]);
+    },
+    30_000,
+  );
 
   it("sends a request for the site's own host to the same address over HTTPS, its query kept", async () => {
     const host = siteUrlFrom(process.env).hostname;
