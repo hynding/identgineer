@@ -44,7 +44,9 @@ type EventArguments<Own> = {
 type ModelProps<Own, Model extends PropertyName<Own>> = [Model] extends [never]
   ? unknown
   : {
-      modelValue?: Own[Model] | undefined;
+      // `v-model.number` on a text control hands the model a number, which Volar checks as this prop.
+      modelValue?:
+        Own[Model] | (NonNullable<Own[Model]> extends string ? number : never) | undefined;
       "onUpdate:modelValue"?: ((value: NonNullable<Own[Model]>) => void) | undefined;
       /** What `v-model.trim`, `.number` and `.lazy` give the component (`v-model:value.trim` gives `valueModifiers`). */
       modelModifiers?: ModelModifiers | undefined;

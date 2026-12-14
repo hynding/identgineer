@@ -73,6 +73,27 @@ test("hydrating server markup raises no warning, keeps what the elements add to 
   await expect(page.locator("#h-input")).toHaveClass(/hydrated/);
 });
 
+test("v-model.trim, .number and .lazy keep what is typed, and give the state what Vue's own would", async ({
+  page,
+}) => {
+  await openPage(page, "vue");
+  await page.locator("#trimmed input").click();
+  await page.keyboard.type("a b c ", { delay: 20 });
+  await expect(page.locator("#trimmed-echo")).toHaveText('"a b c"');
+  await expect(page.locator("#trimmed input")).toHaveValue("a b c ");
+  await page.locator("#amount input").click();
+  await page.keyboard.type("1.50", { delay: 20 });
+  await expect(page.locator("#amount-echo")).toHaveText("1.5");
+  await expect(page.locator("#amount input")).toHaveValue("1.50");
+  await page.locator("#committed input").click();
+  await page.keyboard.type("zz", { delay: 20 });
+  await expect(page.locator("#committed-echo")).toHaveText('""');
+  await expect(page.locator("#committed input")).toHaveValue("zz");
+  await page.locator("#trimmed input").click();
+  await expect(page.locator("#committed-echo")).toHaveText('"zz"');
+  await expect(page.locator("#trimmed")).not.toHaveAttribute("modelmodifiers", /.*/);
+});
+
 // The site's policy is `trusted-types 'none'`, and Vue's runtime creates a Trusted Types policy called
 // `vue` as it loads, which that directive makes the browser report as a violation. The page loads and
 // works all the same, until Vue sets markup from a string: a run of 20 or more static elements is

@@ -39,6 +39,9 @@ const sent = ref<string | undefined>(undefined);
 const dialogResult = ref("not opened");
 const subscribed = ref("nobody yet");
 const showNotes = ref(false);
+const trimmed = ref("");
+const amount = ref<number | string>("");
+const committed = ref("");
 const showHint = ref(true);
 const dismissals = ref(0);
 const dialog = ref<InstanceType<typeof IdgDialog> | null>(null);
@@ -202,6 +205,14 @@ function subscribe(event: Event): void {
         </form>
       </template>
     </IdgDialog>
+    <section aria-label="Modifiers of v-model">
+      <IdgField label="Trimmed"><IdgInput id="trimmed" v-model.trim="trimmed" /></IdgField>
+      <p id="trimmed-echo">{{ JSON.stringify(trimmed) }}</p>
+      <IdgField label="Amount"><IdgInput id="amount" v-model.number="amount" /></IdgField>
+      <p id="amount-echo">{{ JSON.stringify(amount) }}</p>
+      <IdgField label="Committed"><IdgInput id="committed" v-model.lazy="committed" /></IdgField>
+      <p id="committed-echo">{{ JSON.stringify(committed) }}</p>
+    </section>
     <section aria-label="Notes">
       <IdgButton id="show-notes" type="button" @click="showNotes = true">Show the notes</IdgButton>
       <!-- A long run of static elements (20 or more): Vue builds it from one string, set with innerHTML. -->

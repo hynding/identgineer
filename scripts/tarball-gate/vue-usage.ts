@@ -53,8 +53,10 @@ const hostSpellcheck: IdgCheckboxProps = { spellcheck: false };
 const disabledText: IdgInputProps = { disabled: "false" };
 // @ts-expect-error an element has no event it does not dispatch
 const unknownEvent: IdgInputProps = { onIdgNothing: () => undefined };
-// @ts-expect-error a text control's model is a string
-const numberModel: IdgInputProps = { modelValue: 1 };
+// a text control's model is a string, or a number with \`v-model.number\`
+const numericModel: IdgInputProps = { modelValue: 1 };
+// @ts-expect-error a text control's model is not a boolean
+const booleanModel: IdgInputProps = { modelValue: true };
 // @ts-expect-error a checkbox's model is a boolean
 const textModel: IdgCheckboxProps = { modelValue: "yes" };
 // @ts-expect-error a ref of the input is not of the button
@@ -66,7 +68,7 @@ emit("update:modelValue", 1);
 const noModel: InstanceType<typeof IdgButton>["$emit"] = () => undefined;
 // @ts-expect-error an element without a model has no update of one
 noModel("update:modelValue", "x");
-void [spellcheck, props, slots, nodes, spellcheckFalse, hostSpellcheck, disabledText, unknownEvent, numberModel, textModel, wrongElement];
+void [spellcheck, props, slots, nodes, spellcheckFalse, hostSpellcheck, disabledText, unknownEvent, numericModel, booleanModel, textModel, wrongElement];
 `;
 
 /** A single-file component, checked with its template, strictly. */
@@ -75,6 +77,7 @@ import { ref } from "vue";
 import { IdgButton, IdgCheckbox, IdgDialog, IdgInput, IdgSelect, IdgToastRegion, toast } from "@identgineer/vue";
 
 const text = ref("");
+const amount = ref<number | string>("");
 const agreed = ref(false);
 const dialog = ref<InstanceType<typeof IdgDialog> | null>(null);
 const heard = ref("");
@@ -98,6 +101,7 @@ function show(): void {
   </IdgInput>
   <IdgInput v-model:value="text" />
   <IdgInput v-model.trim="text" />
+  <IdgInput v-model.number="amount" />
   <IdgInput v-model.lazy.trim="text" />
   <IdgInput v-model:value.trim="text" />
   <IdgCheckbox v-model="agreed" />
