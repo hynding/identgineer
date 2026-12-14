@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { scriptsIn } from "../checks/page-scripts";
-import { renderDocument, renderFrameDocument, type DocumentAssets } from "./document";
+import {
+  POLICY_PLACEHOLDER,
+  renderDocument,
+  renderFrameDocument,
+  withPolicy,
+  type DocumentAssets,
+} from "./document";
 import type { PageMetadata } from "./metadata";
 
 const IMPORT_MAP = '{"integrity":{"/build/p-a.js":"sha384-a"}}';
@@ -44,6 +50,40 @@ describe("the document a page is rendered from", () => {
     expect(head).toContain('<meta charset="utf-8">');
     expect(head).toContain('<meta name="viewport" content="width=device-width, initial-scale=1">');
   });
+
+  it("states its policy right after its charset, before anything it loads, to be written once the policy is known", () => {
+    expect(
+      head.startsWith(
+        `<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${POLICY_PLACEHOLDER}"><meta name="viewport"`,
+      ),
+    ).toBe(true);
+    const stated = withPolicy(html, "default-src 'none'; script-src 'self'");
+    expect(stated).toBe(
+      html
+        .split(`content="${POLICY_PLACEHOLDER}"`)
+        .join(`content="default-src 'none'; script-src 'self'"`),
+    );
+    expect(stated).not.toContain(POLICY_PLACEHOLDER);
+  });
+
+  it.each([
+    ["a document without the place for it", "<head></head>"],
+    [
+      "a document with two",
+      `<meta content="${POLICY_PLACEHOLDER}"><meta content="${POLICY_PLACEHOLDER}">`,
+    ],
+  ])("refuses to state a policy in %s", (_, document) => {
+    expect(() => withPolicy(document, "default-src 'none'")).toThrow(
+      "A document must hold the place for its policy exactly once",
+    );
+  });
+
+  it.each(['a"b', "a&b", "a<b", "a>b"])(
+    "refuses to state a policy that would need escaping, %j",
+    (policy) => {
+      expect(() => withPolicy(html, policy)).toThrow('A policy may not hold " & < or >');
+    },
+  );
 
   it("gives the integrity of every module it may load in an import map, before any script", () => {
     expect(head).toContain(`<script type="importmap">${IMPORT_MAP}</script>`);
@@ -268,6 +308,7 @@ describe("the document of the sandbox's preview frame", () => {
         '<html lang="en">',
         "<head>" +
           '<meta charset="utf-8">' +
+          `<meta http-equiv="Content-Security-Policy" content="${POLICY_PLACEHOLDER}">` +
           '<meta name="viewport" content="width=device-width, initial-scale=1">' +
           `<script type="importmap">${IMPORT_MAP}</script>` +
           "<title>Sandbox preview</title>" +

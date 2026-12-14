@@ -6,6 +6,7 @@ import { parseHtmlToDocument } from "@stencil/core/mock-doc";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   HEADERS_FILE,
+  metaPolicy,
   scriptSource,
   styleSource,
   type HeadersFile,
@@ -421,7 +422,7 @@ describe.skipIf(!built)("the built site", () => {
     expect(sitePolicy).not.toContain("frame-src");
   });
 
-  it("serves every page with the site's policy, which shows no image drawn from data, but the sandbox's page, its preview frame and the pages that draw a visitor's logo, and states no policy in any page's markup", () => {
+  it("serves every page with the site's policy, which shows no image drawn from data, but the sandbox's page, its preview frame and the pages that draw a visitor's logo", () => {
     const own = Object.entries(headersFile.files)
       .filter(([, headers]) => headers["Content-Security-Policy"] !== undefined)
       .map(([file]) => file)
@@ -436,13 +437,28 @@ describe.skipIf(!built)("the built site", () => {
     );
     expect(policy).toContain("; img-src 'self';");
     expect(policy).not.toContain("data:");
-    for (const [file, page] of pages) {
-      const stated = page.elements.filter(
+  });
+
+  // A host that drops the site's headers still serves each page's own statement of its policy,
+  // which holds all of it a meta element may carry, before anything the page loads.
+  it.each(htmlFiles)(
+    "%s states the policy it is served with in its markup, but its frame-ancestors, before anything it loads",
+    (file) => {
+      const served = headersFile.files[file]?.["Content-Security-Policy"] ?? policy;
+      const head = (pages.get(file)?.elements ?? []).filter(
+        (element) => element.parentElement?.localName === "head",
+      );
+      const stated = (pages.get(file)?.elements ?? []).filter(
         (element) => element.localName === "meta" && element.getAttribute("http-equiv") !== null,
       );
-      expect(stated, file).toEqual([]);
-    }
-  });
+      expect(stated).toHaveLength(1);
+      expect(head[1]).toBe(stated[0]);
+      expect(head[0]?.getAttribute("charset")).toBe("utf-8");
+      expect(stated[0]?.getAttribute("http-equiv")).toBe("Content-Security-Policy");
+      expect(stated[0]?.getAttribute("content")).toBe(metaPolicy(served));
+      expect(stated[0]?.getAttribute("content")).not.toMatch(/frame-ancestors|report-uri|sandbox/);
+    },
+  );
 
   // A visitor's logo comes in through the brand editor's file fields, and is drawn as a data: image.
   // The brand demo draws its editor on request, so its markup holds none; every other page that

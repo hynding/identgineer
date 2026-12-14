@@ -6,6 +6,7 @@ import {
   drawsVisitorsLogo,
   headersFile,
   inlineStyles,
+  metaPolicy,
   previewFramePolicy,
   responseHeaders,
   scriptSource,
@@ -432,5 +433,27 @@ describe("the security headers", () => {
       "Strict-Transport-Security": "max-age=63072000",
       "X-Content-Type-Options": "nosniff",
     });
+  });
+});
+
+describe("the policy a page states in its own markup", () => {
+  it("is the policy it is served with, but for what a meta element may not carry", () => {
+    expect(
+      metaPolicy(
+        "default-src 'none'; script-src 'self' 'sha256-a='; sandbox allow-scripts; report-uri /r; frame-ancestors 'none'; require-trusted-types-for 'script'; trusted-types 'none'",
+      ),
+    ).toBe(
+      "default-src 'none'; script-src 'self' 'sha256-a='; require-trusted-types-for 'script'; trusted-types 'none'",
+    );
+  });
+
+  it("is the site's own policy, with its frame-ancestors left to the header", () => {
+    const policy = contentSecurityPolicy([":host{display:block}"], undefined, {
+      inlineScripts: ["a()"],
+    });
+    expect(metaPolicy(policy)).toBe(policy.replace("; frame-ancestors 'none'", ""));
+    expect(metaPolicy(previewFramePolicy([]))).toBe(
+      previewFramePolicy([]).replace("; frame-ancestors 'self'", ""),
+    );
   });
 });
