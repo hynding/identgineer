@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { MODELS, type ElementModel } from "../../../scripts/wrapper-generator/models.ts";
 import { readElements } from "../../../scripts/wrapper-generator/read-elements.ts";
-import { generateFiles } from "./generate-files.ts";
+import { generateFiles, packageExports } from "./generate-files.ts";
 
 const DECLARATIONS = `
 declare global {
@@ -76,7 +76,11 @@ import {
 } from "@angular/core";
 import type { JSX } from "@identgineer/components";
 import { defineCustomElement } from "@identgineer/components/custom-elements/idg-alert";
-import { ElementWrapper, type BooleanInput, type ElementEvent } from "../element-wrapper";
+import {
+  ElementWrapper,
+  type BooleanInput,
+  type ElementEvent,
+} from "@identgineer/angular/element-wrapper";
 
 /** A standalone directive for \`<idg-alert>\`: its inputs set the element's properties, and its outputs type its events. */
 @Directive({
@@ -117,7 +121,11 @@ import {
 } from "@angular/core";
 import type { JSX } from "@identgineer/components";
 import { defineCustomElement } from "@identgineer/components/custom-elements/idg-tabs";
-import { ELEMENT_WRAPPER, ElementWrapper, type ElementEvent } from "../element-wrapper";
+import {
+  ELEMENT_WRAPPER,
+  ElementWrapper,
+  type ElementEvent,
+} from "@identgineer/angular/element-wrapper";
 
 /** A standalone directive for \`<idg-tabs>\`: its inputs set the element's properties, and its outputs type its events. */
 @Directive({
@@ -142,12 +150,51 @@ export class IdgTabs implements OnChanges {
 `);
   });
 
-  it("writes an index that exports every directive", async () => {
+  it("names an entry for each directive, beside the main one, the forms entry, toast and what the directives share", () => {
+    expect(packageExports(["idg-alert", "idg-input"])).toEqual({
+      exports: {
+        ".": "./src/index.ts",
+        "./element-wrapper": "./src/element-wrapper.ts",
+        "./forms": "./src/forms/index.ts",
+        "./toast": "./src/toast.ts",
+        "./idg-alert": "./src/generated/idg-alert.ts",
+        "./idg-input": "./src/generated/idg-input.ts",
+      },
+      published: {
+        ".": {
+          types: "./dist/types/identgineer-angular.d.ts",
+          default: "./dist/fesm2022/identgineer-angular.mjs",
+        },
+        "./element-wrapper": {
+          types: "./dist/types/identgineer-angular-element-wrapper.d.ts",
+          default: "./dist/fesm2022/identgineer-angular-element-wrapper.mjs",
+        },
+        "./forms": {
+          types: "./dist/types/identgineer-angular-forms.d.ts",
+          default: "./dist/fesm2022/identgineer-angular-forms.mjs",
+        },
+        "./toast": {
+          types: "./dist/types/identgineer-angular-toast.d.ts",
+          default: "./dist/fesm2022/identgineer-angular-toast.mjs",
+        },
+        "./idg-alert": {
+          types: "./dist/types/identgineer-angular-idg-alert.d.ts",
+          default: "./dist/fesm2022/identgineer-angular-idg-alert.mjs",
+        },
+        "./idg-input": {
+          types: "./dist/types/identgineer-angular-idg-input.d.ts",
+          default: "./dist/fesm2022/identgineer-angular-idg-input.mjs",
+        },
+      },
+    });
+  });
+
+  it("writes an index that exports every directive from its own entry", async () => {
     const files = await generateFiles(DECLARATIONS, FIXTURE_MODELS);
     expect(files.get("generated/index.ts")).toBe(`${HEADER}
-export { IdgAlert } from "./idg-alert";
-export { IdgInput } from "./idg-input";
-export { IdgTabs } from "./idg-tabs";
+export { IdgAlert } from "@identgineer/angular/idg-alert";
+export { IdgInput } from "@identgineer/angular/idg-input";
+export { IdgTabs } from "@identgineer/angular/idg-tabs";
 `);
   });
 
@@ -194,6 +241,16 @@ describe("the committed directives", () => {
     const files = [...committed("generated"), ...committed("forms/generated")];
     expect(files.sort()).toEqual([...expected.keys()].sort());
     for (const [name, text] of expected) expect(read(`../src/${name}`), name).toBe(text);
+  });
+
+  it("each have the entry of their own in the package's manifest, in development and as published", () => {
+    const manifest = JSON.parse(read("../package.json")) as {
+      exports: unknown;
+      publishConfig: { exports: unknown };
+    };
+    const { exports, published } = packageExports(readElements(declarations).map(({ tag }) => tag));
+    expect(manifest.exports).toEqual(exports);
+    expect(manifest.publishConfig.exports).toEqual(published);
   });
 
   it("are one for each element the React and Vue wrappers cover: the same reader reads for all three", () => {

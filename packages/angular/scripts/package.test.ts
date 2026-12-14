@@ -51,12 +51,12 @@ describe("the package's dependencies", () => {
     );
   });
 
-  it("has the forms entry reach the main entry by its name, so that both share one token", () => {
+  it("has the forms entry reach the token by the name of the entry that holds it, so that both share one", () => {
     const formsImports = [...importsBySourceFile()]
       .filter(([file]) => file.startsWith("forms/"))
       .flatMap(([, specifiers]) => specifiers)
       .filter((specifier) => specifier.startsWith("@identgineer/"));
-    expect(formsImports).toEqual(["@identgineer/angular"]);
+    expect(formsImports).toEqual(["@identgineer/angular/element-wrapper"]);
     const relativeImports = readFileSync(join(SOURCE, "forms/value-accessor.ts"), "utf8").match(
       /from "\.\.\//g,
     );
