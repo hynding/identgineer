@@ -4,9 +4,15 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseHtmlToDocument } from "@stencil/core/mock-doc";
 import { beforeAll, describe, expect, it } from "vitest";
-import { HEADERS_FILE, styleSource, type HeadersFile } from "../scripts/security-headers";
+import {
+  HEADERS_FILE,
+  scriptSource,
+  styleSource,
+  type HeadersFile,
+} from "../scripts/security-headers";
 import { BACKEND_META, TRACKING_KEY_META, siteBackendFrom } from "../src/account/backend";
 import { styleAttributesWrittenIn } from "./markup-style-attributes";
+import { scriptsIn } from "./page-scripts";
 import { tableCardsCss } from "../src/content/table-cards";
 import { generatedRoutes } from "../src/reference/generated-routes";
 import { SAMPLE_PICTURES } from "../src/sandbox/catalogue";
@@ -19,6 +25,8 @@ import {
 } from "../src/routes";
 
 const WWW = fileURLToPath(new URL("../www", import.meta.url));
+/** The sandbox's page, the one page with an inline script of its own. */
+const SANDBOX_PAGE = "sandbox/index.html";
 
 function filesIn(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -158,14 +166,50 @@ describe.skipIf(!built)("the built site", () => {
     expect(pages.get(file)?.duplicateIds).toEqual([]);
   });
 
-  it.each(htmlFiles)("%s runs no inline script and every script is the site's own", (file) => {
-    const scripts = pages.get(file)?.elements.filter((element) => element.localName === "script");
-    expect(scripts?.length).toBeGreaterThan(0);
-    for (const script of scripts ?? []) {
-      expect(script.textContent.trim()).toBe("");
-      expect(servedFile(script.getAttribute("src") ?? "")).toBeDefined();
-    }
-  });
+  // One page runs one inline script, the sandbox's, which marks its root before the first paint
+  // when its address turns the compare view on; its policy allows exactly that text by its hash,
+  // and no other page's or the frame's names any.
+  it.each(htmlFiles)(
+    "%s runs no inline script but the sandbox's mark, allowed by its hash, and every other script is the site's own",
+    (file) => {
+      const scripts = pages.get(file)?.elements.filter((element) => element.localName === "script");
+      expect(scripts?.length).toBeGreaterThan(0);
+      const inline = (scripts ?? []).filter((script) => !script.hasAttribute("src"));
+      for (const script of scripts ?? []) {
+        if (script.hasAttribute("src")) {
+          expect(script.textContent.trim()).toBe("");
+          expect(servedFile(script.getAttribute("src") ?? "")).toBeDefined();
+        }
+      }
+      const own = headersFile.files[file]?.["Content-Security-Policy"] ?? policy;
+      const scriptSources = own
+        .split("; ")
+        .find((directive) => directive.startsWith("script-src "))
+        ?.split(" ")
+        .slice(1);
+      // The file read again by a second parser, which also reads the bytes each inline script is
+      // written as: a browser hashes those bytes, not a parser's text.
+      const read = scriptsIn(readFileSync(join(WWW, file), "utf8"));
+      expect(read.handlers).toEqual([]);
+      if (file !== SANDBOX_PAGE) {
+        expect(inline).toEqual([]);
+        expect(read.inline).toEqual([]);
+        expect(scriptSources).toEqual(["'self'"]);
+        return;
+      }
+      expect(inline).toHaveLength(1);
+      const [mark] = inline;
+      expect(mark?.parentElement?.localName).toBe("head");
+      for (const attribute of ["async", "defer", "type", "nonce"]) {
+        expect(mark?.hasAttribute(attribute), attribute).toBe(false);
+      }
+      // The hash of the bytes as served: the text read, written exactly once as it is read.
+      expect(read.inline).toEqual([
+        { text: mark?.textContent, place: "head", attributes: [], written: true },
+      ]);
+      expect(scriptSources).toEqual(["'self'", scriptSource(read.inline[0]?.text ?? "")]);
+    },
+  );
 
   it.each(shellFiles)(
     "%s runs the bootstrap script first in the head, blocking and checked by its integrity",
@@ -250,8 +294,15 @@ describe.skipIf(!built)("the built site", () => {
   it("serves the sandbox's page and preview frame with their own policies, and lets the frame's opaque origin read every file it loads, and only those", () => {
     const { files } = headersFile;
     const sitePolicy = policy;
-    expect(files["sandbox/index.html"]).toEqual({
-      "Content-Security-Policy": sitePolicy.replace("; base-uri", "; frame-src 'self'; base-uri"),
+    const [read, ...others] = scriptsIn(readFileSync(join(WWW, SANDBOX_PAGE), "utf8")).inline;
+    expect(others).toEqual([]);
+    expect(read?.written).toBe(true);
+    const mark = read?.text;
+    expect(mark).toBeDefined();
+    expect(files[SANDBOX_PAGE]).toEqual({
+      "Content-Security-Policy": sitePolicy
+        .replace("; base-uri", "; frame-src 'self'; base-uri")
+        .replace("script-src 'self';", `script-src 'self' ${scriptSource(mark ?? "")};`),
     });
     const frame = files[SANDBOX_FRAME_PAGE.file];
     expect(frame?.["X-Frame-Options"]).toBe("SAMEORIGIN");

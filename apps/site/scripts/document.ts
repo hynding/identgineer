@@ -4,6 +4,8 @@ import type { PageMetadata } from "./metadata.ts";
 /** Same-origin paths of what every page loads. */
 export interface DocumentAssets {
   readonly bootstrap: { readonly src: string; readonly integrity: string };
+  /** A script of the page's own, written into its head as it is and allowed by its hash. */
+  readonly inlineScript?: string;
   readonly stylesheets: readonly string[];
   readonly moduleScript: string;
   readonly icon: string;
@@ -31,6 +33,12 @@ function escape(text: string): string {
   return text.replace(/[&<>"']/g, (character) => ESCAPES[character] ?? character);
 }
 
+/** An inline script's text, which is written as it is, so its hash is that of its source. */
+function inlineScriptText(script: string): string {
+  if (/<\/|<!--/.test(script)) throw new Error("An inline script may not hold </ or <!--");
+  return script;
+}
+
 function meta(attribute: "name" | "property", key: string, content: string): string {
   return `<meta ${attribute}="${escape(key)}" content="${escape(content)}">`;
 }
@@ -53,6 +61,9 @@ export function renderDocument({
     // Before anything the page loads, so no request leaves with the address in its referrer.
     metadata.referrer === undefined ? "" : meta("name", "referrer", metadata.referrer),
     `<script src="${escape(assets.bootstrap.src)}" integrity="${escape(assets.bootstrap.integrity)}"></script>`,
+    assets.inlineScript === undefined
+      ? ""
+      : `<script>${inlineScriptText(assets.inlineScript)}</script>`,
     `<title>${escape(metadata.title)}</title>`,
     meta("name", "description", metadata.description),
     ...buildMeta.map(({ name, content }) => meta("name", name, content)),

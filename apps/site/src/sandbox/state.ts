@@ -40,7 +40,20 @@ import { VARIATION_KEYS } from "./variation-root.ts";
 export interface PreviewLook {
   readonly variation?: PreviewVariation;
   readonly width?: number;
+  /**
+   * Set only while the preview is compared with a second look, drawn in a second frame: the axes
+   * and scheme that look sets itself (one left out follows the page). The width is the first look's.
+   */
+  readonly compare?: CompareLook;
 }
+
+/** The second look of the compare view: a variation alone, named only where an axis is set. */
+export interface CompareLook {
+  readonly variation?: PreviewVariation;
+}
+
+/** Which of the compare view's two frames: the first is the preview's own, always there. */
+export type FrameSide = "first" | "second";
 
 /**
  * What the preview shows: a component, the properties set on it and its slots' content, and its
@@ -55,12 +68,27 @@ export interface SandboxState extends PreviewLook {
   readonly inspect?: true;
 }
 
+/** A variation with a name only where it sets an axis. */
+function variationOf(variation: PreviewVariation | undefined): { variation?: PreviewVariation } {
+  return variation === undefined || Object.keys(variation).length === 0 ? {} : { variation };
+}
+
 /** A look from its parts, with a name only for what is set. */
-function lookOf(variation: PreviewVariation | undefined, width: number | undefined): PreviewLook {
+function lookOf(
+  variation: PreviewVariation | undefined,
+  width: number | undefined,
+  compare?: CompareLook,
+): PreviewLook {
   return {
-    ...(variation === undefined || Object.keys(variation).length === 0 ? {} : { variation }),
+    ...variationOf(variation),
     ...(width === undefined ? {} : { width }),
+    ...(compare === undefined ? {} : { compare: variationOf(compare.variation) }),
   };
+}
+
+/** The look of a state, the compare view with it. */
+function lookOfState(state: PreviewLook): PreviewLook {
+  return lookOf(state.variation, state.width, state.compare);
 }
 
 /** The state without its look: what the frame is sent, which draws the component alone. */
@@ -73,7 +101,18 @@ export function withoutLook({ tag, props, slots }: SandboxState): SandboxState {
  * another component, as the width of a window is not the component's.
  */
 export function withLookOf(state: SandboxState, from: SandboxState | undefined): SandboxState {
-  return withInspectOf({ ...withoutLook(state), ...lookOf(from?.variation, from?.width) }, from);
+  return withInspectOf({ ...withoutLook(state), ...lookOfState(from ?? {}) }, from);
+}
+
+/**
+ * What one frame of the compare view draws: the component and the look it is seen in, which for
+ * the second frame is the second look with the shared width; nothing for the second frame while
+ * the preview is not compared. A frame is never sent the other's look.
+ */
+export function frameState(state: SandboxState, side: FrameSide): SandboxState | undefined {
+  if (side === "first") return { ...withoutLook(state), ...lookOf(state.variation, state.width) };
+  if (state.compare === undefined) return undefined;
+  return { ...withoutLook(state), ...lookOf(state.compare.variation, state.width) };
 }
 
 /** A state open in the inspector as another is: it is the visitor's way of seeing the page, not the component's. */
@@ -99,15 +138,27 @@ export function onlyInspectChanged(
 
 /** The state with the inspector open or closed, nothing else changed. */
 function withInspect(state: SandboxState, open: boolean): SandboxState {
-  const closed = { ...withoutLook(state), ...lookOf(state.variation, state.width) };
+  const closed = { ...withoutLook(state), ...lookOfState(state) };
   return open ? { ...closed, inspect: true } : closed;
 }
 
 /** A state's look as untrusted data, or none where a name of it is not one it may have. */
-function checkLook(variation: unknown, width: unknown): PreviewLook | undefined {
+function checkLook(variation: unknown, width: unknown, compare: unknown): PreviewLook | undefined {
   const checked = variation === undefined ? {} : checkVariation(variation);
+  const second = compare === undefined ? undefined : checkCompare(compare);
   if (checked === undefined || (width !== undefined && !isWidth(width))) return undefined;
-  return lookOf(checked, width);
+  if (compare !== undefined && second === undefined) return undefined;
+  return lookOf(checked, width, second);
+}
+
+/** The compare view's second look as untrusted data: an object of a variation alone, or none. */
+function checkCompare(input: unknown): CompareLook | undefined {
+  if (typeof input !== "object" || input === null || Array.isArray(input)) return undefined;
+  const names = Object.keys(input);
+  if (!names.every((name) => name === "variation")) return undefined;
+  const { variation } = input as Record<string, unknown>;
+  const checked = variation === undefined ? {} : checkVariation(variation);
+  return checked === undefined ? undefined : variationOf(checked);
 }
 
 /** A map with no prototype, so no name a visitor or a message gives can reach `Object.prototype`. */
@@ -131,12 +182,15 @@ export function startState(entry: CatalogueEntry): SandboxState {
  */
 export function checkState(input: unknown, catalogue: Catalogue): SandboxState | undefined {
   if (typeof input !== "object" || input === null || Array.isArray(input)) return undefined;
-  const { tag, props, slots, variation, width, inspect } = input as Record<string, unknown>;
+  const { tag, props, slots, variation, width, compare, inspect } = input as Record<
+    string,
+    unknown
+  >;
   const entry = typeof tag === "string" ? entryOf(catalogue, tag) : undefined;
   if (entry === undefined) return undefined;
   const content = checkSlots(slots, entry, catalogue);
   if (content === undefined) return undefined;
-  const look = checkLook(variation, width);
+  const look = checkLook(variation, width, compare);
   if (look === undefined || (inspect !== undefined && inspect !== true)) return undefined;
   if (typeof props !== "object" || props === null || Array.isArray(props)) return undefined;
   // No bound on the number of names is needed: each must be a property of the entry, of which the
@@ -185,8 +239,22 @@ export type StateEdit =
       readonly key: StateKey;
       /** A value of the registry, or undefined for the axis to follow the page. */
       readonly value: string | undefined;
+      /** Set for an axis of the compare view's second look, rather than the preview's own. */
+      readonly second?: true;
     }
-  | { readonly tag: string; readonly drawnIn: number; readonly kind: "follow" }
+  | {
+      readonly tag: string;
+      readonly drawnIn: number;
+      readonly kind: "follow";
+      readonly second?: true;
+    }
+  | {
+      readonly tag: string;
+      readonly drawnIn: number;
+      /** The compare view turned on (the second look kept if it has one) or off (forgotten). */
+      readonly kind: "compare";
+      readonly on: boolean;
+    }
   | {
       readonly tag: string;
       readonly drawnIn: number;
@@ -303,7 +371,16 @@ export function tryEdit(
     return { state: current };
   } else if (edit.kind === "inspect") {
     next = withInspect(current, edit.open);
+  } else if (edit.kind === "compare") {
+    const look = lookOf(
+      current.variation,
+      current.width,
+      edit.on ? (current.compare ?? {}) : undefined,
+    );
+    next = withInspectOf({ ...withoutLook(current), ...look }, current);
   } else {
+    // An edit of the second look from a control drawn while the preview was compared, made once it no longer is.
+    if ("second" in edit && current.compare === undefined) return { refused: "gone" };
     next = withInspectOf({ ...withoutLook(current), ...lookAfter(current, edit) }, current);
   }
   const checked = checkState(next, catalogue);
@@ -318,11 +395,17 @@ function lookAfter(
   current: SandboxState,
   edit: Extract<StateEdit, { readonly kind: "variation" | "follow" | "width" }>,
 ): PreviewLook {
-  if (edit.kind === "follow") return lookOf(undefined, current.width);
-  if (edit.kind === "width") return lookOf(current.variation, edit.value);
-  const kept = Object.entries(current.variation ?? {}).filter(([key]) => key !== edit.key);
-  const set = edit.value === undefined ? kept : [...kept, [edit.key, edit.value]];
-  return lookOf(Object.fromEntries(set) as PreviewVariation, current.width);
+  const { variation, width, compare } = current;
+  if (edit.kind === "width") return lookOf(variation, edit.value, compare);
+  const second = "second" in edit;
+  const before = second ? compare?.variation : variation;
+  let after: PreviewVariation | undefined;
+  if (edit.kind === "variation") {
+    const kept = Object.entries(before ?? {}).filter(([key]) => key !== edit.key);
+    const set = edit.value === undefined ? kept : [...kept, [edit.key, edit.value]];
+    after = Object.fromEntries(set) as PreviewVariation;
+  }
+  return second ? lookOf(variation, width, { variation: after }) : lookOf(after, width, compare);
 }
 
 /** The version of the address's format, written first, so a later format can read this one. */
@@ -361,6 +444,10 @@ const PROP_PREFIX = "prop.";
 /** A setting of the preview's look: `preview.<axis or scheme>`, and `preview.width`. */
 const LOOK_PREFIX = "preview.";
 const WIDTH_KEY = `${LOOK_PREFIX}width`;
+/** Whether the preview is compared with a second look: `compare=1`, and nothing where it is not. */
+const COMPARE_KEY = "compare";
+/** An axis of the second look: `compare.<axis or scheme>`, read only where `compare=1` is. */
+const COMPARE_PREFIX = `${COMPARE_KEY}.`;
 /** Whether the token inspector is open: `inspect=1`, and nothing at all where it is closed. */
 const INSPECT_KEY = "inspect";
 /** The default slot's text alone, as the address has written it since its first format. */
@@ -403,6 +490,13 @@ export function encodeState(state: SandboxState): string {
     if (value !== undefined) params.append(`${LOOK_PREFIX}${key}`, value);
   }
   if (state.width !== undefined) params.append(WIDTH_KEY, String(state.width));
+  if (state.compare !== undefined) {
+    params.append(COMPARE_KEY, "1");
+    for (const key of VARIATION_KEYS) {
+      const value = state.compare.variation?.[key];
+      if (value !== undefined) params.append(`${COMPARE_PREFIX}${key}`, value);
+    }
+  }
   if (state.inspect === true) params.append(INSPECT_KEY, "1");
   return params.toString();
 }
@@ -458,6 +552,10 @@ export function decodeState(
   let slots: SlotContent = Object.create(null) as SlotContent;
   let look: PreviewLook = {};
   let inspect = false;
+  let compared = false;
+  // The second look's axes, kept only where the address compares, and counted where it does not.
+  let second: PreviewVariation = {};
+  let secondCount = 0;
   for (const key of new Set(keys)) {
     if (key === "v" || key === "component") continue;
     const value = params.get(key) ?? "";
@@ -471,15 +569,27 @@ export function decodeState(
         ? undefined
         : checkSlots({ ...slots, [content.slot]: content.nodes }, entry, catalogue);
     const withLook = readLookSetting(look, key, value);
+    const withSecond = readCompareSetting(second, key, value);
     const count = keys.filter((candidate) => candidate === key).length;
     if (count === 1 && prop !== undefined && read !== undefined) props[prop.name] = read;
     else if (count === 1 && withContent !== undefined) slots = withContent;
     else if (count === 1 && withLook !== undefined) look = withLook;
     else if (count === 1 && key === INSPECT_KEY && value === "1") inspect = true;
-    else dropped += count;
+    else if (count === 1 && key === COMPARE_KEY && value === "1") compared = true;
+    else if (count === 1 && withSecond !== undefined) {
+      second = withSecond;
+      secondCount += 1;
+    } else dropped += count;
   }
+  if (!compared) dropped += secondCount;
   return {
-    state: { tag: entry.tag, props, slots, ...look, ...(inspect ? { inspect } : {}) },
+    state: {
+      tag: entry.tag,
+      props,
+      slots,
+      ...lookOf(look.variation, look.width, compared ? { variation: second } : undefined),
+      ...(inspect ? { inspect } : {}),
+    },
     dropped,
   };
 }
@@ -496,6 +606,20 @@ function readLookSetting(look: PreviewLook, key: string, value: string): Preview
   const axis = VARIATION_KEYS.find((candidate) => `${LOOK_PREFIX}${candidate}` === key);
   if (axis === undefined || !isVariationValue(axis, value)) return undefined;
   return lookOf({ ...look.variation, [axis]: value }, look.width);
+}
+
+/**
+ * A setting of the address that names an axis of the second look, read as that look with it set, or
+ * none where the name is not one of it, or its value not one the registry has for the axis.
+ */
+function readCompareSetting(
+  variation: PreviewVariation,
+  key: string,
+  value: string,
+): PreviewVariation | undefined {
+  const axis = VARIATION_KEYS.find((candidate) => `${COMPARE_PREFIX}${candidate}` === key);
+  if (axis === undefined || !isVariationValue(axis, value)) return undefined;
+  return { ...variation, [axis]: value };
 }
 
 /**

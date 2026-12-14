@@ -504,8 +504,19 @@ events, which the log shows. Setting the control again (off, then on) draws the 
   wraps it further, and so does text at 200%. The closed bar pushes the previewed component below
   the fold on load at 1440x900, 1536x864, 1024x768 and 390x844, where main showed 46, 21, 40 and 13px
   of it (main showed none at 1366x768, 1280x800 and 1280x720), and no test says it is in view; the
-  page's top is issue 114. Opened, its eight controls are two rows of four from 64rem of window, with their
-  labels a step smaller, and below that in as many columns as fit, one at a phone's width, and the stage
+  page's top is issue 114. Opened, its eight controls are two rows of four from 64rem of window where
+  the sandbox's column is 40rem or more (so each cell holds the follow button's longest word and its
+  padding: four columns fit, each control within its cell, from a column of 37.4rem in the widest
+  design, Brutalist in the focus mode, its capitals measured without the site's fonts, 36.4rem with
+  the text at 200%, and from 32.4rem or less in every other design, so 40rem leaves 2.6rem), with
+  their labels a step smaller, and below that, or in a narrower column (a split hero's, at a window
+  of 64 to 80rem), in as many columns as fit, one at a phone's width. Open, the bar is taller than
+  on main, as the Compare switch takes a line of its own under "Follow the page" where the row has
+  no room for both: in the flat design, by 4 to 22px in the top-bar, side-rail, dashboard,
+  centred, bento, immersive and magazine layouts at some widths from 1024 to 1920px, 13px in a
+  dashboard at 768px and 48px in bento at 320px; in a split hero by 4px at 1440px and 22px at
+  1920px, and by 241 to 588px at 1024 to 1280px, where its column is under 40rem and the controls
+  take fewer columns. The stage
   is pushed down by their height (156px at 1440px, 155px at 1024px), which is the visitor's own
   doing. The bar is above the stage, in the page and on the screen, so a change of the stage's height
   (a width, a UX mode) cannot move a control in use. Open, the summary is only "Preview look", not
@@ -804,6 +815,74 @@ look, tokens)`), so another look can be read the same way. The tokens' styleshee
   file not arriving, "Loading the token inspector…" stays; the values under the visitor's own
   reduced-motion, more-contrast or forced-colors setting are those the browser gives with it on, as
   the preview has them, and are not read for a setting the visitor has not made.
+- **Compare** (`src/sandbox/frame-sides.ts`, `src/sandbox/inspector/differing.ts`, the compare
+  parts of `src/sandbox/state.ts`). A "Compare" switch in the look bar's panel, beside "Follow the
+  page", draws the preview a second time in a second look: a second bar ("Second look", with the
+  same five choices and its own "Follow the page") and a second stage, showing the same component,
+  properties and slots. Where the preview's column is `44rem` wide or more (a container query on
+  the sandbox, in rem) the two stages stand side by side, each under its own bar; under it the
+  second bar and stage are stacked below the first. The width is shared: both frames take the bar's
+  width, or fit. The second frame is the same document as the first (`/sandbox/frame/`,
+  `sandbox="allow-scripts"`, no `allow-same-origin`, the policy as it was) and is not in the page,
+  and nothing of it is fetched, until Compare is on; turning it off takes the element out. Its code
+  is in the page's own chunk (the state, the side keying and the second bar), and the inspector's
+  part is in the inspector's chunk, fetched as before when it is opened.
+  The page hears the frames through one handler and the same typed messages: `sideOf` takes the
+  message's `event.source` and its origin, which must be `null`, and finds the side whose frame's
+  `contentWindow` it is; a message from any other window (a third frame of the same document, the
+  page itself, a frame removed) is dropped before it is read. Each side has its own view (shown,
+  refused, silent, and its height in the same bounded design, `reported` and the measure), so a
+  frame's `ready`, `rendered`, `refused`, `size` and `event` change only its own side: one frame
+  cannot draw, size, refuse or log for the other. Each frame is sent only its own look
+  (`frameState(state, side)`), never the other's or the compare setting. While comparing, each
+  logged event says its side ("First look: …", "Second look: …"). The two looks share the page's
+  one log of 50 events, so a side that logs many in a row pushes the other's older entries out.
+  In the address, `compare=1` turns it on, and `compare.theme`, `compare.design`,
+  `compare.layout`, `compare.ux` and `compare.scheme` are the second look's choices, read like the
+  `preview.*` keys (one value the registry has, given once; any other spelling, `compare=0` or
+  `compare=true` among them, is dropped and counted); `compare.*` without `compare=1` is dropped and
+  counted too. They are written after `preview.width` and before `inspect=1`, so a state's address
+  reads back as the state; reload, a shared link, and back and forward restore both looks.
+  The token inspector, while comparing, shows the values of either look (two radios, "the first
+  look" and "the second look", and the look in words), marks each token whose shown value differs
+  between the two with a bordered mark whose text is ", differs between the two looks" (read by a
+  screen reader, not a colour alone), and has a switch to list only the tokens that differ, with
+  their number. Turning Compare off returns it to the single look.
+  Nothing above the stage moves as Compare is turned on or off (turning it on by hand moves what
+  is below the first stage, as the second look is drawn there). A link with `compare=1` moves
+  nothing as the page loads, the two looks stacked or side by side: the arrangement follows the
+  root's compare mark, `data-sandbox-compare`, and not the page's markup. A script inlined into the
+  sandbox page's head (`src/sandbox/compare-mark.ts`, written there by the prerender, 373
+  bytes, held under 400 by its unit test) sets the mark before the first paint when the address's fragment turns the view on, and
+  the page keeps it equal to its state from then on (set or removed at each render, and removed
+  when the page goes), so a change of the address before or after hydration, back and forward
+  among them, leaves no place held for a look that is not drawn. Until the page has drawn the
+  second look, its place is held by the preview's own `::before` and `::after`, each as large as
+  what the page then draws there: the second bar closed (its name alone; the second bar's words
+  are hidden whenever it is closed, in every arrangement) and the second stage at its frame's least
+  height, 128px, inside the stage's border (the border width taken as a length through a registered
+  property, as a design may give it as a bare `0`, which a sum in `calc()` refuses), or around the
+  note, whichever is the more. Stacked, they are the preview's third and fourth rows; side by
+  side, they share the second bar's and stage's cells. They are there only once the first stage
+  has arrived whole, its note (its last part) with it: a browser paints a page that is still
+  arriving, and stacked, a place held under a first stage not yet there, or not yet its full
+  height, would move down as the stage came. Their text is there for its size only and is not
+  read: the bar's is hidden, and the stage's has an empty alternative (`content: "…" / ""`), so
+  assistive technology reads the first stage's loading note once (a browser without alternative
+  text for `content` keeps the declaration before it and reads the note twice until the page
+  hydrates). The script reads the fragment as the page's
+  state does for the one key it needs: at most 8,000 characters, `component` given once, `v` once
+  as `1`, `compare` once as `1`; a unit test runs it against the state's own reading over one
+  table of fragments. It does not know the catalogue (its 62 names would cost every visit to the
+  page bytes for a link that is wrong), so a link naming a component the sandbox does not have is
+  marked, and the page removes the mark as it hydrates: that link, and only a malformed one, moves
+  what is under the preview, once. The browser tests hold that case too, so the place is never
+  left held.
+  The panels under the preview (properties, content, events and the accessibility notes) take as
+  many columns as the width holds, up to four, and the same number however many of them the browser
+  has yet (`auto-fill`, each column at least the wider of `--idg-size-m` and a quarter of the row),
+  so a page painted while it is still arriving, as on a slow connection, puts each panel where it
+  stays; an `auto-fit` grid spread the first two across the row, then moved them as the third came.
 
 The frame's page is prerendered like the 404 page, outside the route table: it is not in the
 sitemap, asks not to be indexed, and opened on its own says what it is for. Its document has no head
@@ -1201,7 +1280,8 @@ require-trusted-types-for 'script'; trusted-types 'none'
 ```
 
 - **Scripts** are the bootstrap script and the client build, both files of the site's own origin.
-  No page holds an inline script.
+  No page holds an inline script but the sandbox's, whose compare mark (above) is a script in its
+  head, allowed in that page's policy alone by its SHA-256 hash (below).
 - **Styles** are the two stylesheets and the components' styles inside their declarative shadow
   roots, each allowed by its SHA-256 hash. The hashes are taken from the pages as written, so a
   change to a component's style changes the policy at the next build. No page has a `style`
@@ -1230,7 +1310,16 @@ A header that `files` names for a file replaces the one of the same name in `hea
 the others still apply. The sandbox uses that:
 
 - `sandbox/index.html` has the site's policy with `frame-src 'self'`, so it may frame the site's own
-  pages and no other origin's.
+  pages and no other origin's, and with the hash of its one inline script, the compare mark, in
+  `script-src` (`'self' 'sha256-…'`). The hash is taken by the prerender from the exact text it
+  writes into the page (`contentSecurityPolicy`'s `inlineScripts`), so a change of one byte of the
+  script changes the policy at the next build, and a page whose script was changed after the build
+  is refused by the browser and fails `checks/built-site.test.ts`. It is a hash, not
+  `'unsafe-inline'`, `'unsafe-hashes'` or a nonce: no other inline script runs on the page, an
+  injected one included, and no other page's policy, nor the frame's, names a hash or allows an
+  inline script. The script takes nothing from the address but the fact that the view is on, and
+  writes only the one attribute: it writes no HTML, runs no text and reads no storage, which a
+  unit test holds of its source.
 - `sandbox/frame/index.html`, the preview frame, has a policy of its own: `default-src 'none';
 script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none';
 frame-ancestors 'self'; require-trusted-types-for 'script'; trusted-types 'none'` (`style-src` would
@@ -1650,6 +1739,25 @@ and no module the page and the frame also import (`idg-field` and `idg-input` re
 and alert chunks, and `variation-root.ts` became a chunk of its own, 268 bytes and 4 KB of headers
 more), so the page hands it the look and its words as properties. `lighthouse/` should be run on the
 build whole when the inspector's imports change.
+
+The compare view (above) is held to the same budgets with no change to any. The compare mark
+(above) put `/sandbox/` at 291,187 bytes of JavaScript (33 more: the page keeping the mark) and
+60,951 of CSS (218 more: the place held), in 48 requests, performance 99, TBT 100 ms and a layout
+shift of 0 (five runs); the script itself is in the page's HTML, not a file, as a file of 200 bytes
+cost a request's headers, about 4 KB, which put the page at 295,401, over its 295,000. The other
+pages were unchanged (3 bytes fewer of JavaScript each, as their headers measured, and the same
+CSS). Holding the place only once the first stage is whole, its text silent, added 44 bytes of
+CSS: after main's latest, `/sandbox/` is 291,196 of JavaScript and 60,995 of CSS (of 295,000 and
+62,000), 48 requests, performance 99, TBT 104 ms, and `/sandbox/brand/` 295,188 and 45,269. Before
+it, measured with
+`node lighthouse/run.ts --only <path>` (full Chromium, five runs) on the branch that adds it:
+`/sandbox/` 291,154 bytes of JavaScript (289,505 before, 1,649 more: the second bar, the side keying
+and the state's compare keys, in the page's chunk and the state's) and 60,733 of CSS (60,498 before,
+235 more, the bar's and the panels' columns among them), a layout shift of 0; `/sandbox/brand/` 295,189 of its 295,300 (12 more, the loader map's
+entries for the page's and the inspector's changed members), leaving 111 bytes; `/` 279,633 and
+38,723; `/sandbox/identity/` 264,091 and 43,892; `/sandbox/tracking/` 273,426 and 44,100. It adds no
+component, so no entry to the loader map but those members. The second frame costs nothing until
+Compare is on, as it is not in the page before.
 
 **Excluded audits** are named per page in `budgets.ts`, each with its reason, and a test fails for
 one that excludes a page it should not; the run fails for one that excludes nothing (the audit
@@ -2075,6 +2183,63 @@ the registry, its element taken out again, equal to `showVariation`'s attributes
 `inspect` and the manifest against the token names, and that the inspector's stylesheet has no rule
 for a narrow window or box (a row is laid out by the room it is given) and its code none that
 writes markup or runs text.
+
+The compare view's suite (`browser/sandbox-compare.browser.ts`, with `browser/sandbox-compare-page.ts`,
+tagged `@sandbox-compare`, a part of its own, `sandbox-compare`) holds that both frames draw the
+same markup in their own looks, read from each frame's own root; that a property's and a slot's
+change reaches both; that each bar changes its own frame only, an axis not set following the page,
+and the width both; that a checkbox's event in either frame is logged with its side; that a frame's
+`ready`, `rendered`, `refused`, `size` and `event` act for its own side only, in both directions,
+and that a third frame of `/sandbox/frame/` and the page's own window are not heard; that the second
+frame is not in the page or fetched until Compare is on and is gone when it is off; the address
+(written, reloaded, shared into a new context) and back and forward; that nothing above the stage,
+fixed and sticky elements and the shell's shadow root among them, moves in window coordinates as
+Compare is turned on and off, at six window sizes; that the page has no layout shift at the preview
+or below as it loads with `compare=1`, at seven window sizes (the stage note of a single preview
+collapsing as its frame is shown, issue 127, is main's and is left out); the inspector's marks,
+equal to the values read from each frame's own document, its list of only those that differ, and
+either side's values equal to a page of that look alone; that it fits from 320 to 1920px in every
+design, layout and UX mode at 100% and 200% text with both bars open; and axe in the eight
+layouts, light and dark. Unit tests hold the address (`state-compare.test.ts`), the side keying and
+each side's view (`frame-sides.test.ts`) and the differing tokens (`differing.test.ts`). The same
+suite serves the page in two parts, split just before the events panel, from a server of its own in
+front of the suite's (`browser/served-in-two.ts`), and holds that the two panels painted first keep
+their boxes once the rest arrives, that no layout shift touches the panels and that the panels fill
+their row, in four layouts at four window sizes, with the compare view off and on. With it, the
+compare mark's tests hold that the mark is on the root at the first paint for a link that compares
+and kept once the page hydrates, not there for one that does not, and there then gone for one
+naming a component the sandbox does not have, with no place held left behind; that a change of
+the address before hydration, either way, and the switch, the address and back and forward after
+it keep the mark equal to the state; that the script runs under the page's real policy with no
+violation and that another inline script, injected into the page, is refused; and that the place
+held is the second look's, the panels painted before hydration where they are after it and the
+held boxes where the second bar and stage are drawn (to within 1px, as they are summed from the
+grid's tracks), in every design, each UX mode in turn, at 100% and 200% text, stacked and side by
+side. They hold too that the place is where it stays when the document stops anywhere in the
+preview (before the bar, the stage, its frame, its note, or the panels), in a split hero at
+1024x768 and 1440x900 and a top bar at 390x844 and 1440x900, with no layout shift in the preview,
+and that assistive technology reads the loading note once while the place is held. The load test with `compare=1` also runs in a split hero (1024x768, 1440x900, 390x844), a
+side rail, a dashboard, a centred and a magazine layout. The script's unit tests
+(`src/sandbox/compare-mark.test.ts`) run it against the state's reading over one table of
+fragments, and the policy's and the document's (`scripts/security-headers.test.ts`,
+`scripts/document.test.ts`) its hash, its place in the head, and that the document refuses a
+script whose text holds `</` or `<!--`, which could end it early.
+
+The look bar's fit at the widths between a phone's and a wide desktop's
+(`browser/sandbox-bar-fit.browser.ts`, tagged `@sandbox-bar-fit`, a part of its own,
+`sandbox-bar-fit`) opens the bar with the compare view off at windows of 320, 480, 768, 1024, 1280,
+1440 and 1920px (no others), in every design, layout and UX mode, at 100% and 200% text, and holds
+that nothing in it is cut, spilled or over another, that every control is within its cell, with no
+sideways scroll and no word broken at 100%. At 200% text none of those windows is 64rem wide, so
+the four columns are not reached there; a second test sets the sandbox's column itself, in a
+window of 1440px (2200px at 200% text), to 37.25, 39.75 and 40.25rem, in every design and UX mode
+at both text sizes, and holds that the bar has four columns at 40.25rem and fewer at the other two,
+everything in it fitting at all three. The misfits' walk alone does not see a control wider than
+its cell where nothing around it is drawn or clips it, which is why a 30rem condition passed it;
+the cells' own widths are compared with their content's now. Main's sweeps of
+the bar ran at 320 and 1920px only; at 1024px in a split hero, Brutalist's follow button (its
+capitals at the focus mode's size, 137px at least without Inter) reached 2px past the window from
+a 100px cell, which the bar's 40rem condition (above) ends.
 
 The browser suite also visits every component's page (`browser/reference.browser.ts`): its
 example and snippet are there, it does not scroll sideways at 320 and 1440px and passes axe;

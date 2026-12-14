@@ -78,6 +78,11 @@ function backendSource(origin: string): string {
   return origin;
 }
 
+/** The CSP source that allows exactly this inline script. */
+export function scriptSource(script: string): string {
+  return `'sha256-${createHash("sha256").update(script, "utf8").digest("base64")}'`;
+}
+
 function hashSources(styles: readonly string[]): string[] {
   return [...new Set(styles.map(styleSource))].sort();
 }
@@ -87,6 +92,8 @@ export interface PolicyOptions {
   readonly frames?: boolean;
   /** The page draws a brand's logo, which `idg-brand-logo` gives an `<img>` as a `data:` address. */
   readonly dataImages?: boolean;
+  /** The inline scripts of the page's own head, each allowed by its hash: the sandbox's mark. */
+  readonly inlineScripts?: readonly string[];
 }
 
 /**
@@ -107,15 +114,19 @@ export interface PolicyOptions {
  * stylesheet, a font), and a `data:` address holds its picture, so showing it sends nothing.
  * The brand package's sanitiser stays the first defence: the component draws only text that is
  * exactly what the sanitiser returns, and the policy is the second.
+ *
+ * A page with inline scripts of its own (`inlineScripts`, the sandbox's page alone) may run exactly
+ * those texts, each named by its SHA-256 hash, as strictly as a file checked by its integrity: a
+ * script of any other text, inline or in an attribute, is refused, and nothing else is added.
  */
 export function contentSecurityPolicy(
   styles: readonly string[],
   backendOrigin?: string,
-  { frames = false, dataImages = false }: PolicyOptions = {},
+  { frames = false, dataImages = false, inlineScripts = [] }: PolicyOptions = {},
 ): string {
   return [
     "default-src 'none'",
-    "script-src 'self'",
+    ["script-src 'self'", ...[...new Set(inlineScripts.map(scriptSource))].sort()].join(" "),
     ["style-src 'self'", ...hashSources(styles)].join(" "),
     dataImages ? "img-src 'self' data:" : "img-src 'self'",
     ...(backendOrigin === undefined ? [] : [`connect-src ${backendSource(backendOrigin)}`]),

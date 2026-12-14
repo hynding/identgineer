@@ -92,6 +92,18 @@ export const SANDBOX_LOOK_TAG = "@sandbox-look";
 export const SANDBOX_INSPECT_TAG = "@sandbox-inspect";
 
 /**
+ * The tag of the sandbox's compare view: its two frames, their messages, its address, its stability,
+ * its fit and its axe sweep: a part of its own, as the inspector's is.
+ */
+export const SANDBOX_COMPARE_TAG = "@sandbox-compare";
+
+/**
+ * The tag of the look bar's fit at every width between a phone's and a wide desktop's, in every
+ * design, layout and UX mode at two text sizes: a part of its own, as long as the bar's other suites.
+ */
+export const SANDBOX_BAR_FIT_TAG = "@sandbox-bar-fit";
+
+/**
  * The tag of the identity demo's suites (its flow, its requests, its fit and its axe sweep): a part
  * of its own.
  */
@@ -155,7 +167,7 @@ const REST_FIRST = "navigation|gallery|tables|rules|balance";
 
 /** What the parts of tagged tests leave out of the last ones. */
 const TAGGED =
-  "@fit-|@examples-|@tables-|@axe-|@account-|@sandbox-fit|@sandbox-height|@sandbox-snippets|@sandbox-slots|@sandbox-look|@sandbox-inspect|@rows-sweep|@identity-demo|@tracking-demo|@brand-demo";
+  "@fit-|@examples-|@tables-|@axe-|@account-|@sandbox-fit|@sandbox-height|@sandbox-snippets|@sandbox-slots|@sandbox-look|@sandbox-inspect|@sandbox-compare|@sandbox-bar-fit|@rows-sweep|@identity-demo|@tracking-demo|@brand-demo";
 
 const FIT_TAGS = ENGINE_KEYS.flatMap((engine) =>
   PART_NAMES.map((part) => `@fit-${engine}-${part}`),
@@ -185,6 +197,8 @@ export const PARTS: Readonly<Record<string, readonly string[]>> = {
   ],
   "sandbox-look": ["--grep", SANDBOX_LOOK_TAG],
   "sandbox-inspect": ["--grep", SANDBOX_INSPECT_TAG],
+  "sandbox-compare": ["--grep", SANDBOX_COMPARE_TAG],
+  "sandbox-bar-fit": ["--grep", SANDBOX_BAR_FIT_TAG],
   rows: ["--grep", ROWS_SWEEP_TAG],
   "identity-demo": ["--grep", IDENTITY_DEMO_TAG],
   "tracking-demo": ["--grep", TRACKING_DEMO_TAG],
