@@ -389,7 +389,7 @@ async function prerender(): Promise<void> {
     page: pageFile("/sandbox/"),
     pagePolicy: contentSecurityPolicy(styles, backend?.origin, {
       frames: true,
-      inlineScripts: [importMap, COMPARE_MARK_SCRIPT],
+      inlineScripts: [COMPARE_MARK_SCRIPT],
     }),
     frame: SANDBOX_FRAME_PAGE.file,
     framePolicy: previewFramePolicy(frameStyles, [importMap]),

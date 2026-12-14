@@ -57,8 +57,19 @@ hosting. CI runs it in Ubuntu's Apache and holds every answer to the local serve
   so the build names it by the bytes it is served with (`apps/site/scripts/content-names.ts`), and
   a built site's check names them again and finds every name unchanged. A host must serve the
   chunks byte for byte as built: one that rewrites or minifies scripts on the way out would serve
-  other bytes under the name, which browsers then refuse, since every page gives each script's
-  digest (below).
+  other bytes under the name, which browsers then refuse, since every page gives the integrity of
+  each file it loads (`apps/site/scripts/subresource-integrity.ts`).
+- **A host that drops the site's headers still serves each page's policy.** Every page states the
+  policy it is served with in a `<meta http-equiv="Content-Security-Policy">` before anything it
+  loads, all of it but `frame-ancestors`, which a meta element may not carry. On such a host a page
+  still refuses an injected script, a script or a frame of another origin and any inline script or
+  style it does not name by hash, and still checks each file by its integrity. It loses everything
+  else the headers give: any site may frame it (`frame-ancestors`, `X-Frame-Options`); browsers are
+  not held to HTTPS, may guess types, and send referrers and open windows as they like; a script
+  without an integrity is no longer refused (`Integrity-Policy`); chunks are not kept; and the
+  sandbox's previews are not drawn, since its frame runs in an opaque origin and may only load the
+  client build with `Access-Control-Allow-Origin`. The grade below fails on such a host: it is a
+  last line, not a way to go live.
 
 Then check the address from outside: every page should be A+ on the
 [HTTP Observatory](https://developer.mozilla.org/en-US/observatory), as the build's own grade
