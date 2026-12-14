@@ -1,0 +1,29 @@
+name: Dependency review
+
+# GitHub's dependency review of every pull request: each dependency it adds or changes (in
+# pnpm-lock.yaml, a package.json or a workflow's actions) is checked against GitHub's advisories and
+# its licence against the list below. The severity is the audit's (pnpm audit --audit-level=high in
+# ci.yml), in every scope, since nearly everything here is a development dependency. The licences
+# are the ones the lockfile's packages have today; sentry (FSL-1.1-Apache-2.0, through lighthouse's
+# @sentry/node, a development dependency of the site) is excepted by name, not by licence.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-review-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+          fail-on-scopes: runtime, development, unknown
+          allow-licenses: 0BSD, Apache-2.0, BlueOak-1.0.0, BSD-2-Clause, BSD-3-Clause, CC-BY-4.0, CC0-1.0, ISC, MIT, MPL-2.0
+          allow-dependencies-licenses: pkg:npm/sentry
