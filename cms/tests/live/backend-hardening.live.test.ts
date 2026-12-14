@@ -339,7 +339,10 @@ describe.skipIf(backend === undefined)(
       },
     );
 
-    it("logs the settings it refuses for, and never their values", () => {
+    it("logs the settings it refuses for once however many requests it refuses, and never their values", async () => {
+      for (let request = 0; request < 5; request += 1) {
+        expect((await ask(live.servers.misconfigured, "/api/pages")).status).toBe(503);
+      }
       const log = readFileSync(live.mailLog, "utf8");
       // The misconfigured server's line: the only one with its placeholder salt.
       const lines = log
@@ -347,7 +350,7 @@ describe.skipIf(backend === undefined)(
         .filter(
           (line) => line.includes("Refusing every request") && line.includes("API_TOKEN_SALT"),
         );
-      expect(lines.length).toBeGreaterThan(0);
+      expect(lines).toHaveLength(1);
       for (const line of lines) expect(line).toContain("APP_DEBUG");
       expect(log).not.toContain("replace-with-random-salt");
     });

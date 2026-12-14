@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Security;
 
 use App\Security\DeploymentGuard;
+use App\Security\RefuseUnsafeDeployment;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -22,6 +23,8 @@ final class DeploymentGuardTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        RefuseUnsafeDeployment::forgetLoggedRefusal();
+        $this->beforeApplicationDestroyed(static fn () => RefuseUnsafeDeployment::forgetLoggedRefusal());
         $this->salt = Str::random(40);
         $this->app['env'] = 'production';
         config([
@@ -85,6 +88,52 @@ final class DeploymentGuardTest extends TestCase
         $this->assertStringContainsString('ADMIN_JWT_SECRET', $line);
         $this->assertStringNotContainsString('replace-with-random-salt', $line);
         $this->assertStringNotContainsString(substr($this->salt, 0, 20), $line);
+    }
+
+    public function test_the_refusal_is_logged_once_however_many_requests_are_refused(): void
+    {
+        config(['app.debug' => true]);
+        Log::spy();
+        foreach (range(1, 5) as $request) {
+            // As every request boots the guard anew, in a process of its own or not.
+            DeploymentGuard::boot($this->app);
+            $this->get('/api/pages')->assertStatus(503);
+        }
+
+        Log::shouldHaveReceived('critical')->once();
+    }
+
+    public function test_the_refusal_is_logged_again_once_the_interval_has_passed_or_the_problems_change(): void
+    {
+        config(['app.debug' => true]);
+        Log::spy();
+        DeploymentGuard::boot($this->app);
+        $this->get('/up')->assertStatus(503);
+        touch(RefuseUnsafeDeployment::markerPath(), time() - RefuseUnsafeDeployment::LOG_INTERVAL_SECONDS - 1);
+        $this->get('/up')->assertStatus(503);
+        $this->get('/up')->assertStatus(503);
+        config(['camis.api_tokens.salt' => 'replace-with-random-salt']);
+        DeploymentGuard::boot($this->app);
+        $this->get('/up')->assertStatus(503);
+
+        Log::shouldHaveReceived('critical')->times(3);
+    }
+
+    public function test_without_a_writable_marker_the_refusal_is_logged_once_per_process(): void
+    {
+        config(['app.debug' => true]);
+        mkdir(RefuseUnsafeDeployment::markerPath());
+        Log::spy();
+        try {
+            DeploymentGuard::boot($this->app);
+            foreach (range(1, 3) as $request) {
+                $this->get('/up')->assertStatus(503);
+            }
+        } finally {
+            rmdir(RefuseUnsafeDeployment::markerPath());
+        }
+
+        Log::shouldHaveReceived('critical')->once();
     }
 
     public function test_outside_production_nothing_is_refused(): void
