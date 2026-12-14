@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -85,9 +85,56 @@ describe("scanContent", () => {
     expect(lineHash(PLANTED)).toMatch(/^[0-9a-f]{64}$/);
   });
 
-  it("skips a binary file", () => {
-    expect(scanContent("image.png", `\0PNG${KEY_HEADER}`)).toEqual([]);
+  it("reads a file with a NUL in it too, since a NUL would be a cheap way to hide a token", () => {
+    expect(scanContent("image.png", `\0PNG\n${KEY_HEADER}`).map(({ rule }) => rule)).toEqual([
+      "private-key",
+    ]);
   });
+
+  it("reads a file with Windows line ends, and hashes each line as with Unix ones", () => {
+    const findings = scanContent(
+      "win.env",
+      `A=1\r\nAPI_TOKEN=${repeatTo("Zq3vK8pT1mX6rB0nW4yH9cL2dF7gJ5sA", 32)}\r\n`,
+    );
+    expect(findings.map(({ line, rule }) => [line, rule])).toEqual([[2, "generic-assignment"]]);
+    expect(findings[0]?.lineHash).toBe(
+      lineHash(`API_TOKEN=${repeatTo("Zq3vK8pT1mX6rB0nW4yH9cL2dF7gJ5sA", 32)}`),
+    );
+  });
+
+  it("reports every credential on a line, in order", () => {
+    expect(scanContent("a.txt", `${NPM_TOKEN} ${NPM_TOKEN}`).map(({ column }) => column)).toEqual([
+      1,
+      NPM_TOKEN.length + 2,
+    ]);
+  });
+});
+
+describe("scanTree", () => {
+  it(
+    "reads a symbolic link as the link, never the file it points to",
+    () => {
+      const { root, commit } = repository();
+      const outside = mkdtempSync(join(tmpdir(), "secret-scan-outside-"));
+      scratch.push(outside);
+      writeFileSync(join(outside, "key.pem"), `${KEY_HEADER}\n`);
+      symlinkSync(join(outside, "key.pem"), join(root, "link.pem"));
+      commit({ "README.md": "hello\n" });
+      expect(scanTree(root)).toEqual([]);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "refuses a submodule, which it cannot read, by name",
+    () => {
+      const { root, commit } = repository();
+      const head = commit({ "README.md": "hello\n" });
+      git(root, "update-index", "--add", "--cacheinfo", `160000,${head},vendor/sub`);
+      expect(() => scanTree(root)).toThrow(/vendor\/sub.*submodule/);
+    },
+    TIMEOUT,
+  );
 });
 
 describe("the allowlist", () => {
@@ -202,6 +249,68 @@ describe("scanCommits", () => {
         ["main.txt", "private-key", onMain],
         ["merged.env", "private-key", head],
       ]);
+    },
+    TIMEOUT,
+  );
+});
+
+describe("scanCommits, on lines a patch reader could mistake", () => {
+  it(
+    "finds an added line that starts with ++, which the patch shows as +++",
+    () => {
+      const { root, commit } = repository();
+      const base = commit({ "README.md": "hello\n" });
+      const head = commit({ "notes.txt": `++ ${PLANTED}\n` });
+      expect(
+        scanCommits(root, base, head).map(
+          ({ path, line, rule }) => `${path}:${String(line)} ${rule}`,
+        ),
+      ).toContain("notes.txt:1 npm-token");
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "counts the lines of each hunk, so a removed line that starts with -- changes nothing",
+    () => {
+      const { root, commit } = repository();
+      const base = commit({ "notes.txt": "-- one\n++ two\nthree\n" });
+      const head = commit({ "notes.txt": `-- one changed\n++ ${PLANTED}\nthree\n-- four\n` });
+      expect(
+        scanCommits(root, base, head).map(
+          ({ path, line, rule }) => `${path}:${String(line)} ${rule}`,
+        ),
+      ).toEqual(["notes.txt:2 generic-assignment", "notes.txt:2 npm-token"]);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "names a file whose name holds a quote, a tab or a non-ASCII letter as it is",
+    () => {
+      const { root, commit } = repository();
+      const base = commit({ "README.md": "hello\n" });
+      const name = 'we"ird\tnäme +++.txt';
+      const head = commit({ [name]: `${KEY_HEADER}\n` });
+      expect(scanCommits(root, base, head).map(({ path }) => path)).toEqual([name]);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "reads an added file with a NUL in it, and one with Windows line ends",
+    () => {
+      const { root, commit } = repository();
+      const base = commit({ "README.md": "hello\n" });
+      const head = commit({
+        "blob.bin": `\0\u0001\n${KEY_HEADER}\n`,
+        "win.env": `A=1\r\nAPI_TOKEN=${repeatTo("Zq3vK8pT1mX6rB0nW4yH9cL2dF7gJ5sA", 32)}\r\n`,
+      });
+      expect(
+        scanCommits(root, base, head).map(
+          ({ path, line, rule }) => `${path}:${String(line)} ${rule}`,
+        ),
+      ).toEqual(["blob.bin:2 private-key", "win.env:2 generic-assignment"]);
     },
     TIMEOUT,
   );
