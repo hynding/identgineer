@@ -108,7 +108,7 @@ function directivePackage(): PackedTarball {
       name: "@identgineer/fake-angular",
       version: "0.0.0",
       type: "module",
-      peerDependencies: { "@angular/core": "^22.0.2" },
+      peerDependencies: { "@angular/core": "^22.1.1" },
       exports: { ".": { types: "./index.d.ts", default: "./index.js" } },
     },
     {

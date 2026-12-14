@@ -75,7 +75,7 @@ describe.each([
     label: "Angular",
     variable: "ANGULAR_VERSION",
     matrix: "angular",
-    variants: ["22.0.2", "22.3.3"],
+    variants: ["22.1.1", "22.3.3"],
   },
 ])("the $name-example job", ({ name, variable, matrix, variants }) => {
   const steps = commands(`${name}-example`);

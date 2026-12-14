@@ -34,9 +34,9 @@ function importsBySourceFile(): Map<string, string[]> {
 }
 
 describe("the package's dependencies", () => {
-  it("asks for Angular's core, and its forms only as an optional peer, both from 22.0.2", () => {
+  it("asks for Angular's core, and its forms only as an optional peer, both from 22.1.1", () => {
     const { peerDependencies, peerDependenciesMeta } = readPackage();
-    expect(peerDependencies).toEqual({ "@angular/core": "^22.0.2", "@angular/forms": "^22.0.2" });
+    expect(peerDependencies).toEqual({ "@angular/core": "^22.1.1", "@angular/forms": "^22.1.1" });
     expect(peerDependenciesMeta).toEqual({ "@angular/forms": { optional: true } });
   });
 

@@ -87,14 +87,14 @@ describe("exampleManifest", () => {
   });
 
   it("pins the floor of Angular's range for every package of the framework and its compiler, and keeps the toolchain", () => {
-    const floor = exampleManifest(ANGULAR_BASE, "angular", "22.0.2", ANGULAR_TARBALLS);
+    const floor = exampleManifest(ANGULAR_BASE, "angular", "22.1.1", ANGULAR_TARBALLS);
     for (const name of ANGULAR_FRAMEWORK) {
-      expect(floor.dependencies[`@angular/${name}`], name).toBe("22.0.2");
+      expect(floor.dependencies[`@angular/${name}`], name).toBe("22.1.1");
     }
     expect(floor.devDependencies).toEqual({
       "@angular/build": "22.3.1",
       "@angular/cli": "22.3.1",
-      "@angular/compiler-cli": "22.0.2",
+      "@angular/compiler-cli": "22.1.1",
     });
     const newest = exampleManifest(ANGULAR_BASE, "angular", "22.3.3", ANGULAR_TARBALLS);
     expect(newest.dependencies["@angular/core"]).toBe("22.3.3");
@@ -107,7 +107,7 @@ describe("exampleManifest", () => {
       ["react", "19", BASE, TARBALLS],
       ["vue", "3.5.42", VUE_BASE, VUE_TARBALLS],
       ["vue", "3.5.47", VUE_BASE, VUE_TARBALLS],
-      ["angular", "22.0.2", ANGULAR_BASE, ANGULAR_TARBALLS],
+      ["angular", "22.1.1", ANGULAR_BASE, ANGULAR_TARBALLS],
       ["angular", "22.3.3", ANGULAR_BASE, ANGULAR_TARBALLS],
     ] as const;
     for (const [name, variant, base, tarballs] of cases) {

@@ -23,7 +23,7 @@ describe("the frameworks the examples cover", () => {
       label: "Angular",
       example: "examples/angular",
       wrapper: "angular",
-      variants: ["22.0.2", "22.3.3"],
+      variants: ["22.1.1", "22.3.3"],
       defaultVariant: "22.3.3",
     });
   });
@@ -86,9 +86,9 @@ describe("the frameworks the examples cover", () => {
     );
     expect(() => variantOf("react", { REACT_MAJOR: "17" })).toThrow(/React 17.*18 or 19/);
     expect(variantOf("angular", {})).toBe("22.3.3");
-    expect(variantOf("angular", { ANGULAR_VERSION: "22.0.2" })).toBe("22.0.2");
+    expect(variantOf("angular", { ANGULAR_VERSION: "22.1.1" })).toBe("22.1.1");
     expect(() => variantOf("angular", { ANGULAR_VERSION: "21.2.10" })).toThrow(
-      /Angular 21\.2\.10.*22\.0\.2 or 22\.3\.3/,
+      /Angular 21\.2\.10.*22\.1\.1 or 22\.3\.3/,
     );
   });
 });
