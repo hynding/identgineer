@@ -3,6 +3,7 @@ import { BACKEND_SITE, fakeBackend } from "./backend";
 import { expectNoAxeViolations } from "./accessibility";
 import { expect, test } from "./fixtures";
 import { withClientBuild, withoutClientBuild } from "./without-client-build";
+import { watchPage } from "./watch-page";
 
 // The consent banner is drawn into every page of the build with a backend, hidden, and the head
 // script shows it before the first paint to a visitor the tracker will ask: such a visitor sees it
@@ -268,7 +269,11 @@ test.describe("the consent banner from the first paint @account-consent", () => 
     expect(await bannerSeen(page)).toBeNull();
   });
 
-  test("comes back when the choice is cleared in another tab", async ({ page, context }) => {
+  test("comes back when the choice is cleared in another tab", async ({
+    page,
+    context,
+    baseURL,
+  }) => {
     await fakeBackend(context);
     await choiceMadeBefore(page, "denied");
     await page.goto("/");
@@ -276,12 +281,14 @@ test.describe("the consent banner from the first paint @account-consent", () => 
     await hydratedPage(page, "idg-consent-banner.site-consent");
     expect(await bannerSeen(page)).toBeNull();
     const other = await context.newPage();
+    const otherProblems = await watchPage(other, baseURL ?? "http://invalid");
     await other.goto("/identity/");
     await other.evaluate((key) => {
       localStorage.removeItem(key);
     }, CONSENT_KEY);
     await expect.poll(() => bannerSeen(page)).toMatchObject({ name: "Analytics choice" });
     expect(await marked(page)).toBe(true);
+    expect(otherProblems).toEqual([]);
   });
 
   test.describe("without JavaScript", () => {
