@@ -49,6 +49,25 @@ describe("wrapperChecks", () => {
     expect(text).toContain('IsAny<IdgXProps["form"]>');
   });
 
+  it("holds toast to facts too: typed as anything, it would take any argument and return anything", () => {
+    const text = wrapperChecks([input]);
+    expect(text).toContain(
+      'import { toast, type ToastHandle, type ToastOptions } from "@identgineer/react";',
+    );
+    expect(text).toContain("export type ToastChecks = [");
+    for (const fact of [
+      "Holds<Same<IsAny<typeof toast>, false>>",
+      "Holds<Same<IsAny<ToastOptions>, false>>",
+      "Holds<Same<IsAny<ToastHandle>, false>>",
+      "Holds<Same<Parameters<typeof toast>, [options: ToastOptions]>>",
+      "Holds<Same<ReturnType<typeof toast>, ToastHandle>>",
+      'Holds<Same<ToastOptions["title"], string>>',
+      'Holds<Same<ToastHandle["dismiss"], () => void>>',
+    ]) {
+      expect(text, fact).toContain(fact);
+    }
+  });
+
   it("is the same text for the same elements", () => {
     expect(wrapperChecks([input, toastRegion])).toBe(wrapperChecks([input, toastRegion]));
   });

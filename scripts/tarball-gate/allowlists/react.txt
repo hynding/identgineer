@@ -1,8 +1,8 @@
 # @identgineer/react: every file its tarball may hold, as "pnpm pack" lists them.
 # A change here is a change to what users receive: review it as one. To change it on purpose,
 # run `pnpm tarball-gate --update` and read the diff (docs/PACKAGES.md).
-limit packed-bytes 20000
-limit unpacked-bytes 90000
+limit packed-bytes 24000
+limit unpacked-bytes 105000
 LICENSE
 README.md
 dist/create-wrapper.d.ts

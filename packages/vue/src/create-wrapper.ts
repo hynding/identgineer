@@ -12,9 +12,11 @@ import {
   ref,
   Text,
   watchPostEffect,
+  type AllowedComponentProps,
   type ComponentPublicInstance,
   type HTMLAttributes,
   type VNode,
+  type VNodeProps,
 } from "vue";
 
 /** The props of an element's JSX interface, which `exactOptionalPropertyTypes` would not let a caller leave `undefined`. */
@@ -63,19 +65,36 @@ type ModelArguments<Own, Model extends PropertyName<Own>> = [Model] extends [nev
  */
 export type WrapperProps<Own, Model extends PropertyName<Own> = never> = Loosened<Own> &
   Omit<HTMLAttributes, keyof Own> &
+  VNodeProps &
+  AllowedComponentProps &
   ModelProps<Own, Model> &
   Partial<Record<`data-${string}`, string | number | boolean | undefined>>;
 
 type Arguments<Own, Model extends PropertyName<Own>> = EventArguments<Own> &
   ModelArguments<Own, Model>;
 
-/** `emit`, as the template and `$emit` see it: an event, and what its listener receives. */
-export type WrapperEmit<Own, Model extends PropertyName<Own> = never> = <
-  Name extends keyof Arguments<Own, Model> & string,
->(
-  event: Name,
-  ...args: Arguments<Own, Model>[Name] extends readonly unknown[] ? Arguments<Own, Model>[Name] : []
-) => void;
+type Overloads<Received> = {
+  [Name in keyof Received & string]: (
+    event: Name,
+    ...args: Received[Name] extends readonly unknown[] ? Received[Name] : []
+  ) => void;
+};
+
+type Intersection<Union> = (Union extends unknown ? (member: Union) => void : never) extends (
+  member: infer Both,
+) => void
+  ? Both
+  : never;
+
+/**
+ * `emit`, as the template and `$emit` see it: one overload for each event, with the arguments its
+ * listener receives, which is the form that Vue's own types and Volar read the event names from.
+ */
+export type WrapperEmit<Own, Model extends PropertyName<Own> = never> = [
+  keyof Arguments<Own, Model>,
+] extends [never]
+  ? (event: never) => void
+  : Intersection<Overloads<Arguments<Own, Model>>[keyof Arguments<Own, Model> & string]>;
 
 /** What a wrapper's slots are: the default one, and the element's named ones, whose names are not checked. */
 export type WrapperSlots = Readonly<Record<string, (() => VNode[]) | undefined>>;

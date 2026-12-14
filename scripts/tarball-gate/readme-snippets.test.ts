@@ -29,12 +29,42 @@ describe("typedSnippets", () => {
     });
   });
 
+  it("takes a vue block as a single-file component, which a compiler of Vue reads", () => {
+    const markdown = [
+      `${FENCE}vue`,
+      '<script setup lang="ts">',
+      "const a = 1;",
+      "</script>",
+      FENCE,
+      `${FENCE}ts`,
+      "const b = 2;",
+      FENCE,
+    ].join("\n");
+    expect(typedSnippets("readme", markdown)).toEqual({
+      "readme-snippet-1.vue": '<script setup lang="ts">\nconst a = 1;\n</script>\n',
+      "readme-snippet-2.ts": "const b = 2;\n",
+    });
+  });
+
   it("finds none in a document without one", () => {
     expect(typedSnippets("readme", "no code here")).toEqual({});
   });
 
   it("refuses a block that never closes, which would hide the rest of the document", () => {
     expect(() => typedSnippets("readme", `${FENCE}ts\nconst a = 1;\n`)).toThrow(/never closed/);
+  });
+});
+
+describe("the snippets of the Vue README", () => {
+  const readme = readFileSync(
+    fileURLToPath(new URL("../../packages/vue/README.md", import.meta.url)),
+    "utf8",
+  );
+
+  it("have both kinds, so the gate's checks of a ts block and of a component are not empty", () => {
+    const names = Object.keys(typedSnippets("vue-readme", readme));
+    expect(names.filter((name) => name.endsWith(".ts")).length).toBeGreaterThanOrEqual(1);
+    expect(names.filter((name) => name.endsWith(".vue")).length).toBeGreaterThanOrEqual(3);
   });
 });
 
