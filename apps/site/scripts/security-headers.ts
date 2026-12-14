@@ -290,10 +290,7 @@ export interface HeadersFile {
  * The headers of the response that serves a file (by its path in `www`): a page's, or every other
  * response's, then the file's own in place of any of the same name.
  */
-export function responseHeaders(
-  file: HeadersFile,
-  path: string,
-): Readonly<Record<string, string>> {
+export function responseHeaders(file: HeadersFile, path: string): Readonly<Record<string, string>> {
   return { ...(path.endsWith(".html") ? file.headers : file.assets), ...file.files[path] };
 }
 

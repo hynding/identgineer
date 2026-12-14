@@ -345,10 +345,7 @@ async function prerender(): Promise<void> {
   );
   write(HEADERS_FILE, `${JSON.stringify(headers, null, 2)}\n`);
   // The same headers for Apache, which shared hosting runs, as the local server sends from the file.
-  write(
-    HTACCESS_FILE,
-    htaccess({ headers, contentTypes: CONTENT_TYPES, host: siteUrl.hostname }),
-  );
+  write(HTACCESS_FILE, htaccess({ headers, contentTypes: CONTENT_TYPES, host: siteUrl.hostname }));
   console.log(`Prerendered ${String(pages.length)} pages for ${siteUrl.href}`);
 }
 

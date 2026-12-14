@@ -56,7 +56,11 @@ function fileSections(files: Readonly<Record<string, Headers>>): string[] {
     .sort((first, second) => (first.address < second.address ? -1 : 1));
   for (const { file } of byAddress) {
     const headers = files[file] ?? {};
-    const key = JSON.stringify(Object.keys(headers).sort().map((name) => [name, headers[name]]));
+    const key = JSON.stringify(
+      Object.keys(headers)
+        .sort()
+        .map((name) => [name, headers[name]]),
+    );
     const group = groups.get(key) ?? { headers, files: [] };
     group.files.push(file);
     groups.set(key, group);
@@ -78,7 +82,9 @@ function fileSections(files: Readonly<Record<string, Headers>>): string[] {
 function checkPagesReplaceAssets({ headers, assets }: HeadersFile): void {
   for (const name of Object.keys(assets)) {
     if (!(name in headers)) {
-      throw new Error(`${name} is sent with every response that is not a page, but not with a page`);
+      throw new Error(
+        `${name} is sent with every response that is not a page, but not with a page`,
+      );
     }
   }
 }

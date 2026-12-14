@@ -145,16 +145,19 @@ describe("the static server", () => {
     "/x/../.git/config",
     "/page.css.map",
     "/_headers.json",
-  ])("refuses %s, a file of the deployment's and not of the site, with the 404 page", async (path) => {
-    expect(await ask(port, path)).toEqual({
-      status: 404,
-      location: undefined,
-      policy: "x",
-      type: "text/html; charset=utf-8",
-      cache: "no-cache",
-      robots: undefined,
-    });
-  });
+  ])(
+    "refuses %s, a file of the deployment's and not of the site, with the 404 page",
+    async (path) => {
+      expect(await ask(port, path)).toEqual({
+        status: 404,
+        location: undefined,
+        policy: "x",
+        type: "text/html; charset=utf-8",
+        cache: "no-cache",
+        robots: undefined,
+      });
+    },
+  );
 
   it("serves the one folder whose name starts with a dot that the site has, .well-known", async () => {
     expect(await ask(port, "/.well-known/security.txt")).toMatchObject({

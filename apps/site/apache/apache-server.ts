@@ -1,5 +1,13 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { chmodSync, cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  cpSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -69,7 +77,9 @@ function configuration(
     "LogLevel warn",
     `Listen 127.0.0.1:${String(port)}`,
     "ServerName 127.0.0.1",
-    ...modules.map((name) => `LoadModule ${name}_module "${join(install.modules, `mod_${name}.so`)}"`),
+    ...modules.map(
+      (name) => `LoadModule ${name}_module "${join(install.modules, `mod_${name}.so`)}"`,
+    ),
     // Apache refuses to serve as root, so a run as root (a container) serves as nobody.
     ...(asRoot ? ["User nobody", "Group nogroup"] : []),
     ...(modules.includes("mime") ? [`TypesConfig "${join(folder, "mime.types")}"`] : []),
@@ -139,7 +149,7 @@ export async function startApache({
     stdio: ["ignore", "ignore", "pipe"],
   });
   let output = "";
-  child.stderr?.on("data", (chunk: Buffer) => {
+  child.stderr.on("data", (chunk: Buffer) => {
     output += chunk.toString();
   });
   const errors = (): string => {
@@ -151,7 +161,11 @@ export async function startApache({
     }
     return `${output}${log}`;
   };
-  const ended = new Promise<void>((resolve) => child.once("exit", () => resolve()));
+  const ended = new Promise<void>((resolve) =>
+    child.once("exit", () => {
+      resolve();
+    }),
+  );
   try {
     await listening(port, child, errors);
   } catch (error) {

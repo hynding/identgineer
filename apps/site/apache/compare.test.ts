@@ -4,7 +4,7 @@ import { answerDifferences, comparedPaths, type Answer } from "./compare";
 const LOCAL = "http://127.0.0.1:6475";
 const APACHE = "http://127.0.0.1:6476";
 
-function answer(status: number, headers: Record<string, string[]>): Answer {
+function answer(status: number, headers: Readonly<Record<string, readonly string[]>>): Answer {
   return { status, headers };
 }
 
@@ -32,9 +32,9 @@ describe("two servers' answers to one path", () => {
       vary: ["Accept-Encoding"],
       "transfer-encoding": ["chunked"],
     });
-    expect(answerDifferences("/", { origin: LOCAL, answer: local }, { origin: APACHE, answer: apache })).toEqual(
-      [],
-    );
+    expect(
+      answerDifferences("/", { origin: LOCAL, answer: local }, { origin: APACHE, answer: apache }),
+    ).toEqual([]);
   });
 
   it("differ by status", () => {
@@ -101,7 +101,9 @@ describe("two servers' answers to one path", () => {
         { origin: LOCAL, answer: answer(404, { "content-type": ["text/html; charset=utf-8"] }) },
         { origin: APACHE, answer: answer(404, { "content-type": ["text/html"] }) },
       ),
-    ).toEqual(['/x: content-type is ["text/html; charset=utf-8"] locally, ["text/html"] from Apache']);
+    ).toEqual([
+      '/x: content-type is ["text/html; charset=utf-8"] locally, ["text/html"] from Apache',
+    ]);
   });
 });
 

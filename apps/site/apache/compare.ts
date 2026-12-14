@@ -80,7 +80,10 @@ export function answerDifferences(path: string, local: Served, apache: Served): 
     );
   }
   const redirect = isRedirect(local.answer.status) && isRedirect(apache.answer.status);
-  const names = new Set([...Object.keys(local.answer.headers), ...Object.keys(apache.answer.headers)]);
+  const names = new Set([
+    ...Object.keys(local.answer.headers),
+    ...Object.keys(apache.answer.headers),
+  ]);
   for (const name of [...names].sort()) {
     if (TRANSFER_HEADERS.has(name) || (redirect && name === "content-type")) continue;
     const here = compared(name, local);

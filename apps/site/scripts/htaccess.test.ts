@@ -156,11 +156,14 @@ describe("the site's .htaccess", () => {
     },
   );
 
-  it.each([["X-Bad Name"], ["X-Bad:Name"]])("refuses a header name that is not a token: %s", (name) => {
-    expect(() =>
-      htaccess({ ...INPUT, headers: { ...INPUT.headers, files: { "a.js": { [name]: "b" } } } }),
-    ).toThrow(`${name} is not a header name`);
-  });
+  it.each([["X-Bad Name"], ["X-Bad:Name"]])(
+    "refuses a header name that is not a token: %s",
+    (name) => {
+      expect(() =>
+        htaccess({ ...INPUT, headers: { ...INPUT.headers, files: { "a.js": { [name]: "b" } } } }),
+      ).toThrow(`${name} is not a header name`);
+    },
+  );
 
   it.each(["identgineer.example/x", "a b", ""])("refuses a host that is not one: %s", (host) => {
     expect(() => htaccess({ ...INPUT, host })).toThrow(`${host} is not a host name`);

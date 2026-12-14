@@ -52,18 +52,42 @@ describe("the header grade", () => {
       score: 145,
       grade: "A+",
       results: [
-        { test: "content-security-policy", result: "csp-implemented-with-no-unsafe-default-src-none", modifier: 10 },
+        {
+          test: "content-security-policy",
+          result: "csp-implemented-with-no-unsafe-default-src-none",
+          modifier: 10,
+        },
         { test: "cookies", result: "cookies-not-found", modifier: 0 },
         { test: "cross-origin-embedder-policy", result: "coep-not-implemented", modifier: 0 },
-        { test: "cross-origin-opener-policy", result: "coop-implemented-with-same-origin", modifier: 10 },
-        { test: "cross-origin-resource-sharing", result: "cross-origin-resource-sharing-not-implemented", modifier: 0 },
+        {
+          test: "cross-origin-opener-policy",
+          result: "coop-implemented-with-same-origin",
+          modifier: 10,
+        },
+        {
+          test: "cross-origin-resource-sharing",
+          result: "cross-origin-resource-sharing-not-implemented",
+          modifier: 0,
+        },
         { test: "redirection", result: "redirection-to-https", modifier: 0 },
         { test: "referrer-policy", result: "referrer-policy-private", modifier: 5 },
-        { test: "strict-transport-security", result: "hsts-implemented-max-age-at-least-six-months", modifier: 0 },
-        { test: "subresource-integrity", result: "sri-implemented-and-all-scripts-loaded-securely", modifier: 5 },
+        {
+          test: "strict-transport-security",
+          result: "hsts-implemented-max-age-at-least-six-months",
+          modifier: 0,
+        },
+        {
+          test: "subresource-integrity",
+          result: "sri-implemented-and-all-scripts-loaded-securely",
+          modifier: 5,
+        },
         { test: "x-content-type-options", result: "x-content-type-options-nosniff", modifier: 0 },
         { test: "x-frame-options", result: "x-frame-options-implemented-via-csp", modifier: 5 },
-        { test: "cross-origin-resource-policy", result: "corp-implemented-with-same-origin", modifier: 10 },
+        {
+          test: "cross-origin-resource-policy",
+          result: "corp-implemented-with-same-origin",
+          modifier: 10,
+        },
       ],
     });
   });
@@ -93,7 +117,9 @@ describe("the header grade", () => {
 
   it("adds no bonus to a page whose penalties take it under 90", () => {
     // Without HSTS (-20), the bonuses (45) are not added: 80, not 125.
-    const graded = gradePage(responses({ ...SITE_HEADERS, "strict-transport-security": undefined }));
+    const graded = gradePage(
+      responses({ ...SITE_HEADERS, "strict-transport-security": undefined }),
+    );
     expect([graded.score, graded.grade]).toEqual([80, "B+"]);
   });
 
@@ -106,18 +132,45 @@ describe("the header grade", () => {
 
 describe("the policy test", () => {
   const csp = (policy: string | undefined, extra: Record<string, string> = {}) =>
-    resultOf("content-security-policy", responses({ ...SITE_HEADERS, "content-security-policy": policy, ...extra }));
+    resultOf(
+      "content-security-policy",
+      responses({ ...SITE_HEADERS, "content-security-policy": policy, ...extra }),
+    );
 
   it.each([
     ["default-src 'self'", "csp-implemented-with-no-unsafe", 5],
-    ["default-src 'none'; script-src 'self' 'unsafe-inline'", "csp-implemented-with-unsafe-inline", -20],
-    ["default-src 'none'; script-src 'self' 'sha256-a=' 'unsafe-inline'", "csp-implemented-with-no-unsafe-default-src-none", 10],
+    [
+      "default-src 'none'; script-src 'self' 'unsafe-inline'",
+      "csp-implemented-with-unsafe-inline",
+      -20,
+    ],
+    [
+      "default-src 'none'; script-src 'self' 'sha256-a=' 'unsafe-inline'",
+      "csp-implemented-with-no-unsafe-default-src-none",
+      10,
+    ],
     ["default-src 'none'; script-src 'self' data:", "csp-implemented-with-unsafe-inline", -20],
     ["script-src 'self'", "csp-implemented-with-unsafe-inline", -20],
-    ["default-src 'none'; script-src 'self' 'unsafe-eval'", "csp-implemented-with-unsafe-eval", -10],
-    ["default-src 'none'; style-src 'self' 'unsafe-inline'", "csp-implemented-with-unsafe-inline-in-style-src-only", 0],
-    ["default-src 'none'; img-src http://a.example", "csp-implemented-with-insecure-scheme-in-passive-content-only", -10],
-    ["default-src 'none'; connect-src http://a.example", "csp-implemented-with-insecure-scheme", -20],
+    [
+      "default-src 'none'; script-src 'self' 'unsafe-eval'",
+      "csp-implemented-with-unsafe-eval",
+      -10,
+    ],
+    [
+      "default-src 'none'; style-src 'self' 'unsafe-inline'",
+      "csp-implemented-with-unsafe-inline-in-style-src-only",
+      0,
+    ],
+    [
+      "default-src 'none'; img-src http://a.example",
+      "csp-implemented-with-insecure-scheme-in-passive-content-only",
+      -10,
+    ],
+    [
+      "default-src 'none'; connect-src http://a.example",
+      "csp-implemented-with-insecure-scheme",
+      -20,
+    ],
     ["default-src 'none'; script-src 'self'; script-src 'none'", "csp-header-invalid", -25],
     ["x", "csp-header-invalid", -25],
     [undefined, "csp-not-implemented", -25],
@@ -126,15 +179,20 @@ describe("the policy test", () => {
   });
 
   it("scores a policy that only reports as one not implemented", () => {
-    expect(
-      csp(undefined, { "content-security-policy-report-only": "default-src 'none'" }),
-    ).toEqual({ result: "csp-not-implemented-but-reporting-enabled", modifier: -25 });
+    expect(csp(undefined, { "content-security-policy-report-only": "default-src 'none'" })).toEqual(
+      { result: "csp-not-implemented-but-reporting-enabled", modifier: -25 },
+    );
   });
 
   it("refuses to score more than one policy, or a policy in the page, which it does not combine", () => {
-    expect(() => gradePage(responses({ ...SITE_HEADERS, "content-security-policy": ["default-src 'none'", "img-src 'self'"] }))).toThrow(
-      "The grade reads one policy, in one header: combining several is not implemented",
-    );
+    expect(() =>
+      gradePage(
+        responses({
+          ...SITE_HEADERS,
+          "content-security-policy": ["default-src 'none'", "img-src 'self'"],
+        }),
+      ),
+    ).toThrow("The grade reads one policy, in one header: combining several is not implemented");
     expect(() =>
       gradePage(
         responses(SITE_HEADERS, {
@@ -152,27 +210,59 @@ describe("the framing test", () => {
   it.each([
     [{}, "x-frame-options-implemented-via-csp", 5],
     [{ "content-security-policy": "default-src 'none'" }, "x-frame-options-sameorigin-or-deny", 5],
-    [{ "content-security-policy": "default-src 'none'", "x-frame-options": "ALLOW-FROM https://a" }, "x-frame-options-allow-from-origin", 0],
-    [{ "content-security-policy": "default-src 'none'", "x-frame-options": undefined }, "x-frame-options-not-implemented", -20],
-    [{ "content-security-policy": "default-src 'none'", "x-frame-options": "never" }, "x-frame-options-header-invalid", -20],
+    [
+      {
+        "content-security-policy": "default-src 'none'",
+        "x-frame-options": "ALLOW-FROM https://a",
+      },
+      "x-frame-options-allow-from-origin",
+      0,
+    ],
+    [
+      { "content-security-policy": "default-src 'none'", "x-frame-options": undefined },
+      "x-frame-options-not-implemented",
+      -20,
+    ],
+    [
+      { "content-security-policy": "default-src 'none'", "x-frame-options": "never" },
+      "x-frame-options-header-invalid",
+      -20,
+    ],
   ])("scores %j as %s (%i)", (headers, result, modifier) => {
     expect(framing(headers)).toEqual({ result, modifier });
   });
 });
 
 describe("the redirection test", () => {
-  const redirection = (redirects: URL[]) => resultOf("redirection", responses(SITE_HEADERS, { redirects }));
+  const redirection = (redirects: URL[]) =>
+    resultOf("redirection", responses(SITE_HEADERS, { redirects }));
 
   it.each([
-    [["http://identgineer.example/docs/", "https://identgineer.example/docs/"], "redirection-to-https", 0],
-    [["http://identgineer.example/docs/"], "redirection-missing", -20],
-    [["http://identgineer.example/docs/", "http://www.identgineer.example/docs/"], "redirection-not-to-https", -20],
     [
-      ["http://identgineer.example/docs/", "http://www.identgineer.example/", "https://identgineer.example/docs/"],
+      ["http://identgineer.example/docs/", "https://identgineer.example/docs/"],
+      "redirection-to-https",
+      0,
+    ],
+    [["http://identgineer.example/docs/"], "redirection-missing", -20],
+    [
+      ["http://identgineer.example/docs/", "http://www.identgineer.example/docs/"],
+      "redirection-not-to-https",
+      -20,
+    ],
+    [
+      [
+        "http://identgineer.example/docs/",
+        "http://www.identgineer.example/",
+        "https://identgineer.example/docs/",
+      ],
       "redirection-not-to-https-on-initial-redirection",
       -10,
     ],
-    [["http://identgineer.example/docs/", "https://www.identgineer.example/docs/"], "redirection-off-host-from-http", -5],
+    [
+      ["http://identgineer.example/docs/", "https://www.identgineer.example/docs/"],
+      "redirection-off-host-from-http",
+      -5,
+    ],
   ])("scores the route %j as %s (%i)", (route, result, modifier) => {
     expect(redirection(route.map((address) => new URL(address)))).toEqual({ result, modifier });
   });
@@ -187,7 +277,10 @@ describe("the transport security test", () => {
     [undefined, "hsts-not-implemented", -20],
   ])("scores %s as %s (%i)", (value, result, modifier) => {
     expect(
-      resultOf("strict-transport-security", responses({ ...SITE_HEADERS, "strict-transport-security": value })),
+      resultOf(
+        "strict-transport-security",
+        responses({ ...SITE_HEADERS, "strict-transport-security": value }),
+      ),
     ).toEqual({ result, modifier });
   });
 });
@@ -199,53 +292,173 @@ describe("the other header tests", () => {
     ["referrer-policy", "referrer-policy", "unsafe-url, same-origin", "referrer-policy-private", 5],
     ["referrer-policy", "referrer-policy", "nonsense", "referrer-policy-header-invalid", -5],
     ["referrer-policy", "referrer-policy", undefined, "referrer-policy-not-implemented", 0],
-    ["x-content-type-options", "x-content-type-options", undefined, "x-content-type-options-not-implemented", -5],
-    ["x-content-type-options", "x-content-type-options", "sniff", "x-content-type-options-header-invalid", -5],
-    ["cross-origin-resource-policy", "cross-origin-resource-policy", "same-site", "corp-implemented-with-same-site", 10],
-    ["cross-origin-resource-policy", "cross-origin-resource-policy", "cross-origin", "corp-implemented-with-cross-origin", 0],
-    ["cross-origin-resource-policy", "cross-origin-resource-policy", "everyone", "corp-header-invalid", -5],
-    ["cross-origin-resource-policy", "cross-origin-resource-policy", undefined, "corp-not-implemented", 0],
-    ["cross-origin-opener-policy", "cross-origin-opener-policy", "unsafe-none", "coop-implemented-with-unsafe-none", 0],
-    ["cross-origin-opener-policy", "cross-origin-opener-policy", "same-origin; report-to=\"a\"", "coop-implemented-with-same-origin", 10],
-    ["cross-origin-opener-policy", "cross-origin-opener-policy", "same origin", "coop-header-invalid", -5],
-    ["cross-origin-opener-policy", "cross-origin-opener-policy", undefined, "coop-not-implemented", 0],
-    ["cross-origin-embedder-policy", "cross-origin-embedder-policy", "require-corp", "coep-implemented-with-require-corp", 10],
-    ["cross-origin-embedder-policy", "cross-origin-embedder-policy", "credentialless", "coep-implemented-with-credentialless", 10],
-    ["cross-origin-embedder-policy", "cross-origin-embedder-policy", "unsafe-none", "coep-implemented-with-unsafe-none", 0],
-    ["cross-origin-embedder-policy", "cross-origin-embedder-policy", "1", "coep-header-invalid", -5],
+    [
+      "x-content-type-options",
+      "x-content-type-options",
+      undefined,
+      "x-content-type-options-not-implemented",
+      -5,
+    ],
+    [
+      "x-content-type-options",
+      "x-content-type-options",
+      "sniff",
+      "x-content-type-options-header-invalid",
+      -5,
+    ],
+    [
+      "cross-origin-resource-policy",
+      "cross-origin-resource-policy",
+      "same-site",
+      "corp-implemented-with-same-site",
+      10,
+    ],
+    [
+      "cross-origin-resource-policy",
+      "cross-origin-resource-policy",
+      "cross-origin",
+      "corp-implemented-with-cross-origin",
+      0,
+    ],
+    [
+      "cross-origin-resource-policy",
+      "cross-origin-resource-policy",
+      "everyone",
+      "corp-header-invalid",
+      -5,
+    ],
+    [
+      "cross-origin-resource-policy",
+      "cross-origin-resource-policy",
+      undefined,
+      "corp-not-implemented",
+      0,
+    ],
+    [
+      "cross-origin-opener-policy",
+      "cross-origin-opener-policy",
+      "unsafe-none",
+      "coop-implemented-with-unsafe-none",
+      0,
+    ],
+    [
+      "cross-origin-opener-policy",
+      "cross-origin-opener-policy",
+      'same-origin; report-to="a"',
+      "coop-implemented-with-same-origin",
+      10,
+    ],
+    [
+      "cross-origin-opener-policy",
+      "cross-origin-opener-policy",
+      "same origin",
+      "coop-header-invalid",
+      -5,
+    ],
+    [
+      "cross-origin-opener-policy",
+      "cross-origin-opener-policy",
+      undefined,
+      "coop-not-implemented",
+      0,
+    ],
+    [
+      "cross-origin-embedder-policy",
+      "cross-origin-embedder-policy",
+      "require-corp",
+      "coep-implemented-with-require-corp",
+      10,
+    ],
+    [
+      "cross-origin-embedder-policy",
+      "cross-origin-embedder-policy",
+      "credentialless",
+      "coep-implemented-with-credentialless",
+      10,
+    ],
+    [
+      "cross-origin-embedder-policy",
+      "cross-origin-embedder-policy",
+      "unsafe-none",
+      "coep-implemented-with-unsafe-none",
+      0,
+    ],
+    [
+      "cross-origin-embedder-policy",
+      "cross-origin-embedder-policy",
+      "1",
+      "coep-header-invalid",
+      -5,
+    ],
   ])("%s: scores %s: %s as %s (%i)", (test, header, value, result, modifier) => {
-    expect(resultOf(test, responses({ ...SITE_HEADERS, [header]: value }))).toEqual({ result, modifier });
+    expect(resultOf(test, responses({ ...SITE_HEADERS, [header]: value }))).toEqual({
+      result,
+      modifier,
+    });
   });
 
   it("scores an opener policy sent twice as invalid", () => {
     expect(
-      resultOf("cross-origin-opener-policy", responses({ ...SITE_HEADERS, "cross-origin-opener-policy": ["same-origin", "same-origin"] })),
+      resultOf(
+        "cross-origin-opener-policy",
+        responses({
+          ...SITE_HEADERS,
+          "cross-origin-opener-policy": ["same-origin", "same-origin"],
+        }),
+      ),
     ).toEqual({ result: "coop-header-invalid", modifier: -5 });
   });
 });
 
 describe("the cross-origin sharing test", () => {
   it.each([
-    [{ "access-control-allow-origin": "*" }, "cross-origin-resource-sharing-implemented-with-public-access", 0],
-    [{ "access-control-allow-origin": "https://a.example" }, "cross-origin-resource-sharing-implemented-with-restricted-access", 0],
     [
-      { "access-control-allow-origin": "https://http-observatory.security.mozilla.org", "access-control-allow-credentials": "true" },
+      { "access-control-allow-origin": "*" },
+      "cross-origin-resource-sharing-implemented-with-public-access",
+      0,
+    ],
+    [
+      { "access-control-allow-origin": "https://a.example" },
+      "cross-origin-resource-sharing-implemented-with-restricted-access",
+      0,
+    ],
+    [
+      {
+        "access-control-allow-origin": "https://http-observatory.security.mozilla.org",
+        "access-control-allow-credentials": "true",
+      },
       "cross-origin-resource-sharing-implemented-with-universal-access",
       -50,
     ],
   ])("scores %j as %s (%i)", (headers, result, modifier) => {
     const page = responses();
-    const cors = { ...page.cors, headers: { ...page.cors.headers, ...Object.fromEntries(Object.entries(headers).map(([name, value]) => [name, [value]])) } };
-    expect(resultOf("cross-origin-resource-sharing", { ...page, cors })).toEqual({ result, modifier });
+    const cors = {
+      ...page.cors,
+      headers: {
+        ...page.cors.headers,
+        ...Object.fromEntries(Object.entries(headers).map(([name, value]) => [name, [value]])),
+      },
+    };
+    expect(resultOf("cross-origin-resource-sharing", { ...page, cors })).toEqual({
+      result,
+      modifier,
+    });
   });
 });
 
 describe("the integrity test", () => {
   const integrity = (body: string, type = "text/html; charset=utf-8") =>
-    resultOf("subresource-integrity", responses({ ...SITE_HEADERS, "content-type": type }, { body }));
+    resultOf(
+      "subresource-integrity",
+      responses({ ...SITE_HEADERS, "content-type": type }, { body }),
+    );
 
   it.each([
-    ['<script src="/a.js"></script>', "sri-not-implemented-but-all-scripts-loaded-from-secure-origin", 0],
+    [
+      '<script src="/a.js"></script>',
+      "sri-not-implemented-but-all-scripts-loaded-from-secure-origin",
+      0,
+    ],
     ["<script>1</script>", "sri-not-implemented-but-all-scripts-loaded-from-secure-origin", 0],
     ["<p>no script</p>", "sri-not-implemented-but-no-scripts-loaded", 0],
   ])("scores %s as %s (%i)", (body, result, modifier) => {
@@ -253,7 +466,10 @@ describe("the integrity test", () => {
   });
 
   it("needs no integrity of a response that is not a page", () => {
-    expect(integrity("{}", "application/json")).toEqual({ result: "sri-not-implemented-response-not-html", modifier: 0 });
+    expect(integrity("{}", "application/json")).toEqual({
+      result: "sri-not-implemented-response-not-html",
+      modifier: 0,
+    });
   });
 
   it("refuses to score a script of another origin, which the site never loads", () => {

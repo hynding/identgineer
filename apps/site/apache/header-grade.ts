@@ -238,7 +238,8 @@ function documentOf(html: string): Document {
   return new window.DOMParser().parseFromString(html, "text/html") as unknown as Document;
 }
 
-const ONE_POLICY = "The grade reads one policy, in one header: combining several is not implemented";
+const ONE_POLICY =
+  "The grade reads one policy, in one header: combining several is not implemented";
 
 /** The page's one policy, or none; undefined when it cannot be read. */
 function thePolicy(responses: PageResponses, document: Document): Policy | null | undefined {
@@ -252,7 +253,10 @@ function thePolicy(responses: PageResponses, document: Document): Policy | null 
   return text === undefined ? null : parsePolicy(text);
 }
 
-function contentSecurityPolicy(responses: PageResponses, policy: Policy | null | undefined): string {
+function contentSecurityPolicy(
+  responses: PageResponses,
+  policy: Policy | null | undefined,
+): string {
   if (policy === undefined) return "csp-header-invalid";
   if (policy === null) {
     return first(responses.page, "content-security-policy-report-only") === undefined
@@ -264,16 +268,19 @@ function contentSecurityPolicy(responses: PageResponses, policy: Policy | null |
 
 function cookies({ page }: PageResponses): string {
   if (page.headers["set-cookie"] !== undefined) {
-    throw new Error("The page sets a cookie: the grade does not judge cookies, which the site never sets");
+    throw new Error(
+      "The page sets a cookie: the grade does not judge cookies, which the site never sets",
+    );
   }
   return "cookies-not-found";
 }
 
 /** A structured field's token (RFC 8941), with any parameters after it; otherwise null. */
 function token(value: string): string | null {
-  const match = /^([A-Za-z*][!#$%&'*+.^_`|~0-9A-Za-z:/-]*)(?:\s*;\s*[a-z*][a-z0-9_.*-]*(?:=(?:"[^"\\]*"|[^\s;]+))?)*$/.exec(
-    value.trim(),
-  );
+  const match =
+    /^([A-Za-z*][!#$%&'*+.^_`|~0-9A-Za-z:/-]*)(?:\s*;\s*[a-z*][a-z0-9_.*-]*(?:=(?:"[^"\\]*"|[^\s;]+))?)*$/.exec(
+      value.trim(),
+    );
   return match?.[1] ?? null;
 }
 
@@ -331,8 +338,18 @@ function redirection({ redirects }: PageResponses): string {
   return "redirection-to-https";
 }
 
-const PRIVATE_REFERRERS = ["no-referrer", "same-origin", "strict-origin", "strict-origin-when-cross-origin"];
-const UNSAFE_REFERRERS = ["origin", "origin-when-cross-origin", "unsafe-url", "no-referrer-when-downgrade"];
+const PRIVATE_REFERRERS = [
+  "no-referrer",
+  "same-origin",
+  "strict-origin",
+  "strict-origin-when-cross-origin",
+];
+const UNSAFE_REFERRERS = [
+  "origin",
+  "origin-when-cross-origin",
+  "unsafe-url",
+  "no-referrer-when-downgrade",
+];
 
 function referrerPolicy({ page }: PageResponses): string {
   const values = page.headers["referrer-policy"] ?? [];
@@ -344,7 +361,9 @@ function referrerPolicy({ page }: PageResponses): string {
     .filter((value) => PRIVATE_REFERRERS.includes(value) || UNSAFE_REFERRERS.includes(value));
   const policy = known.at(-1) ?? "";
   if (PRIVATE_REFERRERS.includes(policy)) return "referrer-policy-private";
-  return UNSAFE_REFERRERS.includes(policy) ? "referrer-policy-unsafe" : "referrer-policy-header-invalid";
+  return UNSAFE_REFERRERS.includes(policy)
+    ? "referrer-policy-unsafe"
+    : "referrer-policy-header-invalid";
 }
 
 function strictTransportSecurity({ page }: PageResponses): string {
