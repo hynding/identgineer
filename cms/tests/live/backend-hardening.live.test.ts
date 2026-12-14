@@ -140,23 +140,33 @@ describe.skipIf(backend === undefined)(
     });
 
     it.each([
-      ["a content list, outside a browser", "/api/pages", {}, 200],
-      ["a bad token", "/api/users/me", { headers: { Authorization: "Bearer not-a-token" } }, 401],
-      ["no session", "/api/properties", {}, 403],
-      ["an API route that does not exist", "/api/no-such-route", {}, 404],
-      [
-        "a malformed body",
-        "/api/auth/local",
-        { method: "POST", headers: json, body: '{"identifier":' },
-        400,
-      ],
-      [
-        "a body that fails validation",
-        "/api/auth/local",
-        { method: "POST", headers: json, body: "{}" },
-        400,
-      ],
-    ] as const)("%s: %i with the API's headers", async (_name, path, init, status) => {
+      { name: "a content list, outside a browser", status: 200, path: "/api/pages", init: {} },
+      {
+        name: "a bad token",
+        status: 401,
+        path: "/api/users/me",
+        init: { headers: { Authorization: "Bearer not-a-token" } },
+      },
+      { name: "no session", status: 403, path: "/api/properties", init: {} },
+      {
+        name: "an API route that does not exist",
+        status: 404,
+        path: "/api/no-such-route",
+        init: {},
+      },
+      {
+        name: "a malformed body",
+        status: 400,
+        path: "/api/auth/local",
+        init: { method: "POST", headers: json, body: '{"identifier":' },
+      },
+      {
+        name: "a body that fails validation",
+        status: 400,
+        path: "/api/auth/local",
+        init: { method: "POST", headers: json, body: "{}" },
+      },
+    ])("$name: $status with the API's headers", async ({ status, path, init }) => {
       const answer = await ask(main(), path, init);
       expect(answer.status).toBe(status);
       expectHardened(answer, "data");
@@ -301,15 +311,16 @@ describe.skipIf(backend === undefined)(
     );
 
     it("logs the settings it refuses for, and never their values", () => {
-      const lines = readFileSync(live.mailLog, "utf8")
+      const log = readFileSync(live.mailLog, "utf8");
+      // The misconfigured server's line: the only one with its placeholder salt.
+      const lines = log
         .split("\n")
-        .filter((line) => line.includes("Refusing every request"));
+        .filter(
+          (line) => line.includes("Refusing every request") && line.includes("API_TOKEN_SALT"),
+        );
       expect(lines.length).toBeGreaterThan(0);
-      for (const line of lines) {
-        expect(line).toContain("APP_DEBUG");
-        expect(line).toContain("API_TOKEN_SALT");
-        expect(line).not.toContain("replace-with-random-salt");
-      }
+      for (const line of lines) expect(line).toContain("APP_DEBUG");
+      expect(log).not.toContain("replace-with-random-salt");
     });
   },
 );
