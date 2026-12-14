@@ -29,6 +29,8 @@ export interface FakeElement extends Omit<HTMLElement, "spellcheck"> {
 export const writes: string[] = [];
 /** Whether each write ran in Angular's zone, in order. */
 export const writesInZone: boolean[] = [];
+/** Whether each definition a directive asked for ran in Angular's zone, in order. */
+export const definesInZone: boolean[] = [];
 
 export const FAKE_TAG = "idg-fake";
 export const FAKE_PROPERTIES = [
@@ -56,6 +58,7 @@ export function definitions(): number {
 /** Registers a fake element under a tag, as `defineCustomElement` of a component does, once. */
 function defineFake(tag: string): void {
   defined += 1;
+  definesInZone.push(Reflect.get(globalThis, "Zone") !== undefined && isInZone());
   if (customElements.get(tag) !== undefined) return;
   const store = new WeakMap<object, Record<string, unknown>>();
   class Fake extends HTMLElement {}
@@ -148,6 +151,7 @@ export function initTestBed(): void {
 export function resetWrites(): void {
   writes.length = 0;
   writesInZone.length = 0;
+  definesInZone.length = 0;
 }
 
 /** A host component for a template that needs no state of its own. */

@@ -58,6 +58,21 @@ describe("a directive", () => {
     expect(Object.hasOwn(fakeIn(fixture), "label")).toBe(false);
   });
 
+  // The first element of a tag is made before its directive defines the tag. Out of the document then
+  // (content projected into a conditional <ng-content>, a component created and checked before it
+  // is attached), the browser does not upgrade it on definition, and the inputs written to it would
+  // be own properties that the element's class fields overwrite when it upgrades later: an input
+  // with a default would be lost. So the directive upgrades its element as soon as it is defined.
+  it("upgrades its element right after defining it, before writing an input to it", async () => {
+    const upgrade = vi.spyOn(customElements, "upgrade").mockImplementation((root: Node) => {
+      writes.push(`upgrade ${(root as Element).localName}`);
+    });
+    const Host = templateHost(`<idg-fake label="Name"></idg-fake>`, [FakeDirective]);
+    const fixture = await render(Host);
+    expect(upgrade).toHaveBeenCalledExactlyOnceWith(fakeIn(fixture));
+    expect(writes).toEqual(["upgrade idg-fake", "label=Name"]);
+  });
+
   it("is what matches the element: no schema is needed, and Angular reports nothing unknown", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const Host = templateHost(`<idg-fake [label]="'x'" (idgChange)="(0)"></idg-fake>`, [

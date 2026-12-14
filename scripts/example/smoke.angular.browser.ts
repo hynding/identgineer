@@ -73,6 +73,33 @@ test("a control is touched when the focus leaves its element, and not before", a
   await expect(page.locator("#nickname-touched")).toHaveText("Nickname touched");
 });
 
+// The first element of a tag is made before its directive defines the tag, and an element out of the
+// document is not upgraded when its tag is defined. Content projected into a conditional
+// <ng-content>, and a component created and checked before it is attached, are both made and
+// written that way; the inputs must survive the element's upgrade, the defaults of its class fields
+// included (a progress's max is 100, an accordion item's open is false).
+test("an element written before it is in the document keeps its inputs: projected into a conditional <ng-content>", async ({
+  page,
+}) => {
+  await openPage(page, "angular");
+  expect(await page.locator("idg-progress").count()).toBe(0);
+  await page.locator("#reveal").click();
+  await expect(page.locator("#projected-progress.hydrated")).toHaveCount(1);
+  await expect(page.locator("#projected-progress")).toHaveJSProperty("max", 80);
+  await expect(page.locator("#projected-progress")).toHaveJSProperty("value", 40);
+});
+
+test("an element written before it is in the document keeps its inputs: a component checked before it is attached", async ({
+  page,
+}) => {
+  await openPage(page, "angular");
+  expect(await page.locator("idg-accordion-item").count()).toBe(0);
+  await page.locator("#create-item").click();
+  await expect(page.locator("#created-item.hydrated")).toHaveCount(1);
+  await expect(page.locator("#created-item")).toHaveJSProperty("open", true);
+  await expect(page.locator("#created-item")).toHaveJSProperty("heading", "Created");
+});
+
 // Angular makes its Trusted Types policy `angular` only when it first sets markup from a string, so
 // the page loads under the site's `trusted-types 'none'` with no violation, which every other test
 // shows. An `[innerHTML]` binding is what makes it, and under `'none'` the browser refuses both the
@@ -138,5 +165,6 @@ test.describe("the built page, as Angular's", () => {
     const response = await page.goto("/");
     expect(response?.headers()["content-security-policy"]).toBe(ANGULAR_EXAMPLE_POLICY);
     await expect(page.locator("idg-input#name.hydrated")).toHaveCount(1);
+    // That nothing was reported, a violation included, is checked by the fixture of every test.
   });
 });

@@ -3,8 +3,15 @@
 import "zone.js";
 import { Component, NgZone, provideZoneChangeDetection } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
-import { afterEach, beforeEach, expect, it } from "vitest";
-import { FakeDirective, initTestBed, resetWrites, writes, writesInZone } from "./test-support";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import {
+  definesInZone,
+  FakeDirective,
+  initTestBed,
+  resetWrites,
+  writes,
+  writesInZone,
+} from "./test-support";
 
 initTestBed();
 
@@ -15,6 +22,7 @@ beforeEach(() => {
 
 afterEach(() => {
   TestBed.resetTestingModule();
+  vi.restoreAllMocks();
 });
 
 @Component({
@@ -50,4 +58,16 @@ it("writes outside Angular's zone, so that the element's own re-render tasks sta
   await fixture.whenStable();
   expect(writesInZone).toEqual([false]);
   expect(writes).toEqual(["label=start"]);
+});
+
+it("defines and upgrades its element outside Angular's zone, as it writes, for the same reason", async () => {
+  const upgradesInZone: boolean[] = [];
+  vi.spyOn(customElements, "upgrade").mockImplementation(() => {
+    upgradesInZone.push(NgZone.isInAngularZone());
+  });
+  const fixture = TestBed.createComponent(Host);
+  fixture.autoDetectChanges();
+  await fixture.whenStable();
+  expect(definesInZone).toEqual([false]);
+  expect(upgradesInZone).toEqual([false]);
 });
