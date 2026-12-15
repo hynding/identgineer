@@ -160,7 +160,7 @@ final class ImportedAssetsTest extends TestCase
         fwrite($stream, $bytes);
         rewind($stream);
         $disk->writeStream($path, $stream);
-        if (str_ends_with(strtolower($path), '.png') && $bytes === self::png()) {
+        if ($bytes === self::png()) {
             $disk->copy('source.png', $path);
             $disk->move('source.png', $path);
         }

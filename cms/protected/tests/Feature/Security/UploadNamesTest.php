@@ -204,7 +204,7 @@ final class UploadNamesTest extends TestCase
             "IIS's configuration" => ['web.config', '<configuration/>'],
             'a numbered PHP before an image extension' => ['x.php5.png', $png],
             'PHP source before an image extension' => ['x.phps.png', $png],
-            'a PHP-run GIF' => ['x.pgif', 'GIF89a'],
+            'a PHP-run GIF' => ['x.pgif', '<?php echo 1;'],
             'Flash' => ['x.swf', 'FWS'],
             'an XHTML page' => ['x.xhtml', '<html xmlns="http://www.w3.org/1999/xhtml"/>'],
             'PNG bytes without an extension' => ['s', $png],
