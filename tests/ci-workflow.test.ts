@@ -214,6 +214,15 @@ describe("the contract-live job", () => {
     expect(block).toMatch(/^ {4}timeout-minutes: \d+\n/m);
   });
 
+  // The runner's PHP is whatever its image has, and Composer resolves Laravel and Filament as the
+  // run scaffolds the app, with no lock file kept: the log says what the run tested, pass or fail.
+  it("logs the PHP, Laravel and Filament it ran, after the live contract and whatever its result", () => {
+    const versions =
+      "php --version && composer show --working-dir=cms/generated/live/strapi-php laravel/framework filament/filament";
+    expect(at(versions)).toBeGreaterThan(at("pnpm contract:live"));
+    expect(block).toContain(`- run: ${versions}\n        if: always()\n`);
+  });
+
   it("is held to what the other jobs are: actions pinned by full commit, no stored credentials, no secrets", () => {
     const uses = [...block.matchAll(/^\s+- uses: (\S+)/gm)].map((match) => match[1] ?? "");
     for (const action of uses) expect(action).toMatch(/@[0-9a-f]{40}$/);
