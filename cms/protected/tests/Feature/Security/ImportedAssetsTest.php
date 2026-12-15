@@ -170,6 +170,18 @@ final class ImportedAssetsTest extends TestCase
         Log::shouldHaveReceived('warning')->atLeast()->once();
     }
 
+    public function test_the_upload_disk_makes_no_folder_named_as_a_script_or_hidden(): void
+    {
+        Log::spy();
+        $disk = StrapiUpload::disk();
+
+        $disk->makeDirectory('x.php');
+        $disk->makeDirectory('.git');
+        $disk->makeDirectory('2026');
+
+        $this->assertSame(['2026'], $disk->directories());
+    }
+
     public function test_the_upload_disk_stores_what_an_upload_may_be(): void
     {
         $disk = StrapiUpload::disk();
