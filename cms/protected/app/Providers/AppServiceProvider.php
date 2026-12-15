@@ -6,6 +6,7 @@ namespace App\Providers;
 
 use App\Ingest\IngestDatabaseFailures;
 use App\Security\DeploymentGuard;
+use App\Security\RefuseMisnamedUploads;
 use App\Security\RefuseUnsafeDeployment;
 use App\Security\SecurityHeaders;
 use App\Security\SecurityTxt;
@@ -39,6 +40,8 @@ class AppServiceProvider extends ServiceProvider
         if ($kernel instanceof HttpKernel) {
             // First of the global middleware: nothing else runs for a refused request.
             $kernel->prependMiddleware(RefuseUnsafeDeployment::class);
+            // Before any route reads an uploaded file.
+            $kernel->pushMiddleware(RefuseMisnamedUploads::class);
         }
         if (! $this->app->routesAreCached()) {
             Route::get(SecurityTxt::PATH, SecurityTxt::class);
