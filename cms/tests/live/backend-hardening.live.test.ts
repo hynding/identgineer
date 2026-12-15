@@ -255,7 +255,7 @@ describe.skipIf(backend === undefined)(
       );
       const upload = (bytes: Buffer, fileName: string): Promise<Answer> => {
         const form = new FormData();
-        form.append("files", new Blob([bytes], { type: "image/png" }), fileName);
+        form.append("files", new Blob([new Uint8Array(bytes)], { type: "image/png" }), fileName);
         return ask(main(), "/api/upload", {
           method: "POST",
           headers: { Authorization: `Bearer ${jwt}`, Accept: "application/json" },
