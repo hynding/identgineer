@@ -194,6 +194,7 @@ final class UploadNamesTest extends TestCase
             'text named as a page' => ['s.html', '<!doctype html><script>alert(1)</script>'],
             'text named as an include' => ['s.inc', '<?php echo 1;'],
             'text named as a script' => ['s.php', '<?php echo 1;'],
+            'text named as a script, in capitals' => ['S.PHP', '<?php echo 1;'],
             'a script before an image extension' => ['shell.php.png', $png],
             'text named as an SVG' => ['s.svg', '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'],
             'text named as XML' => ['s.xml', '<?xml version="1.0"?><x/>'],
