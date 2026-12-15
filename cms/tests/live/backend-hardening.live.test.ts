@@ -233,6 +233,52 @@ describe.skipIf(backend === undefined)(
       expectHardened(answer, "data");
     });
 
+    // Anyone may register, and an account may upload: an upload is stored under its own name's
+    // extension, which decides how a server sends it, so PNG bytes named as a page, an include, an
+    // SVG or nothing are refused rather than kept to be sent as a page on the CMS's origin.
+    it("an upload named as anything but its kind is refused; one named as its kind is served as an image", async () => {
+      const name = `uploader-${randomBytes(5).toString("hex")}`;
+      const registered = await ask(main(), "/api/auth/local/register", {
+        method: "POST",
+        headers: json,
+        body: JSON.stringify({
+          username: name,
+          email: `${name}@example.test`,
+          password: "correct horse battery staple",
+        }),
+      });
+      expect(registered.status).toBe(200);
+      const { jwt } = JSON.parse(registered.body) as { jwt: string };
+      const png = Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+        "base64",
+      );
+      const upload = (bytes: Buffer, fileName: string): Promise<Answer> => {
+        const form = new FormData();
+        form.append("files", new Blob([bytes], { type: "image/png" }), fileName);
+        return ask(main(), "/api/upload", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${jwt}`, Accept: "application/json" },
+          body: form,
+        });
+      };
+      const page = Buffer.concat([png, Buffer.from("<script>alert(document.domain)</script>")]);
+      for (const fileName of ["s.html", "s.inc", "s.svg", "s", "s.jpg"]) {
+        const refused = await upload(page, fileName);
+        expect([fileName, refused.status]).toEqual([fileName, 400]);
+        expect(refused.body).not.toContain("/uploads/");
+        expectHardened(refused, "data");
+      }
+
+      const stored = await upload(png, "photo.png");
+      expect(stored.status).toBe(201);
+      const [{ url }] = JSON.parse(stored.body) as [{ url: string }];
+      expect(url).toMatch(/^\/uploads\/[^/]+\.png$/);
+      const served = await ask(main(), url);
+      expect(served.status).toBe(200);
+      expect(served.headers.get("content-type")).toBe("image/png");
+    });
+
     it("the admin, signed out: a redirect to its sign-in, with a strict session cookie", async () => {
       const answer = await ask(main(), "/admin");
       expect(answer.status).toBe(302);
