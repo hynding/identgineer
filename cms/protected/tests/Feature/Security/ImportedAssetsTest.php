@@ -6,9 +6,12 @@ namespace Tests\Feature\Security;
 
 use App\Models\AdminUser;
 use App\Models\File;
+use App\Security\GuardedPublicDisk;
 use App\Support\StrapiImport;
 use App\Support\StrapiUpload;
 use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Filesystem\FilesystemManager;
+use Illuminate\Http\File as LocalFile;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File as Files;
@@ -180,6 +183,68 @@ final class ImportedAssetsTest extends TestCase
         $disk->makeDirectory('2026');
 
         $this->assertSame(['2026'], $disk->directories());
+    }
+
+    /** A real JPEG, written to a file of its own. */
+    private function jpeg(): string
+    {
+        $image = imagecreatetruecolor(4, 4);
+        ob_start();
+        imagejpeg($image);
+        $path = sys_get_temp_dir().'/jpeg-under-test-'.Str::random(8).'.jpg';
+        file_put_contents($path, (string) ob_get_clean());
+        $this->beforeApplicationDestroyed(static fn () => @unlink($path));
+
+        return $path;
+    }
+
+    public function test_a_streamed_image_is_stored_whole(): void
+    {
+        $source = $this->jpeg();
+
+        StrapiUpload::disk()->putFileAs('', new LocalFile($source), 'photo.jpg');
+
+        $this->assertSame(file_get_contents($source), file_get_contents($this->public.'/uploads/photo.jpg'));
+    }
+
+    public function test_an_image_streamed_from_a_pipe_is_stored_whole(): void
+    {
+        $source = $this->jpeg();
+        $pipe = popen('cat '.escapeshellarg($source), 'r');
+        self::assertIsResource($pipe);
+        $this->assertFalse(stream_get_meta_data($pipe)['seekable']);
+
+        StrapiUpload::disk()->writeStream('photo.jpg', $pipe);
+        pclose($pipe);
+
+        $this->assertSame(file_get_contents($source), file_get_contents($this->public.'/uploads/photo.jpg'));
+    }
+
+    public function test_a_disk_rooted_at_a_link_into_a_served_folder_is_guarded(): void
+    {
+        Log::spy();
+        $link = sys_get_temp_dir().'/uploads-link-under-test-'.Str::random(8);
+        symlink($this->public.'/uploads', $link);
+        $this->beforeApplicationDestroyed(static fn () => @unlink($link));
+        $disk = Storage::build(['driver' => 'local', 'root' => $link, 'throw' => true]);
+
+        $disk->put('.htaccess', 'RewriteEngine On');
+        $disk->put('photo.png', self::png());
+
+        $this->assertSame(['photo.png'], $this->stored());
+    }
+
+    /** As when a provider registered before the app's has already used a disk. */
+    public function test_a_disk_manager_made_before_the_guard_registers_is_guarded_too(): void
+    {
+        Log::spy();
+        $this->app->instance('filesystem', new FilesystemManager($this->app));
+        Storage::clearResolvedInstances();
+
+        GuardedPublicDisk::register($this->app);
+        StrapiUpload::disk()->put('.htaccess', 'RewriteEngine On');
+
+        $this->assertSame([], $this->stored());
     }
 
     public function test_the_upload_disk_stores_what_an_upload_may_be(): void
