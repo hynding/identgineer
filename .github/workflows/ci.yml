@@ -315,9 +315,11 @@ jobs:
   contract-live:
     # The identity SDK and the CMS's hardening against a running strapi-php backend (pnpm
     # contract:live, cms/scripts/live-backend.js): camis, which is public and not on npm, generates the
-    # backend from cms/ onto a Laravel app Composer scaffolds (PHP 8.3 and Composer come with the
-    # runner), the app's PHPUnit tests run, then the live tests against its servers. camis is pinned
-    # to the commit the backend is checked against.
+    # backend from cms/ onto a Laravel app Composer scaffolds, the app's PHPUnit tests run, then the
+    # live tests against its servers. camis is pinned to the commit the backend is checked against.
+    # PHP and Composer are the runner image's (a newer PHP than the 8.3 hosts must have at least:
+    # nothing here runs 8.3), and Composer resolves Laravel 12 and Filament 5 as it scaffolds, with
+    # no lock file: the last step logs the versions the run tested, whatever its result.
     name: contract (live)
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -341,6 +343,8 @@ jobs:
       - run: pnpm contract:live
         env:
           CAMIS_DIR: ${{ github.workspace }}/camis
+      - run: php --version && composer show --direct --working-dir=cms/generated/live/strapi-php
+        if: always()
 
   lighthouse:
     name: lighthouse (${{ matrix.shard }})
