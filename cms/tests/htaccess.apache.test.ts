@@ -82,6 +82,13 @@ const UPLOADED_PAGES = [
   "/storage/s.svg",
 ];
 
+/** Those, asked with an image's name after their own, which a host may serve them for. */
+const UPLOADED_PAGES_WITH_A_PATH = [
+  "/uploads/s.svg/x.png",
+  "/uploads/s.html/x.jpg",
+  "/storage/s.html/x.png",
+];
+
 const PAGE = "<!doctype html><script>alert(document.domain)</script>";
 
 /** The app as it is deployed: its secrets and code beside public/, and leftovers a deploy may leave. */
@@ -199,6 +206,8 @@ const LEFTOVERS = [
   "/.well-known-not/file",
   "/.htaccess",
   "/index.php/.env",
+  "/css/app.css.bak/x.css",
+  "/backup.zip/x.js",
 ];
 
 /**
@@ -220,12 +229,12 @@ describe.each([
 
   beforeAll(async () => {
     dir = app();
-    // A host that lists folders unless told not to.
+    // A host that lists folders unless told not to, and serves a file with a path after its name.
     apache = await startApache({
       install: apacheInstall(),
       root: root(dir),
       port: PORT,
-      hostSettings: ["Options +Indexes"],
+      hostSettings: ["Options +Indexes", "AcceptPathInfo On"],
     });
   }, 30_000);
 
@@ -271,12 +280,15 @@ describe.each([
     },
   );
 
-  it.each(UPLOADED_PAGES)("answers %s, uploaded, as missing, with the headers", async (path) => {
-    const answer = await ask(apache, path);
-    expect(answer.status).toBe(404);
-    expect(answer.body).not.toContain(PAGE);
-    expect(hardening(answer)).toEqual(APACHE_HEADERS);
-  });
+  it.each([...UPLOADED_PAGES, ...UPLOADED_PAGES_WITH_A_PATH])(
+    "answers %s, uploaded, as missing, with the headers",
+    async (path) => {
+      const answer = await ask(apache, path);
+      expect(answer.status).toBe(404);
+      expect(answer.body).not.toContain(PAGE);
+      expect(hardening(answer)).toEqual(APACHE_HEADERS);
+    },
+  );
 
   it.each(LEFTOVERS)("answers %s as missing, with the headers", async (path) => {
     const answer = await ask(apache, path);
@@ -313,14 +325,17 @@ describe("Apache with the app's .htaccess files, the document root at the app di
     rmSync(dir, { recursive: true, force: true });
   }, 30_000);
 
-  it.each(["/composer.json", "/storage/logs/laravel.log"])(
-    "serves nothing outside public/: %s reaches Laravel",
-    async (path) => {
-      const answer = await ask(apache, path);
-      expect(answer.body).not.toContain(PLANTED);
-      expect([answer.status, answer.body]).toEqual([200, FRONT_CONTROLLER]);
-    },
-  );
+  it("serves nothing outside public/: /composer.json reaches Laravel", async () => {
+    const answer = await ask(apache, "/composer.json");
+    expect([answer.status, answer.body]).toEqual([200, FRONT_CONTROLLER]);
+  });
+
+  // Asked under public/storage/, as an upload would be, and not an image: missing.
+  it("serves nothing outside public/: /storage/logs/laravel.log is missing", async () => {
+    const answer = await ask(apache, "/storage/logs/laravel.log");
+    expect([answer.status, answer.body]).toEqual([404, expect.not.stringContaining(PLANTED)]);
+    expect(hardening(answer)).toEqual(APACHE_HEADERS);
+  });
 
   it("serves nothing outside public/: /vendor/autoload.php, a script, is missing", async () => {
     const answer = await ask(apache, "/vendor/autoload.php");
@@ -388,6 +403,7 @@ const STAND_INS = [
   "uploads/shell.php.png",
   "uploads/a.php",
   "uploads/page.html",
+  "uploads/page.html.png",
   "storage/shell.php",
 ];
 
@@ -403,7 +419,10 @@ const SCRIPT_PATHS = [
   "/uploads/shell.inc",
   "/uploads/shell.php.png",
   "/uploads/page.html",
+  "/uploads/page.html.png",
+  "/uploads/page.html.png/x.png",
   "/uploads/shell.php/x.png",
+  "/uploads/shell.php.png/x.png",
   "/uploads/shell.phtml/a.jpg",
   "/uploads/shell.phar/a",
   "/uploads/shell.php/",
@@ -501,20 +520,41 @@ const IN_PROCESS_FRONT_CONTROLLER = [
   "",
 ].join("\n");
 
-describe("Apache with the app's .htaccess files and index.php run inside Apache", () => {
+/** STAND_IN, run inside Apache. */
+const IN_PROCESS_STAND_IN = [
+  "function handle(r)",
+  '  r.content_type = "text/html"',
+  `  r:puts("${RAN}")`,
+  "  return apache2.OK",
+  "end",
+  "",
+].join("\n");
+
+describe("Apache with the app's .htaccess files and scripts run inside Apache", () => {
   let dir: string;
   let apache: RunningApache;
 
   beforeAll(async () => {
-    dir = app(IN_PROCESS_FRONT_CONTROLLER);
+    dir = app(
+      IN_PROCESS_FRONT_CONTROLLER,
+      Object.fromEntries(STAND_INS.map((path) => [`public/${path}`, IN_PROCESS_STAND_IN])),
+    );
     apache = await startApache({
       install: apacheInstall(),
       root: join(dir, "public"),
       port: PORT,
       modules: [...HOST_MODULES, "lua"],
-      hostSettings: ["AddHandler lua-script .php"],
+      hostSettings: ["AddHandler lua-script .php .phtml .phar .html .inc"],
     });
   }, 30_000);
+
+  it.each(SCRIPT_PATHS)("runs no script but index.php: %s is missing", async (path) => {
+    const answer = await ask(apache, path);
+    expect(answer.status, apache.errors()).toBe(404);
+    expect(answer.body).not.toContain(RAN);
+    expect(answer.body).not.toContain('{"from":"laravel"}');
+    expect(hardening(answer)).toEqual(APACHE_HEADERS);
+  });
 
   afterAll(async () => {
     await apache.stop();
