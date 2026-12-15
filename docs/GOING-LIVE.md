@@ -193,7 +193,10 @@ A placeholder is a value that is empty, begins with `replace-`, or is `secret`, 
   transfer), whose skipped files are named only in the log: the import's summary still counts
   them among the files imported until camis reports them, and their rows point at nothing. It does
   not cover a disk that is not local (S3, Cloudinary), whose files another host serves, nor files
-  copied into `public/` outside the app (FTP, a deploy). It guards a local disk by its root, so configure no disk rooted above a served folder (`base_path()`, `storage_path('app')`), whose writes into `public/` or `storage/app/public` are not checked, nor a `scoped` disk over `public`, whose prefix the guarded disk does not keep.
+  copied into `public/` outside the app (FTP, a deploy). It guards a local disk by its root, so
+  configure no disk rooted above a served folder (`base_path()`, `storage_path('app')`), whose
+  writes into `public/` or `storage/app/public` are not checked, nor a `scoped` disk over `public`,
+  whose prefix the guarded disk does not keep.
 - **No `.htaccess` below `public/` but the app's.** Apache reads a `.htaccess` in every folder it
   serves, and one in `uploads/` replaces the rewrite rules of `public/.htaccess` for that folder and
   may hand any extension to a script handler: nothing the parent file says can stop it. The app
