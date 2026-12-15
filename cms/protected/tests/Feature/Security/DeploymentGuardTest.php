@@ -8,6 +8,7 @@ use App\Security\DeploymentGuard;
 use App\Security\RefuseUnsafeDeployment;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
@@ -133,6 +134,53 @@ final class DeploymentGuardTest extends TestCase
             }
         } finally {
             rmdir(RefuseUnsafeDeployment::markerPath());
+        }
+
+        Log::shouldHaveReceived('critical')->once();
+    }
+
+    public function test_a_marker_dated_in_the_future_does_not_silence_the_refusal(): void
+    {
+        config(['camis.api_tokens.salt' => 'replace-with-random-salt']);
+        Log::spy();
+        DeploymentGuard::boot($this->app);
+        $this->get('/up')->assertStatus(503);
+        touch(RefuseUnsafeDeployment::markerPath(), time() + 86400);
+        $this->get('/up')->assertStatus(503);
+        $this->get('/up')->assertStatus(503);
+
+        Log::shouldHaveReceived('critical')->twice();
+    }
+
+    /** @return array<string, array{bool}> */
+    public static function links(): array
+    {
+        return ['a link to a file' => [true], 'a link to nothing' => [false]];
+    }
+
+    #[DataProvider('links')]
+    public function test_a_link_at_the_marker_is_replaced_never_followed(bool $targetExists): void
+    {
+        config(['camis.api_tokens.salt' => 'replace-with-random-salt']);
+        $target = sys_get_temp_dir().'/marker-target-'.Str::random(12);
+        if ($targetExists) {
+            file_put_contents($target, 'kept');
+        }
+        symlink($target, RefuseUnsafeDeployment::markerPath());
+        Log::spy();
+        try {
+            DeploymentGuard::boot($this->app);
+            $this->get('/up')->assertStatus(503);
+            $this->get('/up')->assertStatus(503);
+            $this->assertFalse(is_link(RefuseUnsafeDeployment::markerPath()));
+            $this->assertSame($targetExists ? 'kept' : null, is_file($target) ? file_get_contents($target) : null);
+        } finally {
+            if (is_link(RefuseUnsafeDeployment::markerPath())) {
+                unlink(RefuseUnsafeDeployment::markerPath());
+            }
+            if (is_file($target)) {
+                unlink($target);
+            }
         }
 
         Log::shouldHaveReceived('critical')->once();
