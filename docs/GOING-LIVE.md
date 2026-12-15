@@ -106,8 +106,10 @@ There, debug is off from the moment the configuration is read, before any provid
 included, can show a stack trace, a query or a setting. While any of these stands every request is
 answered `503 Service Unavailable` in plain text, and the log names each setting to fix, never its
 value (`Refusing every request until the production settings are fixed: …`), once an hour while the
-problems stay the same (a marker file in `storage/framework`; once per PHP process when it cannot be
-written):
+problems stay the same (a marker file in `storage/framework`: one dated in the future counts as
+stale, and a link there is replaced, never written through). Where `storage/framework` cannot be
+written the line is logged once per PHP process instead: once per worker under PHP-FPM or mod_php,
+but on every request where PHP runs as CGI, a process each. The refusals:
 
 - `APP_DEBUG` is true;
 - `APP_KEY` is missing, a placeholder or not a key for the cipher;
@@ -120,9 +122,15 @@ written):
   `sendmail` is: a remote relay that takes unauthenticated mail is refused;
 - `DB_PASSWORD` is a placeholder, or `REDIS_PASSWORD` or `MEMCACHED_PASSWORD` is while the cache,
   the sessions or the queue use them (none at all is accepted, for a server on the same machine);
-- the disk files are stored on (`FILESYSTEM_DISK`, `CAMIS_UPLOAD_DISK`) is S3 without
-  `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, or Cloudinary without `CLOUDINARY_KEY` and
-  `CLOUDINARY_SECRET` (or a `CLOUDINARY_URL` holding them);
+- the disk files are stored on (`FILESYSTEM_DISK`, `CAMIS_UPLOAD_DISK`) is S3 with only one of
+  `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, or either a placeholder, or Cloudinary without
+  `CLOUDINARY_KEY` and `CLOUDINARY_SECRET` (or a `CLOUDINARY_URL` holding them). S3 (and SES) with
+  neither AWS key is accepted: the AWS SDK then takes the host's own credentials (an IAM role), which
+  the check cannot see;
+- `CAMIS_UPLOAD_ALLOWED_TYPES` is unset (every type may be uploaded), or lets through a type a
+  browser runs script in (`text/html`, `application/xhtml+xml`, `image/svg+xml`, XML, JavaScript;
+  `image/*` and `*/*` included): uploads are served from the CMS's origin. `.env.example` allows
+  PNG, JPEG and WebP;
 - the admin's session cookie is not `Secure` (`SESSION_SECURE_COOKIE`), `HttpOnly`
   (`SESSION_HTTP_ONLY`) and `SameSite` strict or lax, in any case (`SESSION_SAME_SITE`).
 
@@ -146,15 +154,29 @@ A placeholder is a value that is empty, begins with `replace-`, or is `secret`, 
 - **`mod_rewrite` and `mod_headers`.** Without either, `cms/protected/public/.htaccess` refuses every
   request (403) rather than serve dotfiles or answers without their headers. It serves from `public/`
   only the kinds of file the app ships (styles, scripts, source maps, fonts, images, `favicon.ico`,
-  `robots.txt`), what is uploaded (`uploads/`, `storage/`) and what the host puts in `.well-known/`;
-  any other file (a backup, an archive, a dump, an editor's copy, `web.config`, a name beginning with
-  a dot) answers 404. It runs no script but `index.php`, even one uploaded or with another extension
-  after its own (`shell.php.jpg`), lists no folder, redirects nothing (a folder named without its
+  `robots.txt`), what the host puts in `.well-known/`, and from `uploads/` and `storage/` only the
+  images uploads may be (`.png`, `.jpg`, `.jpeg`, `.webp`, from `CAMIS_UPLOAD_ALLOWED_TYPES`), each
+  with its own `Content-Type` whatever the host would guess and `nosniff`. An uploaded page, SVG,
+  include, file without an extension or anything else there answers 404; SVG is refused rather than
+  sandboxed, as nothing needs it. Allowing more upload types means widening that list too. Any other
+  file (a backup, an archive, a dump, an editor's copy, `web.config`, a name beginning with a dot)
+  answers 404. It runs no script but `index.php`, even one uploaded, with another extension after
+  its own (`shell.php.jpg`), or with a path after its name (`/uploads/shell.php/x.png`, which a
+  handler runs as the script with that path as its path info): the rule reads the file Apache finds,
+  not only the path asked for, and so refuses `/index.php/…` too (Laravel needs no path info). The
+  extensions it treats as scripts are PHP's (`.php`, `.php5`, `.phtml`, `.phar`, …), `.inc`, `.cgi`,
+  `.pl`, `.py`, `.sh` and pages (`.html`, `.htm`, `.shtml`, `.xhtml`), which some hosts hand to PHP
+  or to server-side includes. It lists no folder, redirects nothing (a folder named without its
   slash and a path with a trailing slash go to Laravel, so no `Location` ever names `public/`; with
   the document root at the app directory, `/public` itself answers 403), and turns `ServerSignature`
   off. `ServerTokens` (`Prod`) and `TraceEnable Off` are the host's own settings, which no `.htaccess`
-  can make. CI runs both files in Ubuntu's Apache, with `index.php` as a CGI script too
+  can make. CI runs both files in Ubuntu's Apache, with `index.php` and planted scripts run as CGI
+  and inside Apache (as mod_php runs them), in both document-root layouts
   (`cms/tests/htaccess.apache.test.ts`).
+- **Uploads named as what they are.** The app refuses, with a 400, any request carrying a file whose
+  name's extension is not one of the type its content shows (PNG bytes named `s.html`, `s.inc` or
+  `s`), before any route reads it (`cms/protected/app/Security/RefuseMisnamedUploads.php`): camis
+  stores an upload under that extension, which decides how any server sends it, Apache or not.
 - **HTTPS, and the proxy in front of the app trusted.** Behind a proxy or load balancer that ends TLS,
   Laravel sees the proxy's address and plain `http` until the proxy is trusted (`trustProxies`): add
   `$middleware->trustProxies(at: [...])` (the proxy's addresses) inside `->withMiddleware(...)` in
