@@ -200,6 +200,13 @@ final class UploadNamesTest extends TestCase
             'text named as XML' => ['s.xml', '<?xml version="1.0"?><x/>'],
             'text named as JavaScript' => ['s.js', 'alert(1)'],
             'a host configuration' => ['.htaccess', 'SetHandler cgi-script'],
+            "PHP's per-folder settings" => ['.user.ini', 'auto_prepend_file=x.png'],
+            "IIS's configuration" => ['web.config', '<configuration/>'],
+            'a numbered PHP before an image extension' => ['x.php5.png', $png],
+            'PHP source before an image extension' => ['x.phps.png', $png],
+            'a PHP-run GIF' => ['x.pgif', 'GIF89a'],
+            'Flash' => ['x.swf', 'FWS'],
+            'an XHTML page' => ['x.xhtml', '<html xmlns="http://www.w3.org/1999/xhtml"/>'],
             'PNG bytes without an extension' => ['s', $png],
             'PNG bytes after a trailing dot' => ['s.png.', $png],
             'PNG bytes named as a JPEG' => ['s.jpg', $png],
@@ -216,6 +223,18 @@ final class UploadNamesTest extends TestCase
 
         $this->assertSame(400, $answer->getStatusCode());
         $this->assertSame('ValidationError', json_decode((string) $answer->getContent(), true)['error']['name'] ?? null);
+    }
+
+    public function test_a_file_that_failed_to_upload_is_left_to_the_app_whatever_its_name(): void
+    {
+        $path = tempnam(sys_get_temp_dir(), 'upload-');
+        self::assertIsString($path);
+        file_put_contents($path, '<!doctype html>');
+        $failed = new UploadedFile($path, 's.html', 'text/html', UPLOAD_ERR_PARTIAL, true);
+
+        $answer = $this->screened([$failed]);
+
+        $this->assertSame('passed on', $answer->getContent());
     }
 
     public function test_a_misnamed_file_deep_in_the_fields_is_refused(): void
