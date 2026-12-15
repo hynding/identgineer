@@ -6,6 +6,7 @@ namespace App\Providers;
 
 use App\Ingest\IngestDatabaseFailures;
 use App\Security\DeploymentGuard;
+use App\Security\GuardedPublicDisk;
 use App\Security\RefuseMisnamedUploads;
 use App\Security\RefuseUnsafeDeployment;
 use App\Security\SecurityHeaders;
@@ -31,6 +32,8 @@ class AppServiceProvider extends ServiceProvider
         DeploymentGuard::boot($this->app);
         // Registered before any provider boots, so an answer to a failure while they boot has them.
         Event::listen(RequestHandled::class, SecurityHeaders::class);
+        // Before any disk is built: whatever writes to a folder the web server serves is checked.
+        GuardedPublicDisk::register($this->app);
     }
 
     public function boot(): void
