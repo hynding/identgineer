@@ -127,6 +127,8 @@ const app = (frontController = FRONT_CONTROLLER, planted: Record<string, string>
     "public/storage/shell.phar": PLANTED,
     "public/.well-known/.hidden": PLANTED,
     "public/.well-known-not/file": PLANTED,
+    "public/uploads/.user.ini": PLANTED,
+    "public/storage/.hidden": PLANTED,
     ...planted,
   };
   for (const [path, text] of Object.entries(files)) {
@@ -206,6 +208,8 @@ const LEFTOVERS = [
   "/.well-known-not/file",
   "/.htaccess",
   "/index.php/.env",
+  "/uploads/.user.ini",
+  "/storage/.hidden",
   "/css/app.css.bak/x.css",
   "/backup.zip/x.js",
 ];
