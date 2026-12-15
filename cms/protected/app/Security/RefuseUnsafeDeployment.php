@@ -14,8 +14,10 @@ use Symfony\Component\HttpFoundation\Response;
  * a plain 503 and nothing else runs. The log names the settings to fix, never their values: once
  * an hour while the problems stay the same, however many requests are refused. PHP keeps nothing
  * from one request to the next, and the cache may be what is broken, so a marker file in
- * storage/framework holds a digest of the problems last logged and its time; when it cannot be
- * written, the line is logged once per PHP process instead. Prepended to Laravel's global
+ * storage/framework holds a digest of the problems last logged and its time (one dated in the future
+ * is stale, and a link there is replaced, never followed). When it cannot be written, the line is
+ * logged once per PHP process instead: once per worker under PHP-FPM or mod_php, but on every
+ * request where each runs in a process of its own (CGI). Prepended to Laravel's global
  * middleware by the protected AppServiceProvider, so it runs before any other layer.
  * SecurityHeaders gives the refusal its headers.
  */
@@ -61,11 +63,12 @@ final class RefuseUnsafeDeployment
         $digest = hash('sha256', implode("\n", $problems));
         $path = self::markerPath();
         clearstatcache(true, $path);
-        $loggedAt = is_file($path) ? filemtime($path) : false;
-        if ($loggedAt !== false && $loggedAt > time() - self::LOG_INTERVAL_SECONDS && file_get_contents($path) === $digest) {
+        $loggedAt = is_file($path) && ! is_link($path) ? filemtime($path) : false;
+        $now = time();
+        if ($loggedAt !== false && $loggedAt <= $now && $loggedAt > $now - self::LOG_INTERVAL_SECONDS && file_get_contents($path) === $digest) {
             return false;
         }
-        if (! is_dir($path) && @file_put_contents($path, $digest, LOCK_EX) !== false) {
+        if (self::writeMarker($path, $digest)) {
             return true;
         }
         if (self::$loggedByThisProcess === $digest) {
@@ -74,5 +77,27 @@ final class RefuseUnsafeDeployment
         self::$loggedByThisProcess = $digest;
 
         return true;
+    }
+
+    /**
+     * Writes a new file beside the marker, never through a link (x fails on any existing name), and
+     * renames it over the marker, which replaces a link there rather than its target (and fails on a
+     * folder there).
+     */
+    private static function writeMarker(string $path, string $digest): bool
+    {
+        $written = $path.'.'.bin2hex(random_bytes(8));
+        $file = @fopen($written, 'x');
+        if ($file === false) {
+            return false;
+        }
+        $complete = fwrite($file, $digest) === strlen($digest);
+        fclose($file);
+        if ($complete && @rename($written, $path)) {
+            return true;
+        }
+        @unlink($written);
+
+        return false;
     }
 }

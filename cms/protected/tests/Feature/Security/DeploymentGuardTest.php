@@ -152,34 +152,39 @@ final class DeploymentGuardTest extends TestCase
         Log::shouldHaveReceived('critical')->twice();
     }
 
-    /** @return array<string, array{bool}> */
+    /** @return array<string, array{string|null}> */
     public static function links(): array
     {
-        return ['a link to a file' => [true], 'a link to nothing' => [false]];
+        return [
+            'a link to a file' => ['kept'],
+            'a link to a file holding the digest of the problems' => ['digest'],
+            'a link to nothing' => [null],
+        ];
     }
 
     #[DataProvider('links')]
-    public function test_a_link_at_the_marker_is_replaced_never_followed(bool $targetExists): void
+    public function test_a_link_at_the_marker_is_replaced_never_followed_nor_read(?string $target): void
     {
         config(['camis.api_tokens.salt' => 'replace-with-random-salt']);
-        $target = sys_get_temp_dir().'/marker-target-'.Str::random(12);
-        if ($targetExists) {
-            file_put_contents($target, 'kept');
+        DeploymentGuard::boot($this->app);
+        $text = $target === 'digest' ? hash('sha256', implode("\n", app(DeploymentGuard::class)->problems())) : $target;
+        $file = sys_get_temp_dir().'/marker-target-'.Str::random(12);
+        if ($text !== null) {
+            file_put_contents($file, $text);
         }
-        symlink($target, RefuseUnsafeDeployment::markerPath());
+        symlink($file, RefuseUnsafeDeployment::markerPath());
         Log::spy();
         try {
-            DeploymentGuard::boot($this->app);
             $this->get('/up')->assertStatus(503);
             $this->get('/up')->assertStatus(503);
             $this->assertFalse(is_link(RefuseUnsafeDeployment::markerPath()));
-            $this->assertSame($targetExists ? 'kept' : null, is_file($target) ? file_get_contents($target) : null);
+            $this->assertSame($text, is_file($file) ? file_get_contents($file) : null);
         } finally {
             if (is_link(RefuseUnsafeDeployment::markerPath())) {
                 unlink(RefuseUnsafeDeployment::markerPath());
             }
-            if (is_file($target)) {
-                unlink($target);
+            if (is_file($file)) {
+                unlink($file);
             }
         }
 
