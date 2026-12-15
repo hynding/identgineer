@@ -234,8 +234,8 @@ final class UploadNamesTest extends TestCase
      */
     public function test_the_admin_upload_endpoint_takes_an_encrypted_export_and_refuses_a_page(): void
     {
-        Storage::fake('local');
-        Storage::fake(config('livewire.temporary_file_upload.disk') ?: config('filesystems.default'));
+        // The disk Livewire keeps uploads on while the app runs its tests.
+        Storage::fake('tmp-for-tests');
         $url = app(GenerateSignedUploadUrl::class)->forLocal();
 
         $export = $this->post($url, ['files' => [$this->upload(random_bytes(512), 'export.tar.gz.enc', 'application/octet-stream')]]);
