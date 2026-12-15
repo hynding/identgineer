@@ -125,6 +125,8 @@ const sharedEnvironment = () => ({
   CAMIS_CORS_EXPOSE: "Retry-After",
   CAMIS_EMAIL_RESET_PASSWORD_URL: `${SITE_ORIGIN}/reset-password`,
   CAMIS_EMAIL_CONFIRMATION_REDIRECTION: `${SITE_ORIGIN}/confirmed`,
+  CAMIS_UPLOAD_ALLOWED_TYPES: "image/png,image/jpeg,image/webp",
+  CAMIS_UPLOAD_SIZE_LIMIT: "2097152",
 });
 
 /** What the servers that fail on purpose share: no database, and up whatever they answer. */

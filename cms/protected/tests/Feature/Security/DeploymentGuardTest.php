@@ -39,6 +39,7 @@ final class DeploymentGuardTest extends TestCase
             'session.secure' => true,
             'session.http_only' => true,
             'session.same_site' => 'strict',
+            'camis.upload.allowed_types' => ['image/png', 'image/jpeg', 'image/webp'],
         ]);
     }
 

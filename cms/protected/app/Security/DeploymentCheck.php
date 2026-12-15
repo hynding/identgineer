@@ -7,8 +7,9 @@ namespace App\Security;
 /**
  * What a production deployment must not be served with: debug on, an application key, token secret
  * or credential of a service the app uses (mail, Redis, Memcached, an S3 or Cloudinary disk) missing
- * or still a placeholder, mail that reaches no one, or an admin session cookie that is not Secure,
- * HttpOnly and SameSite. Every environment but the development ones (DEVELOPMENT_ENVIRONMENTS, named
+ * or still a placeholder (but AWS's keys, which the host's role may supply instead), mail that
+ * reaches no one, uploads of any type or of one a browser runs (served from the CMS's origin), or an
+ * admin session cookie that is not Secure, HttpOnly and SameSite. Every environment but the development ones (DEVELOPMENT_ENVIRONMENTS, named
  * exactly) is checked as production, so a misspelt or missing APP_ENV fails closed. Each problem
  * begins with the variable to fix and never holds its value. Framework-free (the configuration is
  * read through $config), so cms/tests/deployment-check.test.ts runs it with plain PHP;
@@ -34,6 +35,9 @@ final class DeploymentCheck
     /** What signs an admin's access token. */
     private const SECRET_LENGTH = 32;
 
+    /** Types a browser runs script in, which no upload may be: it is served from the CMS's origin. */
+    private const ACTIVE_TYPES = ['text/html', 'application/xhtml+xml', 'image/svg+xml', 'application/xml', 'text/xml', 'text/javascript', 'application/javascript'];
+
     /**
      * @param callable(string): mixed $config a configuration value by its key, as config() reads it
      *
@@ -56,6 +60,7 @@ final class DeploymentCheck
             self::redisProblem($config),
             self::memcachedProblem($config),
             ...self::diskProblems($config),
+            self::uploadTypesProblem($config('camis.upload.allowed_types')),
             $config('session.secure') === true ? null : 'SESSION_SECURE_COOKIE is not true: the admin session cookie would be sent over plain http',
             $config('session.http_only') === true ? null : 'SESSION_HTTP_ONLY is not true: scripts could read the admin session cookie',
             in_array(is_string($config('session.same_site')) ? strtolower($config('session.same_site')) : null, ['strict', 'lax'], true) ? null : 'SESSION_SAME_SITE is not strict or lax: other sites could send the admin session cookie',
@@ -123,10 +128,7 @@ final class DeploymentCheck
             'smtp' => self::smtpProblems($config),
             'postmark' => [self::isPlaceholder($config('services.postmark.key')) ? 'POSTMARK_API_KEY is missing or a placeholder' : null],
             'resend' => [self::isPlaceholder($config('services.resend.key')) ? 'RESEND_API_KEY is missing or a placeholder' : null],
-            'ses' => [
-                self::isPlaceholder($config('services.ses.key')) ? 'AWS_ACCESS_KEY_ID is missing or a placeholder' : null,
-                self::isPlaceholder($config('services.ses.secret')) ? 'AWS_SECRET_ACCESS_KEY is missing or a placeholder' : null,
-            ],
+            'ses' => self::awsProblems($config('services.ses.key'), $config('services.ses.secret')),
             default => [],
         };
     }
@@ -234,16 +236,49 @@ final class DeploymentCheck
         foreach ($disks as $disk) {
             $setting = static fn (string $key): mixed => $config("filesystems.disks.{$disk}.{$key}") ?? $config("camis.upload.disks.{$disk}.{$key}");
             $problems = [...$problems, ...match ($setting('driver')) {
-                's3' => [
-                    self::isPlaceholder($setting('key')) ? 'AWS_ACCESS_KEY_ID is missing or a placeholder' : null,
-                    self::isPlaceholder($setting('secret')) ? 'AWS_SECRET_ACCESS_KEY is missing or a placeholder' : null,
-                ],
+                's3' => self::awsProblems($setting('key'), $setting('secret')),
                 'cloudinary' => self::cloudinaryProblems($setting),
                 default => [],
             }];
         }
 
         return $problems;
+    }
+
+    /**
+     * AWS's keys, both or neither: with neither, the AWS SDK takes the host's credentials (an IAM
+     * role, its environment), which the check cannot see and so trusts.
+     *
+     * @return list<string|null>
+     */
+    private static function awsProblems(mixed $key, mixed $secret): array
+    {
+        if (($key === null || $key === '') && ($secret === null || $secret === '')) {
+            return [];
+        }
+
+        return [
+            self::isPlaceholder($key) ? 'AWS_ACCESS_KEY_ID is missing or a placeholder' : null,
+            self::isPlaceholder($secret) ? 'AWS_SECRET_ACCESS_KEY is missing or a placeholder' : null,
+        ];
+    }
+
+    /** CAMIS_UPLOAD_ALLOWED_TYPES unset lets every type through; a pattern may match an active one. */
+    private static function uploadTypesProblem(mixed $allowed): ?string
+    {
+        if (! is_array($allowed)) {
+            return 'CAMIS_UPLOAD_ALLOWED_TYPES is unset: any type could be uploaded, a page or an SVG among them, and served from the CMS';
+        }
+        foreach ($allowed as $pattern) {
+            $expression = '/^'.str_replace('\\*', '.*', preg_quote(strtolower((string) $pattern), '/')).'$/';
+            foreach (self::ACTIVE_TYPES as $type) {
+                if (preg_match($expression, $type) === 1) {
+                    return "CAMIS_UPLOAD_ALLOWED_TYPES lets through {$type}, which a browser runs script in, served from the CMS";
+                }
+            }
+        }
+
+        return null;
     }
 
     /**
