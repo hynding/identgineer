@@ -55,6 +55,7 @@ const sound = (): Settings => ({
   "session.secure": true,
   "session.http_only": true,
   "session.same_site": "strict",
+  "camis.upload.allowed_types": ["image/png", "image/jpeg", "image/webp"],
 });
 
 /** The settings each problem names: the variable it begins with. */
@@ -171,11 +172,14 @@ describe.skipIf(!hasPhp)(
         { ...sound(), "mail.default": "resend", "services.resend.key": null },
         { ...sound(), "mail.default": "ses", "services.ses.key": "k", "services.ses.secret": "" },
         { ...sound(), "mail.default": "sendmail", "mail.mailers.smtp.password": null },
+        // Neither key: the AWS SDK takes the host's credentials (an IAM role).
+        { ...sound(), "mail.default": "ses", "services.ses.key": null, "services.ses.secret": "" },
       );
       expect(answers.map(named)).toEqual([
         ["POSTMARK_API_KEY"],
         ["RESEND_API_KEY"],
         ["AWS_SECRET_ACCESS_KEY"],
+        [],
         [],
       ]);
     });
@@ -299,6 +303,15 @@ describe.skipIf(!hasPhp)(
           "camis.upload.disks.cloudinary.url": `cloudinary://${random(6)}:${random(12)}@cloud`,
         }),
         cloudinary({ "camis.upload.disks.cloudinary.url": "cloudinary://replace-me" }),
+        // Neither key, the AWS SDK takes the host's credentials (an IAM role); one alone is a mistake.
+        s3({ "filesystems.default": "s3", "filesystems.disks.s3.key": null }),
+        s3({ "camis.upload.disk": "s3", "filesystems.disks.s3.key": "" }),
+        s3({ "filesystems.default": "s3", "filesystems.disks.s3.key": random(10) }),
+        s3({
+          "filesystems.default": "s3",
+          "filesystems.disks.s3.key": null,
+          "filesystems.disks.s3.secret": random(20),
+        }),
       );
       expect(answers.map(named)).toEqual([
         ["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"],
@@ -309,6 +322,38 @@ describe.skipIf(!hasPhp)(
         [],
         [],
         ["CLOUDINARY_KEY", "CLOUDINARY_SECRET"],
+        [],
+        [],
+        ["AWS_SECRET_ACCESS_KEY"],
+        ["AWS_ACCESS_KEY_ID"],
+      ]);
+    });
+
+    // An upload is served from the CMS's origin: a page or an SVG there could run script as the CMS.
+    it("refuses uploads of any type, or of a type a browser runs, and accepts images or none", () => {
+      const uploads = (types: string[] | null): Settings => ({
+        ...sound(),
+        "camis.upload.allowed_types": types,
+      });
+      const answers = check(
+        uploads(null),
+        uploads(["image/*"]),
+        uploads(["*/*"]),
+        uploads(["image/png", "TEXT/HTML"]),
+        uploads(["application/xhtml+xml"]),
+        uploads(["image/svg+xml"]),
+        uploads(["text/*"]),
+        uploads(["application/xml"]),
+        uploads(["application/javascript"]),
+        uploads(["image/png", "image/jpeg", "image/webp"]),
+        uploads(["image/png", "application/pdf"]),
+        uploads([]),
+      );
+      expect(answers.map(named)).toEqual([
+        ...Array.from({ length: 9 }, () => ["CAMIS_UPLOAD_ALLOWED_TYPES"]),
+        [],
+        [],
+        [],
       ]);
     });
 
