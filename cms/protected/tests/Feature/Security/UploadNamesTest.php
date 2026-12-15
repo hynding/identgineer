@@ -134,7 +134,7 @@ final class UploadNamesTest extends TestCase
     {
         $request = Request::create('/any', 'POST', [], [], ['files' => $files]);
 
-        return (new RefuseMisnamedUploads)->handle($request, static fn (): Response => new Response('passed on'));
+        return (new RefuseMisnamedUploads())->handle($request, static fn (): Response => new Response('passed on'));
     }
 
     /** A tar archive's first block: a member's name, and the ustar mark where tar keeps it. */
@@ -223,7 +223,7 @@ final class UploadNamesTest extends TestCase
         $png = (string) base64_decode(self::PNG, true);
         $request = Request::create('/any', 'POST', [], [], ['data' => ['gallery' => [['image' => $this->upload($png, 's.html', 'image/png')]]]]);
 
-        $answer = (new RefuseMisnamedUploads)->handle($request, static fn (): Response => new Response('passed on'));
+        $answer = (new RefuseMisnamedUploads())->handle($request, static fn (): Response => new Response('passed on'));
 
         $this->assertSame(400, $answer->getStatusCode());
     }
