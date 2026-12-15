@@ -146,8 +146,8 @@ A placeholder is a value that is empty, begins with `replace-`, or is `secret`, 
   would still send it. PHP must be attached with `AddHandler` or `SetHandler` (as cPanel and most
   shared hosts do), so a request reaches `public/.htaccess` before PHP: where PHP-FPM is wired in
   the server configuration with `ProxyPassMatch` (`^/(.*\.php)$`), every request ending in `.php`
-  is proxied before any `.htaccess` is read, none of its rules apply to it (an uploaded script
-  included), and only the app's refusal of misnamed uploads stands between an upload and PHP.
+  is proxied before any `.htaccess` is read and none of its rules apply to it. There, what keeps a
+  script out of `public/` is only the app's own guard on what it stores (below), not Apache.
 - **The document root at `public/`.** Where the host cannot, the app directory's `.htaccess`
   (`cms/protected/.htaccess`) sends every request into `public/`, so `.env`, `storage/` and `vendor/`
   are never served, and refuses everything without `mod_rewrite`. Apache reads either file only where
@@ -177,14 +177,39 @@ A placeholder is a value that is empty, begins with `replace-`, or is `secret`, 
   can make. CI runs both files in Ubuntu's Apache, with `index.php` and planted scripts run as CGI
   and inside Apache (as mod_php runs them), in both document-root layouts
   (`cms/tests/htaccess.apache.test.ts`).
-- **Uploads named as what they are.** camis stores an upload under its name's extension, which
-  decides how any server sends it, Apache or not. So the app refuses, with a 400 and before any
-  route reads it (`cms/protected/app/Security/RefuseMisnamedUploads.php`), a request carrying a file
-  with an extension anywhere in its name that a host runs or a browser runs script in (the scripts
-  and pages above, SVG, XML, JavaScript, `.htaccess`), an image under a name that is not its type's
-  (PNG bytes named `s.jpg`, `s` or `s.png.`), or a file named as an image that is not that image.
-  Anything else, such as the admin's encrypted export (`.tar.gz.enc`), an archive or a CSV, goes to
-  the app's own type rules (`CAMIS_UPLOAD_ALLOWED_TYPES` for the API's uploads) untouched.
+- **Uploads named as what they are.** camis stores a file under its name's extension, which decides
+  how any server sends it, Apache or not. One rule (`cms/protected/app/Security/UploadNames.php`)
+  says what may not be stored where the web server serves: a name beginning with a dot (`.htaccess`,
+  `.user.ini`) or `web.config`, an extension anywhere in a name or folder name that a host runs or a
+  browser runs script in (the scripts and pages above, SVG, XML, JavaScript, Flash), an image under
+  a name that is not its type's (PNG bytes named `s.jpg`, `s` or `s.png.`), or a file named as an
+  image that is not that image. Anything else, such as the admin's encrypted export
+  (`.tar.gz.enc`), an archive or a CSV, goes to the app's own type rules
+  (`CAMIS_UPLOAD_ALLOWED_TYPES` for the API's uploads) untouched. It is held twice: an upload
+  request carrying such a file is refused with a 400 (`RefuseMisnamedUploads.php`, the content API
+  and the admin's uploads), and every write to a local disk under `public/` or `storage/app/public`
+  skips such a file and logs a warning (`GuardedPublicDisk.php`). The second covers what comes with
+  no upload request: a data import (`php artisan strapi:import`, the admin's Data Transfer, a push
+  transfer), whose skipped files are in the log, not in the import's summary, and whose rows for
+  them point at nothing. It does not cover a disk that is not local (S3, Cloudinary), whose files
+  another host serves, nor files copied into `public/` outside the app (FTP, a deploy).
+- **No `.htaccess` below `public/` but the app's.** Apache reads a `.htaccess` in every folder it
+  serves, and one in `uploads/` replaces the rewrite rules of `public/.htaccess` for that folder and
+  may hand any extension to a script handler: nothing the parent file says can stop it. The app
+  never stores one (above), but where the host allows server or virtual-host configuration, turn
+  them off for the upload folders, so a file put there any other way changes nothing:
+
+  ```apache
+  <Directory "/path/to/app/public/uploads">
+      AllowOverride None
+  </Directory>
+  <Directory "/path/to/app/storage/app/public">
+      AllowOverride None
+  </Directory>
+  ```
+
+  The second is the folder `php artisan storage:link` publishes as `public/storage`.
+
 - **HTTPS, and the proxy in front of the app trusted.** Behind a proxy or load balancer that ends TLS,
   Laravel sees the proxy's address and plain `http` until the proxy is trusted (`trustProxies`): add
   `$middleware->trustProxies(at: [...])` (the proxy's addresses) inside `->withMiddleware(...)` in
