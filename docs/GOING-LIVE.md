@@ -143,7 +143,11 @@ A placeholder is a value that is empty, begins with `replace-`, or is `secret`, 
 - **PHP 8.3 or newer**, with the extensions Laravel and Filament need. Set `expose_php` to `Off` in
   `php.ini` too: the front controller (`cms/protected/public/index.php`) removes `X-Powered-By` before
   anything else runs and `public/.htaccess` drops it, but a PHP file the host runs some other way
-  would still send it.
+  would still send it. PHP must be attached with `AddHandler` or `SetHandler` (as cPanel and most
+  shared hosts do), so a request reaches `public/.htaccess` before PHP: where PHP-FPM is wired in
+  the server configuration with `ProxyPassMatch` (`^/(.*\.php)$`), every request ending in `.php`
+  is proxied before any `.htaccess` is read, none of its rules apply to it (an uploaded script
+  included), and only the app's refusal of misnamed uploads stands between an upload and PHP.
 - **The document root at `public/`.** Where the host cannot, the app directory's `.htaccess`
   (`cms/protected/.htaccess`) sends every request into `public/`, so `.env`, `storage/` and `vendor/`
   are never served, and refuses everything without `mod_rewrite`. Apache reads either file only where
@@ -173,10 +177,14 @@ A placeholder is a value that is empty, begins with `replace-`, or is `secret`, 
   can make. CI runs both files in Ubuntu's Apache, with `index.php` and planted scripts run as CGI
   and inside Apache (as mod_php runs them), in both document-root layouts
   (`cms/tests/htaccess.apache.test.ts`).
-- **Uploads named as what they are.** The app refuses, with a 400, any request carrying a file whose
-  name's extension is not one of the type its content shows (PNG bytes named `s.html`, `s.inc` or
-  `s`), before any route reads it (`cms/protected/app/Security/RefuseMisnamedUploads.php`): camis
-  stores an upload under that extension, which decides how any server sends it, Apache or not.
+- **Uploads named as what they are.** camis stores an upload under its name's extension, which
+  decides how any server sends it, Apache or not. So the app refuses, with a 400 and before any
+  route reads it (`cms/protected/app/Security/RefuseMisnamedUploads.php`), a request carrying a file
+  with an extension anywhere in its name that a host runs or a browser runs script in (the scripts
+  and pages above, SVG, XML, JavaScript, `.htaccess`), an image under a name that is not its type's
+  (PNG bytes named `s.jpg`, `s` or `s.png.`), or a file named as an image that is not that image.
+  Anything else, such as the admin's encrypted export (`.tar.gz.enc`), an archive or a CSV, goes to
+  the app's own type rules (`CAMIS_UPLOAD_ALLOWED_TYPES` for the API's uploads) untouched.
 - **HTTPS, and the proxy in front of the app trusted.** Behind a proxy or load balancer that ends TLS,
   Laravel sees the proxy's address and plain `http` until the proxy is trusted (`trustProxies`): add
   `$middleware->trustProxies(at: [...])` (the proxy's addresses) inside `->withMiddleware(...)` in
