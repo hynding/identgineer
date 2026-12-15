@@ -31,10 +31,7 @@ final class UploadNames
      */
     public static function pathRefusal(string $path): ?string
     {
-        foreach (explode('/', strtolower(str_replace('\\', '/', $path))) as $name) {
-            if ($name === '') {
-                continue;
-            }
+        foreach (explode('/', strtolower($path)) as $name) {
             if (str_starts_with($name, '.') || in_array($name, self::HOST_SETTINGS, true)) {
                 return "File name '{$name}' is not allowed";
             }
