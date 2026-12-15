@@ -1,4 +1,5 @@
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -42,13 +43,48 @@ const SERVED: Record<string, string> = {
   "/fonts/filament/inter.woff2": "font",
   "/favicon.ico": "icon",
   "/robots.txt": "User-agent: *",
-  "/uploads/photo.jpg": "photo",
-  "/storage/avatar.png": "avatar",
   "/.well-known/acme-challenge/token-for-the-host": "challenge",
 };
 
+/**
+ * What people may upload (cms/.env.example, CAMIS_UPLOAD_ALLOWED_TYPES: PNG, JPEG and WebP), with
+ * the type Apache serves each as, whatever its name says and whatever types the host knows.
+ */
+const UPLOADED_IMAGES: Record<string, string> = {
+  "/uploads/photo.jpg": "image/jpeg",
+  "/uploads/photo.jpeg": "image/jpeg",
+  "/uploads/PHOTO.PNG": "image/png",
+  "/uploads/photo.webp": "image/webp",
+  "/uploads/page.html.png": "image/png",
+  "/storage/avatar.png": "image/png",
+};
+
+/** A page, or a kind the browser may run or the host may parse, stored as uploaded: never served. */
+const UPLOADED_PAGES = [
+  "/uploads/s.html",
+  "/uploads/s.htm",
+  "/uploads/S.HTML",
+  "/uploads/s.xhtml",
+  "/uploads/s.shtml",
+  "/uploads/s.inc",
+  "/uploads/s.svg",
+  "/uploads/s.svgz",
+  "/uploads/s.xml",
+  "/uploads/s.txt",
+  "/uploads/s.pdf",
+  "/uploads/s.gif",
+  "/uploads/s.avif",
+  "/uploads/s.png.html",
+  "/uploads/s.jpg.svg",
+  "/uploads/s",
+  "/storage/s.html",
+  "/storage/s.svg",
+];
+
+const PAGE = "<!doctype html><script>alert(document.domain)</script>";
+
 /** The app as it is deployed: its secrets and code beside public/, and leftovers a deploy may leave. */
-const app = (frontController = FRONT_CONTROLLER): string => {
+const app = (frontController = FRONT_CONTROLLER, planted: Record<string, string> = {}): string => {
   const root = mkdtempSync(join(tmpdir(), "cms-apache-"));
   const files: Record<string, string> = {
     ".env": PLANTED,
@@ -57,6 +93,8 @@ const app = (frontController = FRONT_CONTROLLER): string => {
     "vendor/autoload.php": PLANTED,
     "public/index.php": frontController,
     ...Object.fromEntries(Object.entries(SERVED).map(([path, text]) => [`public${path}`, text])),
+    ...Object.fromEntries(Object.keys(UPLOADED_IMAGES).map((path) => [`public${path}`, "image"])),
+    ...Object.fromEntries(UPLOADED_PAGES.map((path) => [`public${path}`, PAGE])),
     "public/.env": PLANTED,
     "public/.user.ini": PLANTED,
     "public/.git/config": PLANTED,
@@ -81,6 +119,7 @@ const app = (frontController = FRONT_CONTROLLER): string => {
     "public/storage/shell.phar": PLANTED,
     "public/.well-known/.hidden": PLANTED,
     "public/.well-known-not/file": PLANTED,
+    ...planted,
   };
   for (const [path, text] of Object.entries(files)) {
     mkdirSync(dirname(join(root, path)), { recursive: true });
@@ -105,6 +144,23 @@ const ask = async (apache: RunningApache, path: string): Promise<Answer> => {
     body: await response.text(),
   };
 };
+
+/** The answer's header lines as sent, each name lower-cased, a repeated one as often as it came. */
+const rawHeaderNames = (apache: RunningApache, path: string): Promise<string[]> =>
+  new Promise((resolve, reject) => {
+    request(`${apache.origin}${path}`, (response) => {
+      response.resume();
+      response.on("end", () => {
+        resolve(
+          response.rawHeaders
+            .filter((_, index) => index % 2 === 0)
+            .map((name) => name.toLowerCase()),
+        );
+      });
+    })
+      .on("error", reject)
+      .end();
+  });
 
 /** The headers of `answer` that Apache's set names, as sent. */
 const hardening = (answer: Answer): Record<string, string> =>
@@ -204,6 +260,23 @@ describe.each([
     expect(answer.headers.location).toBeUndefined();
   });
 
+  it.each(Object.entries(UPLOADED_IMAGES))(
+    "serves %s, an uploaded image, as %s, with the headers",
+    async (path, type) => {
+      const answer = await ask(apache, path);
+      expect([answer.status, answer.body], apache.errors()).toEqual([200, "image"]);
+      expect(answer.headers["content-type"]).toBe(type);
+      expect(hardening(answer)).toEqual(APACHE_HEADERS);
+    },
+  );
+
+  it.each(UPLOADED_PAGES)("answers %s, uploaded, as missing, with the headers", async (path) => {
+    const answer = await ask(apache, path);
+    expect(answer.status).toBe(404);
+    expect(answer.body).not.toContain(PAGE);
+    expect(hardening(answer)).toEqual(APACHE_HEADERS);
+  });
+
   it.each(LEFTOVERS)("answers %s as missing, with the headers", async (path) => {
     const answer = await ask(apache, path);
     expect(answer.status).toBe(404);
@@ -295,20 +368,82 @@ const CGI_FRONT_CONTROLLER = [
   "",
 ].join("\n");
 
-describe("Apache with the app's .htaccess files and index.php run as a CGI script", () => {
+/**
+ * A script anywhere but index.php, as a host that hands each of these extensions to its handler
+ * would run it: it says so in its answer.
+ */
+const STAND_IN = [
+  "#!/bin/sh",
+  "printf 'Status: 200 OK\\r\\nContent-Type: text/html\\r\\n\\r\\nthe script ran'",
+  "",
+].join("\n");
+const RAN = "the script ran";
+const STAND_INS = [
+  "uploads/shell.php",
+  "uploads/SHELL.PHP",
+  "uploads/shell.phtml",
+  "uploads/shell.phar",
+  "uploads/shell.inc",
+  "uploads/shell.php.png",
+  "uploads/a.php",
+  "uploads/page.html",
+  "storage/shell.php",
+];
+
+/**
+ * Asked for a script, by its name or with a path after it (which a handler takes as the script's
+ * path info), Apache answers missing and runs nothing.
+ */
+const SCRIPT_PATHS = [
+  "/uploads/shell.php",
+  "/uploads/SHELL.PHP",
+  "/uploads/shell.phtml",
+  "/uploads/shell.phar",
+  "/uploads/shell.inc",
+  "/uploads/shell.php.png",
+  "/uploads/page.html",
+  "/uploads/shell.php/x.png",
+  "/uploads/shell.phtml/a.jpg",
+  "/uploads/shell.phar/a",
+  "/uploads/shell.php/",
+  "/uploads/SHELL.PHP/x.png",
+  "/uploads/shell.inc/x.png",
+  "/uploads/page.html/x.png",
+  "/uploads/a.php/b.php/c.png",
+  "/storage/shell.php/x.jpg",
+  "/info.php",
+  "/info.php/x.png",
+  "/index.php/api/pages",
+  "/index.php/x.png",
+];
+
+describe.each([
+  { layout: "the document root at public/", inRoot: "public/", paths: SCRIPT_PATHS },
+  {
+    layout: "the document root at the app directory",
+    inRoot: "",
+    paths: [...SCRIPT_PATHS, "/public/uploads/shell.php/x.png", "/public/index.php/api/pages"],
+  },
+])("Apache with the app's .htaccess files and scripts run as CGI, $layout", ({ inRoot, paths }) => {
   let dir: string;
   let apache: RunningApache;
 
   beforeAll(async () => {
-    dir = app(CGI_FRONT_CONTROLLER);
-    // A host that runs every .php file it is asked for, as many do.
+    dir = app(
+      CGI_FRONT_CONTROLLER,
+      Object.fromEntries(STAND_INS.map((path) => [`public/${path}`, STAND_IN])),
+    );
+    // A folder named as a script, holding an image: only an image.
+    mkdirSync(join(dir, "public", "uploads", "x.php"));
+    writeFileSync(join(dir, "public", "uploads", "x.php", "photo.png"), "image");
+    // A host that runs every file with one of these extensions, as many do.
     apache = await startApache({
       install: apacheInstall(),
-      root: join(dir, "public"),
+      root: inRoot === "" ? dir : join(dir, "public"),
       port: PORT,
       modules: ["mpm_prefork", ...HOST_MODULES.filter((name) => name !== "mpm_event"), "cgi"],
-      hostSettings: ["Options +ExecCGI", "AddHandler cgi-script .php"],
-      scripts: ["index.php"],
+      hostSettings: ["Options +ExecCGI", "AddHandler cgi-script .php .phtml .phar .html .inc"],
+      scripts: ["index.php", ...STAND_INS].map((path) => (inRoot === "" ? `public/${path}` : path)),
     });
   }, 30_000);
 
@@ -336,15 +471,69 @@ describe("Apache with the app's .htaccess files and index.php run as a CGI scrip
     expect(answer.headers["x-powered-by"]).toBeUndefined();
   });
 
-  it.each(["/uploads/shell.php", "/uploads/shell.php.jpg", "/info.php"])(
-    "runs no script but index.php: %s is missing",
-    async (path) => {
-      const answer = await ask(apache, path);
-      expect(answer.status).toBe(404);
-      expect(answer.body).not.toContain(PLANTED);
-      expect(hardening(answer)).toEqual(APACHE_HEADERS);
-    },
-  );
+  it.each(paths)("runs no script but index.php: %s is missing", async (path) => {
+    const answer = await ask(apache, path);
+    expect(answer.status, apache.errors()).toBe(404);
+    expect(answer.body).not.toContain(RAN);
+    expect(answer.body).not.toContain('{"from":"laravel"}');
+    expect(hardening(answer)).toEqual(APACHE_HEADERS);
+  });
+
+  it("serves an image in a folder named as a script, as an image", async () => {
+    const answer = await ask(apache, "/uploads/x.php/photo.png");
+    expect([answer.status, answer.body], apache.errors()).toEqual([200, "image"]);
+    expect(answer.headers["content-type"]).toBe("image/png");
+  });
+});
+
+/**
+ * index.php run inside Apache by a handler that puts its headers where Apache's own go, as mod_php
+ * does (CGI and PHP-FPM answers are kept apart from them): a Lua script stands in for it.
+ */
+const IN_PROCESS_FRONT_CONTROLLER = [
+  "function handle(r)",
+  '  r.content_type = "application/json"',
+  ...Object.keys(APACHE_HEADERS).map((name) => `  r.headers_out["${name}"] = "as Laravel sent it"`),
+  '  r:puts(\'{"from":"laravel"}\')',
+  "  return apache2.OK",
+  "end",
+  "",
+].join("\n");
+
+describe("Apache with the app's .htaccess files and index.php run inside Apache", () => {
+  let dir: string;
+  let apache: RunningApache;
+
+  beforeAll(async () => {
+    dir = app(IN_PROCESS_FRONT_CONTROLLER);
+    apache = await startApache({
+      install: apacheInstall(),
+      root: join(dir, "public"),
+      port: PORT,
+      modules: [...HOST_MODULES, "lua"],
+      hostSettings: ["AddHandler lua-script .php"],
+    });
+  }, 30_000);
+
+  afterAll(async () => {
+    await apache.stop();
+    rmSync(dir, { recursive: true, force: true });
+  }, 30_000);
+
+  it("keeps each header Laravel sent, once", async () => {
+    const answer = await ask(apache, "/api/pages");
+    expect([answer.status, answer.body], apache.errors()).toEqual([200, '{"from":"laravel"}']);
+    expect(hardening(answer)).toEqual(
+      Object.fromEntries(Object.keys(APACHE_HEADERS).map((name) => [name, "as Laravel sent it"])),
+    );
+    const names = await rawHeaderNames(apache, "/api/pages");
+    for (const name of Object.keys(APACHE_HEADERS)) {
+      expect(
+        names.filter((sent) => sent === name),
+        name,
+      ).toHaveLength(1);
+    }
+  });
 });
 
 describe.each(["rewrite", "headers"])("Apache without mod_%s", (missing) => {
