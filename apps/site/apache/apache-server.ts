@@ -52,6 +52,11 @@ export interface ApacheOptions {
   readonly hostSettings?: readonly string[];
   /** Files of the site, by their path in it, left executable: a CGI script the host runs. */
   readonly scripts?: readonly string[];
+  /**
+   * The host's server or virtual-host settings, outside the site's folder section, given the path
+   * the site is served from (a `<Directory>` for one of its folders, say).
+   */
+  readonly serverSettings?: (site: string) => readonly string[];
 }
 
 export interface RunningApache {
@@ -73,6 +78,7 @@ function configuration(
   port: number,
   modules: readonly string[],
   hostSettings: readonly string[],
+  serverSettings: readonly string[],
 ): string {
   const asRoot = process.getuid?.() === 0;
   return [
@@ -95,6 +101,7 @@ function configuration(
     "  Require all granted",
     ...hostSettings.map((setting) => `  ${setting}`),
     "</Directory>",
+    ...serverSettings,
     "",
   ].join("\n");
 }
@@ -132,6 +139,8 @@ function readableByAll(path: string): void {
   chmodSync(path, 0o755);
   for (const entry of readdirSync(path, { withFileTypes: true })) {
     const full = join(path, entry.name);
+    // A link is left as it is: its target is made readable where the walk reaches it.
+    if (entry.isSymbolicLink()) continue;
     if (entry.isDirectory()) readableByAll(full);
     else chmodSync(full, 0o644);
   }
@@ -149,16 +158,18 @@ export async function startApache({
   modules = HOST_MODULES,
   hostSettings = [],
   scripts = [],
+  serverSettings = () => [],
 }: ApacheOptions): Promise<RunningApache> {
   const folder = mkdtempSync(join(tmpdir(), "site-apache-"));
   const site = join(folder, "www");
-  cpSync(root, site, { recursive: true });
+  // A relative link stays relative, so it points into the copy as it did into the site.
+  cpSync(root, site, { recursive: true, verbatimSymlinks: true });
   readableByAll(folder);
   for (const script of scripts) chmodSync(join(site, script), 0o755);
   writeFileSync(join(folder, "mime.types"), "");
   writeFileSync(
     join(folder, "apache.conf"),
-    configuration(install, site, folder, port, modules, hostSettings),
+    configuration(install, site, folder, port, modules, hostSettings, serverSettings(site)),
   );
   const child = spawn(install.binary, ["-f", join(folder, "apache.conf"), "-D", "FOREGROUND"], {
     env: {

@@ -1,4 +1,12 @@
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -509,6 +517,83 @@ describe.each([
     expect(answer.headers["content-type"]).toBe("image/png");
   });
 });
+
+/**
+ * The server settings docs/GOING-LIVE.md gives for the upload folders, from the one file it shows
+ * them from: no `.htaccess` is read there, so one put there some other way changes nothing.
+ */
+const UPLOAD_FOLDERS = readFileSync(
+  new URL("../../docs/apache/upload-folders.conf", import.meta.url),
+  "utf8",
+);
+const GOING_LIVE = readFileSync(new URL("../../docs/GOING-LIVE.md", import.meta.url), "utf8");
+
+/** A `.htaccess` that hands images to a script handler, as one put in an upload folder could. */
+const CHILD_HTACCESS = "RewriteEngine On\nOptions +ExecCGI\nAddHandler cgi-script .png\n";
+
+/** Both upload folders, as served: uploads/, and storage/, storage:link's link to storage/app/public. */
+const UPLOADED_SCRIPTS = ["/uploads/y.png", "/storage/y.png"];
+
+describe("the server settings for the upload folders", () => {
+  it("are the ones docs/GOING-LIVE.md shows", () => {
+    const shown = [...GOING_LIVE.matchAll(/```apache\n([\s\S]*?)```/g)]
+      .map((match) => (match[1] ?? "").replace(/^ {2}/gm, ""))
+      .filter((block) => block.includes("AllowOverride None"));
+    expect(shown).toEqual([UPLOAD_FOLDERS]);
+  });
+});
+
+describe.each([
+  { settings: "the host's own", documented: false },
+  { settings: "the documented ones", documented: true },
+])(
+  "Apache with a .htaccess put in each upload folder, and $settings server settings",
+  ({ documented }) => {
+    let dir: string;
+    let apache: RunningApache;
+
+    beforeAll(async () => {
+      dir = app(CGI_FRONT_CONTROLLER, {
+        "public/uploads/y.png": STAND_IN,
+        "public/uploads/.htaccess": CHILD_HTACCESS,
+        "storage/app/public/y.png": STAND_IN,
+        "storage/app/public/.htaccess": CHILD_HTACCESS,
+      });
+      // public/storage as php artisan storage:link makes it: a link to storage/app/public.
+      rmSync(join(dir, "public", "storage"), { recursive: true, force: true });
+      symlinkSync(join("..", "storage", "app", "public"), join(dir, "public", "storage"));
+      apache = await startApache({
+        install: apacheInstall(),
+        root: dir,
+        port: PORT,
+        modules: ["mpm_prefork", ...HOST_MODULES.filter((name) => name !== "mpm_event"), "cgi"],
+        scripts: ["public/index.php", "public/uploads/y.png", "storage/app/public/y.png"],
+        serverSettings: (site) =>
+          documented ? UPLOAD_FOLDERS.replaceAll("/path/to/app", site).split("\n") : [],
+      });
+    }, 30_000);
+
+    afterAll(async () => {
+      await apache.stop();
+      rmSync(dir, { recursive: true, force: true });
+    }, 30_000);
+
+    it.each(UPLOADED_SCRIPTS)(
+      documented
+        ? "serves %s as the image it is named, running nothing"
+        : "runs %s as a script: nothing in public/.htaccess stops it",
+      async (path) => {
+        const answer = await ask(apache, path);
+        if (documented) {
+          expect([answer.status, answer.body], apache.errors()).toEqual([200, STAND_IN]);
+          expect(answer.headers["content-type"]).toBe("image/png");
+        } else {
+          expect(answer.body, apache.errors()).toBe(RAN);
+        }
+      },
+    );
+  },
+);
 
 /**
  * index.php run inside Apache by a handler that puts its headers where Apache's own go, as mod_php
