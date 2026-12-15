@@ -55,7 +55,7 @@ const UPLOADED_IMAGES: Record<string, string> = {
   "/uploads/photo.jpeg": "image/jpeg",
   "/uploads/PHOTO.PNG": "image/png",
   "/uploads/photo.webp": "image/webp",
-  "/uploads/page.html.png": "image/png",
+  "/uploads/page.svg.png": "image/png",
   "/storage/avatar.png": "image/png",
 };
 
@@ -75,6 +75,7 @@ const UPLOADED_PAGES = [
   "/uploads/s.gif",
   "/uploads/s.avif",
   "/uploads/s.png.html",
+  "/uploads/s.html.png",
   "/uploads/s.jpg.svg",
   "/uploads/s",
   "/storage/s.html",
