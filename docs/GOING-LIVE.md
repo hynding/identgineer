@@ -190,25 +190,30 @@ A placeholder is a value that is empty, begins with `replace-`, or is `secret`, 
   and the admin's uploads), and every write to a local disk under `public/` or `storage/app/public`
   skips such a file and logs a warning (`GuardedPublicDisk.php`). The second covers what comes with
   no upload request: a data import (`php artisan strapi:import`, the admin's Data Transfer, a push
-  transfer), whose skipped files are in the log, not in the import's summary, and whose rows for
-  them point at nothing. It does not cover a disk that is not local (S3, Cloudinary), whose files
-  another host serves, nor files copied into `public/` outside the app (FTP, a deploy).
+  transfer), whose skipped files are named only in the log: the import's summary still counts
+  them among the files imported until camis reports them, and their rows point at nothing. It does
+  not cover a disk that is not local (S3, Cloudinary), whose files another host serves, nor files
+  copied into `public/` outside the app (FTP, a deploy). It guards a local disk by its root, so configure no disk rooted above a served folder (`base_path()`, `storage_path('app')`), whose writes into `public/` or `storage/app/public` are not checked, nor a `scoped` disk over `public`, whose prefix the guarded disk does not keep.
 - **No `.htaccess` below `public/` but the app's.** Apache reads a `.htaccess` in every folder it
   serves, and one in `uploads/` replaces the rewrite rules of `public/.htaccess` for that folder and
   may hand any extension to a script handler: nothing the parent file says can stop it. The app
   never stores one (above), but where the host allows server or virtual-host configuration, turn
-  them off for the upload folders, so a file put there any other way changes nothing:
+  them off for the upload folders, so a file put there any other way changes nothing
+  (`docs/apache/upload-folders.conf`, which `cms/tests/htaccess.apache.test.ts` runs against a
+  `.htaccess` planted in each):
 
   ```apache
   <Directory "/path/to/app/public/uploads">
       AllowOverride None
   </Directory>
-  <Directory "/path/to/app/storage/app/public">
+  <Directory "/path/to/app/public/storage">
       AllowOverride None
   </Directory>
   ```
 
-  The second is the folder `php artisan storage:link` publishes as `public/storage`.
+  The second must name the link `php artisan storage:link` makes, `public/storage`, not its target
+  `storage/app/public`: Apache matches `<Directory>` against the path it walks to serve
+  `/storage/…`, which goes through the link, and reads each `.htaccess` along that path.
 
 - **HTTPS, and the proxy in front of the app trusted.** Behind a proxy or load balancer that ends TLS,
   Laravel sees the proxy's address and plain `http` until the proxy is trusted (`trustProxies`): add
