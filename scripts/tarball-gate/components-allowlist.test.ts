@@ -45,7 +45,7 @@ describe("the components allowlist", () => {
   it("fails a stray lazy-bundle chunk, because the count of p-{hash}.js files is exact", () => {
     const files = [...expectedTarball(), { path: "dist/identgineer/p-evil1234.js", bytes: 10 }];
     expect(problemsOf(files)).toEqual([
-      expect.stringMatching(/^28 files match dist\/identgineer\/p-\{hash\}\.js, more than the 27/),
+      expect.stringMatching(/^33 files match dist\/identgineer\/p-\{hash\}\.js, more than the 32/),
     ]);
   });
 

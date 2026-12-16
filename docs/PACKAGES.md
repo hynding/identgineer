@@ -235,7 +235,7 @@ has a pattern for its stem, in `dist/esm` and in `dist/cjs` each, that matches e
 (`dist/esm/focus-{hash}.js 1 1 <bytes>`), so a chunk that is added, renamed or gone is a diff to
 review, and a file merely named like a chunk (`evil-abcdefgh.js`) is unexpected. The two
 patterns whose names are only hashes have their counts pinned too: `p-{hex}.entry.js` is the number
-of groups in `stencil-bundles.ts` (13) and `p-{hash}.js` is 27. `scripts/tarball-gate/components-allowlist.test.ts`
+of groups in `stencil-bundles.ts` (13) and `p-{hash}.js` is 32. `scripts/tarball-gate/components-allowlist.test.ts`
 holds the committed allowlist to these three cases.
 
 ## The React wrappers
