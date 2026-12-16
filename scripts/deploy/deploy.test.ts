@@ -174,7 +174,12 @@ let trees = 0;
 function siteTree(name: string): string {
   const directory = join(scratch, `site-${String((trees += 1))}`);
   const headers: HeadersFile = {
-    headers: { "Content-Security-Policy": "default-src 'self'", "X-Frame-Options": "DENY" },
+    headers: {
+      "Content-Security-Policy": "default-src 'self'",
+      "Strict-Transport-Security": "max-age=63072000",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+    },
     assets: {},
     files: {},
   };
@@ -233,6 +238,8 @@ describe("a site deploy", () => {
     const built = siteTree("B");
     const headers = {
       "Content-Security-Policy": "default-src 'self'",
+      "Integrity-Policy": "blocked-destinations=(script)",
+      "Strict-Transport-Security": "max-age=63072000",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY",
     };
@@ -337,7 +344,11 @@ describe("a rollback (criterion 3)", () => {
   });
 
   it("serves a release named by its id", async () => {
-    await deploySite(context(), { id: ID(3), directory: siteTree("C"), siteUrl });
+    // Kept, though neither current nor previous once C is deployed.
+    await deploySite(
+      { ...context(), keepReleases: 3 },
+      { id: ID(3), directory: siteTree("C"), siteUrl },
+    );
     await rollback(context(), { target: "site", to: ID(1), siteUrl, backendUrl });
     expect(await servedPage()).toBe("<p>A</p>");
   });

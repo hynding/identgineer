@@ -72,7 +72,6 @@ describe("rsyncArguments", () => {
       "--recursive",
       "--times",
       "--chmod=D755,F644",
-      "--timeout=120",
       "-e",
       `ssh ${OPTIONS.join(" ")}`,
       "--",
