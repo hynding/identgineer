@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { PLACEHOLDER_SITE_URL } from "../../apps/site/scripts/site-url.ts";
 import { dryRunFrom, liveRefusals, readDeployConfig } from "./config.ts";
@@ -96,13 +97,29 @@ describe("readDeployConfig", () => {
         DEPLOY_KNOWN_HOSTS: "a,deploy.example.org x y",
       }).knownHosts,
     ).toBe("a,deploy.example.org x y");
-    // A hashed entry cannot be read, and is taken as it is.
+  });
+
+  it("reads a hashed line as ssh does, and takes it only when it hashes the host's name", () => {
+    // As `ssh-keygen -H` writes it: HMAC-SHA1 of the name, keyed by a random salt.
+    const hashed = (name: string): string => {
+      const salt = Buffer.from("0123456789abcdefghij");
+      const hash = createHmac("sha1", salt).update(name).digest("base64");
+      return `|1|${salt.toString("base64")}|${hash} ssh-ed25519 AAAAfake`;
+    };
+    expect(() =>
+      readDeployConfig({ ...REAL, DEPLOY_KNOWN_HOSTS: hashed("[deploy.example.org]:2222") }),
+    ).not.toThrow();
+    for (const other of ["deploy.example.org", "[other.example.org]:2222"]) {
+      expect(() => readDeployConfig({ ...REAL, DEPLOY_KNOWN_HOSTS: hashed(other) })).toThrow(
+        /DEPLOY_KNOWN_HOSTS/,
+      );
+    }
     expect(() =>
       readDeployConfig({
         ...REAL,
         DEPLOY_KNOWN_HOSTS: "|1|c2FsdA==|aGFzaA== ssh-ed25519 AAAAfake",
       }),
-    ).not.toThrow();
+    ).toThrow(/DEPLOY_KNOWN_HOSTS/);
   });
 
   it("never puts the key in an error", () => {

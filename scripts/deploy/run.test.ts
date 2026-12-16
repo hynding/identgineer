@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import {
   chmodSync,
   existsSync,
@@ -16,7 +16,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { localManifest, manifestDigest } from "./manifest.ts";
-import { listenInRange } from "./test-server.ts";
+import { listenOnTestPort } from "./test-server.ts";
 
 // The deploy as the workflow runs it: `node scripts/deploy/run.ts …`, with its settings in the
 // environment and an `ssh` on PATH that records every call and runs the gate over a local folder,
@@ -28,6 +28,8 @@ const bin = join(scratch, "bin");
 const root = join(scratch, "server");
 const runnerTemp = join(scratch, "runner");
 const sshLog = join(scratch, "ssh.log");
+const sshEnvLog = join(scratch, "ssh-env.log");
+const RRSYNC = spawnSync("sh", ["-c", "command -v rrsync"], { encoding: "utf8" }).stdout.trim();
 const FAKE_KEY = "fake-key-for-tests";
 const COMMIT = "0123abcdef0123abcdef0123abcdef0123abcdef";
 const A = "20261201T000000Z-aaaaaaa";
@@ -57,7 +59,8 @@ beforeAll(async () => {
       "done",
       `if [ "$(stat -c %a "$key")" = 600 ] && [ "$(cat "$key")" = '${FAKE_KEY}' ]; then echo key-ok >> '${sshLog}'; fi`,
       "shift",
-      `SSH_ORIGINAL_COMMAND="$*" exec sh '${GATE}' '${root}' php`,
+      `env >> '${sshEnvLog}'`,
+      `SSH_ORIGINAL_COMMAND="$*" exec sh '${GATE}' '${root}' 'php=/usr/bin/php' 'rrsync=${RRSYNC}'`,
       "",
     ].join("\n"),
   );
@@ -75,7 +78,7 @@ beforeAll(async () => {
     });
     response.end(readFileSync(page));
   });
-  siteUrl = `http://127.0.0.1:${String(await listenInRange(server, 6990, 6994))}/`;
+  siteUrl = `http://127.0.0.1:${String(await listenOnTestPort(server, 3))}/`;
 });
 
 afterAll(() => {
@@ -87,12 +90,14 @@ beforeEach(() => {
   rmSync(root, { recursive: true, force: true });
   rmSync(runnerTemp, { recursive: true, force: true });
   rmSync(sshLog, { force: true });
+  rmSync(sshEnvLog, { force: true });
   mkdirSync(runnerTemp);
   // Two releases of the site, the second serving.
   for (const id of [A, B]) {
     mkdirSync(join(root, "site/releases", id), { recursive: true });
     mkdirSync(join(root, "site/sealed"), { recursive: true });
     writeFileSync(join(root, "site/releases", id, "index.html"), `<p>${id}</p>`);
+    writeFileSync(join(root, "site/releases", id, "release-id.txt"), `${id}\n`);
     writeFileSync(join(root, "site/sealed", id), "");
   }
   symlinkSync(`releases/${A}`, join(root, "site/previous"));
@@ -227,6 +232,33 @@ describe("run.ts", () => {
     expect(status).toBe(1);
     expect(output).toMatch(/not the tree the build job/);
     expect(sshCalls()).toEqual([]);
+  });
+
+  it("refuses a live deploy without the build job's digest to check the tree against", async () => {
+    const { status, output } = await run(["deploy", "site", builtSite()], {
+      ...LIVE,
+      DEPLOY_SITE_URL: siteUrl,
+      DRY_RUN: "false",
+    });
+    expect(status).toBe(1);
+    expect(output).toMatch(/EXPECTED_SITE_DIGEST is not set/);
+    expect(sshCalls()).toEqual([]);
+  });
+
+  it("hands ssh only PATH, HOME and the locale: neither the key nor any other setting", async () => {
+    const { status, output } = await run(["rollback", "site"], {
+      ...LIVE,
+      DEPLOY_SITE_URL: siteUrl,
+      DRY_RUN: "false",
+      LANG: "C.UTF-8",
+      CANARY_SETTING: "must-not-reach-ssh",
+    });
+    expect(status, output).toBe(0);
+    const names = readFileSync(sshEnvLog, "utf8")
+      .split("\n")
+      .map((line) => line.split("=")[0] ?? "")
+      .filter((name) => !["", "PWD", "SHLVL", "_", "OLDPWD"].includes(name));
+    expect([...new Set(names)].sort()).toEqual(["HOME", "LANG", "PATH"]);
   });
 
   it.each(["$(touch pwned)", "../../x", "-rf", "a b", "current"])(

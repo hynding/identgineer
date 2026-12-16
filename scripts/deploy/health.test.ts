@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { checkHealth } from "./health.ts";
-import { listenInRange } from "./test-server.ts";
+import { listenOnTestPort } from "./test-server.ts";
 
 // What the server answers next: a queue, so a check can be seen to retry.
 let answers: { status: number; headers: Record<string, string>; body: string }[] = [];
@@ -17,7 +17,7 @@ beforeAll(async () => {
     response.writeHead(answer.status, answer.headers);
     response.end(answer.body);
   });
-  origin = `http://127.0.0.1:${String(await listenInRange(server, 6975, 6979))}`;
+  origin = `http://127.0.0.1:${String(await listenOnTestPort(server, 0))}`;
 });
 
 afterAll(() => {
@@ -55,6 +55,33 @@ describe("checkHealth", () => {
       ),
     ).toEqual([]);
     expect(asked).toEqual(["GET /api/_health", "GET /api/_health"]);
+  });
+
+  it("asks as many times as the expectation says, when it says, in place of the attempts given", async () => {
+    asked.length = 0;
+    answers = Array.from({ length: 4 }, () => ({ status: 503, headers: {}, body: "" }));
+    answers.push({ status: 204, headers: {}, body: "" });
+    const url = new URL(`${origin}/api/_health`);
+    expect(await checkHealth({ url, status: 204, headers: {}, attempts: 5 }, OPTIONS)).toEqual([]);
+    expect(asked).toHaveLength(5);
+  });
+
+  it("checks a text file names exactly the release", async () => {
+    const url = new URL(`${origin}/release-id.txt`);
+    answers = [{ status: 200, headers: {}, body: "20261201T000000Z-abcdef0\n" }];
+    expect(
+      await checkHealth(
+        { url, status: 200, headers: {}, release: "20261201T000000Z-abcdef0" },
+        { ...OPTIONS, attempts: 1 },
+      ),
+    ).toEqual([]);
+    answers = [{ status: 200, headers: {}, body: "20261202T000000Z-abcdef0\n" }];
+    expect(
+      await checkHealth(
+        { url, status: 200, headers: {}, release: "20261201T000000Z-abcdef0" },
+        { ...OPTIONS, attempts: 1 },
+      ),
+    ).toEqual(["release-id.txt names 20261202T000000Z-abcdef0, not 20261201T000000Z-abcdef0"]);
   });
 
   it("names every problem of the last answer once the attempts are spent", async () => {
