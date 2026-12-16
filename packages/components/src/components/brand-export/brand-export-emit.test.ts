@@ -22,6 +22,7 @@ describe("emitTheme", () => {
       css: emitBrandThemeCss(THEME),
       tokens: emitBrandThemeTokens(THEME),
       id: THEME.id,
+      source: { id: THEME.id, kit: THEME.kit, document: THEME.document, radius: THEME.radius },
     });
   });
 

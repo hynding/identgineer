@@ -1,4 +1,4 @@
-export type Artefact = "css" | "tokens" | "snippet";
+export type Artefact = "css" | "tokens" | "snippet" | "guide";
 
 /** The longest file name stem: enough for any brand name, short enough for any file system. */
 export const FILE_SLUG_MAX_LENGTH = 40;
@@ -30,14 +30,19 @@ export function fileSlug(name: unknown): string {
   return slug === "" || DEVICE_NAME.test(slug) ? FALLBACK_SLUG : slug;
 }
 
+const FILES = {
+  css: { extension: "css", type: "text/css" },
+  tokens: { extension: "json", type: "application/json" },
+  guide: { extension: "html", type: "text/html" },
+} as const;
+
 /** The file a downloaded artefact is saved as, and the explicit type its blob has. */
 export function artefactFile(
-  artefact: "css" | "tokens",
+  artefact: "css" | "tokens" | "guide",
   slug: string,
 ): { readonly name: string; readonly type: string } {
-  return artefact === "css"
-    ? { name: `${slug}.css`, type: "text/css" }
-    : { name: `${slug}.json`, type: "application/json" };
+  const { extension, type } = FILES[artefact];
+  return { name: `${slug}.${extension}`, type };
 }
 
 // The tokens package's added-theme id rule, 2 to 32 lower case letters and digits in words joined
