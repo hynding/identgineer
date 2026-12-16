@@ -134,14 +134,19 @@ function run(
 const sshCalls = (): string[] =>
   existsSync(sshLog) ? readFileSync(sshLog, "utf8").split("\n").filter(Boolean) : [];
 
+/** A releases folder as the deploy job downloads it: the built site in site/, the backend in backend/. */
 function builtSite(): string {
-  const directory = mkdtempSync(join(scratch, "www-"));
-  writeFileSync(join(directory, "index.html"), "<p>new</p>");
-  writeFileSync(
-    join(directory, "_headers.json"),
-    JSON.stringify({ headers: {}, assets: {}, files: {} }),
-  );
-  return directory;
+  const folder = mkdtempSync(join(scratch, "release-"));
+  for (const target of ["site", "backend"]) {
+    const directory = join(folder, target);
+    mkdirSync(directory);
+    writeFileSync(join(directory, "index.html"), `<p>${target}</p>`);
+    writeFileSync(
+      join(directory, "_headers.json"),
+      JSON.stringify({ headers: {}, assets: {}, files: {} }),
+    );
+  }
+  return folder;
 }
 
 describe("run.ts", () => {
@@ -181,12 +186,29 @@ describe("run.ts", () => {
     expect(sshCalls()).toEqual([]);
   });
 
+  it("deploys the backend before the site when both are asked for, from one run", async () => {
+    const { status, output } = await run(["deploy", "both", builtSite()], {
+      DEPLOY_ENVIRONMENT: "staging",
+    });
+    expect(status, output).toBe(0);
+    expect(output.indexOf("switch backend")).toBeGreaterThan(0);
+    expect(output.indexOf("switch backend")).toBeLessThan(output.indexOf("switch site"));
+  });
+
+  it("refuses a release id for a rollback of both, as an id names one target's release", async () => {
+    const { status, output } = await run(["rollback", "both", A], {
+      DEPLOY_ENVIRONMENT: "staging",
+    });
+    expect(status).toBe(1);
+    expect(output).toMatch(/one target/);
+  });
+
   it("refuses a live run while any placeholder remains, before anything connects (criterion 6)", async () => {
     const { status, output } = await run(["deploy", "site", builtSite()], {
       ...LIVE,
       DEPLOY_HOST: "",
       DRY_RUN: "false",
-      EXPECTED_DIGEST: "0".repeat(64),
+      EXPECTED_SITE_DIGEST: "0".repeat(64),
     });
     expect(status).toBe(1);
     expect(output).toContain("DEPLOY_HOST is still a placeholder");
@@ -200,7 +222,7 @@ describe("run.ts", () => {
       ...LIVE,
       DEPLOY_SITE_URL: siteUrl,
       DRY_RUN: "false",
-      EXPECTED_DIGEST: "0".repeat(64),
+      EXPECTED_SITE_DIGEST: "0".repeat(64),
     });
     expect(status).toBe(1);
     expect(output).toMatch(/not the tree the build job/);
@@ -239,7 +261,7 @@ describe("run.ts", () => {
   });
 
   it("prints the digest of a tree, which the build job passes to the deploy job", async () => {
-    const directory = builtSite();
+    const directory = join(builtSite(), "site");
     const { status, output } = await run(["digest", directory], {});
     expect(status, output).toBe(0);
     expect(output.trim()).toBe(manifestDigest(localManifest(directory)));
