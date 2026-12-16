@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { PINS } from "./action-pins.ts";
+import { ACTION_PINS } from "./workflow-rules.ts";
 import {
   allUses,
   evaluateExpression,
@@ -126,7 +126,7 @@ describe("the deploy workflow (deploy.yml)", () => {
     expect(uses.length).toBeGreaterThan(0);
     for (const { action, comment } of uses) {
       const [repository, commit] = action.split("@");
-      const pin = PINS[repository ?? ""];
+      const pin = ACTION_PINS[repository ?? ""];
       expect(pin, `${action} is not one of the reviewed actions`).toBeDefined();
       expect(commit, action).toBe(pin?.commit);
       expect(comment, action).toBe(pin?.tag);
@@ -392,7 +392,7 @@ describe("ci.yml and the deploy", () => {
       "if-no-files-found": "error",
       "retention-days": "3",
     });
-    const pin = PINS["actions/upload-artifact"];
+    const pin = ACTION_PINS["actions/upload-artifact"];
     expect(stepUses(all[upload] ?? "")).toBe(`actions/upload-artifact@${pin?.commit ?? ""}`);
   });
 });

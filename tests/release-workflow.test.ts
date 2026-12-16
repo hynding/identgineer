@@ -35,7 +35,7 @@ import {
   stepUses,
   topLevel,
 } from "./workflow-text.ts";
-import { PINS } from "./action-pins.ts";
+import { ACTION_PINS } from "./workflow-rules.ts";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const WORKFLOWS = join(ROOT, ".github/workflows");
@@ -295,7 +295,7 @@ describe.each(Object.entries(RELEASE_WORKFLOWS))("%s, as a whole", (name, workfl
     expect(uses.length).toBeGreaterThan(0);
     for (const { action, comment } of uses) {
       const [repository, commit] = action.split("@");
-      const pin = PINS[repository ?? ""];
+      const pin = ACTION_PINS[repository ?? ""];
       expect(pin, `${action} is not one of the reviewed actions`).toBeDefined();
       expect(commit, action).toBe(pin?.commit);
       expect(comment, action).toBe(pin?.tag);
