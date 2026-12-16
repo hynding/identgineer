@@ -1,8 +1,11 @@
 // Whether a release serves as it should once it is switched to: its address answers with the
 // expected status, each header the release must be sent with, exactly once and with its value, and,
-// for a page, the release's own bytes (so the switch is known to have taken effect). No redirect is
-// followed: a redirect where a page or the health route should answer is a failure.
+// for a page, the release's own bytes, or the release's id (so the switch is known to have taken
+// effect). No redirect is followed: a redirect where a page or the health route should answer is a
+// failure.
 import { createHash } from "node:crypto";
+import { basename } from "node:path";
+import { RELEASE_ID } from "./validate.ts";
 
 export interface HealthExpectation {
   readonly url: URL;
@@ -13,6 +16,10 @@ export interface HealthExpectation {
   readonly present?: readonly string[];
   /** The SHA-256 the body must have, when the release's own file is known. */
   readonly bodySha256?: string;
+  /** The release id the body must name, alone on its line (the site's release-id.txt). */
+  readonly release?: string;
+  /** How many times to ask, in place of the options' attempts (a backend waits out PHP's caches). */
+  readonly attempts?: number;
 }
 
 export interface HealthOptions {
@@ -59,6 +66,15 @@ async function problemsOnce(expectation: HealthExpectation, timeoutMs: number): 
   ) {
     problems.push("the page served is not the release's");
   }
+  if (expectation.release !== undefined) {
+    const named = body.toString("utf8");
+    if (named !== `${expectation.release}\n`) {
+      const shown = RELEASE_ID.test(named.trim()) ? named.trim() : "something else";
+      problems.push(
+        `${basename(expectation.url.pathname)} names ${shown}, not ${expectation.release}`,
+      );
+    }
+  }
   return problems;
 }
 
@@ -68,11 +84,12 @@ export async function checkHealth(
   options: HealthOptions,
 ): Promise<string[]> {
   let problems: string[] = [];
-  for (let attempt = 1; attempt <= options.attempts; attempt += 1) {
+  const attempts = expectation.attempts ?? options.attempts;
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
     problems = await problemsOnce(expectation, options.timeoutMs);
     if (problems.length === 0) return [];
     options.log(`  ${expectation.url.href}, attempt ${String(attempt)}: ${problems.join("; ")}`);
-    if (attempt < options.attempts) await sleep(options.delayMs);
+    if (attempt < attempts) await sleep(options.delayMs);
   }
   return problems;
 }

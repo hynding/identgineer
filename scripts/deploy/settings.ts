@@ -34,8 +34,24 @@ export const KEEP_RELEASES = 5;
 /** How long a health check keeps asking before it fails. */
 export const HEALTH = { attempts: 10, delayMs: 3_000, timeoutMs: 10_000 } as const;
 
+/**
+ * How many times the backend's health route is asked, 3 seconds apart: under PHP-FPM or LiteSpeed,
+ * PHP's realpath cache (120 seconds by default) and OPcache can keep running the old release's code
+ * for a while after the switch, so the check waits until the new release's code answers.
+ */
+export const BACKEND_HEALTH_ATTEMPTS = 50;
+
 /** The backend's health route (camis' generated routes/api.php): 204 with no body when it serves. */
 export const BACKEND_HEALTH_PATH = "api/_health";
+
+/**
+ * The header the health route names the answering release's folder in
+ * (cms/protected/app/Deploy/ReleaseHeader.php).
+ */
+export const RELEASE_HEADER = "Identgineer-Release";
+
+/** The file the gate writes into each site release as it seals it, naming the release. */
+export const SITE_RELEASE_FILE = "release-id.txt";
 
 /**
  * What the backend's health route must answer with: the headers every answer of strapi-php carries

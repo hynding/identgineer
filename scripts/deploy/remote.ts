@@ -12,6 +12,8 @@ export interface Release {
 }
 
 export interface ReleaseState {
+  /** Whether the gate takes an upload: only through the rrsync it is given. */
+  readonly upload: "rrsync" | "none";
   readonly current: string | undefined;
   readonly previous: string | undefined;
   readonly releases: readonly Release[];
@@ -28,7 +30,8 @@ export type ArtisanTask =
   | "storage-link"
   | "up";
 
-const STATE_LINE = /^(current|previous) (\S+)$|^release (\S+) (sealed|unsealed)$/;
+const STATE_LINE =
+  /^(current|previous) (\S+)$|^release (\S+) (sealed|unsealed)$|^upload (rrsync|none)$/;
 
 export class GateRemote {
   readonly #transport: Transport;
@@ -50,6 +53,7 @@ export class GateRemote {
 
   async status(target: Target): Promise<ReleaseState> {
     const text = await this.#call(["status", checkedTarget(target)]);
+    let upload: ReleaseState["upload"] = "none";
     let current: string | undefined;
     let previous: string | undefined;
     const releases: Release[] = [];
@@ -58,11 +62,13 @@ export class GateRemote {
       const match = STATE_LINE.exec(line);
       if (match === null)
         throw new Error(`cannot read the server's status line ${JSON.stringify(line)}`);
-      if (match[1] === "current") current = checkedReleaseId(match[2] ?? "");
+      if (match[5] === "rrsync") upload = "rrsync";
+      else if (match[5] === "none") upload = "none";
+      else if (match[1] === "current") current = checkedReleaseId(match[2] ?? "");
       else if (match[1] === "previous") previous = checkedReleaseId(match[2] ?? "");
       else releases.push({ id: checkedReleaseId(match[3] ?? ""), sealed: match[4] === "sealed" });
     }
-    return { current, previous, releases };
+    return { upload, current, previous, releases };
   }
 
   async init(target: Target): Promise<void> {
@@ -123,7 +129,7 @@ export class GateRemote {
 
 /** The illustrative releases a dry run's server answers with, as if two were there. */
 export const DRY_RUN_STATE =
-  "current 20000102T000000Z-0000002\nprevious 20000101T000000Z-0000001\nrelease 20000101T000000Z-0000001 sealed\nrelease 20000102T000000Z-0000002 sealed\n";
+  "upload rrsync\ncurrent 20000102T000000Z-0000002\nprevious 20000101T000000Z-0000001\nrelease 20000101T000000Z-0000001 sealed\nrelease 20000102T000000Z-0000002 sealed\n";
 
 /**
  * A transport that connects to nothing: it prints each command a live run would send, and answers

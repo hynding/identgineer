@@ -1,6 +1,7 @@
 // Reads the deploy's settings from its environment (the workflow's `env`, from the GitHub
 // environment's variables and secret), checks each, and puts its placeholder in place of any that
 // is missing. The key is held only to be written to a file; it never appears in a message.
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { DEFAULT_PORT, PLACEHOLDERS, type SettingName } from "./settings.ts";
 import { checkedBaseUrl, checkedHost, checkedPort, checkedUser } from "./validate.ts";
 
@@ -47,11 +48,23 @@ function checked<T>(name: string, read: () => T): T {
   }
 }
 
+/** Whether a hashed name (`|1|<salt>|<hash>`, as `ssh-keygen -H` writes it) is the name's. */
+function hashesName(field: string, name: string): boolean {
+  const [empty, kind, salt, hash, ...rest] = field.split("|");
+  if (empty !== "" || kind !== "1" || salt === undefined || hash === undefined || rest.length > 0)
+    return false;
+  const expected = createHmac("sha1", Buffer.from(salt, "base64")).update(name).digest();
+  const given = Buffer.from(hash, "base64");
+  return given.length === expected.length && timingSafeEqual(given, expected);
+}
+
 function knownHostsNaming(text: string, host: string, port: number): string {
   const name = port === 22 ? host : `[${host}]:${String(port)}`;
   const names = (line: string): string[] => (line.trim().split(/\s/)[0] ?? "").split(",");
   const lines = text.split("\n").filter((line) => line.trim() !== "" && !line.startsWith("#"));
-  if (lines.some((line) => line.startsWith("|1|") || names(line).includes(name))) return text;
+  const naming = (line: string): boolean =>
+    names(line).some((field) => field === name || hashesName(field, name));
+  if (lines.some(naming)) return text;
   throw new Error(`DEPLOY_KNOWN_HOSTS has no line for ${name}, so its key could not be checked`);
 }
 

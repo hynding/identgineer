@@ -290,8 +290,18 @@ describe.each(SHELLS)("the deploy gate, under %s", (name) => {
   });
 
   it.each([
-    ["a link", (folder: string) => symlinkSync(outside, join(folder, "public"))],
-    ["a link to a file", (folder: string) => symlinkSync("/etc/hostname", join(folder, "x.php"))],
+    [
+      "a link",
+      (folder: string) => {
+        symlinkSync(outside, join(folder, "public"));
+      },
+    ],
+    [
+      "a link to a file",
+      (folder: string) => {
+        symlinkSync("/etc/hostname", join(folder, "x.php"));
+      },
+    ],
     [
       "a link deep inside",
       (folder: string) => {

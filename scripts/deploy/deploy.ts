@@ -1,7 +1,8 @@
 // The deploy's steps, over the gate (docs/DEPLOY.md, "How a deploy works"). A release is uploaded
 // into a new folder, checked file by file against the tree the build made, and sealed; only then
-// is `current` switched to it, in one rename. A release that fails its health check is switched
-// away from at once: current and previous are put back as they were and the run fails.
+// is `current` switched to it, in one rename. Its health check proves the new release answers (the
+// site's release-id.txt, the backend's Identgineer-Release header); a release that fails it is
+// switched away from at once: current and previous are put back as they were and the run fails.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -12,7 +13,13 @@ import {
 import type { HealthExpectation } from "./health.ts";
 import { compareManifests, localManifest, type Manifest } from "./manifest.ts";
 import type { ArtisanTask, GateRemote, ReleaseState } from "./remote.ts";
-import { BACKEND_HEALTH_HEADERS, BACKEND_HEALTH_PATH } from "./settings.ts";
+import {
+  BACKEND_HEALTH_ATTEMPTS,
+  BACKEND_HEALTH_HEADERS,
+  BACKEND_HEALTH_PATH,
+  RELEASE_HEADER,
+  SITE_RELEASE_FILE,
+} from "./settings.ts";
 import { checkedReleaseId, type Target } from "./validate.ts";
 
 export interface DeployContext {
@@ -39,28 +46,61 @@ const PAGE_HEADERS = [
 const MIGRATIONS_NOT_UNDONE =
   ' The migrations it ran are not undone: the previous release now runs on the migrated database (docs/DEPLOY.md, "A failed migration").';
 
-function siteExpectation(directory: string, manifest: Manifest, siteUrl: URL): HealthExpectation {
+/** The release's id file, which the gate wrote as it sealed the release, as the site serves it. */
+function siteReleaseExpectation(siteUrl: URL, id: string): HealthExpectation {
+  return { url: new URL(SITE_RELEASE_FILE, siteUrl), status: 200, headers: {}, release: id };
+}
+
+function siteExpectations(
+  directory: string,
+  manifest: Manifest,
+  siteUrl: URL,
+  id: string,
+): HealthExpectation[] {
   const index = manifest.get("index.html");
   if (index === undefined)
     throw new DeployFailure(`${directory} has no index.html: build the site first`);
   if (!manifest.has(HEADERS_FILE)) {
     throw new DeployFailure(`${directory} has no ${HEADERS_FILE}: build the site first`);
   }
+  if (manifest.has(SITE_RELEASE_FILE)) {
+    throw new DeployFailure(
+      `${directory} has a ${SITE_RELEASE_FILE}, which is the gate's to write`,
+    );
+  }
   const headers = JSON.parse(readFileSync(join(directory, HEADERS_FILE), "utf8")) as HeadersFile;
-  return {
-    url: siteUrl,
-    status: 200,
-    headers: responseHeaders(headers, "index.html"),
-    bodySha256: index,
-  };
+  return [
+    {
+      url: siteUrl,
+      status: 200,
+      headers: responseHeaders(headers, "index.html"),
+      bodySha256: index,
+    },
+    siteReleaseExpectation(siteUrl, id),
+  ];
 }
 
-function backendExpectation(backendUrl: URL): HealthExpectation {
+/** The health route, answered by the release's own code: it names the folder that answered. */
+function backendExpectation(backendUrl: URL, id: string): HealthExpectation {
   return {
     url: new URL(BACKEND_HEALTH_PATH, backendUrl),
     status: 204,
-    headers: BACKEND_HEALTH_HEADERS,
+    headers: { ...BACKEND_HEALTH_HEADERS, [RELEASE_HEADER]: id },
+    attempts: BACKEND_HEALTH_ATTEMPTS,
   };
+}
+
+/** Every problem of the first expectation that is not met, in order, or none. */
+async function healthProblems(
+  context: DeployContext,
+  expectations: readonly HealthExpectation[],
+): Promise<string[]> {
+  for (const expectation of expectations) {
+    context.log(`Checking ${expectation.url.href}.`);
+    const problems = await context.health(expectation);
+    if (problems.length > 0) return problems;
+  }
+  return [];
 }
 
 /** Uploads the release, checks it file by file and seals it; gives the state before it. */
@@ -74,6 +114,11 @@ async function uploadRelease(
   const { remote, log } = context;
   await remote.init(target);
   const before = await remote.status(target);
+  if (before.upload !== "rrsync") {
+    throw new DeployFailure(
+      `the gate on the server is given no rrsync=, so it takes no upload: nothing was prepared (docs/DEPLOY.md, "Install the gate and restrict the key")`,
+    );
+  }
   log(
     `The ${target} serves ${before.current ?? "nothing yet"}; uploading release ${id} (${String(manifest.size)} files).`,
   );
@@ -96,22 +141,29 @@ async function checkOrSwitchBack(
   target: Target,
   id: string,
   before: ReleaseState,
-  expectation: HealthExpectation,
+  expectations: readonly HealthExpectation[],
   note = "",
 ): Promise<void> {
   const { remote, log } = context;
-  log(`Checking ${expectation.url.href}.`);
-  const problems = await context.health(expectation);
+  const problems = await healthProblems(context, expectations);
   if (problems.length === 0) {
     log(`The ${target} serves release ${id}.`);
     return;
   }
   if (before.current === undefined) {
+    // Nothing served before it: taking current away would leave the web server no folder to serve.
     throw new DeployFailure(
-      `${target} release ${id} failed its health check (${problems.join("; ")}), and no earlier release is there to switch back to: it is left in place.${note}`,
+      `FIRST RELEASE FAILED: ${target} release ${id} failed its health check (${problems.join("; ")}); nothing served before it, so it is left in place: fix it and deploy again (docs/DEPLOY.md, "A failed health check").${note}`,
     );
   }
-  await remote.revert(target, before.current, before.previous);
+  try {
+    await remote.revert(target, before.current, before.previous);
+  } catch (error) {
+    throw new DeployFailure(
+      `REVERT FAILED: ${target} release ${id} failed its health check (${problems.join("; ")}), and switching back failed too (${error instanceof Error ? error.message : String(error)}). current is ${id}, which fails its health check, and previous ${before.current}: roll back now (the Deploy workflow, action rollback; docs/DEPLOY.md, "A failed health check").${note}`,
+      { cause: error },
+    );
+  }
   log(`${target} release ${id} failed its health check: switched back to ${before.current}.`);
   throw new DeployFailure(
     `${target} release ${id} failed its health check (${problems.join("; ")}); switched back to ${before.current}, which serves again.${note}`,
@@ -141,10 +193,10 @@ export async function deploySite(
 ): Promise<void> {
   const id = checkedReleaseId(release.id);
   const manifest = localManifest(release.directory);
-  const expectation = siteExpectation(release.directory, manifest, release.siteUrl);
+  const expectations = siteExpectations(release.directory, manifest, release.siteUrl, id);
   const before = await uploadRelease(context, "site", id, release.directory, manifest);
   await context.remote.switchTo("site", id);
-  await checkOrSwitchBack(context, "site", id, before, expectation);
+  await checkOrSwitchBack(context, "site", id, before, expectations);
   await prune(context, "site");
 }
 
@@ -187,7 +239,13 @@ export async function deployBackend(
     "storage-link",
     "linking public/storage failed; nothing was switched",
   );
-  const pending = (await remote.artisan(id, "migrations-pending")) !== 0;
+  const pendingStatus = await remote.artisan(id, "migrations-pending");
+  if (pendingStatus !== 0 && pendingStatus !== 2) {
+    throw new DeployFailure(
+      `could not tell whether migrations are pending (Artisan exited ${String(pendingStatus)}: see above); nothing was switched`,
+    );
+  }
+  const pending = pendingStatus === 2;
   let down = false;
   let migrated = false;
   try {
@@ -230,7 +288,7 @@ export async function deployBackend(
     "backend",
     id,
     before,
-    backendExpectation(release.backendUrl),
+    [backendExpectation(release.backendUrl, id)],
     migrated ? MIGRATIONS_NOT_UNDONE : "",
   );
   await prune(context, "backend");
@@ -258,24 +316,26 @@ export async function rollback(
   if (!state.releases.some(({ id, sealed }) => id === destination && sealed)) {
     throw new DeployFailure(`${destination} is not a sealed release of the ${target}`);
   }
-  let expectation: HealthExpectation;
+  let expectations: HealthExpectation[];
   if (target === "site") {
     const index = (await remote.checksums("site", destination)).files.get("index.html");
-    expectation = {
-      url: request.siteUrl,
-      status: 200,
-      headers: {},
-      present: PAGE_HEADERS,
-      ...(index === undefined ? {} : { bodySha256: index }),
-    };
+    expectations = [
+      {
+        url: request.siteUrl,
+        status: 200,
+        headers: {},
+        present: PAGE_HEADERS,
+        ...(index === undefined ? {} : { bodySha256: index }),
+      },
+      siteReleaseExpectation(request.siteUrl, destination),
+    ];
   } else {
-    expectation = backendExpectation(request.backendUrl);
+    expectations = [backendExpectation(request.backendUrl, destination)];
     log('A rollback switches the code only: no migration is undone (docs/DEPLOY.md, "Rollback").');
   }
   log(`Rolling the ${target} back from ${state.current ?? "nothing"} to ${destination}.`);
   await remote.switchTo(target, destination);
-  log(`Checking ${expectation.url.href}.`);
-  const problems = await context.health(expectation);
+  const problems = await healthProblems(context, expectations);
   if (problems.length > 0) {
     throw new DeployFailure(
       `ROLLBACK FAILED: the ${target} rolled back to ${destination}, which fails its health check too (${problems.join("; ")}). Nothing more was changed; current is ${destination} and previous ${state.current ?? "none"}. See docs/DEPLOY.md, "When a rollback fails".`,

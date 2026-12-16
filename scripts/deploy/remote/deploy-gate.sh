@@ -1,10 +1,15 @@
 #!/bin/sh
 # The deploy key's forced command on the server (docs/DEPLOY.md, "Install the gate and restrict the
 # key"). sshd runs it for every connection the key makes, whatever command the client asked for, with
-# that command in SSH_ORIGINAL_COMMAND. It runs only the operations below, on the release folders under the root it
-# is given, and refuses anything else, so the key can do nothing on the account but deploy:
+# that command in SSH_ORIGINAL_COMMAND:
 #
-#   restrict,from="<addresses>",command="/bin/sh <root>/deploy-gate.sh <root> [php]" ssh-ed25519 <key> <name>
+#   restrict,command="/bin/sh <root>/deploy-gate.sh <root> php=<php> rrsync=<rrsync>" ssh-ed25519 <key> <name>
+#
+# It runs only the operations below, on the folders under the root, and refuses anything else: no
+# shell, no command of the client's own, no download, no upload but into a new release folder
+# through rrsync, and nothing removed outside releases/. It is not a sandbox: a backend release is
+# PHP that the deploy runs (Artisan), so whoever holds the key can run code as the hosting account
+# (docs/DEPLOY.md, "What the deploy key can do").
 #
 # The layout under the root, for each target (site, backend):
 #
@@ -28,14 +33,27 @@ refuse() {
   exit 64
 }
 
-[ $# -ge 1 ] || refuse "usage: deploy-gate.sh <root> [php]"
+USAGE="usage: deploy-gate.sh <root> [php=<absolute path>] [rrsync=<absolute path>]"
+[ $# -ge 1 ] || refuse "$USAGE"
 ROOT=$1
-PHP=${2:-php}
+shift
 case $ROOT in
   /*) ;;
   *) refuse "the root must be an absolute path" ;;
 esac
 [ -d "$ROOT" ] || refuse "the root is not a folder"
+# The programs it runs are named by absolute path: a forced command gets sshd's own PATH.
+PHP=php
+RRSYNC=
+for setting do
+  case $setting in
+    php=/*) PHP=${setting#php=} ;;
+    rrsync=/*) RRSYNC=${setting#rrsync=} ;;
+    *) refuse "$USAGE" ;;
+  esac
+done
+# An rrsync that is set and is not there fails closed, whatever is asked.
+[ -z "$RRSYNC" ] || [ -x "$RRSYNC" ] || refuse "rrsync=$RRSYNC is not an executable file"
 
 set -f
 # shellcheck disable=SC2086 # split into plain tokens on blanks, with globbing off
@@ -80,6 +98,12 @@ link_id() {
   return 0
 }
 
+# A link in a release is the gate's own (the shared paths) or left by code that ran there: the gate
+# never acts through one.
+need_no_link() {
+  [ ! -L "$1" ] || refuse "$2 is a link: the gate does not act through it"
+}
+
 need_sealed() {
   [ -d "$ROOT/$1/releases/$2" ] && [ -f "$ROOT/$1/sealed/$2" ] ||
     refuse "$1 release $2 is not uploaded and sealed"
@@ -90,7 +114,8 @@ need_not_live() {
   [ "$2" != "$(link_id "$ROOT/$1/previous")" ] || refuse "$1 release $2 is previous"
 }
 
-# Points a link at a release in one rename, so a request finds the old release or the new one.
+# Points a link at a release in one rename, so a request finds the old release or the new one. (A
+# test cannot see the difference from removing the link and making it again; the rename is why.)
 point() {
   ln -sfn "releases/$2" "$1.new"
   mv -T "$1.new" "$1"
@@ -102,6 +127,7 @@ case $verb in
   status)
     need_count $# 1 status
     need_target "$1"
+    if [ -n "$RRSYNC" ]; then printf 'upload rrsync\n'; else printf 'upload none\n'; fi
     current=$(link_id "$ROOT/$1/current")
     previous=$(link_id "$ROOT/$1/previous")
     [ -z "$current" ] || printf 'current %s\n' "$current"
@@ -133,6 +159,7 @@ case $verb in
     [ -d "$ROOT/$1/releases" ] || refuse "run init $1 first"
     rm -f "$ROOT/$1/sealed/$2"
     mkdir -p "$ROOT/$1/releases/$2"
+    [ "$1" != site ] || rm -f "$ROOT/site/releases/$2/release-id.txt"
     ;;
   checksums)
     need_count $# 2 checksums
@@ -147,7 +174,16 @@ case $verb in
     need_count $# 2 seal
     need_target "$1"
     need_id "$2"
-    [ -d "$ROOT/$1/releases/$2" ] || refuse "$1 release $2 does not exist"
+    release=$ROOT/$1/releases/$2
+    [ -d "$release" ] || refuse "$1 release $2 does not exist"
+    need_no_link "$release" "$1 release $2"
+    odd=$(find "$release" ! -type f ! -type d -print | head -n 1)
+    [ -z "$odd" ] || refuse "a release holds only files and folders: ${odd#"$release"/} is neither"
+    if [ "$1" = site ]; then
+      # Names the release to whoever asks the site, so its health check knows which one answered.
+      [ ! -e "$release/release-id.txt" ] || refuse "release-id.txt is the gate's to write"
+      printf '%s\n' "$2" >"$release/release-id.txt"
+    fi
     : >"$ROOT/$1/sealed/$2"
     ;;
   link-shared)
@@ -155,13 +191,16 @@ case $verb in
     need_id "$1"
     need_sealed backend "$1"
     shared=$ROOT/backend/shared
+    release=$ROOT/backend/releases/$1
     [ -f "$shared/.env" ] || refuse "backend/shared/.env is missing: write the production settings there first"
     for path in .env storage public/uploads; do
       [ -e "$shared/$path" ] || refuse "backend/shared/$path is missing: run init backend"
-      release_path=$ROOT/backend/releases/$1/$path
-      rm -rf "$release_path"
-      mkdir -p "$(dirname "$release_path")"
-      ln -s "$shared/$path" "$release_path"
+    done
+    need_no_link "$release/public" "public"
+    mkdir -p "$release/public"
+    for path in .env storage public/uploads; do
+      rm -rf "${release:?}/$path"
+      ln -s "$shared/$path" "$release/$path"
     done
     ;;
   artisan)
@@ -169,9 +208,11 @@ case $verb in
     need_id "$1"
     need_sealed backend "$1"
     cd "$ROOT/backend/releases/$1"
+    # What Artisan writes is the account's alone: the cached configuration holds every secret of .env.
+    umask 077
     case $2 in
       deployment-check) exec "$PHP" artisan identgineer:deployment-check --no-interaction ;;
-      migrations-pending) exec "$PHP" artisan migrate:status --pending=2 --no-interaction ;;
+      migrations-pending) exec "$PHP" artisan identgineer:migrations-pending --no-interaction ;;
       backup-database) exec "$PHP" artisan identgineer:backup-database "$1" --no-interaction ;;
       down) exec "$PHP" artisan down --retry=60 --no-interaction ;;
       migrate) exec "$PHP" artisan migrate --force --no-interaction ;;
@@ -216,14 +257,17 @@ case $verb in
     rm -rf "$ROOT/$1/releases/$2" "$ROOT/$1/sealed/$2"
     ;;
   rsync)
-    # An upload into a prepared release, and nothing else: the receiving end of
-    # `rsync --recursive --times`, with no option of its own and no download (--sender).
+    # An upload into a prepared release, and nothing else: the receiving end of the deploy's own
+    # `rsync --recursive --times` (-tr, then e. and the letters of rsync's protocol capabilities),
+    # with no other option: no links (-l), no writing through one (-K), no deletion, no download.
     need_count $# 4 rsync
     [ "$1" = --server ] || refuse "rsync may only receive an upload"
     case $2 in
-      -*[!A-Za-z.]* | --*) refuse "rsync may not take the option $2" ;;
-      -?*) ;;
-      *) refuse "rsync may not take $2" ;;
+      -tre.*) ;;
+      *) refuse "rsync may take only the deploy's options, not $2" ;;
+    esac
+    case ${2#-tre.} in
+      *[!A-Za-z]*) refuse "rsync may take only the deploy's options, not $2" ;;
     esac
     [ "$3" = . ] || refuse "rsync may not take $3"
     target=${4%%/*}
@@ -235,11 +279,12 @@ case $verb in
     [ "$4" = "$target/releases/$id/" ] || refuse "rsync may only upload into a release folder"
     [ -d "$ROOT/$target/releases/$id" ] || refuse "prepare $target $id first"
     [ ! -e "$ROOT/$target/sealed/$id" ] || refuse "$target release $id is sealed"
-    if command -v rrsync >/dev/null 2>&1; then
-      exec rrsync -wo -no-del "$ROOT"
-    fi
-    cd "$ROOT"
-    exec rsync --server "$2" . "$4"
+    [ -n "$RRSYNC" ] || refuse "this gate is given no rrsync=, so it takes no upload (docs/DEPLOY.md, step 3)"
+    # rrsync confines the upload to the release folder, refuses what it does not know, never
+    # deletes, and munges any link the receiver makes.
+    SSH_ORIGINAL_COMMAND="rsync --server $2 . ./"
+    export SSH_ORIGINAL_COMMAND
+    exec "$RRSYNC" -wo -no-del -munge "$ROOT/$target/releases/$id"
     ;;
   *)
     refuse "not an operation of the deploy: $verb"

@@ -48,8 +48,10 @@ const broken = new Set<string>();
  * site keeps its pages.
  */
 const stale = { site: 0, backend: 0 };
+/** A release whose home page the site keeps answering with, as a cache of its pages alone would. */
+const cachedPage: { id?: string } = {};
 /** The release each server answered from last, before the switch it may not have seen yet. */
-const answered: { site?: string; backend?: string } = {};
+const answered = new Map<"site" | "backend", string>();
 let siteServer: Server;
 let backendServer: Server;
 let siteUrl: URL;
@@ -68,12 +70,13 @@ const releasesOf = (target: string): string[] => readdirSync(join(root, target, 
 /** The release a server answers from: current, unless an earlier one is still answering. */
 function answering(target: "site" | "backend"): string | undefined {
   const current = currentOf(target);
-  const before = answered[target];
+  const before = answered.get(target);
   if (stale[target] > 0 && before !== undefined) {
     stale[target] -= 1;
     return before;
   }
-  answered[target] = current;
+  if (current === undefined) answered.delete(target);
+  else answered.set(target, current);
   return current;
 }
 
@@ -87,11 +90,15 @@ function serveSite(): Server {
     const release = join(root, "site/releases", id);
     const headers = JSON.parse(readFileSync(join(release, "_headers.json"), "utf8")) as HeadersFile;
     const file = request.url === "/release-id.txt" ? "release-id.txt" : "index.html";
+    const from =
+      file === "index.html" && cachedPage.id !== undefined
+        ? join(root, "site/releases", cachedPage.id)
+        : release;
     response.writeHead(200, {
       "Content-Type": file === "index.html" ? "text/html" : "text/plain",
       ...responseHeaders(headers, file),
     });
-    response.end(readFileSync(join(release, file)));
+    response.end(readFileSync(join(from, file)));
   });
 }
 
@@ -179,8 +186,8 @@ beforeEach(() => {
   broken.clear();
   stale.site = 0;
   stale.backend = 0;
-  delete answered.site;
-  delete answered.backend;
+  answered.clear();
+  delete cachedPage.id;
 });
 
 const TARGET: SshTarget = {
@@ -450,13 +457,14 @@ describe("a rollback (criterion 3)", () => {
   });
 
   it("checks the page rolled back to is that release's own", async () => {
-    writeFileSync(join(root, "site/releases", ID(1), "index.html"), "<p>altered</p>");
+    cachedPage.id = ID(2);
     await expect(rollback(context(), { target: "site", siteUrl, backendUrl })).rejects.toThrow(
       /ROLLBACK FAILED.*not the release's/s,
     );
   });
 
-  it("checks the release rolled back to is the one answering", async () => {
+  it("checks the release rolled back to is the one answering, though its page is the same bytes", async () => {
+    await deploySite(context(), { id: ID(3), directory: siteTree("B"), siteUrl });
     await servedPage();
     stale.site = 1_000;
     await expect(rollback(context(), { target: "site", siteUrl, backendUrl })).rejects.toThrow(

@@ -5,7 +5,7 @@
 export type Target = "site" | "backend";
 
 /** The UTC time of the run to the second, then the first seven hex digits of the commit. */
-const RELEASE_ID = /^\d{8}T\d{6}Z-[0-9a-f]{7}$/;
+export const RELEASE_ID = /^\d{8}T\d{6}Z-[0-9a-f]{7}$/;
 /** Lower-case labels of letters and digits with hyphens inside them, one dot apart. */
 const HOST_NAME =
   /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/;

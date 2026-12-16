@@ -65,8 +65,9 @@ beforeAll(async () => {
     ].join("\n"),
   );
   chmodSync(join(bin, "ssh"), 0o755);
-  server = createServer((_request, response) => {
-    const page = join(root, "site/current/index.html");
+  server = createServer((request, response) => {
+    const file = request.url === "/release-id.txt" ? "release-id.txt" : "index.html";
+    const page = join(root, "site/current", file);
     if (!existsSync(page)) {
       response.writeHead(500).end();
       return;
