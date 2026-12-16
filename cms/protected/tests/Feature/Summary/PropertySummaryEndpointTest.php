@@ -199,15 +199,17 @@ final class PropertySummaryEndpointTest extends TestCase
         self::assertStringContainsString('no-store', (string) $answer->headers->get('Cache-Control'));
     }
 
-    public function test_leaves_a_path_that_only_begins_like_the_summary_alone(): void
+    // Every answer is no-store (App\Security\SecurityHeaders), not only the summary's: a path that
+    // only begins like it, and another route of the owner's rows, are not kept either.
+    public function test_a_path_that_only_begins_like_the_summary_is_not_stored_either(): void
     {
         $answer = $this->get('/api/properties/'.$this->mine->document_id.'/summary-of-something?range=7d', ['Accept' => 'application/json']);
 
         $answer->assertNotFound();
-        self::assertStringNotContainsString('no-store', (string) $answer->headers->get('Cache-Control'));
+        self::assertSame('no-store, private', $answer->headers->get('Cache-Control'));
     }
 
-    public function test_leaves_the_cache_headers_of_other_routes_alone(): void
+    public function test_another_route_of_the_owners_rows_is_not_stored_either(): void
     {
         $answer = $this->get('/api/properties/'.$this->mine->document_id.'?fields[0]=name', [
             'Accept' => 'application/json',
@@ -215,7 +217,7 @@ final class PropertySummaryEndpointTest extends TestCase
         ]);
 
         $answer->assertOk();
-        self::assertStringNotContainsString('no-store', (string) $answer->headers->get('Cache-Control'));
+        self::assertSame('no-store, private', $answer->headers->get('Cache-Control'));
     }
 
     /** @return array<string, array{string}> */

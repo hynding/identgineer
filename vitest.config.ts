@@ -87,6 +87,23 @@ export default defineConfig({
         test: {
           name: "cms",
           include: ["cms/tests/**/*.test.ts"],
+          // Apache's run from cms/vitest.apache.config.ts, in the job that installs Apache.
+          exclude: [
+            "**/node_modules/**",
+            "cms/tests/**/*.apache.test.ts",
+            "cms/tests/**/*.live.test.ts",
+          ],
+        },
+      },
+      {
+        test: {
+          // A running strapi-php backend's answers (pnpm contract:live). Skipped unless
+          // IDENTITY_LIVE_BACKEND names the description cms/scripts/live-backend.js writes.
+          name: "cms-live",
+          include: ["cms/tests/**/*.live.test.ts"],
+          testTimeout: 30_000,
+          hookTimeout: 30_000,
+          fileParallelism: false,
         },
       },
       "packages/components/vitest.*.config.ts",

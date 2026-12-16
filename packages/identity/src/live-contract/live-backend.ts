@@ -32,7 +32,7 @@ export interface LiveServer {
 export interface LiveBackend {
   /** The origin of the page the SDK runs on: listed in CAMIS_CORS_ORIGIN, same site as the API. */
   readonly siteOrigin: string;
-  /** Laravel's log, where MAIL_MAILER=log writes each mail. */
+  /** Laravel's log, where the live servers' mail is written as the log mailer writes it. */
   readonly mailLog: string;
   readonly servers: Readonly<Record<LiveServer["name"], LiveServer>>;
 }

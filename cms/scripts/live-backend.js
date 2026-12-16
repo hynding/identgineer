@@ -7,15 +7,15 @@
 //   node cms/scripts/live-backend.js                        serve until interrupted (Ctrl-C)
 //
 // The command gets IDENTITY_LIVE_BACKEND, the path of a JSON file describing the servers. Before
-// booting them it runs the app's PHPUnit tests of the protected ingestion and summary code
-// (tests/Feature/Ingest, tests/Feature/Summary),
+// booting them it runs the app's PHPUnit tests of the protected ingestion, summary and security code
+// (tests/Feature/Ingest, tests/Feature/Summary, tests/Feature/Security),
 // with the vector files they share with the TypeScript tests. Each server logs its requests to
-// <live dir>/<name>.server.log. A server that exits stops the run at
-// once; SIGINT, SIGTERM and SIGHUP are passed on to the command (or to camis or artisan while
-// they set up), and the script exits with 128 and the signal's number. After scaffolding it strips
+// <live dir>/<name>.server.log, on a free port (one of IDENTITY_LIVE_PORTS, first-last, when set).
+// A server that exits stops the run at once; SIGINT, SIGTERM and SIGHUP are passed on to the
+// command (or to camis or artisan while they set up), and the script exits with 128 and the signal's number. After scaffolding it strips
 // the VCS checkouts Composer may leave in vendor.
 import { spawn, spawnSync } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomInt } from "node:crypto";
 import { constants } from "node:os";
 import {
   closeSync,
@@ -39,6 +39,9 @@ const HOST = "127.0.0.1";
 // The page the SDK runs on in the test: same site as the API (the host), another origin (port).
 const SITE_ORIGIN = "http://127.0.0.1:5173";
 const MAIL_LOG = join(APP_DIR, "storage", "logs", "laravel.log");
+// Production refuses a mailer that keeps mail in the app (log, array), so the servers send with
+// sendmail through a script that writes each mail to Laravel's log as the log mailer would.
+const SENDMAIL = fileURLToPath(new URL("./live-sendmail.js", import.meta.url));
 const BOOT_TIMEOUT_MS = 30_000;
 const MINIMUM_PHP_VERSION_ID = 80300;
 // What PHP and Composer need from this shell. Nothing else passes to them: a variable exported
@@ -78,6 +81,14 @@ const INGEST_LIMITED_KEY_RATE = 3;
 const ACCESS_TOKEN_LIFESPAN = 600;
 const SHORT_ACCESS_TOKEN_LIFESPAN = 2;
 
+/** The command Laravel's sendmail mailer runs (a shell's): the script, writing to Laravel's log. */
+const sendmailCommand = () => {
+  const words = [process.execPath, SENDMAIL, MAIL_LOG];
+  const unquotable = words.find((word) => /['"\\$]/.test(word));
+  if (unquotable !== undefined) fail(`live-backend: cannot quote ${unquotable} for sendmail`);
+  return `${words.map((word) => `'${word}'`).join(" ")} -i -t`;
+};
+
 /**
  * The deployment settings of cms/.env.example that the SDK needs, as the test run sets them. Only
  * the database, the URLs and the rates differ between the servers.
@@ -92,10 +103,14 @@ const sharedEnvironment = () => ({
   CAMIS_AUTH_HIDE_ACCOUNT_EXISTENCE: "true",
   CAMIS_ACCOUNT_MAIL_PER_HOUR: "3",
   SESSION_DRIVER: "database",
+  SESSION_SECURE_COOKIE: "true",
+  SESSION_HTTP_ONLY: "true",
+  SESSION_SAME_SITE: "strict",
   QUEUE_CONNECTION: "sync",
   LOG_CHANNEL: "single",
   LOG_LEVEL: "debug",
-  MAIL_MAILER: "log",
+  MAIL_MAILER: "sendmail",
+  MAIL_SENDMAIL_PATH: sendmailCommand(),
   MAIL_FROM_ADDRESS: "cms@example.test",
   API_TOKEN_SALT: randomBytes(16).toString("hex"),
   ADMIN_JWT_SECRET: randomBytes(32).toString("hex"),
@@ -110,7 +125,17 @@ const sharedEnvironment = () => ({
   CAMIS_CORS_EXPOSE: "Retry-After",
   CAMIS_EMAIL_RESET_PASSWORD_URL: `${SITE_ORIGIN}/reset-password`,
   CAMIS_EMAIL_CONFIRMATION_REDIRECTION: `${SITE_ORIGIN}/confirmed`,
+  CAMIS_UPLOAD_ALLOWED_TYPES: "image/png,image/jpeg,image/webp",
+  CAMIS_UPLOAD_SIZE_LIMIT: "2097152",
 });
+
+/** What the servers that fail on purpose share: no database, and up whatever they answer. */
+const BROKEN = {
+  emailConfirmation: false,
+  rate: RELAXED_RATE,
+  migrated: false,
+  upOnAnyAnswer: true,
+};
 
 /** The servers: their name in the description file and what sets them apart. */
 const SERVERS = [
@@ -136,6 +161,28 @@ const SERVERS = [
     rate: RELAXED_RATE,
     ingestRate: INGEST_LIMITED_ADDRESS_RATE,
     ingestKeyRate: INGEST_LIMITED_KEY_RATE,
+  },
+  // Four servers that fail on purpose, for what a failure shows (cms/tests/live): none is migrated,
+  // and each counts as up once it answers at all. One whose database file is missing, so every
+  // query fails; one that fails while the app boots, before any middleware runs, with debug on;
+  // one with a provider that throws before the protected one registers, as a package's may, with
+  // debug on (protected/config/app.php); and one that production refuses to serve, with debug on
+  // and a placeholder salt.
+  { ...BROKEN, name: "failing" },
+  {
+    ...BROKEN,
+    name: "unbootable",
+    settings: { CACHE_STORE: "not-a-cache-store", APP_DEBUG: "true" },
+  },
+  {
+    ...BROKEN,
+    name: "providerFails",
+    settings: { APP_DEBUG: "true", IDENTGINEER_FAIL_WHILE_REGISTERING: "true" },
+  },
+  {
+    ...BROKEN,
+    name: "misconfigured",
+    settings: { APP_DEBUG: "true", API_TOKEN_SALT: "replace-with-random-salt" },
   },
 ];
 
@@ -212,21 +259,59 @@ const stripVendorVcs = () => {
   }
 };
 
-const freePort = () =>
-  new Promise((resolvePort, reject) => {
+/** A port of HOST nothing listens on now: `port`, or any when it is 0; undefined when taken. */
+const listenable = (port) =>
+  new Promise((resolvePort) => {
     const server = createServer();
-    server.once("error", reject);
-    server.listen(0, HOST, () => {
+    server.once("error", () => {
+      resolvePort(undefined);
+    });
+    server.listen(port, HOST, () => {
       const address = server.address();
       server.close(() => {
-        resolvePort(typeof address === "object" && address !== null ? address.port : 0);
+        resolvePort(typeof address === "object" && address !== null ? address.port : undefined);
       });
     });
   });
 
+/**
+ * The ports IDENTITY_LIVE_PORTS names (`first-last`), for a machine that keeps its test servers to
+ * some ports; undefined when it is not set, and any free port will do.
+ */
+const portRange = () => {
+  const value = process.env.IDENTITY_LIVE_PORTS;
+  if (value === undefined || value === "") return undefined;
+  const match = /^(\d{1,5})-(\d{1,5})$/.exec(value);
+  const first = Number(match?.[1]);
+  const last = Number(match?.[2]);
+  if (match === null || first < 1024 || last > 65535 || first > last) {
+    fail(`IDENTITY_LIVE_PORTS=${value} is not a range of ports, such as 6775-6799`);
+  }
+  return { value, first, last };
+};
+
+/** Ports handed out this run: a server may not be listening on its port yet. */
+const taken = new Set();
+
+const freePort = async () => {
+  const range = portRange();
+  if (range === undefined) return (await listenable(0)) ?? 0;
+  // From a random place in the range, so two runs sharing it rarely try the same port at once.
+  const size = range.last - range.first + 1;
+  const start = randomInt(size);
+  for (let step = 0; step < size; step += 1) {
+    const port = range.first + ((start + step) % size);
+    if (taken.has(port) || (await listenable(port)) === undefined) continue;
+    taken.add(port);
+    return port;
+  }
+  throw new Error(`no free port left in IDENTITY_LIVE_PORTS=${range.value}`);
+};
+
+/** A value with a space goes in double quotes, which hold no quote, backslash or dollar here. */
 const dotenv = (values) =>
   Object.entries(values)
-    .map(([key, value]) => `${key}=${value}`)
+    .map(([key, value]) => `${key}=${/\s/.test(value) ? `"${value}"` : value}`)
     .join("\n") + "\n";
 
 const checkPrerequisites = () => {
@@ -369,6 +454,7 @@ const serverEnvironment = (server, port) => {
     CAMIS_REFRESH_THROTTLE_PER_MINUTE: String(rates.refreshThrottlePerMinute),
     CAMIS_ENDPOINT_INGEST_EVENT_THROTTLE_PER_MINUTE: String(rates.ingestThrottlePerMinute),
     INGEST_KEY_RATE_PER_MINUTE: String(rates.ingestKeyRatePerMinute),
+    ...server.settings,
   };
 };
 
@@ -386,13 +472,13 @@ const prepareDatabase = async (env) => {
 };
 
 /**
- * The app's PHPUnit tests of the protected ingestion and summary code, reading the vector files the
+ * The app's PHPUnit tests of the protected ingestion, summary and security code, reading the vector files the
  * TypeScript tests read, so both targets' handlers answer alike. phpunit.xml sets the testing environment (an
  * in-memory sqlite, the array cache); the rest comes from the .env written above.
  */
 const runPhpTests = async () => {
-  step("running the ingestion and summary handlers' PHPUnit tests");
-  const suites = ["tests/Feature/Ingest", "tests/Feature/Summary"];
+  step("running the ingestion, summary and security PHPUnit tests");
+  const suites = ["tests/Feature/Ingest", "tests/Feature/Summary", "tests/Feature/Security"];
   await run("php", ["vendor/bin/phpunit", "--colors=never", ...suites], {
     cwd: APP_DIR,
     env: phpEnvironment({
@@ -410,12 +496,12 @@ const runPhpTests = async () => {
   });
 };
 
-const waitUntilUp = async (url, exited) => {
+const waitUntilUp = async (url, exited, anyAnswer) => {
   const deadline = Date.now() + BOOT_TIMEOUT_MS;
   while (Date.now() < deadline && !exited()) {
     try {
       const response = await fetch(`${url}/up`);
-      if (response.ok) return;
+      if (response.ok || anyAnswer) return;
     } catch {
       // not listening yet
     }
@@ -452,49 +538,82 @@ const serverExited = (name, code, signal, log) => {
   fail(`live-backend: the ${name} server exited ${how}; its log, ${log}, ends:\n${tail(log)}`);
 };
 
+// What a server says when its port was taken between the probe and its own listen: PHP's built-in
+// server ("Address already in use"), or Node's for the stand-in of this script's tests.
+const PORT_TAKEN = /address already in use/i;
+const BOOT_ATTEMPTS = 3;
+
+/**
+ * Boots a server on a free port. A port can be taken between freePort's probe and PHP's listen (by
+ * another run sharing IDENTITY_LIVE_PORTS, say): a server that exits before it is up saying so is
+ * booted again on another port, up to BOOT_ATTEMPTS times. Once up, a server that exits stops the run.
+ */
 const startServer = async (server, shared) => {
-  const port = await freePort();
-  const env = phpEnvironment({ ...shared, ...serverEnvironment(server, port) });
-  await prepareDatabase(env);
-  // PHP's built-in server with Laravel's router script, as `php artisan serve` runs it, but with
-  // this process's environment passed through so each server gets its own settings.
-  const router = join(
-    APP_DIR,
-    "vendor",
-    "laravel",
-    "framework",
-    "src",
-    "Illuminate",
-    "Foundation",
-    "resources",
-    "server.php",
-  );
-  // The server logs every request to stderr: a file, never a pipe this process would have to drain.
-  const logPath = join(LIVE_DIR, `${server.name}.server.log`);
-  const log = openSync(logPath, "w");
-  const child = spawn("php", ["-S", `${HOST}:${String(port)}`, router], {
-    cwd: join(APP_DIR, "public"),
-    env,
-    stdio: ["ignore", log, log],
-  });
-  closeSync(log);
-  children.push(child);
-  let exited = false;
-  child.on("exit", (code, signal) => {
-    exited = true;
-    serverExited(server.name, code, signal, logPath);
-  });
-  await waitUntilUp(env.APP_URL, () => exited);
-  step(`${server.name} server on ${env.APP_URL}`);
-  return {
-    name: server.name,
-    url: env.APP_URL,
-    emailConfirmation: server.emailConfirmation,
-    hideAccountExistence: server.hideAccountExistence ?? true,
-    accessTokenLifetimeSeconds: server.accessTokenLifespan ?? ACCESS_TOKEN_LIFESPAN,
-    ...ratesOf(server),
-    database: env.DB_DATABASE,
-  };
+  for (let attempt = 1; ; attempt += 1) {
+    const port = await freePort();
+    const env = phpEnvironment({ ...shared, ...serverEnvironment(server, port) });
+    if (attempt === 1) {
+      if (server.migrated === false) rmSync(env.DB_DATABASE, { force: true });
+      else await prepareDatabase(env);
+    }
+    // PHP's built-in server with Laravel's router script, as `php artisan serve` runs it, but with
+    // this process's environment passed through so each server gets its own settings.
+    const router = join(
+      APP_DIR,
+      "vendor",
+      "laravel",
+      "framework",
+      "src",
+      "Illuminate",
+      "Foundation",
+      "resources",
+      "server.php",
+    );
+    // The server logs every request to stderr: a file, never a pipe this process would have to drain.
+    const logPath = join(LIVE_DIR, `${server.name}.server.log`);
+    const log = openSync(logPath, "w");
+    const child = spawn("php", ["-S", `${HOST}:${String(port)}`, router], {
+      cwd: join(APP_DIR, "public"),
+      env,
+      stdio: ["ignore", log, log],
+    });
+    closeSync(log);
+    children.push(child);
+    let up = false;
+    let exited = false;
+    const ended = new Promise((resolveEnd) => {
+      child.on("exit", (code, signal) => {
+        exited = true;
+        resolveEnd();
+        if (up || attempt >= BOOT_ATTEMPTS || !PORT_TAKEN.test(tail(logPath))) {
+          serverExited(server.name, code, signal, logPath);
+        }
+      });
+    });
+    try {
+      await waitUntilUp(env.APP_URL, () => exited, server.upOnAnyAnswer === true);
+    } catch (error) {
+      if (!exited) throw error;
+    }
+    if (exited) {
+      // Taken before it could listen (serverExited stopped the run otherwise): another port.
+      await ended;
+      children.splice(children.indexOf(child), 1);
+      step(`${server.name} server: port ${String(port)} was taken; booting it on another`);
+      continue;
+    }
+    up = true;
+    step(`${server.name} server on ${env.APP_URL}`);
+    return {
+      name: server.name,
+      url: env.APP_URL,
+      emailConfirmation: server.emailConfirmation,
+      hideAccountExistence: server.hideAccountExistence ?? true,
+      accessTokenLifetimeSeconds: server.accessTokenLifespan ?? ACCESS_TOKEN_LIFESPAN,
+      ...ratesOf(server),
+      database: env.DB_DATABASE,
+    };
+  }
 };
 
 /**
@@ -528,12 +647,15 @@ const onSignal = (signal) => {
 const main = async () => {
   process.on("exit", stopServers);
   for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, onSignal);
+  portRange();
   checkPrerequisites();
   await generate();
   const shared = sharedEnvironment();
   writeFileSync(join(APP_DIR, ".env"), dotenv(shared));
   await runPhpTests();
   rmSync(MAIL_LOG, { force: true });
+  // The marker of the last refusal logged (App\Security\RefuseUnsafeDeployment), so this run logs its own.
+  rmSync(join(APP_DIR, "storage", "framework", "unsafe-deployment-logged"), { force: true });
   const servers = [];
   for (const server of SERVERS) servers.push(await startServer(server, shared));
   const description = join(LIVE_DIR, "backend.json");
