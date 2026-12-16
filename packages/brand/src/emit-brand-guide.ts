@@ -5,14 +5,8 @@ import { cssOf, regenerate } from "./emit-brand-theme.ts";
 import { fontPairingFor, type FontPairing } from "./font-pairings.ts";
 import type { BrandTheme } from "./generate-brand-theme.ts";
 import type { BrandAdjustment, BrandNote } from "./generate-palette.ts";
-import {
-  BRAND_GUIDE_FILE_LABELS,
-  BRAND_GUIDELINES_LABELS,
-  BRAND_SWATCHES_LABELS,
-  type BrandGuideFileLabels,
-  type BrandGuidelinesLabels,
-  type BrandSwatchesLabels,
-} from "./guide-labels.ts";
+import { BRAND_GUIDE_FILE_LABELS, type BrandGuideFileLabels } from "./guide-file-labels.ts";
+import { BRAND_GUIDELINES_LABELS, type BrandGuidelinesLabels } from "./guide-labels.ts";
 import {
   element,
   logoImg,
@@ -22,7 +16,14 @@ import {
   type HtmlElement,
   type HtmlNode,
 } from "./guide-html.ts";
-import { contrastText, SWATCH_GROUPS, SWATCH_PAIRS, type SwatchGroupId } from "./guide-roles.ts";
+import {
+  BRAND_SWATCHES_LABELS,
+  contrastText,
+  SWATCH_GROUPS,
+  SWATCH_PAIRS,
+  type BrandSwatchesLabels,
+  type SwatchGroupId,
+} from "./guide-swatches.ts";
 import { GUIDE_STYLE } from "./guide-style.ts";
 import { logoImage } from "./logo-image.ts";
 import { sha256Base64 } from "./sha256.ts";

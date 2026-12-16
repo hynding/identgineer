@@ -6,7 +6,7 @@ import { emitBrandGuide, GUIDE_CHROME, GUIDE_STYLE } from "./emit-brand-guide.ts
 import { emitBrandThemeCss } from "./emit-brand-theme.ts";
 import { readEmittedCss } from "./emitted-css-grammar.ts";
 import { generateBrandTheme, type BrandTheme } from "./generate-brand-theme.ts";
-import { SWATCH_GROUPS } from "./guide-roles.ts";
+import { SWATCH_GROUPS } from "./guide-swatches.ts";
 import { logoImage } from "./logo-image.ts";
 import { parseBrandKit } from "./parse-brand-kit.ts";
 import { sanitiseSvgLogo } from "./sanitise-svg-logo.ts";

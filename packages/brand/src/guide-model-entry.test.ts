@@ -23,9 +23,10 @@ describe("the guide model entry", () => {
     const { files, packages } = runtimeImports(resolve(SOURCE, "guide-model-entry.ts"));
     expect([...packages]).toEqual([]);
     expect([...files].map((file) => file.slice(SOURCE.length)).sort()).toEqual([
+      "guide-file-labels.ts",
       "guide-labels.ts",
       "guide-model-entry.ts",
-      "guide-roles.ts",
+      "guide-swatches.ts",
     ]);
   });
 
