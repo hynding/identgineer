@@ -35,6 +35,7 @@ import {
   stepUses,
   topLevel,
 } from "./workflow-text.ts";
+import { PINS } from "./action-pins.ts";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const WORKFLOWS = join(ROOT, ".github/workflows");
@@ -47,19 +48,6 @@ const RELEASE_WORKFLOWS = { "release.yml": RELEASE, "release-pack.yml": PACK };
 const PACK_WORKFLOW = "./.github/workflows/release-pack.yml";
 const TIMEOUT = 30_000;
 
-// Every action the release uses, pinned by the full commit its version tag names. Each commit was
-// checked against the action's repository (`git ls-remote https://github.com/<action> refs/tags/<tag>`);
-// docs/PUBLISHING.md says how to move one.
-const PINS: Record<string, { commit: string; tag: string }> = {
-  "actions/checkout": { commit: "3d3c42e5aac5ba805825da76410c181273ba90b1", tag: "v7.0.1" },
-  "pnpm/action-setup": { commit: "73e46992e05b19abd31f2f3c20e0e7370d762115", tag: "v6.1.1" },
-  "actions/setup-node": { commit: "949feb2413d6458794dcd2491c4babbbce0c15c1", tag: "v7.1.0" },
-  "actions/upload-artifact": { commit: "043fb46d1a93c77aae656e7c1c64a875d1fc6a0a", tag: "v7.0.1" },
-  "actions/download-artifact": {
-    commit: "9000827ccba6bdab643e8b6fd33ac0654aef8333",
-    tag: "v8.0.2",
-  },
-};
 // The Node the jobs that run npm publish use: its bundled npm (11.21.3, nodejs.org/dist/index.json)
 // is newer than the 11.5.1 trusted publishing needs. Node 22's npm (10.9) is too old.
 const PUBLISH_NODE = "24.24.0";

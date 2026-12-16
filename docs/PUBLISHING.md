@@ -135,10 +135,10 @@ property it writes.
 ### The actions
 
 Every action is pinned by the full commit its version tag names, and `tests/release-workflow.test.ts`
-holds each to that commit. To move one, read the tag's commit from the action's repository
+(and `tests/deploy-workflow.test.ts` for the Deploy workflow) holds each to that commit. To move one, read the tag's commit from the action's repository
 (`git ls-remote https://github.com/<owner>/<action> refs/tags/<tag> 'refs/tags/<tag>^{}'`; an
-annotated tag's commit is the `^{}` line), read the release notes, and change the workflow and the
-test's `PINS` together.
+annotated tag's commit is the `^{}` line), read the release notes, and change the workflows and
+`PINS` in `tests/action-pins.ts` together.
 
 | Action                      | Version | Commit                                     |
 | --------------------------- | ------- | ------------------------------------------ |
