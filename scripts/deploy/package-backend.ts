@@ -3,7 +3,7 @@
 // server keeps for itself is left out (its .env, storage/ and public/uploads, linked into every
 // release from backend/shared), and so is everything only development and tests use.
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, rmSync } from "node:fs";
+import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { join, relative } from "node:path";
 import { localManifest } from "./manifest.ts";
 
@@ -28,6 +28,22 @@ function leftOut(path: string): boolean {
   if (/^\.env(?:\.|$)/.test(path)) return true;
   // A local database, and the package lists of the development install (Composer writes new ones).
   return /^database\/[^/]+\.sqlite$/.test(path) || /^bootstrap\/cache\/[^/]+\.php$/.test(path);
+}
+
+/**
+ * Removes every link under the folder, naming each, in a stable order: a release holds only files
+ * and folders (the gate refuses to seal anything else), and the links a release needs are made on
+ * the server (the shared paths, public/storage).
+ */
+function leaveOutLinks(root: string, log: (line: string) => void, relativePath = ""): void {
+  for (const name of readdirSync(join(root, relativePath)).sort()) {
+    const path = relativePath === "" ? name : `${relativePath}/${name}`;
+    const stats = lstatSync(join(root, path));
+    if (stats.isSymbolicLink()) {
+      rmSync(join(root, path));
+      log(`Left out the link ${path}: a release holds only files and folders.`);
+    } else if (stats.isDirectory()) leaveOutLinks(root, log, path);
+  }
 }
 
 /** The folders Laravel writes to while Composer runs its scripts; the release links the shared ones. */
@@ -68,6 +84,7 @@ export function packageBackend(
   );
   if (install.status !== 0) throw new Error(`Composer failed (exit ${String(install.status)})`);
   rmSync(join(out, "storage"), { recursive: true, force: true });
+  leaveOutLinks(out, log);
   const files = localManifest(out);
   log(`${out}: ${String(files.size)} files.`);
 }

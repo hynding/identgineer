@@ -42,8 +42,8 @@ export function localManifest(directory: string): Manifest {
   return sortedMap(entries);
 }
 
-const FILE_LINE = /^([0-9a-f]{64}) {2}\.\/(\S+)$/;
-const LINK_LINE = /^link \.\/(\S+)$/;
+const FILE_LINE = /^([0-9a-f]{64}) {2}\.\/(.+)$/;
+const LINK_LINE = /^link \.\/(.+)$/;
 
 /** What the gate's `checksums` prints: sha256sum's line for each file, `link ./<path>` for a link. */
 export function parseRemoteManifest(text: string): RemoteManifest {

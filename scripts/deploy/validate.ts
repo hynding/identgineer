@@ -63,11 +63,27 @@ export function checkedBaseUrl(value: string): URL {
   return url;
 }
 
-/** A path inside a release, as the upload and the checksums name it: plain names, `/` apart. */
+/**
+ * A name inside a release: any character but a control character or a backslash, which sha256sum
+ * would print escaped. A release's names reach rsync's file list and sha256sum's output, never a
+ * shell or an argument, and Composer's packages ship names such as "Casing rules.md",
+ * "Arrays.get().phpt" and "⚡finder-test.blade.php".
+ */
+function isReleaseName(name: string): boolean {
+  if (name === "" || name === "." || name === "..") return false;
+  for (let index = 0; index < name.length; index += 1) {
+    const code = name.charCodeAt(index);
+    const control = code < 0x20 || (code >= 0x7f && code <= 0x9f);
+    if (control || name[index] === "\\" || name[index] === "/") return false;
+  }
+  return true;
+}
+
+/** A path inside a release, as the upload and the checksums name it: names `/` apart. */
 export function checkedRelativePath(value: string): string {
   const names = value.split("/");
-  if (names.every((name) => NAME.test(name))) return value;
-  return refuse("a plain file name (letters, digits and ._@+,=~- only)", value);
+  if (names.every(isReleaseName)) return value;
+  return refuse("a release file name (no control character or backslash, not . or ..)", value);
 }
 
 /** An absolute path on this machine (the key, the known hosts), of plain names. */

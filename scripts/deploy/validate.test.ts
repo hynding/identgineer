@@ -134,6 +134,8 @@ describe("checkedRelativePath", () => {
     "resources/$wire.js",
     "tests/87-[php].txt",
     "a;b/$(id)/`id`/a'b",
+    "ü.html",
+    "Fixtures/⚡component-with-zap.blade.php",
   ])("takes %j", (value) => {
     expect(checkedRelativePath(value)).toBe(value);
   });
@@ -153,7 +155,8 @@ describe("checkedRelativePath", () => {
     "a\tb",
     "a\0b",
     "a\u007fb",
-    "ü.html",
+    "a\u0085b",
+    "a\rb",
   ])("refuses %j", (value) => {
     expect(() => checkedRelativePath(value)).toThrow(/file name/);
   });
