@@ -30,28 +30,39 @@ const C = "20261203T000000Z-ccccccc";
 
 // Hosts run a forced command with the account's shell: dash and bash here, where they are installed.
 const SHELLS = ["dash", "bash"].filter((name) => spawnSync(name, ["-c", "exit 0"]).status === 0);
+// rsync's own restricted receiver, which the gate hands every upload to (docs/DEPLOY.md, step 3).
+const RRSYNC = spawnSync("sh", ["-c", "command -v rrsync"], { encoding: "utf8" }).stdout.trim();
 let shell = "sh";
+let base = "";
 let root = "";
 let php = "";
 let phpLog = "";
+let outside = "";
+/** The gate's arguments after the root, as the key's forced command gives them. */
+let settings: string[] = [];
 let runs = 0;
 
 beforeEach(() => {
-  const base = join(scratch, String((runs += 1)));
+  base = join(scratch, String((runs += 1)));
   root = join(base, "root");
   mkdirSync(root, { recursive: true });
+  // A folder of the account's outside the root, which no operation may reach.
+  outside = join(base, "outside");
+  mkdirSync(join(outside, "uploads"), { recursive: true });
+  writeFileSync(join(outside, "uploads/keep.txt"), "keep");
   phpLog = join(base, "php.log");
   php = join(base, "php");
-  // Records where it ran and what it was asked, and exits as FAKE_PHP_EXIT says.
+  // Records where it ran, under which umask and what it was asked, and exits as FAKE_PHP_EXIT says.
   writeFileSync(
     php,
-    `#!/bin/sh\nprintf '%s|%s\\n' "$PWD" "$*" >> '${phpLog}'\nexit "\${FAKE_PHP_EXIT:-0}"\n`,
+    `#!/bin/sh\nprintf '%s|%s|%s\\n' "$PWD" "$(umask)" "$*" >> '${phpLog}'\nexit "\${FAKE_PHP_EXIT:-0}"\n`,
   );
   chmodSync(php, 0o755);
+  settings = [`php=${php}`, `rrsync=${RRSYNC}`];
 });
 
 function gate(command: string, environment: Record<string, string> = {}) {
-  const result = spawnSync(shell, [GATE, root, php], {
+  const result = spawnSync(shell, [GATE, root, ...settings], {
     env: { PATH: process.env.PATH ?? "", SSH_ORIGINAL_COMMAND: command, ...environment },
     encoding: "utf8",
   });
@@ -156,12 +167,23 @@ describe.each(SHELLS)("the deploy gate, under %s", (name) => {
 
   it("reports nothing for a target never deployed, then each release, sealed or not, and the links", () => {
     ok("init site");
-    expect(ok("status site")).toBe("");
+    expect(ok("status site")).toBe("upload rrsync\n");
     sealed("site", A);
     ok(`prepare site ${B}`);
-    expect(ok("status site")).toBe(`release ${A} sealed\nrelease ${B} unsealed\n`);
+    expect(ok("status site")).toBe(`upload rrsync\nrelease ${A} sealed\nrelease ${B} unsealed\n`);
     ok(`switch site ${A}`);
-    expect(ok("status site")).toBe(`current ${A}\nrelease ${A} sealed\nrelease ${B} unsealed\n`);
+    expect(ok("status site")).toBe(
+      `upload rrsync\ncurrent ${A}\nrelease ${A} sealed\nrelease ${B} unsealed\n`,
+    );
+  });
+
+  it("lists only release folders, and only links to a release", () => {
+    sealed("site", A);
+    mkdirSync(join(root, "site/releases/not-a-release"));
+    mkdirSync(join(root, "site/releases/.partial"));
+    symlinkSync("releases/not-a-release", join(root, "site/current"));
+    symlinkSync(`elsewhere/${A}`, join(root, "site/previous"));
+    expect(ok("status site")).toBe(`upload rrsync\nrelease ${A} sealed\n`);
   });
 
   it("switches current to a sealed release through a relative link, and records the one before as previous", () => {
@@ -231,7 +253,8 @@ describe.each(SHELLS)("the deploy gate, under %s", (name) => {
   it("unseals a release prepared again, so it must be checked again before it can serve", () => {
     sealed("site", A);
     ok(`prepare site ${A}`);
-    expect(ok("status site")).toBe(`release ${A} unsealed\n`);
+    expect(ok("status site")).toBe(`upload rrsync\nrelease ${A} unsealed\n`);
+    expect(existsSync(join(root, "site/releases", A, "release-id.txt"))).toBe(false);
   });
 
   it("lists every file of a release with sha256sum, and every link", () => {
@@ -245,9 +268,47 @@ describe.each(SHELLS)("the deploy gate, under %s", (name) => {
         `${sha("rules")}  ./.htaccess`,
         `${sha("code")}  ./build/a.js`,
         `${sha("home")}  ./index.html`,
+        `${sha(`${A}\n`)}  ./release-id.txt`,
         "link ./link.html",
       ].sort(),
     );
+  });
+
+  it("names each site release in its release-id.txt as it seals it, and no backend release", () => {
+    sealed("site", A);
+    sealed("backend", A, { artisan: "" });
+    expect(readFileSync(join(root, "site/releases", A, "release-id.txt"), "utf8")).toBe(`${A}\n`);
+    expect(existsSync(join(root, "backend/releases", A, "release-id.txt"))).toBe(false);
+  });
+
+  it("refuses to seal a site release that brings its own release-id.txt", () => {
+    ok("init site");
+    ok(`prepare site ${A}`);
+    writeFileSync(join(root, "site/releases", A, "release-id.txt"), B);
+    expect(gate(`seal site ${A}`).status).toBe(64);
+    expect(existsSync(join(root, "site/sealed", A))).toBe(false);
+  });
+
+  it.each([
+    ["a link", (folder: string) => symlinkSync(outside, join(folder, "public"))],
+    ["a link to a file", (folder: string) => symlinkSync("/etc/hostname", join(folder, "x.php"))],
+    [
+      "a link deep inside",
+      (folder: string) => {
+        mkdirSync(join(folder, "vendor/bin"), { recursive: true });
+        symlinkSync("../x", join(folder, "vendor/bin/tool"));
+      },
+    ],
+    ["a named pipe", (folder: string) => spawnSync("mkfifo", [join(folder, "pipe")])],
+  ])("seals only files and folders: never a release holding %s", (_what, plant) => {
+    ok("init backend");
+    ok(`prepare backend ${A}`);
+    writeFileSync(join(root, "backend/releases", A, "artisan"), "");
+    plant(join(root, "backend/releases", A));
+    const result = gate(`seal backend ${A}`);
+    expect(result.status).toBe(64);
+    expect(result.stderr).toMatch(/only files and folders/);
+    expect(existsSync(join(root, "backend/sealed", A))).toBe(false);
   });
 
   it("links the backend's shared settings, storage and uploads into a sealed release", () => {
@@ -262,6 +323,28 @@ describe.each(SHELLS)("the deploy gate, under %s", (name) => {
     expect(readFileSync(join(release, ".env"), "utf8")).toBe("APP_ENV=production\n");
   });
 
+  it("links the shared paths into a sealed release only", () => {
+    ok("init backend");
+    writeFileSync(join(root, "backend/shared/.env"), "APP_ENV=production\n");
+    ok(`prepare backend ${A}`);
+    mkdirSync(join(root, "backend/releases", A, "storage"));
+    expect(gate(`link-shared ${A}`).status).toBe(64);
+    expect(lstatSync(join(root, "backend/releases", A, "storage")).isDirectory()).toBe(true);
+    expect(existsSync(join(root, "backend/releases", A, ".env"))).toBe(false);
+  });
+
+  it("never acts through a link in a release: a public/ that leads outside is left alone", () => {
+    ok("init backend");
+    writeFileSync(join(root, "backend/shared/.env"), "APP_ENV=production\n");
+    sealed("backend", A, { artisan: "" });
+    // As code the release ran could leave it, after the seal.
+    symlinkSync(outside, join(root, "backend/releases", A, "public"));
+    const result = gate(`link-shared ${A}`);
+    expect(result.status).toBe(64);
+    expect(result.stderr).toMatch(/public is a link/);
+    expect(readFileSync(join(outside, "uploads/keep.txt"), "utf8")).toBe("keep");
+  });
+
   it("refuses to link the shared paths while backend/shared/.env is missing", () => {
     sealed("backend", A, { artisan: "" });
     const result = gate(`link-shared ${A}`);
@@ -271,7 +354,7 @@ describe.each(SHELLS)("the deploy gate, under %s", (name) => {
 
   it.each([
     ["deployment-check", "artisan identgineer:deployment-check --no-interaction"],
-    ["migrations-pending", "artisan migrate:status --pending=2 --no-interaction"],
+    ["migrations-pending", "artisan identgineer:migrations-pending --no-interaction"],
     ["backup-database", `artisan identgineer:backup-database ${A} --no-interaction`],
     ["down", "artisan down --retry=60 --no-interaction"],
     ["migrate", "artisan migrate --force --no-interaction"],
@@ -281,7 +364,11 @@ describe.each(SHELLS)("the deploy gate, under %s", (name) => {
   ])("runs %s as the one Artisan command it names, in the release", (task, expected) => {
     sealed("backend", A, { artisan: "" });
     ok(`artisan ${A} ${task}`);
-    expect(readFileSync(phpLog, "utf8")).toBe(`${join(root, "backend/releases", A)}|${expected}\n`);
+    // Under umask 077: what Artisan writes (the cached configuration holds every secret of .env) is
+    // the account's alone.
+    expect(readFileSync(phpLog, "utf8")).toBe(
+      `${join(root, "backend/releases", A)}|0077|${expected}\n`,
+    );
   });
 
   it("answers with Artisan's own exit status", () => {
@@ -326,15 +413,124 @@ describe.each(SHELLS)("the deploy gate, under %s", (name) => {
     `rsync --server -tre.iLsfxCIvu --log-file=/tmp/x . site/releases/${A}/`,
     `rsync --server -tre.iLsfxCIvu --backup-dir=/tmp . site/releases/${A}/`,
     `rsync --server -t,re . site/releases/${A}/`,
+    `rsync --server -logDtpre.iLsfxCIvu . site/releases/${A}/`,
+    `rsync --server -tKre.iLsfxCIvu . site/releases/${A}/`,
+    `rsync --server -tre.iLs.fxCIvu . site/releases/${A}/`,
+    `rsync --server -tr . site/releases/${A}/`,
+    `rsync --server -rte.iLsfxCIvu . site/releases/${A}/`,
     `rsync -tre.iLsfxCIvu . site/releases/${A}/`,
-  ])("refuses %j: no download, no other folder and no other option", (command) => {
+  ])("refuses %j: no download, no other folder and no option but the deploy's", (command) => {
     ok("init site");
     ok(`prepare site ${A}`);
-    expect(gate(command).status).toBe(64);
+    const result = gate(command);
+    expect(result.status).toBe(64);
+    expect(result.stderr).toMatch(/^deploy-gate: /);
   });
 
   it("refuses an upload into a sealed release", () => {
     sealed("site", A);
     expect(gate(`rsync --server -tre.iLsfxCIvu . site/releases/${A}/`).status).toBe(64);
+  });
+
+  it("hands rrsync the release folder alone, to write without deleting, with links munged", () => {
+    const log = join(base, "rrsync.log");
+    const recorder = join(base, "rrsync");
+    writeFileSync(
+      recorder,
+      `#!/bin/sh\nprintf '%s|%s\\n' "$*" "$SSH_ORIGINAL_COMMAND" >> '${log}'\n`,
+    );
+    chmodSync(recorder, 0o755);
+    settings = [`php=${php}`, `rrsync=${recorder}`];
+    ok("init site");
+    ok(`prepare site ${A}`);
+    ok(`rsync --server -tre.iLsfxCIvu . site/releases/${A}/`);
+    expect(readFileSync(log, "utf8")).toBe(
+      `-wo -no-del -munge ${join(root, "site/releases", A)}|rsync --server -tre.iLsfxCIvu . ./\n`,
+    );
+  });
+
+  it("refuses every upload, and says so, when it is given no rrsync", () => {
+    settings = [`php=${php}`];
+    ok("init site");
+    ok(`prepare site ${A}`);
+    expect(ok("status site")).toBe(`upload none\nrelease ${A} unsealed\n`);
+    const result = gate(`rsync --server -tre.iLsfxCIvu . site/releases/${A}/`);
+    expect(result.status).toBe(64);
+    expect(result.stderr).toMatch(/rrsync/);
+  });
+
+  it.each([
+    ["an rrsync that is not there", () => [`rrsync=${join(base, "missing")}`]],
+    ["a relative rrsync", () => ["rrsync=rrsync"]],
+    ["a relative php", () => ["php=php"]],
+    ["a bare word", () => ["php"]],
+    ["a setting it does not know", () => ["shell=/bin/sh"]],
+  ])("refuses everything when it is given %s", (_what, given) => {
+    settings = given();
+    const result = gate("status site");
+    expect(result.status).toBe(64);
+    expect(result.stdout).toBe("");
+  });
+
+  describe("an upload by rsync itself, through the key's forced command", () => {
+    let source = "";
+
+    /** Runs the rsync client with these options, its ssh running the gate as sshd would. */
+    function upload(options: readonly string[]) {
+      const ssh = join(base, "ssh");
+      const quoted = settings.map((setting) => `'${setting}'`).join(" ");
+      writeFileSync(
+        ssh,
+        `#!/bin/sh\nshift\nSSH_ORIGINAL_COMMAND="$*" exec ${shell} '${GATE}' '${root}' ${quoted}\n`,
+      );
+      chmodSync(ssh, 0o755);
+      return spawnSync(
+        "rsync",
+        [...options, "-e", ssh, "--", `${source}/`, `deploy-host:site/releases/${A}/`],
+        { encoding: "utf8", env: { PATH: process.env.PATH ?? "" } },
+      );
+    }
+
+    const release = (path = ""): string => join(root, "site/releases", A, path);
+
+    beforeEach(() => {
+      source = join(base, "source");
+      mkdirSync(join(source, "build"), { recursive: true });
+      writeFileSync(join(source, "index.html"), "home");
+      writeFileSync(join(source, "build/a.js"), "code");
+      ok("init site");
+      ok(`prepare site ${A}`);
+    });
+
+    it("lands the deploy's own upload in the release folder, and nowhere else", () => {
+      const result = upload(["--recursive", "--times", "--chmod=D755,F644"]);
+      expect(result.status, result.stderr).toBe(0);
+      expect(readFileSync(release("index.html"), "utf8")).toBe("home");
+      expect(readFileSync(release("build/a.js"), "utf8")).toBe("code");
+      expect(existsSync(join(root, "site/index.html"))).toBe(false);
+    });
+
+    it("refuses it when it is given no rrsync", () => {
+      settings = [`php=${php}`];
+      expect(upload(["--recursive", "--times"]).status).not.toBe(0);
+      expect(existsSync(release("index.html"))).toBe(false);
+    });
+
+    it("plants no link: an upload asking to keep links is refused, and the deploy's skips them", () => {
+      symlinkSync(outside, join(source, "esc"));
+      expect(upload(["-rlt"]).status).not.toBe(0);
+      expect(() => lstatSync(release("esc"))).toThrow();
+      upload(["--recursive", "--times"]);
+      expect(() => lstatSync(release("esc"))).toThrow();
+      expect(readFileSync(release("index.html"), "utf8")).toBe("home");
+    });
+
+    it("writes nothing through a link already in the release (rsync -K)", () => {
+      symlinkSync(outside, release("esc"));
+      mkdirSync(join(source, "esc"));
+      writeFileSync(join(source, "esc/owned.txt"), "owned");
+      expect(upload(["-rtK"]).status).not.toBe(0);
+      expect(existsSync(join(outside, "owned.txt"))).toBe(false);
+    });
   });
 });
