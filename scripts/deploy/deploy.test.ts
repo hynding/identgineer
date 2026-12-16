@@ -527,6 +527,40 @@ describe("a backend deploy", () => {
     expect(readFileSync(phpLog, "utf8")).not.toMatch(/down|backup|migrate\n/);
   });
 
+  it("ends the maintenance mode a stopped run left on, though no migration is pending", async () => {
+    await deployBackend(context(), { id: ID(1), directory: backendTree(), backendUrl });
+    // A run stopped after its migrations committed, before its php artisan up.
+    writeFileSync(join(root, "backend/shared/storage/framework/down"), "");
+    writeFileSync(join(control, "no-pending"), "");
+    await deployBackend(context(), { id: ID(2), directory: backendTree(), backendUrl });
+    expect(currentOf("backend")).toBe(ID(2));
+    expect(existsSync(join(root, "backend/shared/storage/framework/down"))).toBe(false);
+    expect((await fetch(new URL("api/_health", backendUrl))).status).toBe(204);
+  });
+
+  it("says maintenance mode may still be on when php artisan up fails, though this run never went down", async () => {
+    await deployBackend(context(), { id: ID(1), directory: backendTree(), backendUrl });
+    writeFileSync(join(control, "no-pending"), "");
+    writeFileSync(join(control, "fail-up"), "");
+    const log: string[] = [];
+    await deployBackend(context(log), { id: ID(2), directory: backendTree(), backendUrl });
+    expect(log).toContain(
+      "MAINTENANCE MODE MAY STILL BE ON: php artisan up exited 1; run it by hand (docs/DEPLOY.md).",
+    );
+  });
+
+  it("ends maintenance mode as it rolls back, as the one run that recovers", async () => {
+    await deployBackend(context(), { id: ID(1), directory: backendTree(), backendUrl });
+    await deployBackend(context(), { id: ID(2), directory: backendTree(), backendUrl });
+    writeFileSync(join(root, "backend/shared/storage/framework/down"), "");
+    rmSync(phpLog);
+    await rollback(context(), { target: "backend", siteUrl, backendUrl });
+    expect(currentOf("backend")).toBe(ID(1));
+    expect(readFileSync(phpLog, "utf8")).toBe("up\n");
+    expect(existsSync(join(root, "backend/shared/storage/framework/down"))).toBe(false);
+    expect((await fetch(new URL("api/_health", backendUrl))).status).toBe(204);
+  });
+
   it("switches nothing when production refuses the settings", async () => {
     writeFileSync(join(control, "fail-identgineer:deployment-check"), "");
     await expect(
