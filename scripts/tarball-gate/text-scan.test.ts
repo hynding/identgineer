@@ -65,6 +65,14 @@ describe("scanText: secrets", () => {
     expect(scan("dist/a.js", secret)[0]).toContain("looks like a secret");
   });
 
+  // The gate and the repository's scan share one rule set (scripts/secret-scan/rules.ts).
+  it("finds a credential written without quotes, as in a packed .env or YAML file", () => {
+    const line = "SERVICE_" + "TOKEN=" + "Zq3vK8pT1mX6rB0nW4yH9cL2dF7gJ5sA";
+    expect(scan("dist/.env", line)).toEqual([
+      expect.stringContaining("dist/.env:1: looks like a secret"),
+    ]);
+  });
+
   it("does not report the word token, short values or identifiers", () => {
     const content = [
       'const token = "abc";',

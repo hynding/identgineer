@@ -1,0 +1,31 @@
+{
+  "entries": [
+    {
+      "path": "apps/site/apache/header-grade.ts",
+      "rule": "generic-assignment",
+      "reason": "A header's value and the name of the grade's result for it: credentialless is a Cross-Origin-Embedder-Policy value, not a credential",
+      "lines": ["d20a0ce465399e99bbb7edc80ac65b301ce4c6918051c1c6c10c56d9729ed9a3"]
+    },
+    {
+      "path": "cms/.env.example",
+      "rule": "generic-assignment",
+      "reason": "Placeholders that tell an operator what to put there (replace-with-...); the real values are set only in the server's environment",
+      "lines": [
+        "7e6a41d83fb790d025fc249606b211fc181607413b3f8d6eac0e5fb635477e7b",
+        "ca7950cd4673bb1cf983482baac1357c7e10d3b309fdf8eb617d4f213a8911f6"
+      ]
+    },
+    {
+      "path": "packages/angular/package.json",
+      "rule": "generic-assignment",
+      "reason": "An export map entry: the package's ./idg-password-reset entry point and the source file it names",
+      "lines": ["de98d399f0aca243354f670de1f23681a2981e4e2f587e7b9e3a34b7485a4c86"]
+    },
+    {
+      "path": "scripts/example/manifest.test.ts",
+      "rule": "generic-assignment",
+      "reason": "The path of the tokens package's tarball, keyed by the package's name @identgineer/tokens",
+      "lines": ["45e666c7dcb1c9a5a87050ea02da0dc242901706df314dd7b3080fe126e2cdd7"]
+    }
+  ]
+}

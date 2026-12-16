@@ -34,7 +34,8 @@
     "typescript": "6.0.3",
     "typescript-eslint": "8.73.0",
     "typescript-strapi": "npm:typescript@5.4.5",
-    "vitest": "5.1.1"
+    "vitest": "5.1.1",
+    "yaml": "2.9.1"
   },
   "pnpm": {
     "overrides": {

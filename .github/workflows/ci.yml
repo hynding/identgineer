@@ -57,6 +57,29 @@ jobs:
       - run: pnpm --filter "./packages/*" build
       - run: pnpm tarball-gate
 
+  secret-scan:
+    # Every tracked file, and on a pull request every line each of its commits adds (a credential added
+    # and then removed is still in the history), against the repository's secret rules
+    # (scripts/secret-scan). A deliberate look-alike passes only by its line in
+    # scripts/secret-scan/allowlist.json, with why. Node's own modules only: nothing is installed.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: node scripts/secret-scan/run.ts
+      - if: github.event_name == 'pull_request'
+        run: node scripts/secret-scan/run.ts --commits "$PR_BASE" "$PR_HEAD"
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+
   release-dry-run:
     # The release as far as a pull request may take it (release-pack.yml): the packages built, gated
     # and packed once, an SBOM and the checksums written, and a dry-run publish of each tarball by npm,

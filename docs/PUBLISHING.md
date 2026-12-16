@@ -154,6 +154,20 @@ annotated tag's commit is the `^{}` line), read the release notes, and change th
 `actions/download-artifact` from v8 fails when a download does not match the digest recorded at
 upload; the release checks its own checksums as well.
 
+Every other workflow and the local action are held to the same rule by `tests/workflow-rules.ts`,
+whose `ACTION_PINS` lists each action the repository uses with its commit and tag, and refuses one
+that no workflow uses. Besides the five above, it holds:
+
+| Action                                                                                           | Version | Commit                                     |
+| ------------------------------------------------------------------------------------------------ | ------- | ------------------------------------------ |
+| `github/codeql-action/init`, `github/codeql-action/analyze`, `github/codeql-action/upload-sarif` | v4.39.4 | `1bd86f2fdb4b86187fa4059f16f31a3202acc9ea` |
+| `ossf/scorecard-action`                                                                          | v2.6.0  | `23f22cd43608bae7a1f1fa2603d7314dee9538a5` |
+| `actions/dependency-review-action`                                                               | v5.0.1  | `bbc44d14a204704ccc493733616cd1e93a0321ec` |
+
+To move one, change the workflow and `ACTION_PINS` together, as above. The threat model
+(`docs/SECURITY-MODEL.md`) and the repository settings a maintainer must change (`SECURITY.md`)
+cover the rest of CI.
+
 ## Placeholders
 
 | Placeholder                                  | Value                       | Where it lives                                                                                                                                                                                                        |
