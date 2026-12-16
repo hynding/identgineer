@@ -7,6 +7,9 @@ published.** The scope and the registry are placeholders and every package is `p
 the workflow runs only as a dry run, and a real publish is refused before npm runs. This page says
 how a release works, what is a placeholder, and the steps to go live.
 
+The site and the backend are deployed the same way, by a workflow that is a dry run by default and
+refuses to go live while a placeholder remains: see [Deploying](./DEPLOY.md).
+
 ## How a release works
 
 1. **Changesets.** A pull request that changes a package adds a changeset (`pnpm changeset`): which

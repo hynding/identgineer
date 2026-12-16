@@ -1,10 +1,10 @@
 #!/bin/sh
-# The deploy key's forced command on the server (docs/DEPLOY.md, "Restrict the key"). sshd runs it
-# for every connection the key makes, whatever command the client asked for, with that command in
-# SSH_ORIGINAL_COMMAND. It runs only the operations below, on the release folders under the root it
+# The deploy key's forced command on the server (docs/DEPLOY.md, "Install the gate and restrict the
+# key"). sshd runs it for every connection the key makes, whatever command the client asked for, with
+# that command in SSH_ORIGINAL_COMMAND. It runs only the operations below, on the release folders under the root it
 # is given, and refuses anything else, so the key can do nothing on the account but deploy:
 #
-#   command="/bin/sh <root>/deploy-gate.sh <root> [php]",restrict ssh-ed25519 AAAA... identgineer-deploy
+#   restrict,from="<addresses>",command="/bin/sh <root>/deploy-gate.sh <root> [php]" ssh-ed25519 <key> <name>
 #
 # The layout under the root, for each target (site, backend):
 #
