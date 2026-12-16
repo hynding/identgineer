@@ -57,7 +57,8 @@ describe("escapeHtml", () => {
   it.each(HOSTILE)("leaves no markup character of %j unescaped", (input) => {
     for (const context of ["text", "attribute"] as const) {
       const escaped = escapeHtml(input, context);
-      expect(escaped).not.toMatch(/[<>\u0000\r]/);
+      expect(escaped).not.toMatch(/[<>\r]/);
+      expect(escaped).not.toContain("\u0000");
       if (context === "attribute") expect(escaped).not.toMatch(/["']/);
       expect(escaped.replaceAll(/&(?:amp|lt|gt|quot|#39|#13);/g, "")).not.toContain("&");
     }
@@ -106,9 +107,9 @@ describe("the guide's HTML tree", () => {
   });
 
   it("refuses an attribute outside the allowlist of its element", () => {
-    expect(() => element("p", [["onclick" as never, "x"]])).toThrow(/onclick/);
-    expect(() => element("p", [["src" as never, "x"]])).toThrow(/src/);
-    expect(() => element("div", [["style" as never, "x"]])).toThrow(/style/);
+    expect(() => element("p", [["onclick", "x"]])).toThrow(/onclick/);
+    expect(() => element("p", [["src", "x"]])).toThrow(/src/);
+    expect(() => element("div", [["style", "x"]])).toThrow(/style/);
   });
 
   it("refuses a child of a void element", () => {
