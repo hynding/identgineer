@@ -66,6 +66,16 @@ beforeEach(() => {
   ]) {
     write(join(app, path), path);
   }
+  writeFileSync(
+    join(app, "composer.lock"),
+    JSON.stringify({
+      packages: [
+        { name: "laravel/framework", version: "v12.40.2" },
+        { name: "filament/filament", version: "v4.2.0" },
+      ],
+      "packages-dev": [{ name: "phpunit/phpunit", version: "11.5.58" }],
+    }),
+  );
   mkdirSync(join(app, "public"), { recursive: true });
   symlinkSync(join(app, "storage/app/public"), join(app, "public/storage"));
   // Installs the production packages as Composer would: the vendor folder, and the package list.
@@ -112,6 +122,24 @@ describe("packageBackend", () => {
     expect(readFileSync(composerLog, "utf8").trim().split("|")[1]).toBe(
       `install --no-dev --no-interaction --no-progress --prefer-dist --classmap-authoritative --working-dir=${out}`,
     );
+  });
+
+  it("names each production package and its version, as the lock file resolved them", () => {
+    const log: string[] = [];
+    packageBackend(app, out, (line) => log.push(line), composer);
+    const start = log.indexOf("The release's packages, from composer.lock:");
+    expect(log.slice(start + 1, start + 3)).toEqual([
+      "  filament/filament v4.2.0",
+      "  laravel/framework v12.40.2",
+    ]);
+    expect(log.join("\n")).not.toContain("phpunit");
+  });
+
+  it("refuses a lock file it cannot read", () => {
+    writeFileSync(join(app, "composer.lock"), "not json");
+    expect(() => {
+      packageBackend(app, out, () => undefined, composer);
+    }).toThrow(/composer\.lock/);
   });
 
   it("refuses an output folder that is already there", () => {
