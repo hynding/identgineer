@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Deploy\BackupDatabaseCommand;
+use App\Deploy\DeploymentCheckCommand;
 use App\Ingest\IngestDatabaseFailures;
 use App\Security\DeploymentGuard;
 use App\Security\GuardedPublicDisk;
@@ -48,6 +50,10 @@ class AppServiceProvider extends ServiceProvider
         }
         if (! $this->app->routesAreCached()) {
             Route::get(SecurityTxt::PATH, SecurityTxt::class);
+        }
+        // What the deploy runs in a new release before switching to it (docs/DEPLOY.md).
+        if ($this->app->runningInConsole()) {
+            $this->commands([DeploymentCheckCommand::class, BackupDatabaseCommand::class]);
         }
     }
 }
