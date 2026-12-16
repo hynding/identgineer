@@ -15,8 +15,9 @@ use Throwable;
  * can read, outside every folder the web server serves. SQLite is copied whole with VACUUM INTO (a
  * database file not made yet, on a first deploy, has nothing to back up); MySQL and MariaDB are
  * dumped with mysqldump, given the password in an options file only the account can read, removed
- * at once; PostgreSQL with pg_dump, given it in its environment. No password is ever on a command
- * line. A backup is never written over, and a failed copy or dump leaves no partial file.
+ * at once; PostgreSQL with pg_dump, given it the same way in a password file. No password is ever
+ * on a command line or in an environment. A backup is never written over, and a failed copy or dump
+ * leaves no partial file.
  */
 final class BackupDatabaseCommand extends Command
 {
@@ -70,13 +71,7 @@ final class BackupDatabaseCommand extends Command
         $error = match ($extension) {
             'sqlite' => $this->copySqlite($name, $connection, $file),
             'sql' => $this->dumpMysql($connection, $directory, $release, $file),
-            'dump' => $this->dump([
-                'pg_dump', '--format=custom', '--no-owner',
-                '--host='.self::setting($connection, 'host'),
-                '--port='.self::setting($connection, 'port'),
-                '--username='.self::setting($connection, 'username'),
-                '--file='.$file, '--', self::setting($connection, 'database'),
-            ], ['PGPASSWORD' => self::setting($connection, 'password')]),
+            'dump' => $this->dumpPostgres($connection, $directory, $release, $file),
         };
         if ($error !== null) {
             if (file_exists($file)) {
@@ -150,30 +145,62 @@ final class BackupDatabaseCommand extends Command
     private function dumpMysql(array $connection, string $directory, string $release, string $file): ?string
     {
         $password = self::setting($connection, 'password');
-        if (preg_match('/[\x00-\x1f\x7f]/', $password) === 1) {
-            return 'the password holds a control character, which an options file cannot carry';
-        }
         $options = "{$directory}/.mysql-{$release}.cnf";
+
+        return $this->withPasswordFile($password, $options, "[client]\npassword=\"".addcslashes($password, '\\"')."\"\n", fn (): ?string => $this->dump([
+            'mysqldump', '--defaults-extra-file='.$options,
+            '--single-transaction', '--quick', '--routines', '--triggers', '--no-tablespaces',
+            ...$this->mysqlTarget($connection),
+            '--result-file='.$file, '--', self::setting($connection, 'database'),
+        ], []));
+    }
+
+    /**
+     * pg_dump, given the password in a password file of its own that matches any server, database and
+     * user (PostgreSQL advises against PGPASSWORD, as other processes of the account can read it).
+     *
+     * @param  array<string, mixed>  $connection
+     */
+    private function dumpPostgres(array $connection, string $directory, string $release, string $file): ?string
+    {
+        $password = self::setting($connection, 'password');
+        $passfile = "{$directory}/.pgpass-{$release}";
+
+        return $this->withPasswordFile($password, $passfile, '*:*:*:*:'.addcslashes($password, '\\:')."\n", fn (): ?string => $this->dump([
+            'pg_dump', '--format=custom', '--no-owner', '--no-password',
+            '--host='.self::setting($connection, 'host'),
+            '--port='.self::setting($connection, 'port'),
+            '--username='.self::setting($connection, 'username'),
+            '--file='.$file, '--', self::setting($connection, 'database'),
+        ], ['PGPASSFILE' => $passfile]));
+    }
+
+    /**
+     * Writes the password file only the account can read, runs the dump, and removes the file
+     * whatever happens. Neither file format can carry a control character.
+     *
+     * @param  callable(): ?string  $dump
+     */
+    private function withPasswordFile(string $password, string $path, string $content, callable $dump): ?string
+    {
+        if (preg_match('/[\x00-\x1f\x7f]/', $password) === 1) {
+            return 'the password holds a control character, which a password file cannot carry';
+        }
         $previous = umask(0077);
         try {
-            $handle = fopen($options, 'x');
+            $handle = fopen($path, 'x');
             if ($handle === false) {
-                return 'the options file could not be made';
+                return 'the password file could not be made';
             }
-            fwrite($handle, "[client]\npassword=\"".addcslashes($password, '\\"')."\"\n");
+            fwrite($handle, $content);
             fclose($handle);
-            chmod($options, 0600);
+            chmod($path, 0600);
 
-            return $this->dump([
-                'mysqldump', '--defaults-extra-file='.$options,
-                '--single-transaction', '--quick', '--routines', '--triggers', '--no-tablespaces',
-                ...$this->mysqlTarget($connection),
-                '--result-file='.$file, '--', self::setting($connection, 'database'),
-            ], []);
+            return $dump();
         } finally {
             umask($previous);
-            if (is_file($options)) {
-                unlink($options);
+            if (is_file($path)) {
+                unlink($path);
             }
         }
     }
