@@ -1,0 +1,371 @@
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+import {
+  BRAND_GUIDE_FILE_LABELS,
+  BRAND_GUIDELINES_LABELS,
+  BRAND_SWATCHES_LABELS,
+} from "@identgineer/brand/guide-model";
+import { emitBrandGuide, type BrandGuideOptions } from "@identgineer/brand/guide";
+import { generateBrandTheme, parseBrandKit, sanitiseSvgLogo } from "@identgineer/brand";
+import type { Page } from "@playwright/test";
+import { expectNoAxeViolations } from "./accessibility";
+import { ACME_THEME, HARBOUR_THEME } from "./brand-page";
+import { contrastRatio } from "./contrast";
+import { expect, test } from "./fixtures";
+import { setBrowserTextSize } from "./text-size";
+
+// The guide file is opened the way its reader opens it: from disk, with nothing served around it.
+// Each test watches everything the page could do beyond drawing itself: every request but the file
+// and its own data URLs is recorded and refused, a dialog or a policy violation is recorded, and
+// (through the fixtures) any console error or warning fails the test.
+
+/** Texts a page could hand the export as its labels, each of which must stay text in the file. */
+const HOSTILE = [
+  "</style><script>alert(1)</script>",
+  "</title><script>alert(1)</script>",
+  "<script>alert(1)</script>",
+  "<img src=x onerror=alert(1)>",
+  `"'&<>`,
+  "--><!--<!-- -->",
+  "]]><![CDATA[x]]>",
+  "line separator paragraph",
+  "null\u0000byte",
+  "bidi ‮evil‬ ⁦isolate⁩ ‏",
+  "javascript:alert(1)",
+  "data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==",
+  "\\3c script\\3e",
+  "url(https://example.com/x)",
+  "@import 'https://example.com/x.css';",
+  ";} body { background: red } {",
+  "&amp; &lt; &#x3c; &#60 &notin",
+  "carriage\rreturn\r\nand line\nfeed",
+  "lone \ud800 surrogate \udc00",
+  "<base href=https://example.com/><link rel=stylesheet href=//example.com/x.css>",
+  "<meta http-equiv=refresh content=0;url=https://example.com/>",
+  "<svg onload=alert(1)><foreignObject><iframe src=//example.com/>",
+  "x".repeat(20_000),
+];
+
+/** Every label of every kind set to `value`. */
+function everyLabel(value: string): BrandGuideOptions {
+  const all = <T extends object>(labels: T): T =>
+    Object.fromEntries(Object.keys(labels).map((key) => [key, value])) as T;
+  return {
+    labels: all(BRAND_GUIDELINES_LABELS),
+    swatchLabels: all(BRAND_SWATCHES_LABELS),
+    fileLabels: all(BRAND_GUIDE_FILE_LABELS),
+  };
+}
+
+const HARBOUR_GUIDE = emitBrandGuide(HARBOUR_THEME);
+const ACME_GUIDE = emitBrandGuide(ACME_THEME);
+const GUIDES = [
+  ["a kit with a logo and a mark", HARBOUR_GUIDE],
+  ["a kit with neither", ACME_GUIDE],
+] as const;
+
+/** What a text is once written to the file: a null and a lone surrogate become U+FFFD. */
+function asWritten(value: string): string {
+  return Array.from(value, (character) => {
+    const code = character.codePointAt(0) ?? 0;
+    return code === 0 || (code >= 0xd800 && code <= 0xdfff) ? "\uFFFD" : character;
+  }).join("");
+}
+
+interface Watch {
+  readonly requests: string[];
+  readonly dialogs: string[];
+  violations(): Promise<string[]>;
+}
+
+/** Watches what the page does from the start: requests, dialogs and policy violations. */
+async function watch(page: Page): Promise<Watch> {
+  const requests: string[] = [];
+  const dialogs: string[] = [];
+  page.on("dialog", (dialog) => {
+    dialogs.push(dialog.message());
+    void dialog.dismiss();
+  });
+  await page.route("**/*", async (route) => {
+    const url = route.request().url();
+    const protocol = new URL(url).protocol;
+    if (protocol === "file:" || protocol === "data:") {
+      if (protocol === "file:" && route.request().resourceType() !== "document") requests.push(url);
+      await route.continue();
+      return;
+    }
+    requests.push(url);
+    await route.abort();
+  });
+  page.on("request", (request) => {
+    const url = request.url();
+    const protocol = new URL(url).protocol;
+    if (protocol !== "file:" && protocol !== "data:" && !requests.includes(url)) requests.push(url);
+  });
+  await page.addInitScript(() => {
+    const seen: string[] = [];
+    (window as unknown as { __violations: string[] }).__violations = seen;
+    document.addEventListener("securitypolicyviolation", (event) => {
+      seen.push(`${event.violatedDirective} ${event.blockedURI}`);
+    });
+  });
+  return {
+    requests,
+    dialogs,
+    violations: () =>
+      page.evaluate(() => (window as unknown as { __violations: string[] }).__violations),
+  };
+}
+
+/** The harbour kit as its owner wrote it, to be given each logo of the corpus in turn. */
+const HARBOUR_FIELDS = JSON.parse(
+  readFileSync(
+    new URL("../../brand/src/__fixtures__/harbour-lights.kit.json", import.meta.url),
+    "utf8",
+  ),
+) as Record<string, unknown>;
+
+let written = 0;
+
+/** Writes the guide to a file of the test's own and opens it from disk. */
+async function openGuide(page: Page, html: string): Promise<void> {
+  written += 1;
+  const path = test.info().outputPath(`guide-${String(written)}.html`);
+  writeFileSync(path, html, "utf8");
+  await page.goto(pathToFileURL(path).href);
+}
+
+/** Whether the page holds a script, by element or by handler attribute, or ran one. */
+function scripted(page: Page) {
+  return page.evaluate(() => ({
+    scripts: document.querySelectorAll("script").length,
+    handlers: [...document.querySelectorAll("*")].flatMap((element) =>
+      element.getAttributeNames().filter((name) => name.toLowerCase().startsWith("on")),
+    ),
+    ran: (window as unknown as { __pwned?: unknown }).__pwned !== undefined,
+  }));
+}
+
+/** The elements of the page in order, each with its attributes, with no text. */
+function skeleton(page: Page): Promise<string[]> {
+  return page.evaluate(() =>
+    [...document.querySelectorAll("*")].map(
+      (element) =>
+        `${element.localName} ${element
+          .getAttributeNames()
+          .map((name) => `${name}=${JSON.stringify(element.getAttribute(name))}`)
+          .join(" ")}`,
+    ),
+  );
+}
+
+/** What is cut off or sticks out of the window: the page's own width and any element beyond it. */
+function overflow(page: Page) {
+  return page.evaluate(() => {
+    const width = document.documentElement.clientWidth;
+    const outside: string[] = [];
+    const clipped: string[] = [];
+    for (const element of document.body.querySelectorAll("*")) {
+      const box = element.getBoundingClientRect();
+      if (box.width === 0 && box.height === 0) continue;
+      const name = `${element.localName}.${element.getAttribute("class") ?? ""}`;
+      if (box.left < -0.5 || box.right > width + 0.5) outside.push(`${name} ${String(box.right)}`);
+      const style = getComputedStyle(element);
+      const hides = style.overflowX !== "visible" || style.overflowY !== "visible";
+      if (hides && element.scrollWidth > element.clientWidth + 1) clipped.push(name);
+    }
+    return {
+      scrollWidth: document.documentElement.scrollWidth,
+      width,
+      outside: outside.slice(0, 5),
+      clipped: clipped.slice(0, 5),
+    };
+  });
+}
+
+const expectNoOverflow = async (page: Page) => {
+  const found = await overflow(page);
+  expect(found.outside).toEqual([]);
+  expect(found.clipped).toEqual([]);
+  expect(found.scrollWidth).toBeLessThanOrEqual(found.width);
+};
+
+/** The computed colours of the guide's own page, heading and quiet text. */
+function chromeColours(page: Page) {
+  return page.evaluate(() => {
+    const colour = (selector: string, property: "color" | "backgroundColor") => {
+      const element = document.querySelector(selector);
+      return element === null ? "" : getComputedStyle(element)[property];
+    };
+    return {
+      page: colour("html", "backgroundColor"),
+      heading: colour("h1", "color"),
+      quiet: colour(".about", "color"),
+      panel: colour('.panel[data-scheme="dark"]', "backgroundColor"),
+    };
+  });
+}
+
+const rgb = (hex: string) => {
+  const value = Number.parseInt(hex.slice(1), 16);
+  return `rgb(${String(value >> 16)}, ${String((value >> 8) & 255)}, ${String(value & 255)})`;
+};
+
+test.describe("the brand guide file, opened from disk", () => {
+  for (const [kind, html] of GUIDES) {
+    test(`makes no request and runs nothing, for ${kind}`, async ({ page }) => {
+      const watched = await watch(page);
+      await openGuide(page, html);
+      await page.waitForLoadState("load");
+      expect(watched.requests).toEqual([]);
+      expect(watched.dialogs).toEqual([]);
+      expect(await watched.violations()).toEqual([]);
+      expect(await scripted(page)).toEqual({ scripts: 0, handlers: [], ran: false });
+    });
+
+    for (const scheme of ["light", "dark"] as const) {
+      test(`reads in the ${scheme} scheme, its own colours at AA and axe content, for ${kind}`, async ({
+        page,
+      }) => {
+        await page.emulateMedia({ colorScheme: scheme });
+        await openGuide(page, html);
+        const colours = await chromeColours(page);
+        expect(colours.page).toBe(rgb(scheme === "dark" ? "#141416" : "#ffffff"));
+        expect(contrastRatio(colours.heading, colours.page)).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(colours.quiet, colours.page)).toBeGreaterThanOrEqual(4.5);
+        await expectNoAxeViolations(page);
+      });
+    }
+
+    test(`draws each scheme's panel in that scheme's colours, whatever the reader's, for ${kind}`, async ({
+      page,
+    }) => {
+      const panels: string[] = [];
+      for (const scheme of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme: scheme });
+        await openGuide(page, html);
+        panels.push((await chromeColours(page)).panel);
+      }
+      expect(panels[0]).toBe(panels[1]);
+      expect(panels[0]).not.toBe("rgba(0, 0, 0, 0)");
+    });
+
+    for (const [paper, width] of [
+      // The width inside the guide's page margins of 14 mm a side, in CSS pixels.
+      ["A4", Math.floor(((210 - 28) * 96) / 25.4)],
+      ["Letter", Math.floor(8.5 * 96 - (28 * 96) / 25.4)],
+    ] as const) {
+      test(`prints on white within the width of ${paper} paper, for ${kind}`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 1000 });
+        await page.emulateMedia({ media: "print", colorScheme: "dark" });
+        await openGuide(page, html);
+        const colours = await chromeColours(page);
+        expect(colours.page).toBe(rgb("#ffffff"));
+        expect(colours.heading).toBe(rgb("#000000"));
+        await expectNoOverflow(page);
+        // On paper each scheme's colour table takes the full width, so its columns are not halved.
+        const widths = await page.evaluate(() => ({
+          main: document.querySelector("main")?.getBoundingClientRect().width ?? 0,
+          panels: [...document.querySelectorAll("#colours .panel")].map(
+            (panel) => panel.getBoundingClientRect().width,
+          ),
+        }));
+        expect(widths.panels).toHaveLength(2);
+        for (const panel of widths.panels) expect(panel).toBeCloseTo(widths.main, 0);
+        const pdf = await page.pdf({ format: paper, printBackground: true });
+        const pages = pdf.toString("latin1").match(/\/Type\s*\/Page\b/g) ?? [];
+        expect(pages.length).toBeGreaterThan(0);
+        expect(pages.length).toBeLessThanOrEqual(12);
+      });
+    }
+
+    test(`cuts nothing off at 320 CSS pixels with the browser's text at 200%, for ${kind}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 320, height: 640 });
+      await openGuide(page, html);
+      await setBrowserTextSize(page, 200);
+      await expect
+        .poll(() =>
+          page.evaluate(() =>
+            Number.parseFloat(getComputedStyle(document.documentElement).fontSize),
+          ),
+        )
+        .toBe(32);
+      await expectNoOverflow(page);
+    });
+  }
+
+  test("draws the logo and the mark from their data URLs", async ({ page }) => {
+    await openGuide(page, HARBOUR_GUIDE);
+    const images = await page.evaluate(() =>
+      [...document.images].map((image) => ({
+        drawn: image.complete && image.naturalWidth > 0,
+        scheme: image.closest("[data-scheme]")?.getAttribute("data-scheme") ?? "",
+      })),
+    );
+    expect(images).toHaveLength(4);
+    expect(images.every((image) => image.drawn)).toBe(true);
+  });
+});
+
+test.describe("the brand guide file with hostile words", () => {
+  test("keeps every hostile label text: the same elements as with the plain words, no request and nothing run", async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    const watched = await watch(page);
+    await openGuide(page, HARBOUR_GUIDE);
+    const plain = await skeleton(page);
+    for (const value of HOSTILE) {
+      await openGuide(page, emitBrandGuide(HARBOUR_THEME, everyLabel(value)));
+      const label = JSON.stringify(value).slice(0, 60);
+      expect(await skeleton(page), label).toEqual(plain);
+      expect(await page.title(), label).toBe(
+        // A title's text is read with its white space collapsed.
+        asWritten(value)
+          .replaceAll(/[\t\n\f\r ]+/g, " ")
+          .trim(),
+      );
+      expect(await scripted(page), label).toEqual({ scripts: 0, handlers: [], ran: false });
+      expect(await watched.violations(), label).toEqual([]);
+    }
+    expect(watched.requests).toEqual([]);
+    expect(watched.dialogs).toEqual([]);
+  });
+
+  test("cuts nothing off at 320 CSS pixels with 200% text, with the longest hostile label", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await openGuide(page, emitBrandGuide(HARBOUR_THEME, everyLabel("x".repeat(2_000))));
+    await setBrowserTextSize(page, 200);
+    await expectNoOverflow(page);
+  });
+
+  test("draws each logo of the hostile corpus the sanitiser cleans as an image, and makes no request", async ({
+    page,
+  }) => {
+    test.setTimeout(240_000);
+    const watched = await watch(page);
+    const corpus = new URL("../../brand/src/__fixtures__/hostile-svg/", import.meta.url);
+    let drawn = 0;
+    for (const file of readdirSync(corpus).filter((name) => name.endsWith(".svg"))) {
+      const result = sanitiseSvgLogo(readFileSync(new URL(file, corpus), "utf8"));
+      if (!result.ok) continue;
+      const kit = parseBrandKit({ ...HARBOUR_FIELDS, logo: result.svg, mark: result.svg });
+      if (!kit.ok) continue;
+      await openGuide(page, emitBrandGuide(generateBrandTheme(kit.kit)));
+      expect(await scripted(page), file).toEqual({ scripts: 0, handlers: [], ran: false });
+      expect(
+        await page.evaluate(() => document.querySelectorAll("svg, iframe, object, embed").length),
+        file,
+      ).toBe(0);
+      expect(await watched.violations(), file).toEqual([]);
+      drawn += 1;
+    }
+    expect(drawn).toBeGreaterThan(100);
+    expect(watched.requests).toEqual([]);
+    expect(watched.dialogs).toEqual([]);
+  });
+});
