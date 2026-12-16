@@ -48,7 +48,8 @@ still open.
   line a pull request's commits add. A deliberate look-alike is allowed only by an entry in
   `scripts/secret-scan/allowlist.json` naming the file, the rule, the line's hash and why.
 - Dependency review runs on every pull request, OpenSSF Scorecard on `main` and weekly, CodeQL on
-  pull requests and `main`, and Dependabot proposes updates weekly after a week's cooldown.
+  pull requests and `main`, and Dependabot opens a pull request for a vulnerable dependency only: routine version updates are
+  made by hand, in one batch, so that each does not run the whole of CI.
 
 After pulling the install policy into an existing checkout, remove `node_modules` (the root's and
 each package's) and run `pnpm install --frozen-lockfile` once: a `node_modules` installed before

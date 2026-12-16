@@ -23,6 +23,7 @@ Keep each language under the path its own target expects:
 | Handler tests (PHPUnit)            | `tests/Feature/Ingest/*.php`, `tests/Feature/Summary/*.php` | — (Vitest, `cms/tests/ingest-*.test.ts`, `cms/tests/summary-*.test.ts`)   |
 | Extra API routes (strapi-php only) | `routes/api-custom.php`                                     | —                                                                         |
 | Response headers, production check | `app/Security/*.php`, `config/security-txt.php`             | — (Strapi's own `strapi::security`; `cms/README.md`, "Backend hardening") |
+| Deploy commands and release header | `app/Deploy/*.php`, tests in `tests/Feature/Deploy/*.php`   | — (`docs/DEPLOY.md`)                                                      |
 | Apache rules (strapi-php only)     | `.htaccess`, `public/.htaccess`                             | — (inert)                                                                 |
 | Web routes (strapi-php only)       | `routes/web.php`: none, so the root answers 404             | —                                                                         |
 | Front controller (strapi-php only) | `public/index.php`: the headers before anything can fail    | —                                                                         |

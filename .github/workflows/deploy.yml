@@ -1,0 +1,214 @@
+name: Deploy
+
+# Deploys the site, the backend or both to the staging or production environment, or rolls one back,
+# over SSH to shared hosting (docs/DEPLOY.md). Started only by hand, as a dry run unless "dry-run" is
+# unchecked; while any of the environment's settings is a placeholder, the deploy script refuses a
+# live run before anything connects (scripts/deploy/settings.ts). The builds run with no environment,
+# so the packages they install never reach the key; the jobs that hold the key install nothing.
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: The environment to deploy to, or roll back.
+        type: choice
+        options:
+          - staging
+          - production
+        default: staging
+      target:
+        description: What to deploy or roll back. With both, the backend goes first.
+        type: choice
+        options:
+          - site
+          - backend
+          - both
+        default: site
+      action:
+        description: Deploy a new release, or switch back to the previous one.
+        type: choice
+        options:
+          - deploy
+          - rollback
+        default: deploy
+      release:
+        description: For a rollback of the site or the backend alone, the release id to switch to. Empty for the previous release.
+        type: string
+        default: ""
+      dry-run:
+        description: Print every step, and connect to nothing. Uncheck to deploy for real.
+        type: boolean
+        default: true
+
+permissions: {}
+
+# One deploy or rollback at a time for each environment: the running one is never cancelled, and a
+# run started meanwhile waits. GitHub keeps one waiting run per group, so a newer run cancels an
+# older one still waiting (docs/DEPLOY.md, "Deploy").
+concurrency:
+  group: deploy-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  build-site:
+    if: ${{ inputs.action == 'deploy' && inputs.target != 'backend' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      digest: ${{ steps.digest.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      # Nothing another run saved is restored: a release is built only from what the lockfile resolves.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+      # The site's address is a repository variable for each environment; one that is not set leaves
+      # the build's placeholder, which the deploy refuses to go live with.
+      - run: pnpm --filter "@identgineer/site..." build
+        env:
+          IDG_SITE_URL: ${{ inputs.environment == 'production' && vars.PRODUCTION_SITE_URL || inputs.environment == 'staging' && vars.STAGING_SITE_URL || '' }}
+      # The digest of every file travels as the job's output, not in the artifact it vouches for.
+      - id: digest
+        run: |
+          digest=$(node scripts/deploy/run.ts digest apps/site/www)
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: site
+          path: apps/site/www
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  build-backend:
+    if: ${{ inputs.action == 'deploy' && inputs.target != 'site' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    outputs:
+      digest: ${{ steps.digest.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # camis at the commit the live contract checks the backend against (ci.yml, contract-live).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: hynding/camis
+          ref: ae48c4f5a9bfbeafb38f0b723779771aa313f84a
+          path: camis
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --dir camis install --frozen-lockfile
+      # camis generates the backend onto the Laravel app Composer scaffolds, and its PHPUnit tests run
+      # (cms/scripts/live-backend.js); the release is packed from that tested app, with the
+      # production packages alone installed from its lock file (scripts/deploy/package-backend.ts).
+      - run: node cms/scripts/live-backend.js -- node scripts/deploy/run.ts package-backend cms/generated/live/strapi-php "$RUNNER_TEMP/release/backend"
+        env:
+          CAMIS_DIR: ${{ github.workspace }}/camis
+      - id: digest
+        run: |
+          digest=$(node scripts/deploy/run.ts digest "$RUNNER_TEMP/release/backend")
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: backend
+          path: ${{ runner.temp }}/release/backend
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  deploy:
+    needs: [build-site, build-backend]
+    if: ${{ !cancelled() && inputs.action == 'deploy' && !contains(needs.*.result, 'failure') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Created when going live (docs/DEPLOY.md), with required reviewers for production.
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Node alone: the deploy script uses only Node's own modules and this repository's files.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - if: ${{ inputs.target != 'backend' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site
+          path: ${{ runner.temp }}/release/site
+      - if: ${{ inputs.target != 'site' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: backend
+          path: ${{ runner.temp }}/release/backend
+      # Checks each tree against its build job's digest, writes the key for the run alone, then
+      # uploads, checks, switches and health checks each release (backend first), switching back on
+      # a failed check.
+      - run: node scripts/deploy/run.ts deploy "$TARGET" "$RUNNER_TEMP/release"
+        env:
+          TARGET: ${{ inputs.target }}
+          DRY_RUN: ${{ inputs.dry-run }}
+          DEPLOY_ENVIRONMENT: ${{ inputs.environment }}
+          EXPECTED_SITE_DIGEST: ${{ needs.build-site.outputs.digest }}
+          EXPECTED_BACKEND_DIGEST: ${{ needs.build-backend.outputs.digest }}
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_PORT: ${{ vars.DEPLOY_PORT }}
+          DEPLOY_USER: ${{ vars.DEPLOY_USER }}
+          DEPLOY_KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_SITE_URL: ${{ inputs.environment == 'production' && vars.PRODUCTION_SITE_URL || inputs.environment == 'staging' && vars.STAGING_SITE_URL || '' }}
+          DEPLOY_BACKEND_URL: ${{ vars.DEPLOY_BACKEND_URL }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+      # The script removes the key when it ends; this removes it too if the step was stopped.
+      - if: always()
+        run: rm -rf -- "$RUNNER_TEMP/deploy-ssh"
+
+  rollback:
+    if: ${{ inputs.action == 'rollback' }}
+    runs-on: ubuntu-latest
+    # Both targets' health checks at their longest (docs/DEPLOY.md, "What the health check reads").
+    timeout-minutes: 25
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      # Switches current to previous (or to the release named) and health checks it; no migration
+      # is undone (docs/DEPLOY.md, "Rollback").
+      - run: node scripts/deploy/run.ts rollback "$TARGET" "$RELEASE"
+        env:
+          TARGET: ${{ inputs.target }}
+          RELEASE: ${{ inputs.release }}
+          DRY_RUN: ${{ inputs.dry-run }}
+          DEPLOY_ENVIRONMENT: ${{ inputs.environment }}
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_PORT: ${{ vars.DEPLOY_PORT }}
+          DEPLOY_USER: ${{ vars.DEPLOY_USER }}
+          DEPLOY_KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_SITE_URL: ${{ inputs.environment == 'production' && vars.PRODUCTION_SITE_URL || inputs.environment == 'staging' && vars.STAGING_SITE_URL || '' }}
+          DEPLOY_BACKEND_URL: ${{ vars.DEPLOY_BACKEND_URL }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+      - if: always()
+        run: rm -rf -- "$RUNNER_TEMP/deploy-ssh"

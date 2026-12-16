@@ -2,7 +2,7 @@
 
 The site is built and tested against placeholders: a reserved domain, a contact that reaches no one,
 and host decisions left open. This page lists every one of them, and what to do with each before the
-site is served at its real address. The deployment guide links here. A test
+site is served at its real address. The [deployment guide](./DEPLOY.md) links here. A test
 (`tests/going-live-docs.test.ts`) holds that each placeholder it lists is named below with its value
 and where it is set; a new placeholder must be added to that list by hand, since nothing marks one in
 the code.

@@ -330,6 +330,15 @@ jobs:
       - uses: ./.github/actions/install-apache
       # The site and the workspace packages it is built from, and nothing else.
       - run: pnpm --filter "@identgineer/site..." build
+      # The pull request's preview: the built site, .htaccess included, to download from the run and
+      # serve locally (docs/DEPLOY.md, "Previews"). Nothing is published anywhere.
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: site-preview
+          path: apps/site/www
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 3
       - run: pnpm --filter @identgineer/site test:apache
       - run: pnpm --filter @identgineer/site grade:headers
       # The CMS's .htaccess files (strapi-php on shared hosting) under the same Apache.

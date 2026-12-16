@@ -589,8 +589,62 @@ describe("the workflow rules, on a workflow written to break one", () => {
     expect(JOB_WRITE_GRANTS["release.yml"]?.publish).toEqual({ "id-token": "write" });
   });
 
-  it("allows no secret anywhere today", () => {
-    expect(SECRETS_ALLOWED).toEqual({});
+  it("lets the deploy key alone be read, by deploy.yml's deploy and rollback jobs, into a step's env", () => {
+    expect(SECRETS_ALLOWED).toEqual({
+      "deploy.yml": { deploy: ["deploy_ssh_key"], rollback: ["deploy_ssh_key"] },
+    });
+    const key = replaced(
+      GOOD,
+      "HEAD_SHA: ${{ github.event.pull_request.head.sha }}",
+      "DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}",
+    );
+    const inJob = (text: string, job: string): string =>
+      replaced(text, "  check:\n", `  ${job}:\n`);
+    expect(rulesBroken("deploy.yml", inJob(key, "deploy"))).toEqual([]);
+    expect(rulesBroken("deploy.yml", inJob(key, "rollback"))).toEqual([]);
+    expect(rulesBroken("deploy.yml", key)).toEqual(["secrets"]);
+    expect(rulesBroken("deploy.yml", inJob(key, "build-site"))).toEqual(["secrets"]);
+    expect(rulesBroken("new.yml", inJob(key, "deploy"))).toEqual(["secrets"]);
+    const other = replaced(key, "secrets.DEPLOY_SSH_KEY", "secrets.NPM_TOKEN");
+    expect(rulesBroken("deploy.yml", inJob(other, "deploy"))).toEqual(["secrets"]);
+    const jobEnv = replaced(
+      GOOD,
+      "    timeout-minutes: 10\n",
+      "    timeout-minutes: 10\n    env:\n      DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}\n",
+    );
+    expect(rulesBroken("deploy.yml", inJob(jobEnv, "deploy"))).toEqual(["secrets"]);
+    const input = replaced(
+      GOOD,
+      "          node-version-file: .nvmrc\n",
+      "          node-version-file: ${{ secrets.DEPLOY_SSH_KEY }}\n",
+    );
+    expect(rulesBroken("deploy.yml", inJob(input, "deploy"))).toEqual(["secrets"]);
+    const script = replaced(GOOD, 'echo "$HEAD_SHA"', 'echo "${{ secrets.DEPLOY_SSH_KEY }}"');
+    expect(rulesBroken("deploy.yml", inJob(script, "deploy"))).toContain("secrets");
+  });
+
+  it("lets env read the deploy's own variables, and no other", () => {
+    const variable = (name: string): string =>
+      replaced(
+        GOOD,
+        "HEAD_SHA: ${{ github.event.pull_request.head.sha }}",
+        `SETTING: \${{ vars.${name} }}`,
+      );
+    for (const name of [
+      "DEPLOY_HOST",
+      "DEPLOY_PORT",
+      "DEPLOY_USER",
+      "DEPLOY_KNOWN_HOSTS",
+      "DEPLOY_BACKEND_URL",
+      "STAGING_SITE_URL",
+      "PRODUCTION_SITE_URL",
+    ]) {
+      expect(rulesBroken("new.yml", variable(name)), name).toEqual([]);
+    }
+    expect(rulesBroken("new.yml", variable("DEPLOY_HOSTS"))).toEqual(["expression"]);
+    expect(rulesBroken("new.yml", variable("OTHER"))).toEqual(["expression"]);
+    const inScript = replaced(GOOD, 'echo "$HEAD_SHA"', 'echo "${{ vars.DEPLOY_HOST }}"');
+    expect(rulesBroken("new.yml", inScript)).toEqual(["run-expression"]);
   });
 
   it("names the file and the job in what it reports", () => {

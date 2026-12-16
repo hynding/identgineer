@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Deploy\BackupDatabaseCommand;
+use App\Deploy\DeploymentCheckCommand;
+use App\Deploy\MigrationsPendingCommand;
+use App\Deploy\ReleaseHeader;
 use App\Ingest\IngestDatabaseFailures;
 use App\Security\DeploymentGuard;
 use App\Security\GuardedPublicDisk;
@@ -32,6 +36,8 @@ class AppServiceProvider extends ServiceProvider
         DeploymentGuard::boot($this->app);
         // Registered before any provider boots, so an answer to a failure while they boot has them.
         Event::listen(RequestHandled::class, SecurityHeaders::class);
+        // The health route names the release that answered, for the deploy's health check.
+        Event::listen(RequestHandled::class, ReleaseHeader::class);
         // Before any disk is built: whatever writes to a folder the web server serves is checked.
         GuardedPublicDisk::register($this->app);
     }
@@ -48,6 +54,10 @@ class AppServiceProvider extends ServiceProvider
         }
         if (! $this->app->routesAreCached()) {
             Route::get(SecurityTxt::PATH, SecurityTxt::class);
+        }
+        // What the deploy runs in a new release before switching to it (docs/DEPLOY.md).
+        if ($this->app->runningInConsole()) {
+            $this->commands([DeploymentCheckCommand::class, MigrationsPendingCommand::class, BackupDatabaseCommand::class]);
         }
     }
 }

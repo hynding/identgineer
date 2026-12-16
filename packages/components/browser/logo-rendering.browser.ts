@@ -901,6 +901,29 @@ async function rasterise(page: Page, logo: Logo, size: number): Promise<number> 
 }
 
 /**
+ * Waits until the empty page of a timed drawing has been drawn, so that the drawing alone is timed.
+ * A screenshot copies the frame Chromium last drew of the page, and fails ("Unable to capture
+ * screenshot") when there is none yet: a page just resized or made large for the test may not have
+ * been drawn by the time it has loaded on a loaded runner. Two animation frames in, it has been:
+ * the second begins only once the frame of the first has been taken by the compositor. The
+ * screenshot that follows then waits for a frame of the empty page; a corner of it is enough, and
+ * spares a loaded runner encoding a page of 4000 pixels square that shows nothing.
+ */
+async function emptyPageDrawn(page: Page): Promise<void> {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            resolve();
+          });
+        });
+      }),
+  );
+  await page.screenshot({ clip: { x: 0, y: 0, width: 1, height: 1 } });
+}
+
+/**
  * Shows a logo's data URL as an `<img>` `size` CSS pixels square in a page as large, at the page's
  * device scale factor, and returns the milliseconds until a screenshot of the whole page shows it
  * (see `TIMED_CAPTURE`). An image this large is rasterised in tiles, each tile replaying every path
@@ -925,23 +948,7 @@ async function showImage(page: Page, logo: Logo, size: number): Promise<number> 
   }, logo.dataUrl ?? "");
   // An image that failed to load would draw nothing, and so be timed as fast.
   expect(loaded, `${logo.name} loads as an image`).toBeGreaterThan(0);
-  // A screenshot copies the frame Chromium last drew of the page, and fails ("Unable to capture
-  // screenshot") when there is none yet: a page this large, made for the test, may not have been
-  // drawn by the time it has loaded on a loaded runner. Two animation frames in, the page has been
-  // drawn: the second begins only once the frame of the first has been taken by the compositor.
-  await page.evaluate(
-    () =>
-      new Promise<void>((resolve) => {
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => {
-            resolve();
-          });
-        });
-      }),
-  );
-  // Waits for a frame of the empty page, so the drawing alone is timed; a corner of it is enough,
-  // and spares a loaded runner encoding a page of 4000 pixels square that shows nothing.
-  await page.screenshot({ clip: { x: 0, y: 0, width: 1, height: 1 } });
+  await emptyPageDrawn(page);
   const started = Date.now();
   await page.evaluate((size) => {
     const image = (window as unknown as { pendingLogo: HTMLImageElement }).pendingLogo;
@@ -963,7 +970,7 @@ async function drawInline(page: Page, logo: Logo): Promise<number> {
   await page.setContent(
     `<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><style>body{margin:0}div{width:${String(SIZE)}px;height:${String(SIZE)}px}svg{width:100%;height:100%}</style><div></div>`,
   );
-  await page.screenshot();
+  await emptyPageDrawn(page);
   const started = Date.now();
   await page.evaluate((svg) => {
     const box = document.querySelector("div");

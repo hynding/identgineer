@@ -92,6 +92,14 @@ the CMS's published pages and navigation labels in their place, checked the same
 to the repository's copy, with a warning, for anything it cannot read or does not accept. The build
 also writes `sitemap.xml` and `robots.txt`. See [apps/site/README.md](apps/site/README.md).
 
+## Deployment
+
+The site and the strapi-php backend are deployed to shared hosting over SSH by the Deploy workflow,
+started by hand: each release is uploaded into its own folder, checked file by file, switched to
+atomically and health checked, and a failed check switches back. Every setting is a placeholder for
+now, so it runs only as a dry run. See [docs/DEPLOY.md](docs/DEPLOY.md) for how it works, the steps to
+go live and the runbook; `pnpm deploy:plan` prints every step locally.
+
 ## Repository layout
 
 ```
@@ -105,7 +113,8 @@ apps/site             Project website and sandbox
 cms/                  camis project (Strapi / strapi-php)
 docs/PLAN.md          Feature plan and working process
 docs/PACKAGES.md      What each package publishes, and the tarball gate
-scripts/              Build tooling (package build, tarball gate)
+docs/DEPLOY.md        Deploying to shared hosting, going live, and the runbook
+scripts/              Build tooling (package build, tarball gate, release, deploy)
 ```
 
 ## Prerequisites
@@ -124,6 +133,7 @@ pnpm typecheck     # tsc across every workspace package
 pnpm test          # Vitest
 pnpm build         # build every package that defines a build script
 pnpm tarball-gate  # pack each package and check the tarball (after building the packages)
+pnpm deploy:plan   # print a dry run of every deploy and rollback step, from what is built
 pnpm --filter @identgineer/site dev  # build the website and serve it locally
 pnpm cms:generate  # camis dry run for the CMS (also cms:validate, cms:build); needs CAMIS_DIR
 pnpm contract:live # the identity SDK and brand kit store against a generated strapi-php backend; needs CAMIS_DIR and PHP 8.3 (Composer for the first run)

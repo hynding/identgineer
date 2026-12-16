@@ -75,8 +75,16 @@ export const JOB_WRITE_GRANTS: Readonly<
   "scorecard.yml": { upload: { "security-events": "write" } },
 };
 
-/** The secrets a workflow may read, by file. None: publishing is by OIDC and nothing else needs one. */
-export const SECRETS_ALLOWED: Readonly<Record<string, readonly string[]>> = {};
+/**
+ * The secrets a workflow may read, by file and job, and only into a step's `env`. Publishing is by
+ * OIDC; the one secret is the deploy key, read by the two jobs that connect to the host, which
+ * install nothing (docs/DEPLOY.md).
+ */
+export const SECRETS_ALLOWED: Readonly<
+  Record<string, Readonly<Record<string, readonly string[]>>>
+> = {
+  "deploy.yml": { deploy: ["deploy_ssh_key"], rollback: ["deploy_ssh_key"] },
+};
 
 /**
  * The jobs that may read the run's own token (`github.token`), by workflow file, and only into a
@@ -118,6 +126,8 @@ const TRUSTED_REFERENCES: readonly RegExp[] = [
 const ENV_REFERENCES: readonly RegExp[] = [
   ...TRUSTED_REFERENCES,
   /^github\.event\.pull_request\.(?:base|head)\.sha$/,
+  // The deploy's settings: repository and environment variables, which only an admin sets.
+  /^vars\.(?:deploy_host|deploy_port|deploy_user|deploy_known_hosts|deploy_backend_url|staging_site_url|production_site_url)$/,
 ];
 
 type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
@@ -488,7 +498,7 @@ function expressionViolations(context: Context, root: JsonMap): void {
     ]),
   );
   const tokenJobs = TOKEN_READS[basename(context.file)] ?? [];
-  const allowedSecrets = SECRETS_ALLOWED[basename(context.file)] ?? [];
+  const allowedSecrets = SECRETS_ALLOWED[basename(context.file)] ?? {};
   for (const [text, path] of strings(root, [])) {
     const position = positionOf(path);
     const expressions = expressionsOf(text);
@@ -500,8 +510,12 @@ function expressionViolations(context: Context, root: JsonMap): void {
         if (readsSecret(reference)) {
           const token =
             reference === "github.token" && position === "env" && tokenJobs.includes(job);
+          const stepEnv = path[2] === "steps" && path[4] === "env";
           const named =
-            reference.startsWith("secrets.") && allowedSecrets.includes(reference.slice(8));
+            reference.startsWith("secrets.") &&
+            stepEnv &&
+            Object.hasOwn(allowedSecrets, job) &&
+            (allowedSecrets[job] ?? []).includes(reference.slice(8));
           if (!token && !named) report(context, "secrets", where, `reads ${reference}`);
           continue;
         }

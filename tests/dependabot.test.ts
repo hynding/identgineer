@@ -102,6 +102,13 @@ describe(".github/dependabot.yml", () => {
   });
 
   it.each(all.map((update, index) => [index, update] as const))(
+    "entry %i opens no pull request for a routine version update, only for a security update",
+    (_index, { text }) => {
+      expect(text).toMatch(/^ {4}open-pull-requests-limit: 0$/m);
+    },
+  );
+
+  it.each(all.map((update, index) => [index, update] as const))(
     "entry %i is weekly, grouped, and waits out pnpm's minimum release age",
     (_index, { text }) => {
       expect(text).toMatch(/^ {4}schedule:\n {6}interval: weekly$/m);

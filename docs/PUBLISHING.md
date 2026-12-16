@@ -7,6 +7,9 @@ published.** The scope and the registry are placeholders and every package is `p
 the workflow runs only as a dry run, and a real publish is refused before npm runs. This page says
 how a release works, what is a placeholder, and the steps to go live.
 
+The site and the backend are deployed the same way, by a workflow that is a dry run by default and
+refuses to go live while a placeholder remains: see [Deploying](./DEPLOY.md).
+
 ## How a release works
 
 1. **Changesets.** A pull request that changes a package adds a changeset (`pnpm changeset`): which
@@ -134,11 +137,12 @@ property it writes.
 
 ### The actions
 
-Every action is pinned by the full commit its version tag names, and `tests/release-workflow.test.ts`
-holds each to that commit. To move one, read the tag's commit from the action's repository
-(`git ls-remote https://github.com/<owner>/<action> refs/tags/<tag> 'refs/tags/<tag>^{}'`; an
-annotated tag's commit is the `^{}` line), read the release notes, and change the workflow and the
-test's `PINS` together.
+Every action is pinned by the full commit its version tag names, in `ACTION_PINS`
+(`tests/workflow-rules.ts`), and `tests/release-workflow.test.ts` and `tests/deploy-workflow.test.ts`
+hold the release's and the deploy's to it. To move one, read the tag's commit from the action's
+repository (`git ls-remote https://github.com/<owner>/<action> refs/tags/<tag> 'refs/tags/<tag>^{}'`;
+an annotated tag's commit is the `^{}` line), read the release notes, and change the workflows and
+`ACTION_PINS` together.
 
 | Action                      | Version | Commit                                     |
 | --------------------------- | ------- | ------------------------------------------ |
