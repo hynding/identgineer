@@ -9,6 +9,7 @@ const read = (path: string): string =>
   existsSync(join(ROOT, path)) ? readFileSync(join(ROOT, path), "utf8") : "";
 const PAGE = read("docs/DEPLOY.md");
 const WORKFLOW = read(".github/workflows/deploy.yml");
+const GATE = read("scripts/deploy/remote/deploy-gate.sh");
 
 /** The text of a section, from its `## ` heading to the next one. */
 function section(heading: string): string {
@@ -25,6 +26,7 @@ describe("docs/DEPLOY.md", () => {
   it("has its sections", () => {
     for (const heading of [
       "How a deploy works",
+      "What the deploy key can do",
       "Placeholders",
       "Going live",
       "Runbook",
@@ -74,11 +76,37 @@ describe("docs/DEPLOY.md", () => {
     expect(at).toEqual([...at].sort((a, b) => a - b));
   });
 
-  it("restricts the key on the server to the gate, from known addresses, with nothing else allowed", () => {
+  it("restricts the key on the server to the gate, from known addresses where it can, with nothing else allowed", () => {
     const live = section("Going live");
-    expect(live).toMatch(/restrict,from="[^"]+",command="\/bin\/sh [^"]*deploy-gate\.sh [^"]+"/);
+    const gate = String.raw`command="/bin/sh <root>/deploy-gate\.sh <root> php=<php> rrsync=<rrsync>"`;
+    expect(live).toMatch(new RegExp(String.raw`^restrict,from="[^"]+",${gate} ssh-ed25519 `, "m"));
+    expect(live).toMatch(new RegExp(String.raw`^restrict,${gate} ssh-ed25519 `, "m"));
     expect(live).toContain("scripts/deploy/remote/deploy-gate.sh");
     expect(live).toContain("rrsync");
+  });
+
+  it("says plainly that the key runs code as the hosting account, what the gate still stops, and what to do about it", () => {
+    const key = section("What the deploy key can do");
+    expect(key).toMatch(/runs code as the hosting account/);
+    for (const reach of ["`.env`", "database", "backups", "`authorized_keys`"]) {
+      expect(key, reach).toContain(reach);
+    }
+    for (const stopped of ["shell", "pty", "forwarding", "download", "`releases/`"]) {
+      expect(key, stopped).toContain(stopped);
+    }
+    for (const advice of ["`from=`", "`~/.ssh`", "rotate", "log", "required reviewers"]) {
+      expect(key, advice).toContain(advice);
+    }
+    // Nothing claims a confinement the gate does not give.
+    for (const text of [PAGE, GATE]) {
+      expect(text).not.toMatch(/nothing (?:on the account )?but deploy/);
+      expect(text).not.toMatch(/alone confines/);
+    }
+    expect(GATE).toContain('"What the deploy key can do"');
+  });
+
+  it("asks for the account PHP runs as, so the shared storage stays writable", () => {
+    expect(section("Going live")).toMatch(/the account PHP runs as/);
   });
 
   it("records the host's key once, checked by its fingerprint, and never learns it during a deploy", () => {
@@ -100,6 +128,10 @@ describe("docs/DEPLOY.md", () => {
       "### Deploy",
       "### Rollback",
       "### A failed health check",
+      "### The first release fails",
+      "### When switching back fails",
+      "### Deploying both, when the site fails",
+      "### A run stopped part way",
       "### A failed migration",
       "### Restoring the database",
       "### When a rollback fails",
@@ -108,6 +140,37 @@ describe("docs/DEPLOY.md", () => {
     }
     expect(runbook).toMatch(/does not undo a migration/);
     expect(runbook).toContain("storage/app/backups/database-<release id>");
+    for (const message of [
+      "FIRST RELEASE FAILED",
+      "REVERT FAILED",
+      "ROLLBACK FAILED",
+      "MAINTENANCE MODE IS STILL ON",
+    ]) {
+      expect(runbook, message).toContain(message);
+    }
+  });
+
+  it("says how the health check knows which release answered, and why it waits", () => {
+    for (const text of [
+      "`release-id.txt`",
+      "`Identgineer-Release`",
+      "realpath cache",
+      "OPcache",
+      "`opcache_reset()`",
+    ]) {
+      expect(PAGE, text).toContain(text);
+    }
+    expect(PAGE).not.toMatch(/otherwise it settles by itself/);
+  });
+
+  it("says what a backend build ships, and how to compare staging's with production's", () => {
+    const page = section("How a deploy works");
+    expect(page).toMatch(/Packagist/);
+    expect(page).toMatch(/composer\.lock/);
+  });
+
+  it("says how runs wait for each other, and which one GitHub cancels", () => {
+    expect(section("Runbook")).toMatch(/cancels the older/);
   });
 
   it("names the shared paths and how many releases are kept", () => {
