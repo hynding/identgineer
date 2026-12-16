@@ -74,6 +74,13 @@ describe("emitTheme", () => {
     expect(emitted?.tokens).toBe(emitBrandThemeTokens(THEME));
   });
 
+  it("gives the two texts but no copy to write a guide from, for a theme it cannot copy", () => {
+    const document = { ...THEME.document, toJSON: () => THEME.document };
+    const emitted = emitTheme({ ...THEME, document });
+    expect(emitted?.css).toBe(emitBrandThemeCss(THEME));
+    expect(emitted?.source).toBeUndefined();
+  });
+
   it("tells a theme that has no kit from one that no longer matches it", () => {
     expect(emitTheme({ ...THEME, kit: undefined })).toBeUndefined();
     expect(emitFailure({ ...THEME, kit: undefined })).toBe("no-kit");
