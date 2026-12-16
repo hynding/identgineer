@@ -183,6 +183,35 @@ function overflow(page: Page) {
   });
 }
 
+/**
+ * The words of the headings, the colour tables' roles and the values that are split across two
+ * lines. A narrow window stacks the colour tables' cells, so a role or a value has the width of its
+ * panel and not a third of it, and the headings are small enough to hold a word of a brand's name.
+ * A word here runs to a space or a hyphen, the places a line may break without splitting it.
+ */
+function brokenWords(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const broken: string[] = [];
+    for (const element of document.querySelectorAll("h1, h2, h3, caption, th, code")) {
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+        for (const match of (node.textContent ?? "").matchAll(/[^\s-]+-?/g)) {
+          const range = document.createRange();
+          range.setStart(node, match.index);
+          range.setEnd(node, match.index + match[0].length);
+          const lines = new Set(
+            [...range.getClientRects()]
+              .filter((rect) => rect.width > 0)
+              .map((rect) => Math.round(rect.top)),
+          );
+          if (lines.size > 1) broken.push(`${element.localName}: ${match[0]}`);
+        }
+      }
+    }
+    return [...new Set(broken)];
+  });
+}
+
 const expectNoOverflow = async (page: Page) => {
   const found = await overflow(page);
   expect(found.outside).toEqual([]);
@@ -293,6 +322,7 @@ test.describe("the brand guide file, opened from disk", () => {
         )
         .toBe(32);
       await expectNoOverflow(page);
+      expect(await brokenWords(page)).toEqual([]);
     });
   }
 
