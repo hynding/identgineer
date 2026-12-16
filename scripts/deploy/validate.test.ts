@@ -160,6 +160,31 @@ describe("checkedRelativePath", () => {
   ])("refuses %j", (value) => {
     expect(() => checkedRelativePath(value)).toThrow(/file name/);
   });
+
+  // A line or paragraph separator splits the checksum line the server prints; a bidirectional
+  // or zero-width character makes a log show a name other than the one there.
+  it.each([
+    "2028",
+    "2029",
+    "202A",
+    "202B",
+    "202C",
+    "202D",
+    "202E",
+    "2066",
+    "2067",
+    "2068",
+    "2069",
+    "200B",
+    "200C",
+    "200D",
+    "200E",
+    "200F",
+    "FEFF",
+  ])("refuses a name holding U+%s, naming it", (hex) => {
+    const value = `docs/a${String.fromCharCode(Number.parseInt(hex, 16))}b.md`;
+    expect(() => checkedRelativePath(value)).toThrow(`not a release file name: it holds U+${hex}`);
+  });
 });
 
 describe("checkedLocalPath", () => {

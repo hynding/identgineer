@@ -79,6 +79,17 @@ describe("localManifest", () => {
     expect(() => localManifest(tree({ "a\nb.html": "x" }))).toThrow(/file name/);
   });
 
+  it("refuses a name that is not UTF-8, naming the folder it is in", () => {
+    const directory = tree({ "docs/index.html": "x" });
+    writeFileSync(
+      Buffer.concat([Buffer.from(join(directory, "docs/a")), Buffer.from([0xff])]),
+      "x",
+    );
+    expect(() => localManifest(directory)).toThrow(
+      'a name in "docs" is not UTF-8 (61ff): rename it before releasing',
+    );
+  });
+
   it("refuses a link: a release is uploaded as files, byte for byte", () => {
     const directory = tree({ "index.html": "x" });
     symlinkSync("index.html", join(directory, "link.html"));
@@ -122,6 +133,15 @@ describe("parseRemoteManifest and compareManifests", () => {
   it("refuses a line it cannot read, such as a name sha256sum had to escape", () => {
     expect(() => parseRemoteManifest(`\\${sha("a")}  ./a\\nb\n`)).toThrow(/cannot read/);
     expect(() => parseRemoteManifest("garbage\n")).toThrow(/cannot read/);
+  });
+
+  it("refuses a path the server lists twice, as a file or a link", () => {
+    expect(() => parseRemoteManifest(`${sha("a")}  ./a.html\n${sha("b")}  ./a.html\n`)).toThrow(
+      'the server listed "a.html" twice',
+    );
+    expect(() => parseRemoteManifest(`${sha("a")}  ./a.html\nlink ./a.html\n`)).toThrow(
+      'the server listed "a.html" twice',
+    );
   });
 
   it("gives one digest of a whole tree, which changes with any byte or name", () => {
