@@ -598,7 +598,8 @@ describe("the workflow rules, on a workflow written to break one", () => {
       "HEAD_SHA: ${{ github.event.pull_request.head.sha }}",
       "DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}",
     );
-    const inJob = (text: string, job: string): string => replaced(text, "  check:\n", `  ${job}:\n`);
+    const inJob = (text: string, job: string): string =>
+      replaced(text, "  check:\n", `  ${job}:\n`);
     expect(rulesBroken("deploy.yml", inJob(key, "deploy"))).toEqual([]);
     expect(rulesBroken("deploy.yml", inJob(key, "rollback"))).toEqual([]);
     expect(rulesBroken("deploy.yml", key)).toEqual(["secrets"]);
