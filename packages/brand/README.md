@@ -219,6 +219,47 @@ take the brand's corners there.
 and U+2029 escaped so it is safe inside an HTML `<script>` element. In the JSON the corners and the
 kit's choices are under `$extensions.identgineer.brand`, which the tokens pipeline ignores.
 
+## The brand guide file
+
+`emitBrandGuide(theme, options?)` writes the whole guide to a theme as one HTML5 document, for a
+person to keep, print or send: the brand's name and tagline, the logo and the mark on a light and a
+dark ground inside their clear space, every colour role in the light and the dark scheme as a table
+of its value and the pairs it is checked against with their contrast, the gradient, the type pairing
+with samples, the corners, the tone, what to do and not do, and the notes and colour moves of the
+generator. `options` takes `lang` (a language tag, written in its canonical form), and `labels`,
+`swatchLabels` and `fileLabels` for the words, as `idg-brand-guidelines` and `idg-brand-swatches`
+take them; only string values are read. The output is deterministic: the same theme and options give
+the same bytes, which golden files hold.
+
+What the file guarantees, and the tests that hold it:
+
+- **No script, and nothing loaded.** The document has no script and no handler attribute, and its
+  policy, `default-src 'none'; style-src 'sha256-…'; img-src data:; base-uri 'none'; form-action 'none'`,
+  in a `<meta http-equiv="Content-Security-Policy">` with `<meta name="referrer" content="no-referrer">`,
+  allows nothing else: the one stylesheet is allowed by its own hash, and images only as data URLs.
+  It refers to nothing outside it (the SVG namespace inside a logo's data URL is a name, not an
+  address) and has no `<base>`. A browser test opens the file from disk and
+  sees no request, no console message, no policy violation and no dialog.
+- **Escaped by construction.** The document is built as a tree of elements from an allowlist, each
+  with its own allowlist of attributes, and serialised by one function for text and one for attribute
+  values, which replace `&`, `<` and `>` (and `"` and `'` in attributes) everywhere, write a carriage
+  return as a reference and replace a NUL or a lone surrogate. No markup is built by joining strings.
+  A test writes every label as each text of a hostile corpus, parses the file back with an HTML parser
+  and finds the same tree as with the default words, with each text where it was put; the browser test
+  does the same in Chromium.
+- **Colours and fonts as custom properties only.** The style element holds the theme's stylesheet as
+  `emitBrandThemeCss` writes it, which refuses an altered theme, followed by the guide's own fixed
+  rules, which read the brand's colours, fonts, gradient and radii with `var()` and nothing else. No
+  kit text and no label reaches the stylesheet.
+- **The logo as an image.** The logo and the mark are drawn only through `logoImage`, as an `<img>`
+  with the sanitised SVG in a data URL, under the sanitiser's checks and cost limits. A kit with no
+  logo shows its name instead, and the guide says so. The hostile SVG corpus is drawn through it.
+- **Readable.** One `h1`, headings in order, a `lang` and a title, every colour value as text, and
+  tables with a caption, column heads and row heads. The guide's own colours (page, text, quiet text,
+  lines) pass AA in light, dark and print, checked with the package's contrast code, and axe passes in
+  both schemes. It prints on white on A4 and Letter, and at 320 CSS pixels with the text at 200% it
+  cuts nothing off: the colour tables stack their cells.
+
 ## Security
 
 Colour and font inputs only ever become CSS custom property values, never raw CSS:
@@ -288,6 +329,11 @@ or the emitters; `idg-brand-editor` uses it.
 nested getters or `toJSON` methods that answer differently each time cannot give a stylesheet of
 one theme and tokens of another; it refuses an altered theme as the two emitters do.
 `idg-brand-export` uses it.
+`@identgineer/brand/guide-model` has the words and the colour roles a brand guide shows
+(`BRAND_GUIDELINES_LABELS`, `BRAND_SWATCHES_LABELS`, `BRAND_GUIDE_FILE_LABELS`, `SWATCH_GROUPS`,
+`SWATCH_PAIRS`, `contrastText`), which `idg-brand-guidelines` and `idg-brand-swatches` show and the
+guide file writes. `@identgineer/brand/guide` has `emitBrandGuide`, described under
+[The brand guide file](#the-brand-guide-file); `idg-brand-export` fetches it when it is asked for.
 
 ### How it works
 
