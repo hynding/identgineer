@@ -84,6 +84,22 @@ describe("checkHealth", () => {
     ).toEqual(["release-id.txt names 20261202T000000Z-abcdef0, not 20261201T000000Z-abcdef0"]);
   });
 
+  it.each([
+    "x20261201T000000Z-abcdef0\n",
+    "20261201T000000Z-abcdef0\n\n",
+    "20261201T000000Z-abcdef0",
+    "20261201T000000Z-abcdef0\n20261202T000000Z-abcdef0\n",
+  ])("takes no text file but the release's id and one line end: not %j", async (body) => {
+    const url = new URL(`${origin}/release-id.txt`);
+    answers = [{ status: 200, headers: {}, body }];
+    expect(
+      await checkHealth(
+        { url, status: 200, headers: {}, release: "20261201T000000Z-abcdef0" },
+        { ...OPTIONS, attempts: 1 },
+      ),
+    ).toHaveLength(1);
+  });
+
   it("names every problem of the last answer once the attempts are spent", async () => {
     answers = [0, 1, 2].map(() => ({
       status: 200,

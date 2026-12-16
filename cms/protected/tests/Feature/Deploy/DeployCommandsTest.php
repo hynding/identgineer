@@ -173,10 +173,21 @@ final class DeployCommandsTest extends TestCase
         $this->assertFileDoesNotExist($options);
     }
 
-    public function test_a_postgres_database_is_dumped_with_the_password_in_the_environment_only(): void
+    public function test_a_postgres_database_is_dumped_with_the_password_in_a_file_only_the_account_reads(): void
     {
-        Process::fake();
-        $password = Str::random(16);
+        $password = 'pa:ss\\wo*rd '.Str::random(8);
+        $seen = [];
+        Process::fake(function (PendingProcess $process) use (&$seen) {
+            $file = (string) ($process->environment['PGPASSFILE'] ?? '');
+            $seen = [
+                'command' => $process->command,
+                'environment' => $process->environment,
+                'mode' => is_file($file) ? substr(sprintf('%o', fileperms($file)), -4) : null,
+                'passfile' => is_file($file) ? file_get_contents($file) : null,
+            ];
+
+            return Process::result();
+        });
         config([
             'database.default' => 'pgsql',
             'database.connections.pgsql' => [
@@ -188,10 +199,28 @@ final class DeployCommandsTest extends TestCase
         $this->artisan('identgineer:backup-database', ['release' => self::RELEASE])->assertExitCode(0);
 
         $file = $this->storage.'/app/backups/database-'.self::RELEASE.'.dump';
-        Process::assertRan(fn (PendingProcess $process): bool => $process->command === [
-            'pg_dump', '--format=custom', '--no-owner', '--host=db.internal', '--port=5432',
+        $passfile = $this->storage.'/app/backups/.pgpass-'.self::RELEASE;
+        $this->assertSame([
+            'pg_dump', '--format=custom', '--no-owner', '--no-password', '--host=db.internal', '--port=5432',
             '--username=cms_user', '--file='.$file, '--', 'cms',
-        ] && $process->environment === ['PGPASSWORD' => $password]);
+        ], $seen['command']);
+        $this->assertSame(['PGPASSFILE' => $passfile], $seen['environment']);
+        $this->assertSame('0600', $seen['mode']);
+        $this->assertSame('*:*:*:*:'.addcslashes($password, '\\:')."\n", $seen['passfile']);
+        $this->assertFileDoesNotExist($passfile);
+    }
+
+    public function test_a_password_postgres_could_not_read_from_its_password_file_is_refused(): void
+    {
+        Process::fake();
+        config([
+            'database.default' => 'pgsql',
+            'database.connections.pgsql' => ['driver' => 'pgsql', 'database' => 'cms', 'password' => "line\nbreak"],
+        ]);
+
+        $this->artisan('identgineer:backup-database', ['release' => self::RELEASE])->assertExitCode(1);
+
+        Process::assertNothingRan();
     }
 
     public function test_a_failed_dump_fails_the_command_and_leaves_no_partial_file(): void
@@ -251,7 +280,11 @@ final class DeployCommandsTest extends TestCase
         file_put_contents($database, str_repeat('not a database ', 100));
         $this->useSqliteFile($database);
 
-        $this->artisan('identgineer:backup-database', ['release' => self::RELEASE])->assertExitCode(1);
+        // The class alone, as for the migrations check: a driver's message can name paths.
+        $this->artisan('identgineer:backup-database', ['release' => self::RELEASE])
+            ->expectsOutputToContain('SQLite could not copy it (Illuminate\Database\QueryException)')
+            ->doesntExpectOutputToContain('not a database')
+            ->assertExitCode(1);
 
         $this->assertFileDoesNotExist($this->storage.'/app/backups/database-'.self::RELEASE.'.sqlite');
     }

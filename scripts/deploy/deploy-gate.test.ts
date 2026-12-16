@@ -321,6 +321,20 @@ describe.each(SHELLS)("the deploy gate, under %s", (name) => {
     expect(existsSync(join(root, "backend/sealed", A))).toBe(false);
   });
 
+  it("seals no release folder that is itself a link, and says so", () => {
+    ok("init site");
+    mkdirSync(join(outside, "release"), { recursive: true });
+    writeFileSync(join(outside, "release/index.html"), "");
+    symlinkSync(join(outside, "release"), join(root, "site/releases", A));
+    const result = gate(`seal site ${A}`);
+    expect(result.status).toBe(64);
+    expect(result.stderr).toBe(
+      `deploy-gate: site release ${A} is a link: the gate does not act through it\n`,
+    );
+    expect(existsSync(join(root, "site/sealed", A))).toBe(false);
+    expect(existsSync(join(outside, "release/release-id.txt"))).toBe(false);
+  });
+
   it("links the backend's shared settings, storage and uploads into a sealed release", () => {
     ok("init backend");
     writeFileSync(join(root, "backend/shared/.env"), "APP_ENV=production\n");
@@ -426,6 +440,10 @@ describe.each(SHELLS)("the deploy gate, under %s", (name) => {
     `rsync --server -logDtpre.iLsfxCIvu . site/releases/${A}/`,
     `rsync --server -tKre.iLsfxCIvu . site/releases/${A}/`,
     `rsync --server -tre.iLs.fxCIvu . site/releases/${A}/`,
+    `rsync --server -tre.iLsfxC9Ivu . site/releases/${A}/`,
+    `rsync --server -tre.iLs,fxCIvu . site/releases/${A}/`,
+    `rsync --server -tre.iLs=fxCIvu . site/releases/${A}/`,
+    `rsync --server -tre.iLs-fxCIvu . site/releases/${A}/`,
     `rsync --server -tr . site/releases/${A}/`,
     `rsync --server -rte.iLsfxCIvu . site/releases/${A}/`,
     `rsync -tre.iLsfxCIvu . site/releases/${A}/`,
