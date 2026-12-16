@@ -1,6 +1,7 @@
 import {
   chmodSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -134,14 +135,27 @@ describe("packageBackend", () => {
     }).toThrow(/Composer/);
   });
 
-  it("refuses a link left in the release, which the upload would not carry byte for byte", () => {
+  it("leaves out, and names, every link the packages bring, as the upload would not carry it", () => {
     writeFileSync(
       composer,
-      `#!/bin/sh\nfor a do case $a in --working-dir=*) d=\${a#--working-dir=} ;; esac; done\nmkdir -p "$d/vendor" && ln -s /etc/passwd "$d/vendor/link"\n`,
+      [
+        "#!/bin/sh",
+        "for a do case $a in --working-dir=*) d=${a#--working-dir=} ;; esac; done",
+        'mkdir -p "$d/vendor/nette/utils/tests" "$d/vendor/livewire/docs"',
+        'ln -s /etc/passwd "$d/vendor/link"',
+        'ln -s ../docs "$d/vendor/nette/utils/tests/subdir"',
+        'echo rules > "$d/vendor/livewire/docs/Casing rules.md"',
+        "",
+      ].join("\n"),
     );
-    expect(() => {
-      packageBackend(app, out, () => undefined, composer);
-    }).toThrow(/link/);
-    expect(existsSync(out)).toBe(true);
+    const log: string[] = [];
+    packageBackend(app, out, (line) => log.push(line), composer);
+    expect(existsSync(join(out, "vendor/link"))).toBe(false);
+    expect(() => lstatSync(join(out, "vendor/nette/utils/tests/subdir"))).toThrow();
+    expect(readFileSync(join(out, "vendor/livewire/docs/Casing rules.md"), "utf8")).toBe("rules\n");
+    expect(log).toContain("Left out the link vendor/link: a release holds only files and folders.");
+    expect(log).toContain(
+      "Left out the link vendor/nette/utils/tests/subdir: a release holds only files and folders.",
+    );
   });
 });

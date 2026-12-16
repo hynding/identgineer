@@ -118,26 +118,41 @@ describe("checkedBaseUrl", () => {
   });
 });
 
+// A release's file names reach rsync's file list and sha256sum, never a shell, so any printable name
+// is carried as it is: Composer's packages ship names such as "Casing rules.md", "-test" and
+// "Arrays.get().phpt".
 describe("checkedRelativePath", () => {
-  it.each(["index.html", "build/p-1a2b.js", ".htaccess", ".well-known/security.txt", "a+b@c,d=e~"])(
-    "takes %j",
-    (value) => {
-      expect(checkedRelativePath(value)).toBe(value);
-    },
-  );
+  it.each([
+    "index.html",
+    "build/p-1a2b.js",
+    ".htaccess",
+    ".well-known/security.txt",
+    "a+b@c,d=e~",
+    "docs/rules/Casing rules.md",
+    "tests/-test",
+    "tests/Arrays.get().phpt",
+    "resources/$wire.js",
+    "tests/87-[php].txt",
+    "a;b/$(id)/`id`/a'b",
+  ])("takes %j", (value) => {
+    expect(checkedRelativePath(value)).toBe(value);
+  });
 
   it.each([
-    ...HOSTILE,
+    "",
+    "..",
+    "a/..",
     "/abs",
     "a/../b",
     "./a",
     "a/./b",
     "a//b",
     "a/",
-    "-a",
-    "a/-b",
-    "a b/c",
     "a\\b",
+    "a\nb",
+    "a\tb",
+    "a\0b",
+    "a\u007fb",
     "ü.html",
   ])("refuses %j", (value) => {
     expect(() => checkedRelativePath(value)).toThrow(/file name/);

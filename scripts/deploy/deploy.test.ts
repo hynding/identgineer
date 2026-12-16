@@ -630,9 +630,20 @@ describe("hostile input (criterion 7)", () => {
     },
   );
 
-  it("refuses a tree with a file name a shell would read, before connecting", async () => {
+  it("carries a file whose name a shell would read as a plain file, and runs nothing of it", async () => {
     const tree = siteTree("A");
-    writeFileSync(join(tree, "$(touch pwned).html"), "");
+    writeFileSync(join(tree, "$(touch pwned).html"), "a");
+    writeFileSync(join(tree, "-rf a b;id"), "b");
+    await deploySite(context(), { id: ID(1), directory: tree, siteUrl });
+    expect(readFileSync(join(root, "site/current/$(touch pwned).html"), "utf8")).toBe("a");
+    expect(readFileSync(join(root, "site/current/-rf a b;id"), "utf8")).toBe("b");
+    expect(readdirSync(scratch).filter((name) => name === "pwned")).toEqual([]);
+    expect(readdirSync(root).filter((name) => name === "pwned")).toEqual([]);
+  });
+
+  it("refuses a tree with a name sha256sum would print escaped, before connecting", async () => {
+    const tree = siteTree("A");
+    writeFileSync(join(tree, "a\\b.html"), "");
     await expect(deploySite(context(), { id: ID(1), directory: tree, siteUrl })).rejects.toThrow(
       /file name/,
     );

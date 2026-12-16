@@ -71,10 +71,12 @@ describe("localManifest", () => {
     ]);
   });
 
-  it("refuses a file whose name could reach a shell or be misread", () => {
-    expect(() => localManifest(tree({ "a b.html": "x" }))).toThrow(/a b\.html/);
-    expect(() => localManifest(tree({ "$(id).html": "x" }))).toThrow(/file name/);
-    expect(() => localManifest(tree({ "-rf": "x" }))).toThrow(/file name/);
+  it("takes any printable name, and refuses one sha256sum would print escaped", () => {
+    expect([
+      ...localManifest(tree({ "a b.html": "x", "$(id).html": "x", "-rf": "x" })).keys(),
+    ]).toEqual(["$(id).html", "-rf", "a b.html"]);
+    expect(() => localManifest(tree({ "a\\b.html": "x" }))).toThrow(/file name/);
+    expect(() => localManifest(tree({ "a\nb.html": "x" }))).toThrow(/file name/);
   });
 
   it("refuses a link: a release is uploaded as files, byte for byte", () => {
@@ -97,6 +99,12 @@ describe("parseRemoteManifest and compareManifests", () => {
   it("reads what sha256sum prints, and finds a tree that matches", () => {
     const remote = parseRemoteManifest(`${sha("b")}  ./build/b.js\n${sha("a")}  ./a.html\n`);
     expect(compareManifests(local, remote)).toEqual([]);
+  });
+
+  it("reads a name with spaces in it whole", () => {
+    const remote = parseRemoteManifest(`${sha("r")}  ./docs/Casing rules.md\nlink ./a b\n`);
+    expect([...remote.files.keys()]).toEqual(["docs/Casing rules.md"]);
+    expect(remote.links).toEqual(["a b"]);
   });
 
   it("names each file missing, extra, changed, or a link, on the server", () => {
