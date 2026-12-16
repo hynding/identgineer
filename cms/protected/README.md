@@ -10,19 +10,25 @@ camis has one protected directory for all targets, so a PHP file placed here is 
 the Strapi project and a TypeScript file into the Laravel app. Both are inert in the other target.
 Keep each language under the path its own target expects:
 
-| What                               | strapi-php (Laravel) path                                   | Strapi path                                                             |
-| ---------------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------- |
-| `IngestEvent` endpoint             | `app/Hooks/IngestEvent.php`                                 | `src/api/event/controllers/ingest-event.ts`                             |
-| Its parts (validation, rows)       | `app/Ingest/*.php`                                          | `src/ingest/*.ts`                                                       |
-| Its limits                         | `config/ingest.php`                                         | `src/ingest/settings.ts`                                                |
-| `PropertySummary` endpoint         | `app/Hooks/PropertySummary.php`                             | `src/api/property/controllers/property-summary.ts`                      |
-| Its parts (range, SQL, figures)    | `app/Summary/*.php`                                         | `src/summary/*.ts`                                                      |
-| `IssueIngestKey` hook (Property)   | `app/Hooks/IssueIngestKey.php`                              | `src/hooks/issue-ingest-key.ts`                                         |
-| `DropClientIngestKey` middleware   | `app/Hooks/DropClientIngestKey.php`                         | `src/middlewares/drop-client-ingest-key.ts`                             |
-| `PurgeExpiredEvents` schedule      | `app/Hooks/PurgeExpiredEvents.php`                          | `src/cron/purge-expired-events.ts`                                      |
-| Handler tests (PHPUnit)            | `tests/Feature/Ingest/*.php`, `tests/Feature/Summary/*.php` | — (Vitest, `cms/tests/ingest-*.test.ts`, `cms/tests/summary-*.test.ts`) |
-| Extra API routes (strapi-php only) | `routes/api-custom.php`                                     | —                                                                       |
-| REST page cap (Strapi only)        | —                                                           | `config/api.ts`                                                         |
+| What                               | strapi-php (Laravel) path                                   | Strapi path                                                               |
+| ---------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `IngestEvent` endpoint             | `app/Hooks/IngestEvent.php`                                 | `src/api/event/controllers/ingest-event.ts`                               |
+| Its parts (validation, rows)       | `app/Ingest/*.php`                                          | `src/ingest/*.ts`                                                         |
+| Its limits                         | `config/ingest.php`                                         | `src/ingest/settings.ts`                                                  |
+| `PropertySummary` endpoint         | `app/Hooks/PropertySummary.php`                             | `src/api/property/controllers/property-summary.ts`                        |
+| Its parts (range, SQL, figures)    | `app/Summary/*.php`                                         | `src/summary/*.ts`                                                        |
+| `IssueIngestKey` hook (Property)   | `app/Hooks/IssueIngestKey.php`                              | `src/hooks/issue-ingest-key.ts`                                           |
+| `DropClientIngestKey` middleware   | `app/Hooks/DropClientIngestKey.php`                         | `src/middlewares/drop-client-ingest-key.ts`                               |
+| `PurgeExpiredEvents` schedule      | `app/Hooks/PurgeExpiredEvents.php`                          | `src/cron/purge-expired-events.ts`                                        |
+| Handler tests (PHPUnit)            | `tests/Feature/Ingest/*.php`, `tests/Feature/Summary/*.php` | — (Vitest, `cms/tests/ingest-*.test.ts`, `cms/tests/summary-*.test.ts`)   |
+| Extra API routes (strapi-php only) | `routes/api-custom.php`                                     | —                                                                         |
+| Response headers, production check | `app/Security/*.php`, `config/security-txt.php`             | — (Strapi's own `strapi::security`; `cms/README.md`, "Backend hardening") |
+| Apache rules (strapi-php only)     | `.htaccess`, `public/.htaccess`                             | — (inert)                                                                 |
+| Web routes (strapi-php only)       | `routes/web.php`: none, so the root answers 404             | —                                                                         |
+| Front controller (strapi-php only) | `public/index.php`: the headers before anything can fail    | —                                                                         |
+| App settings (strapi-php only)     | `config/app.php`: debug only in a development environment   | — (inert)                                                                 |
+| Live contract aid (strapi-php)     | `app/Testing/ProviderThatFailsToRegister.php`               | —                                                                         |
+| REST page cap (Strapi only)        | —                                                           | `config/api.ts`                                                           |
 
 Each hook, endpoint and route path above is seeded by camis as a stub the first time it builds,
 implementing a generated contract (`app/Hooks/Contracts/*.php`, `src/hooks/contracts/*.ts`). Copy a
@@ -120,8 +126,8 @@ through only a role that lists it in `roles.json` (`authenticated`), and answers
 session and 401 for a bad token before the handler runs. On strapi-php it is
 `App\Hooks\PropertySummary`; on Strapi the `property-summary` controller. Both, in this order,
 every answer with `Cache-Control: no-store` (on strapi-php camis' refusals before the handler get it
-too, from `app/Summary/SummaryNoStore.php`, prepended to Laravel's global middleware by
-`app/Providers/AppServiceProvider.php`; Strapi's refusals before the controller have none):
+too, as every answer does, from `app/Security/SecurityHeaders.php`, which
+`app/Providers/AppServiceProvider.php` runs on every answer; Strapi's refusals before the controller have none):
 
 1. **400** unless the query string holds `range` exactly once, as `24h`, `7d` or `30d` (strapi-php
    reads the raw query string, so `range[]=7d` and a repeated `range` are refused as on Strapi).
@@ -158,7 +164,7 @@ held to `cms/tests/fixtures/property-summary-vectors.json`.
 
 ## Tests and type checking
 
-- PHPUnit (`tests/Feature/Ingest`, `tests/Feature/Summary`) runs in the live app on every
+- PHPUnit (`tests/Feature/Ingest`, `tests/Feature/Summary`, `tests/Feature/Security`) runs in the live app on every
   `pnpm contract:live` (`scripts/live-backend.js`), with the three shared vector files passed by
   `TRACKING_BATCH_VECTORS`, `INGEST_NORMALISE_VECTORS` and `PROPERTY_SUMMARY_VECTORS`.
 - Vitest (`cms/tests/ingest-*.test.ts`) tests the Strapi side against a fake document service, and

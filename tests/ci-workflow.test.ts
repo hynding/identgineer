@@ -29,6 +29,14 @@ describe("the verify job", () => {
     expect(steps).toContain("pnpm build");
     expect(steps.indexOf("pnpm build")).toBeLessThan(steps.indexOf("pnpm test"));
   });
+
+  // pnpm test runs the root config's projects on a runner with no Apache: a project that took in
+  // the Apache tests would fail there. They run in the site-apache job from their own configs.
+  it("runs no Apache test, since it installs no Apache", () => {
+    const config = readFileSync(new URL("../vitest.config.ts", import.meta.url), "utf8");
+    const includes = [...config.matchAll(/include: \[([^\]]*)\]/g)].map((match) => match[1] ?? "");
+    expect(includes.filter((patterns) => patterns.includes("apache.test"))).toEqual([]);
+  });
 });
 
 // The gate packs what is built, so with no build it would find every dist missing, or, worse, stale.
@@ -158,6 +166,13 @@ describe("the site-apache job", () => {
     expect(install).toBeLessThan(block.indexOf(TEST));
   });
 
+  // The CMS's .htaccess files under the same Apache (cms/tests/htaccess.apache.test.ts).
+  it("runs the CMS's Apache tests once Apache is installed", () => {
+    const cms = "pnpm vitest run --config cms/vitest.apache.config.ts";
+    expect(at(cms)).toBeGreaterThanOrEqual(0);
+    expect(block.indexOf(INSTALL)).toBeLessThan(block.indexOf(cms));
+  });
+
   it("is held to what the other jobs are: actions pinned by full commit, no stored credentials, no secrets", () => {
     const uses = [...block.matchAll(/^\s+- uses: (\S+)/gm)].map((match) => match[1] ?? "");
     for (const action of uses.filter((name) => !name.startsWith("./"))) {
@@ -166,6 +181,54 @@ describe("the site-apache job", () => {
     expect(
       block.match(/uses: actions\/checkout@\S+ # \S+\n\s+with:\n\s+persist-credentials: false/g),
     ).toHaveLength(1);
+    expect(block).not.toMatch(/secrets\./);
+    expect(block).not.toMatch(/permissions:/);
+  });
+});
+
+// The SDK and the CMS's hardening against a running strapi-php backend (pnpm contract:live): camis,
+// public and not on npm, generates the backend onto a Laravel app Composer scaffolds, the app's
+// PHPUnit tests run, then the live tests. camis is pinned to a commit, so a change there cannot turn
+// this job red by itself.
+describe("the contract-live job", () => {
+  const steps = commands("contract-live");
+  const block = jobBlock("contract-live");
+  const at = (command: string): number => steps.indexOf(command);
+  const CAMIS_CHECKOUT =
+    /uses: actions\/checkout@[0-9a-f]{40} # \S+\n\s+with:\n\s+repository: hynding\/camis\n\s+ref: [0-9a-f]{40}\n\s+path: (\S+)\n\s+persist-credentials: false\n/;
+
+  it("exists, installs this workspace and camis, then runs the live contract with camis there", () => {
+    expect(block).not.toBe("");
+    const path = CAMIS_CHECKOUT.exec(block)?.[1];
+    expect(path).toBeDefined();
+    const install = "pnpm install --frozen-lockfile";
+    const camis = `pnpm --dir ${String(path)} install --frozen-lockfile`;
+    const live = "pnpm contract:live";
+    expect([at(install), at(camis), at(live)].every((index) => index >= 0)).toBe(true);
+    expect(at(install)).toBeLessThan(at(live));
+    expect(at(camis)).toBeLessThan(at(live));
+    expect(block).toContain(`CAMIS_DIR: \${{ github.workspace }}/${String(path)}\n`);
+  });
+
+  it("has a time limit", () => {
+    expect(block).toMatch(/^ {4}timeout-minutes: \d+\n/m);
+  });
+
+  // The runner's PHP is whatever its image has, and Composer resolves Laravel and Filament as the
+  // run scaffolds the app, with no lock file kept: the log says what the run tested, pass or fail.
+  it("logs the PHP and the Composer packages (Laravel and Filament among them) it ran, after the live contract and whatever its result", () => {
+    const versions =
+      "php --version && composer show --direct --working-dir=cms/generated/live/strapi-php";
+    expect(at(versions)).toBeGreaterThan(at("pnpm contract:live"));
+    expect(block).toContain(`- run: ${versions}\n        if: always()\n`);
+  });
+
+  it("is held to what the other jobs are: actions pinned by full commit, no stored credentials, no secrets", () => {
+    const uses = [...block.matchAll(/^\s+- uses: (\S+)/gm)].map((match) => match[1] ?? "");
+    for (const action of uses) expect(action).toMatch(/@[0-9a-f]{40}$/);
+    // This repository's checkout and camis', neither keeping a credential.
+    expect(block.match(/uses: actions\/checkout@/g)).toHaveLength(2);
+    expect(block.match(/\n\s+persist-credentials: false\n/g)).toHaveLength(2);
     expect(block).not.toMatch(/secrets\./);
     expect(block).not.toMatch(/permissions:/);
   });

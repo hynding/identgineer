@@ -1,0 +1,96 @@
+# The public folder of the strapi-php app, for Apache on shared hosting: Laravel's own rules and the
+# refusals below (cms/README.md, "Backend hardening"). Apache serves only the kinds of file the app
+# ships here (its styles, scripts, fonts and images, favicon.ico and robots.txt) and what is
+# uploaded (uploads/, storage/: only the images the app accepts) or put in .well-known/ for the
+# host; runs no script but index.php; redirects nothing; and gives every answer the headers PHP
+# sends where it lacks them: its own answers and refusals, and an answer PHP sent before Laravel
+# could (index.php sends them too). Every directive here needs AllowOverride FileInfo, Options and
+# AuthConfig; a host that allows less answers every request with 500.
+
+# Without rewriting, a leftover file would be served and nothing would reach Laravel; without
+# headers, Apache's own answers would go without them: refuse every request instead.
+<IfModule !mod_rewrite.c>
+    Require all denied
+</IfModule>
+<IfModule !mod_headers.c>
+    Require all denied
+</IfModule>
+
+# No folder is ever listed, no file is guessed from a name without its extension, and Apache's own
+# error pages do not name its version.
+Options -Indexes -MultiViews
+ServerSignature Off
+
+# A folder named without its slash goes to Laravel like any path, rather than being redirected to
+# a URL that, with the document root at the app directory, would name public/.
+<IfModule mod_dir.c>
+    DirectoryIndex index.php
+    DirectorySlash Off
+</IfModule>
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # A name that begins with a dot, in any folder (but .well-known, whose security.txt Laravel
+    # answers and where the host proves it holds the domain), is the deployment's: missing.
+    RewriteRule (?:^|/)\.(?!well-known(?:/|$)) - [R=404,L]
+
+    # No script runs but index.php, whatever the host hands to a handler (PHP, CGI, server-side
+    # includes, a page run as PHP): not one uploaded, nor one with another extension after its own
+    # (which the host's handler still runs). The first rule reads the path asked for; the second the
+    # file Apache found for it, so a path after a script's name (which a handler takes as its path
+    # info, and runs the script, whatever that path ends with) is refused too, index.php's
+    # included: Laravel needs none, as every request reaches index.php rewritten. (AcceptPathInfo
+    # Off would refuse only for the handlers that read it; this refuses for all.)
+    RewriteRule ^(?!index\.php$).*\.(?:php\d*|phtml|phar|pht|phps|inc|cgi|pl|py|sh|s?html?|xhtml)(?:\.[^/]*)?$ - [NC,R=404,L]
+    RewriteCond %{REQUEST_FILENAME} \.(?:php\d*|phtml|phar|pht|phps|inc|cgi|pl|py|sh|s?html?|xhtml)(?:\.[^/]*)?$ [NC]
+    RewriteRule !^index\.php$ - [R=404,L]
+
+    # What people upload is served only as the images the app accepts (CAMIS_UPLOAD_ALLOWED_TYPES:
+    # PNG, JPEG and WebP; not SVG, which can carry script), each as its type whatever the host would
+    # guess from its name, and never sniffed (nosniff below). Anything else uploaded is missing.
+    RewriteCond %{REQUEST_FILENAME} !\.(?:png|jpe?g|webp)$ [NC]
+    RewriteRule ^(?:uploads|storage)/ - [R=404,L]
+    RewriteCond %{REQUEST_FILENAME} \.png$ [NC]
+    RewriteRule ^(?:uploads|storage)/ - [T=image/png]
+    RewriteCond %{REQUEST_FILENAME} \.jpe?g$ [NC]
+    RewriteRule ^(?:uploads|storage)/ - [T=image/jpeg]
+    RewriteCond %{REQUEST_FILENAME} \.webp$ [NC]
+    RewriteRule ^(?:uploads|storage)/ - [T=image/webp]
+
+    # Any other file is served only as a kind the app ships, or as put in .well-known; any other
+    # (a backup, an archive, a dump, an editor's copy, a host's configuration) is missing.
+    RewriteCond %{REQUEST_FILENAME} -f
+    RewriteCond %{REQUEST_FILENAME} !/(?:index\.php|robots\.txt|favicon\.ico)$
+    RewriteCond %{REQUEST_FILENAME} !\.(?:css|js|map|woff2?|ttf|otf|eot|svg|png|jpe?g|gif|webp|avif|ico)$ [NC]
+    RewriteRule !^(?:uploads|storage|\.well-known)/ - [R=404,L]
+
+    # Handle Authorization Header
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+    # Handle X-XSRF-Token Header
+    RewriteCond %{HTTP:x-xsrf-token} .
+    RewriteRule .* - [E=HTTP_X_XSRF_TOKEN:%{HTTP:X-XSRF-Token}]
+
+    # Send every request but a file's to the front controller, a folder's and the root's included.
+    # Laravel's own trailing-slash redirect is left out: Laravel answers a path with a trailing slash
+    # as without one, and the redirect would name public/ with the document root at the app directory.
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteRule ^ index.php [L]
+</IfModule>
+
+# PHP names its version in X-Powered-By (expose_php, which only php.ini sets): never sent. Every
+# other header is set only where the answer lacks it, so what PHP sent (App\Security\SecurityHeaders,
+# with the policy of its kind) is kept, each once.
+<IfModule mod_headers.c>
+    Header unset X-Powered-By
+    Header always unset X-Powered-By
+    Header always set X-Content-Type-Options "nosniff" "expr=-z resp('X-Content-Type-Options')"
+    Header always set Referrer-Policy "no-referrer" "expr=-z resp('Referrer-Policy')"
+    Header always set Strict-Transport-Security "max-age=63072000" "expr=-z resp('Strict-Transport-Security')"
+    Header always set Cross-Origin-Resource-Policy "same-origin" "expr=-z resp('Cross-Origin-Resource-Policy')"
+    Header always set X-Frame-Options "DENY" "expr=-z resp('X-Frame-Options')"
+    Header always set Permissions-Policy "accelerometer=(), ambient-light-sensor=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()" "expr=-z resp('Permissions-Policy')"
+    Header always set Content-Security-Policy "default-src 'none'; frame-ancestors 'none'" "expr=-z resp('Content-Security-Policy')"
+</IfModule>

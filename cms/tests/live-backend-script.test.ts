@@ -2,6 +2,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 import {
   BOOTSTRAP_BEFORE_ENDPOINT_CORS,
@@ -30,6 +31,16 @@ const alive = (pid: number): boolean => {
     : "";
   return !/^\d+ \(.*\) Z/.test(stat);
 };
+
+type Records = ReturnType<ReturnType<typeof fake>["records"]>;
+
+/**
+ * Each server's last boot: a server whose port was taken before it could listen is booted again
+ * on another (by a run sharing IDENTITY_LIVE_PORTS), which records it twice.
+ */
+const booted = (records: Records): Records => [
+  ...new Map(records.map((record) => [record.env.DB_DATABASE, record])).values(),
+];
 
 describe("cms/scripts/live-backend.js", () => {
   const empty = mkdtempSync(join(tmpdir(), "camis-dir-"));
@@ -62,12 +73,12 @@ describe("cms/scripts/live-backend.js", () => {
     { timeout: 30_000 },
     () => {
       const setup = fake();
-      const check = `const b = require(process.env.IDENTITY_LIVE_BACKEND); process.exit(Object.keys(b.servers).length === 6 ? 0 : 3);`;
+      const check = `const b = require(process.env.IDENTITY_LIVE_BACKEND); process.exit(Object.keys(b.servers).length === 10 ? 0 : 3);`;
       const result = runFake(setup, [NODE, "-e", check]);
       expect(result.stderr).toBe("");
       expect(result.status).toBe(0);
-      const servers = setup.records("server.jsonl");
-      expect(servers).toHaveLength(6);
+      const servers = booted(setup.records("server.jsonl"));
+      expect(servers).toHaveLength(10);
       for (const server of servers) expect(server.args[1]).toMatch(/^127\.0\.0\.1:\d+$/);
       // One server answers as Strapi does, so the SDK is checked against both settings.
       const hiding = servers.map((server) => [
@@ -75,7 +86,120 @@ describe("cms/scripts/live-backend.js", () => {
         server.env.CAMIS_AUTH_HIDE_ACCOUNT_EXISTENCE,
       ]);
       expect(hiding.filter(([, hide]) => hide === "false")).toEqual([["true", "false"]]);
-      expect(hiding.filter(([, hide]) => hide === "true")).toHaveLength(5);
+      expect(hiding.filter(([, hide]) => hide === "true")).toHaveLength(9);
+    },
+  );
+
+  it(
+    "serves on the ports IDENTITY_LIVE_PORTS names, one each, when it names a range",
+    { timeout: 30_000 },
+    () => {
+      const setup = fake();
+      const result = runFake(setup, [NODE, "-e", ""], { IDENTITY_LIVE_PORTS: "6780-6799" });
+      expect(result.stderr).toBe("");
+      expect(result.status).toBe(0);
+      const ports = setup
+        .records("server.jsonl")
+        .map((server) => Number(/^127\.0\.0\.1:(\d+)$/.exec(server.args[1] ?? "")?.[1]));
+      expect(ports.length).toBeGreaterThan(0);
+      for (const port of ports) {
+        expect(port).toBeGreaterThanOrEqual(6780);
+        expect(port).toBeLessThanOrEqual(6799);
+      }
+      expect(new Set(ports).size).toBe(ports.length);
+    },
+  );
+
+  it.each(["6799-6790", "6790", "0-10", "6790-70000", "a-b"])(
+    "refuses IDENTITY_LIVE_PORTS=%s, which is no range of ports, before booting a server",
+    (value) => {
+      const setup = fake();
+      const result = runFake(setup, [NODE, "-e", ""], { IDENTITY_LIVE_PORTS: value });
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain(`IDENTITY_LIVE_PORTS=${value} is not a range of ports`);
+      expect(setup.records("server.jsonl")).toEqual([]);
+    },
+  );
+
+  it("stops when IDENTITY_LIVE_PORTS has too few free ports", { timeout: 30_000 }, () => {
+    const setup = fake();
+    const result = runFake(setup, [NODE, "-e", ""], { IDENTITY_LIVE_PORTS: "6797-6799" });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("no free port left in IDENTITY_LIVE_PORTS=6797-6799");
+  });
+
+  it(
+    "boots a server whose database is missing, one that cannot boot, one whose provider fails to register and one set up unsafely for production, migrating none of them",
+    { timeout: 30_000 },
+    () => {
+      const setup = fake();
+      const result = runFake(setup, [NODE, "-e", ""]);
+      expect(result.stderr).toBe("");
+      expect(result.status).toBe(0);
+      const servers = booted(setup.records("server.jsonl"));
+      const named = (name: string) =>
+        servers.find((server) => server.env.DB_DATABASE?.endsWith(`${name}.sqlite`))?.env ?? {};
+      const failing = named("failing");
+      expect(existsSync(failing.DB_DATABASE ?? "")).toBe(false);
+      // Debug on too: an app that fails while it boots must show nothing even then.
+      expect([named("unbootable").CACHE_STORE, named("unbootable").APP_DEBUG]).toEqual([
+        "not-a-cache-store",
+        "true",
+      ]);
+      // A provider that throws before the protected one registers, debug on.
+      expect([
+        named("providerFails").IDENTGINEER_FAIL_WHILE_REGISTERING,
+        named("providerFails").APP_DEBUG,
+      ]).toEqual(["true", "true"]);
+      const misconfigured = named("misconfigured");
+      expect([misconfigured.APP_ENV, misconfigured.APP_DEBUG]).toEqual(["production", "true"]);
+      expect(misconfigured.API_TOKEN_SALT).toMatch(/^replace-/);
+      // Every other server is sound: debug off, the cache and the database of the shared settings.
+      const sound = servers.filter(
+        (server) =>
+          !/(failing|unbootable|providerFails|misconfigured)\.sqlite$/.test(
+            server.env.DB_DATABASE ?? "",
+          ),
+      );
+      expect(sound).toHaveLength(6);
+      for (const { env } of sound) {
+        expect([env.APP_DEBUG, env.CACHE_STORE, env.API_TOKEN_SALT?.length]).toEqual([
+          "false",
+          "database",
+          32,
+        ]);
+      }
+      const migrated = setup
+        .records("artisan.jsonl")
+        .map((call) => call.env.DB_DATABASE?.replace(/^.*[\\/]/, ""));
+      for (const name of ["failing", "unbootable", "providerFails", "misconfigured"]) {
+        expect(migrated).not.toContain(`${name}.sqlite`);
+      }
+      const backend = JSON.parse(readFileSync(join(setup.live, "backend.json"), "utf8")) as {
+        servers: Record<string, { url: string }>;
+      };
+      expect(Object.keys(backend.servers)).toEqual(
+        expect.arrayContaining(["failing", "unbootable", "providerFails", "misconfigured"]),
+      );
+    },
+  );
+
+  // Production refuses the log mailer, so the servers send with sendmail into Laravel's log.
+  it(
+    "sends every server's mail with live-sendmail.js into Laravel's log",
+    { timeout: 30_000 },
+    () => {
+      const setup = fake();
+      expect(runFake(setup, [NODE, "-e", ""]).status).toBe(0);
+      const app = join(setup.live, "strapi-php");
+      const command = `'${NODE}' '${fileURLToPath(new URL("../scripts/live-sendmail.js", import.meta.url))}' '${join(app, "storage", "logs", "laravel.log")}' -i -t`;
+      for (const { env } of setup.records("server.jsonl")) {
+        expect([env.MAIL_MAILER, env.MAIL_SENDMAIL_PATH]).toEqual(["sendmail", command]);
+      }
+      // Quoted in the .env, which Laravel's dotenv must still read.
+      expect(readFileSync(join(app, ".env"), "utf8")).toContain(
+        `\nMAIL_SENDMAIL_PATH="${command}"\n`,
+      );
     },
   );
 
@@ -85,13 +209,11 @@ describe("cms/scripts/live-backend.js", () => {
     () => {
       const setup = fake();
       expect(runFake(setup, [NODE, "-e", ""]).status).toBe(0);
-      const rates = setup
-        .records("server.jsonl")
-        .map((server) => [
-          server.env.DB_DATABASE?.replace(/^.*[\\/]/, ""),
-          server.env.CAMIS_ENDPOINT_INGEST_EVENT_THROTTLE_PER_MINUTE,
-          server.env.INGEST_KEY_RATE_PER_MINUTE,
-        ]);
+      const rates = booted(setup.records("server.jsonl")).map((server) => [
+        server.env.DB_DATABASE?.replace(/^.*[\\/]/, ""),
+        server.env.CAMIS_ENDPOINT_INGEST_EVENT_THROTTLE_PER_MINUTE,
+        server.env.INGEST_KEY_RATE_PER_MINUTE,
+      ]);
       expect(rates.filter(([, address]) => address !== "1000")).toEqual([
         ["ingestLimited.sqlite", "6", "3"],
       ]);
@@ -100,7 +222,7 @@ describe("cms/scripts/live-backend.js", () => {
   );
 
   it(
-    "runs the ingestion and summary handlers' PHPUnit tests in the app with the shared vector files",
+    "runs the ingestion, summary and security PHPUnit tests in the app with the shared vector files",
     { timeout: 30_000 },
     () => {
       const setup = fake();
@@ -116,6 +238,7 @@ describe("cms/scripts/live-backend.js", () => {
         "--colors=never",
         "tests/Feature/Ingest",
         "tests/Feature/Summary",
+        "tests/Feature/Security",
       ]);
       expect(phpunit?.cwd).toBe(join(setup.live, "strapi-php"));
       for (const name of [
@@ -268,7 +391,7 @@ describe("cms/scripts/live-backend.js", () => {
     expect(environments.length).toBeGreaterThan(4);
     for (const { env } of environments) {
       expect(env).toMatchObject({
-        MAIL_MAILER: "log",
+        MAIL_MAILER: "sendmail",
         DB_CONNECTION: "sqlite",
         APP_ENV: "production",
         CAMIS_CORS_ORIGIN: "http://127.0.0.1:5173",
@@ -276,7 +399,7 @@ describe("cms/scripts/live-backend.js", () => {
       expect(env.SOME_TOKEN).toBeUndefined();
     }
     const written = readFileSync(join(setup.live, "strapi-php", ".env"), "utf8");
-    expect(written).toContain("MAIL_MAILER=log\n");
+    expect(written).toContain("MAIL_MAILER=sendmail\n");
   });
 
   it("stops at once when a server fails to boot, with its log", { timeout: 30_000 }, () => {
@@ -290,6 +413,21 @@ describe("cms/scripts/live-backend.js", () => {
     );
     expect(result.stderr).toContain("Failed to listen on 127.0.0.1:");
   });
+
+  it(
+    "boots a server again on another port when its port was taken before it could listen",
+    { timeout: 30_000 },
+    () => {
+      const setup = fake({ serverMode: "busy-once" });
+      const result = runFake(setup, [NODE, "-e", ""]);
+      expect(result.stderr).toBe("");
+      expect(result.status).toBe(0);
+      const [busy, again, ...others] = setup.records("server.jsonl");
+      expect(others).toHaveLength(9);
+      expect(again?.env.DB_DATABASE).toBe(busy?.env.DB_DATABASE);
+      expect(again?.args[1]).not.toBe(busy?.args[1]);
+    },
+  );
 
   it("stops the command and fails when a server dies during the run", { timeout: 30_000 }, () => {
     const setup = fake({ serverMode: "die-after-up" });

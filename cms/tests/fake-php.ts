@@ -18,8 +18,9 @@ export const NODE = process.execPath;
 /**
  * A stand-in `php` on a PATH of its own (no Composer): `-r` prints the version in the file
  * `php-version`, `artisan` records its environment, `vendor/bin/phpunit` records its arguments and
- * environment (and fails when the file `phpunit-mode` says `fail`), and `-S` serves `/up` (or, as
- * the file `server-mode` says, fails at boot or exits a moment after coming up), recording its
+ * environment (and fails when the file `phpunit-mode` says `fail`), and `-S` serves `/up` (with 503
+ * while debug is on in production, as strapi-php refuses then; or, as
+ * the file `server-mode` says, fails at boot, fails at boot once, or exits a moment after coming up), recording its
  * arguments, environment and process id.
  */
 const FAKE_PHP = `#!${NODE}
@@ -42,12 +43,20 @@ if (first === "-r") {
 } else if (first === "-S") {
   const mode = existsSync(join(here, "server-mode")) ? readFileSync(join(here, "server-mode"), "utf8") : "ok";
   record("server.jsonl", { args: process.argv.slice(2), env: process.env, pid: process.pid });
-  if (mode === "die-at-boot") {
+  // busy-once: the first server finds its port taken between the probe and its own listen.
+  const busyOnce = mode === "busy-once" && !existsSync(join(here, "busy-done"));
+  if (busyOnce) appendFileSync(join(here, "busy-done"), "");
+  if (mode === "die-at-boot" || busyOnce) {
     process.stderr.write("Failed to listen on " + second + " (reason: Address already in use)\\n");
     process.exit(1);
   }
   const [host, port] = second.split(":");
-  createServer((request, response) => response.end("up")).listen(Number(port), host);
+  // A production server with debug on refuses every request, /up included, as strapi-php does.
+  const refusing = process.env.APP_ENV === "production" && process.env.APP_DEBUG === "true";
+  createServer((request, response) => {
+    response.statusCode = refusing ? 503 : 200;
+    response.end(refusing ? "Service Unavailable" : "up");
+  }).listen(Number(port), host);
   if (mode === "die-after-up") setTimeout(() => process.exit(3), 1500);
 }
 `;
@@ -166,7 +175,16 @@ export const fake = (
     root,
     live,
     camisBin: camis,
-    env: { PATH: bin, HOME: root, CAMIS_DIR: join(root, "camis"), IDENTITY_LIVE_DIR: live },
+    env: {
+      PATH: bin,
+      HOME: root,
+      CAMIS_DIR: join(root, "camis"),
+      IDENTITY_LIVE_DIR: live,
+      // A machine that keeps its test servers to some ports keeps the stand-in's there too.
+      ...(process.env.IDENTITY_LIVE_PORTS === undefined
+        ? {}
+        : { IDENTITY_LIVE_PORTS: process.env.IDENTITY_LIVE_PORTS }),
+    },
     records: (file) =>
       existsSync(join(bin, file))
         ? readFileSync(join(bin, file), "utf8")

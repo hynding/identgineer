@@ -1,4 +1,4 @@
-/** Reading the mails strapi-php's log mailer (MAIL_MAILER=log) writes to Laravel's log. */
+/** Reading the mails Laravel's log holds: the log mailer's, or cms/scripts/live-sendmail.js's, which writes them alike. */
 
 /**
  * Every mail to `to` in `log`, oldest first, as logged. Laravel's LogTransport decodes a

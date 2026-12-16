@@ -73,3 +73,59 @@ describe("the going-live notes", () => {
     }
   });
 });
+
+// The backend (strapi-php on shared hosting) goes live from cms/.env.example: every setting there
+// that holds a placeholder is named in the backend section, with what the host must provide.
+describe("the going-live notes for the backend", () => {
+  const text = existsSync(PAGE) ? readFileSync(PAGE, "utf8") : "";
+  const start = text.indexOf("## The backend");
+  const section = start === -1 ? "" : text.slice(start);
+  const example = readFileSync(new URL("../cms/.env.example", import.meta.url), "utf8");
+  const strapiPhp = example.slice(
+    example.indexOf("# strapi-php"),
+    example.indexOf("# Ingestion handlers"),
+  );
+  const placeholders = strapiPhp
+    .split("\n")
+    .filter((line) => /^[A-Z_]+=(replace-|$|.*example\.com)/.test(line))
+    .map((line) => line.slice(0, line.indexOf("=")));
+
+  it("has a section of its own", () => {
+    expect(start).toBeGreaterThan(-1);
+  });
+
+  it("finds the placeholders of cms/.env.example", () => {
+    expect(placeholders).toEqual(
+      expect.arrayContaining([
+        "APP_KEY",
+        "APP_URL",
+        "DB_PASSWORD",
+        "MAIL_PASSWORD",
+        "API_TOKEN_SALT",
+      ]),
+    );
+  });
+
+  it("names every placeholder of cms/.env.example", () => {
+    for (const name of placeholders) expect(section, name).toContain(`\`${name}\``);
+  });
+
+  it("names what the host must provide and decide, and where the headers come from", () => {
+    for (const phrase of [
+      "`APP_DEBUG`",
+      "`trustProxies`",
+      "`max-age=63072000`",
+      "`AllowOverride`",
+      "`expose_php`",
+      "`ServerTokens`",
+      "`/.env`",
+      "`SESSION_SAME_SITE`",
+      "`protected/config/security-txt.php`",
+      "`App\\Security\\SecurityHeaders`",
+      "`cms/protected/public/.htaccess`",
+      "`php artisan schedule:run`",
+    ]) {
+      expect(section, phrase).toContain(phrase);
+    }
+  });
+});

@@ -63,6 +63,15 @@ const SDK_SETTINGS = {
   CAMIS_AUTH_HIDE_ACCOUNT_EXISTENCE: "true",
 };
 
+// The admin panel's session cookie (Laravel's session config, read by the generated app), which the
+// production check of protected/app/Security/DeploymentCheck.php also requires.
+const ADMIN_SESSION_SETTINGS = {
+  SESSION_DRIVER: "database",
+  SESSION_SECURE_COOKIE: "true",
+  SESSION_HTTP_ONLY: "true",
+  SESSION_SAME_SITE: "strict",
+};
+
 describe(".env.example, strapi-php's deployment settings for the identity SDK", () => {
   const settings = strapiPhpSection();
 
@@ -86,6 +95,26 @@ describe(".env.example, strapi-php's deployment settings for the identity SDK", 
     expect(origins.length).toBeGreaterThan(0);
     expect(origins).not.toContain("*");
     for (const origin of origins) expect(origin).toMatch(/^https:\/\/[^/]+$/);
+  });
+
+  it.each(Object.entries(ADMIN_SESSION_SETTINGS))(
+    "sets %s=%s for the admin panel's session cookie",
+    (key, value) => {
+      expect(settings.get(key)?.value).toBe(value);
+    },
+  );
+
+  it("keeps the admin session cookie to the CMS's own host, and debug off", () => {
+    expect(settings.has("SESSION_DOMAIN")).toBe(false);
+    expect(settings.get("APP_DEBUG")?.value).toBe("false");
+    expect(settings.get("APP_ENV")?.value).toBe("production");
+  });
+
+  it("names the SMTP host and credentials the account mail needs, as placeholders", () => {
+    expect(settings.get("MAIL_MAILER")?.value).toBe("smtp");
+    for (const key of ["MAIL_HOST", "MAIL_USERNAME", "MAIL_PASSWORD"]) {
+      expect(settings.get(key)?.value, key).toMatch(/^replace-/);
+    }
   });
 
   it("turns email confirmation on, so the SDK can answer registrations alike", () => {
@@ -160,11 +189,13 @@ describe(".env.example, strapi-php's deployment settings for the identity SDK", 
   });
 
   it(
-    "is what the live contract's main server runs with, for every setting the SDK needs",
+    "is what the live contract's main server runs with, for every setting the SDK and the admin session need",
     { timeout: 30_000 },
     () => {
       const live = liveMainServer();
-      for (const [key, value] of Object.entries(SDK_SETTINGS)) expect(live[key], key).toBe(value);
+      for (const [key, value] of Object.entries({ ...SDK_SETTINGS, ...ADMIN_SESSION_SETTINGS })) {
+        expect(live[key], key).toBe(value);
+      }
       for (const key of ["CAMIS_ACCOUNT_MAIL_PER_HOUR", "CACHE_STORE"]) {
         expect(live[key], key).toBe(settings.get(key)?.value);
       }
