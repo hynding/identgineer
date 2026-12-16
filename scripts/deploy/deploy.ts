@@ -200,6 +200,19 @@ export async function deploySite(
   await prune(context, "site");
 }
 
+/** Runs php artisan up in the release, which shares storage/framework/down with every other. */
+async function endMaintenance(
+  context: DeployContext,
+  id: string,
+  wentDown: boolean,
+): Promise<void> {
+  const status = await context.remote.artisan(id, "up");
+  if (status === 0) return;
+  context.log(
+    `${wentDown ? "MAINTENANCE MODE IS STILL ON" : "MAINTENANCE MODE MAY STILL BE ON"}: php artisan up exited ${String(status)}; run it by hand (docs/DEPLOY.md).`,
+  );
+}
+
 async function artisanStep(
   context: DeployContext,
   id: string,
@@ -275,13 +288,8 @@ export async function deployBackend(
     }
     await remote.switchTo("backend", id);
   } finally {
-    if (down) {
-      const status = await remote.artisan(id, "up");
-      if (status !== 0)
-        log(
-          `MAINTENANCE MODE IS STILL ON: php artisan up exited ${String(status)}; run it by hand (docs/DEPLOY.md).`,
-        );
-    }
+    // Whatever this run did: an earlier run stopped after its migrations may have left it on.
+    await endMaintenance(context, id, down);
   }
   await checkOrSwitchBack(
     context,
@@ -335,6 +343,8 @@ export async function rollback(
   }
   log(`Rolling the ${target} back from ${state.current ?? "nothing"} to ${destination}.`);
   await remote.switchTo(target, destination);
+  // The one run that recovers: it ends a maintenance mode a stopped deploy left on.
+  if (target === "backend") await endMaintenance(context, destination, false);
   const problems = await healthProblems(context, expectations);
   if (problems.length > 0) {
     throw new DeployFailure(
