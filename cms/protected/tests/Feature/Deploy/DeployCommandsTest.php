@@ -5,16 +5,19 @@ declare(strict_types=1);
 namespace Tests\Feature\Deploy;
 
 use Illuminate\Process\PendingProcess;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Str;
 use PDO;
 use Tests\TestCase;
 
 /**
- * The two Artisan commands the deploy runs in a new backend release before it is switched to
+ * The Artisan commands the deploy runs in a new backend release before it is switched to
  * (scripts/deploy, docs/DEPLOY.md): identgineer:deployment-check, which fails while production would
- * refuse every request, naming each setting and never its value, and identgineer:backup-database,
- * which writes the database to storage/app/backups before the migrations run.
+ * refuse every request, naming each setting and never its value; identgineer:migrations-pending,
+ * which tells pending migrations (2) from none (0) and from a database it cannot read (1); and
+ * identgineer:backup-database, which writes the database to storage/app/backups before the
+ * migrations run.
  */
 final class DeployCommandsTest extends TestCase
 {
@@ -33,12 +36,35 @@ final class DeployCommandsTest extends TestCase
 
     private function removeStorage(): void
     {
-        foreach (glob($this->storage.'/app/backups/*') ?: [] as $file) {
-            unlink($file);
+        foreach ([...glob($this->storage.'/app/backups/{,.}*', GLOB_BRACE) ?: [], ...glob($this->storage.'/app/*.sqlite') ?: []] as $file) {
+            if (is_file($file)) {
+                unlink($file);
+            }
         }
         @rmdir($this->storage.'/app/backups');
         @rmdir($this->storage.'/app');
         @rmdir($this->storage);
+    }
+
+    private function useSqliteFile(string $database): void
+    {
+        DB::purge('backup_source');
+        config([
+            'database.default' => 'backup_source',
+            'database.connections.backup_source' => ['driver' => 'sqlite', 'database' => $database, 'prefix' => '', 'foreign_key_constraints' => true],
+        ]);
+    }
+
+    /** @return array<string, mixed> */
+    private static function mysql(string $password): array
+    {
+        return [
+            'database.default' => 'mysql',
+            'database.connections.mysql' => [
+                'driver' => 'mysql', 'host' => 'db.internal', 'port' => '3306', 'database' => 'cms',
+                'username' => 'cms_user', 'password' => $password, 'unix_socket' => '',
+            ],
+        ];
     }
 
     /** @return array<string, mixed> */
@@ -112,25 +138,39 @@ final class DeployCommandsTest extends TestCase
         unlink($database);
     }
 
-    public function test_a_mysql_database_is_dumped_with_the_password_in_the_environment_only(): void
+    public function test_a_mysql_database_is_dumped_with_the_password_in_a_file_only_the_account_reads(): void
     {
-        Process::fake();
-        $password = Str::random(16);
-        config([
-            'database.default' => 'mysql',
-            'database.connections.mysql' => [
-                'driver' => 'mysql', 'host' => 'db.internal', 'port' => '3306', 'database' => 'cms',
-                'username' => 'cms_user', 'password' => $password, 'unix_socket' => '',
-            ],
-        ]);
+        $password = 'pa ss"wo\\rd#'.Str::random(8);
+        $seen = [];
+        Process::fake(function (PendingProcess $process) use (&$seen) {
+            $command = (array) $process->command;
+            $options = (string) ($command[1] ?? '');
+            $file = substr($options, strlen('--defaults-extra-file='));
+            $seen = [
+                'command' => $command,
+                'environment' => $process->environment,
+                'mode' => is_file($file) ? substr(sprintf('%o', fileperms($file)), -4) : null,
+                'options' => is_file($file) ? file_get_contents($file) : null,
+                'file' => $file,
+            ];
+
+            return Process::result();
+        });
+        config(self::mysql($password));
 
         $this->artisan('identgineer:backup-database', ['release' => self::RELEASE])->assertExitCode(0);
 
-        $file = $this->storage.'/app/backups/database-'.self::RELEASE.'.sql';
-        Process::assertRan(fn (PendingProcess $process): bool => $process->command === [
-            'mysqldump', '--single-transaction', '--quick', '--routines', '--triggers', '--no-tablespaces',
-            '--host=db.internal', '--port=3306', '--user=cms_user', '--result-file='.$file, '--', 'cms',
-        ] && $process->environment === ['MYSQL_PWD' => $password]);
+        $backup = $this->storage.'/app/backups/database-'.self::RELEASE.'.sql';
+        $options = $this->storage.'/app/backups/.mysql-'.self::RELEASE.'.cnf';
+        $this->assertSame([
+            'mysqldump', '--defaults-extra-file='.$options, '--single-transaction', '--quick', '--routines',
+            '--triggers', '--no-tablespaces', '--host=db.internal', '--port=3306', '--user=cms_user',
+            '--result-file='.$backup, '--', 'cms',
+        ], $seen['command']);
+        $this->assertSame([], $seen['environment']);
+        $this->assertSame('0600', $seen['mode']);
+        $this->assertSame("[client]\npassword=\"".addcslashes($password, '\\"')."\"\n", $seen['options']);
+        $this->assertFileDoesNotExist($options);
     }
 
     public function test_a_postgres_database_is_dumped_with_the_password_in_the_environment_only(): void
@@ -156,18 +196,94 @@ final class DeployCommandsTest extends TestCase
 
     public function test_a_failed_dump_fails_the_command_and_leaves_no_partial_file(): void
     {
-        Process::fake(['*' => Process::result(errorOutput: 'Access denied', exitCode: 2)]);
-        config([
-            'database.default' => 'mysql',
-            'database.connections.mysql' => [
-                'driver' => 'mysql', 'host' => 'db.internal', 'port' => '3306', 'database' => 'cms',
-                'username' => 'cms_user', 'password' => 'x', 'unix_socket' => '',
-            ],
-        ]);
+        $backup = $this->storage.'/app/backups/database-'.self::RELEASE.'.sql';
+        // As mysqldump does when the connection drops part way: half a file, and a failure.
+        Process::fake(function () use ($backup) {
+            file_put_contents($backup, '-- MySQL dump, cut short');
+
+            return Process::result(errorOutput: 'Lost connection', exitCode: 2);
+        });
+        config(self::mysql('x'));
 
         $this->artisan('identgineer:backup-database', ['release' => self::RELEASE])->assertExitCode(1);
 
-        $this->assertFileDoesNotExist($this->storage.'/app/backups/database-'.self::RELEASE.'.sql');
+        $this->assertFileDoesNotExist($backup);
+        $this->assertFileDoesNotExist($this->storage.'/app/backups/.mysql-'.self::RELEASE.'.cnf');
+    }
+
+    public function test_a_password_mysql_could_not_read_from_its_options_file_is_refused(): void
+    {
+        Process::fake();
+        config(self::mysql("line\nbreak"));
+
+        $this->artisan('identgineer:backup-database', ['release' => self::RELEASE])->assertExitCode(1);
+
+        Process::assertNothingRan();
+    }
+
+    public function test_a_backups_folder_already_there_is_made_the_account_s_alone(): void
+    {
+        mkdir($this->storage.'/app/backups', 0755);
+        chmod($this->storage.'/app/backups', 0755);
+        Process::fake();
+        config(self::mysql('x'));
+
+        $this->artisan('identgineer:backup-database', ['release' => self::RELEASE])->assertExitCode(0);
+
+        $this->assertSame('0700', substr(sprintf('%o', fileperms($this->storage.'/app/backups')), -4));
+    }
+
+    public function test_a_sqlite_database_not_made_yet_has_nothing_to_back_up(): void
+    {
+        $this->useSqliteFile($this->storage.'/app/first.sqlite');
+
+        $this->artisan('identgineer:backup-database', ['release' => self::RELEASE])
+            ->expectsOutputToContain('nothing to back up')
+            ->assertExitCode(0);
+
+        $this->assertFileDoesNotExist($this->storage.'/app/backups/database-'.self::RELEASE.'.sqlite');
+    }
+
+    public function test_a_sqlite_file_that_cannot_be_copied_fails_and_leaves_no_partial_file(): void
+    {
+        $database = $this->storage.'/app/broken.sqlite';
+        file_put_contents($database, str_repeat('not a database ', 100));
+        $this->useSqliteFile($database);
+
+        $this->artisan('identgineer:backup-database', ['release' => self::RELEASE])->assertExitCode(1);
+
+        $this->assertFileDoesNotExist($this->storage.'/app/backups/database-'.self::RELEASE.'.sqlite');
+    }
+
+    public function test_migrations_are_all_pending_on_a_database_with_no_migrations_table(): void
+    {
+        $database = $this->storage.'/app/fresh.sqlite';
+        touch($database);
+        $this->useSqliteFile($database);
+
+        $this->artisan('identgineer:migrations-pending')->assertExitCode(2);
+    }
+
+    public function test_migrations_are_pending_until_each_has_run(): void
+    {
+        $database = $this->storage.'/app/migrated.sqlite';
+        touch($database);
+        $this->useSqliteFile($database);
+        $this->artisan('migrate', ['--force' => true])->assertExitCode(0);
+
+        $this->artisan('identgineer:migrations-pending')
+            ->expectsOutputToContain('No migration is pending')
+            ->assertExitCode(0);
+
+        DB::connection('backup_source')->table('migrations')->orderByDesc('id')->limit(1)->delete();
+        $this->artisan('identgineer:migrations-pending')->assertExitCode(2);
+    }
+
+    public function test_a_database_it_cannot_read_is_neither_pending_nor_up_to_date(): void
+    {
+        $this->useSqliteFile($this->storage.'/app/no-such-folder/missing.sqlite');
+
+        $this->artisan('identgineer:migrations-pending')->assertExitCode(1);
     }
 
     public function test_a_backup_is_never_written_over(): void
