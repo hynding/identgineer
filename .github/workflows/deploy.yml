@@ -41,7 +41,9 @@ on:
 
 permissions: {}
 
-# One deploy or rollback at a time for each environment: a run waits for the one before it to end.
+# One deploy or rollback at a time for each environment: the running one is never cancelled, and a
+# run started meanwhile waits. GitHub keeps one waiting run per group, so a newer run cancels an
+# older one still waiting (docs/DEPLOY.md, "Deploy").
 concurrency:
   group: deploy-${{ inputs.environment }}
   cancel-in-progress: false
