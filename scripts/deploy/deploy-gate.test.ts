@@ -28,6 +28,9 @@ const A = "20261201T000000Z-aaaaaaa";
 const B = "20261202T000000Z-bbbbbbb";
 const C = "20261203T000000Z-ccccccc";
 
+// Hosts run a forced command with the account's shell: dash and bash here, where they are installed.
+const SHELLS = ["dash", "bash"].filter((name) => spawnSync(name, ["-c", "exit 0"]).status === 0);
+let shell = "sh";
 let root = "";
 let php = "";
 let phpLog = "";
@@ -48,7 +51,7 @@ beforeEach(() => {
 });
 
 function gate(command: string, environment: Record<string, string> = {}) {
-  const result = spawnSync("sh", [GATE, root, php], {
+  const result = spawnSync(shell, [GATE, root, php], {
     env: { PATH: process.env.PATH ?? "", SSH_ORIGINAL_COMMAND: command, ...environment },
     encoding: "utf8",
   });
@@ -75,7 +78,11 @@ function sealed(target: string, id: string, files: Record<string, string> = { "i
 
 const pointsAt = (target: string, link: string): string => readlinkSync(join(root, target, link));
 
-describe("the deploy gate", () => {
+describe.each(SHELLS)("the deploy gate, under %s", (name) => {
+  beforeEach(() => {
+    shell = name;
+  });
+
   it.each([
     "",
     "   ",
@@ -119,7 +126,7 @@ describe("the deploy gate", () => {
   });
 
   it("refuses a root that is not an absolute folder", () => {
-    const result = spawnSync("sh", [GATE, "relative"], {
+    const result = spawnSync(shell, [GATE, "relative"], {
       env: { PATH: process.env.PATH ?? "", SSH_ORIGINAL_COMMAND: "status site" },
       encoding: "utf8",
     });
