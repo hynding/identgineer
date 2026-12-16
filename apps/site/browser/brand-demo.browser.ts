@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { generateBrandTheme, parseBrandKit } from "@identgineer/brand/edit";
 import { emitBrandThemeCss } from "@identgineer/brand/emit";
+import { emitBrandGuide } from "@identgineer/brand/guide";
 import { contrastRatio, relativeLuminance } from "@identgineer/tokens";
 import { REGISTRY } from "@identgineer/variations";
 import { expect, test } from "./fixtures";
@@ -722,6 +723,73 @@ test.describe("the export of the saved kit", () => {
     },
   );
 });
+
+/** Whether a script the page has fetched so far holds the guide's writer, by a text only it has. */
+async function guideWriterFetched(page: import("@playwright/test").Page): Promise<boolean> {
+  const scripts = await page.evaluate(() =>
+    performance
+      .getEntriesByType("resource")
+      .map((entry) => entry.name)
+      .filter((name) => new URL(name).pathname.endsWith(".js")),
+  );
+  for (const url of scripts) {
+    if ((await (await page.request.get(url)).text()).includes("form-action 'none'")) return true;
+  }
+  return false;
+}
+
+test.describe("the brand guide of the saved kit", () => {
+  test(
+    "downloads the guide the package writes for the saved kit, whose writer the page fetches only when it is asked for",
+    TAG,
+    async ({ page }) => {
+      await openDemo(page);
+      const exported = await openExport(page);
+      expect(await guideWriterFetched(page)).toBe(false);
+      const download = page.waitForEvent("download");
+      await exported.getByRole("button", { name: "Download brand guide", exact: true }).click();
+      const taken = await download;
+      expect(taken.suggestedFilename()).toBe("harbour-coffee.html");
+      expect(readFileSync(await taken.path(), "utf8")).toBe(emitBrandGuide(EXAMPLE_THEME));
+      await expect(exported.getByRole("status")).toHaveText(
+        "The brand guide was downloaded as harbour-coffee.html.",
+      );
+      expect(await guideWriterFetched(page)).toBe(true);
+    },
+  );
+});
+
+failureTest(
+  "says, when the browser could not fetch the guide's writer, that a reload is what tries again",
+  TAG,
+  async ({ page, problems }) => {
+    await openDemo(page);
+    const exported = await openExport(page);
+    const loaded = new Set(
+      await page.evaluate(() =>
+        performance.getEntriesByType("resource").map((entry) => new URL(entry.name).pathname),
+      ),
+    );
+    await page.route("**/build/**", async (route) => {
+      const { pathname } = new URL(route.request().url());
+      await (loaded.has(pathname) ? route.continue() : route.abort("internetdisconnected"));
+    });
+    let downloads = 0;
+    page.on("download", () => {
+      downloads += 1;
+    });
+    await exported.getByRole("button", { name: "Download brand guide", exact: true }).click();
+    await expect(exported.getByRole("status")).toHaveText(
+      "The brand guide could not be prepared. Reload the page to try again.",
+    );
+    // The stylesheet, whose text the page already has, still downloads.
+    const download = page.waitForEvent("download");
+    await exported.getByRole("button", { name: /^Download.*(stylesheet|CSS)/i }).click();
+    expect((await download).suggestedFilename()).toBe("harbour-coffee.css");
+    expect(downloads).toBe(1);
+    expect(problems).toEqual([]);
+  },
+);
 
 /** Every request the browser makes from now on, as `METHOD origin+path`, for the whole of a test. */
 function recordRequests(context: import("@playwright/test").BrowserContext): string[] {
