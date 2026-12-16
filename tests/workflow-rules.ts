@@ -106,7 +106,7 @@ const TRUSTED_REFERENCES: readonly RegExp[] = [
   /^needs\.[\w-]+\.outputs\.[\w-]+$/,
   /^jobs\.[\w-]+\.outputs\.[\w-]+$/,
   /^inputs\.[\w-]+$/,
-  /^github\.(?:ref|ref_name|sha|workflow|event_name|repository|run_id|run_attempt)$/,
+  /^github\.(?:ref|ref_name|sha|workflow|workspace|event_name|repository|run_id|run_attempt)$/,
   /^github\.event\.repository\.default_branch$/,
 ];
 
