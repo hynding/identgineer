@@ -1,9 +1,10 @@
 import { readFile } from "node:fs/promises";
+import { emitBrandGuide } from "@identgineer/brand/guide";
 import type { Page } from "@playwright/test";
 import { DESIGNS, LAYOUTS, SCHEMES, THEMES, UX_MODES, applyAxes } from "./axes";
 import { expectNoAxeViolations } from "./accessibility";
 import { CONTENT_SECURITY_POLICY } from "./content-security-policy";
-import { HARBOUR_CSS, HARBOUR_TOKENS, openBrandExport } from "./brand-page";
+import { HARBOUR_CSS, HARBOUR_THEME, HARBOUR_TOKENS, openBrandExport } from "./brand-page";
 import { measureEdges } from "./chip-edge";
 import { contrastRatio } from "./contrast";
 import { countDeep, headingsIn, measureReflow } from "./deep";
@@ -104,6 +105,8 @@ test.describe("idg-brand-export content", () => {
       css: HARBOUR_CSS,
       tokens: HARBOUR_TOKENS,
       snippet: SNIPPET,
+      // The guide is written when it is asked for, and shows no text.
+      guide: "",
     });
   });
 
@@ -325,6 +328,49 @@ test.describe("idg-brand-export downloading", () => {
     expect(state.events).toEqual(['idgDownload {"artefact":"css"} export-text']);
     await expect.poll(async () => (await recorded(page)).revoked).toEqual([state.blobs[0]?.url]);
     expect(watch.requests.filter((url) => url.startsWith("blob:"))).toEqual([]);
+    expect(await watch.violations()).toEqual([]);
+  });
+
+  test("downloads the brand guide the package writes for the theme, from a text/html blob, with its writer fetched only then", async ({
+    page,
+  }) => {
+    const watch = await openBrandExport(page);
+    await record(page);
+    await page.reload();
+    await expect(page.locator("html[data-brand-ready]")).toHaveCount(1);
+    const writer = () =>
+      page.evaluate(async () => {
+        const scripts = performance
+          .getEntriesByType("resource")
+          .map((entry) => entry.name)
+          .filter((name) => new URL(name).pathname.endsWith(".js"));
+        for (const url of scripts) {
+          if ((await (await fetch(url)).text()).includes("form-action 'none'")) return true;
+        }
+        return false;
+      });
+    expect(await writer()).toBe(false);
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      button(page, "export-theme", "download-guide").click(),
+    ]);
+    expect(download.suggestedFilename()).toBe("harbour-lights.html");
+    const expected = emitBrandGuide(HARBOUR_THEME);
+    expect(await readFile(await download.path(), "utf8")).toBe(expected);
+    await expect(status(page, "export-theme")).toHaveText(
+      "The brand guide was downloaded as harbour-lights.html.",
+    );
+    const state = await recorded(page);
+    expect(state.blobs).toEqual([
+      {
+        url: expect.stringMatching(/^blob:/) as unknown as string,
+        type: "text/html",
+        size: Buffer.byteLength(expected),
+      },
+    ]);
+    expect(state.events).toEqual(['idgDownload {"artefact":"guide"} export-theme']);
+    expect(await writer()).toBe(true);
+    expect(watch.requests.filter((url) => !url.startsWith(ORIGIN))).toEqual([]);
     expect(await watch.violations()).toEqual([]);
   });
 
