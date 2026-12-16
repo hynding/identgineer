@@ -3,7 +3,15 @@
 // server keeps for itself is left out (its .env, storage/ and public/uploads, linked into every
 // release from backend/shared), and so is everything only development and tests use.
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+} from "node:fs";
 import { join, relative } from "node:path";
 import { localManifest } from "./manifest.ts";
 
@@ -46,6 +54,31 @@ function leaveOutLinks(root: string, log: (line: string) => void, relativePath =
   }
 }
 
+/**
+ * The production packages the lock file names, `name version`, sorted: camis scaffolds the app with
+ * what Packagist resolves on the day it builds, so the run's log says what this release ships.
+ */
+function lockedPackages(lockFile: string): string[] {
+  let lock: unknown;
+  try {
+    lock = JSON.parse(readFileSync(lockFile, "utf8"));
+  } catch (error) {
+    throw new Error(`${lockFile} is not a lock file Composer wrote`, { cause: error });
+  }
+  const packages =
+    typeof lock === "object" && lock !== null && "packages" in lock && Array.isArray(lock.packages)
+      ? (lock.packages as unknown[])
+      : [];
+  return packages
+    .map((entry) => {
+      const name = typeof entry === "object" && entry !== null && "name" in entry ? entry.name : "";
+      const version =
+        typeof entry === "object" && entry !== null && "version" in entry ? entry.version : "";
+      return `${String(name)} ${String(version)}`;
+    })
+    .sort();
+}
+
 /** The folders Laravel writes to while Composer runs its scripts; the release links the shared ones. */
 const SCRATCH_STORAGE = ["framework/cache/data", "framework/sessions", "framework/views", "logs"];
 
@@ -61,6 +94,7 @@ export function packageBackend(
       `${app} has no composer.lock: the release installs exactly the packages tested`,
     );
   }
+  const packages = lockedPackages(join(app, "composer.lock"));
   cpSync(app, out, {
     recursive: true,
     verbatimSymlinks: true,
@@ -85,6 +119,8 @@ export function packageBackend(
   if (install.status !== 0) throw new Error(`Composer failed (exit ${String(install.status)})`);
   rmSync(join(out, "storage"), { recursive: true, force: true });
   leaveOutLinks(out, log);
+  log("The release's packages, from composer.lock:");
+  for (const line of packages) log(`  ${line}`);
   const files = localManifest(out);
   log(`${out}: ${String(files.size)} files.`);
 }
