@@ -10,6 +10,16 @@ export const IdgBrandExport: WrapperComponent<HTMLIdgBrandExportElement, IdgBran
   /*#__PURE__*/ createWrapper<HTMLIdgBrandExportElement, JSX.IdgBrandExport>({
     tag: "idg-brand-export",
     define: defineCustomElement,
-    properties: ["css", "headingLevel", "label", "labels", "name", "theme", "themeId", "tokens"],
+    properties: [
+      "css",
+      "guideOptions",
+      "headingLevel",
+      "label",
+      "labels",
+      "name",
+      "theme",
+      "themeId",
+      "tokens",
+    ],
     events: { onIdgCopy: "idgCopy", onIdgDownload: "idgDownload" },
   });

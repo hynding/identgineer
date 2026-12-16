@@ -13,7 +13,17 @@ import { ElementWrapper, type ElementEvent } from "@identgineer/angular/element-
 /** A standalone directive for `<idg-brand-export>`: its inputs set the element's properties, and its outputs type its events. */
 @Directive({
   selector: "idg-brand-export",
-  inputs: ["css", "headingLevel", "label", "labels", "name", "theme", "themeId", "tokens"],
+  inputs: [
+    "css",
+    "guideOptions",
+    "headingLevel",
+    "label",
+    "labels",
+    "name",
+    "theme",
+    "themeId",
+    "tokens",
+  ],
 })
 export class IdgBrandExport implements OnChanges {
   readonly #wrapper = new ElementWrapper<HTMLIdgBrandExportElement>({
@@ -27,6 +37,7 @@ export class IdgBrandExport implements OnChanges {
   readonly idgDownload: OutputEmitterRef<ElementEvent<JSX.IdgBrandExport, "onIdgDownload">> =
     output();
   declare css: JSX.IdgBrandExport["css"];
+  declare guideOptions: JSX.IdgBrandExport["guideOptions"];
   declare headingLevel: JSX.IdgBrandExport["headingLevel"];
   declare label: JSX.IdgBrandExport["label"];
   declare labels: JSX.IdgBrandExport["labels"];

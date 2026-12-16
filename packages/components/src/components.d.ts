@@ -13,7 +13,7 @@ import { BrandEditorKit, BrandEditorSaveDetail } from "./components/brand-editor
 import { BrandEditorStore } from "./components/brand-editor/brand-editor-store";
 import { BrandEditorLabels } from "./components/brand-editor/brand-editor-labels";
 import { CountdownClock } from "./identity/throttle-countdown";
-import { BrandExportDetail, BrandExportTheme } from "./components/brand-export/brand-export-types";
+import { BrandExportDetail, BrandExportGuideOptions, BrandExportTheme } from "./components/brand-export/brand-export-types";
 import { BrandExportLabels } from "./components/brand-export/brand-export-labels";
 import { BrandGuidelinesKit, BrandGuidelinesTheme } from "./components/brand-guidelines/brand-guidelines-types";
 import { BrandGuidelinesLabels } from "./components/brand-guidelines/brand-guidelines-labels";
@@ -78,7 +78,7 @@ export { BrandEditorKit, BrandEditorSaveDetail } from "./components/brand-editor
 export { BrandEditorStore } from "./components/brand-editor/brand-editor-store";
 export { BrandEditorLabels } from "./components/brand-editor/brand-editor-labels";
 export { CountdownClock } from "./identity/throttle-countdown";
-export { BrandExportDetail, BrandExportTheme } from "./components/brand-export/brand-export-types";
+export { BrandExportDetail, BrandExportGuideOptions, BrandExportTheme } from "./components/brand-export/brand-export-types";
 export { BrandExportLabels } from "./components/brand-export/brand-export-labels";
 export { BrandGuidelinesKit, BrandGuidelinesTheme } from "./components/brand-guidelines/brand-guidelines-types";
 export { BrandGuidelinesLabels } from "./components/brand-guidelines/brand-guidelines-labels";
@@ -423,7 +423,10 @@ export namespace Components {
     /**
      * Lets a person take a brand theme away: the stylesheet and the token source `@identgineer/brand`
      * emits, and the lines that put the theme on a page. Each is shown in full as text in a focusable,
-     * scrollable region, and can be copied to the clipboard or downloaded as a file.
+     * scrollable region, and can be copied to the clipboard or downloaded as a file. For a theme it can
+     * write from, the brand guide follows, to download only: one self-contained HTML page that
+     * `emitBrandGuide` writes when it is asked for, with code fetched then and not before; if that code
+     * cannot be fetched, the message says to reload the page.
      * Copying uses the asynchronous clipboard API inside the click that asked for it; where the page
      * may not use it, or the browser refuses, the text is selected instead and the message says so.
      * Downloading hands the browser a blob with an explicit type and a file name made of lower case
@@ -445,6 +448,10 @@ export namespace Components {
           * The text `emitBrandThemeCss` produced.
          */
         "css"?: string;
+        /**
+          * The language and the words the brand guide file is written in, as `emitBrandGuide` takes them. Set it as a property.
+         */
+        "guideOptions"?: BrandExportGuideOptions;
         /**
           * The level of the artefacts' headings, 1 to 6.
           * @default 2
@@ -3251,7 +3258,10 @@ declare global {
     /**
      * Lets a person take a brand theme away: the stylesheet and the token source `@identgineer/brand`
      * emits, and the lines that put the theme on a page. Each is shown in full as text in a focusable,
-     * scrollable region, and can be copied to the clipboard or downloaded as a file.
+     * scrollable region, and can be copied to the clipboard or downloaded as a file. For a theme it can
+     * write from, the brand guide follows, to download only: one self-contained HTML page that
+     * `emitBrandGuide` writes when it is asked for, with code fetched then and not before; if that code
+     * cannot be fetched, the message says to reload the page.
      * Copying uses the asynchronous clipboard API inside the click that asked for it; where the page
      * may not use it, or the browser refuses, the text is selected instead and the message says so.
      * Downloading hands the browser a blob with an explicit type and a file name made of lower case
@@ -5143,7 +5153,10 @@ declare namespace LocalJSX {
     /**
      * Lets a person take a brand theme away: the stylesheet and the token source `@identgineer/brand`
      * emits, and the lines that put the theme on a page. Each is shown in full as text in a focusable,
-     * scrollable region, and can be copied to the clipboard or downloaded as a file.
+     * scrollable region, and can be copied to the clipboard or downloaded as a file. For a theme it can
+     * write from, the brand guide follows, to download only: one self-contained HTML page that
+     * `emitBrandGuide` writes when it is asked for, with code fetched then and not before; if that code
+     * cannot be fetched, the message says to reload the page.
      * Copying uses the asynchronous clipboard API inside the click that asked for it; where the page
      * may not use it, or the browser refuses, the text is selected instead and the message says so.
      * Downloading hands the browser a blob with an explicit type and a file name made of lower case
@@ -5165,6 +5178,10 @@ declare namespace LocalJSX {
           * The text `emitBrandThemeCss` produced.
          */
         "css"?: string;
+        /**
+          * The language and the words the brand guide file is written in, as `emitBrandGuide` takes them. Set it as a property.
+         */
+        "guideOptions"?: BrandExportGuideOptions;
         /**
           * The level of the artefacts' headings, 1 to 6.
           * @default 2
@@ -8361,7 +8378,10 @@ declare module "@stencil/core" {
             /**
              * Lets a person take a brand theme away: the stylesheet and the token source `@identgineer/brand`
              * emits, and the lines that put the theme on a page. Each is shown in full as text in a focusable,
-             * scrollable region, and can be copied to the clipboard or downloaded as a file.
+             * scrollable region, and can be copied to the clipboard or downloaded as a file. For a theme it can
+             * write from, the brand guide follows, to download only: one self-contained HTML page that
+             * `emitBrandGuide` writes when it is asked for, with code fetched then and not before; if that code
+             * cannot be fetched, the message says to reload the page.
              * Copying uses the asynchronous clipboard API inside the click that asked for it; where the page
              * may not use it, or the browser refuses, the text is selected instead and the message says so.
              * Downloading hands the browser a blob with an explicit type and a file name made of lower case
