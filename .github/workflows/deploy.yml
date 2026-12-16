@@ -182,7 +182,8 @@ jobs:
   rollback:
     if: ${{ inputs.action == 'rollback' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Both targets' health checks at their longest (docs/DEPLOY.md, "What the health check reads").
+    timeout-minutes: 25
     environment: ${{ inputs.environment }}
     permissions:
       contents: read

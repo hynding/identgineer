@@ -68,8 +68,10 @@ build's digest before anything else. Then, for each target (the backend first, w
    "What production refuses to serve with"), `optimize` and `storage:link` in the new release, and
    ask whether migrations are pending (`identgineer:migrations-pending`; a database it cannot read
    stops the deploy here). If they are, it puts the site into maintenance mode, backs the database up
-   (`identgineer:backup-database`, to `storage/app/backups/database-<release id>.*`) and migrates;
-   maintenance mode ends whatever happens. Artisan runs under umask 077, so what it writes (the
+   (`identgineer:backup-database`, to `storage/app/backups/database-<release id>.*`) and migrates.
+   Once the migrations check has answered, the deploy runs `php artisan up` after the switch, or
+   after whatever stopped it, even when this run never went down: an earlier run stopped part way
+   may have left maintenance mode on, and its flag is shared by every release. Artisan runs under umask 077, so what it writes (the
    cached configuration holds every secret of `.env`) is the account's alone.
 5. Switch: `previous` takes the old `current`, and `current` points at the new release, each replaced
    in one rename (`ln -sfn` to a new link, then `mv -T` over the old), so a request sees one release or
@@ -89,8 +91,9 @@ build's digest before anything else. Then, for each target (the backend first, w
 7. Prune: keep the 5 newest sealed releases, plus whatever `current` and `previous` point at, and
    remove the rest, unsealed leftovers of failed uploads included.
 
-**A rollback** switches `current` to `previous` (or to a release named in the run), checks that the
-release rolled back to answers, the same way, and changes nothing else. It is one workflow run with
+**A rollback** switches `current` to `previous` (or to a release named in the run), runs
+`php artisan up` for the backend, checks that the release rolled back to answers, the same way, and
+changes nothing else. It is one workflow run with
 the action set to `rollback`.
 
 **The gate** (`scripts/deploy/remote/deploy-gate.sh`) is the key's forced command on the server:
@@ -131,7 +134,8 @@ What the gate does still prevent, for a key used as the gate allows: a shell, a 
 forwarding (`restrict`), a command of the client's own or one with a character a shell reads, a
 download (rsync's sending side), an upload anywhere but a new release folder, links in a release,
 and removing anything outside `releases/`. A stolen key without the time or the knowledge to build
-a release does no more than deploy and roll back.
+a release can still deploy what the workflow built, roll back, put an older release back, and
+turn maintenance mode on (`down`, run by itself, takes the backend offline until `up`).
 
 So keep the key as you would the account's password:
 
@@ -354,6 +358,20 @@ PHP's caches are holding it: the host's OPcache may not check files for changes
 (`opcache.validate_timestamps=0`). Ask the host to reload PHP (or do it in its control panel), then
 deploy again.
 
+### What the health check reads
+
+`release-id.txt` on the site and the `Identgineer-Release` header of `/api/_health` are public:
+anyone can read them. They reveal what a release id holds, the UTC time of the build to the second
+and the first seven hex digits of the commit, which is public in the repository anyway.
+
+A CDN or caching proxy in front of either origin must pass both through as the release serves
+them: `release-id.txt`, the home page and `/api/_health` not cached, and the header not stripped.
+Otherwise every check keeps reading the release before, times out and switches back. At its longest,
+each answer waiting its 10-second timeout and then 3 seconds before the next, the backend's check
+takes 647 seconds (50 tries) and the site's 254 seconds (10 tries of the page, then 10 of
+`release-id.txt`) before it gives up; a rollback checks the same way. Configure the cache to bypass
+those three URLs (or to cache nothing for them), or purge it after each switch.
+
 ### The first release fails
 
 With nothing served before it, there is nothing to switch back to. The run fails with
@@ -381,13 +399,17 @@ A run cancelled or stopped (its timeout, the runner lost) may stop anywhere:
 - Before the switch: nothing anyone sees has changed. Deploy again.
 - Between the switch and the end of the health check: the new release serves, unchecked. Deploy
   again, or roll back if it misbehaves.
-- During the backend's migrations: the backend is in maintenance mode and the database may be
-  partly migrated. Deploy the same commit again: it migrates the rest and ends maintenance mode
-  whatever happens. If the migration itself is at fault, restore the backup first
-  ([Restoring the database](#restoring-the-database)).
+- During the backend's migrations, or before its `php artisan up`: the backend may be in
+  maintenance mode and the database partly migrated. Deploy the same commit again: it migrates
+  whatever is still pending.
+  Every backend deploy that gets as far as its migrations check ends maintenance mode,
+  whether or not it has a migration to run and whatever left it on. If the migration itself is at
+  fault, restore the backup first ([Restoring the database](#restoring-the-database)).
+  A rollback of the backend ends maintenance mode too, so it is also one run that recovers.
 
-The log of a run whose `php artisan up` failed says `MAINTENANCE MODE IS STILL ON`: run
-`php artisan up` in `backend/current` from your own login, or deploy again.
+The log of a run whose `php artisan up` failed says `MAINTENANCE MODE IS STILL ON` when that run
+turned it on, and `MAINTENANCE MODE MAY STILL BE ON` when it did not: run `php artisan up` in
+`backend/current` from your own login, or deploy again.
 
 ### A failed migration
 
@@ -455,7 +477,8 @@ The backend needs Artisan for migrations and caches, so it is not deployable wit
 - A change to `shared/.env` alone: each release caches its configuration when it is deployed, so it
   takes a redeploy (or `php artisan config:cache` in `backend/current`).
 - Reloading PHP: its realpath cache and OPcache keep the old release a while after a switch. The
-  health check waits for the new release's `Identgineer-Release` for up to two and a half minutes;
+  health check waits for the new release's `Identgineer-Release` for up to 50 tries, 3 seconds
+  apart, longer when answers are slow ([What the health check reads](#what-the-health-check-reads));
   a host whose OPcache never checks files needs PHP reloaded after each deploy
   ([A failed health check](#a-failed-health-check)).
 - Undoing a migration ([Rollback](#rollback)).
