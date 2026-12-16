@@ -287,6 +287,15 @@ final class DeployCommandsTest extends TestCase
         $this->artisan('identgineer:migrations-pending')->assertExitCode(1);
     }
 
+    public function test_a_database_it_cannot_read_is_named_by_the_error_class_alone(): void
+    {
+        $this->useSqliteFile($this->storage.'/app/no-such-folder/missing.sqlite');
+
+        $this->artisan('identgineer:migrations-pending')
+            ->doesntExpectOutputToContain('no-such-folder')
+            ->assertExitCode(1);
+    }
+
     public function test_a_backup_is_never_written_over(): void
     {
         mkdir($this->storage.'/app/backups', 0700);
