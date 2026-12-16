@@ -23,7 +23,8 @@
     "./presets": "./src/presets-entry.ts",
     "./emit": "./src/emit-entry.ts",
     "./edit": "./src/edit-entry.ts",
-    "./guide-model": "./src/guide-model-entry.ts"
+    "./guide-model": "./src/guide-model-entry.ts",
+    "./guide": "./src/guide-entry.ts"
   },
   "publishConfig": {
     "main": "./dist/index.js",
@@ -52,6 +53,10 @@
       "./guide-model": {
         "types": "./dist/guide-model-entry.d.ts",
         "default": "./dist/guide-model-entry.js"
+      },
+      "./guide": {
+        "types": "./dist/guide-entry.d.ts",
+        "default": "./dist/guide-entry.js"
       }
     }
   },

@@ -22,9 +22,10 @@ const HTML_UNSAFE_JSON = /[<>&\u2028\u2029]/g;
 /**
  * The theme generated again from its kit (which generation re-validates), refusing one whose
  * document or radii no longer match: emission only ever writes values built from parsed numbers
- * and allowlisted constants, never anything set on the object afterwards.
+ * and allowlisted constants, never anything set on the object afterwards. The guide file is written
+ * from it too.
  */
-function regenerate(theme: BrandTheme): BrandTheme {
+export function regenerate(theme: BrandTheme): BrandTheme {
   const fresh = generateBrandTheme(theme.kit);
   const same =
     fresh.id === theme.id &&
@@ -57,7 +58,8 @@ export function emitBrandThemeCss(theme: BrandTheme): string {
   return cssOf(regenerate(theme));
 }
 
-function cssOf(trusted: BrandTheme): string {
+/** The stylesheet of a theme `regenerate` returned, and of nothing else. */
+export function cssOf(trusted: BrandTheme): string {
   const file = `brand/${trusted.id}.json`;
   const parsed = parseTheme({ id: trusted.id, file, json: trusted.document });
   const themeBody = emitThemeCss({

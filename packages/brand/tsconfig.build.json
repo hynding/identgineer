@@ -20,6 +20,7 @@
     "src/presets-entry.ts",
     "src/emit-entry.ts",
     "src/edit-entry.ts",
-    "src/guide-model-entry.ts"
+    "src/guide-model-entry.ts",
+    "src/guide-entry.ts"
   ]
 }

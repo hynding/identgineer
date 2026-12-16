@@ -239,7 +239,7 @@ export const BRAND_GUIDE_FILE_LABELS: BrandGuideFileLabels = {
   roleColumn: "Role",
   valueColumn: "Value",
   contrastColumn: "Contrast",
-  noPair: "Not used as text or as a control on its own.",
+  noPair: "Not checked as a foreground.",
   typeSpecimenCaption: "Type specimen",
   rulesHeading: "Do and do not",
   doHeading: "Do",
