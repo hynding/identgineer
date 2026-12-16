@@ -230,6 +230,7 @@ final class DeployCommandsTest extends TestCase
 
         $this->artisan('identgineer:backup-database', ['release' => self::RELEASE])->assertExitCode(0);
 
+        clearstatcache();
         $this->assertSame('0700', substr(sprintf('%o', fileperms($this->storage.'/app/backups')), -4));
     }
 

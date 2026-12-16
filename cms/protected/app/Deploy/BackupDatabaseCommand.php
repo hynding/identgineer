@@ -7,14 +7,16 @@ namespace App\Deploy;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Process;
+use Throwable;
 
 /**
  * Run by the deploy before it migrates (docs/DEPLOY.md, "Restoring the database"): writes the
  * database to storage/app/backups/database-<release>.<sqlite|sql|dump>, a folder only the account
- * can read, outside every folder the web server serves. SQLite is copied whole with VACUUM INTO;
- * MySQL and MariaDB are dumped with mysqldump, PostgreSQL with pg_dump, each given the password in
- * its environment, never on its command line. A backup is never written over, and a failed dump
- * leaves no partial file.
+ * can read, outside every folder the web server serves. SQLite is copied whole with VACUUM INTO (a
+ * database file not made yet, on a first deploy, has nothing to back up); MySQL and MariaDB are
+ * dumped with mysqldump, given the password in an options file only the account can read, removed
+ * at once; PostgreSQL with pg_dump, given it in its environment. No password is ever on a command
+ * line. A backup is never written over, and a failed copy or dump leaves no partial file.
  */
 final class BackupDatabaseCommand extends Command
 {
@@ -60,13 +62,14 @@ final class BackupDatabaseCommand extends Command
 
             return self::FAILURE;
         }
+        if ($extension === 'sqlite' && ! $this->sqliteExists($connection)) {
+            $this->info('The SQLite database is not there yet: nothing to back up.');
+
+            return self::SUCCESS;
+        }
         $error = match ($extension) {
             'sqlite' => $this->copySqlite($name, $connection, $file),
-            'sql' => $this->dump([
-                'mysqldump', '--single-transaction', '--quick', '--routines', '--triggers', '--no-tablespaces',
-                ...$this->mysqlTarget($connection),
-                '--result-file='.$file, '--', self::setting($connection, 'database'),
-            ], ['MYSQL_PWD' => self::setting($connection, 'password')]),
+            'sql' => $this->dumpMysql($connection, $directory, $release, $file),
             'dump' => $this->dump([
                 'pg_dump', '--format=custom', '--no-owner',
                 '--host='.self::setting($connection, 'host'),
@@ -115,15 +118,64 @@ final class BackupDatabaseCommand extends Command
     }
 
     /** @param  array<string, mixed>  $connection */
+    private function sqliteExists(array $connection): bool
+    {
+        $database = self::setting($connection, 'database');
+
+        return $database === '' || $database === ':memory:' || is_file($database);
+    }
+
+    /** @param  array<string, mixed>  $connection */
     private function copySqlite(string $name, array $connection, string $file): ?string
     {
         $database = self::setting($connection, 'database');
         if ($database === '' || $database === ':memory:') {
             return 'the database is in memory, so there is nothing to keep';
         }
-        DB::connection($name)->statement('VACUUM INTO ?', [$file]);
+        try {
+            DB::connection($name)->statement('VACUUM INTO ?', [$file]);
+        } catch (Throwable $error) {
+            return 'SQLite could not copy it ('.$error::class.')';
+        }
 
         return null;
+    }
+
+    /**
+     * mysqldump, given the password in an options file of its own (MYSQL_PWD is deprecated, and any
+     * process of the account can read another's environment), which is removed whatever happens.
+     *
+     * @param  array<string, mixed>  $connection
+     */
+    private function dumpMysql(array $connection, string $directory, string $release, string $file): ?string
+    {
+        $password = self::setting($connection, 'password');
+        if (preg_match('/[\x00-\x1f\x7f]/', $password) === 1) {
+            return 'the password holds a control character, which an options file cannot carry';
+        }
+        $options = "{$directory}/.mysql-{$release}.cnf";
+        $previous = umask(0077);
+        try {
+            $handle = fopen($options, 'x');
+            if ($handle === false) {
+                return 'the options file could not be made';
+            }
+            fwrite($handle, "[client]\npassword=\"".addcslashes($password, '\\"')."\"\n");
+            fclose($handle);
+            chmod($options, 0600);
+
+            return $this->dump([
+                'mysqldump', '--defaults-extra-file='.$options,
+                '--single-transaction', '--quick', '--routines', '--triggers', '--no-tablespaces',
+                ...$this->mysqlTarget($connection),
+                '--result-file='.$file, '--', self::setting($connection, 'database'),
+            ], []);
+        } finally {
+            umask($previous);
+            if (is_file($options)) {
+                unlink($options);
+            }
+        }
     }
 
     /**
