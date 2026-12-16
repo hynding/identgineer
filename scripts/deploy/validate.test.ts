@@ -71,9 +71,12 @@ describe("checkedUser", () => {
     expect(checkedUser(value)).toBe(value);
   });
 
-  it.each([...HOSTILE, "Deploy", "1user", "-user", "a".repeat(33), "a@b"])("refuses %j", (value) => {
-    expect(() => checkedUser(value)).toThrow(/user/);
-  });
+  it.each([...HOSTILE, "Deploy", "1user", "-user", "a".repeat(33), "a@b"])(
+    "refuses %j",
+    (value) => {
+      expect(() => checkedUser(value)).toThrow(/user/);
+    },
+  );
 });
 
 describe("checkedPort", () => {
@@ -89,7 +92,9 @@ describe("checkedPort", () => {
 
 describe("checkedBaseUrl", () => {
   it("takes the root of an https origin", () => {
-    expect(checkedBaseUrl("https://identgineer.example/").href).toBe("https://identgineer.example/");
+    expect(checkedBaseUrl("https://identgineer.example/").href).toBe(
+      "https://identgineer.example/",
+    );
     expect(checkedBaseUrl("https://cms.example.org").href).toBe("https://cms.example.org/");
   });
 

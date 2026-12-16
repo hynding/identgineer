@@ -7,7 +7,8 @@ export type Target = "site" | "backend";
 /** The UTC time of the run to the second, then the first seven hex digits of the commit. */
 const RELEASE_ID = /^\d{8}T\d{6}Z-[0-9a-f]{7}$/;
 /** Lower-case labels of letters and digits with hyphens inside them, one dot apart. */
-const HOST_NAME = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/;
+const HOST_NAME =
+  /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/;
 const IPV4 = /^(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$/;
 /** A POSIX account name, as useradd takes it. */
 const USER = /^[a-z_][a-z0-9_-]{0,31}$/;
@@ -22,7 +23,9 @@ function refuse(what: string, value: string): never {
 }
 
 export function checkedReleaseId(value: string): string {
-  return RELEASE_ID.test(value) ? value : refuse("a release id (such as 20261216T101500Z-0123abc)", value);
+  return RELEASE_ID.test(value)
+    ? value
+    : refuse("a release id (such as 20261216T101500Z-0123abc)", value);
 }
 
 export function checkedTarget(value: string): Target {

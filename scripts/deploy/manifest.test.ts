@@ -32,7 +32,9 @@ const sha = (text: string): string => createHash("sha256").update(text).digest("
 describe("releaseId", () => {
   it("is the given UTC time to the second, then seven hex digits of the commit", () => {
     const commit = "0123abcdef0123abcdef0123abcdef0123abcdef";
-    expect(releaseId(commit, new Date("2026-12-16T10:15:00.987Z"))).toBe("20261216T101500Z-0123abc");
+    expect(releaseId(commit, new Date("2026-12-16T10:15:00.987Z"))).toBe(
+      "20261216T101500Z-0123abc",
+    );
   });
 
   it("sorts by time as text, so the newest release is the last", () => {

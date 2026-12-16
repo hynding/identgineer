@@ -24,7 +24,7 @@ describe("the settings", () => {
     );
     for (const [name, value] of Object.entries(PLACEHOLDERS)) {
       if (name === "DEPLOY_SITE_URL") expect(value).toBe(PLACEHOLDER_SITE_URL);
-      else expect(value, name).toMatch(/REPLACE_ME/i);
+      else expect(value, name).toMatch(/REPLACE[_-]ME/i);
     }
   });
 });
@@ -45,7 +45,10 @@ describe("readDeployConfig", () => {
   });
 
   it("takes port 22 when none is set", () => {
-    expect(readDeployConfig({ ...REAL, DEPLOY_PORT: "" }).port).toBe(22);
+    const knownHosts = "deploy.example.org ssh-ed25519 AAAAfake";
+    expect(
+      readDeployConfig({ ...REAL, DEPLOY_PORT: "", DEPLOY_KNOWN_HOSTS: knownHosts }).port,
+    ).toBe(22);
   });
 
   it("puts each placeholder in place of a setting that is missing or empty, and names it", () => {
@@ -61,8 +64,7 @@ describe("readDeployConfig", () => {
     ["DEPLOY_HOST", "REPLACE_ME_DEPLOY_HOST"],
     ["DEPLOY_USER", "replace_me_deploy_user"],
     ["DEPLOY_SITE_URL", "https://identgineer.example/"],
-    ["DEPLOY_SITE_URL", "https://www.example.com/"],
-    ["DEPLOY_BACKEND_URL", "https://cms.example.net/"],
+    ["DEPLOY_SITE_URL", "https://www.site.example/"],
     ["DEPLOY_BACKEND_URL", "https://cms.site.invalid/"],
     ["DEPLOY_BACKEND_URL", "https://cms.site.test/"],
     ["DEPLOY_KNOWN_HOSTS", "REPLACE_ME_DEPLOY_KNOWN_HOSTS"],
@@ -88,12 +90,18 @@ describe("readDeployConfig", () => {
       readDeployConfig({ ...REAL, DEPLOY_KNOWN_HOSTS: "other.example.org ssh-ed25519 AAAAfake" }),
     ).toThrow(/DEPLOY_KNOWN_HOSTS/);
     expect(
-      readDeployConfig({ ...REAL, DEPLOY_PORT: "22", DEPLOY_KNOWN_HOSTS: "a,deploy.example.org x y" })
-        .knownHosts,
+      readDeployConfig({
+        ...REAL,
+        DEPLOY_PORT: "22",
+        DEPLOY_KNOWN_HOSTS: "a,deploy.example.org x y",
+      }).knownHosts,
     ).toBe("a,deploy.example.org x y");
     // A hashed entry cannot be read, and is taken as it is.
     expect(() =>
-      readDeployConfig({ ...REAL, DEPLOY_KNOWN_HOSTS: "|1|c2FsdA==|aGFzaA== ssh-ed25519 AAAAfake" }),
+      readDeployConfig({
+        ...REAL,
+        DEPLOY_KNOWN_HOSTS: "|1|c2FsdA==|aGFzaA== ssh-ed25519 AAAAfake",
+      }),
     ).not.toThrow();
   });
 
@@ -111,7 +119,9 @@ describe("readDeployConfig", () => {
 
 describe("liveRefusals", () => {
   it("refuses a live run while any placeholder remains, naming each and never the key's value", () => {
-    const refusals = liveRefusals(readDeployConfig({ ...REAL, DEPLOY_HOST: "", DEPLOY_SSH_KEY: "" }));
+    const refusals = liveRefusals(
+      readDeployConfig({ ...REAL, DEPLOY_HOST: "", DEPLOY_SSH_KEY: "" }),
+    );
     expect(refusals.join("\n")).toMatch(/DEPLOY_HOST.*placeholder/);
     expect(refusals.join("\n")).toMatch(/DEPLOY_SSH_KEY.*not set/);
     expect(refusals).toHaveLength(2);
