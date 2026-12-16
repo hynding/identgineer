@@ -100,7 +100,11 @@ describe.each(SHELLS)("the deploy gate, under %s", (name) => {
   ])("refuses %j before reading it, as no token may hold a character a shell reads", (command) => {
     const result = gate(command);
     expect(result.status).toBe(64);
-    expect(result.stderr).toMatch(/deploy-gate:/);
+    expect(result.stderr).toMatch(
+      command.trim() === ""
+        ? /deploy-gate: no command was given/
+        : /deploy-gate: a command may hold only letters, digits and \._,=\/-/,
+    );
   });
 
   it.each([
@@ -116,8 +120,6 @@ describe.each(SHELLS)("the deploy gate, under %s", (name) => {
     "prepare site 20261201T000000Z-AAAAAAA",
     "prepare site current",
     `switch site ${A} ${B}`,
-    `artisan ${A} tinker`,
-    `artisan ${A} migrate:fresh`,
     `link-shared ${A} site`,
   ])("refuses %j: only its own operations, on release ids it can read", (command) => {
     ok("init site");
@@ -287,6 +289,15 @@ describe.each(SHELLS)("the deploy gate, under %s", (name) => {
     expect(gate(`artisan ${A} migrations-pending`, { FAKE_PHP_EXIT: "2" }).status).toBe(2);
   });
 
+  it.each(["tinker", "migrate-fresh", "db-wipe", "down,up", "migrate:fresh"])(
+    "runs no Artisan task but the deploy's own, even in a sealed release: not %j",
+    (task) => {
+      sealed("backend", A);
+      expect(gate(`artisan ${A} ${task}`).status).toBe(64);
+      expect(existsSync(phpLog)).toBe(false);
+    },
+  );
+
   it("runs Artisan only in a sealed backend release", () => {
     ok("init backend");
     ok(`prepare backend ${A}`);
@@ -308,6 +319,8 @@ describe.each(SHELLS)("the deploy gate, under %s", (name) => {
     `rsync --server --sender -tre.iLsfxCIvu . site/releases/${A}/`,
     `rsync --server -tre.iLsfxCIvu . site/releases/${A}/../../`,
     `rsync --server -tre.iLsfxCIvu . site/current/`,
+    `rsync --server -tre.iLsfxCIvu . site/${A}/`,
+    `rsync --server -tre.iLsfxCIvu . site/releases/${A}`,
     `rsync --server -tre.iLsfxCIvu . backend/shared/`,
     `rsync --server -tre.iLsfxCIvu . /etc/`,
     `rsync --server -tre.iLsfxCIvu --log-file=/tmp/x . site/releases/${A}/`,
