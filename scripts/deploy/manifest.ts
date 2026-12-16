@@ -23,7 +23,13 @@ function sortedMap(entries: Iterable<readonly [string, string]>): Map<string, st
 export function localManifest(directory: string): Manifest {
   const entries: [string, string][] = [];
   const visit = (relative: string): void => {
-    for (const name of readdirSync(join(directory, relative))) {
+    for (const raw of readdirSync(join(directory, relative), { encoding: "buffer" })) {
+      const name = raw.toString("utf8");
+      if (!Buffer.from(name, "utf8").equals(raw)) {
+        throw new Error(
+          `a name in ${JSON.stringify(relative === "" ? "." : relative)} is not UTF-8 (${raw.toString("hex")}): rename it before releasing`,
+        );
+      }
       const path = relative === "" ? name : `${relative}/${name}`;
       const stats = lstatSync(join(directory, path));
       if (stats.isSymbolicLink()) {
@@ -49,12 +55,18 @@ const LINK_LINE = /^link \.\/(.+)$/;
 export function parseRemoteManifest(text: string): RemoteManifest {
   const files: [string, string][] = [];
   const links: string[] = [];
+  const seen = new Set<string>();
+  const once = (path: string): string => {
+    if (seen.has(path)) throw new Error(`the server listed ${JSON.stringify(path)} twice`);
+    seen.add(path);
+    return checkedRelativePath(path);
+  };
   for (const line of text.split("\n")) {
     if (line === "") continue;
     const file = FILE_LINE.exec(line);
     const link = LINK_LINE.exec(line);
-    if (file !== null) files.push([checkedRelativePath(file[2] ?? ""), file[1] ?? ""]);
-    else if (link !== null) links.push(checkedRelativePath(link[1] ?? ""));
+    if (file !== null) files.push([once(file[2] ?? ""), file[1] ?? ""]);
+    else if (link !== null) links.push(once(link[1] ?? ""));
     else throw new Error(`cannot read the server's checksum line ${JSON.stringify(line)}`);
   }
   return { files: sortedMap(files), links: links.sort() };

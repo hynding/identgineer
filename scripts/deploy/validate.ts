@@ -64,26 +64,50 @@ export function checkedBaseUrl(value: string): URL {
 }
 
 /**
- * A name inside a release: any character but a control character or a backslash, which sha256sum
- * would print escaped. A release's names reach rsync's file list and sha256sum's output, never a
- * shell or an argument, and Composer's packages ship names such as "Casing rules.md",
- * "Arrays.get().phpt" and "⚡finder-test.blade.php".
+ * Characters a release's names may not hold though printable: a line or paragraph separator splits
+ * the checksum line the server prints, and a bidirectional or zero-width one makes a log show a
+ * name other than the one there.
  */
-function isReleaseName(name: string): boolean {
-  if (name === "" || name === "." || name === "..") return false;
+function isMisleading(code: number): boolean {
+  return (
+    (code >= 0x200b && code <= 0x200f) ||
+    code === 0x2028 ||
+    code === 0x2029 ||
+    (code >= 0x202a && code <= 0x202e) ||
+    (code >= 0x2066 && code <= 0x2069) ||
+    code === 0xfeff
+  );
+}
+
+/**
+ * What is wrong with a name inside a release, or nothing. Any character is allowed but a control
+ * character or a backslash, which sha256sum would print escaped, and the misleading ones above. A
+ * release's names reach rsync's file list and sha256sum's output, never a shell or an argument, and
+ * Composer's packages ship names such as "Casing rules.md", "Arrays.get().phpt" and
+ * "⚡finder-test.blade.php".
+ */
+function releaseNameProblem(name: string): string | undefined {
+  if (name === "" || name === "." || name === "..") return "a name that is empty, . or ..";
   for (let index = 0; index < name.length; index += 1) {
     const code = name.charCodeAt(index);
-    const control = code < 0x20 || (code >= 0x7f && code <= 0x9f);
-    if (control || name[index] === "\\" || name[index] === "/") return false;
+    if (code < 0x20 || (code >= 0x7f && code <= 0x9f)) return "a control character";
+    if (name[index] === "\\") return "a backslash";
+    if (isMisleading(code)) {
+      return `U+${code.toString(16).toUpperCase().padStart(4, "0")}`;
+    }
   }
-  return true;
+  return undefined;
 }
 
 /** A path inside a release, as the upload and the checksums name it: names `/` apart. */
 export function checkedRelativePath(value: string): string {
-  const names = value.split("/");
-  if (names.every(isReleaseName)) return value;
-  return refuse("a release file name (no control character or backslash, not . or ..)", value);
+  for (const name of value.split("/")) {
+    const problem = releaseNameProblem(name);
+    if (problem !== undefined) {
+      throw new Error(`${JSON.stringify(value)} is not a release file name: it holds ${problem}`);
+    }
+  }
+  return value;
 }
 
 /** An absolute path on this machine (the key, the known hosts), of plain names. */
