@@ -6,6 +6,7 @@ import { emitBrandGuide, GUIDE_CHROME, GUIDE_STYLE } from "./emit-brand-guide.ts
 import { emitBrandThemeCss } from "./emit-brand-theme.ts";
 import { readEmittedCss } from "./emitted-css-grammar.ts";
 import { generateBrandTheme, type BrandTheme } from "./generate-brand-theme.ts";
+import { SWATCH_GROUPS } from "./guide-roles.ts";
 import { logoImage } from "./logo-image.ts";
 import { parseBrandKit } from "./parse-brand-kit.ts";
 import { sanitiseSvgLogo } from "./sanitise-svg-logo.ts";
@@ -201,8 +202,8 @@ describe("the guide's own colours", () => {
       }
     }
     expect(GUIDE_STYLE).toContain("@media (prefers-color-scheme: dark)");
-    expect(GUIDE_STYLE).toContain("@media print");
-    expect(GUIDE_STYLE.indexOf("@media print")).toBeGreaterThan(
+    expect(GUIDE_STYLE).toContain("@media print {");
+    expect(GUIDE_STYLE.indexOf("@media print {")).toBeGreaterThan(
       GUIDE_STYLE.indexOf("@media (prefers-color-scheme: dark)"),
     );
   });
@@ -275,6 +276,17 @@ describe("the content of a brand guide", () => {
       if (typeof token !== "object") throw new Error("accent");
       expect(html).toContain(`<code>${token.$value}</code>`);
     }
+    for (const scheme of ["light", "dark"] as const) {
+      const panel = html.indexOf(`<div class="panel" data-theme="acme" data-scheme="${scheme}">`);
+      const table = html.slice(panel, html.indexOf("</table>", panel));
+      const values = [...table.matchAll(/<code>(#[0-9a-f]{6})<\/code>/g)].map((match) => match[1]);
+      const expected = SWATCH_GROUPS.flatMap((group) => group.roles).map((role) => {
+        const token = theme.document[scheme].color[role];
+        return typeof token === "object" ? token.$value : undefined;
+      });
+      expect(panel).toBeGreaterThan(0);
+      expect(values).toEqual(expected);
+    }
     expect(html).toContain("<caption>Light scheme colours</caption>");
     expect(html).toContain("<caption>Dark scheme colours</caption>");
     expect(html.split('<th scope="row">on-accent</th>').length - 1).toBe(2);
@@ -338,10 +350,16 @@ describe("what a brand guide refuses", () => {
     }
   });
 
+  it("writes a language tag in its canonical form", () => {
+    expect(emitBrandGuide(themeFromFixture("acme"), { lang: "EN-gb" })).toContain(
+      '<html lang="en-GB">',
+    );
+  });
+
   it("refuses a language that is not a language tag", () => {
     const theme = themeFromFixture("acme");
-    for (const lang of ['en" onload="x', "", "en_GB", "x".repeat(40), "<script>"]) {
-      expect(() => emitBrandGuide(theme, { lang })).toThrow(/language/);
+    for (const lang of ['en" onload="x', "", "en_GB", "x".repeat(40), "<script>", 42]) {
+      expect(() => emitBrandGuide(theme, { lang: lang as string })).toThrow(/language/);
     }
   });
 });

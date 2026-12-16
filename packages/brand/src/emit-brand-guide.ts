@@ -43,8 +43,6 @@ export interface BrandGuideOptions {
 }
 
 const SCHEMES: readonly Scheme[] = ["light", "dark"];
-// A language tag's shape: letters, then subtags of letters and digits, each joined by a hyphen.
-const LANGUAGE_TAG = /^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8}){0,7}$/;
 const PLACEHOLDER = /\{(\w+)\}/g;
 // Beyond these, two decimals say nothing true (the same rule as the components' formatter).
 const SMALLEST_PLAIN = 0.01;
@@ -69,11 +67,11 @@ function fill(template: string, values: Readonly<Record<string, string>>): strin
   return template.replace(PLACEHOLDER, (placeholder, name: string) => values[name] ?? placeholder);
 }
 
+/** The language tag in its canonical form, which holds only letters, digits and hyphens. */
 function languageOf(lang: unknown): string {
   if (lang === undefined) return "en";
-  if (typeof lang !== "string" || !LANGUAGE_TAG.test(lang)) {
+  if (typeof lang !== "string")
     throw new RangeError("the guide's lang option is not a language tag");
-  }
   try {
     return Intl.getCanonicalLocales(lang)[0] ?? "en";
   } catch {
