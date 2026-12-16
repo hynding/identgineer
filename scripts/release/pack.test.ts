@@ -160,6 +160,18 @@ describe("packing the release", () => {
 });
 
 describe("the workspace packages an SBOM resolves", () => {
+  it("names pnpm-workspace.yaml in what its reader refuses there", () => {
+    const root = mkdtempSync(join(tmpdir(), "workspace-"));
+    try {
+      writeFileSync(join(root, "pnpm-workspace.yaml"), "packages:\n  - packages/* # why\n");
+      expect(() => workspacePackages(root)).toThrow(
+        "pnpm-workspace.yaml line 2: a comment after a value",
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it("are every package of pnpm-workspace.yaml, by importer path", () => {
     const packages = workspacePackages();
     for (const directory of SHIPPED_PACKAGE_DIRECTORIES) {

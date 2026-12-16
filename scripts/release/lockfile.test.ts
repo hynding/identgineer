@@ -73,6 +73,32 @@ describe("reading pnpm-lock.yaml", () => {
     expect(parseLockfile("key: 'it''s'\n")).toEqual({ key: "it's" });
   });
 
+  it("skips comment lines, as pnpm-workspace.yaml holds them", () => {
+    expect(parseLockfile('# why\npackages:\n  # which\n  - "packages/*"\n\n# end\n')).toEqual({
+      packages: ["packages/*"],
+    });
+  });
+
+  it.each([
+    ["a comment after a plain value", "a: b #c\n", 1],
+    ["a comment after a sequence item", "packages:\n  - packages/* # why\n", 2],
+    ["a comment after a key", "packages: # why\n  - packages/*\n", 1],
+  ])("refuses %s rather than reading it into the value", (_name, text, line) => {
+    expect(() => parseLockfile(text)).toThrow(
+      `pnpm-lock.yaml line ${String(line)}: a comment after a value`,
+    );
+  });
+
+  it("reads a # inside a plain value as part of it, as YAML does", () => {
+    expect(parseLockfile("a: b#c\n")).toEqual({ a: "b#c" });
+  });
+
+  it("names the file it was given in what it refuses", () => {
+    expect(() => parseLockfile("just text\n", "pnpm-workspace.yaml")).toThrow(
+      "pnpm-workspace.yaml line 1: a line that is not a key",
+    );
+  });
+
   it.each([
     ["a tab for indentation", "a:\n\tb: c\n"],
     ["a block scalar", "a: |\n  text\n"],

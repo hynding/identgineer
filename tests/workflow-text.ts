@@ -1,5 +1,8 @@
 // Reads the parts of a GitHub Actions workflow the tests hold, from its text: the workflows here are
-// written with two-space indentation, jobs at two spaces and their steps at six, as ci.yml is.
+// written with two-space indentation, jobs at two spaces and their steps at six, as ci.yml is. The
+// layout rule of tests/workflow-rules.ts refuses any workflow written otherwise (a quoted or explicit
+// key, a key off its column, a block header with an indicator or a comment, a scalar over several
+// lines), so what these read is what GitHub reads.
 
 /** The lines under a top-level key, such as `on` or `permissions`, or the value on its own line. */
 export function topLevel(workflow: string, key: string): string {

@@ -1,7 +1,8 @@
 // A reader for pnpm-lock.yaml (lockfile version 9.0), and only for the YAML pnpm writes there: block
 // mappings indented by two spaces, block sequences of scalars, one-line flow mappings and sequences,
-// and plain or quoted scalars. Anything else is refused with its line, never guessed at, so an SBOM is
-// never written from a lockfile this does not understand. It needs no YAML library.
+// plain or quoted scalars, and comment lines (pnpm-workspace.yaml, also read with it, has them).
+// Anything else is refused with its line, never guessed at, so an SBOM is never written from a
+// lockfile this does not understand. It needs no YAML library.
 
 export type LockfileValue = string | LockfileValue[] | LockfileMap;
 export interface LockfileMap {
@@ -11,8 +12,20 @@ export type Lockfile = LockfileMap;
 
 const SUPPORTED_VERSION = "9.0";
 
+/** A line the reader refuses; parseLockfile names the file it was reading. */
+class RefusedLine extends Error {
+  readonly lineNumber: number;
+  readonly reason: string;
+
+  constructor(lineNumber: number, reason: string) {
+    super(reason);
+    this.lineNumber = lineNumber;
+    this.reason = reason;
+  }
+}
+
 function fail(lineNumber: number, message: string): never {
-  throw new Error(`pnpm-lock.yaml line ${String(lineNumber)}: ${message}`);
+  throw new RefusedLine(lineNumber, message);
 }
 
 function scalar(text: string, lineNumber: number): string {
@@ -28,6 +41,8 @@ function scalar(text: string, lineNumber: number): string {
     }
   }
   if (/^[&*!|>%@`]/.test(text)) fail(lineNumber, `unsupported YAML: ${text.slice(0, 20)}`);
+  // YAML ends a plain value at a # after a space; read into the value it would be misread.
+  if (text.startsWith("#") || /\s#/.test(text)) fail(lineNumber, "a comment after a value");
   return text;
 }
 
@@ -101,7 +116,7 @@ interface Line {
 function lines(text: string): Line[] {
   return text.split("\n").flatMap((raw, index) => {
     const number = index + 1;
-    if (raw.trim() === "") return [];
+    if (raw.trim() === "" || raw.trimStart().startsWith("#")) return [];
     if (raw.includes("\t")) fail(number, "a tab");
     const indent = raw.length - raw.trimStart().length;
     return [{ number, indent, text: raw.trim() }];
@@ -147,7 +162,17 @@ function block(all: readonly Line[], start: number, indent: number): [LockfileVa
   return [map, index];
 }
 
-export function parseLockfile(text: string): Lockfile {
+/** Reads pnpm-lock.yaml, or pnpm-workspace.yaml, which `file` then names in what it refuses. */
+export function parseLockfile(text: string, file = "pnpm-lock.yaml"): Lockfile {
+  try {
+    return parseDocument(text, file);
+  } catch (error) {
+    if (!(error instanceof RefusedLine)) throw error;
+    throw new Error(`${file} line ${String(error.lineNumber)}: ${error.reason}`, { cause: error });
+  }
+}
+
+function parseDocument(text: string, file: string): Lockfile {
   const all = lines(text);
   if (all.length === 0) return {};
   const [document, end] = block(all, 0, 0);
@@ -159,7 +184,7 @@ export function parseLockfile(text: string): Lockfile {
   const version = document.lockfileVersion;
   if (version !== undefined && version !== SUPPORTED_VERSION) {
     throw new Error(
-      `pnpm-lock.yaml has lockfile version ${JSON.stringify(version)}; this reader is for ${SUPPORTED_VERSION}`,
+      `${file} has lockfile version ${JSON.stringify(version)}; this reader is for ${SUPPORTED_VERSION}`,
     );
   }
   return document;

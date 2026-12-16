@@ -91,7 +91,7 @@ export function exampleManifest(
  * with every build), so what its toolchain resolves to is whatever is newest. A release younger than
  * this is not taken, so a version published to harm is not installed before it is noticed.
  */
-const MINIMUM_RELEASE_AGE_MINUTES = 4320;
+export const MINIMUM_RELEASE_AGE_MINUTES = 4320;
 
 /** The arguments of the install: outside the workspace, with no lockfile, and nothing fresh. */
 export function installArguments(): string[] {
