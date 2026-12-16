@@ -95,8 +95,12 @@ export const GUIDE_STYLE = [
   ...CORNERS,
   ".rules { display: flex; flex-wrap: wrap; gap: 0 2rem; }",
   ".rules > div { flex: 1 1 16rem; min-inline-size: 0; }",
+  // In a narrow window, a third of a panel is too little for a role or a value: the cells of a
+  // colour table stack, each row under its role, and the column heads they no longer sit under go.
+  // The window is measured in rem, so larger text in the browser narrows it too.
+  "@media (max-width: 30rem) { body { padding-inline: 0.75rem; } h1 { font-size: 1.5rem; } h2 { font-size: 1.125rem; } h3 { font-size: 1rem; } .panel, .exhibit { padding: 0.75rem; } #colours thead { display: none; } #colours th, #colours td { display: block; inline-size: auto; padding-inline-end: 0; } #colours td { padding-block-start: 0; border-block-start: 0; } }",
   ".panel, .exhibit, .chip, .gradient-bar, .corner-shape { print-color-adjust: exact; -webkit-print-color-adjust: exact; }",
   "@page { margin: 16mm 14mm; }",
-  `@media print { :root { color-scheme: light; ${chrome(GUIDE_CHROME.print)} } body { max-inline-size: none; padding: 0; } h2, h3 { break-after: avoid; } .exhibit, tr, li { break-inside: avoid; } }`,
+  `@media print { :root { color-scheme: light; ${chrome(GUIDE_CHROME.print)} } body { max-inline-size: none; padding: 0; } #colours .panel { flex-basis: 100%; } h2, h3 { break-after: avoid; } .exhibit, tr, li { break-inside: avoid; } }`,
   "",
 ].join("\n");
