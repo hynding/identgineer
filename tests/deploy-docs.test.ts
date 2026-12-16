@@ -2,7 +2,13 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { KEEP_RELEASES, PLACEHOLDERS, SHARED_PATHS } from "../scripts/deploy/settings.ts";
+import {
+  BACKEND_HEALTH_ATTEMPTS,
+  HEALTH,
+  KEEP_RELEASES,
+  PLACEHOLDERS,
+  SHARED_PATHS,
+} from "../scripts/deploy/settings.ts";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const read = (path: string): string =>
@@ -171,6 +177,34 @@ describe("docs/DEPLOY.md", () => {
 
   it("says how runs wait for each other, and which one GitHub cancels", () => {
     expect(section("Runbook")).toMatch(/cancels the older/);
+  });
+
+  it("says a redeploy or a rollback of the backend ends maintenance mode, whatever left it on", () => {
+    const runbook = section("Runbook");
+    expect(runbook).toContain(
+      "Every backend deploy that gets as far as its migrations check ends maintenance mode",
+    );
+    expect(runbook).toContain("A rollback of the backend ends maintenance mode too");
+  });
+
+  it("says what the release markers reveal, and how long a cache in front makes the checks wait", () => {
+    // Each answer waits up to its timeout, then the delay before the next: the site checks its page
+    // and then its release-id.txt, the backend its health route.
+    const longest = (attempts: number): number =>
+      (attempts * HEALTH.timeoutMs + (attempts - 1) * HEALTH.delayMs) / 1000;
+    const markers = PAGE.slice(PAGE.indexOf("\n### What the health check reads\n"));
+    expect(markers).toMatch(/release-id\.txt.*Identgineer-Release.*public/s);
+    expect(markers).toContain("seven hex digits of the commit");
+    expect(markers).toContain(`${String(longest(BACKEND_HEALTH_ATTEMPTS))} seconds`);
+    expect(markers).toContain(`${String(2 * longest(HEALTH.attempts))} seconds`);
+    expect(markers).toMatch(/not cached/);
+  });
+
+  it("says a stolen key can also turn maintenance mode on and put an older release back", () => {
+    const key = section("What the deploy key can do");
+    expect(key).not.toContain("does no more than deploy and roll back");
+    expect(key).toContain("turn maintenance mode on");
+    expect(key).toContain("an older release");
   });
 
   it("names the shared paths and how many releases are kept", () => {

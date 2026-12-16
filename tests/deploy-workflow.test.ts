@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { BACKEND_HEALTH_ATTEMPTS, HEALTH } from "../scripts/deploy/settings.ts";
 import { ACTION_PINS } from "./workflow-rules.ts";
 import {
   allUses,
@@ -118,6 +119,19 @@ describe("the deploy workflow (deploy.yml)", () => {
     expect(jobNames(DEPLOY)).toEqual(["build-site", "build-backend", "deploy", "rollback"]);
     for (const job of jobNames(DEPLOY)) {
       expect(jobKey(jobBlock(DEPLOY, job), "timeout-minutes"), job).toMatch(/^\d+$/);
+    }
+  });
+
+  it("gives the deploy and the rollback time for both targets' health checks at their longest", () => {
+    const longest = (attempts: number): number =>
+      (attempts * HEALTH.timeoutMs + (attempts - 1) * HEALTH.delayMs) / 1000;
+    // The backend's check, then the site's page and its release-id.txt, with five minutes to spare
+    // for the connections, the Artisan steps and the uploads.
+    const needed = longest(BACKEND_HEALTH_ATTEMPTS) + 2 * longest(HEALTH.attempts) + 300;
+    for (const job of ["deploy", "rollback"]) {
+      expect(Number(jobKey(jobBlock(DEPLOY, job), "timeout-minutes")) * 60, job).toBeGreaterThan(
+        needed,
+      );
     }
   });
 
