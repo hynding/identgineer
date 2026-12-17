@@ -64,13 +64,17 @@ describe("a directive", () => {
   // be own properties that the element's class fields overwrite when it upgrades later: an input
   // with a default would be lost. So the directive upgrades its element as soon as it is defined.
   it("upgrades its element right after defining it, before writing an input to it", async () => {
+    const before = definitions();
     const upgrade = vi.spyOn(customElements, "upgrade").mockImplementation((root: Node) => {
-      writes.push(`upgrade ${(root as Element).localName}`);
+      // Upgrading before the definition would leave the element as it was.
+      writes.push(
+        `upgrade ${(root as Element).localName} after ${String(definitions() - before)} definition`,
+      );
     });
     const Host = templateHost(`<idg-fake label="Name"></idg-fake>`, [FakeDirective]);
     const fixture = await render(Host);
     expect(upgrade).toHaveBeenCalledExactlyOnceWith(fakeIn(fixture));
-    expect(writes).toEqual(["upgrade idg-fake", "label=Name"]);
+    expect(writes).toEqual(["upgrade idg-fake after 1 definition", "label=Name"]);
   });
 
   it("is what matches the element: no schema is needed, and Angular reports nothing unknown", async () => {
