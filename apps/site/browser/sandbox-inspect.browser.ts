@@ -1019,14 +1019,17 @@ test.describe("the token inspector's resolved values", () => {
             return found;
           }, RESOLVABLE);
           expect(Object.keys(made ?? {})).toHaveLength(RESOLVABLE.length);
-          // What the browser resolved, in the form to read; a plain hex is shown as it is written.
+          // What the browser resolved, in the form to read; a plain hex or a colour's name is shown
+          // as it is written.
           const hand = expectedTokens({ ...look, scheme });
           const expectedShown = Object.fromEntries(
             RESOLVABLE.map(({ name }) => {
               const writtenAs = hand.get(name) ?? "";
               return [
                 name,
-                /^#[0-9a-f]{6}$/i.test(writtenAs) ? writtenAs : readableColours(made?.[name] ?? ""),
+                /^(?:#[0-9a-f]{6}|[a-z]+)$/i.test(writtenAs)
+                  ? writtenAs
+                  : readableColours(made?.[name] ?? ""),
               ];
             }),
           );
