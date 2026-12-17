@@ -13,6 +13,7 @@ import {
   type Artefact,
 } from "./brand-export-files";
 import { loadGuideWriter } from "./brand-export-guide";
+import { guideOptionsToWrite } from "./brand-export-guide-options";
 import { BRAND_EXPORT_LABELS, type BrandExportLabels } from "./brand-export-labels";
 import type {
   BrandExportDetail,
@@ -191,21 +192,31 @@ export class IdgBrandExport {
     this.idgDownload.emit({ artefact: view.artefact });
   }
 
-  private async downloadGuide(view: ArtefactView, labels: BrandExportLabels): Promise<void> {
-    const source = this.emitted?.source;
-    if (source === undefined || this.preparing) return;
+  /** The copy of the theme a guide is written from, read afresh each time. */
+  private guideSource(): EmittedTheme["source"] {
+    return this.emitted?.source;
+  }
+
+  private async downloadGuide(): Promise<void> {
+    if (this.guideSource() === undefined || this.preparing) return;
     this.preparing = true;
     try {
       let writer: Awaited<ReturnType<typeof loadGuideWriter>>;
       try {
         writer = await loadGuideWriter();
       } catch {
-        this.say(labels.guideNotLoaded);
+        this.say(mergeLabels(BRAND_EXPORT_LABELS, this.labels).guideNotLoaded);
         return;
       }
+      // The theme, the name or the words may have changed while the writer was on the way: the
+      // guide is the one the element offers now, and none if it offers none.
+      const labels = mergeLabels(BRAND_EXPORT_LABELS, this.labels);
+      const source = this.guideSource();
+      const view = this.views(labels).find((each) => each.artefact === "guide");
+      if (source === undefined || view === undefined) return;
       let text: string;
       try {
-        text = writer.emitBrandGuide(source, this.guideOptions);
+        text = writer.emitBrandGuide(source, guideOptionsToWrite(this.guideOptions));
       } catch {
         this.say(fillTemplate(labels.downloadFailed, { artefact: view.name }));
         return;
@@ -355,7 +366,7 @@ export class IdgBrandExport {
                   data-action={`download-${view.artefact}`}
                   loading={view.artefact === "guide" && this.preparing}
                   onClick={() => {
-                    if (view.artefact === "guide") void this.downloadGuide(view, labels);
+                    if (view.artefact === "guide") void this.downloadGuide();
                     else this.download(view, labels);
                   }}
                 >

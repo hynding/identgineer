@@ -115,7 +115,7 @@ describe("idg-brand-export while the guide's writer is on the way", () => {
     const { root, waitForChanges } = await mount();
     guideButton(root)?.click();
     await waitForChanges();
-    root.theme = ACME;
+    (root as HTMLIdgBrandExportElement).theme = ACME;
     await waitForChanges();
     await arrive(root, waitForChanges, { emitBrandGuide });
     expect(blobs).toHaveLength(1);
@@ -128,7 +128,7 @@ describe("idg-brand-export while the guide's writer is on the way", () => {
     const { root, waitForChanges, events } = await mount();
     guideButton(root)?.click();
     await waitForChanges();
-    root.theme = undefined;
+    (root as HTMLIdgBrandExportElement).theme = undefined;
     await waitForChanges();
     for (const resolve of writers.waiting.splice(0)) resolve({ emitBrandGuide });
     for (let tick = 0; tick < 5; tick += 1) {
