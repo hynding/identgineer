@@ -12,6 +12,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -98,6 +99,22 @@ final class RotateIngestKeyTest extends TestCase
         $this->assertSame(0, Property::query()->where('ingest_key', $old)->count());
     }
 
+    public function test_marks_the_property_updated_as_strapi_does(): void
+    {
+        $before = (string) Property::query()->whereKey($this->mine->getKey())->value('updated_at');
+        Carbon::setTestNow(Carbon::now()->addMinutes(5));
+
+        try {
+            $this->rotate($this->mine->document_id, $this->me)->assertOk();
+        } finally {
+            Carbon::setTestNow();
+        }
+
+        $after = (string) Property::query()->whereKey($this->mine->getKey())->value('updated_at');
+        $this->assertNotSame($before, $after);
+        $this->assertGreaterThan(Carbon::parse($before), Carbon::parse($after));
+    }
+
     public function test_never_takes_a_key_the_client_sends(): void
     {
         $answer = $this->rotate($this->mine->document_id, $this->me, ['data' => ['ingestKey' => self::CHOSEN], 'ingestKey' => self::CHOSEN]);
@@ -119,6 +136,15 @@ final class RotateIngestKeyTest extends TestCase
         self::assertSame($missing->getContent(), $theirs->getContent());
         self::assertStringContainsString('no-store', (string) $theirs->headers->get('Cache-Control'));
         $this->assertSame($before, $this->keyOf($this->theirs));
+    }
+
+    public function test_answers_an_id_that_names_no_property_exactly_as_a_missing_one(): void
+    {
+        $malformed = $this->rotate('a.b', $this->me);
+        $missing = $this->rotate('nosuchproperty0000000003', $this->me);
+
+        $malformed->assertNotFound();
+        self::assertSame($missing->getContent(), $malformed->getContent());
     }
 
     public function test_refuses_a_caller_without_a_session_before_the_handler(): void
