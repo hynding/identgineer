@@ -1709,13 +1709,11 @@ a visitor's logo), so an uploaded logo or mark is drawn, in the editor's preview
 saved kit, with no console message. The guide's third step uploads a logo with a script in it: the
 sanitiser removes the script and lists what it removed, and the cleaned logo is drawn, inert.
 
-**Not done, and why.** The saved kit's logo and mark are drawn on the page's own surface, in the
-site's colours, and not in the saved kit's theme as the preview is (the mark's monogram is in the
-site's accent). The preview can wear the theme because it has a scheme of its own; the saved kit
-sits in the page's scheme, the visitor's choice or the system's, so wearing the kit's light or dark
-values there means following that scheme as it changes, with script that loads with the page, or
-giving the block a surface and scheme of its own, with CSS. The page's script has under 200 bytes of
-room in its budget and its CSS about 30, so neither was done.
+**The saved kit's logo and mark** wear the saved kit's theme, as the preview does, in its light
+scheme and on a surface of their own (`data-theme` and `data-scheme="light"` on the block, with the
+values set on it as on the region), whatever the page's scheme: following the page's scheme as it
+changes would need script that loads with the page. The server draws the example kit's from the
+page's stylesheet (`browser/brand-demo.browser.ts`, in both schemes of the page).
 
 **Caps** (stated on the page): the store holds 5 kits, and a logo or mark is at most 512 KB
 (the sanitiser's limit); the editor's own limits on names and taglines apply. "Start again" restores the

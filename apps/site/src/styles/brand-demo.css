@@ -33,11 +33,16 @@
   color: var(--idg-color-text-muted);
 }
 
+/* The saved kit's logo and mark, in that kit's light scheme on its own surface (data-scheme). */
 .brand-logos {
   display: flex;
   flex-wrap: wrap;
   gap: var(--idg-space-m);
   align-items: center;
+  padding: var(--idg-space-s);
+  border-radius: var(--idg-shape-radius-md);
+  background: var(--idg-color-surface);
+  color: var(--idg-color-text);
 }
 
 .brand-controls {
