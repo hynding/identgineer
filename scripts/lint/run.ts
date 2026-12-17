@@ -5,6 +5,7 @@
 // It exits 1 when ESLint reports an error or a group's process fails.
 import { fork, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { childOutcome } from "./child-outcome.ts";
 import {
   describePeak,
   lintGroups,
@@ -35,16 +36,7 @@ function trackedFiles(): string[] {
 }
 
 function lintInChild(group: LintGroup): Promise<GroupOutcome | undefined> {
-  return new Promise((resolve) => {
-    let outcome: GroupOutcome | undefined;
-    const child = fork(CHILD, [JSON.stringify(group), ...args], { stdio: "inherit" });
-    child.on("message", (message) => {
-      outcome = message as GroupOutcome;
-    });
-    child.on("exit", (code) => {
-      resolve(code === 0 ? outcome : undefined);
-    });
-  });
+  return childOutcome(fork(CHILD, [JSON.stringify(group), ...args], { stdio: "inherit" }));
 }
 
 const peaks: LintPeak[] = [];
