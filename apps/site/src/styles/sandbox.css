@@ -155,6 +155,13 @@
   justify-self: stretch;
 }
 
+/* A boolean's name is a property's, one word that can be longer than a phone's column with the text
+   enlarged (accessibleExpanded). The checkbox keeps its label as wide as its longest word, which
+   would push past the column; here it breaks inside the word instead, only where it must. */
+.sandbox-control::part(label) {
+  min-inline-size: 0;
+}
+
 .sandbox-controls,
 .sandbox-bar-controls {
   display: grid;
