@@ -467,6 +467,29 @@ test.describe("idg-dialog appearance", () => {
     expect(still).not.toContain("translate");
   });
 
+  // The entrance rises and fades but never scales, so the dialog's size measured as it opens (by a
+  // page, or a test) is the size it comes to rest at.
+  test("is its full size from the first frame it is drawn", async ({ page }) => {
+    await openOverlays(page);
+    const sizes = await page.evaluate(async () => {
+      const host = document.getElementById("basic") as HTMLIdgDialogElement;
+      const native = host.shadowRoot?.querySelector("dialog");
+      if (!native) throw new Error("no dialog");
+      await host.showModal();
+      const size = () => {
+        const box = native.getBoundingClientRect();
+        return [Math.round(box.width * 100) / 100, Math.round(box.height * 100) / 100];
+      };
+      const first = size();
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      const next = size();
+      await Promise.all(native.getAnimations().map((animation) => animation.finished));
+      return { first, next, rest: size() };
+    });
+    expect(sizes.first).toEqual(sizes.rest);
+    expect(sizes.next).toEqual(sizes.rest);
+  });
+
   test("fits a 320px-wide viewport", async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 640 });
     await openOverlays(page);

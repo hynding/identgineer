@@ -767,7 +767,12 @@ description, which is why tooltips use the description properties above.
 - **Modal.** `showModal()` puts the dialog in the top layer, makes the rest of the page inert and
   contains focus. The page behind does not scroll: a constructed stylesheet adopted by the document
   sets `overflow: hidden`, and `scrollbar-gutter: stable` only when there is a scrollbar, so the
-  layout does not shift. It is reference-counted across nested dialogs.
+  layout does not shift. It is reference-counted across nested dialogs. A browser measures `vw`
+  without the gutter only while it is kept, so on a page with a classic scrollbar whose type or
+  boxes are sized in `vw` (the tokens' fluid type steps), those would be a bar's width smaller while
+  a modal is open (about 0.4% at 1280px); no lock can both hide the bar and keep `vw`. Such a page
+  keeps them the same by reserving the gutter at all times, `:root { scrollbar-gutter: stable; }`,
+  as the documentation site does, and then nothing of it moves when a dialog opens.
 - **Focus.** On open, focus goes to an `[autofocus]` element of the dialog's own content, else the
   first focusable element in the flat tree (through shadow roots and slots), else the dialog. On
   close it returns to the element that had it, even inside another shadow root. If that element is
@@ -797,7 +802,8 @@ description, which is why tooltips use the description properties above.
 - **Looks.** The scrim is the theme's text colour at low opacity, then varies by design through
   style queries: translucent and blurred for glass, a hatch for hard-shadow designs, a checker for
   pixel, a pale frosted veil where a design has no surface border, a paper wash for editorial. The
-  dialog rises and scales in by the motion tokens.
+  dialog rises and fades in by the motion tokens. It does not scale, so its size measured as it
+  opens is the size it comes to rest at.
 
 ### `idg-popover`
 
