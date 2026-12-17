@@ -67,6 +67,19 @@ for (const engine of ENGINES) {
                 for (const what of spilled) problems.push(`${where}: ${what} spilled`);
                 for (const pair of overlapping) problems.push(`${where}: ${pair} overlap`);
               }
+              // Issue 116: the bar pinned over the page as it scrolls. At the widest window, with
+              // the page scrolled to halfway, no control is drawn over another either.
+              await page.evaluate(() => {
+                window.scrollTo(
+                  0,
+                  (document.documentElement.scrollHeight - window.innerHeight) / 2,
+                );
+              });
+              await settled(page);
+              const scrolled = await misfitsOf(page);
+              for (const pair of scrolled.overlapping) {
+                problems.push(`${theme}/${ux}/${scheme} scrolled halfway: ${pair} overlap`);
+              }
             }
             expect(problems).toEqual([]);
           },
