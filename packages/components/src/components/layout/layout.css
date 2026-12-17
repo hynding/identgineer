@@ -1305,8 +1305,18 @@
       "nav nav";
   }
 
+  /* An open navigation is followed by the actions, as in the markup, so Tab never jumps back up. */
+  .header:has(.drawer[open]) {
+    grid-template-areas:
+      "brand brand"
+      ". toggle"
+      "nav nav"
+      "actions actions";
+  }
+
   @container idg-shell (min-inline-size: 40rem) {
-    .header {
+    .header,
+    .header:has(.drawer[open]) {
       grid-template-areas:
         "brand toggle"
         "nav nav"
