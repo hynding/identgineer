@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { describeCalibrations, disturbed } from "./calibration.ts";
 import { chromiumPath } from "./chromium-path.ts";
 import { measureOnce } from "./measure.ts";
 import type { Budget } from "./evaluate.ts";
@@ -65,6 +66,13 @@ function writeHeavySite(root: string): void {
   );
 }
 
+/** The calibrations the run logged for its one measurement, as numbers. */
+function loggedCalibrations(said: readonly string[]): number[] {
+  const line = said.find((entry) => entry.startsWith("Measurement 1: ")) ?? "";
+  const values = /work was((?: \d+)+) ms/.exec(line)?.[1] ?? "";
+  return values.trim().split(" ").filter(Boolean).map(Number);
+}
+
 describe("a page that is heavy on purpose, measured by the run as CI runs it", () => {
   let root: string;
   let code: number;
@@ -113,15 +121,25 @@ describe("a page that is heavy on purpose, measured by the run as CI runs it", (
       /^stderr: \/: largest contentful paint \d+(\.\d+)? ms is over the budget of 2500 ms$/,
       /^stderr: \/: total blocking time \d+(\.\d+)? ms is over the budget of 300 ms$/,
     ];
+    // A loaded machine adds the run's own verdict on it, the same one any failing page gets
+    // then; it says nothing of the page, so the test asks for it exactly when the calibration
+    // the run logged was over the limit, and for nothing more.
+    const calibrations = loggedCalibrations(said);
+    const verdict = disturbed(calibrations)
+      ? [
+          `stderr: /: the machine was too slow or busy to measure by: ${describeCalibrations(calibrations)}`,
+        ]
+      : [];
     const broken = said.filter((line) => line.startsWith("stderr: /: "));
-    expect(broken).toHaveLength(ways.length);
+    expect(broken).toHaveLength(ways.length + verdict.length);
     ways.forEach((way, index) => {
       expect(broken[index]).toMatch(way);
     });
+    expect(broken.slice(ways.length)).toEqual(verdict);
     expect(
       said.filter((line) => line.startsWith("::error title=Lighthouse budget::/: ")),
-    ).toHaveLength(ways.length);
-    expect(said.at(-1 - ways.length)).toBe("11 budgets broken.");
+    ).toHaveLength(broken.length);
+    expect(said.at(-1 - broken.length)).toBe(`${String(broken.length)} budgets broken.`);
   });
 
   it("is measured once, as what it broke does not depend on the machine, with a calibration before and after each pass", () => {
