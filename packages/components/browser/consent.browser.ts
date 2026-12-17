@@ -285,7 +285,9 @@ test.describe("the consent banner and the preferences", () => {
       await page.evaluate(() => {
         const opener = document.getElementById("before");
         if (!opener) throw new Error("no opener");
-        opener.addEventListener("mousedown", (event) => event.preventDefault());
+        opener.addEventListener("mousedown", (event) => {
+          event.preventDefault();
+        });
         opener.addEventListener("click", () => {
           const panel = document.getElementById("prefs-dialog") as HTMLIdgConsentPreferencesElement;
           void panel.open(opener);

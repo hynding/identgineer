@@ -6,10 +6,6 @@ import { focusPath, openIdentity, signInThroughForm } from "./identity-page";
 // the page's body with it: it goes to the next session's button, else the previous one's, else the
 // list's heading, and the live region says the session is signed out.
 
-interface FixtureHandle {
-  api: { respondNext: (method: string, path: string, answer: unknown) => void };
-}
-
 const AT = "2026-01-01T00:00:00.000Z";
 const SESSIONS = [
   { id: "here", deviceName: "This laptop", current: true, lastActiveAt: AT },

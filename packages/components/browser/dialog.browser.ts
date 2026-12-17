@@ -116,7 +116,9 @@ test.describe("idg-dialog focus", () => {
       await page.evaluate((name) => {
         const opener = document.getElementById("open-basic");
         if (!opener) throw new Error("no opener");
-        opener.addEventListener("mousedown", (event) => event.preventDefault());
+        opener.addEventListener("mousedown", (event) => {
+          event.preventDefault();
+        });
         opener.addEventListener("click", () => {
           void (document.getElementById("basic") as HTMLIdgDialogElement)[name](opener);
         });
