@@ -87,3 +87,19 @@ export function submitImplicitly(form: HTMLFormElement): void {
   }
   if (elements.filter(blocksImplicitSubmission).length === 1) form.requestSubmit();
 }
+
+/**
+ * The form of the native single-line field a keypress asks for implicit submission in, when
+ * `button` is that form's default button. The browser looks for the default button among native
+ * buttons only, so it would submit past an idg-button that is disabled, busy or unavailable, and
+ * with no click: the idg-button takes such a keypress over.
+ */
+export function formLeftToButton(event: KeyboardEvent, button: Element): HTMLFormElement | null {
+  if (!asksForImplicitSubmission(event)) return null;
+  const field = event.composedPath()[0];
+  if (!(field instanceof HTMLInputElement) || !blocksImplicitSubmission(field)) return null;
+  const form = field.form;
+  if (!form) return null;
+  const elements = Array.from(form.elements) as TypedElement[];
+  return elements.find(isSubmitButton) === button ? form : null;
+}

@@ -72,6 +72,23 @@ test.describe("Enter in an idg-input submits as Enter in a native input does", (
     expect(await pressEnter(page, "idg-idg-loading")).toEqual(native);
   });
 
+  test("Enter in a native field clicks an idg-button that is the default button", async ({
+    page,
+  }) => {
+    await open(page);
+    expect(await pressEnter(page, "mixed-idg-button")).toMatchObject({ submits: 1, clicks: 1 });
+  });
+
+  test("Enter in a native field is stopped by an idg-button that cannot submit", async ({
+    page,
+  }) => {
+    await open(page);
+    const native = await pressEnter(page, "native-disabled");
+    expect(await pressEnter(page, "mixed-idg-disabled")).toEqual(native);
+    expect(await pressEnter(page, "mixed-idg-unavailable")).toEqual(native);
+    expect(await pressEnter(page, "mixed-idg-loading")).toEqual(native);
+  });
+
   test("the default button is the first submit button, even when it is disabled", async ({
     page,
   }) => {

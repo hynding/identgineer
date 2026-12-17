@@ -1,12 +1,15 @@
 import {
   AttachInternals,
   Component,
+  Element,
   h,
+  Listen,
   Prop,
   Watch,
   type FunctionalComponent,
 } from "@stencil/core";
 import { linkRel, oneOf, safeUrl } from "../../utils/controls-copies";
+import { formLeftToButton, submitImplicitly } from "../../utils/implicit-submission";
 import {
   BUTTON_SIZES,
   BUTTON_TYPES,
@@ -30,7 +33,9 @@ import {
  *   `loading` adds `aria-busy`; an `unavailable` or loading button has `aria-disabled`.
  * @a11yKeyboard Tab focuses it; Enter and Space activate a button, and Enter follows a link.
  *   `disabled` takes it out of the tab order; `unavailable` and `loading` keep it focusable and
- *   make a press do nothing. A submit or reset button acts on its form.
+ *   make a press do nothing. A submit or reset button acts on its form. As its form's default
+ *   button, a submit button is what Enter in a single-line field of the form presses, so Enter
+ *   submits nothing while it is disabled, busy or unavailable.
  * @a11yName Named by its default slot. The spinner and a `shortcut` hint are hidden from assistive
  *   technology, and `shortcut` is also given as `aria-keyshortcuts`. `accessible-description` is
  *   read as its description, not part of its name.
@@ -45,6 +50,7 @@ import {
   formAssociated: true,
 })
 export class IdgButton {
+  @Element() host!: HTMLElement;
   @AttachInternals() internals!: ElementInternals;
 
   /** Visual emphasis. */
@@ -140,6 +146,16 @@ export class IdgButton {
     if (!native) return;
     if (this.markedUnavailable()) native.setAttribute("aria-disabled", "true");
     else native.removeAttribute("aria-disabled");
+  }
+
+  // Enter in a native field of a form whose default button is this one. At window, the end of the
+  // keypress's path, so every listener before it can still cancel it.
+  @Listen("keypress", { target: "window" })
+  handleWindowKeypress(event: KeyboardEvent): void {
+    const form = formLeftToButton(event, this.host);
+    if (!form) return;
+    event.preventDefault();
+    submitImplicitly(form);
   }
 
   // Handled on the inner control, which every pointer and keyboard activation passes through,

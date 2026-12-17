@@ -129,6 +129,19 @@
         <idg-input name="q" accessible-label="Query"></idg-input
         ><input type="date" name="d" aria-label="Day" />
       </form>
+      <!-- A native field beside an idg-button: the browser finds no default button of its own. -->
+      <form id="mixed-idg-button">
+        <input name="q" aria-label="Query" /><idg-button type="submit">Go</idg-button>
+      </form>
+      <form id="mixed-idg-disabled">
+        <input name="q" aria-label="Query" /><idg-button type="submit" disabled>Go</idg-button>
+      </form>
+      <form id="mixed-idg-unavailable">
+        <input name="q" aria-label="Query" /><idg-button type="submit" unavailable>Go</idg-button>
+      </form>
+      <form id="mixed-idg-loading">
+        <input name="q" aria-label="Query" /><idg-button type="submit" loading>Go</idg-button>
+      </form>
     </main>
   </body>
 </html>

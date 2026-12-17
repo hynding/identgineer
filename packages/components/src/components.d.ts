@@ -22,6 +22,7 @@ import { BrandLogoSize, BrandLogoVariant } from "./components/brand-logo/brand-l
 import { BrandSwatchesTheme } from "./components/brand-swatches/brand-swatches-types";
 import { BreadcrumbSeparator } from "./components/breadcrumb/breadcrumb-options";
 import { ButtonSize, ButtonType, ButtonVariant } from "./components/button/button-options";
+import { Element } from "@stencil/core";
 import { CardPadding, CardVariant } from "./components/card/card-options";
 import { CheckedDetail, RadioSelectDetail, ValueDetail } from "./utils/event-details";
 import { GapStep, SizeStep } from "./utils/layout-steps";
@@ -30,7 +31,6 @@ import { ConsentChangeDetail, ConsentClient } from "./consent/consent-types";
 import { ConsentBannerLabels } from "./components/consent-banner/consent-banner-labels";
 import { ConsentPlacement } from "./components/consent-banner/consent-banner-options";
 import { ConsentPreferencesLabels } from "./components/consent-preferences/consent-preferences-labels";
-import { Element } from "@stencil/core";
 import { CoverHeight } from "./components/cover/cover-options";
 import { DialogCancelDetail, DialogCloseDetail, DialogOpenDetail, DialogSize } from "./components/dialog/dialog-options";
 import { DividerOrientation } from "./components/divider/divider-options";
@@ -88,6 +88,7 @@ export { BrandLogoSize, BrandLogoVariant } from "./components/brand-logo/brand-l
 export { BrandSwatchesTheme } from "./components/brand-swatches/brand-swatches-types";
 export { BreadcrumbSeparator } from "./components/breadcrumb/breadcrumb-options";
 export { ButtonSize, ButtonType, ButtonVariant } from "./components/button/button-options";
+export { Element } from "@stencil/core";
 export { CardPadding, CardVariant } from "./components/card/card-options";
 export { CheckedDetail, RadioSelectDetail, ValueDetail } from "./utils/event-details";
 export { GapStep, SizeStep } from "./utils/layout-steps";
@@ -96,7 +97,6 @@ export { ConsentChangeDetail, ConsentClient } from "./consent/consent-types";
 export { ConsentBannerLabels } from "./components/consent-banner/consent-banner-labels";
 export { ConsentPlacement } from "./components/consent-banner/consent-banner-options";
 export { ConsentPreferencesLabels } from "./components/consent-preferences/consent-preferences-labels";
-export { Element } from "@stencil/core";
 export { CoverHeight } from "./components/cover/cover-options";
 export { DialogCancelDetail, DialogCloseDetail, DialogOpenDetail, DialogSize } from "./components/dialog/dialog-options";
 export { DividerOrientation } from "./components/divider/divider-options";
@@ -676,7 +676,9 @@ export namespace Components {
      * `loading` adds `aria-busy`; an `unavailable` or loading button has `aria-disabled`.
      * @a11yKeyboard Tab focuses it; Enter and Space activate a button, and Enter follows a link.
      * `disabled` takes it out of the tab order; `unavailable` and `loading` keep it focusable and
-     * make a press do nothing. A submit or reset button acts on its form.
+     * make a press do nothing. A submit or reset button acts on its form. As its form's default
+     * button, a submit button is what Enter in a single-line field of the form presses, so Enter
+     * submits nothing while it is disabled, busy or unavailable.
      * @a11yName Named by its default slot. The spinner and a `shortcut` hint are hidden from assistive
      * technology, and `shortcut` is also given as `aria-keyshortcuts`. `accessible-description` is
      * read as its description, not part of its name.
@@ -3419,7 +3421,9 @@ declare global {
      * `loading` adds `aria-busy`; an `unavailable` or loading button has `aria-disabled`.
      * @a11yKeyboard Tab focuses it; Enter and Space activate a button, and Enter follows a link.
      * `disabled` takes it out of the tab order; `unavailable` and `loading` keep it focusable and
-     * make a press do nothing. A submit or reset button acts on its form.
+     * make a press do nothing. A submit or reset button acts on its form. As its form's default
+     * button, a submit button is what Enter in a single-line field of the form presses, so Enter
+     * submits nothing while it is disabled, busy or unavailable.
      * @a11yName Named by its default slot. The spinner and a `shortcut` hint are hidden from assistive
      * technology, and `shortcut` is also given as `aria-keyshortcuts`. `accessible-description` is
      * read as its description, not part of its name.
@@ -5425,7 +5429,9 @@ declare namespace LocalJSX {
      * `loading` adds `aria-busy`; an `unavailable` or loading button has `aria-disabled`.
      * @a11yKeyboard Tab focuses it; Enter and Space activate a button, and Enter follows a link.
      * `disabled` takes it out of the tab order; `unavailable` and `loading` keep it focusable and
-     * make a press do nothing. A submit or reset button acts on its form.
+     * make a press do nothing. A submit or reset button acts on its form. As its form's default
+     * button, a submit button is what Enter in a single-line field of the form presses, so Enter
+     * submits nothing while it is disabled, busy or unavailable.
      * @a11yName Named by its default slot. The spinner and a `shortcut` hint are hidden from assistive
      * technology, and `shortcut` is also given as `aria-keyshortcuts`. `accessible-description` is
      * read as its description, not part of its name.
@@ -8509,7 +8515,9 @@ declare module "@stencil/core" {
              * `loading` adds `aria-busy`; an `unavailable` or loading button has `aria-disabled`.
              * @a11yKeyboard Tab focuses it; Enter and Space activate a button, and Enter follows a link.
              * `disabled` takes it out of the tab order; `unavailable` and `loading` keep it focusable and
-             * make a press do nothing. A submit or reset button acts on its form.
+             * make a press do nothing. A submit or reset button acts on its form. As its form's default
+             * button, a submit button is what Enter in a single-line field of the form presses, so Enter
+             * submits nothing while it is disabled, busy or unavailable.
              * @a11yName Named by its default slot. The spinner and a `shortcut` hint are hidden from assistive
              * technology, and `shortcut` is also given as `aria-keyshortcuts`. `accessible-description` is
              * read as its description, not part of its name.
