@@ -9,7 +9,6 @@ import {
   type FunctionalComponent,
 } from "@stencil/core";
 import { linkRel, oneOf, safeUrl } from "../../utils/controls-copies";
-import { formLeftToButton, submitImplicitly } from "../../utils/implicit-submission";
 import {
   BUTTON_SIZES,
   BUTTON_TYPES,
@@ -18,6 +17,23 @@ import {
   type ButtonType,
   type ButtonVariant,
 } from "./button-options";
+
+/** The native input types Enter submits a form from, which a submit button stops. */
+const SINGLE_LINE = new Set(["text", "search", "url", "tel", "email", "password", "number"]);
+
+interface SubmitCandidate extends Element {
+  readonly type?: unknown;
+  readonly href?: unknown;
+}
+
+/** A form's first submit button: a native one, an image input or an idg-button that is no link. */
+function defaultButton(form: HTMLFormElement): Element | undefined {
+  return (Array.from(form.elements) as SubmitCandidate[]).find(
+    (element) =>
+      (element.type === "submit" || (element.type === "image" && element.localName === "input")) &&
+      !element.href,
+  );
+}
 
 /**
  * A button, or a link drawn as one when it has an `href`. It is form associated, so a submit or
@@ -34,8 +50,8 @@ import {
  * @a11yKeyboard Tab focuses it; Enter and Space activate a button, and Enter follows a link.
  *   `disabled` takes it out of the tab order; `unavailable` and `loading` keep it focusable and
  *   make a press do nothing. A submit or reset button acts on its form. As its form's default
- *   button, a submit button is what Enter in a single-line field of the form presses, so Enter
- *   submits nothing while it is disabled, busy or unavailable.
+ *   button (its first submit button), one that is disabled, busy or unavailable keeps Enter in a
+ *   single-line field of the form from submitting it.
  * @a11yName Named by its default slot. The spinner and a `shortcut` hint are hidden from assistive
  *   technology, and `shortcut` is also given as `aria-keyshortcuts`. `accessible-description` is
  *   read as its description, not part of its name.
@@ -151,14 +167,17 @@ export class IdgButton {
     else native.removeAttribute("aria-disabled");
   }
 
-  // Enter in a native field of a form whose default button is this one. At window, the end of the
-  // keypress's path, so every listener before it can still cancel it.
+  // Enter in a native single-line field submits its form, and the browser looks for the default
+  // button, the first submit button, among native buttons only: past this one when it is disabled,
+  // busy or unavailable. As that default button, it cancels the keypress, at window, the end of its
+  // path. An available one lets the browser submit, with no submitter, as Enter in an idg-input does.
   @Listen("keypress", { target: "window" })
   handleWindowKeypress(event: KeyboardEvent): void {
-    const form = formLeftToButton(event, this.host);
-    if (!form) return;
-    event.preventDefault();
-    submitImplicitly(form);
+    const field = event.composedPath()[0];
+    if (event.key !== "Enter" || !this.isBlocked()) return;
+    if (!(field instanceof HTMLInputElement) || !SINGLE_LINE.has(field.type)) return;
+    const form = this.internals.form;
+    if (form && field.form === form && defaultButton(form) === this.host) event.preventDefault();
   }
 
   // Handled on the inner control, which every pointer and keyboard activation passes through,

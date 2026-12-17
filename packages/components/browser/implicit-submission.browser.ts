@@ -72,11 +72,15 @@ test.describe("Enter in an idg-input submits as Enter in a native input does", (
     expect(await pressEnter(page, "idg-idg-loading")).toEqual(native);
   });
 
-  test("Enter in a native field clicks an idg-button that is the default button", async ({
+  test("Enter in a native field submits past an available idg-button, with no submitter", async ({
     page,
   }) => {
     await open(page);
-    expect(await pressEnter(page, "mixed-idg-button")).toMatchObject({ submits: 1, clicks: 1 });
+    expect(await pressEnter(page, "mixed-idg-button")).toEqual({
+      submits: 1,
+      submitter: null,
+      clicks: 0,
+    });
   });
 
   test("Enter in a native field is stopped by an idg-button that cannot submit", async ({
