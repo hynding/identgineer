@@ -1212,8 +1212,11 @@ figcaption {
   text-align: start;
 }
 
+/* The mark and the sentence side by side where they fit, the sentence under the mark where the
+   name beside it would be wider than the footer (a phone with the text enlarged). */
 .site-footer-brand {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--idg-space-xs);
 }
