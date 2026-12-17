@@ -234,6 +234,38 @@ describe.skipIf(liveBackend === undefined)(
       expect(first.ingestKey).not.toBe(second.ingestKey);
     });
 
+    it("replaces the owner's key on request, after which the old key finds nothing", async () => {
+      const owner = await register(main(), "ingest-key-rotate");
+      const other = await register(main(), "ingest-key-rotate-other");
+      const property = await createProperty(main(), owner);
+      expect((await ingest(main(), batchText(), { key: property.ingestKey })).status).toBe(202);
+      // Another user cannot, and learns nothing: answered as a missing property.
+      const theirs = await api(
+        main(),
+        "POST",
+        `/api/properties/${property.documentId}/ingest-key`,
+        {
+          jwt: other.jwt,
+        },
+      );
+      expect(theirs.status, theirs.text).toBe(404);
+      const rotated = await api(
+        main(),
+        "POST",
+        `/api/properties/${property.documentId}/ingest-key`,
+        {
+          jwt: owner.jwt,
+          body: { data: { ingestKey: CHOSEN_KEY } },
+        },
+      );
+      expect(rotated.status, rotated.text).toBe(200);
+      const { ingestKey } = (rotated.body as { data: { ingestKey: string } }).data;
+      expect(ingestKey).toMatch(STRONG_KEY);
+      expect([property.ingestKey, CHOSEN_KEY]).not.toContain(ingestKey);
+      expect((await ingest(main(), batchText(), { key: property.ingestKey })).status).toBe(404);
+      expect((await ingest(main(), batchText(), { key: ingestKey })).status).toBe(202);
+    });
+
     it("never lets a client choose or change a key, so no one can claim or probe one", async () => {
       const alice = await register(main(), "ingest-key-alice");
       const mallory = await register(main(), "ingest-key-mallory");
