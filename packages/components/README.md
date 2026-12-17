@@ -1529,7 +1529,10 @@ The signed-in owner's page, in three sections: the profile (`displayName`, `bio`
 `idg-avatar` from `avatarSrc`), a password change (current, new and confirmation, with a read-only
 `username` idg-input laid out out of sight and out of the tab order, so a manager can tell the
 account, and the same said in visible text above the fields, part `password-account`: "Changing the
-password for {name}") and the sessions, each with "Sign out", plus "Sign out everywhere". Props
+password for {name}") and the sessions, each with "Sign out", plus "Sign out everywhere". Once a
+session is signed out, which the sessions' polite status says, its row goes and focus moves to the
+next session's "Sign out", else the previous one's, else the sessions heading, never to the page's
+body; while it is being signed out the buttons stay focusable (`unavailable`). Props
 `client`, `avatarSrc`, `headingLevel` (`heading-level`, 2 to 6, default 2, for the three section
 headings), `labels`, `clock`. Events `idgProfileSaved` (`{ profile }`), `idgPasswordChanged`,
 `idgSessionRevoked` (`{ id }`), `idgSignedOut` (`{ outcome, everywhere: true }`). Parts `details`,

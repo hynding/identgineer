@@ -1801,8 +1801,10 @@ export namespace Components {
      * @a11yKeyboard Native controls in document order: Tab moves and Enter submits a form, and in
      * either form a field left empty or refused takes focus (the first one in error). Every session
      * but the current device's has a button to sign it out, named with the device's name for a screen
-     * reader, and there is one to sign out everywhere. While signed out nothing here takes focus, and
-     * while the client does not know yet a skeleton stands in.
+     * reader, and there is one to sign out everywhere. Once a session is signed out its row goes, and
+     * focus moves to the next session's button, else the previous one's, else the sessions heading.
+     * While signed out nothing here takes focus, and while the client does not know yet a skeleton
+     * stands in.
      * @a11yName Each field has a visible label and its error tied to it; the current device is marked
      * with a badge in text. A saved form, a failed attempt and a signed-out session are announced
      * through an alert or a polite status.
@@ -4067,8 +4069,10 @@ declare global {
      * @a11yKeyboard Native controls in document order: Tab moves and Enter submits a form, and in
      * either form a field left empty or refused takes focus (the first one in error). Every session
      * but the current device's has a button to sign it out, named with the device's name for a screen
-     * reader, and there is one to sign out everywhere. While signed out nothing here takes focus, and
-     * while the client does not know yet a skeleton stands in.
+     * reader, and there is one to sign out everywhere. Once a session is signed out its row goes, and
+     * focus moves to the next session's button, else the previous one's, else the sessions heading.
+     * While signed out nothing here takes focus, and while the client does not know yet a skeleton
+     * stands in.
      * @a11yName Each field has a visible label and its error tied to it; the current device is marked
      * with a badge in text. A saved form, a failed attempt and a signed-out session are announced
      * through an alert or a polite status.
@@ -6559,8 +6563,10 @@ declare namespace LocalJSX {
      * @a11yKeyboard Native controls in document order: Tab moves and Enter submits a form, and in
      * either form a field left empty or refused takes focus (the first one in error). Every session
      * but the current device's has a button to sign it out, named with the device's name for a screen
-     * reader, and there is one to sign out everywhere. While signed out nothing here takes focus, and
-     * while the client does not know yet a skeleton stands in.
+     * reader, and there is one to sign out everywhere. Once a session is signed out its row goes, and
+     * focus moves to the next session's button, else the previous one's, else the sessions heading.
+     * While signed out nothing here takes focus, and while the client does not know yet a skeleton
+     * stands in.
      * @a11yName Each field has a visible label and its error tied to it; the current device is marked
      * with a badge in text. A saved form, a failed attempt and a signed-out session are announced
      * through an alert or a polite status.
@@ -8898,8 +8904,10 @@ declare module "@stencil/core" {
              * @a11yKeyboard Native controls in document order: Tab moves and Enter submits a form, and in
              * either form a field left empty or refused takes focus (the first one in error). Every session
              * but the current device's has a button to sign it out, named with the device's name for a screen
-             * reader, and there is one to sign out everywhere. While signed out nothing here takes focus, and
-             * while the client does not know yet a skeleton stands in.
+             * reader, and there is one to sign out everywhere. Once a session is signed out its row goes, and
+             * focus moves to the next session's button, else the previous one's, else the sessions heading.
+             * While signed out nothing here takes focus, and while the client does not know yet a skeleton
+             * stands in.
              * @a11yName Each field has a visible label and its error tied to it; the current device is marked
              * with a badge in text. A saved form, a failed attempt and a signed-out session are announced
              * through an alert or a polite status.
