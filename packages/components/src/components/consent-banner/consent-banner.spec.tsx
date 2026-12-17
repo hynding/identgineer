@@ -303,6 +303,8 @@ describe("idg-consent-banner and the preferences", () => {
     pressed(root, "idg-button.choose");
     expect(events.seen).toEqual([{ type: "idgConsentChoose", detail: undefined }]);
     expect(open).toHaveBeenCalledTimes(1);
+    // Named as the opener, for a browser that does not focus a button it clicks.
+    expect(open).toHaveBeenCalledWith(shadowOf(root).querySelector("idg-button.choose"));
   });
 
   it("opens a slotted preferences panel, drawing its slot only then if it is not modal", async () => {

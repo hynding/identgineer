@@ -30,6 +30,7 @@ import { ConsentChangeDetail, ConsentClient } from "./consent/consent-types";
 import { ConsentBannerLabels } from "./components/consent-banner/consent-banner-labels";
 import { ConsentPlacement } from "./components/consent-banner/consent-banner-options";
 import { ConsentPreferencesLabels } from "./components/consent-preferences/consent-preferences-labels";
+import { Element } from "@stencil/core";
 import { CoverHeight } from "./components/cover/cover-options";
 import { DialogCancelDetail, DialogCloseDetail, DialogOpenDetail, DialogSize } from "./components/dialog/dialog-options";
 import { DividerOrientation } from "./components/divider/divider-options";
@@ -95,6 +96,7 @@ export { ConsentChangeDetail, ConsentClient } from "./consent/consent-types";
 export { ConsentBannerLabels } from "./components/consent-banner/consent-banner-labels";
 export { ConsentPlacement } from "./components/consent-banner/consent-banner-options";
 export { ConsentPreferencesLabels } from "./components/consent-preferences/consent-preferences-labels";
+export { Element } from "@stencil/core";
 export { CoverHeight } from "./components/cover/cover-options";
 export { DialogCancelDetail, DialogCloseDetail, DialogOpenDetail, DialogSize } from "./components/dialog/dialog-options";
 export { DividerOrientation } from "./components/divider/divider-options";
@@ -972,7 +974,8 @@ export namespace Components {
      * closes it and returns focus to what opened it. Erase asks for a confirmation with its own two
      * buttons: focus goes to the one that keeps the choice, and keeping it returns focus to Erase,
      * in a modal as without one. A confirmed Erase returns focus to Erase when there is no modal; in a
-     * modal it closes the dialog, as Save does, and focus goes to what opened it, or to the page's
+     * modal it closes the dialog, as Save does, and focus goes to what opened it (the opener passed to
+     * `open()`, else what had focus as it opened), or to the page's
      * `main` landmark where that is no longer on the page (to the body where the page has no `main`).
      * @a11yName The switch is named "Analytics" and described by its explanation, and by the privacy
      * signal's note when one holds it off. Necessary storage is written as text, never as a control.
@@ -1005,8 +1008,9 @@ export namespace Components {
         "modal": boolean;
         /**
           * Opens the dialog when `modal`; otherwise moves focus to the panel's heading. Without a consent object there is nothing to choose, so it does nothing and says `false`.
+          * @param opener - The element that opened the dialog, which focus goes back to when it closes; by default what has focus as it opens. A browser that does not focus a button it clicks (Safari) leaves focus on the page's body, which is no place to give it back to.
          */
-        "open": () => Promise<boolean>;
+        "open": (opener?: Element) => Promise<boolean>;
     }
     /**
      * A block at least as tall as `min-height` that centres its content, with optional regions pinned
@@ -1042,7 +1046,8 @@ export namespace Components {
      * scroll is not locked. With `alert` it is an `alertdialog` described by its body.
      * @a11yKeyboard Focus moves in when it opens (to the first `autofocus` element, else the first
      * focusable element, else the dialog). When it closes, a modal dialog returns focus to what
-     * opened it; a non-modal one only if focus was inside it. Where the opener is gone, focus goes to
+     * opened it (the opener passed to `showModal()` or `show()`, else what had focus as it opened); a
+     * non-modal one only if focus was inside it. Where the opener is gone, focus goes to
      * the first focusable element of the nearest part of the page still there. Escape and the close
      * button dismiss it when `dismissible` (Escape does nothing otherwise); a click on the backdrop
      * dismisses a modal one when `close-on-backdrop` is also set. `idgCancel` can prevent any of
@@ -1093,13 +1098,15 @@ export namespace Components {
          */
         "open": boolean;
         /**
-          * Opens the dialog without a modal: the page stays usable and focus is not contained.
+          * Opens the dialog without a modal: the page stays usable and focus is not contained. Focus goes back to `opener` when it closes, where given, else to what had focus as it opened.
+          * @param opener - The element that opened the dialog. A browser that does not focus a button it clicks (Safari) leaves focus on the page's body, which is no place to give it back to.
          */
-        "show": () => Promise<void>;
+        "show": (opener?: Element) => Promise<void>;
         /**
-          * Opens the dialog as a modal: the rest of the page is inert until it closes.
+          * Opens the dialog as a modal: the rest of the page is inert until it closes. Focus goes back to `opener` when it closes, where given, else to what had focus as it opened.
+          * @param opener - The element that opened the dialog. A browser that does not focus a button it clicks (Safari) leaves focus on the page's body, which is no place to give it back to.
          */
-        "showModal": () => Promise<void>;
+        "showModal": (opener?: Element) => Promise<void>;
         /**
           * Width: `sm`, `md`, `lg`, or `full` for the whole viewport less a margin.
           * @default "md"
@@ -3564,7 +3571,8 @@ declare global {
      * closes it and returns focus to what opened it. Erase asks for a confirmation with its own two
      * buttons: focus goes to the one that keeps the choice, and keeping it returns focus to Erase,
      * in a modal as without one. A confirmed Erase returns focus to Erase when there is no modal; in a
-     * modal it closes the dialog, as Save does, and focus goes to what opened it, or to the page's
+     * modal it closes the dialog, as Save does, and focus goes to what opened it (the opener passed to
+     * `open()`, else what had focus as it opened), or to the page's
      * `main` landmark where that is no longer on the page (to the body where the page has no `main`).
      * @a11yName The switch is named "Analytics" and described by its explanation, and by the privacy
      * signal's note when one holds it off. Necessary storage is written as text, never as a control.
@@ -3620,7 +3628,8 @@ declare global {
      * scroll is not locked. With `alert` it is an `alertdialog` described by its body.
      * @a11yKeyboard Focus moves in when it opens (to the first `autofocus` element, else the first
      * focusable element, else the dialog). When it closes, a modal dialog returns focus to what
-     * opened it; a non-modal one only if focus was inside it. Where the opener is gone, focus goes to
+     * opened it (the opener passed to `showModal()` or `show()`, else what had focus as it opened); a
+     * non-modal one only if focus was inside it. Where the opener is gone, focus goes to
      * the first focusable element of the nearest part of the page still there. Escape and the close
      * button dismiss it when `dismissible` (Escape does nothing otherwise); a click on the backdrop
      * dismisses a modal one when `close-on-backdrop` is also set. `idgCancel` can prevent any of
@@ -5726,7 +5735,8 @@ declare namespace LocalJSX {
      * closes it and returns focus to what opened it. Erase asks for a confirmation with its own two
      * buttons: focus goes to the one that keeps the choice, and keeping it returns focus to Erase,
      * in a modal as without one. A confirmed Erase returns focus to Erase when there is no modal; in a
-     * modal it closes the dialog, as Save does, and focus goes to what opened it, or to the page's
+     * modal it closes the dialog, as Save does, and focus goes to what opened it (the opener passed to
+     * `open()`, else what had focus as it opened), or to the page's
      * `main` landmark where that is no longer on the page (to the body where the page has no `main`).
      * @a11yName The switch is named "Analytics" and described by its explanation, and by the privacy
      * signal's note when one holds it off. Necessary storage is written as text, never as a control.
@@ -5792,7 +5802,8 @@ declare namespace LocalJSX {
      * scroll is not locked. With `alert` it is an `alertdialog` described by its body.
      * @a11yKeyboard Focus moves in when it opens (to the first `autofocus` element, else the first
      * focusable element, else the dialog). When it closes, a modal dialog returns focus to what
-     * opened it; a non-modal one only if focus was inside it. Where the opener is gone, focus goes to
+     * opened it (the opener passed to `showModal()` or `show()`, else what had focus as it opened); a
+     * non-modal one only if focus was inside it. Where the opener is gone, focus goes to
      * the first focusable element of the nearest part of the page still there. Escape and the close
      * button dismiss it when `dismissible` (Escape does nothing otherwise); a click on the backdrop
      * dismisses a modal one when `close-on-backdrop` is also set. `idgCancel` can prevent any of
@@ -8599,7 +8610,8 @@ declare module "@stencil/core" {
              * closes it and returns focus to what opened it. Erase asks for a confirmation with its own two
              * buttons: focus goes to the one that keeps the choice, and keeping it returns focus to Erase,
              * in a modal as without one. A confirmed Erase returns focus to Erase when there is no modal; in a
-             * modal it closes the dialog, as Save does, and focus goes to what opened it, or to the page's
+             * modal it closes the dialog, as Save does, and focus goes to what opened it (the opener passed to
+             * `open()`, else what had focus as it opened), or to the page's
              * `main` landmark where that is no longer on the page (to the body where the page has no `main`).
              * @a11yName The switch is named "Analytics" and described by its explanation, and by the privacy
              * signal's note when one holds it off. Necessary storage is written as text, never as a control.
@@ -8632,7 +8644,8 @@ declare module "@stencil/core" {
              * scroll is not locked. With `alert` it is an `alertdialog` described by its body.
              * @a11yKeyboard Focus moves in when it opens (to the first `autofocus` element, else the first
              * focusable element, else the dialog). When it closes, a modal dialog returns focus to what
-             * opened it; a non-modal one only if focus was inside it. Where the opener is gone, focus goes to
+             * opened it (the opener passed to `showModal()` or `show()`, else what had focus as it opened); a
+             * non-modal one only if focus was inside it. Where the opener is gone, focus goes to
              * the first focusable element of the nearest part of the page still there. Escape and the close
              * button dismiss it when `dismissible` (Escape does nothing otherwise); a click on the backdrop
              * dismisses a modal one when `close-on-backdrop` is also set. `idgCancel` can prevent any of

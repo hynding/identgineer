@@ -108,6 +108,28 @@ test.describe("idg-dialog focus", () => {
     await expect(page.locator("#shadow-invoker button")).toBeFocused();
   });
 
+  // Safari does not focus a button it clicks, so what had focus as the dialog opened is the body: a
+  // page passes the button that opened it, and focus goes back there.
+  for (const method of ["showModal", "show"] as const) {
+    test(`returns to the opener given to ${method}(), which never took focus`, async ({ page }) => {
+      await openOverlays(page);
+      await page.evaluate((name) => {
+        const opener = document.getElementById("open-basic");
+        if (!opener) throw new Error("no opener");
+        opener.addEventListener("mousedown", (event) => event.preventDefault());
+        opener.addEventListener("click", () => {
+          void (document.getElementById("basic") as HTMLIdgDialogElement)[name](opener);
+        });
+      }, method);
+      await page.locator("#open-basic").click();
+      await expect(dialog(page, "basic")).toBeVisible();
+      await page.locator("#basic").locator('[part="close"]').focus();
+      await page.keyboard.press("Enter");
+      await expect(dialog(page, "basic")).toBeHidden();
+      expect(await focusedId(page)).toBe("open-basic");
+    });
+  }
+
   test("falls back to a neighbour, not the body, when the invoker was removed", async ({
     page,
   }) => {

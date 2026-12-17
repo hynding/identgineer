@@ -750,7 +750,10 @@ description, which is why tooltips use the description properties above.
 | `alert`           | `alert`             | boolean; `alertdialog`, described by body | `false` |
 | `closeLabel`      | `close-label`       | the close button's name                   | `Close` |
 
-- **Methods:** `show()` (non-modal), `showModal()`, `close(returnValue?)`.
+- **Methods:** `show(opener?)` (non-modal), `showModal(opener?)`, `close(returnValue?)`. Focus goes
+  back to `opener` when the dialog closes, where it is given, else to what had focus as it opened:
+  pass the button that opened it, since Safari does not focus a button it clicks and would leave
+  nothing but the page's body to go back to.
 - **Events:** `idgOpen` (`{ modal }`), `idgClose` (`{ returnValue, reason }`, the reason one of
   `escape`, `backdrop`, `close-button`, `method`, `form`) and `idgCancel` (`{ reason }`), cancelable,
   before a user dismissal (`escape`, `backdrop`, `close-button`); `preventDefault()` keeps it open.
@@ -1625,8 +1628,9 @@ respected and analytics are off. The choices are "Decline", "Accept analytics" (
 variant, size and look, in a row that shares its width equally or one to a line; Decline first in
 the DOM and the Tab order) and "Choose". No control closes it, and Escape or ignoring it means no
 consent. After a choice, focus goes back to the element that had it before the banner, else to
-the page's `<main>` (given `tabindex="-1"` only while it has focus), and a polite live region
-(part `status`) says "Analytics accepted." or "Analytics declined.".
+the page's `<main>` (or `role="main"`; the document's own, else the first inside a shadow tree, such
+as the one `idg-layout` draws; given `tabindex="-1"` only while it has focus), and a polite live
+region (part `status`) says "Analytics accepted." or "Analytics declined.".
 
 Its buttons never shrink below their longest word and padding (`min-inline-size: min-content`),
 whatever share of the row they are given: where two do not fit side by side the row breaks, and where
@@ -1717,8 +1721,10 @@ shown (part `decided`), formatted with `Intl.DateTimeFormat` in the language of 
 looked for through shadow roots.
 
 `modal` draws it in an `idg-dialog` (which holds and restores focus and closes on Escape,
-dropping an unsaved edit, which the live region says politely); `open()` (resolves `true`, or
-`false` without a consent object) and `close()` control the dialog. Not modal, `open()` moves
+dropping an unsaved edit, which the live region says politely); `open(opener?)` (resolves `true`,
+or `false` without a consent object) and `close()` control the dialog. Focus goes back to `opener`
+when the dialog closes, where it is given (the banner's "Choose" gives its own button), else to what
+had focus as it opened, and where that is gone to the page's main landmark as the banner does. Not modal, `open()` moves
 focus to the heading and `close()` does nothing. A successful save or erase in a dialog closes it
 and is said politely (part `status`). Props `consent`, `labels` (`ConsentPreferencesLabels`),
 `modal`, `heading-level`. Event `idgConsentChange` (`{ state }`, after a save or an erase made

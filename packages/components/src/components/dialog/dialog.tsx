@@ -63,7 +63,8 @@ function readSlots(host: HTMLElement): Slots {
  *   scroll is not locked. With `alert` it is an `alertdialog` described by its body.
  * @a11yKeyboard Focus moves in when it opens (to the first `autofocus` element, else the first
  *   focusable element, else the dialog). When it closes, a modal dialog returns focus to what
- *   opened it; a non-modal one only if focus was inside it. Where the opener is gone, focus goes to
+ *   opened it (the opener passed to `showModal()` or `show()`, else what had focus as it opened); a
+ *   non-modal one only if focus was inside it. Where the opener is gone, focus goes to
  *   the first focusable element of the nearest part of the page still there. Escape and the close
  *   button dismiss it when `dismissible` (Escape does nothing otherwise); a click on the backdrop
  *   dismisses a modal one when `close-on-backdrop` is also set. `idgCancel` can prevent any of
@@ -166,17 +167,29 @@ export class IdgDialog {
     else if (!open && this.native?.open === true) this.closeNative(undefined, "method");
   }
 
-  /** Opens the dialog without a modal: the page stays usable and focus is not contained. */
+  /**
+   * Opens the dialog without a modal: the page stays usable and focus is not contained. Focus goes
+   * back to `opener` when it closes, where given, else to what had focus as it opened.
+   *
+   * @param opener - The element that opened the dialog. A browser that does not focus a button it
+   *   clicks (Safari) leaves focus on the page's body, which is no place to give it back to.
+   */
   @Method()
-  show(): Promise<void> {
-    this.openNative(false);
+  show(opener?: Element): Promise<void> {
+    this.openNative(false, opener);
     return Promise.resolve();
   }
 
-  /** Opens the dialog as a modal: the rest of the page is inert until it closes. */
+  /**
+   * Opens the dialog as a modal: the rest of the page is inert until it closes. Focus goes back to
+   * `opener` when it closes, where given, else to what had focus as it opened.
+   *
+   * @param opener - The element that opened the dialog. A browser that does not focus a button it
+   *   clicks (Safari) leaves focus on the page's body, which is no place to give it back to.
+   */
   @Method()
-  showModal(): Promise<void> {
-    this.openNative(true);
+  showModal(opener?: Element): Promise<void> {
+    this.openNative(true, opener);
     return Promise.resolve();
   }
 
@@ -212,10 +225,10 @@ export class IdgDialog {
     this.focusInside = next !== null && isWithin(next, this.host);
   }
 
-  private openNative(modal: boolean): void {
+  private openNative(modal: boolean, opener?: Element): void {
     const native = this.native;
     if (!native || native.open) return;
-    this.invoker = deepActiveElement() ?? undefined;
+    this.invoker = opener ?? deepActiveElement() ?? undefined;
     this.invokerAncestors = this.invoker ? shadowIncludingAncestors(this.invoker) : [];
     native.returnValue = "";
     if (modal) native.showModal();
