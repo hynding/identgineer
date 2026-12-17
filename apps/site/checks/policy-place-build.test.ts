@@ -55,8 +55,12 @@ const server = createServer((request, response) => {
 server.listen(Number(port), "127.0.0.1", () => console.log(String(server.address().port)));
 `;
 
-/** The CMS's process and its origin, once it listens. */
-function startCms(): Promise<{ cms: ChildProcess; origin: string }> {
+/**
+ * The CMS's process, handed back at once so that it is stopped whatever happens next, and its origin
+ * once it listens. Neither the process nor its output keeps the worker alive: the pipe is closed
+ * once the port is read, and the process is unreferenced.
+ */
+function startCms(): { cms: ChildProcess; origin: Promise<string> } {
   // Any free port unless one is named, as a machine shared with other suites may need.
   const port = process.env.IDG_SITE_CHECKS_CMS_PORT ?? "0";
   const cms = spawn(
@@ -64,15 +68,18 @@ function startCms(): Promise<{ cms: ChildProcess; origin: string }> {
     ["--input-type=module", "-e", CMS, collection([SECURITY_RECORD]), collection([]), port],
     { stdio: ["ignore", "pipe", "inherit"] },
   );
-  return new Promise((resolve, reject) => {
+  cms.unref();
+  const origin = new Promise<string>((resolve, reject) => {
     cms.once("error", reject);
     cms.once("exit", (code) => {
       reject(new Error(`The CMS stopped (${String(code)})`));
     });
     cms.stdout.once("data", (data: Buffer) => {
-      resolve({ cms, origin: `http://127.0.0.1:${data.toString().trim()}` });
+      cms.stdout.destroy();
+      resolve(`http://127.0.0.1:${data.toString().trim()}`);
     });
   });
+  return { cms, origin };
 }
 
 // The build holds a page's policy at a place of its own until every page is rendered
@@ -83,9 +90,9 @@ describe.skipIf(!built)("a page whose content shows a meta policy with a placeho
   let folder: string | undefined;
 
   beforeAll(async () => {
-    const started = await startCms();
+    const started = startCms();
     cms = started.cms;
-    folder = buildWithBackend(WWW, started.origin, "pk_site_checks_0123456789");
+    folder = buildWithBackend(WWW, await started.origin, "pk_site_checks_0123456789");
   }, 120_000);
 
   afterAll(() => {
