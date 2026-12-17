@@ -207,7 +207,7 @@ Unknown `variant`, `size` and `type` values fall back to the defaults.
 - **Events:** the native `click` only. It is not delivered while `disabled`, `loading` or
   `unavailable`.
 - **Form:** form-associated. `type="submit"` calls `form.requestSubmit()` and `type="reset"` calls
-  `form.reset()` on the owning form. A disabled or loading button does nothing. Veto a submission on
+  `form.reset()` on the owning form. A disabled, loading or unavailable button does nothing. Veto a submission on
   the form's `submit` event, not on the button's `click`.
 - **Loading:** sets `aria-busy="true"` and `aria-disabled="true"` and keeps the control focusable.
   The spinner rotates only where `--idg-motion-enabled` is `1` and `prefers-reduced-motion` is not
@@ -405,7 +405,8 @@ happens while an input method is composing, nor with Control, Alt or Meta held (
 submits), nor for a key event a script dispatches (`isTrusted` false), which a native input ignores
 too. The default button (the first submit button among the form's elements: a native submit button
 or an `idg-button type="submit"` without an `href`, which is a link and is never followed) is
-clicked, so its click listeners run; a disabled or `loading` default button stops the submission.
+clicked, so its click listeners run; a disabled, `loading` or `unavailable` default button stops the
+submission.
 Without a submit button, the form is submitted only when it has no other text field; as in Chromium,
 a date or time field does not count. Two differences from a native input remain. A listener that
 stops the keypress from reaching the element (`stopPropagation()` in the capture phase at `window`

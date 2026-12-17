@@ -230,8 +230,8 @@ export const MOST_WARNINGS = 50;
 /**
  * The build's warnings. What it said of single records and items is capped, and counted past the
  * cap; what it fell back to always follows: a line for each page drawn from its static copy (or one for
- * all pages), one if the pages or the navigation items were cut short, and one if the navigation
- * could not be read.
+ * all pages), one for the pages and one for the navigation items if either was cut short, and one if
+ * the navigation could not be read.
  */
 class Warnings {
   private readonly details: string[] = [];
@@ -281,34 +281,34 @@ function pagesFrom(
     else warnings.detail(`${line}; this copy is left out`);
   };
   records.forEach((record, index) => {
-    let name = `record ${String(index + 1)}`;
-    let slug: string | undefined;
-    // Whatever a record holds, it can cost the build its own page and no more.
-    try {
-      if (!isRecord(record) || typeof record.slug !== "string") {
-        warnings.detail(`CMS: ${name} has no slug; it is left out`);
-        return;
-      }
-      if (!isSlug(record.slug)) {
-        warnings.detail(`CMS: ${name} is no page of the site; it is left out`);
-        return;
-      }
-      name = `page "${record.slug}"`;
-      if (!known.has(record.slug)) {
-        warnings.detail(`CMS: ${name} is no page of the site; it is left out`);
-        return;
-      }
-      slug = record.slug;
-      if (found.has(slug)) {
-        warnings.detail(`CMS: ${name} is there twice; the first is used`);
-        return;
-      }
-      const reason = pageFrom(record, slug, { paths, found, parsePage });
-      if (reason !== undefined) refuse(slug, `CMS: ${name} ${reason}`);
-    } catch {
-      if (slug === undefined) warnings.detail(`CMS: ${name} could not be read; it is left out`);
-      else refuse(slug, `CMS: ${name} could not be read`);
+    const number = `record ${String(index + 1)}`;
+    if (!isRecord(record) || typeof record.slug !== "string") {
+      warnings.detail(`CMS: ${number} has no slug; it is left out`);
+      return;
     }
+    if (!isSlug(record.slug)) {
+      warnings.detail(`CMS: ${number} is no page of the site; it is left out`);
+      return;
+    }
+    if (!known.has(record.slug)) {
+      warnings.detail(`CMS: page "${record.slug}" is no page of the site; it is left out`);
+      return;
+    }
+    const slug = record.slug;
+    // Copies of one page are told apart by their place in the answer.
+    const name = `page "${slug}" (${number})`;
+    if (found.has(slug)) {
+      warnings.detail(`CMS: ${name} is there again; an earlier copy is used`);
+      return;
+    }
+    // Whatever a record holds, it can cost the build its own page and no more.
+    let reason: string | undefined;
+    try {
+      reason = pageFrom(record, slug, { paths, found, parsePage });
+    } catch {
+      reason = "could not be read";
+    }
+    if (reason !== undefined) refuse(slug, `CMS: ${name} ${reason}`);
   });
   return { found, refused };
 }
@@ -319,7 +319,7 @@ interface PageContext {
   readonly parsePage: typeof parseContentPage;
 }
 
-/** Takes the first copy of a page of the site into `found`, or says why it is refused. */
+/** Takes a copy of a page of the site into `found`, or says why it is refused. */
 function pageFrom(
   record: Record<string, unknown>,
   slug: string,

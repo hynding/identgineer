@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 // happy-dom is a dependency of other workspace packages, not of the root, so it is found from one of them
@@ -10,12 +11,13 @@ interface DomElement {
   readonly attributes: ArrayLike<{ name: string; value: string }>;
   /** The inert document fragment of a `<template>`: its elements are not in the document's own list. */
   readonly content?: { querySelectorAll(selector: string): Iterable<DomElement> };
+  readonly childElementCount: number;
   hasAttribute(name: string): boolean;
 }
 interface DomWindow {
   readonly document: {
     write(html: string): void;
-    querySelector(selector: string): unknown;
+    querySelector(selector: string): DomElement | null;
     querySelectorAll(selector: string): Iterable<DomElement>;
   };
   readonly happyDOM: { close(): Promise<void> };
@@ -44,6 +46,13 @@ const URL_ATTRIBUTES = [
 const SRCSET_ATTRIBUTES = ["srcset", "imagesrcset"];
 // What an SVG animation may change into: a URL, when the attribute it animates is one.
 const ANIMATION_VALUES = ["to", "from", "by", "values"];
+
+// Elements whose content a browser reads as text, up to their end tag or the end of the page. The
+// parser used here reads elements inside them where a browser has text: one left open takes in the
+// rest of the page, and its markup is never run. `<noscript>` is not among them: markup inside a
+// closed one is what a browser without scripting shows, and its rules are checked. A browser with
+// scripting reads it as text, though, so one that never closes is refused (see endOfPageRead).
+const TEXT_ONLY = ["textarea", "title", "xmp", "iframe", "noembed", "noframes", "plaintext"];
 
 const isSpace = (character: string | undefined) =>
   character === " " ||
@@ -212,6 +221,42 @@ const HAPPY_DOM = createRequire(
   new URL("../../packages/variations/package.json", import.meta.url),
 ).resolve("happy-dom");
 
+type HappyWindow = new (options: object) => DomWindow;
+const WINDOW_SETTINGS = {
+  settings: {
+    disableJavaScriptEvaluation: true,
+    disableJavaScriptFileLoading: true,
+    disableCSSFileLoading: true,
+  },
+};
+
+/**
+ * Whether the end of the page is reached when `<noscript>` is read as a browser with scripting reads it,
+ * as text up to its end tag. happy-dom reads it as markup, and ends it at `</body>`, so it is read again
+ * with the parser's own table saying otherwise for that one parse: the parse is synchronous, and the table
+ * is put back before anything else can run.
+ */
+async function endOfPageRead(html: string, marker: string, Window: HappyWindow): Promise<boolean> {
+  const { default: elementConfig } = (await import(
+    pathToFileURL(join(dirname(HAPPY_DOM), "config", "HTMLElementConfig.js")).href
+  )) as { default: Record<string, { contentModel: string }> };
+  const noscript = elementConfig.noscript;
+  if (noscript === undefined) throw new Error("happy-dom no longer describes <noscript>");
+  const window = new Window(WINDOW_SETTINGS);
+  const asMarkup = noscript.contentModel;
+  try {
+    noscript.contentModel = "rawText";
+    window.document.write(`${html}<i id="${marker}"></i>`);
+  } finally {
+    noscript.contentModel = asMarkup;
+  }
+  try {
+    return window.document.querySelector(`#${marker}`) !== null;
+  } finally {
+    await window.happyDOM.close();
+  }
+}
+
 /**
  * What a page holds that a strict policy would refuse, found by parsing it as a browser does (a regular
  * expression cannot read HTML: the case and the spacing of a tag are the parser's to decide). A script
@@ -222,16 +267,8 @@ export async function inlineCodeProblems(
   html: string,
   base = "https://page.test/",
 ): Promise<string[]> {
-  const { Window } = (await import(pathToFileURL(HAPPY_DOM).href)) as {
-    Window: new (options: object) => DomWindow;
-  };
-  const window = new Window({
-    settings: {
-      disableJavaScriptEvaluation: true,
-      disableJavaScriptFileLoading: true,
-      disableCSSFileLoading: true,
-    },
-  });
+  const { Window } = (await import(pathToFileURL(HAPPY_DOM).href)) as { Window: HappyWindow };
+  const window = new Window(WINDOW_SETTINGS);
   try {
     // A parser that meets an element it cannot close reads the rest of the page as its text, and the
     // end of the page then never appears: the marker says whether everything was read.
@@ -239,10 +276,20 @@ export async function inlineCodeProblems(
     const marker = `end-of-page-${randomUUID()}`;
     window.document.write(`${html}<i id="${marker}"></i>`);
     const problems: string[] = [];
-    if (window.document.querySelector(`#${marker}`) === null) {
+    if (
+      window.document.querySelector(`#${marker}`) === null ||
+      !(await endOfPageRead(html, marker, Window))
+    ) {
       problems.push("markup that does not close, so that the rest of the page was not read");
     }
     const elements = withTemplateContents([...window.document.querySelectorAll("*")]);
+    for (const element of elements) {
+      if (TEXT_ONLY.includes(element.localName) && element.childElementCount > 0) {
+        problems.push(
+          `markup inside a <${element.localName}>, which a browser reads as text: one that does not close takes in the rest of the page`,
+        );
+      }
+    }
     return [
       ...problems,
       ...snapshotProblems(

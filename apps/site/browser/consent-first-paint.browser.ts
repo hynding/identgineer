@@ -145,9 +145,14 @@ test.describe("the consent banner from the first paint @account-consent", () => 
         expect(prerendered?.name).toBe("Analytics choice");
         expect(prerendered?.buttons).toHaveLength(3);
         await withClientBuild(page);
-        await page.goto(path);
+        // The client build is held back, so the page is measured before it hydrates.
+        const release = await heldClientBuild(page);
+        await page.goto(path, { waitUntil: "commit" });
+        await expect.poll(() => bannerSeen(page)).toEqual(prerendered);
         await page.evaluate(() => document.fonts.ready);
+        expect(await page.evaluate((tag) => customElements.get(tag), component)).toBeUndefined();
         const beforeHydration = await shiftsOf(page);
+        release();
         await hydratedPage(page, component);
         await hydratedPage(page, "idg-consent-banner.site-consent");
         expect(await bannerSeen(page)).toEqual(prerendered);

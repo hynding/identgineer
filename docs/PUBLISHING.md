@@ -64,7 +64,11 @@ statement (read from npm 11.21.3's own code, `lib/utils/oidc.js`, `libnpmpublish
 `GITHUB_RUN_ID`, `GITHUB_SERVER_URL`, `GITHUB_SHA`, `GITHUB_WORKFLOW_REF` and
 `RUNNER_ENVIRONMENT`. No `npm_config_…` variable reaches npm; that matters because npm reads them
 before any file, and `npm_config_globalconfig` even beats `--globalconfig`. So no `.npmrc` and no
-variable chooses where npm publishes or what it publishes with.
+variable chooses where npm publishes or what it publishes with. It also means no proxy or CA
+variable (`HTTPS_PROXY`, `NODE_EXTRA_CA_CERTS`, `npm_config_cafile`) reaches npm: the publish job
+runs on GitHub-hosted runners only, which reach the registry directly. When a publish fails, the job
+prints npm's debug log (written in that home, which is removed afterwards, with npm's secrets
+redacted) before it stops.
 The guard refuses a real publish while any of these holds, and the dry run lists them: a placeholder
 remains in `scripts/release/settings.ts`; a tarball's `package.json` is `private`, has a `publishConfig` (pnpm applies it while packing and leaves none, and one left would
 still set npm's registry or dist-tag), or has a pre-release version (the release sets

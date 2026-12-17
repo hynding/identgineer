@@ -9,6 +9,7 @@ use App\Deploy\DeploymentCheckCommand;
 use App\Deploy\MigrationsPendingCommand;
 use App\Deploy\ReleaseHeader;
 use App\Ingest\IngestDatabaseFailures;
+use App\Ingest\ServerOwnedIngestKey;
 use App\Security\DeploymentGuard;
 use App\Security\GuardedPublicDisk;
 use App\Security\RefuseMisnamedUploads;
@@ -44,7 +45,8 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        IngestDatabaseFailures::register($this->app->make(ExceptionHandler::class));
+        ServerOwnedIngestKey::register();
+        IngestDatabaseFailures::register($this->app->make(ExceptionHandler::class), servesRequests: ! $this->app->runningInConsole());
         $kernel = $this->app->make(Kernel::class);
         if ($kernel instanceof HttpKernel) {
             // First of the global middleware: nothing else runs for a refused request.

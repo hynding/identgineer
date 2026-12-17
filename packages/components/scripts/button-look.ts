@@ -331,8 +331,10 @@ function checkChoice(nodes: readonly Node[], choice: LookChoice): void {
 }
 
 const NEWLINE = /[\n\r\f]/;
+/** CSS's whitespace, which JavaScript's `\s` is wider than: a no-break space is a name's character. */
+const WHITESPACE = /[ \t\n\r\f]/;
 /** What separates tokens of itself: whitespace, a block's braces and punctuation, a comment. */
-const SEPARATOR = /^$|[\s{}();,:/]/;
+const SEPARATOR = /^$|[ \t\n\r\f{}();,:/]/;
 
 /**
  * Whether text on both sides of a comment would run together once it is taken out: an escaped
@@ -351,7 +353,7 @@ function escapeEnd(css: string, index: number): number {
   while (end < index + 7 && /[0-9a-f]/i.test(css.charAt(end))) end++;
   if (end === index + 1) return index + 2;
   if (css.startsWith("\r\n", end)) return end + 2;
-  return /[\s]/.test(css.charAt(end)) ? end + 1 : end;
+  return WHITESPACE.test(css.charAt(end)) ? end + 1 : end;
 }
 
 /** Whether a name before a comment would become a function's once the comment is taken out. */
@@ -365,7 +367,7 @@ function unquotedUrl(css: string, index: number): boolean {
     return false;
   }
   let at = index + 4;
-  while (/\s/.test(css.charAt(at))) at++;
+  while (WHITESPACE.test(css.charAt(at))) at++;
   return !/^["')]?$/.test(css.charAt(at));
 }
 

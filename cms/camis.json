@@ -462,6 +462,13 @@
       "method": "GET",
       "path": "/properties/:id/summary",
       "throttle": { "perMinute": 60 }
+    },
+    {
+      "name": "RotateIngestKey",
+      "contentType": "Property",
+      "method": "POST",
+      "path": "/properties/:id/ingest-key",
+      "throttle": { "perMinute": 10 }
     }
   ],
   "schedules": [{ "name": "PurgeExpiredEvents", "cron": "17 3 * * *" }]

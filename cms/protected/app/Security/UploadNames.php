@@ -17,22 +17,25 @@ final class UploadNames
 {
     /**
      * Extensions a host hands to a handler (PHP, CGI, server-side includes, a page run as PHP; as
-     * protected/public/.htaccess refuses them) or that a browser runs script in.
+     * protected/public/.htaccess refuses them; Apache's type maps and as-is files, ColdFusion) or
+     * that a browser runs script in.
      */
-    private const RUN = '/^(?:php\d*|phtml|pht|phar|phps|pgif|inc|cgi|pl|py|sh|s?html?|xhtml|svgz?|xml|xsl|xslt|js|mjs|swf)$/';
+    private const RUN = '/^(?:php\d*|phtml|pht|phar|phps|pgif|inc|cgi|pl|py|sh|s?html?|xhtml|svgz?|xml|xsl|xslt|js|mjs|swf|var|asis|cfml?|cfc)$/';
 
     /** Files a host reads its settings from, whatever they begin with. */
     private const HOST_SETTINGS = ['web.config'];
 
     /**
      * Why no file may be stored at $path (a name, or a path of folders and a name); null when one may.
-     * A name beginning with a dot (.htaccess, .user.ini) is a host's settings or hidden; every part of
-     * every name after its first dot is checked, as a host's handler runs `x.php.png`.
+     * A name beginning with a dot (.htaccess, .user.ini) is a host's settings or hidden, and one
+     * ending in a dot or a space is another name on a Windows host, which drops them (`x.php `,
+     * `web.config.`); every part of every name after its first dot is checked, as a host's handler
+     * runs `x.php.png`.
      */
     public static function pathRefusal(string $path): ?string
     {
         foreach (explode('/', strtolower($path)) as $name) {
-            if (str_starts_with($name, '.') || in_array($name, self::HOST_SETTINGS, true)) {
+            if (str_starts_with($name, '.') || rtrim($name, '. ') !== $name || in_array($name, self::HOST_SETTINGS, true)) {
                 return "File name '{$name}' is not allowed";
             }
             foreach (array_slice(explode('.', $name), 1) as $extension) {

@@ -212,8 +212,8 @@ describe("the authenticated role", () => {
   });
 
   // The handler is the ownership check: it answers only for the caller's own property.
-  it("calls the property summary and no other endpoint, and lists no services", () => {
-    expect(authenticated.endpoints ?? []).toEqual(["PropertySummary"]);
+  it("calls the property summary and the key's rotation and no other endpoint, and lists no services", () => {
+    expect(authenticated.endpoints ?? []).toEqual(["PropertySummary", "RotateIngestKey"]);
     expect(authenticated.services ?? []).toEqual([]);
   });
 

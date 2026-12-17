@@ -540,6 +540,17 @@ describe("the browser install action, run", () => {
     return { run, left, sudoed, sources };
   }
 
+  // The tests run the script with its directory replaced by a temporary one, so they would not see
+  // an override from the environment put back in: the script reads no variable it does not set.
+  it("takes the sources directory from no variable of the environment", () => {
+    const script = scriptOf("Remove the Microsoft package source");
+    expect(script).toContain(`dir="${APT_DIRECTORY}"\n`);
+    const read = new Set(
+      [...script.matchAll(/\$\{?([A-Za-z_][A-Za-z0-9_]*)/g)].map((match) => match[1]),
+    );
+    expect([...read].sort()).toEqual(["dir", "remaining"]);
+  });
+
   it(
     "removes the source whether it is a .list or a deb822 .sources file, and keeps the others",
     () => {

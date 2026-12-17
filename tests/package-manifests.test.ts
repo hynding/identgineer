@@ -86,8 +86,9 @@ describe.each(SHIPPED_PACKAGE_DIRECTORIES)("the manifest of %s", (directory) => 
   });
 
   // A user of a package needs less than the repository does: building the Angular package is what
-  // needs Node 22.22.3.
-  it("states the Node versions the packages are tested on, from 22.13", () => {
+  // needs Node 22.22.3. 22.13 is what the packages state, not a version CI runs: CI runs the newest
+  // Node 22, and the tarball gate's import check needs 22.15.
+  it("states the oldest Node the packages support, 22.13", () => {
     expect(manifest.engines?.node).toBe(">=22.13");
   });
 });

@@ -14,6 +14,9 @@ import {
   SCRIPT,
 } from "./fake-php";
 
+/** The sha256 of the config/api.ts camis writes for Strapi today, as its manifest gives it. */
+const CAMIS_STRAPI_API = "727ec48fe06420e82e2215bbcc39ad09cbf66374286fef746ec2af298cf73c7d";
+
 const run = (camisDir: string | undefined) => {
   const env: NodeJS.ProcessEnv = { ...process.env, CAMIS_DIR: camisDir };
   if (camisDir === undefined) delete env.CAMIS_DIR;
@@ -87,6 +90,35 @@ describe("cms/scripts/live-backend.js", () => {
       ]);
       expect(hiding.filter(([, hide]) => hide === "false")).toEqual([["true", "false"]]);
       expect(hiding.filter(([, hide]) => hide === "true")).toHaveLength(9);
+    },
+  );
+
+  it(
+    "gives the server the ingestion tests break a log of its own, and names each server's log",
+    { timeout: 30_000 },
+    () => {
+      const setup = fake();
+      const check = [
+        "const b = require(process.env.IDENTITY_LIVE_BACKEND);",
+        "const own = b.servers.ingestLimited.log;",
+        "const shared = Object.values(b.servers).filter((s) => s.name !== 'ingestLimited');",
+        "process.exit(own !== b.mailLog && shared.every((s) => s.log === b.mailLog) ? 0 : 3);",
+      ].join(" ");
+      const result = runFake(setup, [NODE, "-e", check]);
+      expect(result.stderr).toBe("");
+      expect(result.status).toBe(0);
+      const servers = booted(setup.records("server.jsonl"));
+      const own = join(setup.live, "ingestLimited.app.log");
+      const ingest = servers.filter((server) =>
+        server.env.DB_DATABASE?.endsWith("ingestLimited.sqlite"),
+      );
+      expect(ingest).toHaveLength(1);
+      expect(ingest[0]?.args).toContain(`error_log=${own}`);
+      expect(ingest[0]?.env.LOG_CHANNEL).toBe("errorlog");
+      for (const server of servers.filter((other) => !ingest.includes(other))) {
+        expect(server.args.join(" ")).not.toContain("error_log");
+        expect(server.env.LOG_CHANNEL).toBe("single");
+      }
     },
   );
 
@@ -252,6 +284,88 @@ describe("cms/scripts/live-backend.js", () => {
       // The testing environment comes from phpunit.xml, not from the servers' settings.
       expect(phpunit?.env.APP_ENV).toBeUndefined();
       expect(phpunit?.env.DB_CONNECTION).toBeUndefined();
+    },
+  );
+
+  it(
+    "stops before the PHPUnit tests when camis generates a file the protected code replaces",
+    { timeout: 30_000 },
+    () => {
+      const setup = fake({
+        manifest: [
+          { path: "app/Hooks/IngestEvent.php", mode: "seed" },
+          { path: "app/Providers/AppServiceProvider.php", mode: "overwrite" },
+        ],
+      });
+      const result = runFake(setup, [NODE, "-e", ""]);
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain(
+        "camis now generates app/Providers/AppServiceProvider.php, which cms/protected replaces",
+      );
+      expect(result.stderr).not.toContain("app/Hooks/IngestEvent.php");
+      expect(setup.records("phpunit.jsonl")).toEqual([]);
+      expect(setup.records("server.jsonl")).toEqual([]);
+    },
+  );
+
+  it(
+    "stops before the PHPUnit tests when camis generates for Strapi a file the protected code replaces",
+    { timeout: 30_000 },
+    () => {
+      const setup = fake({
+        strapiManifest: [
+          { path: "src/hooks/issue-ingest-key.ts", mode: "seed" },
+          { path: "src/api/property/controllers/rotate-ingest-key.ts", mode: "overwrite" },
+        ],
+      });
+      const result = runFake(setup, [NODE, "-e", ""]);
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain(
+        "camis now generates src/api/property/controllers/rotate-ingest-key.ts for Strapi, which cms/protected replaces",
+      );
+      expect(result.stderr).not.toContain("src/hooks/issue-ingest-key.ts");
+      expect(setup.records("phpunit.jsonl")).toEqual([]);
+    },
+  );
+
+  it(
+    "takes the protected config/api.ts over the one camis generates for Strapi, which it replaces on purpose, while camis' file is the one it was written against",
+    { timeout: 30_000 },
+    () => {
+      const setup = fake({
+        strapiManifest: [{ path: "config/api.ts", mode: "overwrite", sha256: CAMIS_STRAPI_API }],
+      });
+      const result = runFake(setup, [NODE, "-e", ""]);
+      expect(result.stderr).toBe("");
+      expect(result.status).toBe(0);
+    },
+  );
+
+  it(
+    "stops before the PHPUnit tests when camis' config/api.ts for Strapi changes, so the protected one is read again",
+    { timeout: 30_000 },
+    () => {
+      const changed = "0".repeat(64);
+      const setup = fake({
+        strapiManifest: [{ path: "config/api.ts", mode: "overwrite", sha256: changed }],
+      });
+      const result = runFake(setup, [NODE, "-e", ""]);
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain(
+        `camis' config/api.ts for Strapi has changed (sha256 ${changed}, not ${CAMIS_STRAPI_API})`,
+      );
+      expect(setup.records("phpunit.jsonl")).toEqual([]);
+    },
+  );
+
+  it(
+    "takes the protected copy of a stub camis seeds, and of a file camis does not write",
+    { timeout: 30_000 },
+    () => {
+      const setup = fake({ manifest: [{ path: "app/Hooks/IngestEvent.php", mode: "seed" }] });
+      const result = runFake(setup, [NODE, "-e", ""]);
+      expect(result.stderr).toBe("");
+      expect(result.status).toBe(0);
     },
   );
 

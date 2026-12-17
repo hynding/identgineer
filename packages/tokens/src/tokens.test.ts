@@ -113,6 +113,12 @@ describe("built tokens", () => {
     expect(files["tokens.css"]).toMatch(/--idg-space-m: clamp\(/);
   });
 
+  // Every layout overrides it, so only the emitted default shows a bare 0 slipping back in, which
+  // would make a calc() on the inset invalid wherever no layout is set.
+  it("emits the default inset of pinned chrome as a length", () => {
+    expect(files["tokens.css"]).toMatch(/--idg-layout-sticky-inset: \d+(\.\d+)?(px|rem|em);/);
+  });
+
   it("makes the default theme answer to a bare :root and only that theme", () => {
     expect(files["themes/aurora.css"]).toContain(":where(:root)");
     for (const id of THEME_IDS.filter((candidate) => candidate !== "aurora")) {

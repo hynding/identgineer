@@ -4,15 +4,22 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Ingest;
 
+use App\Http\Controllers\Api\CamisEndpoints;
+use App\Http\Middleware\StrapiEndpointCors;
+use App\Http\Middleware\StrapiEndpointGuard;
+use App\Http\Middleware\StrapiPublicRoute;
 use App\Hooks\IngestEvent;
+use App\Ingest\IngestDatabaseFailures;
 use App\Models\Property;
 use App\Models\User;
 use App\Support\StrapiError;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Cache\RateLimiter;
+use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
@@ -59,11 +66,11 @@ final class IngestDatabaseOutageTest extends TestCase
         return json_encode(['v' => 1, 'sentAt' => $now, 'transport' => 'fetch', 'events' => [['id' => 'AAAAAAAAAAAAAAAAAAAAAA', 'name' => 'page_view', 'at' => $now]]], JSON_THROW_ON_ERROR);
     }
 
-    private function ingest(): TestResponse
+    private function ingest(string $path = '/api/ingest/events'): TestResponse
     {
         $body = self::body();
 
-        return $this->call('POST', '/api/ingest/events', [], [], [], [
+        return $this->call('POST', $path, [], [], [], [
             'CONTENT_TYPE' => 'application/json',
             'CONTENT_LENGTH' => (string) strlen($body),
             'HTTP_ORIGIN' => self::ORIGIN,
@@ -108,6 +115,30 @@ final class IngestDatabaseOutageTest extends TestCase
         } catch (StrapiError $error) {
             $this->assertSame(503, $error->status);
         }
+    }
+
+    public function test_the_ingestion_endpoint_answers_503_whatever_path_the_app_gives_it(): void
+    {
+        // As routes/api.php declares it, under another prefix than Laravel's default api/.
+        Route::middleware(['api', StrapiPublicRoute::class])->prefix('v2')->group(function (): void {
+            Route::post('/ingest/events', CamisEndpoints::class)->defaults('camis.endpoint', 'IngestEvent')->middleware([StrapiEndpointCors::class, StrapiEndpointGuard::class]);
+        });
+        Schema::rename('cache', 'cache_gone');
+        $this->ingest('/v2/ingest/events')->assertStatus(503)->assertJsonPath('error.name', 'ServiceUnavailableError');
+    }
+
+    public function test_an_exception_handler_that_is_not_laravels_fails_at_boot_when_serving_requests(): void
+    {
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('IngestDatabaseFailures');
+        IngestDatabaseFailures::register($this->createMock(ExceptionHandler::class), servesRequests: true);
+    }
+
+    public function test_a_console_handler_such_as_collisions_is_left_alone_as_no_request_reaches_it(): void
+    {
+        $handler = $this->createMock(ExceptionHandler::class);
+        $handler->expects($this->never())->method($this->anything());
+        IngestDatabaseFailures::register($handler, servesRequests: false);
     }
 
     public function test_a_database_failure_on_another_api_route_keeps_camis_answer(): void

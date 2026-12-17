@@ -16,9 +16,15 @@ final class IssueIngestKey implements IssueIngestKeyHook
     /** Random characters after pk_: 40 letters and digits (238 bits), within Property.ingestKey's 32 to 61. */
     public const RANDOM_LENGTH = 40;
 
-    /** Ignores the key the client sent: a client never chooses its key. Str::random reads random_bytes. */
+    /** Ignores the key the client sent: a client never chooses its key. */
     public function run(array $input): array
     {
-        return ['ingestKey' => 'pk_'.Str::random(self::RANDOM_LENGTH)];
+        return ['ingestKey' => self::newKey()];
+    }
+
+    /** A key no client chose, for a new property or a rotation (RotateIngestKey). Str::random reads random_bytes. */
+    public static function newKey(): string
+    {
+        return 'pk_'.Str::random(self::RANDOM_LENGTH);
     }
 }
