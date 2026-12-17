@@ -772,7 +772,9 @@ description, which is why tooltips use the description properties above.
   boxes are sized in `vw` (the tokens' fluid type steps), those would be a bar's width smaller while
   a modal is open (about 0.4% at 1280px); no lock can both hide the bar and keep `vw`. Such a page
   keeps them the same by reserving the gutter at all times, `:root { scrollbar-gutter: stable; }`,
-  as the documentation site does, and then nothing of it moves when a dialog opens.
+  and then nothing of it moves when a dialog opens; the cost is a bar's width taken from every page,
+  whether it scrolls or not (and Chromium keeps that gutter even with its scrollbars hidden, as in
+  headless tests, where a 320px window is then 305px wide).
 - **Focus.** On open, focus goes to an `[autofocus]` element of the dialog's own content, else the
   first focusable element in the flat tree (through shadow roots and slots), else the dialog. On
   close it returns to the element that had it, even inside another shadow root. If that element is

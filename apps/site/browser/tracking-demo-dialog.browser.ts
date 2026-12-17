@@ -591,6 +591,42 @@ function geometryOf(page: Page): Promise<{ boxes: Box[]; scroll: number[]; viewp
   });
 }
 
+/**
+ * The boxes in the window that moved or changed size by more than a pixel and `relative` of the
+ * value itself (a position measured from the top of the document, not the window).
+ */
+function movedBetween(
+  before: Awaited<ReturnType<typeof geometryOf>>,
+  after: Awaited<ReturnType<typeof geometryOf>>,
+  relative: number,
+): string[] {
+  if (before.boxes.length !== after.boxes.length) {
+    return [`${String(before.boxes.length)} boxes became ${String(after.boxes.length)}`];
+  }
+  const scrolled = before.scroll[1] ?? 0;
+  const windowHeight = before.viewport[1] ?? 0;
+  const moved: string[] = [];
+  before.boxes.forEach((box, index) => {
+    const now = after.boxes[index];
+    if (box.path !== now?.path) {
+      moved.push(`${box.path} became ${now?.path ?? "nothing"}`);
+      return;
+    }
+    if (box.top + box.height < 0 || box.top > windowHeight) return;
+    const changes: [string, number, number][] = [
+      ["left", Math.abs(box.left - now.left), box.left],
+      ["top", Math.abs(box.top - now.top), box.top + scrolled],
+      ["width", Math.abs(box.width - now.width), box.width],
+      ["height", Math.abs(box.height - now.height), box.height],
+    ];
+    for (const [what, change, value] of changes) {
+      if (change > 1 + relative * Math.abs(value))
+        moved.push(`${box.path} ${what} by ${change.toFixed(2)}px of ${value.toFixed(0)}`);
+    }
+  });
+  return moved;
+}
+
 /** Where the open dialog stands in the window, and whether it is the browser's own modal on top of the page. */
 function standingOf(page: Page) {
   return page.evaluate(() => {
@@ -680,11 +716,12 @@ test(
 );
 
 // The same with the scrollbar most desktops show, which Playwright hides. Taking the page's scroll
-// away leaves the bar's width to the page, so no box moves sideways; and since the site keeps the
-// bar's gutter at all times, a size the browser gives in `vw` (the type scale's fluid steps) is
-// measured without the bar whether the dialog is open or not, so nothing moves at all.
+// away leaves the bar's width to the page, so no box moves sideways, but a size the browser gives
+// in `vw` (the type scale's fluid steps) is measured without the bar and so is a bar's width
+// smaller while the dialog is open: the page's text is about 0.4% smaller, and a box far down the
+// page is a few pixels higher. That is held to half a percent and a pixel, not to nothing.
 test(
-  "the tracking demo's preferences open and close without moving anything of a page with a scrollbar",
+  "the tracking demo's preferences open and close without moving anything of a page with a scrollbar by more than a pixel and the half percent its fluid type changes by",
   TAG,
   async ({ playwright }, testInfo) => {
     const { launchOptions, baseURL } = testInfo.project.use;
@@ -711,10 +748,8 @@ test(
       await openByKey(page, choices);
       await atRest(page);
       const open = await geometryOf(page);
-      // Every box and the scroll as they were. The root's scroll width is not compared: the lock's
-      // hidden overflow reports the window's width there, gutter and all.
-      expect(open.boxes).toEqual(before.boxes);
       expect(open.scroll).toEqual(before.scroll);
+      expect(movedBetween(before, open, 0.005)).toEqual([]);
       await key(page, "Escape");
       await expect(preferencesDialog(page)).toBeHidden();
       await atRest(page);
