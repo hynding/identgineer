@@ -495,6 +495,24 @@ describe("v-model with modifiers, on a text control", () => {
     expect(read(element, "value")).toBe("a b c ");
   });
 
+  it(".trim writes the trimmed text back to the field when the element commits, as Vue's own v-model does on change", async () => {
+    const { element, model, type } = mountModel({ trim: true }, "");
+    await type("a b ");
+    expect(read(element, "value")).toBe("a b ");
+    await type("a b ", "idgChange");
+    expect(model.text).toBe("a b");
+    expect(read(element, "value")).toBe("a b");
+  });
+
+  it(".lazy.trim gives the parent the trimmed text on commit, and leaves the field holding it", async () => {
+    const { element, model, type } = mountModel({ lazy: true, trim: true }, "");
+    await type(" x ");
+    expect(model.text).toBe("");
+    await type(" x ", "idgChange");
+    expect(model.text).toBe("x");
+    expect(read(element, "value")).toBe("x");
+  });
+
   it(".trim still writes a value the parent changed to something else", async () => {
     const { element, model, type } = mountModel({ trim: true }, "");
     await type("abc ");
