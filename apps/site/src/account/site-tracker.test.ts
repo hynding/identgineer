@@ -4,7 +4,7 @@ import {
   createFakePage,
   createMemoryStorage,
 } from "@identgineer/tracking/testing";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { SITE_TRACKER_OPTIONS, pageTracker, siteTrackerOptions } from "./site-tracker";
 
 const BACKEND = { baseUrl: "https://cms.example.com/cms/", origin: "https://cms.example.com" };
@@ -14,6 +14,29 @@ describe("the site's own tracker", () => {
   it("is none without the ingest key of a property, so the site never tracks itself unasked", () => {
     expect(siteTrackerOptions(BACKEND)).toBeUndefined();
     expect(pageTracker(BACKEND)).toBeUndefined();
+  });
+
+  // Without storage (here, as in a browser that refuses it) the tracking package shares nothing,
+  // so each render of the shell would make a tracker of its own, and follow its consent again.
+  it("is one tracker for the page however often the shell asks, even where storage is unavailable", () => {
+    const marks: string[] = [];
+    vi.stubGlobal("document", {
+      documentElement: {
+        setAttribute: (name: string) => marks.push(`+${name}`),
+        removeAttribute: (name: string) => marks.push(`-${name}`),
+      },
+    });
+    try {
+      const backend = { ...BACKEND, trackingKey: KEY };
+      const first = pageTracker(backend);
+      expect(first).toBeDefined();
+      expect(pageTracker(backend)).toBe(first);
+      // The root's mark follows the one tracker's consent, once.
+      expect(marks).toEqual(["+data-idg-consent-asking"]);
+      first?.dispose();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("sends page views to the CMS's ingestion route with the key, after consent and nothing else", () => {
