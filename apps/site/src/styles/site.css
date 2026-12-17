@@ -317,6 +317,14 @@ figcaption {
    as well would count it twice; until then there is no padding, and the margin is what keeps a target
    that a link in the address opened out from under the bar. Any published height is taken as the end
    of the wait, by being too big for the token to survive the sum. */
+/* The scrollbar's gutter is kept whether the page scrolls or not. A modal dialog locks the page's
+   scroll and keeps the gutter so that nothing moves sideways, and a browser gives `vw` (which the
+   type scale's fluid steps are measured in) without a kept gutter; kept at all times, `vw` is the
+   same with a dialog open or not, and so is every size of the page. */
+:root {
+  scrollbar-gutter: stable;
+}
+
 :root {
   --_early-inset: max(
     0px,
