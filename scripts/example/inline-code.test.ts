@@ -80,6 +80,13 @@ describe("inlineCodeProblems", () => {
     ).toEqual([]);
   });
 
+  it("still reads markup inside a closed <noscript> after a page whose <noscript> does not close", async () => {
+    await inlineCodeProblems(page("<noscript>x"));
+    expect(
+      await inlineCodeProblems(page('<noscript><p onclick="alert(1)">y</p></noscript><p>z</p>')),
+    ).toEqual(["the handler attribute onclick on <p>"]);
+  });
+
   it("refuses a script that names no file, even an empty one", async () => {
     expect(await inlineCodeProblems(page("<script></script>"))).toHaveLength(1);
   });
