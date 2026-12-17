@@ -14,6 +14,9 @@ import {
   SCRIPT,
 } from "./fake-php";
 
+/** The sha256 of the config/api.ts camis writes for Strapi today, as its manifest gives it. */
+const CAMIS_STRAPI_API = "727ec48fe06420e82e2215bbcc39ad09cbf66374286fef746ec2af298cf73c7d";
+
 const run = (camisDir: string | undefined) => {
   const env: NodeJS.ProcessEnv = { ...process.env, CAMIS_DIR: camisDir };
   if (camisDir === undefined) delete env.CAMIS_DIR;
@@ -326,13 +329,32 @@ describe("cms/scripts/live-backend.js", () => {
   );
 
   it(
-    "takes the protected config/api.ts over the one camis generates for Strapi, which it replaces on purpose",
+    "takes the protected config/api.ts over the one camis generates for Strapi, which it replaces on purpose, while camis' file is the one it was written against",
     { timeout: 30_000 },
     () => {
-      const setup = fake({ strapiManifest: [{ path: "config/api.ts", mode: "overwrite" }] });
+      const setup = fake({
+        strapiManifest: [{ path: "config/api.ts", mode: "overwrite", sha256: CAMIS_STRAPI_API }],
+      });
       const result = runFake(setup, [NODE, "-e", ""]);
       expect(result.stderr).toBe("");
       expect(result.status).toBe(0);
+    },
+  );
+
+  it(
+    "stops before the PHPUnit tests when camis' config/api.ts for Strapi changes, so the protected one is read again",
+    { timeout: 30_000 },
+    () => {
+      const changed = "0".repeat(64);
+      const setup = fake({
+        strapiManifest: [{ path: "config/api.ts", mode: "overwrite", sha256: changed }],
+      });
+      const result = runFake(setup, [NODE, "-e", ""]);
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain(
+        `camis' config/api.ts for Strapi has changed (sha256 ${changed}, not ${CAMIS_STRAPI_API})`,
+      );
+      expect(setup.records("phpunit.jsonl")).toEqual([]);
     },
   );
 

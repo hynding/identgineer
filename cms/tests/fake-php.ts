@@ -152,7 +152,7 @@ export const fake = (
     /** The files camis' manifest for strapi-php lists after a build. */
     manifest?: readonly { path: string; mode: "overwrite" | "seed" }[];
     /** The files camis' manifest for Strapi lists after a build. */
-    strapiManifest?: readonly { path: string; mode: "overwrite" | "seed" }[];
+    strapiManifest?: readonly { path: string; mode: "overwrite" | "seed"; sha256?: string }[];
   } = {},
 ): Fake => {
   const root = mkdtempSync(join(tmpdir(), "live-backend-"));
