@@ -228,8 +228,13 @@ of its value and the pairs it is checked against with their contrast, the gradie
 with samples, the corners, the tone, what to do and not do, and the notes and colour moves of the
 generator. `options` takes `lang` (a language tag, written in its canonical form), and `labels`,
 `swatchLabels` and `fileLabels` for the words, as `idg-brand-guidelines` and `idg-brand-swatches`
-take them; only string values are read. The output is deterministic: the same theme and options give
-the same bytes, which golden files hold.
+take them; only a string in an option's own property is read, each once, so an inherited or
+prototype key (`constructor`, `__proto__`) is never a label and fills no placeholder. A label longer
+than 10,000 characters is refused with a `RangeError` that names it (`labels.title`, for one), so a
+huge word cannot make a huge file; the notes and colour moves come from the generator, which
+regenerates them from the kit, so they are bounded by the kit's own limits. The output is
+deterministic: the same theme and options give the same bytes, which golden files hold.
+`emitBrandGuide` is exported from the package root as well as from `@identgineer/brand/guide`.
 
 What the file guarantees, and the tests that hold it:
 
@@ -242,23 +247,38 @@ What the file guarantees, and the tests that hold it:
   sees no request, no console message, no policy violation and no dialog.
 - **Escaped by construction.** The document is built as a tree of elements from an allowlist, each
   with its own allowlist of attributes, and serialised by one function for text and one for attribute
-  values, which replace `&`, `<` and `>` (and `"` and `'` in attributes) everywhere, write a carriage
-  return as a reference and replace a NUL or a lone surrogate. No markup is built by joining strings.
+  values, which replace `&`, `<` and `>` (and `"` and `'` in attributes) everywhere and write only
+  conforming text: a carriage return, alone or before a line feed, becomes a line feed, and every
+  other control but tab and line feed (U+0000 to U+001F, U+007F to U+009F), a noncharacter and a
+  lone surrogate become U+FFFD, so a parser reports no input error. No markup is built by joining
+  strings.
   A test writes every label as each text of a hostile corpus, parses the file back with an HTML parser
   and finds the same tree as with the default words, with each text where it was put; the browser test
   does the same in Chromium.
 - **Colours and fonts as custom properties only.** The style element holds the theme's stylesheet as
   `emitBrandThemeCss` writes it, which refuses an altered theme, followed by the guide's own fixed
   rules, which read the brand's colours, fonts, gradient and radii with `var()` and nothing else. No
-  kit text and no label reaches the stylesheet.
+  label reaches the stylesheet; of the kit's text only the id does, as the theme's
+  `[data-theme="…"]` selector, after passing the id rule and escaped as a CSS string (see
+  [Security](#security)).
 - **The logo as an image.** The logo and the mark are drawn only through `logoImage`, as an `<img>`
   with the sanitised SVG in a data URL, under the sanitiser's checks and cost limits. A kit with no
   logo shows its name instead, and the guide says so. The hostile SVG corpus is drawn through it.
-- **Readable.** One `h1`, headings in order, a `lang` and a title, every colour value as text, and
-  tables with a caption, column heads and row heads. The guide's own colours (page, text, quiet text,
-  lines) pass AA in light, dark and print, checked with the package's contrast code, and axe passes in
-  both schemes. It prints on white on A4 and Letter, and at 320 CSS pixels with the text at 200% it
-  cuts nothing off: the colour tables stack their cells.
+- **Readable.** One `h1`, headings in order, a `lang`, a `dir` and a title, every colour value as
+  text, and tables with a caption, column heads and row heads. The guide's own colours (page, text,
+  quiet text, lines) pass AA in light, dark and print, checked with the package's contrast code, and
+  axe passes in both schemes. It prints on white on A4 and Letter, a table's caption and head kept
+  with its first rows, and at 320 CSS pixels with the text at 200% it cuts nothing off: the colour
+  tables stack their cells, their column heads hidden from sight but not from assistive technology.
+- **Right to left.** `dir` comes from the language tag by a fixed table (`rtl` for a right-to-left
+  script subtag such as `Arab` or `Hebr`, or with no script subtag for a right-to-left language
+  such as `ar`, `he`, `fa` or `ur`; `ltr` otherwise), which a test checks against the runtime's
+  `Intl.Locale` text info where it has it. The guide's rules use logical properties only, so it
+  mirrors, and every hex value, colour role and font name is a `<code dir="ltr">`, kept left to
+  right inside right-to-left text. A browser test lays out `ar` and `he` guides.
+- **Forced colours.** In Windows high contrast the swatches, the gradient bar and the corner shapes
+  keep their own colours (`forced-color-adjust: none`) inside a `CanvasText` border, as a guide to a
+  brand's colours must; everything else takes the system colours.
 
 ## Security
 

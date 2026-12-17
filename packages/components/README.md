@@ -1974,10 +1974,17 @@ script-src 'self'; require-trusted-types-for 'script'`, and a browser test runs 
   two texts were written from (a theme that cannot be copied with `structuredClone` gets no guide).
   The writer is fetched then and not with the element, so a page that shows the export loads none
   of it until it is asked for (in `www/build`, 23,196 bytes in four files, the guide's words with
-  them, beyond what the export has loaded). If the fetch fails, the status says to reload the page, because a
-  browser keeps a module whose fetch failed. `guideOptions` is passed to the writer as it is: its
-  `lang`, `labels`, `swatchLabels` and `fileLabels` (the brand package's README describes them).
-  What the file holds and guarantees is described under "The brand guide file" in that README.
+  them, beyond what the export has loaded). While it is on the way the button is busy
+  (`aria-busy`, still focusable) and further presses do nothing, so one press gives one file. The
+  guide is written from the theme the element has when the writer arrives: a theme changed in the
+  meantime gives the new theme's guide, and a theme removed gives none. If the fetch fails, the
+  status says to reload the page: a browser may or may not try a failed module again, and
+  reloading works either way. If the writer refuses the options (a label over its limit), the
+  status says the guide could not be downloaded. `guideOptions` is passed to the writer as it is:
+  its `lang`, `labels`, `swatchLabels` and `fileLabels` (the brand package's README describes
+  them), except that a `lang` that is not a well-formed language tag is left out, so the guide is
+  written in the default language. What the file holds and guarantees is described under "The
+  brand guide file" in that README.
 
 ### `idg-brand-editor`
 
