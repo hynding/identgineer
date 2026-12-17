@@ -4,7 +4,7 @@ import { guideOptionsToWrite } from "./brand-export-guide-options";
 describe("guideOptionsToWrite", () => {
   it("passes options with a language tag, or with none, as they are", () => {
     const options = { lang: "fr-CA", fileLabels: { about: "Notre charte." } };
-    expect(guideOptionsToWrite(options)).toBe(options);
+    expect(guideOptionsToWrite(options)).toEqual(options);
     const unnamed = { labels: { logoHeading: "Logo" } };
     expect(guideOptionsToWrite(unnamed)).toBe(unnamed);
   });
@@ -27,6 +27,18 @@ describe("guideOptionsToWrite", () => {
     };
     expect(guideOptionsToWrite(options)).toEqual({});
     expect(reads).toBe(1);
+    let asked = 0;
+    const changing = {
+      get lang() {
+        asked += 1;
+        return asked === 1 ? "fr" : "not a tag!";
+      },
+    };
+    // The language checked is the one written: the writer is not left to read it again.
+    const written = guideOptionsToWrite(changing);
+    expect(written?.lang).toBe("fr");
+    expect(written?.lang).toBe("fr");
+    expect(asked).toBe(1);
     const inherited = Object.create({ lang: "not a tag!" }) as object;
     expect(guideOptionsToWrite(inherited)).toBe(inherited);
   });

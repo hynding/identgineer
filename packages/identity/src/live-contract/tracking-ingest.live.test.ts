@@ -207,10 +207,10 @@ afterEach(() => {
   for (const tracker of trackers.splice(0)) tracker.dispose();
 });
 
-/** Laravel's log, which every server shares; empty before anything is logged. */
-const readLog = (): string => {
+/** A server's app log (Laravel's by default, which servers share); empty before anything is logged. */
+const readLog = (path: string = backend.mailLog): string => {
   try {
-    return readFileSync(backend.mailLog, "utf8");
+    return readFileSync(path, "utf8");
   } catch {
     return "";
   }
@@ -232,6 +232,38 @@ describe.skipIf(liveBackend === undefined)(
       const second = await createProperty(main(), owner);
       for (const property of [first, second]) expect(property.ingestKey).toMatch(STRONG_KEY);
       expect(first.ingestKey).not.toBe(second.ingestKey);
+    });
+
+    it("replaces the owner's key on request, after which the old key finds nothing", async () => {
+      const owner = await register(main(), "ingest-key-rotate");
+      const other = await register(main(), "ingest-key-rotate-other");
+      const property = await createProperty(main(), owner);
+      expect((await ingest(main(), batchText(), { key: property.ingestKey })).status).toBe(202);
+      // Another user cannot, and learns nothing: answered as a missing property.
+      const theirs = await api(
+        main(),
+        "POST",
+        `/api/properties/${property.documentId}/ingest-key`,
+        {
+          jwt: other.jwt,
+        },
+      );
+      expect(theirs.status, theirs.text).toBe(404);
+      const rotated = await api(
+        main(),
+        "POST",
+        `/api/properties/${property.documentId}/ingest-key`,
+        {
+          jwt: owner.jwt,
+          body: { data: { ingestKey: CHOSEN_KEY } },
+        },
+      );
+      expect(rotated.status, rotated.text).toBe(200);
+      const { ingestKey } = (rotated.body as { data: { ingestKey: string } }).data;
+      expect(ingestKey).toMatch(STRONG_KEY);
+      expect([property.ingestKey, CHOSEN_KEY]).not.toContain(ingestKey);
+      expect((await ingest(main(), batchText(), { key: property.ingestKey })).status).toBe(404);
+      expect((await ingest(main(), batchText(), { key: ingestKey })).status).toBe(202);
     });
 
     it("never lets a client choose or change a key, so no one can claim or probe one", async () => {
@@ -443,8 +475,14 @@ describe.skipIf(liveBackend === undefined)(
         }
       }
       const log = readLog();
-      for (const secret of [USER_AGENT, VISITOR]) expect(log).not.toContain(secret);
+      // The limited server's log is its own, and new on every run.
+      const ownLog = readLog(backend.servers.ingestLimited.log);
+      for (const secret of [USER_AGENT, VISITOR]) {
+        expect(log).not.toContain(secret);
+        expect(ownLog).not.toContain(secret);
+      }
       expect(log.slice(logBefore)).not.toContain("127.0.0.1");
+      expect(ownLog).not.toContain("127.0.0.1");
     });
 
     it("answers 503, which the tracker retries, when the database under the throttle fails", async () => {
@@ -452,7 +490,7 @@ describe.skipIf(liveBackend === undefined)(
       // camis' guard counts the address in before the handler runs, is taken away and put back.
       const server = backend.servers.ingestLimited;
       const database = new DatabaseSync(server.database);
-      const before = readLog().length;
+      const before = readLog(server.log).length;
       database.exec("ALTER TABLE cache RENAME TO cache_gone");
       try {
         const answer = await ingest(server, batchText(), { key: `pk_${"z".repeat(40)}` });
@@ -464,7 +502,7 @@ describe.skipIf(liveBackend === undefined)(
         database.exec("ALTER TABLE cache_gone RENAME TO cache");
         database.close();
       }
-      const log = readLog().slice(before);
+      const log = readLog(server.log).slice(before);
       expect(log).toContain("IngestEvent: the database failed before the handler");
       for (const secret of ["select", "camis-endpoint", "127.0.0.1"]) {
         expect(log).not.toContain(secret);

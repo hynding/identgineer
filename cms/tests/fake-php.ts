@@ -65,7 +65,8 @@ if (first === "-r") {
  * A stand-in camis CLI: `scaffold filament <dir>` lays out a Laravel app whose vendor package carries its
  * git checkout, as Composer leaves one it could only clone (and, when the file `scaffold-mode`
  * says `hang`, stops there until killed, as if interrupted mid-scaffold); `build` records its process id in
- * `build.pid` and, when the file `build-mode` says `hang`, runs until it is killed.
+ * `build.pid`, writes each target's `.camis/manifest.json` with the files listed in `build-manifest`
+ * for strapi-php and `build-manifest-strapi` for Strapi (none by default) and, when the file `build-mode` says `hang`, runs until it is killed.
  */
 const FAKE_CAMIS = `import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -87,6 +88,16 @@ if (command === "scaffold") {
   }
 } else if (command === "build") {
   writeFileSync(join(here, "build.pid"), String(process.pid));
+  // The config is the last argument; its targets are strapi-php and strapi beside it, as live-backend.js writes it.
+  for (const [target, listed] of [["strapi-php", "build-manifest"], ["strapi", "build-manifest-strapi"]]) {
+    const manifest = join(here, listed);
+    const files = existsSync(manifest) ? JSON.parse(readFileSync(manifest, "utf8")) : [];
+    mkdirSync(join(dir, "..", target, ".camis"), { recursive: true });
+    writeFileSync(
+      join(dir, "..", target, ".camis", "manifest.json"),
+      JSON.stringify({ generator: "camis", files }),
+    );
+  }
   const mode = join(here, "build-mode");
   if (existsSync(mode) && readFileSync(mode, "utf8") === "hang") setInterval(() => {}, 1000);
 }
@@ -138,6 +149,10 @@ export const fake = (
     scaffolded?: boolean;
     buildMode?: "hang";
     scaffoldMode?: "hang";
+    /** The files camis' manifest for strapi-php lists after a build. */
+    manifest?: readonly { path: string; mode: "overwrite" | "seed" }[];
+    /** The files camis' manifest for Strapi lists after a build. */
+    strapiManifest?: readonly { path: string; mode: "overwrite" | "seed"; sha256?: string }[];
   } = {},
 ): Fake => {
   const root = mkdtempSync(join(tmpdir(), "live-backend-"));
@@ -154,6 +169,12 @@ export const fake = (
   mkdirSync(camis, { recursive: true });
   writeFileSync(join(camis, "camis.mjs"), FAKE_CAMIS);
   if (options.buildMode !== undefined) writeFileSync(join(camis, "build-mode"), options.buildMode);
+  if (options.manifest !== undefined) {
+    writeFileSync(join(camis, "build-manifest"), JSON.stringify(options.manifest));
+  }
+  if (options.strapiManifest !== undefined) {
+    writeFileSync(join(camis, "build-manifest-strapi"), JSON.stringify(options.strapiManifest));
+  }
   if (options.scaffoldMode !== undefined) {
     writeFileSync(join(camis, "scaffold-mode"), options.scaffoldMode);
   }

@@ -22,6 +22,7 @@ const HEADER_NAME = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
 const PLAIN_VALUE = /^[^"\\%\r\n]*$/;
 const PLAIN_PATH = /^[A-Za-z0-9._~/-]+$/;
 const HOST_NAME = /^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*$/;
+const EXTENSION = /^\.[a-z0-9]+$/;
 
 function checkedValue(name: string, value: string, where: string): string {
   if (!HEADER_NAME.test(name)) throw new Error(`${name} is not a header name`);
@@ -29,6 +30,11 @@ function checkedValue(name: string, value: string, where: string): string {
     throw new Error(`The value of ${name} for ${where} cannot be written to .htaccess as it is`);
   }
   return value;
+}
+
+function checkedExtension(extension: string): string {
+  if (!EXTENSION.test(extension)) throw new Error(`${extension} is not an extension`);
+  return extension;
 }
 
 function setHeaders(headers: Headers, where: string, indent: string): string[] {
@@ -104,7 +110,7 @@ export function htaccess({ headers, contentTypes, host }: HtaccessInput): string
     .sort()
     .map(
       (extension) =>
-        `  AddType "${checkedValue("Content-Type", contentTypes[extension] ?? "", extension)}" ${extension}`,
+        `  AddType "${checkedValue("Content-Type", contentTypes[extension] ?? "", extension)}" ${checkedExtension(extension)}`,
     );
   return [
     "# The site's headers and rules for Apache, as shared hosting runs it. The build writes this file",

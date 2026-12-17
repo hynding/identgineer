@@ -143,6 +143,14 @@ function ranked(
 }
 
 /**
+ * The most orders of one group compared: a little over the 16,796 of ten chunks that each name all
+ * the others, which take under a second; the count grows about fourfold with each chunk more, and
+ * the time faster. Stencil makes no such group; for one larger, the build stops with the chunks'
+ * names rather than take minutes or name them some other way.
+ */
+const MOST_ORDERS = 20_000;
+
+/**
  * A group's members in an order that depends on their bytes and on whom they name alone, never on
  * how they were named before. Members are ranked by their bytes with every name of the group as one
  * mark, then again and again by their rank and the ranks of the members they name, in the order they
@@ -171,25 +179,28 @@ function canonicalOrder(
       ranks = next;
     }
   };
-  const orders = (start: ReadonlyMap<Chunk, number>): Chunk[][] => {
+  function* orders(start: ReadonlyMap<Chunk, number>): Generator<Chunk[]> {
     const ranks = refined(start);
     const rankOf = (chunk: Chunk): number => ranks.get(chunk) ?? 0;
     const tied = [...new Set(ranks.values())]
       .sort((a, b) => a - b)
       .map((rank) => group.filter((chunk) => rankOf(chunk) === rank))
       .find((members) => members.length > 1);
-    if (tied === undefined) return [[...group].sort((a, b) => rankOf(a) - rankOf(b))];
-    return tied.flatMap((first) =>
-      orders(
+    if (tied === undefined) {
+      yield [...group].sort((a, b) => rankOf(a) - rankOf(b));
+      return;
+    }
+    for (const first of tied) {
+      yield* orders(
         new Map(
           group.map((chunk) => [
             chunk,
             rankOf(chunk) * 2 + (tied.includes(chunk) && chunk !== first ? 1 : 0),
           ]),
         ),
-      ),
-    );
-  };
+      );
+    }
+  }
   const shape = (chunk: Chunk): string =>
     JSON.stringify(
       chunk.pieces.map((piece) =>
@@ -197,7 +208,19 @@ function canonicalOrder(
       ),
     );
   let least: { readonly order: Chunk[]; readonly text: string } | undefined;
+  let tried = 0;
   for (const order of orders(ranked(group, shape))) {
+    tried += 1;
+    if (tried > MOST_ORDERS) {
+      throw new Error(
+        `Chunks ${group
+          .map((chunk) => chunk.stem)
+          .sort()
+          .join(
+            ", ",
+          )} name each other too evenly to be put in one order: more than ${String(MOST_ORDERS)} orders would have to be compared`,
+      );
+    }
     const candidate = text(order);
     if (least === undefined || compare(candidate, least.text) < 0) {
       least = { order, text: candidate };

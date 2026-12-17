@@ -34,7 +34,7 @@ function wrapperBlock(
   if (model !== undefined) {
     const own = `${props}[${JSON.stringify(model.property)}]`;
     facts.push(
-      // A text model is a number too, for \`v-model.number\`.
+      // A model of text may be a number too: Vue applies \`v-model.number\` to any component's update.
       `Holds<Same<${props}["modelValue"], ${own} | (NonNullable<${own}> extends string ? number : never)>>`,
       `Holds<Same<Parameters<NonNullable<${props}["onUpdate:modelValue"]>>[0], NonNullable<${own}>>>`,
       `Holds<Same<Parameters<NonNullable<${props}["onUpdate:${model.property}"]>>[0], NonNullable<${own}>>>`,

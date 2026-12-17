@@ -274,8 +274,9 @@ What the file guarantees, and the tests that hold it:
   script subtag such as `Arab` or `Hebr`, or with no script subtag for a right-to-left language
   such as `ar`, `he`, `fa` or `ur`; `ltr` otherwise), which a test checks against the runtime's
   `Intl.Locale` text info where it has it. The guide's rules use logical properties only, so it
-  mirrors, and every hex value, colour role and font name is a `<code dir="ltr">`, kept left to
-  right inside right-to-left text. A browser test lays out `ar` and `he` guides.
+  mirrors, and every hex value and font name is a `<code dir="ltr">`, kept left to right inside
+  right-to-left text. A colour role's row header is plain text: its Latin letters and the hyphens
+  between them already read left to right. A browser test lays out `ar` and `he` guides.
 - **Forced colours.** In Windows high contrast the swatches, the gradient bar and the corner shapes
   keep their own colours (`forced-color-adjust: none`) inside a `CanvasText` border, as a guide to a
   brand's colours must; everything else takes the system colours.

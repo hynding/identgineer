@@ -438,6 +438,16 @@ describe("a stylesheet's comments", () => {
     expect(withoutComments("\\0000311 /**/x", "x.css")).toBe("\\0000311 x");
   });
 
+  // CSS's whitespace is space, tab and the three line breaks; a no-break space is a character of a
+  // name, and a hex escape does not end at one.
+  it("read only CSS's whitespace as whitespace, so a no-break space before a comment joins", () => {
+    for (const css of ["a\u00a0/**/x", "\\31\u00a0/**/x", "--a: b\u00a0/**/(c)"]) {
+      expect(() => withoutComments(css, "x.css")).toThrow("x.css:1: a comment between");
+    }
+    expect(withoutComments("a\f/**/x", "x.css")).toBe("a\fx");
+    expect(withoutComments("\\31\u00a0 /**/x", "x.css")).toBe("\\31\u00a0 x");
+  });
+
   it("stop the build at a comment between a name and a parenthesis, which taking it out would make a function", () => {
     for (const css of [
       ":host {\n  width: calc/**/(1px + 2px);\n}",
@@ -495,6 +505,10 @@ describe("a stylesheet's comments", () => {
       withoutComments("/* one\ntwo */\na { b: url(/*x*/y.png); }", "button.css"),
     ).toThrow("button.css:3: an unquoted url(), which is to be quoted");
     expect(() => withoutComments("a { b: URL( y.png); }", "button.css")).toThrow(
+      "button.css:1: an unquoted url(), which is to be quoted",
+    );
+    // A no-break space is not CSS whitespace: what follows it is the url()'s unquoted text.
+    expect(() => withoutComments('a { b: url(\u00a0"y.png"); }', "button.css")).toThrow(
       "button.css:1: an unquoted url(), which is to be quoted",
     );
     expect(() => withoutComments('a {\n  content: "one\ntwo";\n}', "button.css")).toThrow(

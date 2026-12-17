@@ -249,7 +249,7 @@ describe("the site's content", () => {
       });
       expect(pages.get("identity")).toBe(staticPage("identity"));
       const warning = warnings.find((line) => line.includes('"identity"'));
-      expect(warning).toMatch(/^CMS: page "identity" is not valid \(/);
+      expect(warning).toMatch(/^CMS: page "identity" \(record 1\) is not valid \(/);
       expect(warning).toMatch(why);
       expect(warning).toMatch(/; the static copy is used$/);
     },
@@ -259,7 +259,9 @@ describe("the site's content", () => {
     const draft = record("identity", { publishedAt: null, title: "Unpublished" });
     const { pages, warnings } = await resolve({ pages: () => json(page([draft])) });
     expect(pages.get("identity")).toBe(staticPage("identity"));
-    expect(warnings).toContain('CMS: page "identity" is not published; the static copy is used');
+    expect(warnings).toContain(
+      'CMS: page "identity" (record 1) is not published; the static copy is used',
+    );
   });
 
   it("adds no page the route table does not have", async () => {
@@ -471,7 +473,7 @@ describe("the site's content", () => {
       expect(pages.get("identity")).toBe(staticPage("identity"));
       expect(warnings).toContainEqual(
         expect.stringMatching(
-          /^CMS: page "identity" is not valid \(.*a link inside a link is not drawn\); the static copy is used$/,
+          /^CMS: page "identity" \(record 1\) is not valid \(.*a link inside a link is not drawn\); the static copy is used$/,
         ),
       );
     });
@@ -613,7 +615,10 @@ describe("the site's content", () => {
       expect(pages.get("identity")).toBe(staticPage("identity"));
       expect(pages.get("tracking")?.title).toBe("Edited in the CMS");
       expect(warnings).toEqual(
-        outcomes({ identity: "could not be read; the static copy is used", tracking: undefined }),
+        outcomes({
+          identity: "(record 1) could not be read; the static copy is used",
+          tracking: undefined,
+        }),
       );
     });
 
@@ -711,7 +716,7 @@ describe("the site's content", () => {
   ])("names a page %s refuses once, and says nothing else of it", async (_, change, why) => {
     const { warnings } = await resolve({ pages: () => json(page([record("identity", change)])) });
     expect(warnings).toEqual(
-      outcomes({ identity: `is not valid (${why}); the static copy is used` }),
+      outcomes({ identity: `(record 1) is not valid (${why}); the static copy is used` }),
     );
   });
 
@@ -719,7 +724,9 @@ describe("the site's content", () => {
     const { warnings } = await resolve({
       pages: () => json(page([record("identity", { publishedAt: null })])),
     });
-    expect(warnings).toEqual(outcomes({ identity: "is not published; the static copy is used" }));
+    expect(warnings).toEqual(
+      outcomes({ identity: "(record 1) is not published; the static copy is used" }),
+    );
   });
 
   it("draws a page sent twice from its first copy, and names the second", async () => {
@@ -728,8 +735,21 @@ describe("the site's content", () => {
     });
     expect(pages.get("identity")?.title).toBe("Edited in the CMS");
     expect(warnings).toEqual([
-      'CMS: page "identity" is there twice; the first is used',
+      'CMS: page "identity" (record 2) is there again; an earlier copy is used',
       "CMS: record 3 has no slug; it is left out",
+      ...outcomes({ identity: undefined }),
+    ]);
+  });
+
+  it("names a copy after the one drawn as there again, even when the first copy was refused", async () => {
+    const { pages, warnings } = await resolve({
+      pages: () =>
+        json(page([record("identity", { title: 5 }), record("identity"), record("identity")])),
+    });
+    expect(pages.get("identity")?.title).toBe("Edited in the CMS");
+    expect(warnings).toEqual([
+      'CMS: page "identity" (record 3) is there again; an earlier copy is used',
+      'CMS: page "identity" (record 1) is not valid (title: must be text); this copy is left out',
       ...outcomes({ identity: undefined }),
     ]);
   });
@@ -740,8 +760,8 @@ describe("the site's content", () => {
         json(page([record("identity", { publishedAt: null }), record("identity", { title: 5 })])),
     });
     expect(warnings).toEqual([
-      'CMS: page "identity" is not valid (title: must be text); this copy is left out',
-      ...outcomes({ identity: "is not published; the static copy is used" }),
+      'CMS: page "identity" (record 2) is not valid (title: must be text); this copy is left out',
+      ...outcomes({ identity: "(record 1) is not published; the static copy is used" }),
     ]);
   });
 
@@ -749,8 +769,8 @@ describe("the site's content", () => {
     const draft = record("identity", { publishedAt: null });
     const { warnings } = await resolve({ pages: () => json(page([draft, draft])) });
     expect(warnings).toEqual([
-      'CMS: page "identity" is not published; this copy is left out',
-      ...outcomes({ identity: "is not published; the static copy is used" }),
+      'CMS: page "identity" (record 2) is not published; this copy is left out',
+      ...outcomes({ identity: "(record 1) is not published; the static copy is used" }),
     ]);
   });
 
@@ -760,7 +780,7 @@ describe("the site's content", () => {
     });
     expect(pages.get("identity")?.title).toBe("Edited in the CMS");
     expect(warnings).toEqual([
-      'CMS: page "identity" is not valid (title: must be text); this copy is left out',
+      'CMS: page "identity" (record 1) is not valid (title: must be text); this copy is left out',
       ...outcomes({ identity: undefined }),
     ]);
   });
@@ -771,7 +791,7 @@ describe("the site's content", () => {
     });
     expect(pages.get("identity")?.title).toBe("Edited in the CMS");
     expect(warnings).toEqual([
-      'CMS: page "identity" is not published; this copy is left out',
+      'CMS: page "identity" (record 1) is not published; this copy is left out',
       ...outcomes({ identity: undefined }),
     ]);
   });
@@ -782,7 +802,7 @@ describe("the site's content", () => {
     });
     expect(pages.get("identity")?.title).toBe("Edited in the CMS");
     expect(warnings).toEqual([
-      'CMS: page "identity" is there twice; the first is used',
+      'CMS: page "identity" (record 2) is there again; an earlier copy is used',
       ...outcomes({ identity: undefined }),
     ]);
   });

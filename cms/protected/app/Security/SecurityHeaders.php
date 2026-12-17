@@ -17,8 +17,8 @@ use Symfony\Component\HttpFoundation\Response;
  * it is sent: a middleware would miss a failure while the providers boot. The headers it sets
  * replace any an inner layer set. An answer sent before the listener exists (a provider that fails
  * to register before the protected one, a failure before Laravel, the prerendered maintenance
- * page) has the ones public/index.php sent first (sendBeforeTheApp), with Laravel's own
- * Cache-Control or none.
+ * page) has the ones public/index.php sent first (sendBeforeTheApp), Cache-Control: no-store among
+ * them, which a Cache-Control Laravel gives that answer joins.
  *
  * - X-Content-Type-Options, Referrer-Policy, Strict-Transport-Security (the site's value, two years,
  *   without includeSubDomains or preload: docs/GOING-LIVE.md), X-Frame-Options and
@@ -64,8 +64,9 @@ final class SecurityHeaders
     ];
 
     /**
-     * What public/index.php sends before Laravel exists: every answer's headers and the data
-     * policy, but no Cache-Control, which Laravel's response would add a second of.
+     * What public/index.php sends before Laravel exists: every answer's headers, the data policy
+     * and Cache-Control: no-store, so that an answer made before the protected provider registers
+     * is not kept. harden() takes them back off once Laravel's response has its own.
      */
     public static function sendBeforeTheApp(): void
     {
@@ -73,7 +74,7 @@ final class SecurityHeaders
             return;
         }
         header_remove('X-Powered-By');
-        foreach ([...self::EVERY_ANSWER, 'Content-Security-Policy' => self::DATA_POLICY] as $name => $value) {
+        foreach ([...self::EVERY_ANSWER, 'Content-Security-Policy' => self::DATA_POLICY, 'Cache-Control' => 'no-store'] as $name => $value) {
             header("{$name}: {$value}");
         }
     }
@@ -88,7 +89,7 @@ final class SecurityHeaders
         // What PHP itself would send: X-Powered-By, and the headers sendBeforeTheApp sent, which
         // Symfony would send a second of beside the response's own.
         if (! headers_sent()) {
-            foreach (['X-Powered-By', 'Content-Security-Policy', ...array_keys(self::EVERY_ANSWER)] as $name) {
+            foreach (['X-Powered-By', 'Content-Security-Policy', 'Cache-Control', ...array_keys(self::EVERY_ANSWER)] as $name) {
                 header_remove($name);
             }
         }
