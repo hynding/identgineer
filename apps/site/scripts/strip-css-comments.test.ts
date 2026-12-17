@@ -7,6 +7,12 @@ describe("stripping the comments of a stylesheet", () => {
     expect(withoutComments(css)).toBe(".a {\n  color: red; \n}\n.b {}\n");
   });
 
+  it("leaves no line of spaces where a comment stood alone on an indented line", () => {
+    expect(withoutComments(":root {\n  /* a note */\n  color: red;\n\t/* another */\n}\n")).toBe(
+      ":root {\n  color: red;\n}\n",
+    );
+  });
+
   it("keeps strings and urls that hold what looks like a comment's end", () => {
     const css = '.a { content: "*/"; background: url(/x/y.png); }\n';
     expect(withoutComments(css)).toBe(css);
