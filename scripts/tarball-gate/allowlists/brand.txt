@@ -133,6 +133,8 @@ dist/svg-transform.d.ts
 dist/svg-transform.js
 dist/svg-values.d.ts
 dist/svg-values.js
+dist/text-direction.d.ts
+dist/text-direction.js
 dist/tone-settings.d.ts
 dist/tone-settings.js
 dist/validate-kit.d.ts

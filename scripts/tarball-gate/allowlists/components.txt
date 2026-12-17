@@ -21,14 +21,14 @@ pattern dist/esm/contrast-{hash}.js 1 1 1400
 pattern dist/esm/focus-{hash}.js 1 1 3700
 pattern dist/esm/format-number-{hash}.js 1 1 1500
 pattern dist/esm/generate-brand-theme-{hash}.js 1 1 76700
-pattern dist/esm/guide-entry-{hash}.js 1 1 39300
+pattern dist/esm/guide-entry-{hash}.js 1 1 43400
 pattern dist/esm/guide-labels-{hash}.js 1 1 3600
 pattern dist/esm/guide-swatches-{hash}.js 1 1 3800
 pattern dist/esm/heading-level-{hash}.js 1 1 700
 pattern dist/esm/idg-brand-export-{hash}.js 1 1 41600
 pattern dist/esm/index-{hash}.js 1 1 69900
 pattern dist/esm/is-sanitised-svg-logo-{hash}.js 1 1 269400
-pattern dist/esm/labels-{hash}.js 1 1 2100
+pattern dist/esm/labels-{hash}.js 1 1 2300
 pattern dist/esm/language-{hash}.js 1 1 800
 pattern dist/esm/link-rel-{hash}.js 1 1 700
 pattern dist/esm/logo-image-{hash}.js 1 1 1800
@@ -53,14 +53,14 @@ pattern dist/cjs/contrast-{hash}.js 1 1 1400
 pattern dist/cjs/focus-{hash}.js 1 1 3900
 pattern dist/cjs/format-number-{hash}.js 1 1 1600
 pattern dist/cjs/generate-brand-theme-{hash}.js 1 1 76900
-pattern dist/cjs/guide-entry-{hash}.js 1 1 39500
+pattern dist/cjs/guide-entry-{hash}.js 1 1 43600
 pattern dist/cjs/guide-labels-{hash}.js 1 1 3700
 pattern dist/cjs/guide-swatches-{hash}.js 1 1 3900
 pattern dist/cjs/heading-level-{hash}.js 1 1 700
 pattern dist/cjs/idg-brand-export-{hash}.js 1 1 42100
 pattern dist/cjs/index-{hash}.js 1 1 70100
 pattern dist/cjs/is-sanitised-svg-logo-{hash}.js 1 1 269500
-pattern dist/cjs/labels-{hash}.js 1 1 2100
+pattern dist/cjs/labels-{hash}.js 1 1 2400
 pattern dist/cjs/language-{hash}.js 1 1 800
 pattern dist/cjs/link-rel-{hash}.js 1 1 700
 pattern dist/cjs/logo-image-{hash}.js 1 1 1800
@@ -119,6 +119,7 @@ dist/collection/components/brand-editor/brand-editor.css
 dist/collection/components/brand-editor/brand-editor.js
 dist/collection/components/brand-export/brand-export-emit.js
 dist/collection/components/brand-export/brand-export-files.js
+dist/collection/components/brand-export/brand-export-guide-options.js
 dist/collection/components/brand-export/brand-export-guide.js
 dist/collection/components/brand-export/brand-export-labels.js
 dist/collection/components/brand-export/brand-export-types.js
@@ -617,6 +618,7 @@ dist/types/components/brand-editor/brand-editor-upload.d.ts
 dist/types/components/brand-editor/brand-editor.d.ts
 dist/types/components/brand-export/brand-export-emit.d.ts
 dist/types/components/brand-export/brand-export-files.d.ts
+dist/types/components/brand-export/brand-export-guide-options.d.ts
 dist/types/components/brand-export/brand-export-guide.d.ts
 dist/types/components/brand-export/brand-export-labels.d.ts
 dist/types/components/brand-export/brand-export-types.d.ts

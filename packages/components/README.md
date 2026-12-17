@@ -1973,7 +1973,7 @@ script-src 'self'; require-trusted-types-for 'script'`, and a browser test runs 
   `@identgineer/brand/guide` writes when the button is pressed, from the same copy of the theme the
   two texts were written from (a theme that cannot be copied with `structuredClone` gets no guide).
   The writer is fetched then and not with the element, so a page that shows the export loads none
-  of it until it is asked for (in `www/build`, 23,196 bytes in four files, the guide's words with
+  of it until it is asked for (in `www/build`, 24,367 bytes in four files, the guide's words with
   them, beyond what the export has loaded). While it is on the way the button is busy
   (`aria-busy`, still focusable) and further presses do nothing, so one press gives one file. The
   guide is written from the theme the element has when the writer arrives: a theme changed in the
