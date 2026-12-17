@@ -2,10 +2,16 @@ import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { contrastBetween } from "./contrast.ts";
-import { emitBrandGuide, GUIDE_CHROME, GUIDE_STYLE } from "./emit-brand-guide.ts";
+import {
+  emitBrandGuide,
+  GUIDE_CHROME,
+  GUIDE_STYLE,
+  type BrandGuideOptions,
+} from "./emit-brand-guide.ts";
 import { emitBrandThemeCss } from "./emit-brand-theme.ts";
 import { readEmittedCss } from "./emitted-css-grammar.ts";
 import { generateBrandTheme, type BrandTheme } from "./generate-brand-theme.ts";
+import type { BrandGuideFileLabels } from "./guide-file-labels.ts";
 import { SWATCH_GROUPS } from "./guide-swatches.ts";
 import { logoImage } from "./logo-image.ts";
 import { parseBrandKit } from "./parse-brand-kit.ts";
@@ -73,7 +79,7 @@ describe("the head of a brand guide", () => {
   });
 
   it("has a language and a title made from the brand's name", () => {
-    expect(html).toContain('<html lang="en">');
+    expect(html).toContain('<html lang="en" dir="ltr">');
     expect(head).toContain("<title>Harbour Lights brand guide</title>");
   });
 
@@ -274,12 +280,14 @@ describe("the content of a brand guide", () => {
     for (const scheme of ["light", "dark"] as const) {
       const token = theme.document[scheme].color.accent;
       if (typeof token !== "object") throw new Error("accent");
-      expect(html).toContain(`<code>${token.$value}</code>`);
+      expect(html).toContain(`<code dir="ltr">${token.$value}</code>`);
     }
     for (const scheme of ["light", "dark"] as const) {
       const panel = html.indexOf(`<div class="panel" data-theme="acme" data-scheme="${scheme}">`);
       const table = html.slice(panel, html.indexOf("</table>", panel));
-      const values = [...table.matchAll(/<code>(#[0-9a-f]{6})<\/code>/g)].map((match) => match[1]);
+      const values = [...table.matchAll(/<code dir="ltr">(#[0-9a-f]{6})<\/code>/g)].map(
+        (match) => match[1],
+      );
       const expected = SWATCH_GROUPS.flatMap((group) => group.roles).map((role) => {
         const token = theme.document[scheme].color[role];
         return typeof token === "object" ? token.$value : undefined;
@@ -296,7 +304,7 @@ describe("the content of a brand guide", () => {
   it("names the font pairing and each face's families as text", () => {
     expect(html).toContain("Geometric sans over system sans");
     expect(html).toContain(
-      "<code>Avenir Next, Avenir, Century Gothic, Futura, Segoe UI, system-ui, sans-serif</code>",
+      `<code dir="ltr">Avenir Next, Avenir, Century Gothic, Futura, Segoe UI, system-ui, sans-serif</code>`,
     );
   });
 
@@ -307,7 +315,7 @@ describe("the content of a brand guide", () => {
       swatchLabels: { groupPage: "Page web" },
       fileLabels: { title: "Charte de {name}" },
     });
-    expect(translated).toContain('<html lang="fr">');
+    expect(translated).toContain('<html lang="fr" dir="ltr">');
     expect(translated).toContain(">Logo et symbole</h2>");
     expect(translated).toContain("Page web");
     expect(translated).toContain("<title>Charte de Acme Rockets</title>");
@@ -321,6 +329,93 @@ describe("the content of a brand guide", () => {
     });
     expect(odd).toBe(html);
   });
+});
+
+describe("the direction of a brand guide", () => {
+  it.each([
+    ["ar", "rtl"],
+    ["he", "rtl"],
+    ["fa-IR", "rtl"],
+    ["en", "ltr"],
+    ["ar-Latn", "ltr"],
+  ])("writes a guide in %s with the direction %s", (lang, dir) => {
+    expect(emitBrandGuide(themeFromFixture("acme"), { lang })).toContain(
+      `<html lang="${lang}" dir="${dir}">`,
+    );
+  });
+
+  it("keeps every colour value and font family left to right, whatever the guide's direction", () => {
+    const html = emitBrandGuide(themeFromFixture("harbour-lights"), { lang: "ar" });
+    expect(html.split("<code").length - 1).toBeGreaterThan(50);
+    expect(html.split("<code").length).toBe(html.split('<code dir="ltr">').length);
+  });
+
+  it("sets its rules in logical directions, so a right-to-left guide mirrors them", () => {
+    const style = styleOf(emitBrandGuide(themeFromFixture("acme")));
+    expect(style).not.toMatch(/\b(?:left|right)\b|-(?:left|right)\b/);
+    // A shorthand with more than one value of padding or margin names sides.
+    expect(style).not.toMatch(/\b(?:padding|margin):\s*\S+\s+\S+\s+\S+\s+\S+\s*;/);
+  });
+});
+
+describe("how a brand guide reads its options", () => {
+  const theme = themeFromFixture("acme");
+  const plain = emitBrandGuide(theme);
+
+  it("fills only the placeholders a label has values for, never one an object inherits", () => {
+    const filled = emitBrandGuide(theme, {
+      fileLabels: { title: "{constructor} {toString} {__proto__} {name}" },
+    });
+    expect(filled).toContain("<title>{constructor} {toString} {__proto__} Acme Rockets</title>");
+  });
+
+  it("reads no option and no label an object inherits", () => {
+    const inherited = Object.create({
+      lang: "fr",
+      fileLabels: { about: "inherited option" },
+    }) as BrandGuideOptions;
+    expect(emitBrandGuide(theme, inherited)).toBe(plain);
+    const labels = Object.create({ about: "inherited label" }) as Partial<BrandGuideFileLabels>;
+    expect(emitBrandGuide(theme, { fileLabels: labels })).toBe(plain);
+  });
+
+  it("reads each option and each label once", () => {
+    const reads: string[] = [];
+    const fileLabels = {
+      get about() {
+        reads.push("about");
+        return "The guide";
+      },
+    };
+    const options = {
+      get lang() {
+        reads.push("lang");
+        return "en";
+      },
+      get fileLabels() {
+        reads.push("fileLabels");
+        return fileLabels;
+      },
+    };
+    const html = emitBrandGuide(theme, options);
+    expect(reads.sort()).toEqual(["about", "fileLabels", "lang"]);
+    expect(html).toContain('<p class="about">The guide</p>');
+  });
+
+  it.each(["labels", "swatchLabels", "fileLabels"] as const)(
+    "takes a %s word of up to 10,000 characters, and refuses a longer one by its name",
+    (kind) => {
+      const key = {
+        labels: "logoHeading",
+        swatchLabels: "groupPage",
+        fileLabels: "about",
+      }[kind];
+      expect(() => emitBrandGuide(theme, { [kind]: { [key]: "x".repeat(10_000) } })).not.toThrow();
+      expect(() => emitBrandGuide(theme, { [kind]: { [key]: "x".repeat(10_001) } })).toThrow(
+        new RangeError(`the guide's ${kind}.${key} is longer than 10,000 characters`),
+      );
+    },
+  );
 });
 
 describe("what a brand guide refuses", () => {
@@ -352,7 +447,7 @@ describe("what a brand guide refuses", () => {
 
   it("writes a language tag in its canonical form", () => {
     expect(emitBrandGuide(themeFromFixture("acme"), { lang: "EN-gb" })).toContain(
-      '<html lang="en-GB">',
+      '<html lang="en-GB" dir="ltr">',
     );
   });
 
