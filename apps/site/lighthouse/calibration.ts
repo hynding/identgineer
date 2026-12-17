@@ -53,7 +53,7 @@ export function calibrationFiles(): Readonly<Record<string, string>> {
 
 /**
  * The calibration page's main-thread work, in milliseconds of Lighthouse's slowed-down CPU, as it
- * was observed: 440 to 858 ms on GitHub's runners and 571 to 826 ms on the four-core machine the
+ * was observed: 440 to 858 ms on GitHub's runners and 571 to 908 ms on the four-core machine the
  * budgets were set on, and, with the measurement held to one core (`taskset -c 0`), 1183 to 1881
  * ms on one machine and 1294 to 2060 ms on another, where the pages block several times as long.
  * Over the limit, about one and a half times the usual median and well over the top of the usual

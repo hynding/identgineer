@@ -1589,7 +1589,7 @@ to the job's summary.
 - **The machine's speed.** Before the first pass and after each one, the run measures a page of
   fixed work (`lighthouse/calibration.ts`: twenty scripts of the same computation and sixty shadow
   roots each, served by the same server), whose main-thread work is the machine's. It was 440 to 858
-  ms on GitHub's runners and 571 to 826 ms on the four-core machine the budgets were set on; held to
+  ms on GitHub's runners and 571 to 908 ms on the four-core machine the budgets were set on; held to
   one core (`taskset -c 0`), 1183 to 1881 ms on one machine and 1294 to 2060 ms on another, where
   the pages blocked several times as long. A measurement during which it took more than 1100 ms
   (about one and a half times the usual median) was made on a machine too slow or busy to measure
@@ -1758,7 +1758,7 @@ layout shift of 0, a largest paint at 1,355 ms. In six invocations of five runs 
 drawn (when the page had 295,213 of JavaScript), the median performance score was 100 every time and the
 median total blocking time 50, 75, 75, 64, 68 and 76 ms; in three since, 100, 100 and 98, and 74, 81 and
 144 ms (the last on a busy machine, its calibration page above its usual range).
-The page has its own entry in `PAGE_BUDGETS` (295,300 of JavaScript, which is 112 over the default's
+The page has its own entry in `PAGE_BUDGETS` (295,300 of JavaScript, 300 over the default's
 295,000, and 45,300 of CSS) with the reason beside it; its scores are the default's. Before the editor
 was drawn on request the same page transferred 349,905 bytes in 50 requests and its median performance
 score was 93 to 95 with a blocking time of 238 to 311 ms, below the budget in three of six invocations:
