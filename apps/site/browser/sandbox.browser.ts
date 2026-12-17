@@ -224,6 +224,49 @@ test.describe("the sandbox", () => {
     ]);
   });
 
+  // Issue 127. The stage holds the note "Loading the preview…" and the frame in one cell, and while
+  // the frame is measured at its most the cell is as tall as that, cut to the stage's height: the
+  // note's place must not depend on the cell's height, or it leaves the window as the frame is
+  // measured. Its place is read as each class of the stage changes, so the step is never missed.
+  for (const { layout, size } of [
+    { layout: "top-bar", size: { width: 768, height: 1024 } },
+    { layout: "dashboard", size: { width: 1280, height: 800 } },
+    { layout: "top-bar", size: { width: 390, height: 844 } },
+  ] as const) {
+    test(`keeps the stage's note where the server drew it while the frame is measured and shown, in ${layout} at ${String(size.width)}x${String(size.height)}`, async ({
+      page,
+    }) => {
+      await page.addInitScript(() => {
+        const places: string[] = [];
+        Object.assign(window, { notePlaces: places });
+        const read = () => {
+          const stage = document.querySelector(".sandbox-stage");
+          const note = stage?.querySelector(".sandbox-stage-note");
+          if (!stage || !note) return;
+          const offset = Math.round(
+            note.getBoundingClientRect().top - stage.getBoundingClientRect().top,
+          );
+          places.push(`${stage.className.replace(/\s+/g, " ")}: ${String(offset)}`);
+        };
+        new MutationObserver(read).observe(document, {
+          subtree: true,
+          attributes: true,
+          attributeFilter: ["class"],
+        });
+        document.addEventListener("DOMContentLoaded", read);
+      });
+      await page.setViewportSize(size);
+      await openSandbox(page, `/sandbox/?idg-layout=${layout}#v=1&component=idg-button`);
+      await measured(page);
+      const places = await page.evaluate(
+        () => (window as unknown as { notePlaces: string[] }).notePlaces,
+      );
+      expect(places.some((place) => place.includes("is-measuring"))).toBe(true);
+      const offsets = new Set(places.map((place) => place.split(": ")[1]));
+      expect([...offsets], places.join("\n")).toHaveLength(1);
+    });
+  }
+
   test("loads the frame once the page has hydrated, never from the prerendered page", async ({
     page,
   }) => {
