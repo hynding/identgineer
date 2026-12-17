@@ -522,10 +522,9 @@ test.describe("the compare view moves nothing", () => {
         );
         await page.waitForLoadState("networkidle");
         await page.waitForTimeout(500);
-        // What the compare view could move is the preview and what is under it. The page reports
-        // two things of its own there with nothing in the address, which are left out: a stage's
-        // note as it is hidden, its frame shown (in the window before, nowhere after), and a box of
-        // the bottom of the window with no element named, before the page has hydrated.
+        // What the compare view could move is the preview and what is under it, and a shift the
+        // browser names no element for (a pseudo-element's, or a box replaced since) could be
+        // anywhere, so it is kept too.
         const moved = await page.evaluate(() => {
           const preview = document.querySelector(".sandbox-preview");
           if (preview === null) throw new Error("no preview");
@@ -534,18 +533,13 @@ test.describe("the compare view moves nothing", () => {
               moved: { element: Element | null; before: number[]; after: number[] }[];
             }
           ).moved;
-          const hiddenNote = ({ element, after }: (typeof recorded)[number]) =>
-            element?.matches(".sandbox-stage.is-shown > .sandbox-stage-note") === true &&
-            after.every((measure) => measure === 0);
           return recorded
             .filter(
               ({ element }) =>
-                element !== null &&
-                (preview.contains(element) ||
-                  (preview.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING) !==
-                    0),
+                element === null ||
+                preview.contains(element) ||
+                (preview.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
             )
-            .filter((source) => !hiddenNote(source))
             .map(({ element, before, after }) => ({
               element: `${element?.localName ?? ""}.${element?.className ?? ""}`,
               before,
@@ -1101,16 +1095,10 @@ test.describe("the place held for the second look", () => {
                   moved: { element: Element | null; before: number[]; after: number[] }[];
                 }
               ).moved;
+              // The preview's own shifts, its own box's among them, and any the browser names no
+              // element for (a pseudo-element's, as the held place is, or a box replaced since).
               return recorded
-                .filter(
-                  ({ element, after }) =>
-                    element !== null &&
-                    preview?.contains(element) === true &&
-                    !(
-                      element.matches(".sandbox-stage.is-shown > .sandbox-stage-note") &&
-                      after.every((measure) => measure === 0)
-                    ),
-                )
+                .filter(({ element }) => element === null || preview?.contains(element) === true)
                 .map(({ element, before: was, after }) => ({
                   element: `${element?.localName ?? ""}.${element?.className ?? ""}`,
                   before: was,
