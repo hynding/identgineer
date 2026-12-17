@@ -1841,18 +1841,13 @@ export class SiteSandboxPage {
     const entry = this.entry();
     return (
       <SiteShell current="/sandbox/" navigation={this.navigation}>
-        <div slot="hero" class="page-hero">
-          <p class="eyebrow">Sandbox</p>
+        {/* A heading block of the page's content, not a hero, and the demos after the preview, so
+            the preview is in the window as the page loads (issue 114). */}
+        <div class="page-hero">
           <h1 id="page-title">Sandbox</h1>
           <p class="lede">
             Try every component in a frame of its own: set its properties, give it text and watch
             the events it fires. The address keeps what you set, so a link shares it.
-          </p>
-          <p class="lede">
-            The <a href="/sandbox/identity/">identity demo</a> runs the whole account flow in the
-            page, against a backend that lives only there. The{" "}
-            <a href="/sandbox/tracking/">tracking demo</a> does the same for the tracker, and the{" "}
-            <a href="/sandbox/brand/">brand demo</a> for brand kits.
           </p>
         </div>
         <div class="sandbox">
@@ -1865,6 +1860,12 @@ export class SiteSandboxPage {
           ) : (
             [
               this.renderWorkbench(catalogue, entry, state),
+              <p class="sandbox-demos">
+                The <a href="/sandbox/identity/">identity demo</a> runs the whole account flow in
+                the page, against a backend that lives only there. The{" "}
+                <a href="/sandbox/tracking/">tracking demo</a> does the same for the tracker, and
+                the <a href="/sandbox/brand/">brand demo</a> for brand kits.
+              </p>,
               this.renderCatalogue(catalogue),
               this.renderInspectorSection(state),
             ]
