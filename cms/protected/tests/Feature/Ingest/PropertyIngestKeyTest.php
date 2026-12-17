@@ -92,4 +92,16 @@ final class PropertyIngestKeyTest extends TestCase
         $probe->assertCreated();
         $this->assertNotSame($alice->json('data.ingestKey'), $probe->json('data.ingestKey'));
     }
+
+    public function test_a_model_save_such_as_the_admin_panels_keeps_the_key_and_the_rest_of_the_change(): void
+    {
+        $property = Property::query()->create(['name' => 'Shop', 'domain' => 'shop.example.com', 'retention_days' => 180, 'active' => true, 'owner_id' => User::factory()->create()->getKey()]);
+        $issued = $property->ingest_key;
+        foreach ([self::CHOSEN, null, ''] as $sent) {
+            $property->fill(['name' => 'Renamed '.(string) $sent, 'ingest_key' => $sent])->save();
+            $stored = Property::query()->findOrFail($property->getKey());
+            $this->assertSame($issued, $stored->ingest_key);
+            $this->assertSame('Renamed '.(string) $sent, $stored->name);
+        }
+    }
 }

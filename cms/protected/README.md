@@ -18,6 +18,8 @@ Keep each language under the path its own target expects:
 | `PropertySummary` endpoint         | `app/Hooks/PropertySummary.php`                             | `src/api/property/controllers/property-summary.ts`                        |
 | Its parts (range, SQL, figures)    | `app/Summary/*.php`                                         | `src/summary/*.ts`                                                        |
 | `IssueIngestKey` hook (Property)   | `app/Hooks/IssueIngestKey.php`                              | `src/hooks/issue-ingest-key.ts`                                           |
+| `RotateIngestKey` endpoint         | `app/Hooks/RotateIngestKey.php`                             | `src/api/property/controllers/rotate-ingest-key.ts`                       |
+| The key kept on a model save       | `app/Ingest/ServerOwnedIngestKey.php`                       | — (Strapi's admin panel can still edit it)                                |
 | `DropClientIngestKey` middleware   | `app/Hooks/DropClientIngestKey.php`                         | `src/middlewares/drop-client-ingest-key.ts`                               |
 | `PurgeExpiredEvents` schedule      | `app/Hooks/PurgeExpiredEvents.php`                          | `src/cron/purge-expired-events.ts`                                        |
 | Handler tests (PHPUnit)            | `tests/Feature/Ingest/*.php`, `tests/Feature/Summary/*.php` | — (Vitest, `cms/tests/ingest-*.test.ts`, `cms/tests/summary-*.test.ts`)   |
@@ -155,6 +157,16 @@ held to `cms/tests/fixtures/property-summary-vectors.json`.
 - `IssueIngestKey` (Property `beforeCreate`) returns `pk_` followed by 40 characters from a
   cryptographically secure generator (`Str::random()` in PHP, `crypto.randomInt` in Node), ignoring
   its input. The field is not required, so a create sends no key.
+- `RotateIngestKey` (`POST /api/properties/:id/ingest-key`, not public: camis lets through only
+  a role that lists it, `authenticated`, and throttles it to 10 a minute per address) gives the
+  property a new key from the same generator and answers it, with `Cache-Control: no-store` on
+  every answer. It never reads the body. A caller without a user is 403; one query asks for the
+  document id and the caller as owner (an update on strapi-php, a lookup before the update on
+  Strapi), so another user's property and a missing one are both 404 and neither changes. A
+  database failure is 503, logged as `RotateIngestKey: the database failed (<error class>)`.
+- On strapi-php, `ServerOwnedIngestKey` (registered by `AppServiceProvider`) keeps the stored key
+  on every model save, so the admin panel, which saves the model past the routes, cannot change it;
+  the rotation writes with the query builder, which no model event sees.
 - `DropClientIngestKey` (Property's create and update routes) removes `ingestKey` from the body's
   `data` (any other `data`, a multipart body's JSON text among them, is refused with 400 by
   camis' generated controllers or by Strapi's own) and, on strapi-php, from the query

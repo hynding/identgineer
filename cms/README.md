@@ -209,6 +209,7 @@ visitor:
 | `authenticated` | Property       | create, read, update, delete   | `record.ownerId == user.id`, owner = me | Manage the sites they track                                       |
 | `authenticated` | Event          | read                           | `record.ownerId == user.id`             | See analytics of their own properties; never write them           |
 | `authenticated` | Property       | `PropertySummary` endpoint     | the handler checks the owner            | Figures of their own properties ([reads](#the-dashboards-reads))  |
+| `authenticated` | Property       | `RotateIngestKey` endpoint     | the handler checks the owner            | Replace their own property's ingest key                           |
 | `authenticated` | ConsentRecord  | read                           | `record.ownerId == user.id`             | Show consent evidence for their own properties; never write it    |
 | `authenticated` | File           | create                         | —                                       | Upload an avatar; no listing, editing or deleting files           |
 | `super-admin`   | every type     | every action (publish on Page) | —                                       | camis' admin role, as Strapi's Super Admin; signs in to the admin |
@@ -265,8 +266,8 @@ What is configuration:
   anonymously, and the write key reads nothing.
 
 What is hand-written, in `protected/` on both targets ([protected/README.md](protected/README.md)
-has the files and the full rules): the handler, the `IssueIngestKey` hook, the
-`DropClientIngestKey` route middleware and the `PurgeExpiredEvents` schedule (by each property's
+has the files and the full rules): the handler, the `IssueIngestKey` hook, the `RotateIngestKey`
+endpoint, the `DropClientIngestKey` route middleware and the `PurgeExpiredEvents` schedule (by each property's
 `retentionDays`).
 
 **The key is the server's.** A client creates a property without `ingestKey` (`POST
@@ -274,9 +275,14 @@ has the files and the full rules): the handler, the `IssueIngestKey` hook, the
 characters, and the answer carries it. `DropClientIngestKey` takes `ingestKey` out of every create
 and update body (and query string) on both targets before validation, so no client can choose,
 change, clear or probe a key (a unique check on a client's value would tell whether that key is
-taken). The model's pattern requires 32 to 61 random characters after `pk_`. The admin panel's
-super-admin can still edit the field. Rotating a key is a follow-up: today an owner deletes the
-property and creates another.
+taken). The model's pattern requires 32 to 61 random characters after `pk_`. An owner replaces a
+key with `POST /api/properties/:id/ingest-key` (`RotateIngestKey`, throttled to 10 a minute per
+address): the server chooses the new key and answers it (`{ data: { propertyId, ingestKey } }`,
+`Cache-Control: no-store`), the old one finds nothing from then on, the body is never read, and
+another user's property answers 404 as a missing one does. On strapi-php a model save keeps the
+stored key whatever it was given (`protected/app/Ingest/ServerOwnedIngestKey.php`), so the admin
+panel's form cannot change it either; Strapi's admin panel still can, until camis has a field the
+server owns.
 
 The handler accepts what `@identgineer/tracking` sends, both transports:
 
@@ -698,7 +704,7 @@ each target counts them (UTF-16 units on Strapi, code points on strapi-php), hen
 brand kit name and tagline limits; a field cannot be unique per owner; relations have no delete
 behaviour, so on strapi-php a property with events cannot be deleted until its events are purged;
 there is no read-only field (so `ingestKey` is kept server-owned by a route middleware, which the
-admin panel does not pass through); and one
+admin panel does not pass through, and on strapi-php by a model event too); and one
 `protected/` directory is mirrored into both targets.
 
 **Deployment recommendation (Feature 14).** Put a rate limit per client address on
