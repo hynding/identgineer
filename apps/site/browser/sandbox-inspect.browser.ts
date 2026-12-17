@@ -1075,7 +1075,7 @@ test.describe("the token inspector's resolved values", () => {
           // The two the issue's reviewer named, as the browser makes them for this scheme.
           if (look.design === "glass") {
             expect(shown["--idg-surface-border-color"]).toBe(
-              scheme === "dark" ? "rgba(255, 255, 255, 0.22)" : "rgba(255, 255, 255, 0.75)",
+              scheme === "dark" ? "rgb(255 255 255 / 0.22)" : "rgb(255 255 255 / 0.75)",
             );
           }
           // What the look writes stays beside what is shown, where they differ.
@@ -1108,7 +1108,7 @@ test.describe("the token inspector's resolved values", () => {
       await expect(row).toHaveCount(1);
       const text = (await row.locator(".inspect-value").textContent()) ?? "";
       expect(text.replace(/\s+/g, " ").trim()).toBe(
-        "rgba(255, 255, 255, 0.22), written as light-dark(rgb(255 255 255 / 0.75), rgb(255 255 255 / 0.22))",
+        "rgb(255 255 255 / 0.22), written as light-dark(rgb(255 255 255 / 0.75), rgb(255 255 255 / 0.22))",
       );
       const colours = await row.evaluate((element) => {
         const reference = (variable: string) => {

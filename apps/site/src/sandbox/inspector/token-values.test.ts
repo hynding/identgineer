@@ -177,7 +177,7 @@ describe("the values of the tokens in a look", () => {
       );
       expect(Object.fromEntries(values)).toEqual({
         "--idg-surface-border-color": {
-          shown: "rgba(255, 255, 255, 0.22)",
+          shown: "rgb(255 255 255 / 0.22)",
           written: WRITTEN["--idg-surface-border-color"],
           alsoWritten: true,
         },
@@ -187,7 +187,7 @@ describe("the values of the tokens in a look", () => {
           alsoWritten: true,
         },
         "--idg-gradient-brand": {
-          shown: MADE["var(--idg-gradient-brand)"],
+          shown: "linear-gradient(135deg, rgb(20 184 166) 0%, rgb(79 70 229) 100%)",
           written: WRITTEN["--idg-gradient-brand"],
           alsoWritten: false,
         },
@@ -233,11 +233,12 @@ describe("the values of the tokens in a look", () => {
       });
     });
 
-    it("are shown as a plain hex is written, and with no second form where it is only another notation of the same colour", () => {
+    it("are shown as a plain hex or a name is written, in one notation, and with no second form where it is only another notation of the same colour", () => {
       const { host } = page();
       const { reader } = resolving(
         {
           "--idg-color-bg": "#1c1210",
+          "--idg-color-accent-edge": "transparent",
           "--idg-color-text": "rgb(28 18 16)",
           "--idg-color-link": "light-dark(#111111, #eeeeee)",
           "--idg-border-color": "color-mix(in srgb, #1c1210 60%, transparent)",
@@ -245,6 +246,7 @@ describe("the values of the tokens in a look", () => {
         },
         {
           "var(--idg-color-bg)": "rgb(28, 18, 16)",
+          "var(--idg-color-accent-edge)": "rgba(0, 0, 0, 0)",
           "var(--idg-color-text)": "rgb(28, 18, 16)",
           "var(--idg-color-link)": "rgb(238, 238, 238)",
           "var(--idg-border-color)": "color(srgb 0.109804 0.0705882 0.0627451 / 0.6)",
@@ -255,6 +257,7 @@ describe("the values of the tokens in a look", () => {
         LOOK,
         [
           { name: "--idg-color-bg", kind: "colour" },
+          { name: "--idg-color-accent-edge", kind: "colour" },
           { name: "--idg-color-text", kind: "colour" },
           { name: "--idg-color-link", kind: "colour" },
           { name: "--idg-border-color", kind: "colour" },
@@ -264,13 +267,18 @@ describe("the values of the tokens in a look", () => {
       );
       expect(Object.fromEntries(values)).toEqual({
         "--idg-color-bg": { shown: "#1c1210", written: "#1c1210", alsoWritten: false },
+        "--idg-color-accent-edge": {
+          shown: "transparent",
+          written: "transparent",
+          alsoWritten: false,
+        },
         "--idg-color-text": {
-          shown: "rgb(28, 18, 16)",
+          shown: "rgb(28 18 16)",
           written: "rgb(28 18 16)",
           alsoWritten: false,
         },
         "--idg-color-link": {
-          shown: "rgb(238, 238, 238)",
+          shown: "rgb(238 238 238)",
           written: "light-dark(#111111, #eeeeee)",
           alsoWritten: true,
         },
