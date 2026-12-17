@@ -306,6 +306,37 @@ describe("cms/scripts/live-backend.js", () => {
   );
 
   it(
+    "stops before the PHPUnit tests when camis generates for Strapi a file the protected code replaces",
+    { timeout: 30_000 },
+    () => {
+      const setup = fake({
+        strapiManifest: [
+          { path: "src/hooks/issue-ingest-key.ts", mode: "seed" },
+          { path: "src/api/property/controllers/rotate-ingest-key.ts", mode: "overwrite" },
+        ],
+      });
+      const result = runFake(setup, [NODE, "-e", ""]);
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain(
+        "camis now generates src/api/property/controllers/rotate-ingest-key.ts for Strapi, which cms/protected replaces",
+      );
+      expect(result.stderr).not.toContain("src/hooks/issue-ingest-key.ts");
+      expect(setup.records("phpunit.jsonl")).toEqual([]);
+    },
+  );
+
+  it(
+    "takes the protected config/api.ts over the one camis generates for Strapi, which it replaces on purpose",
+    { timeout: 30_000 },
+    () => {
+      const setup = fake({ strapiManifest: [{ path: "config/api.ts", mode: "overwrite" }] });
+      const result = runFake(setup, [NODE, "-e", ""]);
+      expect(result.stderr).toBe("");
+      expect(result.status).toBe(0);
+    },
+  );
+
+  it(
     "takes the protected copy of a stub camis seeds, and of a file camis does not write",
     { timeout: 30_000 },
     () => {

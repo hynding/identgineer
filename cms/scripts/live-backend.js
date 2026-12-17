@@ -429,6 +429,8 @@ const generate = async () => {
         projectName: "identgineer-cms",
         apiStyle: "strapi",
       },
+      // Generated only for its manifest (refuseProtectedOverGenerated): nothing here runs it.
+      { target: "strapi", out: "./strapi", projectName: "identgineer-cms" },
     ],
   };
   writeFileSync(join(LIVE_DIR, "camis.config.json"), `${JSON.stringify(config, null, 2)}\n`);
@@ -444,25 +446,45 @@ const filesUnder = (dir) =>
     .map((entry) => relative(dir, join(entry.parentPath, entry.name)).split(sep).join("/"));
 
 /**
- * camis mirrors cms/protected over what it generates, so a protected file at a path camis writes on
- * every build (its manifest's "overwrite" files) would replace camis' file unnoticed, the protected
- * AppServiceProvider among them, which today is Laravel's own. A stub camis seeds once is meant to be
- * replaced.
+ * Files cms/protected replaces in what camis generates for Strapi, on purpose, and why: camis writes
+ * them on every build, so each is read again whenever camis changes it.
  */
-const refuseProtectedOverGenerated = () => {
-  const manifestPath = join(APP_DIR, ".camis", "manifest.json");
+const STRAPI_REPLACED = new Map([
+  ["config/api.ts", "caps REST pages at 25 rows; camis writes maxLimit 100 and reads no variable"],
+]);
+
+/** The files camis writes on every build of the target in `dir`, by its manifest. */
+const overwrittenBy = (dir) => {
+  const manifestPath = join(dir, ".camis", "manifest.json");
   if (!existsSync(manifestPath)) fail(`camis wrote no manifest at ${manifestPath}`);
   const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
-  const generated = new Set(
+  return new Set(
     manifest.files.filter((file) => file.mode === "overwrite").map((file) => file.path),
   );
-  const clashes = filesUnder(join(CMS_DIR, "protected")).filter((path) => generated.has(path));
+};
+
+/**
+ * camis mirrors cms/protected over what it generates for each target, so a protected file at a path
+ * camis writes on every build (its manifest's "overwrite" files) would replace camis' file
+ * unnoticed: on strapi-php the protected AppServiceProvider among them, which today is Laravel's
+ * own, and on Strapi a controller or a route under src/. A stub camis seeds once is meant to be
+ * replaced, and so are the files STRAPI_REPLACED names.
+ */
+const refuseProtectedOverGenerated = () => {
+  const forStrapiPhp = overwrittenBy(APP_DIR);
+  const forStrapi = overwrittenBy(join(LIVE_DIR, "strapi"));
+  const clashes = filesUnder(join(CMS_DIR, "protected")).flatMap((path) => [
+    ...(forStrapiPhp.has(path) ? [`camis now generates ${path}`] : []),
+    ...(forStrapi.has(path) && !STRAPI_REPLACED.has(path)
+      ? [`camis now generates ${path} for Strapi`]
+      : []),
+  ]);
   if (clashes.length > 0) {
     fail(
       clashes
         .map(
-          (path) =>
-            `camis now generates ${path}, which cms/protected replaces: move the protected code to a file camis does not write`,
+          (clash) =>
+            `${clash}, which cms/protected replaces: move the protected code to a file camis does not write`,
         )
         .join("\n"),
     );
