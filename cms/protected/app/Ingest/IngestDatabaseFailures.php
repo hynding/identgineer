@@ -9,7 +9,9 @@ use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Exceptions\Handler;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Log;
+use LogicException;
 use PDOException;
 
 /**
@@ -20,13 +22,17 @@ use PDOException;
  * boot, so ahead of StrapiErrors' renderer, which it adds during each request; the first renderer to
  * answer wins. Logged by the exception's class alone: its message holds the query and bindings.
  * The handler's own database steps answer 503 themselves (IngestEvent::database).
+ *
+ * The route is known by the endpoint camis' routes/api.php serves on it (the `camis.endpoint`
+ * default), so it holds whatever prefix the app gives the API. An exception handler that is not
+ * Laravel's has neither hook, so the app refuses to boot rather than answer 400 unnoticed.
  */
 final class IngestDatabaseFailures
 {
     public static function register(ExceptionHandler $handler): void
     {
         if (! $handler instanceof Handler) {
-            return;
+            throw new LogicException('IngestDatabaseFailures needs Laravel\'s exception handler, not '.$handler::class.': a database failure before the ingestion handler would answer 400, which the SDK does not retry.');
         }
         $handler->reportable(static function (QueryException|PDOException $error): ?bool {
             if (! self::onIngestion()) {
@@ -50,6 +56,11 @@ final class IngestDatabaseFailures
     {
         $request ??= app()->bound('request') ? app('request') : null;
 
-        return $request instanceof Request && $request->isMethod('POST') && $request->is('api/ingest/events');
+        if (! $request instanceof Request || ! $request->isMethod('POST')) {
+            return false;
+        }
+        $route = $request->route();
+
+        return $route instanceof Route && ($route->defaults['camis.endpoint'] ?? null) === 'IngestEvent';
     }
 }

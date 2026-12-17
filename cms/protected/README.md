@@ -89,7 +89,9 @@ route:
   `app/Providers/AppServiceProvider.php` (Laravel's own provider, which camis does not write), adds
   an exception renderer at boot, ahead of the one `StrapiErrors` adds during the request, that
   answers a `QueryException` or `PDOException` on `POST /api/ingest/events` 503, and stops Laravel
-  from reporting it with its query; it logs `IngestEvent: the database failed before the handler
+  from reporting it with its query. It knows the route by the endpoint camis' routes serve on it
+  (`IngestEvent`), not by its path, so another API prefix keeps it, and with an exception handler
+  that is not Laravel's the app fails to boot rather than answer 400; it logs `IngestEvent: the database failed before the handler
 (<error class>)`. A broken or missing cache table, or an unreadable database file, is such a
   failure. On Strapi the throttle counts in memory, so nothing before the handler reads the
   database.
