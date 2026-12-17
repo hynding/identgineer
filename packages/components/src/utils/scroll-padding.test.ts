@@ -189,6 +189,14 @@ describe("pinInset and the section the address names", () => {
     expect(target.scrollIntoView).toHaveBeenCalledOnce();
   });
 
+  it("leaves a section that a bar of one row, measured a pixel or so off the token, does not cover", () => {
+    // The token gave 64px of room and the bar of one row is drawn 65px tall: scrolling again
+    // would move the page by that pixel as the page hydrates, with the section in view all along.
+    const target = fakeTarget(64 + 27, 27);
+    pin(fakeDocument("#section", target), {}, 65);
+    expect(target.scrollIntoView).not.toHaveBeenCalled();
+  });
+
   it("leaves a visitor who has scrolled since where they are", () => {
     const target = fakeTarget(300, 91);
     pin(fakeDocument("#section", target), {}, 125);

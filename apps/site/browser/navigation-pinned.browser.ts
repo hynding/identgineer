@@ -233,3 +233,32 @@ test("focus moved onto a link that is wholly under a wrapped bar brings it from 
   }
   expect(hidden).toEqual([]);
 });
+
+test("a page the address opens at a section under a bar of one row does not move as it hydrates", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1920, height: 900 });
+  await page.goto(PATH);
+  await hydrated(page, "site-content-page");
+  const id = await sectionId(page);
+  await page.addInitScript(() => {
+    const places: number[] = [];
+    Object.assign(window, { places });
+    addEventListener(
+      "scroll",
+      () => {
+        places.push(window.scrollY);
+      },
+      { capture: true, passive: true },
+    );
+  });
+  await page.goto("about:blank");
+  await page.goto(`${PATH}#${id}`);
+  await hydrated(page, "site-content-page");
+  await page.evaluate(() => document.fonts.ready);
+  await frame(page, 3);
+  const places = await page.evaluate(
+    () => (window as unknown as { places: number[] }).places,
+  );
+  expect(new Set(places).size, `the page was scrolled to ${places.join(", ")}`).toBe(1);
+});
