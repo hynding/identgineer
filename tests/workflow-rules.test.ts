@@ -647,6 +647,19 @@ describe("the workflow rules, on a workflow written to break one", () => {
     expect(rulesBroken("new.yml", inScript)).toEqual(["run-expression"]);
   });
 
+  // The contract (live) job finds camis' checkout from the workspace's path.
+  it("lets env read the run's workspace path, but not a name that only starts like it", () => {
+    const workspace = (expression: string): string =>
+      replaced(
+        GOOD,
+        "HEAD_SHA: ${{ github.event.pull_request.head.sha }}",
+        `CAMIS_DIR: \${{ ${expression} }}/camis`,
+      );
+    expect(rulesBroken("new.yml", workspace("github.workspace"))).toEqual([]);
+    expect(rulesBroken("new.yml", workspace("github.workspaces"))).toEqual(["expression"]);
+    expect(rulesBroken("new.yml", workspace("github.event.workspace"))).toEqual(["expression"]);
+  });
+
   it("names the file and the job in what it reports", () => {
     const [violation] = workflowViolations(
       "new.yml",
