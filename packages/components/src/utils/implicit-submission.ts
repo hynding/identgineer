@@ -12,6 +12,7 @@ const BLOCKING_TYPES = new Set(["text", "search", "url", "tel", "email", "passwo
 interface TypedElement extends Element {
   readonly type?: unknown;
   readonly loading?: unknown;
+  readonly unavailable?: unknown;
   readonly href?: unknown;
 }
 
@@ -35,7 +36,7 @@ function blocksImplicitSubmission(element: TypedElement): boolean {
 }
 
 function isUnavailable(element: TypedElement): boolean {
-  return element.matches(":disabled") || element.loading === true;
+  return element.matches(":disabled") || element.loading === true || element.unavailable === true;
 }
 
 // Implicit submission clicks the default button, so the click listeners run and the button is the
@@ -74,7 +75,7 @@ export function asksForImplicitSubmission(event: ImplicitSubmissionKey): boolean
 
 /**
  * What Enter in a single-line field does to its form: the default button (the first submit
- * button) is clicked unless it is disabled or busy; without one, the form is submitted only when
+ * button) is clicked unless it is disabled, busy or unavailable; without one, the form is submitted only when
  * it has no other field that blocks implicit submission.
  */
 export function submitImplicitly(form: HTMLFormElement): void {
