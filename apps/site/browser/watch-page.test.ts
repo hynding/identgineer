@@ -24,6 +24,7 @@ describe("the pages a browser test opens itself", () => {
           "const other = await context.newPage();",
           "const watched = await plain.newPage();",
           "const problems = await watchPage(watched, origin);",
+          "expect(problems).toEqual([]);",
           "const shared = await browser.newPage({ baseURL });",
           "await (await browser.newContext()).newPage();",
           "const late = await browser.newPage();",
@@ -34,12 +35,52 @@ describe("the pages a browser test opens itself", () => {
     ).toEqual(["other", "shared", "a page with no name", "late"]);
   });
 
+  it("finds a page opened across lines, without await, or by an event, and problems never read", () => {
+    expect(
+      unwatchedPages(
+        [
+          "const split = await browser",
+          "  .newPage();",
+          "await split.goto('/');",
+          "context.newPage().then((late) => late.goto('/'));",
+          "const popup = await page.waitForEvent('popup');",
+          "await popup.close();",
+          'const tab = await context.waitForEvent("page");',
+          "const tabProblems = await watchPage(tab, origin);",
+          "const read = await context.newPage();",
+          "const readProblems = await watchPage(read, origin);",
+          "expect(readProblems).toEqual([]);",
+          "const ignored = await context.newPage();",
+          "await watchPage(ignored, origin);",
+        ].join("\n"),
+      ),
+    ).toEqual([
+      "split",
+      "a page with no name",
+      "popup",
+      "tab (its problems are never read)",
+      "ignored (its problems are never read)",
+    ]);
+  });
+
+  it("does not take a download or a file chooser for a page", () => {
+    expect(
+      unwatchedPages(
+        [
+          'const download = page.waitForEvent("download");',
+          'const chooser = page.waitForEvent("filechooser");',
+        ].join("\n"),
+      ),
+    ).toEqual([]);
+  });
+
   it("finds none where each page is watched before it is used", () => {
     expect(
       unwatchedPages(
         [
           "const reader = await readerContext.newPage();",
           "const readerProblems = await watchPage(reader, origin);",
+          "expect(readerProblems).toEqual([]);",
         ].join("\n"),
       ),
     ).toEqual([]);
