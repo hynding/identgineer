@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -66,11 +66,15 @@ function writeHeavySite(root: string): void {
   );
 }
 
-/** The calibrations the run logged for its one measurement, as numbers. */
-function loggedCalibrations(said: readonly string[]): number[] {
-  const line = said.find((entry) => entry.startsWith("Measurement 1: ")) ?? "";
-  const values = /work was((?: \d+)+) ms/.exec(line)?.[1] ?? "";
-  return values.trim().split(" ").filter(Boolean).map(Number);
+/**
+ * The calibrations the run judged the page's last measurement by, as it kept them, unrounded: the log
+ * rounds them, and a value just over the limit would read as one at it.
+ */
+function keptCalibrations(reports: string): number[] {
+  const kept = JSON.parse(readFileSync(join(reports, "measurements.json"), "utf8")) as {
+    pages: { page: string; calibrations: number[] }[];
+  };
+  return kept.pages.find(({ page }) => page === "/")?.calibrations ?? [];
 }
 
 describe("a page that is heavy on purpose, measured by the run as CI runs it", () => {
@@ -122,9 +126,10 @@ describe("a page that is heavy on purpose, measured by the run as CI runs it", (
       /^stderr: \/: total blocking time \d+(\.\d+)? ms is over the budget of 300 ms$/,
     ];
     // A loaded machine adds the run's own verdict on it, the same one any failing page gets
-    // then; it says nothing of the page, so the test asks for it exactly when the calibration
-    // the run logged was over the limit, and for nothing more.
-    const calibrations = loggedCalibrations(said);
+    // then; it says nothing of the page, so the test asks for it exactly when the calibrations
+    // the run judged the page by were over the limit, and for nothing more.
+    const calibrations = keptCalibrations(join(root, "reports"));
+    expect(calibrations).toHaveLength(RUNS + 1);
     const verdict = disturbed(calibrations)
       ? [
           `stderr: /: the machine was too slow or busy to measure by: ${describeCalibrations(calibrations)}`,
