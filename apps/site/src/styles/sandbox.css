@@ -106,9 +106,10 @@
 }
 
 /* At the stage's start, not its middle: compared, the first stage is narrower, and a note in its
-   middle would move as a link that turns the view on hydrates the page. */
+   middle would move as a link that turns the view on hydrates the page. And at its top: while the
+   frame is measured at its most the cell is that tall, and a note in its middle left the window. */
 .sandbox-stage-note {
-  align-self: center;
+  align-self: start;
   justify-self: start;
   padding: var(--idg-space-m);
   color: var(--idg-color-text-muted);
