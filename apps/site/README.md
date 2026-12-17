@@ -203,17 +203,20 @@ is then checked by the same validator as the repository's pages and, if valid, r
 page of the same slug. A navigation item may give a page of the navigation another label in the bar
 or the footer; it can never add a link.
 
-What can go wrong never fails the build: a record that is invalid, a draft (no `publishedAt`), a slug
-the site has no route for, or a page missing from the answer leaves the static copy, and the build
-prints a warning that names it and why. A refused copy of a page that another copy supplies, and
-any refused copy after the first, is named as a copy left out instead. Any error at all, in one record, in one collection or in the
+What can go wrong never fails the build: a record that is invalid, a draft (no `publishedAt`), or a
+page missing from the answer leaves the static copy, and the build prints a warning that names it
+and why; a record whose slug the site has no route for is left out with a warning. When the answer
+holds a page more than once, the first copy that is valid is drawn, a copy after it is named as there
+again, and a refused copy is named as a copy left out, except the first refused copy of a page drawn
+from its static copy, whose warning says so. Any error at all, in one record, in one collection or in the
 whole read, falls back the same way (`scripts/cms-content.test.ts` reaches each fallback, and feeds
 it deep, random and wide answers). The build prints at most 50 warnings about single records and
 navigation items, and a line counting the rest, so no answer can flood its log; after them it always
 prints what it fell back to: a line for each page not drawn from the CMS (one line for all pages
-when `IDG_CMS_URL` is refused or the pages could not be read at all), a line for pages or navigation items past the four pages of
-records it reads, and one if the navigation could not be read. A warning names a record by its slug only when it is a valid one, and otherwise
-by its position; it quotes CMS text short with anything outside printable ASCII escaped, and never
+when `IDG_CMS_URL` is refused or the pages could not be read at all), a line for the pages and one for the navigation items when
+either goes past the four pages of records it reads, and one if the navigation could not be read. A warning names a record by
+its slug when that is a valid one, with its position too when it is a page of the site (so copies of
+one page are told apart), and otherwise by its position; it quotes CMS text short with anything outside printable ASCII escaped, and never
 prints `IDG_CMS_URL`. What an editor may write, and what the site makes of it, is in
 [cms/README.md](../../cms/README.md#what-an-editor-may-write). The read is bounded: `https:` only (or `http:` on
 `localhost`, `127.0.0.1` or `[::1]`), no credentials, query or fragment in the address, no
