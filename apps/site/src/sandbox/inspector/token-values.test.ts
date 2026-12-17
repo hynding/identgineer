@@ -294,5 +294,35 @@ describe("the values of the tokens in a look", () => {
         },
       });
     });
+
+    it.each([
+      "currentcolor",
+      "currentColor",
+      "inherit",
+      "initial",
+      "unset",
+      "revert",
+      "revert-layer",
+    ])(
+      "are resolved where a word is %s, which names no colour of its own, and keep it written beside",
+      (word) => {
+        const { host } = page();
+        const { reader } = resolving(
+          { "--idg-color-accent-edge": word },
+          { "var(--idg-color-accent-edge)": "rgb(28, 18, 16)" },
+        );
+        const values = readTokenValues(
+          host,
+          LOOK,
+          [{ name: "--idg-color-accent-edge", kind: "colour" }],
+          reader,
+        );
+        expect(values.get("--idg-color-accent-edge")).toEqual({
+          shown: "rgb(28 18 16)",
+          written: word,
+          alsoWritten: true,
+        });
+      },
+    );
   });
 });
