@@ -255,6 +255,38 @@ describe("cms/scripts/live-backend.js", () => {
     },
   );
 
+  it(
+    "stops before the PHPUnit tests when camis generates a file the protected code replaces",
+    { timeout: 30_000 },
+    () => {
+      const setup = fake({
+        manifest: [
+          { path: "app/Hooks/IngestEvent.php", mode: "seed" },
+          { path: "app/Providers/AppServiceProvider.php", mode: "overwrite" },
+        ],
+      });
+      const result = runFake(setup, [NODE, "-e", ""]);
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain(
+        "camis now generates app/Providers/AppServiceProvider.php, which cms/protected replaces",
+      );
+      expect(result.stderr).not.toContain("app/Hooks/IngestEvent.php");
+      expect(setup.records("phpunit.jsonl")).toEqual([]);
+      expect(setup.records("server.jsonl")).toEqual([]);
+    },
+  );
+
+  it(
+    "takes the protected copy of a stub camis seeds, and of a file camis does not write",
+    { timeout: 30_000 },
+    () => {
+      const setup = fake({ manifest: [{ path: "app/Hooks/IngestEvent.php", mode: "seed" }] });
+      const result = runFake(setup, [NODE, "-e", ""]);
+      expect(result.stderr).toBe("");
+      expect(result.status).toBe(0);
+    },
+  );
+
   it("stops before booting any server when the PHPUnit tests fail", { timeout: 30_000 }, () => {
     const setup = fake({ phpunitMode: "fail" });
     const result = runFake(setup, [NODE, "-e", ""]);

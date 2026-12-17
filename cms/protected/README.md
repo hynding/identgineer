@@ -167,6 +167,10 @@ held to `cms/tests/fixtures/property-summary-vectors.json`.
 
 ## Tests and type checking
 
+- After camis builds the live app, `scripts/live-backend.js` stops if camis' manifest
+  (`.camis/manifest.json`) lists a file of this directory as one it writes on every build: the copy
+  here would replace camis' own unnoticed. `app/Providers/AppServiceProvider.php` is Laravel's own
+  today; the stubs camis seeds once (`app/Hooks/*.php`) are meant to be replaced.
 - PHPUnit (`tests/Feature/Ingest`, `tests/Feature/Summary`, `tests/Feature/Security`) runs in the live app on every
   `pnpm contract:live` (`scripts/live-backend.js`), with the three shared vector files passed by
   `TRACKING_BATCH_VECTORS`, `INGEST_NORMALISE_VECTORS` and `PROPERTY_SUMMARY_VECTORS`.

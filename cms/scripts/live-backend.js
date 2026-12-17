@@ -10,7 +10,8 @@
 // booting them it runs the app's PHPUnit tests of the protected ingestion, summary and security code
 // (tests/Feature/Ingest, tests/Feature/Summary, tests/Feature/Security), and of the deploy's commands
 // (tests/Feature/Deploy),
-// with the vector files they share with the TypeScript tests. Each server logs its requests to
+// with the vector files they share with the TypeScript tests. It stops first if camis' manifest lists
+// a file of cms/protected as one camis writes on every build. Each server logs its requests to
 // <live dir>/<name>.server.log, on a free port (one of IDENTITY_LIVE_PORTS, first-last, when set).
 // A server that exits stops the run at once; SIGINT, SIGTERM and SIGHUP are passed on to the
 // command (or to camis or artisan while they set up), and the script exits with 128 and the signal's number. After scaffolding it strips
@@ -29,7 +30,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { createServer } from "node:net";
-import { join, relative, resolve } from "node:path";
+import { join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const CMS_DIR = fileURLToPath(new URL("..", import.meta.url));
@@ -431,6 +432,39 @@ const generate = async () => {
   writeFileSync(join(LIVE_DIR, "camis.config.json"), `${JSON.stringify(config, null, 2)}\n`);
   step("generating the backend from cms/camis.json");
   await camis("build", "--config", join(LIVE_DIR, "camis.config.json"));
+  refuseProtectedOverGenerated();
+};
+
+/** Every file under a directory, by its path from there with forward slashes. */
+const filesUnder = (dir) =>
+  readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => relative(dir, join(entry.parentPath, entry.name)).split(sep).join("/"));
+
+/**
+ * camis mirrors cms/protected over what it generates, so a protected file at a path camis writes on
+ * every build (its manifest's "overwrite" files) would replace camis' file unnoticed, the protected
+ * AppServiceProvider among them, which today is Laravel's own. A stub camis seeds once is meant to be
+ * replaced.
+ */
+const refuseProtectedOverGenerated = () => {
+  const manifestPath = join(APP_DIR, ".camis", "manifest.json");
+  if (!existsSync(manifestPath)) fail(`camis wrote no manifest at ${manifestPath}`);
+  const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+  const generated = new Set(
+    manifest.files.filter((file) => file.mode === "overwrite").map((file) => file.path),
+  );
+  const clashes = filesUnder(join(CMS_DIR, "protected")).filter((path) => generated.has(path));
+  if (clashes.length > 0) {
+    fail(
+      clashes
+        .map(
+          (path) =>
+            `camis now generates ${path}, which cms/protected replaces: move the protected code to a file camis does not write`,
+        )
+        .join("\n"),
+    );
+  }
 };
 
 /** The rates a server runs with: camis' defaults for the ceiling and refresh unless relaxed. */

@@ -65,7 +65,8 @@ if (first === "-r") {
  * A stand-in camis CLI: `scaffold filament <dir>` lays out a Laravel app whose vendor package carries its
  * git checkout, as Composer leaves one it could only clone (and, when the file `scaffold-mode`
  * says `hang`, stops there until killed, as if interrupted mid-scaffold); `build` records its process id in
- * `build.pid` and, when the file `build-mode` says `hang`, runs until it is killed.
+ * `build.pid`, writes the target's `.camis/manifest.json` with the files listed in `build-manifest`
+ * (none by default) and, when the file `build-mode` says `hang`, runs until it is killed.
  */
 const FAKE_CAMIS = `import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -87,6 +88,14 @@ if (command === "scaffold") {
   }
 } else if (command === "build") {
   writeFileSync(join(here, "build.pid"), String(process.pid));
+  // The config is the last argument; its one target is strapi-php beside it, as live-backend.js writes it.
+  const manifest = join(here, "build-manifest");
+  const files = existsSync(manifest) ? JSON.parse(readFileSync(manifest, "utf8")) : [];
+  mkdirSync(join(dir, "..", "strapi-php", ".camis"), { recursive: true });
+  writeFileSync(
+    join(dir, "..", "strapi-php", ".camis", "manifest.json"),
+    JSON.stringify({ generator: "camis", files }),
+  );
   const mode = join(here, "build-mode");
   if (existsSync(mode) && readFileSync(mode, "utf8") === "hang") setInterval(() => {}, 1000);
 }
@@ -138,6 +147,8 @@ export const fake = (
     scaffolded?: boolean;
     buildMode?: "hang";
     scaffoldMode?: "hang";
+    /** The files camis' manifest lists after a build. */
+    manifest?: readonly { path: string; mode: "overwrite" | "seed" }[];
   } = {},
 ): Fake => {
   const root = mkdtempSync(join(tmpdir(), "live-backend-"));
@@ -154,6 +165,9 @@ export const fake = (
   mkdirSync(camis, { recursive: true });
   writeFileSync(join(camis, "camis.mjs"), FAKE_CAMIS);
   if (options.buildMode !== undefined) writeFileSync(join(camis, "build-mode"), options.buildMode);
+  if (options.manifest !== undefined) {
+    writeFileSync(join(camis, "build-manifest"), JSON.stringify(options.manifest));
+  }
   if (options.scaffoldMode !== undefined) {
     writeFileSync(join(camis, "scaffold-mode"), options.scaffoldMode);
   }
