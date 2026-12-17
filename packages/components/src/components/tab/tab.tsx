@@ -1,4 +1,5 @@
-import { Component, h, Host, Prop } from "@stencil/core";
+import { Component, Element, h, Host, Prop } from "@stencil/core";
+import { writeHostAttributes, type HostAttributes } from "../../utils/host-attributes";
 import type { TabsOrientation } from "../tabs/tabs-options";
 
 /**
@@ -22,6 +23,8 @@ import type { TabsOrientation } from "../tabs/tabs-options";
   shadow: true,
 })
 export class IdgTab {
+  @Element() host!: HTMLElement;
+
   /** Pairs the tab with the panel of the same value. */
   @Prop({ reflect: true }) value = "";
 
@@ -37,14 +40,23 @@ export class IdgTab {
   /** Set by the tabs: which way the list runs. */
   @Prop({ reflect: true }) orientation: TabsOrientation = "horizontal";
 
+  // Drawn on the host by the render, for a page drawn on the server, and written again after it,
+  // since the first render on the client keeps what the server wrote (see writeHostAttributes).
+  private state(): HostAttributes {
+    return {
+      tabindex: this.tabbable && !this.disabled ? "0" : "-1",
+      "aria-selected": String(this.selected),
+      "aria-disabled": this.disabled ? "true" : undefined,
+    };
+  }
+
+  componentDidRender(): void {
+    writeHostAttributes(this.host, this.state());
+  }
+
   render() {
     return (
-      <Host
-        role="tab"
-        tabindex={this.tabbable && !this.disabled ? "0" : "-1"}
-        aria-selected={String(this.selected)}
-        aria-disabled={this.disabled ? "true" : undefined}
-      >
+      <Host role="tab" {...this.state()}>
         <span class="tab" part="tab">
           <slot />
         </span>

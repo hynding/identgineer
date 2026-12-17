@@ -1,5 +1,6 @@
 import { Component, Element, h, Host, Prop } from "@stencil/core";
 import { firstFocusable } from "../../utils/focus";
+import { writeHostAttributes } from "../../utils/host-attributes";
 
 /**
  * The content of one tab of an idg-tabs. The host carries the tabpanel role and is named by its
@@ -41,6 +42,8 @@ export class IdgTabPanel {
   }
 
   componentDidRender(): void {
+    // The first render on the client keeps a `hidden` the server wrote (see writeHostAttributes).
+    writeHostAttributes(this.host, { hidden: this.selected ? undefined : "" });
     this.updateTabStop();
   }
 
