@@ -64,8 +64,9 @@ final class SecurityHeaders
     ];
 
     /**
-     * What public/index.php sends before Laravel exists: every answer's headers and the data
-     * policy, but no Cache-Control, which Laravel's response would add a second of.
+     * What public/index.php sends before Laravel exists: every answer's headers, the data policy
+     * and Cache-Control: no-store, so that an answer PHP gives without Laravel (a fatal error) is
+     * never cached. harden() takes them back off once Laravel's response has its own.
      */
     public static function sendBeforeTheApp(): void
     {
