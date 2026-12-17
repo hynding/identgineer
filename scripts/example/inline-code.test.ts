@@ -68,6 +68,12 @@ describe("inlineCodeProblems", () => {
     },
   );
 
+  it("refuses a <noscript> that does not close, which a browser with scripting reads the rest of the page into", async () => {
+    expect(await inlineCodeProblems(page("<p>a</p><noscript>x<p>y</p>"))).toEqual([
+      expect.stringContaining("does not close"),
+    ]);
+  });
+
   it("accepts markup inside a <noscript>, which a browser without scripting shows", async () => {
     expect(
       await inlineCodeProblems(page("<noscript><p>Turn scripting on.</p></noscript>")),
