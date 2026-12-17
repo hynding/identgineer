@@ -12,6 +12,15 @@ const setup = () => {
 
 const here = { deviceName: "This browser", loginAt: START };
 
+/**
+ * How many session records the store still holds, the replaced ones included: what the limit
+ * bounds. The ids count up (`session-1`, …), so every id it can have made is asked about.
+ */
+const recordsHeld = (sessions: ReturnType<typeof createSessions>, made: number): number =>
+  Array.from({ length: made }, (_, index) => `session-${String(index + 1)}`).filter((id) =>
+    sessions.exists(id),
+  ).length;
+
 describe("what the sessions keep", () => {
   it("drops the access tokens that ran out when the next one is issued", () => {
     const { clock, sessions } = setup();
@@ -79,7 +88,7 @@ describe("what the sessions keep", () => {
     let tokens = sessions.open(1, here);
     for (let n = 0; n < 25; n += 1) {
       tokens = sessions.rotate(tokens.refreshToken) ?? tokens;
-      expect(sessions.recordsHeld(1)).toBeLessThanOrEqual(SESSIONS_PER_ACCOUNT);
+      expect(recordsHeld(sessions, 100)).toBeLessThanOrEqual(SESSIONS_PER_ACCOUNT);
     }
     expect(sessions.of(1)).toHaveLength(SESSIONS_PER_ACCOUNT);
     expect(sessions.verify(tokens.jwt)).toBeDefined();
@@ -91,7 +100,7 @@ describe("what the sessions keep", () => {
     for (let n = 0; n < SESSIONS_PER_ACCOUNT - 2; n += 1) sessions.open(1, here);
     for (let n = 0; n < 4; n += 1) tokens = sessions.rotate(tokens.refreshToken) ?? tokens;
     expect(sessions.of(1)).toHaveLength(SESSIONS_PER_ACCOUNT - 1);
-    expect(sessions.recordsHeld(1)).toBe(SESSIONS_PER_ACCOUNT);
+    expect(recordsHeld(sessions, 100)).toBe(SESSIONS_PER_ACCOUNT);
     expect(sessions.hasRoom(1)).toBe(true);
   });
 });
