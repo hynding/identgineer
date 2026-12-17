@@ -22,7 +22,8 @@ use PDOException;
  * body is never read, so a client cannot choose the key. A caller without a user (an API token) is
  * 403; one update asks for the property by its document id and the caller as owner, so a property
  * that does not exist and one that is someone else's are both 404, with the same body, and neither
- * changes. The update is the query builder's, which no model event sees. Every answer carries
+ * changes. The update is the Eloquent query builder's, which no model event sees; it still sets
+ * updated_at, as Strapi sets updatedAt. Every answer carries
  * Cache-Control: no-store. A database failure is 503, logged by the error's class alone: its message
  * holds the query and its bindings, the new key among them.
  */
