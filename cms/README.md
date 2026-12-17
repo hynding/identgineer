@@ -587,7 +587,8 @@ directory to scaffold again. A scaffold counts as done only once `generated/live
 is written, after it has finished, so one interrupted is started again from nothing. After
 scaffolding it removes the VCS checkouts Composer leaves in
 `vendor` when it clones packages rather than downloading their archives, which can take
-gigabytes. It is not part of `pnpm test` or CI, which have no camis checkout.
+gigabytes. It is not part of `pnpm test`, which has no camis checkout; CI runs it in the
+`contract (live)` job, with camis checked out at a pinned commit.
 
 Running the generated projects needs each target's own tooling, which this repository does not
 install:
