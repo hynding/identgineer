@@ -224,6 +224,40 @@ test.describe("the sandbox", () => {
     ]);
   });
 
+  // Issue 114. The previewed component, not only the stage's edge, is in the window as the page
+  // loads, at common laptop and desktop windows from 1280x720 and on a phone.
+  for (const size of [
+    { width: 1280, height: 720 },
+    { width: 1280, height: 800 },
+    { width: 1366, height: 768 },
+    { width: 1440, height: 900 },
+    { width: 1536, height: 864 },
+    { width: 1920, height: 1080 },
+    { width: 390, height: 844 },
+  ] as const) {
+    test(`shows the previewed component whole in the window on load at ${String(size.width)}x${String(size.height)}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(size);
+      const frame = await openSandbox(page, "/sandbox/");
+      // Measured where it is, without being scrolled to: the frame is in the window.
+      await expect(page.locator(".sandbox-stage")).not.toHaveClass(/is-measuring/);
+      const top = await page.evaluate(
+        () => document.querySelector(".sandbox-frame")?.getBoundingClientRect().top ?? Infinity,
+      );
+      const component = await frame.evaluate(() => {
+        const drawn = document.querySelector(".sandbox-frame-root")?.firstElementChild;
+        if (!drawn) throw new Error("nothing drawn");
+        const { top: start, bottom, height } = drawn.getBoundingClientRect();
+        return { start, bottom, height };
+      });
+      expect(component.height).toBeGreaterThan(0);
+      expect(top + component.start).toBeGreaterThanOrEqual(0);
+      expect(top + component.bottom).toBeLessThanOrEqual(size.height);
+      expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    });
+  }
+
   // Issue 127. The stage holds the note "Loading the preview…" and the frame in one cell, and while
   // the frame is measured at its most the cell is as tall as that, cut to the stage's height: the
   // note's place must not depend on the cell's height, or it leaves the window as the frame is
