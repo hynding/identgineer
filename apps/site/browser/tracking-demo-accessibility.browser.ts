@@ -8,6 +8,7 @@ import {
   click,
   consentButton,
   demoPreferences,
+  isFocused,
   openPreferences,
   openDemo,
   press,
@@ -140,8 +141,9 @@ test.describe("what the tracking demo tells a screen reader", () => {
         });
       await consentButton(page, "Accept demo analytics").focus();
       await click(page, consentButton(page, "Accept demo analytics"));
-      // The question goes away with the choice: focus is on the heading of its section, not the body.
-      await expect.poll(focused).toBe("Consent");
+      // The question goes away with the choice: focus is on the page's main landmark, which the
+      // layout draws in its shadow tree, not on the body.
+      await expect.poll(() => isFocused(page.locator("idg-layout main"))).toBe(true);
       for (const [heading, name] of [
         ["Events", "Choose the Pro plan"],
         ["Events", "Send now"],
