@@ -426,7 +426,8 @@
 @container idg-nav style(--_nav: drawer) {
   .drawer {
     /* The slotted items carry a negative scroll margin for the page's sake, so the drawer that
-       scrolls them is padded to match and keeps a focused item inside its own top edge. */
+       scrolls them is padded to match and keeps a focused item inside its own top edge (an
+       embedded shell's items carry none, and its drawer is not padded). */
     scroll-padding-block-start: var(--idg-layout-pinned-inset, var(--idg-layout-sticky-inset));
     --_slide: calc(-100% * var(--idg-motion-enabled));
 
@@ -1609,6 +1610,12 @@
   flex: 1 1 auto;
   min-block-size: auto;
   overflow: visible;
+}
+
+/* Its items take no negative scroll margin, being content of the page, so its drawer keeps no room
+   for the page's bar above them. */
+:host([embedded]) .drawer {
+  scroll-padding-block-start: 0;
 }
 
 :host([embedded]) .shell .hero {
