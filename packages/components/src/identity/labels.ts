@@ -17,7 +17,15 @@ export function mergeLabels<T extends object>(defaults: T, overrides: Partial<T>
 
 /** Puts each value in place of its `{name}` placeholder; an unknown placeholder stays. */
 export function fillTemplate(template: string, values: Readonly<Record<string, string>>): string {
-  return template.replace(/\{(\w+)\}/g, (placeholder, name: string) => values[name] ?? placeholder);
+  return template.replace(
+    /\{(\w+)\}/g,
+    (placeholder, name: string) => ownValue(values, name) ?? placeholder,
+  );
+}
+
+/** A value of the template's own, never one its object inherits (`constructor`, `__proto__`). */
+function ownValue(values: Readonly<Record<string, string>>, name: string): string | undefined {
+  return Object.hasOwn(values, name) ? values[name] : undefined;
 }
 
 /** A placeholder's value in a template split by `templateParts`. */
@@ -37,7 +45,7 @@ export function templateParts(
   let text = "";
   let last = 0;
   for (const match of template.matchAll(/\{(\w+)\}/g)) {
-    const value = values[match[1] ?? ""];
+    const value = ownValue(values, match[1] ?? "");
     text += template.slice(last, match.index);
     last = match.index + match[0].length;
     if (value === undefined) {
