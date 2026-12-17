@@ -1,5 +1,6 @@
 import { REGISTRY } from "@identgineer/variations";
 import { expect, test } from "./fixtures";
+import { setBrowserTextSize } from "./identity-demo-page";
 import { misfitsOf, settled } from "./misfits";
 import { LAYOUTS, hydrated, sidewaysScroll } from "./pages";
 import { SANDBOX_FIT_TAG } from "./parts";
@@ -46,13 +47,11 @@ DESIGNS.forEach((design, designIndex) => {
             await settled(page);
             const where = `${theme}/${ux}/${scheme} with text at ${size}`;
             const enlarged = size !== "100%";
-            // With the text enlarged the site's own footer is wider than a phone in some looks, on every
-            // page alike, so then only what the sandbox draws is held: nothing of it past the window.
-            // Its words break where a line of a phone cannot hold them at that size, as they must.
-            if (!enlarged) {
-              const sideways = await sidewaysScroll(page);
-              if (sideways > 0) problems.push(`${where}: scrolls ${String(sideways)}px sideways`);
-            }
+            // The page as a whole never scrolls sideways; with the text enlarged only what the
+            // sandbox draws is swept for the rest, its words breaking where a line of a phone cannot
+            // hold them at that size, as they must.
+            const sideways = await sidewaysScroll(page);
+            if (sideways > 0) problems.push(`${where}: scrolls ${String(sideways)}px sideways`);
             const { brokenWords, cut, spilled, overlapping } = await misfitsOf(
               page,
               enlarged ? ".sandbox" : undefined,
@@ -68,4 +67,36 @@ DESIGNS.forEach((design, designIndex) => {
       },
     );
   });
+});
+
+// From the review of PR 124: with the browser's own text at 200% (which a root font size does not
+// stand for, as media queries in rem ignore it) the page scrolled sideways at 320px, as a boolean's
+// name longer than the panel's column (idg-button's accessibleExpanded) pushed past it. The page as
+// a whole, the site's shell and footer with it, scrolls no further than the window in every design
+// with every layout, a UX mode turning with them.
+DESIGNS.forEach((design, designIndex) => {
+  test(
+    `the sandbox in ${design} does not scroll sideways at 320px with the browser's text at 200%, in every layout`,
+    { tag: SANDBOX_FIT_TAG },
+    async ({ page }) => {
+      test.setTimeout(90_000);
+      await page.setViewportSize({ width: 320, height: 900 });
+      const problems: string[] = [];
+      for (const [layoutIndex, layout] of LAYOUTS.entries()) {
+        const ux = UX_MODES[(designIndex + layoutIndex) % UX_MODES.length] ?? "comfortable";
+        await page.goto(
+          `/sandbox/?idg-design=${design}&idg-layout=${layout}&idg-ux=${ux}#component=idg-button`,
+        );
+        await hydrated(page, "site-sandbox-page");
+        await expect(page.locator(".sandbox-stage")).toHaveClass(/is-shown/);
+        await setBrowserTextSize(page, 200);
+        await settled(page);
+        const sideways = await sidewaysScroll(page);
+        if (sideways > 0) problems.push(`${layout}/${ux}: scrolls ${String(sideways)}px sideways`);
+        const { cut } = await misfitsOf(page, ".sandbox");
+        for (const what of cut) problems.push(`${layout}/${ux}: ${what} cut`);
+      }
+      expect(problems).toEqual([]);
+    },
+  );
 });
