@@ -1,6 +1,14 @@
 import type { Page } from "@playwright/test";
 import { REGISTRY } from "@identgineer/variations";
-import { arrived, choose, openDemo, openDemoFirstState } from "./brand-demo-page";
+import {
+  arrived,
+  choose,
+  coloursDisclosure,
+  openDemo,
+  openDemoFirstState,
+  openExport,
+  savedSwatches,
+} from "./brand-demo-page";
 import { expect, test } from "./fixtures";
 import { setBrowserTextSize } from "./identity-demo-page";
 import { misfitsOf, settled } from "./misfits";
@@ -13,12 +21,23 @@ const THEMES = REGISTRY.theme.variations.map((variation) => variation.id);
 const UX_MODES = REGISTRY.ux.variations.map((variation) => variation.id);
 
 /**
- * The library's own elements, whose insides are the components' reflow suite's
+ * The library's own elements whose words are left to the components' reflow suite
  * (packages/components/browser), where their text size is theirs to meet. What the demo draws
- * around them is held here.
+ * around them is held here. The saved kit's swatches and export, the logo, and the preview's card
+ * and alert keep their words whole at 200% (brand-whole-words.browser.ts there), so their words
+ * are held here as well, with the disclosures open.
  */
 const LIBRARY_ELEMENTS =
-  "idg-brand-editor, idg-brand-swatches, idg-brand-export, idg-brand-logo, idg-card, idg-alert, idg-field, idg-progress, idg-stat, idg-button, idg-badge";
+  "idg-brand-editor, idg-field, idg-progress, idg-stat, idg-button, idg-badge";
+
+/** Opens the saved kit's two disclosures, the export and the colours, and waits for what they draw. */
+async function openDisclosures(page: Page): Promise<void> {
+  await openExport(page);
+  if ((await coloursDisclosure(page).getAttribute("open")) === null) {
+    await coloursDisclosure(page).locator("summary").click();
+  }
+  await expect(savedSwatches(page)).toBeVisible();
+}
 
 /**
  * The rules for a column too narrow for the text apply only where the text is enlarged, and a UX
@@ -135,6 +154,7 @@ for (const state of STATES) {
               `?idg-design=${design}&idg-theme=${theme}&idg-layout=${layout}&idg-ux=${ux}&idg-scheme=${scheme}`,
             );
             if (enlarged) await setBrowserTextSize(page, 200);
+            await openDisclosures(page);
             // The preview's own look turns as well, so each of its designs, layouts and UX modes is met.
             await choose(
               page,
@@ -192,6 +212,7 @@ for (const state of STATES) {
         for (const enlarged of [false, true]) {
           await state.open(page, `?idg-design=${design}`);
           if (enlarged) await setBrowserTextSize(page, 200);
+          await openDisclosures(page);
           for (const layout of LAYOUTS) {
             for (const ux of UX_MODES) {
               await page.evaluate(
