@@ -140,11 +140,14 @@ export class IdgButton {
 
   // A button drawn on the server while unavailable carries aria-disabled in its markup. Hydration
   // keeps an attribute the browser's first render leaves out, so one that has become available
-  // before its script ran would stay marked unavailable; the state decides it after every render.
+  // before its script ran would stay marked unavailable; the state decides it after every render,
+  // and it is written only when it changes, so an observer of the control sees no false changes.
   private reconcileUnavailable(): void {
     const native = this.native;
     if (!native) return;
-    if (this.markedUnavailable()) native.setAttribute("aria-disabled", "true");
+    const wanted = this.markedUnavailable() ? "true" : null;
+    if (native.getAttribute("aria-disabled") === wanted) return;
+    if (wanted) native.setAttribute("aria-disabled", wanted);
     else native.removeAttribute("aria-disabled");
   }
 

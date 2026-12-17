@@ -107,6 +107,31 @@ test.describe("idg-button keyboard", () => {
   });
 });
 
+test.describe("idg-button aria-disabled", () => {
+  test("is written when the state changes, not at every render", async ({ page }) => {
+    await open(page);
+    const changes = await page.locator("#blocked-loading").evaluate(async (host) => {
+      const button = host as HTMLElement & { variant: string; loading: boolean };
+      const control = host.shadowRoot!.querySelector("button")!;
+      const written: (string | null)[] = [];
+      const observer = new MutationObserver((records) => {
+        for (const record of records) written.push(control.getAttribute("aria-disabled"));
+      });
+      observer.observe(control, { attributes: true, attributeFilter: ["aria-disabled"] });
+      const rendered = () => new Promise((resolve) => setTimeout(resolve, 50));
+      button.variant = "secondary";
+      await rendered();
+      button.variant = "primary";
+      await rendered();
+      button.loading = false;
+      await rendered();
+      observer.disconnect();
+      return written;
+    });
+    expect(changes).toEqual([null]);
+  });
+});
+
 test.describe("idg-button unsafe href", () => {
   test("renders an inert link that goes nowhere", async ({ page }) => {
     await open(page);
