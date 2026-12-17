@@ -176,7 +176,15 @@ function overflow(page: Page) {
     const width = document.documentElement.clientWidth;
     const outside: string[] = [];
     const clipped: string[] = [];
+    // What is hidden to the eye and kept for assistive technology is cut off on purpose.
+    const hidden = (element: Element) => {
+      for (let node: Element | null = element; node !== null; node = node.parentElement) {
+        if (getComputedStyle(node).clipPath === "inset(50%)") return true;
+      }
+      return false;
+    };
     for (const element of document.body.querySelectorAll("*")) {
+      if (hidden(element)) continue;
       const box = element.getBoundingClientRect();
       if (box.width === 0 && box.height === 0) continue;
       const name = `${element.localName}.${element.getAttribute("class") ?? ""}`;
@@ -203,7 +211,7 @@ function overflow(page: Page) {
 function brokenWords(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const broken: string[] = [];
-    for (const element of document.querySelectorAll("h1, h2, h3, caption, th, code")) {
+    for (const element of document.querySelectorAll("h1, h2, h3, caption, tbody th, code")) {
       const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
       for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
         for (const match of (node.textContent ?? "").matchAll(/[^\s-]+-?/g)) {
@@ -311,6 +319,13 @@ test.describe("the brand guide file, opened from disk", () => {
           ),
         }));
         expect(widths.panels).toHaveLength(2);
+        // A table's caption and head stay on the page of its first rows.
+        const breaks = await page.evaluate(() =>
+          [...document.querySelectorAll("#colours caption, #colours thead")].map(
+            (element) => getComputedStyle(element).breakAfter,
+          ),
+        );
+        expect(new Set(breaks)).toEqual(new Set(["avoid"]));
         for (const panel of widths.panels) expect(panel).toBeCloseTo(widths.main, 0);
         const pdf = await page.pdf({ format: paper, printBackground: true });
         const pages = pdf.toString("latin1").match(/\/Type\s*\/Page\b/g) ?? [];
@@ -348,6 +363,136 @@ test.describe("the brand guide file, opened from disk", () => {
     expect(images).toHaveLength(4);
     expect(images.every((image) => image.drawn)).toBe(true);
   });
+});
+
+/** How a right-to-left guide lays out its parts: by the side each starts on and its direction. */
+function layoutOf(page: Page) {
+  return page.evaluate(() => {
+    const startsRight = (selector: string) =>
+      [...document.querySelectorAll(selector)].map((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        const text = range.getBoundingClientRect();
+        const box = element.getBoundingClientRect();
+        const style = getComputedStyle(element);
+        const end = box.right - Number.parseFloat(style.paddingRight);
+        return Math.abs(text.right - end) <= 1;
+      });
+    return {
+      dir: document.documentElement.dir,
+      headings: startsRight("h1, h2, h3"),
+      items: startsRight(".rules li, #notes li"),
+      codes: [...document.querySelectorAll("code")].map((element) => {
+        const style = getComputedStyle(element);
+        return `${style.direction} ${style.unicodeBidi}`;
+      }),
+    };
+  });
+}
+
+test.describe("the brand guide file in a right-to-left language", () => {
+  for (const lang of ["ar", "he"] as const) {
+    test(`starts its headings and lists on the right in ${lang}, with its values left to right and isolated`, async ({
+      page,
+    }) => {
+      await openGuide(page, emitBrandGuide(HARBOUR_THEME, { lang }));
+      const layout = await layoutOf(page);
+      expect(layout.dir).toBe("rtl");
+      expect(layout.headings.length).toBeGreaterThan(8);
+      expect(layout.headings.every(Boolean)).toBe(true);
+      expect(layout.items.length).toBeGreaterThan(5);
+      expect(layout.items.every(Boolean)).toBe(true);
+      expect(new Set(layout.codes)).toEqual(new Set(["ltr isolate"]));
+      await expectNoAxeViolations(page);
+    });
+  }
+
+  test("cuts nothing off at 320 CSS pixels with the browser's text at 200%, in Arabic", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await openGuide(page, emitBrandGuide(HARBOUR_THEME, { lang: "ar" }));
+    await setBrowserTextSize(page, 200);
+    await expectNoOverflow(page);
+  });
+});
+
+test.describe("the brand guide file in forced colours", () => {
+  /** The colours of what shows a brand colour, a gradient or a corner. */
+  function swatches(page: Page) {
+    return page.evaluate(() =>
+      [...document.querySelectorAll(".chip, .gradient-bar, .corner-shape")].map((element) => {
+        const style = getComputedStyle(element);
+        return {
+          name: element.getAttribute("class") ?? "",
+          background: style.backgroundColor,
+          image: style.backgroundImage,
+          adjust: style.forcedColorAdjust,
+          border: style.borderTopColor,
+        };
+      }),
+    );
+  }
+
+  test("keeps every swatch, the gradient and the corner shapes in the brand's colours, outlined in the system's text colour", async ({
+    page,
+  }) => {
+    await openGuide(page, HARBOUR_GUIDE);
+    const ordinary = await swatches(page);
+    await page.emulateMedia({ forcedColors: "active" });
+    const forced = await swatches(page);
+    const text = await page.evaluate(() => {
+      const probe = document.createElement("span");
+      probe.style.color = "CanvasText";
+      document.body.append(probe);
+      const colour = getComputedStyle(probe).color;
+      probe.remove();
+      return colour;
+    });
+    expect(forced.length).toBeGreaterThan(60);
+    expect(forced.map(({ name, background, image }) => ({ name, background, image }))).toEqual(
+      ordinary.map(({ name, background, image }) => ({ name, background, image })),
+    );
+    expect(new Set(forced.map((swatch) => swatch.adjust))).toEqual(new Set(["none"]));
+    expect(new Set(forced.map((swatch) => swatch.border))).toEqual(new Set([text]));
+    await expectNoAxeViolations(page);
+  });
+});
+
+test.describe("the brand guide file's tables and exhibits in a narrow window", () => {
+  for (const [width, size] of [
+    [1000, 100],
+    [320, 200],
+  ] as const) {
+    test(`keeps every column header for assistive technology at ${String(width)} CSS pixels with text at ${String(size)}%`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await openGuide(page, HARBOUR_GUIDE);
+      if (size !== 100) await setBrowserTextSize(page, size);
+      await expect(page.getByRole("columnheader")).toHaveCount(6);
+      await expect(page.getByRole("rowheader").first()).toBeVisible();
+      const snapshot = await page.locator("#colours table").first().ariaSnapshot();
+      expect(snapshot).toContain('columnheader "Value"');
+      expect(snapshot).toMatch(/rowheader "bg"/);
+    });
+  }
+
+  for (const width of [320, 560, 760, 1000]) {
+    test(`gives every logo exhibit the same width at ${String(width)} CSS pixels`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await openGuide(page, HARBOUR_GUIDE);
+      const widths = await page.evaluate(() =>
+        [...document.querySelectorAll(".exhibit")].map((exhibit) =>
+          Math.round(exhibit.getBoundingClientRect().width),
+        ),
+      );
+      expect(widths).toHaveLength(4);
+      expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1);
+    });
+  }
 });
 
 test.describe("the brand guide file with hostile words", () => {
