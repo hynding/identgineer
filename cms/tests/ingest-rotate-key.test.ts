@@ -26,7 +26,7 @@ interface Filters {
   readonly owner: { id: { $eq: unknown } };
 }
 
-const fakeStrapi = (fail?: "lookup" | "update") => {
+const fakeStrapi = (fail?: "lookup" | "update" | "vanish") => {
   const rows: PropertyRow[] = [
     { documentId: MINE, ownerId: ME, ingestKey: `pk_${"m".repeat(40)}` },
     { documentId: THEIRS, ownerId: SOMEONE_ELSE, ingestKey: `pk_${"t".repeat(40)}` },
@@ -55,8 +55,16 @@ const fakeStrapi = (fail?: "lookup" | "update") => {
           if (fail === "update") {
             return Promise.reject(new TypeError(`SQLITE_ERROR: update set ${data.ingestKey}`));
           }
+          if (fail === "vanish") {
+            // Deleted between the lookup and the update: Strapi updates nothing and gives back null.
+            rows.splice(
+              rows.findIndex((property) => property.documentId === params.documentId),
+              1,
+            );
+          }
           const row = rows.find((property) => property.documentId === params.documentId);
-          if (row !== undefined) row.ingestKey = data.ingestKey;
+          if (row === undefined) return Promise.resolve(null);
+          row.ingestKey = data.ingestKey;
           return Promise.resolve({ documentId: params.documentId });
         },
       };
@@ -144,6 +152,15 @@ describe("the ingest key's rotation on Strapi", () => {
       expect((await rotate(strapi, { id })).status).toBe(404);
     },
   );
+
+  it("answers a property deleted between the lookup and the update as a missing one, with no key", async () => {
+    const { strapi, updates } = fakeStrapi("vanish");
+    const answer = await rotate(strapi);
+    expect(updates).toHaveLength(1);
+    expect(answer.status).toBe(404);
+    expect(answer.body).toEqual(refusal(404, "NotFoundError", "Not Found"));
+    expect(answer.headers["Cache-Control"]).toBe("no-store");
+  });
 
   it.each(["lookup", "update"] as const)(
     "answers 503 when the %s fails, and logs the error's class alone",

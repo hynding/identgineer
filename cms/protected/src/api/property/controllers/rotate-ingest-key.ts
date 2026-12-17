@@ -72,7 +72,13 @@ export default ({ strapi }: { strapi: RotationStrapiLike }) => ({
         refuse(context, 404);
         return;
       }
-      await strapi.documents(PROPERTY).update({ documentId, data: { ingestKey } });
+      // A property deleted since the lookup is updated by nothing, and Strapi gives back null: the
+      // key was never stored, so it is not given out.
+      const updated = await strapi.documents(PROPERTY).update({ documentId, data: { ingestKey } });
+      if (updated === null) {
+        refuse(context, 404);
+        return;
+      }
     } catch (error) {
       // The error's class only: its message holds the query and its bindings, the new key among them.
       strapi.log.error(`RotateIngestKey: the database failed (${errorName(error)}); answered 503`);
