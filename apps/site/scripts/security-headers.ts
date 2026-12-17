@@ -58,6 +58,12 @@ export function checkedWithoutStyleAttributes(file: string, rendered: string): s
  * Whether a rendered page holds the brand editor, whose file fields take a visitor's logo and draw it
  * through `idg-brand-logo` as a `data:` image, so that the page needs the logo policy. A logo of the
  * page's own markup cannot be a visitor's: only the editor reads one in.
+ *
+ * It reads the start tags of Stencil's serialisation of the page by `START_TAG`, not HTML at large,
+ * and only to choose the looser policy: a tag it missed would leave the page the site's policy,
+ * which draws no logo. The real guard is the built-site check (`checks/built-site.test.ts`), which
+ * parses every built page and fails the build unless the pages served the logo policy are exactly
+ * those that hold the editor.
  */
 export function drawsVisitorsLogo(html: string): boolean {
   return [...html.matchAll(START_TAG)].some((tag) => /^<idg-brand-editor[\s/>]/i.test(tag[0]));

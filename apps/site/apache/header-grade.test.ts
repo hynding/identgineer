@@ -587,6 +587,20 @@ describe("the token of a structured field", () => {
     ['same-origin; a=x"y', null],
     ["same-origin; A=1", null],
     ["same-origin;", null],
+    // As the Observatory's strict RFC 8941 parser reads a parameter: no space before its `;`,
+    // only spaces after it, and a value that is a bare item.
+    ['same-origin; a="x \\" y"', "same-origin"],
+    ["same-origin; a=-12; b=3.25; c=:aGk=:; d=x/y", "same-origin"],
+    ["same-origin ; a=1", null],
+    ["same-origin;\ta=1", null],
+    ["same-origin; a=1.2.3", null],
+    ["same-origin; a=1.2345", null],
+    ["same-origin; a=1234567890123.5", null],
+    ["same-origin; a=1234567890123456", null],
+    ["same-origin; a=?2", null],
+    ["same-origin; a=-", null],
+    ["same-origin; a=:a!:", null],
+    ['same-origin; a="x\\y"', null],
   ])("reads %j as %j", (value, token) => {
     expect(structuredFieldToken(value)).toBe(token);
   });

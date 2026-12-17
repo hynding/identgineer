@@ -378,7 +378,8 @@ describe.skipIf(backend === undefined)(
 
     // Before the protected provider registers, as a package's may fail: debug is already off
     // (protected/config/app.php) and the headers are the front controller's
-    // (protected/public/index.php); Cache-Control is Laravel's own, as no layer of the app has run.
+    // (protected/public/index.php), no-store among them, beside the Cache-Control Laravel gives an
+    // answer, as no layer of the app has run.
     it.each(["/up", "/api/pages", "/admin/login"])(
       "an app whose provider fails to register, debug on, answers %s with a bare 500 and the headers",
       async (path) => {
@@ -396,6 +397,12 @@ describe.skipIf(backend === undefined)(
         for (const [name, value] of Object.entries(HARDENING)) {
           if (name !== "cache-control") expect(answer.headers.get(name), name).toBe(value);
         }
+        expect(
+          answer.headers
+            .get("cache-control")
+            ?.split(",")
+            .map((directive) => directive.trim()),
+        ).toContain("no-store");
         expect(answer.headers.get("content-security-policy")).toBe(POLICIES.data);
         expectNothingInternal(answer);
         expect(answer.body).not.toContain("failed while registering");

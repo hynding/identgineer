@@ -27,6 +27,8 @@ export interface LiveServer {
   readonly ingestKeyRatePerMinute: number;
   /** The server's sqlite database file. */
   readonly database: string;
+  /** The file its app logs to: the mail log, which the servers share, or one of its own. */
+  readonly log: string;
 }
 
 export interface LiveBackend {

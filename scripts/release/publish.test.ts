@@ -110,6 +110,13 @@ function recorder(stub: StubNpm = {}) {
       return { status: 1, stdout: JSON.stringify({ error: { code, summary: "not found" } }) };
     }
     if (stub.failOn !== undefined && args.some((arg) => arg.includes(stub.failOn ?? ""))) {
+      // As npm does: its debug log, in the cache under its home.
+      const logs = join(options?.env?.HOME ?? "", ".npm", "_logs");
+      mkdirSync(logs, { recursive: true });
+      writeFileSync(
+        join(logs, "2026-12-17T10_00_00_000Z-debug-0.log"),
+        "0 verbose why it failed\n",
+      );
       return { status: 1, stdout: "" };
     }
     return { status: 0, stdout: "" };
@@ -216,6 +223,7 @@ describe("publishing the packed tarballs", () => {
     const { directory, sums } = releaseFolder(LIVE.scope, {});
     const second = SHIPPED_PACKAGE_DIRECTORIES[1];
     const { run, publishes } = recorder({ failOn: `-${second}-` });
+    const logged: string[] = [];
     expect(() =>
       publishRelease({
         directory,
@@ -225,10 +233,14 @@ describe("publishing the packed tarballs", () => {
         environment: {},
         settings: LIVE,
         run,
-        log: quiet,
+        log: (line) => logged.push(line),
       }),
     ).toThrow(new RegExp(second));
     expect(publishes()).toHaveLength(2);
+    // npm's debug log is in its home, which is removed: the job's log keeps it.
+    expect(logged.join("\n")).toContain(
+      "npm's debug log, 2026-12-17T10_00_00_000Z-debug-0.log:\n0 verbose why it failed",
+    );
   });
 
   it("publishes nothing when a tarball is not the one the pack job listed", () => {

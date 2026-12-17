@@ -200,16 +200,56 @@ function addedUtf16Lines(
 }
 
 /**
+ * The lines of a file in each of a merge's other parents, by how many copies they hold, read as
+ * bytes and, where it applies, as UTF-16. A merge brings these in from a branch whose own commits
+ * added them (and are scanned), or from before the range.
+ */
+function copiesInOtherParents(
+  root: string,
+  otherParents: readonly string[],
+  path: string,
+): Map<string, number> {
+  const copies = new Map<string, number>();
+  for (const parent of otherParents) {
+    const bytes = blobAt(root, parent, path) ?? Buffer.alloc(0);
+    const wide = utf16Text(bytes);
+    for (const text of [
+      ...bytes.toString("utf8").split("\n"),
+      ...(wide === undefined ? [] : wide.split("\n")),
+    ]) {
+      copies.set(text, (copies.get(text) ?? 0) + 1);
+    }
+  }
+  return copies;
+}
+
+/** The added lines less one copy of each that `copies` still holds. */
+function withoutCopies(
+  added: readonly { line: number; text: string }[],
+  copies: Map<string, number>,
+): { line: number; text: string }[] {
+  return added.filter(({ text }) => {
+    const left = copies.get(text) ?? 0;
+    if (left === 0) return true;
+    copies.set(text, left - 1);
+    return false;
+  });
+}
+
+/**
  * Every line each commit after `base` up to `head` adds, so a secret one commit adds and a later one
- * removes is still found: it stays in the history. A merge is compared with its first parent.
+ * removes is still found: it stays in the history. A merge is compared with its first parent, less
+ * the lines its other parents already held, so a branch's line is reported at its own commit only.
  */
 export function scanCommits(root: string, base: string, head: string): Finding[] {
   const commits = git(root, ["rev-list", "--reverse", `${base}..${head}`])
     .split("\n")
     .filter(Boolean);
   return commits.flatMap((commit) => {
-    const parent =
-      git(root, ["rev-list", "--parents", "-n", "1", commit]).trim().split(" ")[1] ?? EMPTY_TREE;
+    const [, firstParent, ...otherParents] = git(root, ["rev-list", "--parents", "-n", "1", commit])
+      .trim()
+      .split(" ");
+    const parent = firstParent ?? EMPTY_TREE;
     // Each file on its own, named by git with -z, so no name has to be read back out of a patch.
     const paths = git(root, [
       "diff",
@@ -235,8 +275,9 @@ export function scanCommits(root: string, base: string, head: string): Finding[]
         "--",
         path,
       ]);
+      const added = [...addedLines(diff), ...addedUtf16Lines(root, parent, commit, path)];
       return withoutRepeats(
-        [...addedLines(diff), ...addedUtf16Lines(root, parent, commit, path)].flatMap(
+        withoutCopies(added, copiesInOtherParents(root, otherParents, path)).flatMap(
           ({ line, text }) => scanLine(path, text, line).map((finding) => ({ ...finding, commit })),
         ),
       );

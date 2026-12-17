@@ -128,39 +128,64 @@ export async function startNewKit(page: Page): Promise<void> {
 
 /**
  * Waits until no transition or animation is running anywhere in the page, in the shadow trees of its
- * components too: what a test reads or checks after a change is then the colour the components end
- * on and not one on the way. A change made by the page's script can start a transition outside the
- * region too, as a button the script draws does, which starts in another look than its own and moves
- * to it. Frames are awaited first so that a transition the change started has begun, and again after
- * each wait, so that one started meanwhile is waited for as well. An animation that never ends (a
- * spinner) is not waited for.
+ * components too and on their `::before` and `::after`: what a test reads or checks after a change
+ * is then the colour the components end on and not one on the way. A change made by the page's
+ * script can start a transition outside the region too, as a button the script draws does, which
+ * starts in another look than its own and moves to it. Frames are awaited first so that a transition
+ * the change started has begun, and again after each wait, so that one started meanwhile is waited
+ * for as well. An animation that never ends (a spinner) is not waited for, nor one held still
+ * (`playbackRate` 0), which would never end either. Past ten seconds it fails, naming what still
+ * runs, rather than wait for the test's own timeout.
  */
 export async function arrived(page: Page): Promise<void> {
-  await page.evaluate(async () => {
+  const still = await page.evaluate(async () => {
     const running = (): Animation[] => {
-      const found: Animation[] = [];
+      const found = new Set<Animation>();
       const visit = (root: Document | ShadowRoot): void => {
+        // A root's animations are its elements' and their pseudo-elements'.
+        for (const animation of root.getAnimations()) found.add(animation);
         for (const element of root.querySelectorAll("*")) {
-          found.push(...element.getAnimations());
+          for (const animation of element.getAnimations({ subtree: true })) found.add(animation);
           if (element.shadowRoot !== null) visit(element.shadowRoot);
         }
       };
       visit(document);
-      return found.filter(
+      return [...found].filter(
         (animation) =>
           (animation.playState === "running" || animation.pending) &&
+          animation.playbackRate !== 0 &&
           animation.effect?.getComputedTiming().endTime !== Infinity,
       );
     };
+    const deadline = performance.now() + 10_000;
     for (;;) {
       for (let frame = 0; frame < 3; frame += 1) {
         await new Promise((resolve) => requestAnimationFrame(resolve));
       }
       const now = running();
-      if (now.length === 0) return;
-      await Promise.allSettled(now.map((animation) => animation.finished));
+      if (now.length === 0) return [];
+      const left = deadline - performance.now();
+      if (left <= 0) {
+        return now.map((animation) => {
+          const target = (animation.effect as KeyframeEffect | null)?.target;
+          const name =
+            animation instanceof CSSAnimation
+              ? animation.animationName
+              : animation instanceof CSSTransition
+                ? animation.transitionProperty
+                : animation.id;
+          return `${name} on ${target?.localName ?? "nothing"}${(animation.effect as KeyframeEffect | null)?.pseudoElement ?? ""}`;
+        });
+      }
+      await Promise.race([
+        Promise.allSettled(now.map((animation) => animation.finished)),
+        new Promise((resolve) => setTimeout(resolve, left)),
+      ]);
     }
   });
+  if (still.length > 0) {
+    throw new Error(`Still running after ten seconds: ${still.join(", ")}`);
+  }
 }
 
 /** Chooses a file for the editor's logo, through the button that opens the browser's file chooser. */

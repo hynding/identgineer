@@ -26,16 +26,24 @@ describe("sRGB colours as the browser computes them, in a form to read", () => {
       readableColours(
         "linear-gradient(135deg, color(srgb 0.078 0.72 0.65) 0%, rgb(79, 70, 229) 100%)",
       ),
-    ).toBe("linear-gradient(135deg, rgb(20 184 166) 0%, rgb(79, 70, 229) 100%)");
+    ).toBe("linear-gradient(135deg, rgb(20 184 166) 0%, rgb(79 70 229) 100%)");
   });
 
-  it("leave another colour space, and the browser's own rgb() and rgba(), as they are", () => {
+  it("write the browser's own rgb() and rgba() of commas in the same form, so one notation is shown", () => {
+    expect(readableColours("rgb(236, 235, 255)")).toBe("rgb(236 235 255)");
+    expect(readableColours("rgba(255, 255, 255, 0.22)")).toBe("rgb(255 255 255 / 0.22)");
+    expect(readableColours("rgba(0, 0, 0, 0)")).toBe("rgb(0 0 0 / 0)");
+    expect(
+      readableColours("rgba(28, 18, 16, 0.6) 0px 1px 2px 0px, rgb(1, 2, 3) 0px 0px 0px 1px"),
+    ).toBe("rgb(28 18 16 / 0.6) 0px 1px 2px 0px, rgb(1 2 3) 0px 0px 0px 1px");
+  });
+
+  it("leave another colour space, and a colour by name, as they are", () => {
     for (const text of [
       "color(display-p3 0.1 0.2 0.3)",
       "oklch(0.7 0.1 200)",
       "lab(50 20 30)",
-      "rgb(236, 235, 255)",
-      "rgba(255, 255, 255, 0.22)",
+      "rgb(236 235 255)",
       "transparent",
       "1rem",
       "",

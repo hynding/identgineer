@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { asksForImplicitSubmission, type ImplicitSubmissionKey } from "./implicit-submission";
+import {
+  asksForImplicitSubmission,
+  submitImplicitly,
+  type ImplicitSubmissionKey,
+} from "./implicit-submission";
 
 const ENTER: ImplicitSubmissionKey = {
   key: "Enter",
@@ -31,4 +35,52 @@ describe("asksForImplicitSubmission", () => {
     expect(asksForImplicitSubmission({ ...ENTER, altKey: true })).toBe(false);
     expect(asksForImplicitSubmission({ ...ENTER, metaKey: true })).toBe(false);
   });
+});
+
+describe("submitImplicitly", () => {
+  /** An idg-button as the form lists it, with the inner control an activation clicks. */
+  const idgButton = (state: { disabled?: boolean; loading?: boolean; unavailable?: boolean }) => {
+    const clicks: string[] = [];
+    const button = {
+      localName: "idg-button",
+      type: "submit",
+      href: undefined,
+      loading: state.loading ?? false,
+      unavailable: state.unavailable ?? false,
+      hasAttribute: () => false,
+      matches: (selector: string) => selector === ":disabled" && state.disabled === true,
+      shadowRoot: {
+        querySelector: () => ({ click: () => clicks.push("control") }),
+      },
+    };
+    return { button, clicks };
+  };
+
+  const formOf = (...elements: unknown[]) => {
+    const submitted: string[] = [];
+    const form = {
+      elements,
+      requestSubmit: () => submitted.push("form"),
+    } as unknown as HTMLFormElement;
+    return { form, submitted };
+  };
+
+  it("clicks an idg-button that is the default button", () => {
+    const { button, clicks } = idgButton({});
+    const { form, submitted } = formOf(button);
+    submitImplicitly(form);
+    expect(clicks).toEqual(["control"]);
+    expect(submitted).toEqual([]);
+  });
+
+  it.each([{ disabled: true }, { loading: true }, { unavailable: true }])(
+    "stops at a default button that cannot act (%j), and submits nothing",
+    (state) => {
+      const { button, clicks } = idgButton(state);
+      const { form, submitted } = formOf(button);
+      submitImplicitly(form);
+      expect(clicks).toEqual([]);
+      expect(submitted).toEqual([]);
+    },
+  );
 });

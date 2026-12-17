@@ -118,7 +118,10 @@ function joinTexts(nodes: readonly SnippetNode[]): SnippetNode[] {
   return joined;
 }
 
-/** A node as the preview draws it: an empty text outside a named slot is nothing at all. */
+/**
+ * A node as the snippet writes it. An empty text outside a named slot is left out: the frame draws
+ * it as an empty text node, which its slot counts as assigned, but nothing of it can be seen.
+ */
 function nodeModel(node: SlotNode, slot: string, catalogue: Catalogue): SnippetNode[] {
   if (typeof node === "string") {
     return node === "" ? [] : [{ kind: "text", text: node }];

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { SHIPPED_PACKAGE_DIRECTORIES } from "../tarball-gate/packages.ts";
@@ -113,7 +113,7 @@ function releaseTarballs(directory: string, files: readonly string[], scope: str
  */
 function isolatedNpm<T>(
   options: PublishOptions,
-  use: (npm: (args: readonly string[]) => ReturnType<CommandRunner>) => T,
+  use: (npm: (args: readonly string[]) => ReturnType<CommandRunner>, home: string) => T,
 ): T {
   const folder = mkdtempSync(join(tmpdir(), "identgineer-npm-"));
   try {
@@ -127,10 +127,26 @@ function isolatedNpm<T>(
       join(folder, "global.npmrc"),
     ];
     const env = npmEnvironment(options.environment, folder);
-    return use((args) => options.run("npm", [...args, ...flags], { cwd: folder, env }));
+    return use((args) => options.run("npm", [...args, ...flags], { cwd: folder, env }), folder);
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
+}
+
+/**
+ * What npm wrote to its debug logs, each under its file's name: they are in its home, which is
+ * removed once npm has run, so a failed publish puts them in the job's log. npm writes them with
+ * its secrets redacted.
+ */
+function debugLogs(home: string): string[] {
+  const folder = join(home, ".npm", "_logs");
+  if (!existsSync(folder)) return [];
+  return readdirSync(folder)
+    .filter((file) => file.endsWith(".log"))
+    .sort()
+    .map(
+      (file) => `npm's debug log, ${file}:\n${readFileSync(join(folder, file), "utf8").trimEnd()}`,
+    );
 }
 
 /** The integrity npm gives a tarball: sha512- and the base64 SHA-512 of its bytes. */
@@ -197,7 +213,7 @@ export function publishRelease(options: PublishOptions): { refusals: string[] } 
   const files = verifyChecksums(options.directory, options.expectedSums);
   const tarballs = releaseTarballs(options.directory, files, options.settings.scope);
   const { registry, scope } = options.settings;
-  return isolatedNpm(options, (npm) => {
+  return isolatedNpm(options, (npm, home) => {
     const printed = (args: readonly string[]): string => npm(args).stdout.trim();
     const refusals = publishRefusals(
       {
@@ -231,6 +247,7 @@ export function publishRelease(options: PublishOptions): { refusals: string[] } 
       ];
       options.log(`npm ${args.join(" ")}`);
       if (npm(args).status !== 0) {
+        for (const line of debugLogs(home)) options.log(line);
         throw new Error(
           `npm publish of ${manifest.name}@${manifest.version} failed; nothing after it ran`,
         );

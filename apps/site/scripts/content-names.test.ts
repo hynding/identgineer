@@ -269,6 +269,26 @@ describe("naming the client build's chunks by their final bytes", () => {
     }
   });
 
+  // A group whose members each name all the others has many orders to compare, more and slower
+  // with each member; past a bound, the build stops and names the chunks.
+  it("stops, naming the chunks, rather than compare the orders of a group too even to rank", () => {
+    const names = Array.from({ length: 11 }, (_, at) => `p-${String(at).padStart(8, "a")}`);
+    const build = new Map(
+      names.map((name) => [
+        `${name}.js`,
+        `x;${names
+          .filter((other) => other !== name)
+          .map((other) => `import"./${other}.js"`)
+          .join(";")}`,
+      ]),
+    );
+    const started = performance.now();
+    expect(() => namedByContent(build, new Set())).toThrow(
+      `Chunks ${[...names].sort().join(", ")} name each other too evenly to be put in one order: more than 20000 orders would have to be compared`,
+    );
+    expect(performance.now() - started).toBeLessThan(10_000);
+  }, 30_000);
+
   it("names a chunk that names itself by its new name, and leaves it so when named again", () => {
     const { files, renames: renamed } = namedByContent(
       new Map([["p-SSSSSSSS.js", 'export const s="./p-SSSSSSSS.js";']]),

@@ -343,9 +343,13 @@ function cookies({ page }: PageResponses): string {
 // (sticky) by one quantifier over one class, so that reading a field takes time in proportion to it.
 const FIELD_TOKEN = /[A-Za-z*][!#$%&'*+.^_`|~0-9A-Za-z:/-]*/y;
 const FIELD_KEY = /[a-z*][a-z0-9_.*-]*/y;
-const FIELD_QUOTED = /"[^"\\]*"/y;
-const FIELD_UNQUOTED = /[^\s;"]+/y;
-const FIELD_SPACE = /\s*/y;
+// RFC 8941's bare items: a string (printable ASCII, `"` and `\` escaped), an integer, a decimal,
+// a token, a byte sequence and a boolean. Each alternative starts with a different character or
+// ends where the next cannot go on, so none is read two ways.
+const FIELD_QUOTED = /"(?:[ !#-[\]-~]|\\["\\])*"/y;
+const FIELD_UNQUOTED =
+  /(?:-?\d{1,12}\.\d{1,3}|-?\d{1,15}|[A-Za-z*][!#$%&'*+.^_`|~0-9A-Za-z:/-]*|:[A-Za-z0-9+/=]*:|\?[01])(?=;|$)/y;
+const PARAMETER_SPACE = / */y;
 
 /** The end of what `pattern` matches at `at` in `text`, or -1 when it matches nothing there. */
 function matchedTo(pattern: RegExp, text: string, at: number): number {
@@ -355,9 +359,8 @@ function matchedTo(pattern: RegExp, text: string, at: number): number {
 
 /** The end of a parameter (`;`, a key, and an optional `=value`) at `at`, or -1. */
 function parameterTo(text: string, at: number): number {
-  const semicolon = matchedTo(FIELD_SPACE, text, at);
-  if (text[semicolon] !== ";") return -1;
-  const key = matchedTo(FIELD_KEY, text, matchedTo(FIELD_SPACE, text, semicolon + 1));
+  if (text[at] !== ";") return -1;
+  const key = matchedTo(FIELD_KEY, text, matchedTo(PARAMETER_SPACE, text, at + 1));
   if (key === -1 || text[key] !== "=") return key;
   const value = key + 1;
   return text[value] === '"'
@@ -366,8 +369,9 @@ function parameterTo(text: string, at: number): number {
 }
 
 /**
- * A structured field's token (RFC 8941), with any parameters after it; otherwise null. A
- * parameter's value is a whole quoted string, or has no quote and no space.
+ * A structured field's token (RFC 8941), with any parameters after it; otherwise null. As a strict
+ * parser reads them: a parameter's `;` follows what is before it directly, only spaces come after
+ * it, and its value is a bare item.
  */
 export function structuredFieldToken(value: string): string | null {
   const text = value.trim();

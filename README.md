@@ -128,10 +128,10 @@ scripts/              Build tooling (package build, tarball gate, release, deplo
 ```sh
 pnpm install       # install workspace dependencies
 pnpm format        # format with Prettier (format:check to verify only)
-pnpm lint          # ESLint with type-aware typescript-eslint
+pnpm lint          # ESLint with type-aware typescript-eslint, a process per TypeScript project (scripts/lint)
 pnpm typecheck     # tsc across every workspace package
-pnpm test          # Vitest
 pnpm build         # build every package that defines a build script
+pnpm test          # Vitest (after building: a few files read packages/components/dist)
 pnpm tarball-gate  # pack each package and check the tarball (after building the packages)
 pnpm deploy:plan   # print a dry run of every deploy and rollback step, from what is built
 pnpm --filter @identgineer/site dev  # build the website and serve it locally
@@ -139,8 +139,9 @@ pnpm cms:generate  # camis dry run for the CMS (also cms:validate, cms:build); n
 pnpm contract:live # the identity SDK and brand kit store against a generated strapi-php backend; needs CAMIS_DIR and PHP 8.3 (Composer for the first run)
 ```
 
-`pnpm test` runs without camis, PHP or a network; `pnpm contract:live` is run by hand (CI has no
-camis checkout). See [packages/identity/README.md](packages/identity/README.md#live-contract).
+`pnpm test` runs without camis, PHP or a network; `pnpm contract:live` needs them, and CI's
+`contract (live)` job runs it with a checkout of camis at a pinned commit. See
+[packages/identity/README.md](packages/identity/README.md#live-contract).
 
 See [cms/README.md](cms/README.md) for the content model, roles and how camis is run.
 

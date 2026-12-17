@@ -37,24 +37,23 @@ export function siteTrackerOptions(backend: SiteBackend): TrackerOptions | undef
 /**
  * The page's tracker, or none when the build names no property: the consent banner then has
  * nothing to ask about, and draws nothing. The tracker sends nothing until consent is granted.
+ *
+ * One for the page, made on the first call: the tracking package shares a tracker only while both
+ * storages can be used, and the shell asks on every render. From then on the root's mark follows
+ * whether it asks, so the banner comes back after a withdrawal or a choice cleared in another tab,
+ * and goes once one is made; the head script marked it until then.
  */
 export function pageTracker(backend: SiteBackend): Tracker | undefined {
   const options = siteTrackerOptions(backend);
   if (options === undefined) return undefined;
-  const tracker = createTracker(options);
-  followOnce(tracker);
+  const key = `${options.endpoint}\n${options.writeKey}`;
+  let tracker = trackers.get(key);
+  if (tracker === undefined) {
+    tracker = createTracker(options);
+    trackers.set(key, tracker);
+    followConsentAsking(tracker.consent, { attribute: CONSENT_ASKING_ATTRIBUTE });
+  }
   return tracker;
 }
 
-const followed = new WeakSet<Tracker>();
-
-/**
- * From the moment the page has its tracker, the root's mark follows whether it asks, so the banner
- * comes back after a withdrawal or a choice cleared in another tab, and goes once one is made; the
- * head script marked it until then. The tracker is shared by every caller, so it is followed once.
- */
-function followOnce(tracker: Tracker): void {
-  if (followed.has(tracker)) return;
-  followed.add(tracker);
-  followConsentAsking(tracker.consent, { attribute: CONSENT_ASKING_ATTRIBUTE });
-}
+const trackers = new Map<string, Tracker>();

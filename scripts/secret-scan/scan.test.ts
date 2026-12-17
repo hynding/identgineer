@@ -387,6 +387,56 @@ describe("scanCommits", () => {
     },
     TIMEOUT,
   );
+
+  it(
+    "reports a line a merged branch added at that branch's commit only, not again at the merge",
+    () => {
+      const { root, commit } = repository();
+      const base = commit({ "README.md": "hello\n" });
+      git(root, "checkout", "-q", "-b", "side");
+      const onSide = commit({ "side.pem": `${KEY_HEADER}\n` });
+      git(root, "checkout", "-q", "main");
+      commit({ "main.txt": "main\n" });
+      git(root, "merge", "-q", "--no-ff", "--no-commit", "side");
+      // What the merge writes beside the branch's line is the merge's own.
+      writeFileSync(join(root, "side.pem"), `${KEY_HEADER}\n${KEY_HEADER} merged\n`);
+      git(root, "add", "-A");
+      git(root, "commit", "-q", "-m", "merge");
+      const head = git(root, "rev-parse", "HEAD");
+      expect(
+        scanCommits(root, base, head).map(({ path, line, commit: at }) => [path, line, at]),
+      ).toEqual([
+        ["side.pem", 1, onSide],
+        ["side.pem", 2, head],
+      ]);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "reports a second copy of a merged branch's line at the merge, which added it",
+    () => {
+      const { root, commit } = repository();
+      const base = commit({ "README.md": "hello\n" });
+      git(root, "checkout", "-q", "-b", "side");
+      const onSide = commit({ "side.pem": `${KEY_HEADER}\n` });
+      git(root, "checkout", "-q", "main");
+      commit({ "main.txt": "main\n" });
+      git(root, "merge", "-q", "--no-ff", "--no-commit", "side");
+      // The branch held the line once; the merge writes it twice, and the second is the merge's own.
+      writeFileSync(join(root, "side.pem"), `${KEY_HEADER}\n${KEY_HEADER}\n`);
+      git(root, "add", "-A");
+      git(root, "commit", "-q", "-m", "merge");
+      const head = git(root, "rev-parse", "HEAD");
+      expect(
+        scanCommits(root, base, head).map(({ path, line, commit: at }) => [path, line, at]),
+      ).toEqual([
+        ["side.pem", 1, onSide],
+        ["side.pem", 2, head],
+      ]);
+    },
+    TIMEOUT,
+  );
 });
 
 describe("scanCommits, on lines a patch reader could mistake", () => {

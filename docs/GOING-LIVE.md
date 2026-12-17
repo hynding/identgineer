@@ -180,9 +180,11 @@ A placeholder is a value that is empty, begins with `replace-`, or is `secret`, 
 - **Uploads named as what they are.** camis stores a file under its name's extension, which decides
   how any server sends it, Apache or not. One rule (`cms/protected/app/Security/UploadNames.php`)
   says what may not be stored where the web server serves: a name beginning with a dot (`.htaccess`,
-  `.user.ini`) or `web.config`, an extension anywhere in a name or folder name that a host runs or a
-  browser runs script in (the scripts and pages above, SVG, XML, JavaScript, Flash), an image under
-  a name that is not its type's (PNG bytes named `s.jpg`, `s` or `s.png.`), or a file named as an
+  `.user.ini`) or `web.config`, a name ending in a dot or a space (which a Windows host drops, so
+  `x.php ` is a script there), an extension anywhere in a name or folder name that a host runs or a
+  browser runs script in (the scripts and pages above, Apache's type maps and as-is files,
+  ColdFusion, SVG, XML, JavaScript, Flash), an image under
+  a name that is not its type's (PNG bytes named `s.jpg` or `s`), or a file named as an
   image that is not that image. Anything else, such as the admin's encrypted export
   (`.tar.gz.enc`), an archive or a CSV, goes to the app's own type rules
   (`CAMIS_UPLOAD_ALLOWED_TYPES` for the API's uploads) untouched. It is held twice: an upload

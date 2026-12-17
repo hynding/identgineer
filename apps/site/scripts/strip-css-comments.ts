@@ -40,9 +40,15 @@ function commentEnd(css: string, start: number): number {
 /** CSS's whitespace: JavaScript's `\s` also takes no-break and ideographic spaces, which CSS reads as name characters. */
 const CSS_SPACE = "[ \\t\\n\\r\\f]";
 
-/** The text with its runs of blank lines made one line break and the whitespace of CSS cut from its start. */
+/**
+ * The text with the lines a comment left holding only spaces emptied, its runs of blank lines made
+ * one line break and the whitespace of CSS cut from its start.
+ */
 function tidy(text: string): string {
-  return text.replace(/\n{2,}/g, "\n").replace(new RegExp(`^${CSS_SPACE}+`), "");
+  return text
+    .replace(/\n[ \t\f]+(?=\n)/g, "\n")
+    .replace(/\n{2,}/g, "\n")
+    .replace(new RegExp(`^${CSS_SPACE}+`), "");
 }
 
 const BOUNDARY_BEFORE = new RegExp(`^(?:${CSS_SPACE}|[{};])$`);

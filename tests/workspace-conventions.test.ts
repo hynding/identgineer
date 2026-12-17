@@ -60,8 +60,9 @@ describe("the Node versions the workspace supports", () => {
   });
 
   // What a published package states is what its users need, not what building the repository needs,
-  // and nothing a package runs needs more than the 22.13 it has always stated. One floor for all, so
-  // no package can claim an older Node or add an engine of its own.
+  // and nothing a package runs needs more than the 22.13 it has always stated (stated, not run: CI
+  // runs the newest Node 22). One floor for all, so no package can claim an older Node or add an
+  // engine of its own; the Angular package's README says Angular itself needs 22.22.3.
   it("are the same wherever a package states them, starting at 22.13, so no package can claim an older Node or add an engine of its own", () => {
     const stating = listWorkspacePackages().filter(({ manifest }) => "engines" in manifest);
     expect(stating.map(({ manifest: { engines } }) => engines)).toEqual(

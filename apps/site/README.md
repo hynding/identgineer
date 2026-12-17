@@ -203,17 +203,20 @@ is then checked by the same validator as the repository's pages and, if valid, r
 page of the same slug. A navigation item may give a page of the navigation another label in the bar
 or the footer; it can never add a link.
 
-What can go wrong never fails the build: a record that is invalid, a draft (no `publishedAt`), a slug
-the site has no route for, or a page missing from the answer leaves the static copy, and the build
-prints a warning that names it and why. A refused copy of a page that another copy supplies, and
-any refused copy after the first, is named as a copy left out instead. Any error at all, in one record, in one collection or in the
+What can go wrong never fails the build: a record that is invalid, a draft (no `publishedAt`), or a
+page missing from the answer leaves the static copy, and the build prints a warning that names it
+and why; a record whose slug the site has no route for is left out with a warning. When the answer
+holds a page more than once, the first copy that is valid is drawn, a copy after it is named as there
+again, and a refused copy is named as a copy left out, except the first refused copy of a page drawn
+from its static copy, whose warning says so. Any error at all, in one record, in one collection or in the
 whole read, falls back the same way (`scripts/cms-content.test.ts` reaches each fallback, and feeds
 it deep, random and wide answers). The build prints at most 50 warnings about single records and
 navigation items, and a line counting the rest, so no answer can flood its log; after them it always
 prints what it fell back to: a line for each page not drawn from the CMS (one line for all pages
-when `IDG_CMS_URL` is refused or the pages could not be read at all), a line for pages or navigation items past the four pages of
-records it reads, and one if the navigation could not be read. A warning names a record by its slug only when it is a valid one, and otherwise
-by its position; it quotes CMS text short with anything outside printable ASCII escaped, and never
+when `IDG_CMS_URL` is refused or the pages could not be read at all), a line for the pages and one for the navigation items when
+either goes past the four pages of records it reads, and one if the navigation could not be read. A warning names a record by
+its slug when that is a valid one, with its position too when it is a page of the site (so copies of
+one page are told apart), and otherwise by its position; it quotes CMS text short with anything outside printable ASCII escaped, and never
 prints `IDG_CMS_URL`. What an editor may write, and what the site makes of it, is in
 [cms/README.md](../../cms/README.md#what-an-editor-may-write). The read is bounded: `https:` only (or `http:` on
 `localhost`, `127.0.0.1` or `[::1]`), no credentials, query or fragment in the address, no
@@ -1586,7 +1589,7 @@ to the job's summary.
 - **The machine's speed.** Before the first pass and after each one, the run measures a page of
   fixed work (`lighthouse/calibration.ts`: twenty scripts of the same computation and sixty shadow
   roots each, served by the same server), whose main-thread work is the machine's. It was 440 to 858
-  ms on GitHub's runners and 571 to 826 ms on the four-core machine the budgets were set on; held to
+  ms on GitHub's runners and 571 to 908 ms on the four-core machine the budgets were set on; held to
   one core (`taskset -c 0`), 1183 to 1881 ms on one machine and 1294 to 2060 ms on another, where
   the pages blocked several times as long. A measurement during which it took more than 1100 ms
   (about one and a half times the usual median) was made on a machine too slow or busy to measure
@@ -1755,7 +1758,7 @@ layout shift of 0, a largest paint at 1,355 ms. In six invocations of five runs 
 drawn (when the page had 295,213 of JavaScript), the median performance score was 100 every time and the
 median total blocking time 50, 75, 75, 64, 68 and 76 ms; in three since, 100, 100 and 98, and 74, 81 and
 144 ms (the last on a busy machine, its calibration page above its usual range).
-The page has its own entry in `PAGE_BUDGETS` (295,300 of JavaScript, which is 112 over the default's
+The page has its own entry in `PAGE_BUDGETS` (295,300 of JavaScript, 300 over the default's
 295,000, and 45,300 of CSS) with the reason beside it; its scores are the default's. Before the editor
 was drawn on request the same page transferred 349,905 bytes in 50 requests and its median performance
 score was 93 to 95 with a blocking time of 238 to 311 ms, below the budget in three of six invocations:
@@ -1778,9 +1781,9 @@ page that needs more is named in `PAGE_BUDGETS` with its reason, and may not be 
 | Largest contentful paint | 2.5 s         | 1356 ms at the slowest median but the sandbox's 1653 ms; a single run up to 3.5 s                                                                                                                                                           |
 | Total blocking time      | 300 ms        | 165 ms at the slowest median (the home page in the bento layout); 256 ms in a run; the brand demo's medians are 50 to 76 ms                                                                                                                 |
 | Cumulative layout shift  | 0.02          | 0 in every median; 0.048 in the worst run                                                                                                                                                                                                   |
-| JavaScript               | 135,300 bytes | 133,868 (`/components/idg-profile/`; the home page 133,611); each its own budget (below): the sandbox 166,508, the brand demo 166,983, the identity demo 139,437, the tracking demo 141,662, the brand components' pages 154,689 to 181,506 |
-| CSS                      | 28,300 bytes  | 27,986 (every page of the shell); each its own budget (below): the sandbox 39,521, the brand demo 30,953, the identity demo 29,576, the tracking demo 29,784                                                                                |
-| Documents                | 43,900 bytes  | 43,373 (`/variations/`; the home page 42,774); its own budget (below): the sandbox 92,529, its frame's document with its own                                                                                                                |
+| JavaScript               | 135,300 bytes | 133,868 (`/components/idg-profile/`; the home page 133,646); each its own budget (below): the sandbox 166,564, the brand demo 167,807, the identity demo 139,456, the tracking demo 141,699, the brand components' pages 154,689 to 181,506 |
+| CSS                      | 28,300 bytes  | 27,986 (every page of the shell); each its own budget (below): the sandbox 39,515, the brand demo 30,952, the identity demo 29,575, the tracking demo 29,783                                                                                |
+| Documents                | 43,900 bytes  | 43,373 (`/variations/`; the home page 42,948); its own budget (below): the sandbox 92,915, its frame's document with its own                                                                                                                |
 | Fonts, images            | 0             | 0                                                                                                                                                                                                                                           |
 | Requests                 | 55            | 50 (the home page in a layout; the brand demo 46)                                                                                                                                                                                           |
 
@@ -1792,10 +1795,10 @@ hundred, from all 103 pages measured with `node lighthouse/run.ts` in full Chrom
 | Page                                                             | JavaScript (measured) | CSS (measured)  | Documents (measured) |
 | ---------------------------------------------------------------- | --------------------- | --------------- | -------------------- |
 | the default                                                      | 135,300 (133,868)     | 28,300 (27,986) | 43,900 (43,373)      |
-| `/sandbox/`                                                      | 168,200 (166,508)     | 40,000 (39,521) | 93,500 (92,529)      |
-| `/sandbox/brand/`                                                | 168,700 (166,983)     | 31,300 (30,953) | the default          |
-| `/sandbox/identity/`                                             | 140,900 (139,437)     | 29,900 (29,576) | the default          |
-| `/sandbox/tracking/`                                             | 143,100 (141,662)     | 30,100 (29,784) | the default          |
+| `/sandbox/`                                                      | 168,200 (166,564)     | 40,000 (39,515) | 93,500 (92,915)      |
+| `/sandbox/brand/`                                                | 168,700 (167,807)     | 31,300 (30,952) | the default          |
+| `/sandbox/identity/`                                             | 140,900 (139,456)     | 29,900 (29,575) | the default          |
+| `/sandbox/tracking/`                                             | 143,100 (141,699)     | 30,100 (29,783) | the default          |
 | `/components/idg-brand-editor/`, `/components/idg-brand-export/` | 183,400 (181,506)     | the default     | the default          |
 | `/components/idg-brand-guidelines/`, `-logo/`, `-swatches/`      | 156,300 (154,689)     | the default     | the default          |
 

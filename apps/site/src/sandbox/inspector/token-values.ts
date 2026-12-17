@@ -17,13 +17,19 @@ export interface TokenToRead {
 export interface TokenValue {
   readonly shown: string;
   readonly written: string;
-  /** Whether what is written says something that what is shown does not: a function, not another notation. */
+  /** Whether what is written says something that what is shown does not: a function or a borrowed colour, not another notation. */
   readonly alsoWritten: boolean;
 }
 
+/**
+ * Words that name no colour of their own: `currentcolor` is the text's, and a CSS-wide keyword takes one
+ * from elsewhere. What the browser makes of them is shown, and the word kept beside it.
+ */
+const BORROWED_COLOUR = /^(?:currentcolor|inherit|initial|unset|revert|revert-layer)$/i;
 /** A form that is not another notation of one colour: it depends on a scheme, a mix or a calculation. */
 const SAYS_MORE = /light-dark\(|color-mix\(|var\(|calc\(/i;
-const PLAIN_HEX = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+/** A colour written as a plain hex or by its name (`transparent`), which the browser would only renotate. */
+const PLAIN_COLOUR = /^(?:#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})|[a-z]+)$/i;
 
 /** The property through which the browser resolves a value of each kind, `light-dark()` and `color-mix()` among it. */
 const RESOLVED_BY: Readonly<Record<TokenKind, string>> = {
@@ -90,17 +96,22 @@ export function readTokenValues(
       tokens.map(({ name, kind }) => {
         const written = style.getPropertyValue(name).trim();
         const resolved = kind === undefined || written === "" ? "" : resolve(name, kind);
-        // A colour written as a plain hex is shown as it is written; the browser's rgb() of it
-        // would be the same colour in another notation.
+        // A colour written as a plain hex or a name is shown as it is written; the browser's rgb()
+        // of it would be the same colour in another notation, and lose the name.
         const shown =
-          kind === "colour" && PLAIN_HEX.test(written)
+          kind === "colour" && PLAIN_COLOUR.test(written) && !BORROWED_COLOUR.test(written)
             ? written
             : resolved === ""
               ? written
               : readableColours(resolved);
         return [
           name,
-          { shown, written, alsoWritten: shown !== written && SAYS_MORE.test(written) },
+          {
+            shown,
+            written,
+            alsoWritten:
+              shown !== written && (SAYS_MORE.test(written) || BORROWED_COLOUR.test(written)),
+          },
         ];
       }),
     );

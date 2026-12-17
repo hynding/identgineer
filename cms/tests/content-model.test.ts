@@ -250,6 +250,35 @@ describe("the dashboard's reads", () => {
   });
 });
 
+describe("the ingest key's rotation", () => {
+  const rotation = () => {
+    const endpoint = (ir.endpoints ?? []).find((e) => e.name === "RotateIngestKey");
+    if (endpoint === undefined) throw new Error("camis.json has no RotateIngestKey endpoint");
+    return endpoint;
+  };
+
+  it("replaces a property's key at POST /properties/:id/ingest-key, for signed-in callers only", () => {
+    expect(rotation()).toMatchObject({
+      contentType: "Property",
+      method: "POST",
+      path: "/properties/:id/ingest-key",
+    });
+    expect(rotation().public).not.toBe(true);
+  });
+
+  it("throttles rotation per client address, and answers no other origin", () => {
+    const perMinute = rotation().throttle?.perMinute ?? 0;
+    expect(Number.isInteger(perMinute) && perMinute > 0 && perMinute <= 10).toBe(true);
+    expect(rotation().crossOrigin).toBeUndefined();
+  });
+
+  // The new key is the server's: the handler reads no body, so a client cannot choose one.
+  it("takes no body", () => {
+    expect(rotation().accepts).toBeUndefined();
+    expect(rotation().maxBodyBytes).toBeUndefined();
+  });
+});
+
 describe("media", () => {
   it("Profile.avatar accepts images only", () => {
     expect(fieldOf("Profile", "avatar").allowedTypes).toEqual(["image"]);

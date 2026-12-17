@@ -10,7 +10,8 @@
 // booting them it runs the app's PHPUnit tests of the protected ingestion, summary and security code
 // (tests/Feature/Ingest, tests/Feature/Summary, tests/Feature/Security), and of the deploy's commands
 // (tests/Feature/Deploy),
-// with the vector files they share with the TypeScript tests. Each server logs its requests to
+// with the vector files they share with the TypeScript tests. It stops first if camis' manifest lists
+// a file of cms/protected as one camis writes on every build. Each server logs its requests to
 // <live dir>/<name>.server.log, on a free port (one of IDENTITY_LIVE_PORTS, first-last, when set).
 // A server that exits stops the run at once; SIGINT, SIGTERM and SIGHUP are passed on to the
 // command (or to camis or artisan while they set up), and the script exits with 128 and the signal's number. After scaffolding it strips
@@ -29,7 +30,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { createServer } from "node:net";
-import { join, relative, resolve } from "node:path";
+import { join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const CMS_DIR = fileURLToPath(new URL("..", import.meta.url));
@@ -156,12 +157,14 @@ const SERVERS = [
     rate: RELAXED_RATE,
     accessTokenLifespan: SHORT_ACCESS_TOKEN_LIFESPAN,
   },
+  // Its own log: the ingestion tests take its cache table away and read what that logged alone.
   {
     name: "ingestLimited",
     emailConfirmation: false,
     rate: RELAXED_RATE,
     ingestRate: INGEST_LIMITED_ADDRESS_RATE,
     ingestKeyRate: INGEST_LIMITED_KEY_RATE,
+    ownLog: true,
   },
   // Four servers that fail on purpose, for what a failure shows (cms/tests/live): none is migrated,
   // and each counts as up once it answers at all. One whose database file is missing, so every
@@ -426,11 +429,76 @@ const generate = async () => {
         projectName: "identgineer-cms",
         apiStyle: "strapi",
       },
+      // Generated only for its manifest (refuseProtectedOverGenerated): nothing here runs it.
+      { target: "strapi", out: "./strapi", projectName: "identgineer-cms" },
     ],
   };
   writeFileSync(join(LIVE_DIR, "camis.config.json"), `${JSON.stringify(config, null, 2)}\n`);
   step("generating the backend from cms/camis.json");
   await camis("build", "--config", join(LIVE_DIR, "camis.config.json"));
+  refuseProtectedOverGenerated();
+};
+
+/** Every file under a directory, by its path from there with forward slashes. */
+const filesUnder = (dir) =>
+  readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => relative(dir, join(entry.parentPath, entry.name)).split(sep).join("/"));
+
+/**
+ * Files cms/protected replaces in what camis generates for Strapi, on purpose, by the sha256 of the
+ * camis file each was written against (as camis' manifest gives it): camis writes them on every
+ * build, so a change to camis' file stops the run until the protected one is read again.
+ * config/api.ts caps REST pages at 25 rows, where camis writes maxLimit 100.
+ */
+const STRAPI_REPLACED = new Map([
+  ["config/api.ts", "727ec48fe06420e82e2215bbcc39ad09cbf66374286fef746ec2af298cf73c7d"],
+]);
+
+/** The files camis writes on every build of the target in `dir`, with their sha256, by its manifest. */
+const overwrittenBy = (dir) => {
+  const manifestPath = join(dir, ".camis", "manifest.json");
+  if (!existsSync(manifestPath)) fail(`camis wrote no manifest at ${manifestPath}`);
+  const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+  return new Map(
+    manifest.files
+      .filter((file) => file.mode === "overwrite")
+      .map((file) => [file.path, file.sha256]),
+  );
+};
+
+/** Why a protected file at `path` may not replace the file camis writes for Strapi, if it may not. */
+const strapiClash = (path, generatedSha) => {
+  const pinned = STRAPI_REPLACED.get(path);
+  if (pinned === undefined) {
+    return `camis now generates ${path} for Strapi, which cms/protected replaces: move the protected code to a file camis does not write`;
+  }
+  if (generatedSha === pinned) return undefined;
+  return `camis' ${path} for Strapi has changed (sha256 ${String(generatedSha)}, not ${pinned}): read it again, carry what it now says into cms/protected/${path} or drop that file, and pin the new sha256 in STRAPI_REPLACED`;
+};
+
+/**
+ * camis mirrors cms/protected over what it generates for each target, so a protected file at a path
+ * camis writes on every build (its manifest's "overwrite" files) would replace camis' file
+ * unnoticed: on strapi-php the protected AppServiceProvider among them, which today is Laravel's
+ * own, and on Strapi a controller or a route under src/. A stub camis seeds once is meant to be
+ * replaced, and so are the files STRAPI_REPLACED names while camis writes them as it did.
+ */
+const refuseProtectedOverGenerated = () => {
+  const forStrapiPhp = overwrittenBy(APP_DIR);
+  const forStrapi = overwrittenBy(join(LIVE_DIR, "strapi"));
+  const clashes = filesUnder(join(CMS_DIR, "protected")).flatMap((path) => {
+    const strapi = forStrapi.has(path) ? strapiClash(path, forStrapi.get(path)) : undefined;
+    return [
+      ...(forStrapiPhp.has(path)
+        ? [
+            `camis now generates ${path}, which cms/protected replaces: move the protected code to a file camis does not write`,
+          ]
+        : []),
+      ...(strapi === undefined ? [] : [strapi]),
+    ];
+  });
+  if (clashes.length > 0) fail(clashes.join("\n"));
 };
 
 /** The rates a server runs with: camis' defaults for the ceiling and refresh unless relaxed. */
@@ -455,9 +523,15 @@ const serverEnvironment = (server, port) => {
     CAMIS_REFRESH_THROTTLE_PER_MINUTE: String(rates.refreshThrottlePerMinute),
     CAMIS_ENDPOINT_INGEST_EVENT_THROTTLE_PER_MINUTE: String(rates.ingestThrottlePerMinute),
     INGEST_KEY_RATE_PER_MINUTE: String(rates.ingestKeyRatePerMinute),
+    // PHP's error_log, which the server sets to a file of its own (appLogOf).
+    ...(server.ownLog === true ? { LOG_CHANNEL: "errorlog" } : {}),
     ...server.settings,
   };
 };
+
+/** The file a server's app logs to: Laravel's, which the others share, or one of its own. */
+const appLogOf = (server) =>
+  server.ownLog === true ? join(LIVE_DIR, `${server.name}.app.log`) : MAIL_LOG;
 
 /** A fresh database for the server, migrated and seeded with the roles. */
 const prepareDatabase = async (env) => {
@@ -558,9 +632,11 @@ const startServer = async (server, shared) => {
   for (let attempt = 1; ; attempt += 1) {
     const port = await freePort();
     const env = phpEnvironment({ ...shared, ...serverEnvironment(server, port) });
+    const appLog = appLogOf(server);
     if (attempt === 1) {
       if (server.migrated === false) rmSync(env.DB_DATABASE, { force: true });
       else await prepareDatabase(env);
+      if (appLog !== MAIL_LOG) rmSync(appLog, { force: true });
     }
     // PHP's built-in server with Laravel's router script, as `php artisan serve` runs it, but with
     // this process's environment passed through so each server gets its own settings.
@@ -578,7 +654,8 @@ const startServer = async (server, shared) => {
     // The server logs every request to stderr: a file, never a pipe this process would have to drain.
     const logPath = join(LIVE_DIR, `${server.name}.server.log`);
     const log = openSync(logPath, "w");
-    const child = spawn("php", ["-S", `${HOST}:${String(port)}`, router], {
+    const ownLog = appLog === MAIL_LOG ? [] : ["-d", `error_log=${appLog}`];
+    const child = spawn("php", ["-S", `${HOST}:${String(port)}`, ...ownLog, router], {
       cwd: join(APP_DIR, "public"),
       env,
       stdio: ["ignore", log, log],
@@ -618,6 +695,7 @@ const startServer = async (server, shared) => {
       accessTokenLifetimeSeconds: server.accessTokenLifespan ?? ACCESS_TOKEN_LIFESPAN,
       ...ratesOf(server),
       database: env.DB_DATABASE,
+      log: appLog,
     };
   }
 };

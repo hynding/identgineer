@@ -185,10 +185,16 @@ final class ImportedAssetsTest extends TestCase
         $this->assertSame(['2026'], $disk->directories());
     }
 
-    /** A real JPEG, written to a file of its own. */
-    private function jpeg(): string
+    /** A real JPEG, written to a file of its own; a large one is noise, which does not compress. */
+    private function jpeg(int $side = 4): string
     {
-        $image = imagecreatetruecolor(4, 4);
+        $image = imagecreatetruecolor($side, $side);
+        mt_srand(7);
+        for ($x = 0; $x < $side && $side > 4; $x++) {
+            for ($y = 0; $y < $side; $y++) {
+                imagesetpixel($image, $x, $y, mt_rand(0, 0xFFFFFF));
+            }
+        }
         ob_start();
         imagejpeg($image);
         $path = sys_get_temp_dir().'/jpeg-under-test-'.Str::random(8).'.jpg';
@@ -218,6 +224,20 @@ final class ImportedAssetsTest extends TestCase
         pclose($pipe);
 
         $this->assertSame(file_get_contents($source), file_get_contents($this->public.'/uploads/photo.jpg'));
+    }
+
+    // Well past the 64 KiB read to check its type, and past a stream copy's 8 KiB chunks.
+    public function test_a_large_image_streamed_from_a_pipe_is_stored_whole(): void
+    {
+        $source = $this->jpeg(600);
+        $this->assertGreaterThan(2 * 65536, filesize($source));
+        $pipe = popen('cat '.escapeshellarg($source), 'r');
+        self::assertIsResource($pipe);
+
+        StrapiUpload::disk()->writeStream('large.jpg', $pipe);
+        pclose($pipe);
+
+        $this->assertSame(file_get_contents($source), file_get_contents($this->public.'/uploads/large.jpg'));
     }
 
     public function test_a_disk_rooted_at_a_link_into_a_served_folder_is_guarded(): void

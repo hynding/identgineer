@@ -139,14 +139,19 @@ the parent the trimmed text, `.number` gives it a number (the leading number of 
 own does), and `.lazy` updates the model when the element commits (`idgChange`) and not on each
 keystroke. The wrapper leaves the text the user typed alone while the model stands for it (the
 trailing space of `"a b "`, the `.` of `"1."`), as Vue's own `v-model` does, and the element's
-`value` stays a string. `v-model:value.trim` is accepted too. The modifiers are props of the
-wrapper, so they never reach the element as attributes. On the other six elements a modifier has
-nothing to act on.
+`value` stays a string; with `.trim`, the field's text is trimmed when the element commits it
+(`idgChange`), as Vue's own trims an `<input>` on `change`. `v-model:value.trim` is accepted too.
+The modifiers are props of the wrapper, so they never reach the element as attributes. On the other
+six elements Vue itself applies `.trim` and `.number` to the value the wrapper gives the parent
+(`<IdgSelect v-model.number>` gives a number when the option's value is one), and `.lazy` changes
+nothing: they update once, when the user chooses.
 
 `v-model` and an explicit `value` (or `checked`) on one element are two sources for one property:
 the explicit prop wins and the model is never written, which leaves the state and the element
 apart. Do not give both; in development the wrapper logs a warning once (the code is dropped from a
-production build).
+production build). It tells development from production by `process.env.NODE_ENV`, which a bundler
+replaces, as Vue's own bundler build does: like Vue's, the package is for a bundler, and a page
+that loads it without one fails on `process`.
 
 ```vue
 <script setup lang="ts">

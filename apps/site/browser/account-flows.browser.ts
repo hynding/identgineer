@@ -84,14 +84,18 @@ test.describe("signing in @account-flows", () => {
     const answered = async (count: number) => {
       await expect.poll(signIns).toBe(count);
       await expect(page.locator("idg-sign-in idg-button.submit")).not.toHaveAttribute("loading");
-      await expect(error).toContainText("The email, username or password is not correct.");
+      // Each attempt draws a new alert, whose message is not shown (and has no inner text) until
+      // the alert has drawn the slot it goes in.
+      await expect(
+        error.getByText("The email, username or password is not correct."),
+      ).toBeVisible();
     };
     await signInThroughForm(page, { email: ADA.email, password: "not the password" });
     await answered(1);
     const wrongPassword = await error.innerText();
     await signInThroughForm(page, { email: "nobody@example.com", password: "not the password" });
     await answered(2);
-    expect(await error.innerText()).toBe(wrongPassword);
+    await expect(error).toHaveText(wrongPassword, { useInnerText: true });
     const gate = backend.gate();
     backend.respond("POST", /^\/api\/auth\/local$/, {
       after: gate.after,
@@ -231,10 +235,13 @@ test.describe("resetting a password @account-flows", () => {
       await openAccount(page, "/account/reset/");
       await field(page, "email").fill(email);
       await page.getByRole("button", { name: "Send reset link" }).click();
-      await expect(page.locator("idg-password-reset")).toContainText(
-        "If an account uses this address, we have sent it a link to reset the password.",
-        { timeout: 10_000 },
-      );
+      await expect(
+        page
+          .locator("idg-password-reset")
+          .getByText(
+            "If an account uses this address, we have sent it a link to reset the password.",
+          ),
+      ).toBeVisible({ timeout: 10_000 });
       said.push(await page.locator("idg-password-reset").innerText());
     }
     expect(said[0]).toBe(said[1]);

@@ -78,6 +78,7 @@ import { IdgButton, IdgCheckbox, IdgDialog, IdgInput, IdgSelect, IdgToastRegion,
 
 const text = ref("");
 const amount = ref<number | string>("");
+const count = ref(0);
 const agreed = ref(false);
 const dialog = ref<InstanceType<typeof IdgDialog> | null>(null);
 const heard = ref("");
@@ -117,6 +118,8 @@ function show(): void {
   <IdgInput :spellcheck="false" />
   <!-- @vue-expect-error disabled is a boolean -->
   <IdgInput :disabled="'false'" />
+  <!-- @vue-expect-error an input gives its model text, not a number, without .number -->
+  <IdgInput v-model="count" />
   <!-- @vue-expect-error a checkbox's model is a boolean -->
   <IdgCheckbox v-model="text" />
   <!-- @vue-expect-error an element has no event it does not dispatch -->

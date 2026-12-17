@@ -371,6 +371,15 @@ export function createWrapper<
               emit(`update:${MODEL_VALUE}`, detail[model.property]);
               emit(`update:${model.property}`, detail[model.property]);
             }
+            // `.trim` trims the field itself when the text is committed, as Vue's own `v-model`
+            // of an input does on `change`; until then the user's spaces stay.
+            if (model?.event === "idgInput" && event === "idgChange" && modifiers().trim === true) {
+              const target = element as unknown as Record<string, unknown>;
+              const text = target[model.property];
+              if (typeof text === "string" && text.trim() !== text) {
+                target[model.property] = text.trim();
+              }
+            }
             // What the parent did with the event has been rendered by then; a prop it did not
             // follow is written back, so that the prop is the truth.
             void nextTick(() => {

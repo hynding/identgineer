@@ -40,27 +40,51 @@ export async function watchPage(page: Page, origin: string): Promise<string[]> {
   return problems;
 }
 
-const OPENED = /(?:const\s+([A-Za-z_$][\w$]*)\s*=\s*)?await\s+[^;\n]*?\.newPage\(/g;
+// What opens a page: a context's or a browser's `newPage`, and a context's or a page's `page` or
+// `popup` event. A download or a file chooser is no page.
+const OPENED = /\.newPage\s*\(|\.waitForEvent\(\s*["'](?:page|popup)["']/g;
+const NAMED = /^\s*(?:const|let)\s+([A-Za-z_$][\w$]*)\s*=\s*await\b/;
+const PROBLEMS = /(?:const|let)\s+([A-Za-z_$][\w$]*)\s*=\s*await\s+watchPage\(\s*$/;
+
+/** A pattern of `name` used as a name, not as a part of another or a property. */
+function asName(name: string): RegExp {
+  return new RegExp(`(?<![\\w$.])${name.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")}(?![\\w$])`);
+}
 
 /**
- * The pages a browser test's source opens with `newPage` and does not hand to `watchPage` before
- * anything else is done with them, by name (a page with no name cannot be watched).
+ * The pages a browser test's source opens (`OPENED`) and does not hand to `watchPage` before
+ * anything else is done with them, by name (a page with no name, or one opened without `await`,
+ * cannot be watched), and those whose problems `watchPage` lists are never read again. It reads the
+ * source as text, statement by statement (from the `;`, `{` or `}` before each opening to the `;`
+ * after it), as the suite writes them.
  */
 export function unwatchedPages(source: string): string[] {
   const unwatched: string[] = [];
   for (const match of source.matchAll(OPENED)) {
-    const name = match[1];
+    const statementStart =
+      Math.max(
+        source.lastIndexOf(";", match.index),
+        source.lastIndexOf("{", match.index),
+        source.lastIndexOf("}", match.index),
+      ) + 1;
+    const name = NAMED.exec(source.slice(statementStart, match.index))?.[1];
     if (name === undefined) {
       unwatched.push("a page with no name");
       continue;
     }
     const rest = source.slice(match.index + match[0].length);
-    const statementEnd = rest.indexOf(";");
-    const nextUse = new RegExp(
-      `(?<![\\w$.])${name.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")}(?![\\w$])`,
-    ).exec(rest.slice(statementEnd + 1));
-    const before = rest.slice(statementEnd + 1, statementEnd + 1 + (nextUse?.index ?? 0));
-    if (nextUse === null || !/watchPage\(\s*$/.test(before)) unwatched.push(name);
+    const after = rest.slice(rest.indexOf(";") + 1);
+    const nextUse = asName(name).exec(after);
+    const before = after.slice(0, nextUse?.index ?? 0);
+    if (nextUse === null || !/watchPage\(\s*$/.test(before)) {
+      unwatched.push(name);
+      continue;
+    }
+    const problems = PROBLEMS.exec(before.slice(before.lastIndexOf(";") + 1))?.[1];
+    const read =
+      problems !== undefined &&
+      asName(problems).test(after.slice(after.indexOf(";", nextUse.index) + 1));
+    if (!read) unwatched.push(`${name} (its problems are never read)`);
   }
   return unwatched;
 }

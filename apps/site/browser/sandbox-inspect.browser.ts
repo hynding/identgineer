@@ -1019,14 +1019,17 @@ test.describe("the token inspector's resolved values", () => {
             return found;
           }, RESOLVABLE);
           expect(Object.keys(made ?? {})).toHaveLength(RESOLVABLE.length);
-          // What the browser resolved, in the form to read; a plain hex is shown as it is written.
+          // What the browser resolved, in the form to read; a plain hex or a colour's name is shown
+          // as it is written.
           const hand = expectedTokens({ ...look, scheme });
           const expectedShown = Object.fromEntries(
             RESOLVABLE.map(({ name }) => {
               const writtenAs = hand.get(name) ?? "";
               return [
                 name,
-                /^#[0-9a-f]{6}$/i.test(writtenAs) ? writtenAs : readableColours(made?.[name] ?? ""),
+                /^(?:#[0-9a-f]{6}|[a-z]+)$/i.test(writtenAs)
+                  ? writtenAs
+                  : readableColours(made?.[name] ?? ""),
               ];
             }),
           );
@@ -1075,7 +1078,7 @@ test.describe("the token inspector's resolved values", () => {
           // The two the issue's reviewer named, as the browser makes them for this scheme.
           if (look.design === "glass") {
             expect(shown["--idg-surface-border-color"]).toBe(
-              scheme === "dark" ? "rgba(255, 255, 255, 0.22)" : "rgba(255, 255, 255, 0.75)",
+              scheme === "dark" ? "rgb(255 255 255 / 0.22)" : "rgb(255 255 255 / 0.75)",
             );
           }
           // What the look writes stays beside what is shown, where they differ.
@@ -1108,7 +1111,7 @@ test.describe("the token inspector's resolved values", () => {
       await expect(row).toHaveCount(1);
       const text = (await row.locator(".inspect-value").textContent()) ?? "";
       expect(text.replace(/\s+/g, " ").trim()).toBe(
-        "rgba(255, 255, 255, 0.22), written as light-dark(rgb(255 255 255 / 0.75), rgb(255 255 255 / 0.22))",
+        "rgb(255 255 255 / 0.22), written as light-dark(rgb(255 255 255 / 0.75), rgb(255 255 255 / 0.22))",
       );
       const colours = await row.evaluate((element) => {
         const reference = (variable: string) => {

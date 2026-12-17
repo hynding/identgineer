@@ -174,4 +174,13 @@ describe("the site's .htaccess", () => {
   it.each(["identgineer.example/x", "a b", ""])("refuses a host that is not one: %s", (host) => {
     expect(() => htaccess({ ...INPUT, host })).toThrow(`${host} is not a host name`);
   });
+
+  it.each([".js x", "js", '.j"s', "", ".", ".js\nAddHandler cgi-script .png", ".JS"])(
+    "refuses to write a type for an extension that is not a dot and lower-case letters or digits: %j",
+    (extension) => {
+      expect(() =>
+        htaccess({ ...INPUT, contentTypes: { [extension]: "text/plain; charset=utf-8" } }),
+      ).toThrow(`${extension} is not an extension`);
+    },
+  );
 });

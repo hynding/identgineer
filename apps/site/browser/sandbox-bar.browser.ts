@@ -240,6 +240,7 @@ test.describe("the variation bar's controls in use", () => {
       TAG,
       async ({ page }) => {
         test.setTimeout(90_000);
+        await recordStageHeights(page);
         await page.setViewportSize(size);
         await openSandbox(page);
         await revealBar(page);
@@ -255,6 +256,11 @@ test.describe("the variation bar's controls in use", () => {
         ] as const) {
           await choice(page, name).selectOption(value);
           expect(await stageTop(page), `${name} ${value}`).toBe(before);
+          // And once the preview has measured and drawn the choice, which can move it later. A
+          // frame is laid out only in view, and the stage's top is read from the document's.
+          await page.locator(".sandbox-stage").scrollIntoViewIfNeeded();
+          await quiet(page);
+          expect(await stageTop(page), `${name} ${value}, settled`).toBe(before);
         }
       },
     );
