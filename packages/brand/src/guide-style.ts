@@ -77,7 +77,7 @@ export const GUIDE_STYLE = [
   ".source { padding: 0; list-style: none; }",
   "table { inline-size: 100%; border-collapse: collapse; table-layout: fixed; }",
   "caption { padding-block-end: 0.5rem; font-weight: 700; text-align: start; }",
-  "th, td { padding: 0.375rem 0.5rem 0.375rem 0; border-block-start: 1px solid var(--idg-color-border-strong); text-align: start; vertical-align: top; }",
+  "th, td { padding-block: 0.375rem; padding-inline: 0 0.5rem; border-block-start: 1px solid var(--idg-color-border-strong); text-align: start; vertical-align: top; }",
   ".col-role { inline-size: 32%; }",
   ".col-value { inline-size: 28%; }",
   ".group th { padding-block-start: 1rem; }",

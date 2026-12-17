@@ -50,7 +50,7 @@ const BODY_ATTRIBUTES = [
 
 /** The attributes each element may carry; an image's are written by `logoImg` alone. */
 export const GUIDE_ATTRIBUTES: Readonly<Record<GuideTag, readonly string[]>> = {
-  html: ["lang"],
+  html: ["lang", "dir"],
   head: [],
   meta: ["charset", "name", "content", "http-equiv"],
   title: [],
@@ -67,7 +67,7 @@ export const GUIDE_ATTRIBUTES: Readonly<Record<GuideTag, readonly string[]>> = {
   li: BODY_ATTRIBUTES,
   div: BODY_ATTRIBUTES,
   span: BODY_ATTRIBUTES,
-  code: BODY_ATTRIBUTES,
+  code: [...BODY_ATTRIBUTES, "dir"],
   figure: BODY_ATTRIBUTES,
   figcaption: BODY_ATTRIBUTES,
   table: BODY_ATTRIBUTES,
@@ -109,24 +109,43 @@ export interface HtmlElement {
 export type HtmlNode = HtmlText | HtmlStyleSheet | HtmlImage | HtmlElement;
 
 /**
+ * Whether HTML's parser reports a code point as an error in its input: a control other than ASCII
+ * white space (C0 and C1, and delete), a noncharacter, or a surrogate.
+ */
+function isInputError(code: number): boolean {
+  return (
+    (code < 0x20 && code !== 0x09 && code !== 0x0a && code !== 0x0c && code !== 0x0d) ||
+    (code >= 0x7f && code <= 0x9f) ||
+    (code >= 0xfdd0 && code <= 0xfdef) ||
+    (code & 0xfffe) === 0xfffe ||
+    (code >= 0xd800 && code <= 0xdfff)
+  );
+}
+
+/**
  * A value escaped for where it is written: text between tags (including a title's), or an attribute
  * value in double quotes. `&`, `<` and `>` are written as references in both, and `"` and `'` in
- * an attribute too, every occurrence of each. A carriage return is written as a reference, which a
- * parser reads back as itself where a bare one would become a line feed. A null and a lone surrogate,
- * which no HTML text and no UTF-8 file can hold, are written as U+FFFD, as the file's encoding would
- * write them anyway. Everything else is written as itself.
+ * an attribute too, every occurrence of each. The rest is made text an HTML parser reads without
+ * an error, so the file conforms whatever words it is given: a carriage return, alone or before a
+ * line feed, becomes one line feed (as a parser would read it); every other control but tab and
+ * line feed, every noncharacter and a lone surrogate become U+FFFD. Everything else is written as
+ * itself.
  */
 export function escapeHtml(value: string, context: "text" | "attribute"): string {
   let output = "";
+  let afterReturn = false;
   for (const character of value) {
     const code = character.codePointAt(0) ?? 0;
+    const wasAfterReturn = afterReturn;
+    afterReturn = character === "\r";
     if (character === "&") output += "&amp;";
     else if (character === "<") output += "&lt;";
     else if (character === ">") output += "&gt;";
     else if (character === '"' && context === "attribute") output += "&quot;";
     else if (character === "'" && context === "attribute") output += "&#39;";
-    else if (character === "\r") output += "&#13;";
-    else if (code === 0 || (code >= 0xd800 && code <= 0xdfff)) output += "�";
+    else if (character === "\r") output += "\n";
+    else if (character === "\n") output += wasAfterReturn ? "" : "\n";
+    else if (code === 0x0c || isInputError(code)) output += "\uFFFD";
     else output += character;
   }
   return output;

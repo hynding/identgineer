@@ -49,15 +49,16 @@ const HOSTILE = [
   ";} body { background: red } {",
   "&amp; &lt; &#x3c; &#60 &notin",
   "carriage\rreturn\r\nand line\nfeed",
+  "vertical\u000btab, form\u000cfeed, escape\u001b, delete\u007f, c1\u0085, nonchar\ufdd0\uffff",
   "lone \ud800 surrogate \udc00",
   "<base href=https://example.com/><link rel=stylesheet href=//example.com/x.css>",
   "<meta http-equiv=refresh content=0;url=https://example.com/>",
   "<svg onload=alert(1)><foreignObject><iframe src=//example.com/>",
-  "x".repeat(20_000),
+  "x".repeat(10_000),
 ];
 
 const ALLOWED: Readonly<Record<string, readonly string[]>> = {
-  html: ["lang"],
+  html: ["lang", "dir"],
   head: [],
   meta: ["charset", "name", "content", "http-equiv"],
   title: [],
@@ -66,6 +67,7 @@ const ALLOWED: Readonly<Record<string, readonly string[]>> = {
   img: ["src", "alt", "width", "height", "class"],
   th: ["class", "id", "data-theme", "data-scheme", "aria-hidden", "scope", "colspan"],
   td: ["class", "colspan"],
+  code: ["class", "id", "data-theme", "data-scheme", "aria-hidden", "aria-labelledby", "dir"],
 };
 const BODY = ["class", "id", "data-theme", "data-scheme", "aria-hidden", "aria-labelledby"];
 const BODY_TAGS = [
@@ -109,14 +111,22 @@ function parse(html: string): Document {
   return new DOMParser().parseFromString(html, "text/html");
 }
 
-/** What a text is once written to the file: a null and a lone surrogate become U+FFFD. */
+/**
+ * What a text is once written to the file: a carriage return, alone or before a line feed, is one
+ * line feed, and every other control but tab and line feed, a noncharacter or a lone surrogate is
+ * U+FFFD.
+ */
 function asWritten(value: string): string {
-  let output = "";
-  for (const character of value) {
+  return Array.from(value.replaceAll("\r\n", "\n").replaceAll("\r", "\n"), (character) => {
     const code = character.codePointAt(0) ?? 0;
-    output += code === 0 || (code >= 0xd800 && code <= 0xdfff) ? "�" : character;
-  }
-  return output;
+    const replaced =
+      (code < 0x20 && code !== 0x09 && code !== 0x0a) ||
+      (code >= 0x7f && code <= 0x9f) ||
+      (code >= 0xfdd0 && code <= 0xfdef) ||
+      (code & 0xfffe) === 0xfffe ||
+      (code >= 0xd800 && code <= 0xdfff);
+    return replaced ? "\uFFFD" : character;
+  }).join("");
 }
 
 interface Difference {

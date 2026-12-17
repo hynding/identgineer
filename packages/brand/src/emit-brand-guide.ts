@@ -28,6 +28,7 @@ import { GUIDE_STYLE } from "./guide-style.ts";
 import { logoImage } from "./logo-image.ts";
 import { sha256Base64 } from "./sha256.ts";
 import { formatHexColor, parseHexColor } from "./srgb.ts";
+import { textDirectionOf } from "./text-direction.ts";
 
 export { GUIDE_CHROME, GUIDE_STYLE } from "./guide-style.ts";
 
@@ -44,28 +45,40 @@ export interface BrandGuideOptions {
 }
 
 const SCHEMES: readonly Scheme[] = ["light", "dark"];
+// A word of the guide is a heading or a sentence. The bound is far above any, and keeps a page that
+// passes words through from writing a file of hundreds of megabytes on its main thread.
+const MAX_WORD_LENGTH = 10_000;
 const PLACEHOLDER = /\{(\w+)\}/g;
 // Beyond these, two decimals say nothing true (the same rule as the components' formatter).
 const SMALLEST_PLAIN = 0.01;
 
 type Format = (value: number) => string;
 
-/** The defaults, with each string of `overrides` of a default's name in its place. */
-function merged<T extends object>(defaults: T, overrides: unknown): T {
+/**
+ * The defaults, with each string of `overrides` of a default's name in its place: an own property,
+ * read once, of at most `MAX_WORD_LENGTH` characters. `kind` names the option in a refusal.
+ */
+function merged<T extends object>(defaults: T, overrides: unknown, kind: string): T {
   if (typeof overrides !== "object" || overrides === null) return defaults;
   const result = { ...defaults } as Record<string, unknown>;
   for (const key of Object.keys(defaults)) {
     const value: unknown = Object.hasOwn(overrides, key)
       ? (overrides as Record<string, unknown>)[key]
       : undefined;
-    if (typeof value === "string") result[key] = value;
+    if (typeof value !== "string") continue;
+    if (value.length > MAX_WORD_LENGTH) {
+      throw new RangeError(`the guide's ${kind}.${key} is longer than 10,000 characters`);
+    }
+    result[key] = value;
   }
   return result as T;
 }
 
-/** Each `{name}` of the template with its value; an unknown placeholder stays as it is. */
+/** Each `{name}` of the template with its value; any other placeholder stays as it is. */
 function fill(template: string, values: Readonly<Record<string, string>>): string {
-  return template.replace(PLACEHOLDER, (placeholder, name: string) => values[name] ?? placeholder);
+  return template.replace(PLACEHOLDER, (placeholder, name: string) =>
+    Object.hasOwn(values, name) ? (values[name] ?? placeholder) : placeholder,
+  );
 }
 
 /** The language tag in its canonical form, which holds only letters, digits and hyphens. */
@@ -109,6 +122,14 @@ function section(id: string, title: string, ...children: HtmlNode[]): HtmlElemen
     element("h2", [["id", `title-${id}`]], text(title)),
     ...children,
   );
+}
+
+/**
+ * A value that is the same in every language (a colour, a list of font families), kept left to
+ * right inside a right-to-left guide.
+ */
+function code(value: string): HtmlElement {
+  return element("code", [["dir", "ltr"]], text(value));
 }
 
 function note(value: string): HtmlElement {
@@ -261,7 +282,7 @@ function colourTable(theme: BrandTheme, scheme: Scheme, words: Words): HtmlEleme
               ["class", `chip chip-${role}`],
               ["aria-hidden", "true"],
             ]),
-            element("code", [], text(roleColour(theme, scheme, role))),
+            code(roleColour(theme, scheme, role)),
           ),
           pairsCell(theme, scheme, role, words),
         ),
@@ -313,9 +334,7 @@ function coloursSection(theme: BrandTheme, words: Words): HtmlElement {
     { label: words.guide.secondary, rgb: colors.secondary },
     { label: words.guide.neutralTint, rgb: colors.neutralTint },
   ].flatMap(({ label, rgb }) =>
-    rgb === undefined
-      ? []
-      : [element("li", [], text(`${label} `), element("code", [], text(formatHexColor(rgb))))],
+    rgb === undefined ? [] : [element("li", [], text(`${label} `), code(formatHexColor(rgb)))],
   );
   return section(
     "colours",
@@ -389,7 +408,7 @@ function face(kind: "heading" | "body", pairing: FontPairing, words: Words): Htm
       [["class", `sample sample-${kind}`]],
       text(heading ? words.guide.headingSample : words.guide.bodySample),
     ),
-    element("p", [["class", "families"]], element("code", [], text(families.join(", ")))),
+    element("p", [["class", "families"]], code(families.join(", "))),
     element(
       "ul",
       [["class", "metrics"]],
@@ -568,9 +587,9 @@ export function emitBrandGuide(theme: BrandTheme, options: BrandGuideOptions = {
       : undefined;
   const lang = languageOf(read("lang"));
   const words: Words = {
-    guide: merged(BRAND_GUIDELINES_LABELS, read("labels")),
-    swatch: merged(BRAND_SWATCHES_LABELS, read("swatchLabels")),
-    file: merged(BRAND_GUIDE_FILE_LABELS, read("fileLabels")),
+    guide: merged(BRAND_GUIDELINES_LABELS, read("labels"), "labels"),
+    swatch: merged(BRAND_SWATCHES_LABELS, read("swatchLabels"), "swatchLabels"),
+    file: merged(BRAND_GUIDE_FILE_LABELS, read("fileLabels"), "fileLabels"),
     format: formatterFor(lang),
   };
   const css = `${cssOf(trusted)}${GUIDE_STYLE}`;
@@ -621,5 +640,15 @@ export function emitBrandGuide(theme: BrandTheme, options: BrandGuideOptions = {
       notesSection(trusted, words),
     ),
   );
-  return serialiseDocument(element("html", [["lang", lang]], head, body));
+  return serialiseDocument(
+    element(
+      "html",
+      [
+        ["lang", lang],
+        ["dir", textDirectionOf(lang)],
+      ],
+      head,
+      body,
+    ),
+  );
 }
