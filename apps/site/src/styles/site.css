@@ -1200,6 +1200,12 @@ figcaption {
    too, even in a layout that centres the footer's text: a centred colophon of two lines would start
    at neither. */
 
+/* The footer is the last of the page to arrive. Until it has, its region is not drawn: in a shell as
+   tall as the window it would sit empty at the window's foot and be pushed off as the content came. */
+.site-layout:not(:has(> [slot="footer"]))::part(footer) {
+  display: none;
+}
+
 .site-footer {
   display: grid;
   gap: var(--idg-space-m);

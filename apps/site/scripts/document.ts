@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import type { PageComponent } from "../src/routes.ts";
+import { HEADER_END_ID } from "../src/shell/first-paint.ts";
 import type { PageMetadata } from "./metadata.ts";
 
 /** A script of the site's own, by its path, and the integrity its bytes are checked against. */
@@ -119,6 +120,9 @@ export function renderDocument({
     '<meta charset="utf-8">',
     policyMeta(assets.policyPlace),
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
+    // The first paint waits until the shell's header is whole, so it does not grow under the
+    // visitor as its items arrive; the rest of the page is painted as it comes.
+    `<link rel="expect" href="#${HEADER_END_ID}" blocking="render">`,
     // Before anything the page loads, so no request leaves with the address in its referrer.
     metadata.referrer === undefined ? "" : meta("name", "referrer", metadata.referrer),
     importMap(assets.importMap),

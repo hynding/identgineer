@@ -1,3 +1,4 @@
+import { HEADER_END_ID } from "../shell/first-paint.ts";
 import type { Block, HeadingBlock } from "./content-page.ts";
 
 /**
@@ -13,6 +14,7 @@ export const RESERVED_IDS: ReadonlySet<string> = new Set([
   "pager",
   "appearance",
   "main",
+  HEADER_END_ID,
 ]);
 
 /**
