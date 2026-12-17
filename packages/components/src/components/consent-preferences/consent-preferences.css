@@ -88,6 +88,13 @@
   max-inline-size: 100%;
 }
 
+/* In a dialog, whose body scrolls, a button is never narrower than the longest word of its label: a
+   word wider than the dialog (a large text size in a narrow window) is scrolled to, not broken. */
+:host([modal]) .actions > idg-button {
+  min-inline-size: min-content;
+  max-inline-size: none;
+}
+
 /* The buttons give their padding way where the box is narrow against the text, as the banner's
    do, for the words of their labels. */
 .actions > idg-button::part(control) {

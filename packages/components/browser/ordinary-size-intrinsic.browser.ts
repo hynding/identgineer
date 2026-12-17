@@ -205,10 +205,15 @@ const CONTEXTS: Readonly<
 // - idg-card: the padding's reach, the heading's break-word and the card's break-word up to 40rem
 //   (main: break-word and the smaller padding under 28rem);
 // - idg-select: the padding's, the chevron room's, the invalid mark's and the chevron's reach;
-// - idg-dialog: the body's positioning (main: static) and, under 14rem of window, the gutter, the
-//   padding, the gap and the heading's size, which are set back to the sizes the dialog has at any
-//   window (the rule has no effect at 320px or more at 100% text, so any threshold raised into a
-//   phone's width is seen here);
+// - idg-dialog: the body's positioning (main: static), the heading's and the body's break-word
+//   (main: break anywhere), the header as a size container whose close button wraps above titles
+//   whose longest word does not fit beside it (main: one row, the titles shrinking to nothing), the
+//   heading's size, which shrinks to a ninth of the row (main: the step-2 size), and, under 14rem
+//   of window, the gutter, the padding, the gap and the heading's size, which are set back to what
+//   the dialog has at any window (the rule has no effect at 320px or more at 100% text, so any
+//   threshold raised into a phone's width is seen here);
+// - idg-consent-preferences: in a modal, the buttons' minimum of their longest word and no maximum
+//   (main: none and the room), which only a dialog's body holds, whose size the window sets;
 // - idg-consent-banner: the buttons' minimum width (main: none, so a long label let a control
 //   overflow its host and overlap its neighbour);
 // - idg-alert: break-word on the content;
@@ -273,8 +278,15 @@ const REFERENCE: Readonly<Record<string, string>> = {
       --_pad: calc(var(--idg-space-m) * var(--idg-density-gap-scale));
       --_gap: calc(var(--idg-space-s) * var(--idg-density-gap-scale));
     }
-    .heading { font-size: calc(var(--idg-font-size-step-2) * var(--idg-ux-type-scale)); }
-    .body { position: static; }`,
+    .header { container-type: normal; flex-wrap: nowrap; align-items: flex-start; }
+    .titles { flex-basis: auto; min-inline-size: 0; }
+    .close { margin-inline-start: 0; }
+    .heading {
+      font-size: calc(var(--idg-font-size-step-2) * var(--idg-ux-type-scale));
+      overflow-wrap: anywhere;
+    }
+    .body { position: static; overflow-wrap: anywhere; }`,
+  "idg-consent-preferences": `:host([modal]) .actions > idg-button { min-inline-size: 0; max-inline-size: 100%; }`,
   "idg-consent-banner": `.choices > idg-button { min-inline-size: 0; }`,
   "idg-alert": `.content { overflow-wrap: normal; }`,
   "idg-accordion-item": `.title { overflow-wrap: normal; }`,

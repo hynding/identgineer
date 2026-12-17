@@ -789,12 +789,23 @@ description, which is why tooltips use the description properties above.
 - **Nested dialogs** stack in the top layer; Escape closes the top one. Closing a dialog closes the
   dialogs open inside it first, innermost first, each reporting the reason `method`, so none is left
   in the top layer once its parent is hidden.
+- **Whole words.** The heading wraps between words and does not break inside one. Where the
+  longest word of the heading (or of the header slot) does not fit beside the close button, the
+  button moves to a row of its own above it; and the header is a size container (the dialog is
+  sized by the window, never by its content), so where the row is less than nine times the
+  heading's size (the widest a word of twelve letters is in capitals in a display face, or in the
+  fallback face of a system without it) the heading's type shrinks to a ninth of the row. At 320px
+  that is where "Privacy preferences" used to break; at ordinary widths the heading is the size and
+  in the place it was. The body wraps a word only where it does not fit
+  (`overflow-wrap: break-word`, which leaves what it holds as wide as its longest word), and
+  scrolls sideways for a word wider than itself.
 - **Large text on a narrow screen.** At 320px with the text at 200% the window is 10rem wide, and
   the dialog's gutter, padding and gap, which grow with the text, would leave a column of a few
   words. Where the window is under 14rem (`@media (max-width: 14rem)`, which counts in the browser's
   text size and which no phone reaches at 100%: 320px is 20rem) they take their smallest steps and
-  the heading takes the size of the text, so a word of it keeps its line beside the close button. At
-  100% text a dialog is the size it was in every window a phone has
+  the heading takes the size of the text (shrinking, as above, only for a word wider than a ninth of
+  the row), so a word of it keeps its line. At 100% text a dialog is the size it was in every window
+  a phone has
   (`browser/ordinary-size-intrinsic.browser.ts`). The body is `position: relative`, so that a control
   placed out of the flow inside it (the hidden input of a switch) stays inside the scrolling body: its
   containing block would be the dialog, whose overflow a focused control outside the box scrolls even
@@ -1735,7 +1746,9 @@ dropping an unsaved edit, which the live region says politely); `open(opener?)` 
 or `false` without a consent object) and `close()` control the dialog. Focus goes back to `opener`
 when the dialog closes, where it is given (the banner's "Choose" gives its own button), else to what
 had focus as it opened, and where that is gone to the page's main landmark as the banner does. Not modal, `open()` moves
-focus to the heading and `close()` does nothing. A successful save or erase in a dialog closes it
+focus to the heading and `close()` does nothing. In the dialog each action button is at least as
+wide as its longest word, so a narrow window with large text scrolls the dialog rather than
+breaking a word across lines. A successful save or erase in a dialog closes it
 and is said politely (part `status`). Props `consent`, `labels` (`ConsentPreferencesLabels`),
 `modal`, `heading-level`. Event `idgConsentChange` (`{ state }`, after a save or an erase made
 here). Parts `panel`, `heading`, `categories`, `necessary`, `analytics`, `signal`, `decided`,
