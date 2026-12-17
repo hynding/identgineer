@@ -240,7 +240,7 @@ async function endOfPageRead(html: string, marker: string, Window: HappyWindow):
   const { default: elementConfig } = (await import(
     pathToFileURL(join(dirname(HAPPY_DOM), "config", "HTMLElementConfig.js")).href
   )) as { default: Record<string, { contentModel: string }> };
-  const noscript = elementConfig["noscript"];
+  const noscript = elementConfig.noscript;
   if (noscript === undefined) throw new Error("happy-dom no longer describes <noscript>");
   const window = new Window(WINDOW_SETTINGS);
   const asMarkup = noscript.contentModel;
