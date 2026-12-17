@@ -507,6 +507,10 @@ describe("a stylesheet's comments", () => {
     expect(() => withoutComments("a { b: URL( y.png); }", "button.css")).toThrow(
       "button.css:1: an unquoted url(), which is to be quoted",
     );
+    // A no-break space is not CSS whitespace: what follows it is the url()'s unquoted text.
+    expect(() => withoutComments('a { b: url(\u00a0"y.png"); }', "button.css")).toThrow(
+      "button.css:1: an unquoted url(), which is to be quoted",
+    );
     expect(() => withoutComments('a {\n  content: "one\ntwo";\n}', "button.css")).toThrow(
       "button.css:2: a string with a line break in it",
     );
