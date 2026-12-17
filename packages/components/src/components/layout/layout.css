@@ -896,7 +896,7 @@
       "actions";
     justify-items: center;
     row-gap: var(--idg-space-xs);
-    padding-block: var(--_section);
+    padding-block: var(--_section) 0;
     border-block-end: 0;
     background: transparent;
     text-align: center;
@@ -914,8 +914,11 @@
     padding-block-start: 0;
   }
 
+  /* On a phone the hero starts one gap under the masthead, a gap that narrows with the window,
+     rather than under the masthead's own padding, the hero's margin and a whole section's gap. */
   .hero {
-    padding-block: var(--_section);
+    margin-block-start: 0;
+    padding-block: min(var(--_section), 10cqi);
     padding-inline: 0;
     border-radius: 0;
     border-block-end: var(--_rule);
@@ -977,6 +980,10 @@
     .actions {
       justify-content: center;
       padding-block: var(--idg-space-xs);
+    }
+
+    .hero {
+      margin-block-start: var(--_pad);
     }
   }
 
@@ -1191,7 +1198,7 @@
       "actions";
     justify-items: center;
     row-gap: var(--idg-space-xs);
-    padding-block: var(--_section);
+    padding-block: var(--_section) 0;
     border-block-end: 0;
     background: transparent;
     text-align: center;
@@ -1286,6 +1293,25 @@
 
   .footer {
     color: inherit;
+  }
+
+  /* In one column the brand has the header tile's first row to itself, the actions and the menu
+     button under it: beside the button, the name had a third of a phone's tile and was set smaller
+     than the page's text. */
+  .header {
+    grid-template-areas:
+      "brand brand"
+      "actions toggle"
+      "nav nav";
+  }
+
+  @container idg-shell (min-inline-size: 40rem) {
+    .header {
+      grid-template-areas:
+        "brand toggle"
+        "nav nav"
+        "actions actions";
+    }
   }
 
   @container idg-shell (min-inline-size: 40rem) {
