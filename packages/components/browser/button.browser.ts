@@ -132,6 +132,37 @@ test.describe("idg-button aria-disabled", () => {
   });
 });
 
+test.describe("idg-button loading", () => {
+  test("keeps its size and its name, with or without content before the label", async ({
+    page,
+  }) => {
+    await open(page);
+    await page.evaluate(() => {
+      const icon = document.createElement("span");
+      icon.slot = "start";
+      icon.textContent = "+";
+      document.querySelector("#live-reset")!.append(icon);
+    });
+    for (const [id, label] of [
+      ["live-submit", /^Submit$/],
+      ["live-reset", /Reset$/],
+    ] as const) {
+      const host = page.locator(`#${id}`);
+      const control = host.locator("button");
+      const idle = await control.boundingBox();
+      await host.evaluate((element) => {
+        (element as HTMLElement & { loading: boolean }).loading = true;
+      });
+      await expect(control).toHaveAttribute("aria-busy", "true");
+      expect(await control.boundingBox(), id).toEqual(idle);
+      await expect(control).toHaveAccessibleName(label);
+      const spinner = await host.locator(".spinner").boundingBox();
+      expect(spinner!.x, id).toBeGreaterThanOrEqual(idle!.x);
+      expect(spinner!.x + spinner!.width, id).toBeLessThanOrEqual(idle!.x + idle!.width);
+    }
+  });
+});
+
 test.describe("idg-button unsafe href", () => {
   test("renders an inert link that goes nowhere", async ({ page }) => {
     await open(page);

@@ -24,7 +24,7 @@ import {
  * reset button acts on its form with no script in the page.
  *
  * @slot - The label.
- * @slot start - Content before the label, such as an icon. Replaced by the spinner while loading.
+ * @slot start - Content before the label, such as an icon.
  * @slot end - Content after the label.
  * @part control - The native button or link.
  * @part label - The wrapper around the default slot.
@@ -264,7 +264,8 @@ interface ContentProps {
 }
 
 const Content: FunctionalComponent<ContentProps> = ({ loading, shortcut }) => [
-  loading ? <span class="spinner" part="spinner" aria-hidden="true" /> : <slot name="start" />,
+  loading ? <span class="spinner" part="spinner" aria-hidden="true" /> : null,
+  <slot name="start" />,
   <span class="label" part="label">
     <slot />
   </span>,

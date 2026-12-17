@@ -202,7 +202,7 @@ read at all. They fail the same way on main.
 
 Unknown `variant`, `size` and `type` values fall back to the defaults.
 
-- **Slots:** default (label), `start`, `end`. The `start` slot is replaced by the spinner while loading.
+- **Slots:** default (label), `start`, `end`.
 - **Parts:** `control` (the native `<button>` or `<a>`), `label`, `spinner`.
 - **Events:** the native `click` only. It is not delivered while `disabled`, `loading` or
   `unavailable`.
@@ -210,7 +210,8 @@ Unknown `variant`, `size` and `type` values fall back to the defaults.
   `form.reset()` on the owning form. A disabled, loading or unavailable button does nothing. Veto a submission on
   the form's `submit` event, not on the button's `click`.
 - **Loading:** sets `aria-busy="true"` and `aria-disabled="true"` and keeps the control focusable.
-  The spinner rotates only where `--idg-motion-enabled` is `1` and `prefers-reduced-motion` is not
+  The button keeps its size: the label and slots stay in place, unseen but still its name, and the
+  spinner is drawn over the middle. The spinner rotates only where `--idg-motion-enabled` is `1` and `prefers-reduced-motion` is not
   set, otherwise it pulses or stays still.
 - **Unavailable:** sets `aria-disabled="true"`, draws the control faded like a disabled one and keeps
   it focusable, with no spinner, so nothing changes size or place when it becomes available again:

@@ -221,9 +221,22 @@
   overflow-wrap: break-word;
 }
 
+/* A busy button keeps its size: its content stays in place, unseen but still its name, and the
+   spinner is drawn over the middle. Opacity, not colour, so forced colours cannot show it again. */
+.control:has(> .spinner) {
+  position: relative;
+}
+
+.control:has(> .spinner) > :not(.spinner),
+.control:has(> .spinner) > slot::slotted(*) {
+  opacity: 0;
+}
+
 .spinner {
+  position: absolute;
+  inset: 0;
+  margin: auto;
   box-sizing: border-box;
-  flex: none;
   inline-size: 1em;
   block-size: 1em;
   border: 0.15em solid currentcolor;
