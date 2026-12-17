@@ -157,12 +157,14 @@ const SERVERS = [
     rate: RELAXED_RATE,
     accessTokenLifespan: SHORT_ACCESS_TOKEN_LIFESPAN,
   },
+  // Its own log: the ingestion tests take its cache table away and read what that logged alone.
   {
     name: "ingestLimited",
     emailConfirmation: false,
     rate: RELAXED_RATE,
     ingestRate: INGEST_LIMITED_ADDRESS_RATE,
     ingestKeyRate: INGEST_LIMITED_KEY_RATE,
+    ownLog: true,
   },
   // Four servers that fail on purpose, for what a failure shows (cms/tests/live): none is migrated,
   // and each counts as up once it answers at all. One whose database file is missing, so every
@@ -489,9 +491,15 @@ const serverEnvironment = (server, port) => {
     CAMIS_REFRESH_THROTTLE_PER_MINUTE: String(rates.refreshThrottlePerMinute),
     CAMIS_ENDPOINT_INGEST_EVENT_THROTTLE_PER_MINUTE: String(rates.ingestThrottlePerMinute),
     INGEST_KEY_RATE_PER_MINUTE: String(rates.ingestKeyRatePerMinute),
+    // PHP's error_log, which the server sets to a file of its own (appLogOf).
+    ...(server.ownLog === true ? { LOG_CHANNEL: "errorlog" } : {}),
     ...server.settings,
   };
 };
+
+/** The file a server's app logs to: Laravel's, which the others share, or one of its own. */
+const appLogOf = (server) =>
+  server.ownLog === true ? join(LIVE_DIR, `${server.name}.app.log`) : MAIL_LOG;
 
 /** A fresh database for the server, migrated and seeded with the roles. */
 const prepareDatabase = async (env) => {
@@ -592,9 +600,11 @@ const startServer = async (server, shared) => {
   for (let attempt = 1; ; attempt += 1) {
     const port = await freePort();
     const env = phpEnvironment({ ...shared, ...serverEnvironment(server, port) });
+    const appLog = appLogOf(server);
     if (attempt === 1) {
       if (server.migrated === false) rmSync(env.DB_DATABASE, { force: true });
       else await prepareDatabase(env);
+      if (appLog !== MAIL_LOG) rmSync(appLog, { force: true });
     }
     // PHP's built-in server with Laravel's router script, as `php artisan serve` runs it, but with
     // this process's environment passed through so each server gets its own settings.
@@ -612,7 +622,8 @@ const startServer = async (server, shared) => {
     // The server logs every request to stderr: a file, never a pipe this process would have to drain.
     const logPath = join(LIVE_DIR, `${server.name}.server.log`);
     const log = openSync(logPath, "w");
-    const child = spawn("php", ["-S", `${HOST}:${String(port)}`, router], {
+    const ownLog = appLog === MAIL_LOG ? [] : ["-d", `error_log=${appLog}`];
+    const child = spawn("php", ["-S", `${HOST}:${String(port)}`, ...ownLog, router], {
       cwd: join(APP_DIR, "public"),
       env,
       stdio: ["ignore", log, log],
@@ -652,6 +663,7 @@ const startServer = async (server, shared) => {
       accessTokenLifetimeSeconds: server.accessTokenLifespan ?? ACCESS_TOKEN_LIFESPAN,
       ...ratesOf(server),
       database: env.DB_DATABASE,
+      log: appLog,
     };
   }
 };

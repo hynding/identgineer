@@ -44,7 +44,7 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        IngestDatabaseFailures::register($this->app->make(ExceptionHandler::class));
+        IngestDatabaseFailures::register($this->app->make(ExceptionHandler::class), servesRequests: ! $this->app->runningInConsole());
         $kernel = $this->app->make(Kernel::class);
         if ($kernel instanceof HttpKernel) {
             // First of the global middleware: nothing else runs for a refused request.

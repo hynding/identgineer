@@ -91,6 +91,35 @@ describe("cms/scripts/live-backend.js", () => {
   );
 
   it(
+    "gives the server the ingestion tests break a log of its own, and names each server's log",
+    { timeout: 30_000 },
+    () => {
+      const setup = fake();
+      const check = [
+        "const b = require(process.env.IDENTITY_LIVE_BACKEND);",
+        "const own = b.servers.ingestLimited.log;",
+        "const shared = Object.values(b.servers).filter((s) => s.name !== 'ingestLimited');",
+        "process.exit(own !== b.mailLog && shared.every((s) => s.log === b.mailLog) ? 0 : 3);",
+      ].join(" ");
+      const result = runFake(setup, [NODE, "-e", check]);
+      expect(result.stderr).toBe("");
+      expect(result.status).toBe(0);
+      const servers = booted(setup.records("server.jsonl"));
+      const own = join(setup.live, "ingestLimited.app.log");
+      const ingest = servers.filter((server) =>
+        server.env.DB_DATABASE?.endsWith("ingestLimited.sqlite"),
+      );
+      expect(ingest).toHaveLength(1);
+      expect(ingest[0]?.args).toContain(`error_log=${own}`);
+      expect(ingest[0]?.env.LOG_CHANNEL).toBe("errorlog");
+      for (const server of servers.filter((other) => !ingest.includes(other))) {
+        expect(server.args.join(" ")).not.toContain("error_log");
+        expect(server.env.LOG_CHANNEL).toBe("single");
+      }
+    },
+  );
+
+  it(
     "serves on the ports IDENTITY_LIVE_PORTS names, one each, when it names a range",
     { timeout: 30_000 },
     () => {

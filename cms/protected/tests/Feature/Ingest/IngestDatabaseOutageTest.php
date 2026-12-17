@@ -127,11 +127,18 @@ final class IngestDatabaseOutageTest extends TestCase
         $this->ingest('/v2/ingest/events')->assertStatus(503)->assertJsonPath('error.name', 'ServiceUnavailableError');
     }
 
-    public function test_an_exception_handler_that_is_not_laravels_fails_at_boot(): void
+    public function test_an_exception_handler_that_is_not_laravels_fails_at_boot_when_serving_requests(): void
     {
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessage('IngestDatabaseFailures');
-        IngestDatabaseFailures::register($this->createMock(ExceptionHandler::class));
+        IngestDatabaseFailures::register($this->createMock(ExceptionHandler::class), servesRequests: true);
+    }
+
+    public function test_a_console_handler_such_as_collisions_is_left_alone_as_no_request_reaches_it(): void
+    {
+        $handler = $this->createMock(ExceptionHandler::class);
+        $handler->expects($this->never())->method($this->anything());
+        IngestDatabaseFailures::register($handler, servesRequests: false);
     }
 
     public function test_a_database_failure_on_another_api_route_keeps_camis_answer(): void

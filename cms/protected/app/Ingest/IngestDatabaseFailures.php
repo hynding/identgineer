@@ -25,13 +25,18 @@ use PDOException;
  *
  * The route is known by the endpoint camis' routes/api.php serves on it (the `camis.endpoint`
  * default), so it holds whatever prefix the app gives the API. An exception handler that is not
- * Laravel's has neither hook, so the app refuses to boot rather than answer 400 unnoticed.
+ * Laravel's has neither hook, so an app serving requests refuses to boot rather than answer 400
+ * unnoticed; artisan's commands, which serve none, may have another (Collision's).
  */
 final class IngestDatabaseFailures
 {
-    public static function register(ExceptionHandler $handler): void
+    public static function register(ExceptionHandler $handler, bool $servesRequests): void
     {
         if (! $handler instanceof Handler) {
+            // An artisan command's handler (Collision's, in development) never sees a request.
+            if (! $servesRequests) {
+                return;
+            }
             throw new LogicException('IngestDatabaseFailures needs Laravel\'s exception handler, not '.$handler::class.': a database failure before the ingestion handler would answer 400, which the SDK does not retry.');
         }
         $handler->reportable(static function (QueryException|PDOException $error): ?bool {
