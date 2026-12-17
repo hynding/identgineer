@@ -79,7 +79,7 @@ export function pinInset(document: Document, owner: object, size: number | undef
   }
   const tallest = Number(Math.max(...pinned.values()).toFixed(2));
   const first = pinnedSheet === undefined;
-  const opened = first ? targetWhereTheAddressPutIt(document) : undefined;
+  const opened = first ? targetWhereTheAddressPutIt(document, tallest) : undefined;
   if (pinnedSheet === undefined) {
     pinnedSheet = new CSSStyleSheet();
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, pinnedSheet];
@@ -91,13 +91,15 @@ export function pinInset(document: Document, owner: object, size: number | undef
 const SAME_PLACE = 1.5;
 
 /**
- * The element the address names, when the page is still where opening the address left it. The
- * browser put it at the top of the window before any bar was measured, by its own margin alone or
- * under the padding the token gave, and a bar that wraps on its own is taller than either, so once
- * the bar is measured the element is under it and nothing moves it. Whoever has scrolled since has
- * the element somewhere else, and is left where they are.
+ * The element the address names, when the page is still where opening the address left it and the
+ * measured bar covers it. The browser put it at the top of the window before any bar was measured,
+ * by its own margin alone or under the padding the token gave, and a bar that wraps on its own is
+ * taller than either, so once the bar is measured the element is under it and nothing moves it. A
+ * bar of one row is measured within a pixel or so of the token and leaves the element in view, so
+ * the page is not moved by that pixel as it hydrates. Whoever has scrolled since has the element
+ * somewhere else, and is left where they are.
  */
-function targetWhereTheAddressPutIt(document: Document): Element | undefined {
+function targetWhereTheAddressPutIt(document: Document, bar: number): Element | undefined {
   if (document.location.hash === "") return undefined;
   const target = document.querySelector(":target");
   if (!target) return undefined;
@@ -106,5 +108,5 @@ function targetWhereTheAddressPutIt(document: Document): Element | undefined {
     Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
   const top = target.getBoundingClientRect().top;
   const there = [margin, padding + margin].some((place) => Math.abs(top - place) < SAME_PLACE);
-  return there ? target : undefined;
+  return there && top < bar - SAME_PLACE ? target : undefined;
 }
