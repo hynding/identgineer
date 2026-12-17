@@ -406,6 +406,8 @@ A run cancelled or stopped (its timeout, the runner lost) may stop anywhere:
   whether or not it has a migration to run and whatever left it on. If the migration itself is at
   fault, restore the backup first ([Restoring the database](#restoring-the-database)).
   A rollback of the backend ends maintenance mode too, so it is also one run that recovers.
+  Both end a maintenance mode you turned on by hand (`php artisan down`) as well: while the backend
+  should stay down, neither deploy nor roll back the backend.
 
 The log of a run whose `php artisan up` failed says `MAINTENANCE MODE IS STILL ON` when that run
 turned it on, and `MAINTENANCE MODE MAY STILL BE ON` when it did not: run `php artisan up` in
