@@ -34,14 +34,25 @@ export function siteTrackerOptions(backend: SiteBackend): TrackerOptions | undef
   };
 }
 
+/** The trackers made so far in this page, by the property and the ingest route they send to. */
+const made = new Map<string, Tracker>();
+
 /**
  * The page's tracker, or none when the build names no property: the consent banner then has
  * nothing to ask about, and draws nothing. The tracker sends nothing until consent is granted.
+ * The shell asks for it on every render of a page, so it is made once and kept: making it again,
+ * even to be handed the same one, would build its options and reach for the page's storages each
+ * time.
  */
 export function pageTracker(backend: SiteBackend): Tracker | undefined {
+  if (backend.trackingKey === undefined) return undefined;
+  const key = `${backend.baseUrl}\n${backend.trackingKey}`;
+  const kept = made.get(key);
+  if (kept !== undefined) return kept;
   const options = siteTrackerOptions(backend);
   if (options === undefined) return undefined;
   const tracker = createTracker(options);
+  made.set(key, tracker);
   followOnce(tracker);
   return tracker;
 }
