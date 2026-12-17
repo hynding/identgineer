@@ -279,3 +279,25 @@
     overflow-wrap: break-word;
   }
 }
+
+/* Large text on a narrow screen (320px at 200%) leaves a column of a few words once a page's gutters
+   and the padding, which grow with the text, are taken out of the window. A media query measures in
+   the browser's own text size, and no phone is below 14rem at normal size (320px is 20rem), so below
+   it the UX mode no longer enlarges the text, the padding beside the text takes the 3xs step, and
+   the heading is no larger than an eighth of the window less 4rem (a page's gutters and the card's
+   padding), so that a word of up to ten capitals in a wide face keeps its line. */
+@media (max-width: 14rem) {
+  .card {
+    --idg-ux-type-scale: 1;
+  }
+
+  .header,
+  .body,
+  .footer {
+    padding-inline: min(var(--_pad), var(--idg-space-3xs));
+  }
+
+  .heading {
+    font-size: min(var(--idg-font-size-step-1), (100vw - 4rem) / 8);
+  }
+}

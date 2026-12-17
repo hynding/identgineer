@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { DESIGNS, applyAxes } from "./axes";
+import { HARBOUR_THEME } from "./brand-page";
 import { expect, test } from "./fixtures";
 import { hydrated, settleFrames } from "./reflow";
 
@@ -15,7 +16,10 @@ import { hydrated, settleFrames } from "./reflow";
 const LONG =
   "Some sibling text that is long enough to compete for room in the row and to wrap over lines";
 
-/** An element as data: its name, its attributes and what it holds, built in the page with DOM calls. */
+/**
+ * An element as data: its name, its attributes and what it holds, built in the page with DOM calls.
+ * An attribute whose name starts with a full stop is a property, given as JSON.
+ */
 type Markup = string | readonly [string, Readonly<Record<string, string>>, ...Markup[]];
 
 const element = (
@@ -127,6 +131,15 @@ const COMPONENTS: Readonly<Record<string, Markup>> = {
     element("span", { slot: "title" }, "Card expires soon"),
     "Update the payment method before September.",
   ),
+  "brand logo": element("idg-brand-logo", { name: "Harbour Lights", size: "lg" }),
+  "brand swatches": element("idg-brand-swatches", {
+    label: "Colours of the kit",
+    ".theme": JSON.stringify(HARBOUR_THEME),
+  }),
+  "brand export": element("idg-brand-export", {
+    label: "Files of the kit",
+    ".theme": JSON.stringify(HARBOUR_THEME),
+  }),
   // An open dialog, not modal so that the eight copies the probe draws do not wait for one another.
   // Its box is fixed to the window, so the parents change nothing of it: what is compared is the
   // box itself, which a rule that changed the dialog's gutters, padding or heading would move.
@@ -203,7 +216,8 @@ const CONTEXTS: Readonly<
 // - idg-button: the host's and the control's maximum, their minimum (no narrower than the longest
 //   word, unless the window is narrow against the text) and the padding's reach;
 // - idg-card: the padding's reach, the heading's break-word and the card's break-word up to 40rem
-//   (main: break-word and the smaller padding under 28rem);
+//   (main: break-word and the smaller padding under 28rem), and, under 14rem of window, the UX
+//   mode's type scale, the padding and the heading's size;
 // - idg-select: the padding's, the chevron room's, the invalid mark's and the chevron's reach;
 // - idg-dialog: the body's positioning (main: static), the heading's and the body's break-word
 //   (main: break anywhere), the header as a size container whose close button wraps above titles
@@ -216,7 +230,11 @@ const CONTEXTS: Readonly<
 //   (main: none and the room), which only a dialog's body holds, whose size the window sets;
 // - idg-consent-banner: the buttons' minimum width (main: none, so a long label let a control
 //   overflow its host and overlap its neighbour);
-// - idg-alert: break-word on the content;
+// - idg-alert: break-word on the content, and, under 14rem of window, the UX mode's type scale, the
+//   padding and the gap;
+// - idg-brand-logo: under 14rem of window, the wordmark's size;
+// - idg-brand-swatches and idg-brand-export: under 14rem of window, the UX mode's type scale, the
+//   padding, the gaps and the titles' size (and the export's buttons' labels);
 // - idg-accordion-item: break-word on the heading.
 const REFERENCE: Readonly<Record<string, string>> = {
   "idg-badge": `
@@ -262,7 +280,11 @@ const REFERENCE: Readonly<Record<string, string>> = {
   "idg-card": `
     .header, .body, .footer { padding-inline: var(--_pad); }
     .card { overflow-wrap: normal; }
-    .heading { overflow-wrap: inherit; }
+    .card { --idg-ux-type-scale: inherit; }
+    .heading {
+      overflow-wrap: inherit;
+      font-size: calc(var(--idg-font-size-step-1) * var(--idg-ux-type-scale));
+    }
     @media (max-width: 28rem) {
       .card { overflow-wrap: break-word; }
       .header, .body, .footer { padding-inline: min(var(--_pad), var(--idg-space-s)); }
@@ -288,7 +310,27 @@ const REFERENCE: Readonly<Record<string, string>> = {
     .body { position: static; overflow-wrap: anywhere; }`,
   "idg-consent-preferences": `:host([modal]) .actions > idg-button { min-inline-size: 0; max-inline-size: 100%; }`,
   "idg-consent-banner": `.choices > idg-button { min-inline-size: 0; }`,
-  "idg-alert": `.content { overflow-wrap: normal; }`,
+  "idg-alert": `
+    .alert {
+      --idg-ux-type-scale: inherit;
+      gap: calc(var(--idg-space-s) * var(--idg-density-gap-scale));
+      padding: calc(var(--idg-space-s) * var(--idg-density-gap-scale));
+    }
+    .content { overflow-wrap: normal; }`,
+  "idg-brand-logo": `.wordmark { font-size: calc(var(--_text) * var(--idg-ux-type-scale)); }`,
+  "idg-brand-swatches": `
+    :host { --idg-ux-type-scale: inherit; }
+    .swatches { --_gap: calc(var(--idg-layout-gap) * var(--idg-density-gap-scale)); }
+    .scheme { padding: calc(var(--idg-space-m) * var(--idg-density-gap-scale)); }
+    .scheme-title { font-size: calc(var(--idg-font-size-step-1) * var(--idg-ux-type-scale)); }`,
+  "idg-brand-export": `
+    :host { --idg-ux-type-scale: inherit; }
+    .export { --_gap: calc(var(--idg-layout-gap) * var(--idg-density-gap-scale)); }
+    .artefact { padding: calc(var(--idg-space-s) * var(--idg-density-gap-scale)); }
+    .title { font-size: calc(var(--idg-font-size-step-1) * var(--idg-ux-type-scale)); }
+    .actions idg-button::part(control) {
+      font-size: calc(var(--idg-font-size-step-neg1) * var(--idg-ux-type-scale));
+    }`,
   "idg-accordion-item": `.title { overflow-wrap: normal; }`,
 };
 
@@ -321,7 +363,11 @@ async function place(page: Page, component: Markup): Promise<void> {
         if (typeof node === "string") return document.createTextNode(node);
         const [name, attributes, ...children] = node;
         const made = document.createElement(name);
-        for (const [key, value] of Object.entries(attributes)) made.setAttribute(key, value);
+        for (const [key, value] of Object.entries(attributes)) {
+          if (key.startsWith(".")) {
+            (made as unknown as Record<string, unknown>)[key.slice(1)] = JSON.parse(value);
+          } else made.setAttribute(key, value);
+        }
         for (const child of children) made.append(build(child));
         return made;
       };
@@ -518,10 +564,10 @@ function sizes(page: Page): Promise<Size[]> {
 
 /**
  * The components whose entry takes back only their own rules: what they draw inside them (the
- * banner's buttons) keeps the adjustments it has, since those have entries and tests of their own and
+ * banner's and the export's buttons) keeps the adjustments it has, since those have entries and tests of their own and
  * the banner's rule is compared by itself.
  */
-const OWN_RULES_ONLY = new Set(["idg-consent-banner", "idg-dialog"]);
+const OWN_RULES_ONLY = new Set(["idg-consent-banner", "idg-dialog", "idg-brand-export"]);
 
 /** Takes the narrow adjustments out of every component in the probe, nested ones too. */
 async function withReference(page: Page): Promise<void> {

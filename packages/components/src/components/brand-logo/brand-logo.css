@@ -82,6 +82,17 @@
   text-transform: uppercase;
 }
 
+/* Large text on a narrow screen (320px at 200%) leaves a column of a few words once a page's gutters
+   and the padding, which grow with the text, are taken out of the window. A media query measures in
+   the browser's own text size, and no phone is below 14rem at normal size (320px is 20rem), so below
+   it a wordmark is no larger than an eighth of the window less 3rem (a page's gutters),
+   so that a word of up to ten capitals in a wide face keeps its line. */
+@media (max-width: 14rem) {
+  .wordmark {
+    font-size: min(calc(var(--_text) * var(--idg-ux-type-scale)), (100vw - 3rem) / 8);
+  }
+}
+
 @media (forced-colors: active) {
   .monogram {
     forced-color-adjust: none;

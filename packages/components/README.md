@@ -124,6 +124,15 @@ such a page vertical tabs stay beside their panel, and up to a window of about 6
 narrows to make room for the list (about 20 to 135px in the demo's designs: 19 to 54px at 320px,
 and about 40 to 135px from 400 to 560px, narrowest near 440px).
 
+Where the window is under 14rem (`@media (max-width: 14rem)`: 320px with the browser's text at
+200% is 10rem, and no phone is under 14rem at 100%), a card, an alert, `idg-brand-swatches` and
+`idg-brand-export` give up more, so that their words keep their lines: the UX mode no longer
+enlarges their text, their padding and gaps take their smallest steps, and a card's heading, a
+title of the swatches or the export and the export's buttons' labels are no larger than a share of
+the window less a few rem, as a wordmark of `idg-brand-logo` is, so that a word of up to ten
+capitals in a wide face fits (`browser/brand-whole-words.browser.ts`). A dialog does the same (see
+`idg-dialog`).
+
 A card's heading breaks a word wider than its room inside itself at any window width and any text
 size, not only up to 40rem, since a heading's words are the widest a card holds. That is one of two changes
 at 100% text to a component that fitted: a card whose heading's longest word is wider
