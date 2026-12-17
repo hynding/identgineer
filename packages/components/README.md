@@ -206,6 +206,10 @@ Unknown `variant`, `size` and `type` values fall back to the defaults.
 - **Unavailable:** sets `aria-disabled="true"`, draws the control faded like a disabled one and keeps
   it focusable, with no spinner, so nothing changes size or place when it becomes available again:
   for an action that is not ready yet, such as the consent banner's before its consent object.
+- **Variant changes:** a button is drawn in its variant from its first frame, and a change of
+  `variant` (a framework that reuses one button element for another) is drawn at once: the control's
+  colour transition eases only hover and press, so no other look is shown on the way and the text's
+  contrast never dips (`browser/control-first-paint.browser.ts`).
 - **Link mode:** with `href` the control is an `<a>`. The url goes through `safeUrl`; anything else
   (`javascript:`, `data:`, control-character tricks, leading whitespace) is dropped and the control
   renders as an unavailable link with no `href`. A `target` other than `_self` always adds

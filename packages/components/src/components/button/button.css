@@ -133,6 +133,11 @@
   color: var(--idg-color-on-danger);
 }
 
+/* A change of variant is drawn at once; the script turns transitions back on once it is styled. */
+.restyled {
+  transition: none;
+}
+
 /* State. The :not() guards keep a blocked control from reacting as if it were live. */
 
 .control:not(:disabled):not([aria-disabled="true"]):hover {

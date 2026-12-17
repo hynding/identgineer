@@ -1,4 +1,11 @@
-import { AttachInternals, Component, h, Prop, type FunctionalComponent } from "@stencil/core";
+import {
+  AttachInternals,
+  Component,
+  h,
+  Prop,
+  Watch,
+  type FunctionalComponent,
+} from "@stencil/core";
 import { linkRel, oneOf, safeUrl } from "../../utils/controls-copies";
 import {
   BUTTON_SIZES,
@@ -91,6 +98,17 @@ export class IdgButton {
   @Prop() accessibleDescription?: string;
 
   private native?: HTMLElement;
+  /** Set from a change of variant until the render that draws it has been styled. */
+  private restyling = false;
+
+  // A new variant is drawn at once, not eased from the old one by the control's transition, which
+  // is for the user's hover and press: a framework that reuses a button for another (a list
+  // patched without keys) would otherwise show the old look fading into the new, the text's
+  // contrast dipping on the way.
+  @Watch("variant")
+  variantChanged(): void {
+    this.restyling = true;
+  }
 
   // An element reference cannot be an attribute, so the controls relation is set as a property.
   // Pointing out of this root to the overlay's host is allowed by element reflection.
@@ -101,6 +119,17 @@ export class IdgButton {
       native.ariaControlsElements = this.accessibleControls ?? null;
     }
     this.reconcileUnavailable();
+    this.endRestyle();
+  }
+
+  // The new look is computed while transitions are off, so turning them back on starts none.
+  private endRestyle(): void {
+    const native = this.native;
+    if (!this.restyling || !native) return;
+    this.restyling = false;
+    // A method call, which a minifier keeps where it would drop a bare property read.
+    getComputedStyle(native).getPropertyValue("color");
+    native.classList.remove("restyled");
   }
 
   // A button drawn on the server while unavailable carries aria-disabled in its markup. Hydration
@@ -151,7 +180,12 @@ export class IdgButton {
     const variant = oneOf(BUTTON_VARIANTS, this.variant, "primary");
     const size = oneOf(BUTTON_SIZES, this.size, "md");
     const shared = {
-      class: { control: true, [`variant-${variant}`]: true, [`size-${size}`]: true },
+      class: {
+        control: true,
+        [`variant-${variant}`]: true,
+        [`size-${size}`]: true,
+        restyled: this.restyling,
+      },
       part: "control",
       onClick: this.handleClick,
       "aria-busy": this.loading ? "true" : undefined,

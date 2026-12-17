@@ -8,9 +8,10 @@ import { fileURLToPath } from "node:url";
  * inner control's go to the one element, `.idg-button-look`, and each size and variant becomes a
  * class of its own (`.idg-button-look-sm`, `.idg-button-look-ghost`), one class each as in the
  * source, so the order of the rules decides between them as it does there. What needs the
- * component's own markup or properties is left out: the busy spinner, the shortcut hint and the full
- * width. A selector it does not know stops the build, so a new rule is given an equivalent or left
- * out on purpose. A page may keep only the sizes and variants it draws.
+ * component's own markup, properties or script is left out: the busy spinner, the shortcut hint,
+ * the full width and the switch to a new variant without a transition. A selector it does not know
+ * stops the build, so a new rule is given an equivalent or left out on purpose. A page may keep
+ * only the sizes and variants it draws.
  */
 export const BUTTON_LOOK_SOURCES = [
   new URL("../src/styles/control.css", import.meta.url),
@@ -26,8 +27,9 @@ const LOOK = "idg-button-look";
 const HEADER =
   "/* idg-button's look for a native <button> or <a> in the light DOM, made from the rules of its\n" +
   "   shadow root by the components package's scripts/button-look.ts. Do not edit. */\n";
-/** What only the component's markup or properties give a meaning to. */
-const LEFT_OUT = /:host\(\[full-width\]\)|\.spinner(?![\w-])|\.shortcut(?![\w-])/;
+/** What only the component's markup, properties or script give a meaning to. */
+const LEFT_OUT =
+  /:host\(\[full-width\]\)|\.spinner(?![\w-])|\.shortcut(?![\w-])|\.restyled(?![\w-])/;
 /** Groups whose rules are kept, each mapped: these names whole, not the start of a longer one. */
 const GROUPS = /^@(supports|container|media)(?![\w-])/;
 /**
