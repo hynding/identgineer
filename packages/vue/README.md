@@ -149,7 +149,9 @@ nothing: they update once, when the user chooses.
 `v-model` and an explicit `value` (or `checked`) on one element are two sources for one property:
 the explicit prop wins and the model is never written, which leaves the state and the element
 apart. Do not give both; in development the wrapper logs a warning once (the code is dropped from a
-production build).
+production build). It tells development from production by `process.env.NODE_ENV`, which a bundler
+replaces, as Vue's own bundler build does: like Vue's, the package is for a bundler, and a page
+that loads it without one fails on `process`.
 
 ```vue
 <script setup lang="ts">
