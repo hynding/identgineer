@@ -50,6 +50,30 @@ describe("inlineCodeProblems", () => {
     ]);
   });
 
+  // A browser reads the rest of the page as the text of any of these left open, where the parser
+  // used here reads on as elements.
+  it.each(["textarea", "title", "xmp", "iframe", "noembed", "noframes", "plaintext"])(
+    "refuses a <%s> that does not close, which a browser reads the rest of the page into",
+    async (tag) => {
+      expect(await inlineCodeProblems(page(`<p>a</p><${tag}>x<p>y</p>`))).toEqual([
+        expect.stringContaining("does not close"),
+      ]);
+    },
+  );
+
+  it.each(["textarea", "title", "xmp", "iframe", "noembed", "noframes"])(
+    "accepts a <%s> that closes around text",
+    async (tag) => {
+      expect(await inlineCodeProblems(page(`<${tag}>x &lt;p&gt;</${tag}><p>y</p>`))).toEqual([]);
+    },
+  );
+
+  it("accepts markup inside a <noscript>, which a browser without scripting shows", async () => {
+    expect(
+      await inlineCodeProblems(page("<noscript><p>Turn scripting on.</p></noscript>")),
+    ).toEqual([]);
+  });
+
   it("refuses a script that names no file, even an empty one", async () => {
     expect(await inlineCodeProblems(page("<script></script>"))).toHaveLength(1);
   });

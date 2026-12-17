@@ -10,6 +10,7 @@ interface DomElement {
   readonly attributes: ArrayLike<{ name: string; value: string }>;
   /** The inert document fragment of a `<template>`: its elements are not in the document's own list. */
   readonly content?: { querySelectorAll(selector: string): Iterable<DomElement> };
+  readonly childElementCount: number;
   hasAttribute(name: string): boolean;
 }
 interface DomWindow {
@@ -44,6 +45,12 @@ const URL_ATTRIBUTES = [
 const SRCSET_ATTRIBUTES = ["srcset", "imagesrcset"];
 // What an SVG animation may change into: a URL, when the attribute it animates is one.
 const ANIMATION_VALUES = ["to", "from", "by", "values"];
+
+// Elements whose content a browser reads as text, up to their end tag or the end of the page. The
+// parser used here reads elements inside them where a browser has text: one left open takes in the
+// rest of the page, and its markup is never run. (`<noscript>` is not one: with scripting off, the
+// browser shows the markup it holds.)
+const TEXT_ONLY = ["textarea", "title", "xmp", "iframe", "noembed", "noframes", "plaintext"];
 
 const isSpace = (character: string | undefined) =>
   character === " " ||
@@ -243,6 +250,13 @@ export async function inlineCodeProblems(
       problems.push("markup that does not close, so that the rest of the page was not read");
     }
     const elements = withTemplateContents([...window.document.querySelectorAll("*")]);
+    for (const element of elements) {
+      if (TEXT_ONLY.includes(element.localName) && element.childElementCount > 0) {
+        problems.push(
+          `markup inside a <${element.localName}>, which a browser reads as text: one that does not close takes in the rest of the page`,
+        );
+      }
+    }
     return [
       ...problems,
       ...snapshotProblems(
