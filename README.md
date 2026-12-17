@@ -128,7 +128,7 @@ scripts/              Build tooling (package build, tarball gate, release, deplo
 ```sh
 pnpm install       # install workspace dependencies
 pnpm format        # format with Prettier (format:check to verify only)
-pnpm lint          # ESLint with type-aware typescript-eslint
+pnpm lint          # ESLint with type-aware typescript-eslint, a process per TypeScript project (scripts/lint)
 pnpm typecheck     # tsc across every workspace package
 pnpm test          # Vitest
 pnpm build         # build every package that defines a build script

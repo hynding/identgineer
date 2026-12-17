@@ -8,7 +8,7 @@
     "node": ">=22.22.3"
   },
   "scripts": {
-    "lint": "node --max-old-space-size=8192 node_modules/eslint/bin/eslint.js .",
+    "lint": "node scripts/lint/run.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "pnpm -r --if-present typecheck && tsc -p tsconfig.json && tsc -p cms/tsconfig.json && tsc -p cms/tsconfig.strapi.json && node node_modules/typescript-strapi/bin/tsc -p cms/tsconfig.strapi-5.4.json",
