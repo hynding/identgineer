@@ -21,13 +21,20 @@ const PANEL_FILES = [
   ...readdirSync(PANEL).map((name) => join(PANEL, name)),
 ];
 
-/** The modules a file takes anything from at run time: no `import type`, no all-type specifiers. */
+/**
+ * The modules a file takes anything from at run time: no `import type`, no all-type specifiers, and
+ * every import for its effects alone.
+ */
 function runTimeImports(source: string): string[] {
   const found: string[] = [];
   for (const match of source.matchAll(
-    /^(import|export)(\s+type)?\s*([^;'"]*?)\s*from\s*["']([^"']+)["']/gm,
+    /^(?:import\s*["']([^"']+)["']|(import|export)(\s+type)?\s*([^;'"]*?)\s*from\s*["']([^"']+)["'])/gm,
   )) {
-    const [, , typeOnly, specifiers, from] = match;
+    const [, effectOnly, , typeOnly, specifiers, from] = match;
+    if (effectOnly !== undefined) {
+      found.push(effectOnly);
+      continue;
+    }
     if (typeOnly !== undefined) continue;
     const names = (specifiers ?? "")
       .replace(/[{}]/g, "")
@@ -41,6 +48,19 @@ function runTimeImports(source: string): string[] {
 }
 
 describe("the modules of the lazily loaded snippet panel", () => {
+  it("read what a file imports for its effects alone, which joins its chunk as any import does", () => {
+    expect(
+      runTimeImports(
+        [
+          'import "../slot-content";',
+          "import './catalogue.ts'",
+          'import type { Tab } from "./frameworks";',
+          'export { writer } from "./writer";',
+        ].join("\n"),
+      ),
+    ).toEqual(["../slot-content", "./catalogue.ts", "./writer"]);
+  });
+
   it("find them", () => {
     expect(PANEL_FILES.length).toBeGreaterThan(8);
   });
