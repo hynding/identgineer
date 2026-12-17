@@ -107,10 +107,5 @@ export function buildSwatchGroups(colours: ReadonlyMap<string, string>): SwatchG
   });
 }
 
-/**
- * A contrast ratio as text, rounded down to two decimals: a ratio of 4.496 must not read as the
- * 4.5 it is below.
- */
-export function contrastText(ratio: number, format: (value: number) => string): string {
-  return format(Math.floor(ratio * 100) / 100);
-}
+/** A contrast ratio as text, rounded down: the brand package's, which the guide file uses too. */
+export { contrastText } from "@identgineer/brand/guide-model";

@@ -22,6 +22,7 @@ describe("emitTheme", () => {
       css: emitBrandThemeCss(THEME),
       tokens: emitBrandThemeTokens(THEME),
       id: THEME.id,
+      source: { id: THEME.id, kit: THEME.kit, document: THEME.document, radius: THEME.radius },
     });
   });
 
@@ -71,6 +72,13 @@ describe("emitTheme", () => {
     const emitted = emitTheme({ ...THEME, kit, document });
     expect(emitted?.css).toBe(emitBrandThemeCss(THEME));
     expect(emitted?.tokens).toBe(emitBrandThemeTokens(THEME));
+  });
+
+  it("gives the two texts but no copy to write a guide from, for a theme it cannot copy", () => {
+    const document = { ...THEME.document, toJSON: () => THEME.document };
+    const emitted = emitTheme({ ...THEME, document });
+    expect(emitted?.css).toBe(emitBrandThemeCss(THEME));
+    expect(emitted?.source).toBeUndefined();
   });
 
   it("tells a theme that has no kit from one that no longer matches it", () => {

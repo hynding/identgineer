@@ -42,9 +42,22 @@ describe("fillTemplate", () => {
   it("does not read a replacement as a pattern", () => {
     expect(fillTemplate("{name}", { name: "$& $1" })).toBe("$& $1");
   });
+
+  it("fills a placeholder only from the values' own keys, never one an object inherits", () => {
+    expect(fillTemplate("{constructor} {toString} {__proto__} {name}", { name: "x" })).toBe(
+      "{constructor} {toString} {__proto__} x",
+    );
+  });
 });
 
 describe("templateParts", () => {
+  it("fills a placeholder only from the values' own keys, never one an object inherits", () => {
+    expect(templateParts("{constructor} {name}", { name: "x" })).toEqual([
+      "{constructor} ",
+      { value: "x" },
+    ]);
+  });
+
   it("splits a template into its text and its filled placeholders, in the template's order", () => {
     expect(templateParts("{max}中 {used} バイト", { used: "3", max: "72" })).toEqual([
       { value: "72" },

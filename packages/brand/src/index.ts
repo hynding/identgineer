@@ -24,6 +24,8 @@ export type {
 } from "./cms-brand-kit.ts";
 export { CORNER_RADII } from "./corner-radii.ts";
 export type { BrandRadius, RadiusName } from "./corner-radii.ts";
+export { emitBrandGuide } from "./emit-brand-guide.ts";
+export type { BrandGuideOptions } from "./emit-brand-guide.ts";
 export { emitBrandTheme, emitBrandThemeCss, emitBrandThemeTokens } from "./emit-brand-theme.ts";
 export type { EmittedBrandTheme } from "./emit-brand-theme.ts";
 export { FONT_PAIRINGS, TYPOGRAPHY_IDS } from "./font-pairings.ts";

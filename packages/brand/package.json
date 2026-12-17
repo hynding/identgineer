@@ -22,7 +22,9 @@
     "./logo": "./src/logo-entry.ts",
     "./presets": "./src/presets-entry.ts",
     "./emit": "./src/emit-entry.ts",
-    "./edit": "./src/edit-entry.ts"
+    "./edit": "./src/edit-entry.ts",
+    "./guide-model": "./src/guide-model-entry.ts",
+    "./guide": "./src/guide-entry.ts"
   },
   "publishConfig": {
     "main": "./dist/index.js",
@@ -47,6 +49,14 @@
       "./edit": {
         "types": "./dist/edit-entry.d.ts",
         "default": "./dist/edit-entry.js"
+      },
+      "./guide-model": {
+        "types": "./dist/guide-model-entry.d.ts",
+        "default": "./dist/guide-model-entry.js"
+      },
+      "./guide": {
+        "types": "./dist/guide-entry.d.ts",
+        "default": "./dist/guide-entry.js"
       }
     }
   },

@@ -12,8 +12,14 @@ import {
   usageSnippet,
   type Artefact,
 } from "./brand-export-files";
+import { loadGuideWriter } from "./brand-export-guide";
+import { guideOptionsToWrite } from "./brand-export-guide-options";
 import { BRAND_EXPORT_LABELS, type BrandExportLabels } from "./brand-export-labels";
-import type { BrandExportDetail, BrandExportTheme } from "./brand-export-types";
+import type {
+  BrandExportDetail,
+  BrandExportGuideOptions,
+  BrandExportTheme,
+} from "./brand-export-types";
 
 /**
  * An artefact longer than this is not shown. A theme emits a few kilobytes; a megabyte of text in a
@@ -40,7 +46,10 @@ function artefactText(value: unknown): string | undefined {
 /**
  * Lets a person take a brand theme away: the stylesheet and the token source `@identgineer/brand`
  * emits, and the lines that put the theme on a page. Each is shown in full as text in a focusable,
- * scrollable region, and can be copied to the clipboard or downloaded as a file.
+ * scrollable region, and can be copied to the clipboard or downloaded as a file. For a theme it can
+ * write from, the brand guide follows, to download only: one self-contained HTML page that
+ * `emitBrandGuide` writes when it is asked for, with code fetched then and not before; if that code
+ * cannot be fetched, the message says to reload the page.
  *
  * Copying uses the asynchronous clipboard API inside the click that asked for it; where the page
  * may not use it, or the browser refuses, the text is selected instead and the message says so.
@@ -101,6 +110,12 @@ export class IdgBrandExport {
   /** The words shown, merged over the English defaults. */
   @Prop() labels?: Partial<BrandExportLabels>;
 
+  /**
+   * The language and the words the brand guide file is written in, as `emitBrandGuide` takes them.
+   * Set it as a property.
+   */
+  @Prop() guideOptions?: BrandExportGuideOptions;
+
   /** The level of the artefacts' headings, 1 to 6. */
   @Prop({ attribute: "heading-level" }) headingLevel = DEFAULT_LEVEL;
 
@@ -116,6 +131,8 @@ export class IdgBrandExport {
   // added, so the same words said twice would be silent the second time if they stayed in one node.
   @State() private slot: 0 | 1 = 0;
   @State() private messageShown = false;
+  /** Whether the guide is being written, which its button shows. */
+  @State() private preparing = false;
 
   private readonly codes = new Map<Artefact, HTMLElement>();
 
@@ -175,6 +192,41 @@ export class IdgBrandExport {
     this.idgDownload.emit({ artefact: view.artefact });
   }
 
+  /** The copy of the theme a guide is written from, read afresh each time. */
+  private guideSource(): EmittedTheme["source"] {
+    return this.emitted?.source;
+  }
+
+  private async downloadGuide(): Promise<void> {
+    if (this.guideSource() === undefined || this.preparing) return;
+    this.preparing = true;
+    try {
+      let writer: Awaited<ReturnType<typeof loadGuideWriter>>;
+      try {
+        writer = await loadGuideWriter();
+      } catch {
+        this.say(mergeLabels(BRAND_EXPORT_LABELS, this.labels).guideNotLoaded);
+        return;
+      }
+      // The theme, the name or the words may have changed while the writer was on the way: the
+      // guide is the one the element offers now, and none if it offers none.
+      const labels = mergeLabels(BRAND_EXPORT_LABELS, this.labels);
+      const source = this.guideSource();
+      const view = this.views(labels).find((each) => each.artefact === "guide");
+      if (source === undefined || view === undefined) return;
+      let text: string;
+      try {
+        text = writer.emitBrandGuide(source, guideOptionsToWrite(this.guideOptions));
+      } catch {
+        this.say(fillTemplate(labels.downloadFailed, { artefact: view.name }));
+        return;
+      }
+      this.download({ ...view, text }, labels);
+    } finally {
+      this.preparing = false;
+    }
+  }
+
   private views(labels: BrandExportLabels): ArtefactView[] {
     const kit = ownValue(this.theme, "kit");
     const name =
@@ -188,6 +240,7 @@ export class IdgBrandExport {
     const tokens = artefactText(this.tokens) ?? artefactText(this.emitted?.tokens);
     const cssFile = artefactFile("css", slug);
     const tokensFile = artefactFile("tokens", slug);
+    const guideFile = artefactFile("guide", slug);
     const views: (ArtefactView | undefined)[] = [
       css === undefined
         ? undefined
@@ -217,6 +270,17 @@ export class IdgBrandExport {
             heading: labels.snippetHeading,
             name: labels.snippetName,
             hint: labels.snippetHint,
+          },
+      // The guide is written when it is asked for, from the copy the two texts were written from.
+      this.emitted?.source === undefined
+        ? undefined
+        : {
+            artefact: "guide",
+            text: "",
+            heading: labels.guideHeading,
+            name: labels.guideName,
+            hint: fillTemplate(labels.guideHint, { file: guideFile.name }),
+            file: guideFile,
           },
     ];
     // The snippet names the files, so it is shown only where there is a file to name.
@@ -263,41 +327,47 @@ export class IdgBrandExport {
             <p class="hint" part="hint">
               {view.hint}
             </p>
-            <div
-              class="code"
-              part="code"
-              role="region"
-              tabindex="0"
-              aria-labelledby={`title-${view.artefact}`}
-            >
-              <pre>
-                <code
-                  ref={(element) => {
-                    this.keep(view.artefact, element);
+            {view.artefact === "guide" ? null : (
+              <div
+                class="code"
+                part="code"
+                role="region"
+                tabindex="0"
+                aria-labelledby={`title-${view.artefact}`}
+              >
+                <pre>
+                  <code
+                    ref={(element) => {
+                      this.keep(view.artefact, element);
+                    }}
+                  >
+                    {view.text}
+                  </code>
+                </pre>
+              </div>
+            )}
+            <div class="actions" part="actions">
+              {view.artefact === "guide" ? null : (
+                <idg-button
+                  variant="secondary"
+                  size="sm"
+                  data-action={`copy-${view.artefact}`}
+                  onClick={() => {
+                    void this.copy(view, labels);
                   }}
                 >
-                  {view.text}
-                </code>
-              </pre>
-            </div>
-            <div class="actions" part="actions">
-              <idg-button
-                variant="secondary"
-                size="sm"
-                data-action={`copy-${view.artefact}`}
-                onClick={() => {
-                  void this.copy(view, labels);
-                }}
-              >
-                {fillTemplate(labels.copy, { artefact: view.name })}
-              </idg-button>
+                  {fillTemplate(labels.copy, { artefact: view.name })}
+                </idg-button>
+              )}
               {view.file === undefined ? null : (
                 <idg-button
                   variant="secondary"
                   size="sm"
                   data-action={`download-${view.artefact}`}
+                  loading={view.artefact === "guide" && this.preparing}
                   onClick={() => {
-                    this.download(view, labels);
+                    if (view.artefact === "guide") void this.downloadGuide();
+                    else this.download(view, labels);
                   }}
                 >
                   {fillTemplate(labels.download, { artefact: view.name })}

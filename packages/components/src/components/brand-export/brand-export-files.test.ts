@@ -124,6 +124,13 @@ describe("artefactFile", () => {
       type: "application/json",
     });
   });
+
+  it("names the brand guide as an HTML page", () => {
+    expect(artefactFile("guide", "harbour-lights")).toEqual({
+      name: "harbour-lights.html",
+      type: "text/html",
+    });
+  });
 });
 
 describe("themeIdOf", () => {

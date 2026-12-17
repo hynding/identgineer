@@ -29,6 +29,8 @@ dist/decode-svg-input.d.ts
 dist/decode-svg-input.js
 dist/edit-entry.d.ts
 dist/edit-entry.js
+dist/emit-brand-guide.d.ts
+dist/emit-brand-guide.js
 dist/emit-brand-theme.d.ts
 dist/emit-brand-theme.js
 dist/emit-entry.d.ts
@@ -43,6 +45,20 @@ dist/generate-brand-theme.d.ts
 dist/generate-brand-theme.js
 dist/generate-palette.d.ts
 dist/generate-palette.js
+dist/guide-entry.d.ts
+dist/guide-entry.js
+dist/guide-file-labels.d.ts
+dist/guide-file-labels.js
+dist/guide-html.d.ts
+dist/guide-html.js
+dist/guide-labels.d.ts
+dist/guide-labels.js
+dist/guide-model-entry.d.ts
+dist/guide-model-entry.js
+dist/guide-style.d.ts
+dist/guide-style.js
+dist/guide-swatches.d.ts
+dist/guide-swatches.js
 dist/half-pixel.d.ts
 dist/half-pixel.js
 dist/index.d.ts
@@ -81,6 +97,8 @@ dist/settle-svg-references.d.ts
 dist/settle-svg-references.js
 dist/settled-output.d.ts
 dist/settled-output.js
+dist/sha256.d.ts
+dist/sha256.js
 dist/srgb.d.ts
 dist/srgb.js
 dist/store-base-url.d.ts
@@ -115,6 +133,8 @@ dist/svg-transform.d.ts
 dist/svg-transform.js
 dist/svg-values.d.ts
 dist/svg-values.js
+dist/text-direction.d.ts
+dist/text-direction.js
 dist/tone-settings.d.ts
 dist/tone-settings.js
 dist/validate-kit.d.ts

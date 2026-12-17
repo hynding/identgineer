@@ -1923,7 +1923,8 @@ them.
 ### `idg-brand-export`
 
 Shows a theme's stylesheet and its design tokens as text, each in a labelled, focusable, scrollable
-region, with Copy and Download buttons, and a snippet for loading the theme.
+region, with Copy and Download buttons, and a snippet for loading the theme. For a `theme`, it also
+offers the brand guide: one self-contained HTML page, to download only.
 
 | Prop           | Attribute       | Notes                                                                                       | Default |
 | -------------- | --------------- | ------------------------------------------------------------------------------------------- | ------- |
@@ -1934,9 +1935,10 @@ region, with Copy and Download buttons, and a snippet for loading the theme.
 | `name`         | `name`          | the brand's name, which the file names are made from; defaults to the theme's kit           |         |
 | `label`        | `label`         | the accessible name of the whole                                                            |         |
 | `labels`       |                 | `BrandExportLabels`: headings, hints, buttons and the messages that follow an action        | English |
+| `guideOptions` |                 | `BrandExportGuideOptions`: the language and the words the brand guide file is written in    | English |
 | `headingLevel` | `heading-level` | the level of each artefact's heading, 1 to 6                                                | `2`     |
 
-**Events:** `idgCopy` and `idgDownload`, each with `{ artefact }` (`css`, `tokens` or `snippet`).
+**Events:** `idgCopy` and `idgDownload`, each with `{ artefact }` (`css`, `tokens`, `snippet` or `guide`).
 **Parts:** `export`, `artefact`, `title`, `hint`, `code`, `actions`, `status`, `problem`, `empty`.
 
 - **Text only.** Each artefact is a `<pre><code>` set as text, in a region named by its heading that
@@ -1966,7 +1968,23 @@ region, with Copy and Download buttons, and a snippet for loading the theme.
 script-src 'self'; require-trusted-types-for 'script'`, and a browser test runs the whole
   element under it with no violation and no request off the origin. Reading the clipboard back in a
   test needs the `clipboard-read` permission, which is not a policy matter.
-- A downloadable, self-contained HTML guide is not part of this element. It is later work.
+- **The brand guide** is offered only for a `theme`, after the snippet, with a Download button and
+  no text region or Copy button. It is `<slug>.html`, a `text/html` blob that `emitBrandGuide` from
+  `@identgineer/brand/guide` writes when the button is pressed, from the same copy of the theme the
+  two texts were written from (a theme that cannot be copied with `structuredClone` gets no guide).
+  The writer is fetched then and not with the element, so a page that shows the export loads none
+  of it until it is asked for (in `www/build`, 24,367 bytes in four files, the guide's words with
+  them, beyond what the export has loaded). While it is on the way the button is busy
+  (`aria-busy`, still focusable) and further presses do nothing, so one press gives one file. The
+  guide is written from the theme the element has when the writer arrives: a theme changed in the
+  meantime gives the new theme's guide, and a theme removed gives none. If the fetch fails, the
+  status says to reload the page: a browser may or may not try a failed module again, and
+  reloading works either way. If the writer refuses the options (a label over its limit), the
+  status says the guide could not be downloaded. `guideOptions` is passed to the writer as it is:
+  its `lang`, `labels`, `swatchLabels` and `fileLabels` (the brand package's README describes
+  them), except that a `lang` that is not a well-formed language tag is left out, so the guide is
+  written in the default language. What the file holds and guarantees is described under "The
+  brand guide file" in that README.
 
 ### `idg-brand-editor`
 

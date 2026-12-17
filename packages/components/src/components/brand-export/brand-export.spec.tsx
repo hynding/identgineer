@@ -6,6 +6,7 @@ import {
   parseBrandKit,
   type BrandTheme,
 } from "@identgineer/brand";
+import { emitBrandGuide } from "@identgineer/brand/guide";
 import { h, render } from "@stencil/vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "../button/button";
@@ -462,5 +463,129 @@ describe("idg-brand-export with data it cannot trust", () => {
       const { root } = await render(<idg-brand-export theme={theme as unknown as BrandTheme} />);
       expect(all(root, "pre")).toHaveLength(0);
     }
+  });
+});
+
+describe("idg-brand-export brand guide", () => {
+  let blobs: Blob[];
+  const clicked: string[] = [];
+
+  beforeEach(() => {
+    blobs = [];
+    clicked.length = 0;
+    vi.spyOn(URL, "createObjectURL").mockImplementation((blob) => {
+      blobs.push(blob as Blob);
+      urls += 1;
+      return `blob:test/${String(urls)}`;
+    });
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  async function mount(props: Record<string, unknown> = {}) {
+    const rendered = await render(<idg-brand-export theme={THEME} {...props} />);
+    shadow(rendered.root).addEventListener("click", (event) => {
+      const target = event.target as HTMLAnchorElement | null;
+      if (target?.localName === "a") clicked.push(target.download);
+    });
+    return rendered;
+  }
+
+  /** Presses the guide's button and waits until the status says something. */
+  async function pressGuide(root: HTMLElement, waitForChanges: () => Promise<void>) {
+    await press(root, "download-guide", waitForChanges);
+    for (let tries = 0; tries < 100 && status(root) === ""; tries += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      await waitForChanges();
+    }
+  }
+
+  it("is offered for a theme, after the files and the snippet, to download only", async () => {
+    const { root } = await mount();
+    expect(all(root, "[data-artefact]").map((node) => node.getAttribute("data-artefact"))).toEqual([
+      "css",
+      "tokens",
+      "snippet",
+      "guide",
+    ]);
+    const guide = one(root, '[data-artefact="guide"]');
+    expect(text(guide?.querySelector("h2"))).toBe("Brand guide");
+    expect(text(guide?.querySelector(".hint"))).toContain("harbour-lights.html");
+    expect(guide?.querySelectorAll('[role="region"], pre')).toHaveLength(0);
+    expect(
+      [...(guide?.querySelectorAll("idg-button") ?? [])].map((button) => [
+        button.getAttribute("data-action"),
+        text(button),
+      ]),
+    ).toEqual([["download-guide", "Download brand guide"]]);
+  });
+
+  it("is not offered without a theme it can write from", async () => {
+    const texts = await render(<idg-brand-export css={CSS} tokens={TOKENS} name="Harbour" />);
+    expect(all(texts.root, '[data-artefact="guide"]')).toHaveLength(0);
+    const altered = { ...THEME, document: { ...THEME.document, $description: "changed" } };
+    const refused = await render(<idg-brand-export theme={altered} />);
+    expect(all(refused.root, '[data-artefact="guide"]')).toHaveLength(0);
+  });
+
+  it("downloads exactly the file the brand package writes, as text/html named from the brand, says so and fires idgDownload", async () => {
+    const { root, waitForChanges } = await mount();
+    const events = listen(root, "idgDownload");
+    await pressGuide(root, waitForChanges);
+    expect(blobs).toHaveLength(1);
+    expect(blobs[0]?.type).toBe("text/html");
+    expect(await blobs[0]?.text()).toBe(emitBrandGuide(THEME));
+    expect(clicked).toEqual(["harbour-lights.html"]);
+    expect(status(root)).toBe("The brand guide was downloaded as harbour-lights.html.");
+    expect(events).toEqual([{ artefact: "guide" }]);
+  });
+
+  it("writes the guide in the language and words it is given", async () => {
+    const guideOptions = { lang: "fr", fileLabels: { title: "Charte de {name}" } };
+    const { root, waitForChanges } = await mount({ guideOptions });
+    await pressGuide(root, waitForChanges);
+    expect(await blobs[0]?.text()).toBe(emitBrandGuide(THEME, guideOptions));
+  });
+
+  it("takes the words of its section and button from labels", async () => {
+    const { root } = await mount({
+      labels: {
+        guideHeading: "Charte",
+        guideName: "charte",
+        download: "Télécharger la {artefact}",
+      },
+    });
+    expect(text(one(root, '[data-artefact="guide"] h2'))).toBe("Charte");
+    expect(text(one(root, '[data-action="download-guide"]'))).toBe("Télécharger la charte");
+  });
+
+  it("writes the guide from the same reading of the theme as the stylesheet shown", async () => {
+    let reads = 0;
+    const kit = { ...THEME.kit };
+    Object.defineProperty(kit, "name", {
+      enumerable: true,
+      get: () => {
+        reads += 1;
+        return reads === 1 ? THEME.kit.name : "Somebody Else";
+      },
+    });
+    const { root, waitForChanges } = await mount({ theme: { ...THEME, kit } });
+    expect(code(root, "css")).toBe(CSS);
+    await pressGuide(root, waitForChanges);
+    expect(await blobs[0]?.text()).toBe(emitBrandGuide(THEME));
+  });
+
+  it("says so, and fires no idgDownload, when the browser will not make the file", async () => {
+    vi.spyOn(URL, "createObjectURL").mockImplementation(() => {
+      throw new Error("no");
+    });
+    const { root, waitForChanges } = await mount();
+    const events = listen(root, "idgDownload");
+    await pressGuide(root, waitForChanges);
+    expect(status(root)).toBe("The brand guide could not be downloaded.");
+    expect(events).toHaveLength(0);
   });
 });
