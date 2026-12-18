@@ -175,7 +175,7 @@ export class IdgDialog {
    *   clicks (Safari) leaves focus on the page's body, which is no place to give it back to.
    */
   @Method()
-  show(opener?: Element): Promise<void> {
+  show(opener?: HTMLElement): Promise<void> {
     this.openNative(false, opener);
     return Promise.resolve();
   }
@@ -188,7 +188,7 @@ export class IdgDialog {
    *   clicks (Safari) leaves focus on the page's body, which is no place to give it back to.
    */
   @Method()
-  showModal(opener?: Element): Promise<void> {
+  showModal(opener?: HTMLElement): Promise<void> {
     this.openNative(true, opener);
     return Promise.resolve();
   }
@@ -225,7 +225,7 @@ export class IdgDialog {
     this.focusInside = next !== null && isWithin(next, this.host);
   }
 
-  private openNative(modal: boolean, opener?: Element): void {
+  private openNative(modal: boolean, opener?: HTMLElement): void {
     const native = this.native;
     if (!native || native.open) return;
     this.invoker = opener ?? deepActiveElement() ?? undefined;

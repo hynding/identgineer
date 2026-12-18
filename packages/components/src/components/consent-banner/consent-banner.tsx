@@ -27,7 +27,7 @@ import { CONSENT_BANNER_LABELS, type ConsentBannerLabels } from "./consent-banne
 import { CONSENT_PLACEMENTS, type ConsentPlacement } from "./consent-banner-options";
 
 interface PreferencesPanel extends HTMLElement {
-  open?: (opener?: Element) => unknown;
+  open?: (opener?: HTMLElement) => unknown;
   modal?: boolean;
 }
 
@@ -287,7 +287,7 @@ export class IdgConsentBanner {
   // The Choose button is named as the opener: a browser that does not focus a button it clicks
   // (Safari) would leave the panel's dialog nothing to give focus back to.
   private openPanel(panel: PreferencesPanel): void {
-    const opener = this.host.shadowRoot?.querySelector("idg-button.choose") ?? undefined;
+    const opener = this.host.shadowRoot?.querySelector<HTMLElement>("idg-button.choose") ?? undefined;
     try {
       void Promise.resolve(panel.open?.(opener)).catch(() => undefined);
     } catch {

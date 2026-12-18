@@ -340,7 +340,7 @@ export class SiteTrackingDemoPage {
    * dialog nothing to give focus back to when it closes.
    */
   private readonly openPreferences = (event: MouseEvent): void => {
-    const opener = event.currentTarget instanceof Element ? event.currentTarget : undefined;
+    const opener = event.currentTarget instanceof HTMLElement ? event.currentTarget : undefined;
     void this.preferences?.open(opener);
   };
 

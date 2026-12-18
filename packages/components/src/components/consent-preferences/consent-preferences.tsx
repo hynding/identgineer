@@ -131,7 +131,7 @@ export class IdgConsentPreferences {
   /** True from a save or erase until the render that follows it: a repeated press is ignored. */
   private busy = false;
   /** What had focus when the dialog was opened, for the dialog to give it back to. */
-  private opener?: Element;
+  private opener?: HTMLElement;
   private returnAfterClose = false;
   private analyticsSwitch?: HTMLIdgSwitchElement;
   private dialog?: HTMLIdgDialogElement;
@@ -167,10 +167,11 @@ export class IdgConsentPreferences {
    *   (Safari) leaves focus on the page's body, which is no place to give it back to.
    */
   @Method()
-  async open(opener?: Element): Promise<boolean> {
+  async open(opener?: HTMLElement): Promise<boolean> {
     if (this.binding.current() === undefined) return false;
     if (this.modal) {
-      this.opener = opener ?? deepActiveElement(this.host.ownerDocument) ?? undefined;
+      const active = deepActiveElement(this.host.ownerDocument);
+      this.opener = opener ?? (active instanceof HTMLElement ? active : undefined);
       // The dialog is opened by its method, so that it gives focus back to the same opener when it
       // closes itself (Escape, its close button); `isOpen` then finds it open already.
       await this.dialog?.showModal(this.opener);
