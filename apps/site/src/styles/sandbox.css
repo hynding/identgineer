@@ -163,12 +163,17 @@
   min-inline-size: calc-size(min-content, min(size, 100%));
 }
 
-/* An engine without calc-size() (Firefox, Safari) breaks the name only in a window narrow against
-   the text, measured in rem, which the browser's text size moves: a phone's at twice the text. */
+/* An engine without calc-size() (Firefox, Safari), in a window narrow against the text (in rem,
+   which the browser's text size moves: a phone's at twice the text), sizes the name as itself but
+   never wider than the choice: one that fits goes whole under the box where it does not fit beside
+   it, and only one wider than the choice breaks, anywhere inside it. */
 @supports not (min-inline-size: calc-size(min-content, size)) {
   @media (width <= 16rem) {
     .sandbox-control::part(label) {
-      min-inline-size: 0;
+      flex-basis: auto;
+      inline-size: max-content;
+      max-inline-size: 100%;
+      overflow-wrap: anywhere;
     }
   }
 }
