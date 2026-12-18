@@ -1698,6 +1698,13 @@ figcaption {
     animation: scroll-shade linear both;
     animation-timeline: scroll(self inline);
   }
+
+  /* Written right to left, the start is the right edge. */
+  :is(.code-sample pre, .table-scroll):dir(rtl) {
+    background-size:
+      var(--_shade-end) 100%,
+      var(--_shade-start) 100%;
+  }
 }
 
 .code-sample pre:focus-visible,
