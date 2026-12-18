@@ -113,7 +113,9 @@ test("a shell taken from the page takes its bar from what the page keeps clear o
   expect(Number.parseFloat(await published(page)), "put back").toBeCloseTo(wrapped.height, 0);
 });
 
-test("a layout that pins nothing publishes nothing, whatever the bar it had", async ({ page }) => {
+test("a layout that pins nothing publishes a bar of no size, whatever the bar it had", async ({
+  page,
+}) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await openShell(page, { width: 1280, height: 700, layout: "top-bar" });
   await setLinkCount(page, 3);
@@ -122,7 +124,19 @@ test("a layout that pins nothing publishes nothing, whatever the bar it had", as
     document.documentElement.dataset.layout = "bento";
   });
   await frames(page, 4);
-  expect(await published(page)).toBe("");
+  expect(await published(page)).toBe("0px");
+  expect(await rootPadding(page)).toBe(0);
+});
+
+// The top bar pins nothing below 72rem and scrolls away with the page, so the page keeps no room
+// for it, though its token is the size of a bar of one row.
+test("a top bar too narrow to be pinned leaves the page no room to keep clear of it", async ({
+  page,
+}) => {
+  await openShell(page, { width: 1000, height: 700, layout: "top-bar" });
+  await setLinkCount(page, 3);
+  expect(await published(page)).toBe("0px");
+  expect(await rootPadding(page)).toBe(0);
 });
 
 test("a shell that is embedded and then is not publishes the bar it pins again, and none while it is", async ({
