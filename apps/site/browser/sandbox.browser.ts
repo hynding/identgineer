@@ -142,6 +142,8 @@ const VISITOR_CHANGES: readonly {
   readonly address: string;
   readonly act: (frame: Frame) => Promise<void>;
   readonly edit: { readonly name: string; readonly value: string };
+  /** What the visitor did is read back into a control, which draws the preview once more. */
+  readonly readBack?: string;
 }[] = [
   {
     // The example starts open.
@@ -162,8 +164,24 @@ const VISITOR_CHANGES: readonly {
     address: "v=1&component=idg-dialog&prop.heading=Discard&prop.open=true&slot=Lost",
     act: (frame) => frame.locator("idg-dialog").getByRole("button").first().press("Escape"),
     edit: { name: "heading", value: "Keep" },
+    readBack: "open",
   },
 ];
+
+/**
+ * Waits, for a preview that reads what the visitor did back into a control, until the control says
+ * so and the preview has been drawn with it, so that this drawing is not taken for a later one.
+ */
+async function readBackDrawn(
+  page: Page,
+  frame: Frame,
+  readBack: string | undefined,
+  sentBefore: number,
+): Promise<void> {
+  if (readBack === undefined) return;
+  await expect(control(page, "checkbox", readBack)).not.toBeChecked();
+  await expect.poll(async () => (await pageMessages(frame)).slice(sentBefore)).toEqual(["render"]);
+}
 
 /** The index of an option among a choice property's options, which is the select's value. */
 function optionIndex(tag: string, prop: string, option: string): string {
@@ -611,7 +629,7 @@ test.describe("the sandbox", () => {
     await expect.poll(() => paintedImages(frame)).toEqual(["data:image/svg+xml"]);
   });
 
-  for (const { tag, address, act, edit } of VISITOR_CHANGES) {
+  for (const { tag, address, act, edit, readBack } of VISITOR_CHANGES) {
     test(`keeps what the visitor did in ${tag} through a window height change and an edit of another property`, async ({
       page,
     }) => {
@@ -620,8 +638,10 @@ test.describe("the sandbox", () => {
       const frame = await openSandbox(page, `/sandbox/#${address}`);
       await measured(page);
       const start = await visitorState(frame, tag);
+      const sentBefore = (await pageMessages(frame)).length;
       await act(frame);
       await expect.poll(() => visitorState(frame, tag)).not.toEqual(start);
+      await readBackDrawn(page, frame, readBack, sentBefore);
       const done = await visitorState(frame, tag);
       const sent = (await pageMessages(frame)).length;
       // Taller by as much as a phone's address bar, which moves the most: the frame is measured
@@ -710,7 +730,7 @@ test.describe("the sandbox", () => {
   }
 
   // A new look is drawn on the element the visitor used, not on a new one (issue 86, 96-1).
-  for (const { tag, address, act } of VISITOR_CHANGES) {
+  for (const { tag, address, act, readBack } of VISITOR_CHANGES) {
     test(`keeps what the visitor did in ${tag} through a change of the page's variation`, async ({
       page,
     }) => {
@@ -719,8 +739,10 @@ test.describe("the sandbox", () => {
       const frame = await openSandbox(page, `/sandbox/?idg-theme=aurora#${address}`);
       await measured(page);
       const start = await visitorState(frame, tag);
+      const sentBefore = (await pageMessages(frame)).length;
       await act(frame);
       await expect.poll(() => visitorState(frame, tag)).not.toEqual(start);
+      await readBackDrawn(page, frame, readBack, sentBefore);
       const done = await visitorState(frame, tag);
       await frame.evaluate((name) => {
         Object.assign(document.querySelector(name) ?? {}, { drawnBefore: true });
