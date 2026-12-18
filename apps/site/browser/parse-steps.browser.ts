@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { hydrated } from "./pages";
+import { LAYOUTS, hydrated } from "./pages";
 import { SERVED_IN_TWO_ORIGIN, serveInTwo } from "./served-in-two";
 
 /**
@@ -12,9 +12,17 @@ import { SERVED_IN_TWO_ORIGIN, serveInTwo } from "./served-in-two";
  *
  * The steps are the shell's: its own tree is complete before anything slotted into it arrives,
  * then come the brand, the navigation and the two actions (each a button whose label or icon comes
- * after its own shadow tree), the page's content and last the footer.
+ * after its own shadow tree), the page's content and last the footer. The home page's hero, the
+ * first thing in its content, is taken at its own steps too (issue 140): its text before its
+ * actions, and all of its text before the showcase beside or under it, in every layout.
  */
-const STEPS = [
+const STEPS: readonly {
+  readonly name: string;
+  readonly before: string;
+  /** Where the step is, when not on every page. */
+  readonly path?: string;
+  readonly looks?: readonly Look[];
+}[] = [
   { name: "the shell drawn, nothing in it yet", before: '<a slot="brand"' },
   {
     name: "the appearance button without its icon",
@@ -27,7 +35,19 @@ const STEPS = [
   },
   { name: "the content without its first section's heading", before: "<h2" },
   { name: "everything but the footer", before: '<div slot="footer"' },
-] as const;
+  {
+    name: "the hero without its actions",
+    before: '<idg-cluster class="hero-actions',
+    path: "/",
+    looks: everyLayout(),
+  },
+  {
+    name: "the hero without its showcase",
+    before: '<div class="hero-showcase"',
+    path: "/",
+    looks: everyLayout(),
+  },
+];
 
 const PAGES = [
   { path: "/", component: "site-home", hash: "" },
@@ -35,10 +55,23 @@ const PAGES = [
   { path: "/sandbox/", component: "site-sandbox-page", hash: "#v=1&component=idg-button" },
 ] as const;
 
-const LOOKS = [
+interface Look {
+  readonly layout: string;
+  readonly size: { readonly width: number; readonly height: number };
+}
+
+const LOOKS: readonly Look[] = [
   { layout: "top-bar", size: { width: 390, height: 844 } },
   { layout: "dashboard", size: { width: 1280, height: 800 } },
-] as const;
+];
+
+/** Each layout at a phone's width and at a laptop's. */
+function everyLayout(): readonly Look[] {
+  return LAYOUTS.flatMap((layout) => [
+    { layout, size: { width: 390, height: 844 } },
+    { layout, size: { width: 1280, height: 800 } },
+  ]);
+}
 
 /** Every layout shift, each with what moved, from the first paint on. */
 async function recordShifts(page: Page): Promise<void> {
@@ -65,8 +98,8 @@ async function recordShifts(page: Page): Promise<void> {
 test.describe("the page as the parser reaches each step", () => {
   test.use({ baseURL: SERVED_IN_TWO_ORIGIN });
   for (const { path, component, hash } of PAGES) {
-    for (const { layout, size } of LOOKS) {
-      for (const step of STEPS) {
+    for (const step of STEPS.filter((each) => each.path === undefined || each.path === path)) {
+      for (const { layout, size } of step.looks ?? LOOKS) {
         test(`${path} in ${layout} at ${String(size.width)}x${String(size.height)} with ${step.name}: nothing moves`, async ({
           page,
         }) => {
