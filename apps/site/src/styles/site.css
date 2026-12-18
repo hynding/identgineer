@@ -1242,6 +1242,12 @@ figcaption {
   justify-content: flex-start;
 }
 
+/* Beside the text, the showcase is centred on the row: drawn while its cards still came, it would
+   move up as each one did. It is laid out as it arrives, unseen, and shown once the hero is whole. */
+.site-layout:not(:has(> [slot="hero"] + *)) .hero-showcase {
+  visibility: hidden;
+}
+
 .site-layout:not(:has(> :not([slot], [hidden])))::part(main) {
   visibility: hidden;
 }
