@@ -61,8 +61,9 @@ export function releaseScrollPadding(document: Document): void {
 }
 
 /**
- * Publishes how tall the bar a shell pins is, or `undefined` once it pins none, so that what the
- * page keeps clear of the bar is the bar as it is drawn now. With several shells it is the tallest.
+ * Publishes how tall the bar a shell pins is, `0` while it pins none, or `undefined` once it is gone
+ * or embedded, so that what the page keeps clear of the bar is the bar as it is drawn now. With
+ * several shells it is the tallest.
  * It is set as the text of an adopted stylesheet, as the rules above are, so a strict `style-src`
  * and the prerendered markup are as they were, and the token's size holds until a bar is measured.
  */
@@ -79,7 +80,7 @@ export function pinInset(document: Document, owner: object, size: number | undef
   }
   const tallest = Number(Math.max(...pinned.values()).toFixed(2));
   const first = pinnedSheet === undefined;
-  const opened = first ? targetWhereTheAddressPutIt(document) : undefined;
+  const opened = first ? targetWhereTheAddressPutIt(document, tallest) : undefined;
   if (pinnedSheet === undefined) {
     pinnedSheet = new CSSStyleSheet();
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, pinnedSheet];
@@ -91,13 +92,15 @@ export function pinInset(document: Document, owner: object, size: number | undef
 const SAME_PLACE = 1.5;
 
 /**
- * The element the address names, when the page is still where opening the address left it. The
- * browser put it at the top of the window before any bar was measured, by its own margin alone or
- * under the padding the token gave, and a bar that wraps on its own is taller than either, so once
- * the bar is measured the element is under it and nothing moves it. Whoever has scrolled since has
- * the element somewhere else, and is left where they are.
+ * The element the address names, when the page is still where opening the address left it and the
+ * measured bar covers it. The browser put it at the top of the window before any bar was measured,
+ * by its own margin alone or under the padding the token gave, and a bar that wraps on its own is
+ * taller than either, so once the bar is measured the element is under it and nothing moves it. A
+ * bar of one row is measured within a pixel or so of the token and leaves the element in view, so
+ * the page is not moved by that pixel as it hydrates. Whoever has scrolled since has the element
+ * somewhere else, and is left where they are.
  */
-function targetWhereTheAddressPutIt(document: Document): Element | undefined {
+function targetWhereTheAddressPutIt(document: Document, bar: number): Element | undefined {
   if (document.location.hash === "") return undefined;
   const target = document.querySelector(":target");
   if (!target) return undefined;
@@ -106,5 +109,23 @@ function targetWhereTheAddressPutIt(document: Document): Element | undefined {
     Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
   const top = target.getBoundingClientRect().top;
   const there = [margin, padding + margin].some((place) => Math.abs(top - place) < SAME_PLACE);
-  return there ? target : undefined;
+  return there && top < bar - SAME_PLACE ? target : undefined;
+}
+
+/**
+ * Brings the element the address names into view when the shell that holds it first renders, and
+ * the page has not moved from the top since it opened. A page that is not prerendered lays a
+ * shell's content out only once the shell has rendered, after the browser has given up placing the
+ * element, so the page is left at the top with the element far below. A prerendered page was
+ * placed by the browser and is not at the top, unless the element was already in view there, where
+ * this moves nothing. A page reloaded or returned to keeps the place the browser gave back.
+ */
+export function revealAddressTarget(document: Document, host: Element): void {
+  const view = document.defaultView;
+  if (document.location.hash === "" || view?.scrollY !== 0) return;
+  const [entry] = view.performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
+  if (entry !== undefined && entry.type !== "navigate") return;
+  const target = document.querySelector(":target");
+  if (target && host.contains(target))
+    target.scrollIntoView({ block: "start", behavior: "instant" });
 }

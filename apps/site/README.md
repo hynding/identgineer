@@ -123,12 +123,16 @@ and, for the pages that are a form, the form itself are prerendered; the browser
   is signed in, so the footer under it never moves
   (`browser/account-stability.browser.ts`, in every layout, design and UX mode at 320 and 1440 px).
   Without a script the form is not drawn (`needs-script`). A reset link's `?code=` is read in the
-  browser, so the form a visitor with one gets is known only when the page is hydrated: the place
-  is held from then on. The form for a new password is taller than the one that asks for a link,
-  so it moves what is under it once, as the page hydrates (a layout shift of 0.03 to 0.085 at 320 px
-  and 0.016 to 0.025 at 1440 px, measured with a code in the address; Lighthouse measures the page
-  without one). Holding the taller form's place on every visit would leave the page without a code
-  a gap under its form.
+  browser, so the page is prerendered with what it draws for each: the warning for a code that is
+  not one, the form for a new password (drawn with a code, as it is when the page has one, so
+  without the field for one) and the form that asks for a link, each hidden but the last. A script
+  inlined into the head (`src/account/reset-mark.ts`) reads the query as the page does and marks the
+  root `data-reset-code="code"` or `"invalid"` before the first paint, and the site's stylesheet
+  draws what the mark names, so the form for a new password, which is taller, or the warning is in
+  the first paint where the page will draw it; the page takes the mark off once it has drawn the
+  same, and the footer does not move (`browser/account-stability.browser.ts`, with a code and with
+  one that is not, and a unit test holds that the script and the page read every query alike).
+  Without scripting the page asks for a link, as before.
 - A registration and a password reset sign in from an answer whose refresh token came in the body,
   which the identity package keeps in memory only: that session ends with the page. The page stays,
   says the visitor is signed in on this page only, and links to signing in, which keeps the session
@@ -408,9 +412,10 @@ a slot of one neither an editor nor a reason.
 The page draws the catalogue, each name a link to the component's reference page, and a workbench:
 a picker, the preview, the controls, an editor of each slot's content and a log of the events the
 component fires (the last 50, the newest last). The controls show what the visitor set, not what the
-element made of it: an element that changes itself (a dialog closed from inside the preview takes
-its `open` off) is not read back, as the frame's messages carry nothing from the element but its
-events, which the log shows. Setting the control again (off, then on) draws the dialog open again.
+element made of it, as the frame's messages carry nothing from the element but its events, which
+the log shows; but an element opened by its `open` property and closed inside the preview (its
+`idgClose`) has that property read back, as a dialog has nothing in the preview to open it again:
+its control is unticked, and ticking it draws the dialog open again.
 
 - **The preview runs in a frame of its own.** `/sandbox/frame/` is a page of the site loaded in an
   `<iframe sandbox="allow-scripts">`, without `allow-same-origin`, so the frame's document has an
@@ -504,10 +509,10 @@ events, which the log shows. Setting the control again (off, then on) draws the 
   `browser/sandbox-bar.browser.ts` holds it to 64px at 1440x900, 1536x864, 1366x768, 1280x800,
   1280x720, 1024x768 and 390x844). In another design, layout or UX mode of the page the closed bar adds
   from 50 to 100px at 390px and 51 to 76px at 1440px, with the default preview look; a long preview look
-  wraps it further, and so does text at 200%. The closed bar pushes the previewed component below
-  the fold on load at 1440x900, 1536x864, 1024x768 and 390x844, where main showed 46, 21, 40 and 13px
-  of it (main showed none at 1366x768, 1280x800 and 1280x720), and no test says it is in view; the
-  page's top is issue 114. Opened, its eight controls are two rows of four from 64rem of window where
+  wraps it further, and so does text at 200%. The page's heading is in its content, not a hero, and
+  the links to the demos come after the workbench, so the previewed component is whole in the window
+  as the page loads at 1280x720, 1280x800, 1366x768, 1440x900, 1536x864, 1920x1080 and 390x844
+  (`browser/sandbox.browser.ts`, issue 114). Opened, its eight controls are two rows of four from 64rem of window where
   the sandbox's column is 40rem or more (so each cell holds the follow button's longest word and its
   padding: four columns fit, each control within its cell, from a column of 37.4rem in the widest
   design, Brutalist in the focus mode, its capitals measured without the site's fonts, 36.4rem with
@@ -524,9 +529,10 @@ events, which the log shows. Setting the control again (off, then on) draws the 
   doing. The bar is above the stage, in the page and on the screen, so a change of the stage's height
   (a width, a UX mode) cannot move a control in use. Open, the summary is only "Preview look", not
   the look in words, so a look that wraps a closed row cannot move a control in use either (closed,
-  an address that changes the default look to a long one moves the stage 50px at 390px, 28px at
-  1024px, 26 to 27px at 600 to 768px and nothing at 1440px, and 204px and 102px at 390px and 1024px
-  with the text at 200%); the words are for the closed bar, and the stage
+  an address that changes the default look to a long one moves the stage 50px at 390px, 25 to 26px
+  at 600px, 27px at 768px and nothing at 1024px and 1440px, and 153 to 205px at 390px and 49px at
+  1024px with the text at 200%, the larger without Inter; `browser/sandbox-bar.browser.ts` holds
+  these as the most); the words are for the closed bar, and the stage
   does not move with any choice made with the bar open. A test holds that with a card of long text at
   1440x900, 1280x720, 1024x768 and 390x844, in a long look (graphite, brutalist, split-hero,
   comfortable, light) and at 200% text. Typing in a field of the properties
@@ -838,8 +844,9 @@ look, tokens)`), so another look can be read the same way. The tokens' styleshee
   frame's `ready`, `rendered`, `refused`, `size` and `event` change only its own side: one frame
   cannot draw, size, refuse or log for the other. Each frame is sent only its own look
   (`frameState(state, side)`), never the other's or the compare setting. While comparing, each
-  logged event says its side ("First look: …", "Second look: …"). The two looks share the page's
-  one log of 50 events, so a side that logs many in a row pushes the other's older entries out.
+  logged event says its side ("First look: …", "Second look: …"). The page's one log keeps the
+  last 50 events of each look, so a side that logs many in a row pushes out only its own older
+  entries.
   In the address, `compare=1` turns it on, and `compare.theme`, `compare.design`,
   `compare.layout`, `compare.ux` and `compare.scheme` are the second look's choices, read like the
   `preview.*` keys (one value the registry has, given once; any other spelling, `compare=0` or
@@ -1282,6 +1289,28 @@ script, so nothing moves when the client build arrives. The one thing only a scr
 sandbox's preview, which the frame draws once the page tells it what to; the check masks it, so its
 place is still compared.
 
+The first paint waits until the shell's header is whole: every page's head says
+`<link rel="expect" href="#header-end" blocking="render">`, after its scripts, and the shell draws
+an empty element with that id right after the last of the header's items (`src/shell/first-paint.ts`).
+The shell's own tree comes before what is slotted into it, so without the wait a slow connection or
+a slow CPU paints the header without its brand, navigation and actions, which then push the page
+down as they arrive (issues 112 and 140; `browser/parse-steps.browser.ts` holds the document before
+each step the parser can stop at and allows no layout shift). Past the element the page paints as
+it arrives. Chrome and Edge wait, from version 124; a browser that knows neither `rel="expect"`
+nor `blocking` (Firefox, Safari) ignores the link and paints as it did without it. A page whose
+marker is missing is painted when its parsing ends, and Chromium sets no time limit on the wait: a
+connection that stalls before the marker leaves the window blank as long as it stalls, as one that
+stalls on a stylesheet does. The marker is about 17 to 19 KB into each page as gzip transfers it
+(68 to 85 KB of HTML), and 46 KB into the sandbox's, after its catalogue.
+
+What comes after the marker is laid out where it will stay. The home page's hero has its columns
+before its showcase arrives (at most two, so its text keeps the one it has beside the showcase), and
+a hero still arriving starts where it will once whole rather than centred on what has come (the
+immersive layout), its showcase laid out unseen until the hero is whole (beside the text it is
+centred on the row, so it would move up as each card came). The content's and the related items' regions are not drawn until their own
+content has come, nor the footer's: empty, under a hero still arriving, they would be pushed down
+the window as it came (issue 140).
+
 ## The policy
 
 The build writes the policy the pages need; nothing else may be loaded:
@@ -1295,7 +1324,8 @@ require-trusted-types-for 'script'; trusted-types 'none'
 - **Scripts** are the bootstrap script and the client build, both files of the site's own origin,
   each checked by its integrity. Every page holds one inline script, its import map, which runs
   nothing and is allowed by its SHA-256 hash; the sandbox's page holds one more, its compare mark
-  (above), allowed in that page's policy alone by its hash (below). The `Integrity-Policy` header
+  (above), and the reset page one more, its code's mark (above), each allowed in that page's policy
+  alone by its hash (below). The `Integrity-Policy` header
   (`blocked-destinations=(script)`) has a browser refuse any script without an integrity, or asked
   for without CORS, so the bootstrap script is a CORS request (`crossorigin="anonymous"`). Browsers
   enforce it for scripts alone: Chrome and Edge from 138 and Firefox from 145, with partial support
@@ -1372,7 +1402,8 @@ the `.htaccess` the build writes beside it (below, "Shared hosting"). It is
   header still sends no referrer.
 
 A header that `files` names for a file replaces the one of the same name in `headers` for that file;
-the others still apply. The sandbox uses that:
+the others still apply. The reset page has the site's policy with the hash of its code's mark
+beside the import map's, as the sandbox's page has its compare mark's. The sandbox uses that:
 
 - `sandbox/index.html` has the site's policy with `frame-src 'self'`, so it may frame the site's own
   pages and no other origin's, and with the hash of its one inline script, the compare mark, in
@@ -1382,7 +1413,7 @@ the others still apply. The sandbox uses that:
   is refused by the browser and fails `checks/built-site.test.ts`. It is a hash, not
   `'unsafe-inline'`, `'unsafe-hashes'` or a nonce: no other inline script runs on the page, an
   injected one included, and no other page's policy, nor the frame's, names a hash of a script but
-  its import map's. The script takes nothing from the address but the fact that the view is on, and
+  its import map's, but the reset page's, its mark's. The script takes nothing from the address but the fact that the view is on, and
   writes only the one attribute: it writes no HTML, runs no text and reads no storage, which a
   unit test holds of its source.
 - `sandbox/frame/index.html`, the preview frame, has a policy of its own: `default-src 'none';
@@ -1802,6 +1833,15 @@ hundred, from all 103 pages measured with `node lighthouse/run.ts` in full Chrom
 | `/components/idg-brand-editor/`, `/components/idg-brand-export/` | 183,400 (181,506)     | the default     | the default          |
 | `/components/idg-brand-guidelines/`, `-logo/`, `-swatches/`      | 156,300 (154,689)     | the default     | the default          |
 
+The site's stylesheet and the preview frame's are now served without their comments, as the
+sandbox page's own one was (below; `checks/built-site.test.ts` holds each to its source less its
+comments), which took every page of the shell to 18,982 bytes of style, 9,004 fewer, and the
+sandbox to 30,223; the limits above were measured before that and are not lowered. The same change
+of the shell (the header the first paint waits for, a section the address names brought into view
+as its shell renders) costs every page 152 to 233 bytes of JavaScript and 76 to 154 of document,
+and the reset page, which draws both of its forms and the warning for a link that is not one,
+hidden, from its first paint, 2,487 and 2,750: 131,852 and 28,377 bytes, within the default.
+
 No limit is higher than before the client build's chunks were named by their bytes (above, "The
 policy"), which a test holds (`lighthouse/budgets.test.ts`): the names cost each page 40 to 65
 bytes of JavaScript, and regrouping the bundles gave more back. The documents were first measured
@@ -2003,10 +2043,9 @@ the identity package, which keeps the session in the page, leave to the page. Th
 therefore measured at the page they send a signed-out visitor to (see "What is measured"), and the
 redirect is a cost a visitor who opens one of them without a session pays once.
 
-Lighthouse also reports, without scoring, that `site.css` is not minified (its comments are the
-documentation of the styles: 8 KB, about 1 KB compressed) and that most of it is unused by any one
-page (15 KB), that the stylesheets and `bootstrap.js` block the first paint (they are what stops
-the page flashing before it is styled, and the banner showing late), and that the server's
+Lighthouse also reports, without scoring, that the stylesheets and `bootstrap.js` block the first
+paint (they are what stops the page flashing before it is styled, and the banner showing late), and
+that the server's
 `Cache-Control: no-store` keeps pages out of the back/forward cache (the static server never
 caches, so that a test reads the build it was given; a host does cache).
 
@@ -2357,11 +2396,10 @@ its row; that it fits at 320px in every design, layout and UX mode at 100% text 
 the browser's own text size), no box of it scrolling sideways, nothing cut or spilled, and no word
 broken inside itself at 100% (at 200% names, values, the look in words and the headings may break
 inside a word where the column Bento leaves, under 11rem, cannot hold it whole); and axe in the eight layouts, light and
-dark. The page has a layout shift of its own as it hydrates, and it is main's, not the
-inspector's: at 768x1024 the preview stage's note ("Loading the preview…", `p.sandbox-stage-note`)
-collapses from 78px to nothing and shifts the page on most loads (85 to 95% of them, with
-`inspect=1` in the address or not, on main and on this branch alike; issue 127), and now and then
-a larger one is seen higher up the page and in its bar. The shift tests therefore count only those
+dark. The preview stage's note ("Loading the preview…",
+`p.sandbox-stage-note`) is set at the top of the stage, where the frame's measuring does not move it
+(issue 127; `browser/sandbox.browser.ts` holds its place through every change of the stage's
+classes). The shift tests therefore count only those
 that touch the inspector's section. The unit tests hold the filter, the look in words, the probe (every value of
 the registry, its element taken out again, equal to `showVariation`'s attributes), the address's
 `inspect` and the manifest against the token names, and that the inspector's stylesheet has no rule
@@ -2379,8 +2417,7 @@ frame is not in the page or fetched until Compare is on and is gone when it is o
 (written, reloaded, shared into a new context) and back and forward; that nothing above the stage,
 fixed and sticky elements and the shell's shadow root among them, moves in window coordinates as
 Compare is turned on and off, at six window sizes; that the page has no layout shift at the preview
-or below as it loads with `compare=1`, at seven window sizes (the stage note of a single preview
-collapsing as its frame is shown, issue 127, is main's and is left out); the inspector's marks,
+or below as it loads with `compare=1`, at seven window sizes, counting the preview's own box and every shift that names no element; the inspector's marks,
 equal to the values read from each frame's own document, its list of only those that differ, and
 either side's values equal to a page of that look alone; that it fits from 320 to 1920px in every
 design, layout and UX mode at 100% and 200% text with both bars open; and axe in the eight

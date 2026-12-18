@@ -6,6 +6,7 @@ import { accessOf, type Access, type AccessInput } from "../../account/access";
 import type { SiteBackend } from "../../account/backend";
 import { pageBackend } from "../../account/page-backend";
 import { takeResetCode, type ResetCode } from "../../account/reset-code";
+import { RESET_MARK } from "../../account/reset-mark";
 import { pageIdentity, restoreSession } from "../../account/session";
 import { accountRoutes, type AccountRoute, type AccountView } from "../../routes";
 import { SiteShell } from "../../shell/site-shell";
@@ -46,6 +47,9 @@ function emailParts(email: string) {
   if (at < 0) return email;
   return [email.slice(0, at + 1), <wbr />, email.slice(at + 1)];
 }
+
+/** The code the reset form is prerendered with, which no address gives it: see `renderReset`. */
+const UNREAD_CODE = "unread";
 
 /**
  * Every page of the account: the shell, a title, and what the visitor may see. The page is one
@@ -111,6 +115,11 @@ export class SiteAccountPage {
     this.unsubscribe?.();
     this.unsubscribe = undefined;
     window.removeEventListener("online", this.retry);
+  }
+
+  // The page draws what the head's mark asked the stylesheet for, so the mark has done its work.
+  componentDidLoad(): void {
+    document.documentElement.removeAttribute(RESET_MARK);
   }
 
   componentDidRender(): void {
@@ -288,29 +297,35 @@ export class SiteAccountPage {
     );
   }
 
+  // What the page draws for each code the address can hold is all drawn, and what the page does not
+  // need is hidden: the page is prerendered before anyone has opened it, and the stylesheet draws
+  // what the address asks for from the first paint, by the mark the head's script sets
+  // (`RESET_MARK`), until the page has drawn it, so nothing is added or taken away as it hydrates. The form that sets a
+  // password is drawn on the server with a code, as it is drawn when the page has one, without the
+  // field for one; the code itself only ever comes from the address.
   private renderReset(client: IdentityClient | undefined) {
     const code = this.resetCode;
     return (
       <div class="account-form">
-        {code.kind === "invalid" ? (
-          <idg-alert variant="warning">
-            <span slot="title">This link is not a reset link</span>
-            Ask for a new one below, and open the link in the email it sends.
-          </idg-alert>
-        ) : null}
-        {code.kind === "code" ? (
-          <idg-password-reset {...clientOf(client)} mode="complete" code={code.code}>
-            <a slot="request" href="/account/reset/">
-              Ask for a new link
-            </a>
-          </idg-password-reset>
-        ) : (
-          <idg-password-reset {...clientOf(client)} mode="request">
-            <a slot="sign-in" href="/account/sign-in/">
-              Back to sign in
-            </a>
-          </idg-password-reset>
-        )}
+        <idg-alert variant="warning" class="reset-invalid" hidden={code.kind !== "invalid"}>
+          <span slot="title">This link is not a reset link</span>
+          Ask for a new one below, and open the link in the email it sends.
+        </idg-alert>
+        <idg-password-reset
+          {...clientOf(client)}
+          mode="complete"
+          code={code.kind === "code" ? code.code : Build.isBrowser ? undefined : UNREAD_CODE}
+          hidden={code.kind !== "code"}
+        >
+          <a slot="request" href="/account/reset/">
+            Ask for a new link
+          </a>
+        </idg-password-reset>
+        <idg-password-reset {...clientOf(client)} mode="request" hidden={code.kind === "code"}>
+          <a slot="sign-in" href="/account/sign-in/">
+            Back to sign in
+          </a>
+        </idg-password-reset>
         {this.passwordReset ? this.renderThisPageOnly("Your password is changed") : null}
       </div>
     );

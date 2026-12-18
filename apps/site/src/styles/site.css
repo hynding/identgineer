@@ -155,12 +155,20 @@ body {
 /* The hero. idg-layout paints it on the accent's subtle colour, so its text keeps to the colour
    made for that. */
 
+/* The text and the showcase side by side where both fit, else one under the other. The columns are
+   there before the showcase is (a page still arriving paints the text alone): at most two, so the
+   text keeps the one it will have beside the showcase, not the whole row. */
 .hero {
+  --_hero-gap: calc(var(--idg-space-xl) * var(--idg-density-gap-scale));
+
   container: hero / inline-size;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--idg-size-l)), 1fr));
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(max(min(100%, var(--idg-size-l)), (100% - var(--_hero-gap)) / 2), 1fr)
+  );
   align-items: center;
-  gap: calc(var(--idg-space-xl) * var(--idg-density-gap-scale));
+  gap: var(--_hero-gap);
   padding-block: var(--idg-space-m);
 }
 
@@ -315,13 +323,29 @@ figcaption {
 /* How far under the bar a target is kept clear by its own margin. Once the layout has hydrated it
    publishes the bar as drawn and the page's scroll padding clears it, so a margin of the bar's size
    as well would count it twice; until then there is no padding, and the margin is what keeps a target
-   that a link in the address opened out from under the bar. Any published height is taken as the end
-   of the wait, by being too big for the token to survive the sum. */
+   that a link in the address opened out from under the bar. Any published height, a bar of no
+   size among them, is taken as the end of the wait, by being too big for the token to survive the
+   sum. Where the layout pins nothing (the top bar below 72rem, anything below 40rem) the bar scrolls
+   away and no margin is kept for it from the first paint. */
 :root {
   --_early-inset: max(
     0px,
-    calc(var(--idg-layout-sticky-inset) - 1000 * var(--idg-layout-pinned-inset, 0px))
+    calc(var(--idg-layout-sticky-inset) - 1000 * (var(--idg-layout-pinned-inset, -1px) + 1px))
   );
+}
+
+@media (width < 72rem) {
+  @container style(--idg-layout-shell: top-bar) {
+    body {
+      --_early-inset: 0px;
+    }
+  }
+}
+
+@media (width < 40rem) {
+  body {
+    --_early-inset: 0px;
+  }
 }
 
 .feature {
@@ -1200,14 +1224,45 @@ figcaption {
    too, even in a layout that centres the footer's text: a centred colophon of two lines would start
    at neither. */
 
+/* The footer is the last of the page to arrive. Until it has, its region is not drawn: in a shell as
+   tall as the window it would sit empty at the window's foot and be pushed off as the content came. */
+.site-layout:not(:has(> [slot="footer"]))::part(footer) {
+  display: none;
+}
+
+/* The related items arrive just before it, after the content, which until then would push their
+   region (drawn, empty, under a hero still arriving) down the window: it keeps its place, unseen. */
+.site-layout:not(:has(> [slot="footer"]))::part(aside) {
+  visibility: hidden;
+}
+
+/* A hero still arriving starts where it will once whole, not centred on what has come so far, and
+   the content's region under it (a tile in some layouts) is not drawn empty until its content comes. */
+.site-layout:not(:has(> [slot="hero"] + *))::part(hero) {
+  justify-content: flex-start;
+}
+
+/* Beside the text, the showcase is centred on the row: drawn while its cards still came, it would
+   move up as each one did. It is laid out as it arrives, unseen, and shown once the hero is whole. */
+.site-layout:not(:has(> [slot="hero"] + *)) .hero-showcase {
+  visibility: hidden;
+}
+
+.site-layout:not(:has(> :not([slot], [hidden])))::part(main) {
+  visibility: hidden;
+}
+
 .site-footer {
   display: grid;
   gap: var(--idg-space-m);
   text-align: start;
 }
 
+/* The mark and the sentence side by side where they fit, the sentence under the mark where the
+   name beside it would be wider than the footer (a phone with the text enlarged). */
 .site-footer-brand {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--idg-space-xs);
 }
@@ -1672,6 +1727,13 @@ figcaption {
         var(--_shade-end) 100% no-repeat;
     animation: scroll-shade linear both;
     animation-timeline: scroll(self inline);
+  }
+
+  /* Written right to left, the start is the right edge. */
+  :is(.code-sample pre, .table-scroll):dir(rtl) {
+    background-size:
+      var(--_shade-end) 100%,
+      var(--_shade-start) 100%;
   }
 }
 
@@ -2916,6 +2978,20 @@ site-account-link {
   border: var(--idg-border-width) var(--idg-border-style) var(--idg-color-border);
   border-radius: var(--idg-shape-radius-md);
   background: var(--idg-color-bg-subtle);
+}
+
+/* The reset page holds the warning for a link that is not one, and both of its forms, and hides what
+   its address does not ask for. Opened from a reset email's link, it draws what it will once its
+   script has read the code from the first paint, by the mark its head's script sets on the root
+   (src/account/reset-mark.ts) and the page takes off once it has drawn the same, so nothing is added
+   or taken away as the page hydrates. */
+:root[data-reset-code="code"] .account-form > idg-password-reset[mode="complete"],
+:root[data-reset-code="invalid"] .account-form > .reset-invalid {
+  display: block;
+}
+
+:root[data-reset-code="code"] .account-form > idg-password-reset[mode="request"] {
+  display: none;
 }
 
 /* The links a form takes in its slots (the reset, registering, signing in) are the site's links. */

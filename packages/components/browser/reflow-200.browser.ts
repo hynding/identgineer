@@ -98,21 +98,16 @@ for (const { way, wide, widths } of SWEEPS) {
 // the text: a control reaching past its box at 200% text scrolls the page. The narrowest windows
 // are read with the declarations that use it taken out and the `@supports not` rules applied.
 //
-// Five pages are not read this way yet, as without `calc-size()` they were already short of the
-// others at 200% text in a phone's window before the fallbacks were read at all: a stat's figure
-// ("$48.2k", "99.98%") is clipped in its card, where `calc-size()` lets the figure break to fit (the
-// README says so), on the three pages that hold a stat, and the brand and the choice-width pages
-// clip as they did. They are read with `calc-size()` above.
-const SHORT_WITHOUT_CALC_SIZE = new Set([
-  "/index.html",
-  "/csp-demo.html",
-  "/fixtures/surfaces.html",
+// The pages that hold no declaration that uses `calc-size()` are drawn without it as they are with
+// it, and are read above.
+const WITHOUT_CALC_SIZE_DECLARATIONS = new Set([
   "/fixtures/brand.html",
   "/fixtures/choice-width.html",
+  "/fixtures/layout-address-target.html",
 ]);
 for (const wide of [false, true]) {
   test.describe(`no text is clipped and no page scrolls sideways with the browser's text size at 200%, ${wide ? "wide" : "default"} text, without calc-size()`, () => {
-    for (const address of PAGES.filter((each) => !SHORT_WITHOUT_CALC_SIZE.has(each))) {
+    for (const address of PAGES.filter((each) => !WITHOUT_CALC_SIZE_DECLARATIONS.has(each))) {
       for (const width of [320, 480]) {
         test(`${address} at ${String(width)}px`, async ({ page }) => {
           test.setTimeout(120_000);

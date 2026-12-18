@@ -81,7 +81,7 @@ const FIRST_COMPONENT = "idg-button";
 const FRAME_ANSWER_MS = 8_000;
 /** The longest the page waits for an idle moment before it loads the frame anyway. */
 const FRAME_IDLE_WAIT_MS = 2_000;
-/** The events the log keeps, the newest last. */
+/** The events the log keeps of each look, the newest last. */
 const LOG_SIZE = 50;
 
 const FRAME_PATH = "/sandbox/frame/";
@@ -494,12 +494,32 @@ export class SiteSandboxPage {
     if (message.type === "ready") this.send(side, true);
     else if (message.type === "event") {
       const logged = { id: (this.nextEventId += 1), name: message.name, detail: message.detail };
+      // Each look keeps its own last events, so a busy one does not push the other's out.
+      const own = this.log.filter((kept) => (kept.side ?? "first") === side);
+      const dropped = own.length < LOG_SIZE ? undefined : own[0];
       this.log = [
-        ...this.log.slice(1 - LOG_SIZE),
+        ...this.log.filter((kept) => kept !== dropped),
         this.second === undefined ? logged : { ...logged, side },
       ];
+      if (message.name === "idgClose") this.closed(entry);
     }
   };
+
+  /**
+   * An element opened by its `open` property and closed inside the preview (a dialog has nothing
+   * there to open it again) has the property read back, so its control says so and opens it again.
+   */
+  private closed(entry: CatalogueEntry) {
+    const prop = entry.props.find(({ name }) => name === "open");
+    const state = this.state;
+    if (prop?.control.kind !== "boolean" || state?.props.open !== true) return;
+    this.setProp(
+      state.tag,
+      this.generation,
+      prop,
+      prop.control.default === undefined ? undefined : false,
+    );
+  }
 
   private readonly addressChanged = () => {
     const first = this.firstEntry();
@@ -1841,18 +1861,13 @@ export class SiteSandboxPage {
     const entry = this.entry();
     return (
       <SiteShell current="/sandbox/" navigation={this.navigation}>
-        <div slot="hero" class="page-hero">
-          <p class="eyebrow">Sandbox</p>
+        {/* A heading block of the page's content, not a hero, and the demos after the preview, so
+            the preview is in the window as the page loads (issue 114). */}
+        <div class="page-hero">
           <h1 id="page-title">Sandbox</h1>
           <p class="lede">
             Try every component in a frame of its own: set its properties, give it text and watch
             the events it fires. The address keeps what you set, so a link shares it.
-          </p>
-          <p class="lede">
-            The <a href="/sandbox/identity/">identity demo</a> runs the whole account flow in the
-            page, against a backend that lives only there. The{" "}
-            <a href="/sandbox/tracking/">tracking demo</a> does the same for the tracker, and the{" "}
-            <a href="/sandbox/brand/">brand demo</a> for brand kits.
           </p>
         </div>
         <div class="sandbox">
@@ -1865,6 +1880,12 @@ export class SiteSandboxPage {
           ) : (
             [
               this.renderWorkbench(catalogue, entry, state),
+              <p class="sandbox-demos">
+                The <a href="/sandbox/identity/">identity demo</a> runs the whole account flow in
+                the page, against a backend that lives only there. The{" "}
+                <a href="/sandbox/tracking/">tracking demo</a> does the same for the tracker, and
+                the <a href="/sandbox/brand/">brand demo</a> for brand kits.
+              </p>,
               this.renderCatalogue(catalogue),
               this.renderInspectorSection(state),
             ]

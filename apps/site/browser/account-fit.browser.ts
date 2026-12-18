@@ -65,7 +65,7 @@ const STATES: readonly State[] = [
     prepare: async (context) => {
       await fakeBackend(context);
     },
-    ready: "idg-password-reset",
+    ready: 'idg-password-reset[mode="complete"]',
   },
   {
     name: "the profile",

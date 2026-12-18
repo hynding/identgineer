@@ -233,3 +233,70 @@ test("focus moved onto a link that is wholly under a wrapped bar brings it from 
   }
   expect(hidden).toEqual([]);
 });
+
+test("a page the address opens at a section under a bar of one row does not move as it hydrates", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1920, height: 900 });
+  await page.goto(PATH);
+  await hydrated(page, "site-content-page");
+  const id = await sectionId(page);
+  await page.addInitScript(() => {
+    const places: number[] = [];
+    Object.assign(window, { places });
+    addEventListener(
+      "scroll",
+      () => {
+        places.push(window.scrollY);
+      },
+      { capture: true, passive: true },
+    );
+  });
+  await page.goto("about:blank");
+  await page.goto(`${PATH}#${id}`);
+  await hydrated(page, "site-content-page");
+  await page.evaluate(() => document.fonts.ready);
+  await frame(page, 3);
+  const places = await page.evaluate(() => (window as unknown as { places: number[] }).places);
+  expect(new Set(places).size, `the page was scrolled to ${places.join(", ")}`).toBe(1);
+});
+
+// Where the layout pins nothing (the top bar below 72rem, the dashboard below 40rem), the bar scrolls
+// away with the page and a section a link opens lands a space from the top of the window, as it does
+// in the layouts that never pin anything: not under room kept for a bar that is not there.
+for (const look of [
+  { layout: "top-bar", width: 1000 },
+  { layout: "top-bar", width: 390 },
+  { layout: "dashboard", width: 390 },
+]) {
+  test(`a section a link opens in ${look.layout} at ${String(look.width)}px, where nothing is pinned, lands a space from the top`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: look.width, height: 800 });
+    const query = `?idg-layout=${look.layout}`;
+    await page.goto(`${PATH}${query}`);
+    await hydrated(page, "site-content-page");
+    const id = await sectionId(page);
+    const room = await spaceM(page);
+    const top = (): Promise<number> =>
+      page.evaluate(
+        (target) => document.getElementById(target)?.getBoundingClientRect().top ?? Number.NaN,
+        id,
+      );
+    await page.evaluate((target) => {
+      window.location.hash = `#${target}`;
+    }, id);
+    await frame(page, 3);
+    const followed = await top();
+    expect(followed, "a link followed").toBeGreaterThanOrEqual(room - 3);
+    expect(followed, "a link followed").toBeLessThanOrEqual(room + 3);
+    await page.goto("about:blank");
+    await page.goto(`${PATH}${query}#${id}`);
+    await hydrated(page, "site-content-page");
+    await page.evaluate(() => document.fonts.ready);
+    await frame(page, 3);
+    const opened = await top();
+    expect(opened, "the address opened").toBeGreaterThanOrEqual(room - 3);
+    expect(opened, "the address opened").toBeLessThanOrEqual(room + 3);
+  });
+}

@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import type { PageComponent } from "../src/routes.ts";
+import { HEADER_END_ID } from "../src/shell/first-paint.ts";
 import type { PageMetadata } from "./metadata.ts";
 
 /** A script of the site's own, by its path, and the integrity its bytes are checked against. */
@@ -127,6 +128,9 @@ export function renderDocument({
     assets.inlineScript === undefined
       ? ""
       : `<script>${inlineScriptText(assets.inlineScript)}</script>`,
+    // The first paint waits until the shell's header is whole, so it does not grow under the
+    // visitor as its items arrive; the rest of the page is painted as it comes.
+    `<link rel="expect" href="#${HEADER_END_ID}" blocking="render">`,
     `<title>${escape(metadata.title)}</title>`,
     meta("name", "description", metadata.description),
     ...buildMeta.map(({ name, content }) => meta("name", name, content)),

@@ -19,6 +19,7 @@ import {
   type PrerenderedPage,
 } from "../src/routes.ts";
 import { SAMPLE_PICTURES, type Catalogue } from "../src/sandbox/catalogue.ts";
+import { RESET_MARK_SCRIPT } from "../src/account/reset-mark.ts";
 import { COMPARE_MARK_SCRIPT } from "../src/sandbox/compare-mark.ts";
 import { frameCatalogue, sandboxCatalogue } from "../src/sandbox/catalogue-build.ts";
 import { brandDemoStylesheetSource } from "./brand-demo-stylesheet.ts";
@@ -155,6 +156,7 @@ function documentAssets(
       ...(page.component === "site-brand-demo-page" ? [BRAND_DEMO_STYLESHEET] : []),
     ]),
     ...(page.component === "site-sandbox-page" ? { inlineScript: COMPARE_MARK_SCRIPT } : {}),
+    ...(page.view === "reset" ? { inlineScript: RESET_MARK_SCRIPT } : {}),
     moduleScript: checkedScript(MODULE_SCRIPT),
     icon: ICON,
     policyPlace: POLICY_PLACE,
@@ -283,6 +285,11 @@ function writeAssets(backend: SiteBackend | undefined): void {
   // The rules that draw a table as cards are written from the widths the content code names, so a
   // page carries them in its head, as a stylesheet, whichever of its blocks is a table.
   write("assets/table-cards.css", tableCardsCss());
+  // Every page loads the site's stylesheet: its comments, for the source, were most of its bytes.
+  for (const sheet of ["site.css", "sandbox-frame.css"]) {
+    const source = readFileSync(join(SITE, "src/styles", sheet), "utf8");
+    write(`assets/${sheet}`, strippedStylesheet(source));
+  }
   write(SANDBOX_STYLESHEET.slice(1), sandboxStylesheet());
   write(
     INSPECTOR_STYLESHEET.slice(1),
@@ -420,6 +427,12 @@ async function prerender(): Promise<void> {
       inlineScripts: [importMap],
     }),
   };
+  const markedPages = {
+    files: secretAddressFiles,
+    policy: contentSecurityPolicy(styles, backend?.origin, {
+      inlineScripts: [importMap, RESET_MARK_SCRIPT],
+    }),
+  };
   const headers = headersFile(
     policy,
     privateFiles,
@@ -427,6 +440,7 @@ async function prerender(): Promise<void> {
     sandbox,
     logoPages,
     immutableFiles,
+    markedPages,
   );
   write(HEADERS_FILE, `${JSON.stringify(headers, null, 2)}\n`);
   // Each page states the policy it is served with, so a host that drops the headers serves it too.

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en" data-theme="aurora" data-design="flat" data-layout="top-bar" data-ux="comfortable">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>layout address target fixture</title>
+    <link rel="stylesheet" href="/tokens/index.css" />
+    <link rel="stylesheet" href="/fixtures/layout-shell.css" />
+    <link rel="stylesheet" href="/fixtures/layout-address-target.css" />
+    <script type="module" src="/build/identgineer.esm.js"></script>
+  </head>
+  <body>
+    <idg-layout id="shell">
+      <a slot="brand" href="#top">Identgineer</a>
+      <a slot="navigation" href="#page-target">On the page</a>
+      <a slot="navigation" href="#embedded-target">In the preview</a>
+
+      <section class="tall">
+        <h2 id="page-target">A section of the page</h2>
+      </section>
+
+      <idg-layout id="embedded" embedded data-layout="top-bar">
+        <a slot="brand" href="#embedded-target">Preview</a>
+        <a slot="navigation" href="#embedded-target">Section</a>
+        <section class="tall">
+          <h2 id="embedded-target">A section of the preview</h2>
+        </section>
+      </idg-layout>
+
+      <section class="tall">
+        <p>The rest of the page.</p>
+      </section>
+    </idg-layout>
+  </body>
+</html>

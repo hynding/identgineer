@@ -4,6 +4,7 @@ import {
   pinInset,
   releaseScrollPadding,
   reserveScrollPadding,
+  revealAddressTarget,
 } from "./scroll-padding";
 
 class FakeSheet {
@@ -189,6 +190,14 @@ describe("pinInset and the section the address names", () => {
     expect(target.scrollIntoView).toHaveBeenCalledOnce();
   });
 
+  it("leaves a section that a bar of one row, measured a pixel or so off the token, does not cover", () => {
+    // The token gave 64px of room and the bar of one row is drawn 65px tall: scrolling again
+    // would move the page by that pixel as the page hydrates, with the section in view all along.
+    const target = fakeTarget(64 + 27, 27);
+    pin(fakeDocument("#section", target), {}, 65);
+    expect(target.scrollIntoView).not.toHaveBeenCalled();
+  });
+
   it("leaves a visitor who has scrolled since where they are", () => {
     const target = fakeTarget(300, 91);
     pin(fakeDocument("#section", target), {}, 125);
@@ -205,5 +214,45 @@ describe("pinInset and the section the address names", () => {
     expect(() => {
       pin(fakeDocument("#missing"), {}, 125);
     }).not.toThrow();
+  });
+});
+
+describe("revealAddressTarget", () => {
+  function opened(options: { hash?: string; scrollY?: number; type?: string; held?: boolean }) {
+    const target = fakeTarget(2400, 0);
+    const document = {
+      ...fakeDocument(options.hash ?? "#section", target),
+      defaultView: {
+        scrollY: options.scrollY ?? 0,
+        performance: {
+          getEntriesByType: (kind: string) =>
+            kind === "navigation" ? [{ type: options.type ?? "navigate" }] : [],
+        },
+      },
+    };
+    const host = { contains: (node: unknown) => (options.held ?? true) && node === target };
+    revealAddressTarget(asDocument(document), host as unknown as Element);
+    return target.scrollIntoView;
+  }
+
+  it("brings the section a shell holds into view when the page is still at the top it opened at", () => {
+    expect(opened({})).toHaveBeenCalledWith({ block: "start", behavior: "instant" });
+  });
+
+  it("leaves a page the browser has placed, or the visitor has scrolled", () => {
+    expect(opened({ scrollY: 300 })).not.toHaveBeenCalled();
+  });
+
+  it("leaves a page reloaded or returned to where the browser put it back", () => {
+    expect(opened({ type: "reload" })).not.toHaveBeenCalled();
+    expect(opened({ type: "back_forward" })).not.toHaveBeenCalled();
+  });
+
+  it("leaves a section another shell holds to that shell", () => {
+    expect(opened({ held: false })).not.toHaveBeenCalled();
+  });
+
+  it("does nothing for an address that names no section", () => {
+    expect(opened({ hash: "" })).not.toHaveBeenCalled();
   });
 });

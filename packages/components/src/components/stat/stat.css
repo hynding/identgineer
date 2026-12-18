@@ -66,6 +66,17 @@
   .value {
     overflow-wrap: break-word;
   }
+
+  /* In a window no wider than sixteen times the page's text size, where calc-size() lets the figure
+     break in the room the stat has, the figure is as wide as itself, as what sizes the stat by its
+     content sees it, but never wider than the room, and breaks anywhere inside it. */
+  @media (width <= 16rem) {
+    .value {
+      inline-size: max-content;
+      max-inline-size: 100%;
+      overflow-wrap: anywhere;
+    }
+  }
 }
 
 .change {

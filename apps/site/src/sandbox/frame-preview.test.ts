@@ -202,15 +202,17 @@ describe("drawing the sandbox's preview", () => {
         new (window as unknown as typeof globalThis).CustomEvent(name, { detail: { id: 1 } }),
       );
     };
-    // Kept through a change, listened to once; an event it does not declare is not reported.
+    // Kept through a change, listened to once; an event it does not declare is not reported, nor
+    // one the element fires once it is taken out of the preview.
     fire(previews[1], "idgPick");
     fire(previews[2], "idgPick");
     fire(previews[2], "click");
     expect(previews[1]?.element).toBe(previews[0]?.element);
-    expect(events).toEqual([
-      ["idgPick", { id: 1 }],
-      ["idgPick", { id: 1 }],
-    ]);
+    expect(events).toEqual([["idgPick", { id: 1 }]]);
+    const kept: [string, unknown][] = [];
+    const twice = drawAll([state({}), state({ rows: 1 })], kept);
+    fire(twice.previews[1], "idgPick");
+    expect(kept).toEqual([["idgPick", { id: 1 }]]);
   });
 });
 
