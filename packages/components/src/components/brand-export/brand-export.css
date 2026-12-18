@@ -125,16 +125,16 @@ code {
    title is no larger than an eighth of the window less 4rem (a page's gutters and the artefact's
    padding) and a button's label, which is bold and inside the button's padding, no larger than a
    tenth of it, so that a word of up to ten capitals in a wide face keeps its line. Neither is
-   smaller than it is at the browser's own text size (step 1 and step -1 on the narrowest phone,
-   19.2px and 13.328px, in the page's UX mode scale, which the host keeps). */
+   smaller than at the browser's own text size in any UX mode (step 1 and step -1 on the narrowest
+   phone, 19.2px and 13.33px, in the largest mode's scale, 1.25), so a larger text never makes them
+   smaller. */
 @media (max-width: 14rem) {
   :host {
-    --_page-type-scale: var(--idg-ux-type-scale);
+    --idg-ux-type-scale: 1;
   }
 
   .export {
     --_gap: var(--idg-space-xs);
-    --idg-ux-type-scale: 1;
   }
 
   .artefact {
@@ -142,17 +142,11 @@ code {
   }
 
   .title {
-    font-size: max(
-      19.2px * var(--_page-type-scale),
-      min(var(--idg-font-size-step-0), (100vw - 4rem) / 8)
-    );
+    font-size: max(24px, min(var(--idg-font-size-step-0), (100vw - 4rem) / 8));
   }
 
   .actions idg-button::part(control) {
-    font-size: max(
-      13.328px * var(--_page-type-scale),
-      min(var(--idg-font-size-step-neg1), (100vw - 4rem) / 10)
-    );
+    font-size: max(16.67px, min(var(--idg-font-size-step-neg1), (100vw - 4rem) / 10));
   }
 }
 

@@ -330,10 +330,8 @@ const REFERENCE: Readonly<Record<string, string>> = {
     .scheme { padding: calc(var(--idg-space-m) * var(--idg-density-gap-scale)); }
     .scheme-title { font-size: calc(var(--idg-font-size-step-1) * var(--idg-ux-type-scale)); }`,
   "idg-brand-export": `
-    .export {
-      --idg-ux-type-scale: inherit;
-      --_gap: calc(var(--idg-layout-gap) * var(--idg-density-gap-scale));
-    }
+    :host { --idg-ux-type-scale: inherit; }
+    .export { --_gap: calc(var(--idg-layout-gap) * var(--idg-density-gap-scale)); }
     .artefact { padding: calc(var(--idg-space-s) * var(--idg-density-gap-scale)); }
     .title { font-size: calc(var(--idg-font-size-step-1) * var(--idg-ux-type-scale)); }
     .actions idg-button::part(control) {

@@ -286,13 +286,9 @@
    it the UX mode no longer enlarges the text, the padding beside the text takes the 3xs step, and
    the heading is no larger than an eighth of the window less 4rem (a page's gutters and the card's
    padding), so that a word of up to ten capitals in a wide face keeps its line, and never smaller
-   than it is at the browser's own text size (19.2px, step 1 on the narrowest phone, in the page's
-   UX mode scale, which the host keeps). */
+   than at the browser's own text size in any UX mode (24px: step 1 on the narrowest phone, 19.2px,
+   in the largest mode's scale, 1.25), so a larger text never makes it smaller. */
 @media (max-width: 14rem) {
-  :host {
-    --_page-type-scale: var(--idg-ux-type-scale);
-  }
-
   .card {
     --idg-ux-type-scale: 1;
   }
@@ -304,9 +300,6 @@
   }
 
   .heading {
-    font-size: max(
-      19.2px * var(--_page-type-scale),
-      min(var(--idg-font-size-step-1), (100vw - 4rem) / 8)
-    );
+    font-size: max(24px, min(var(--idg-font-size-step-1), (100vw - 4rem) / 8));
   }
 }
