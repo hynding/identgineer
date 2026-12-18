@@ -15,26 +15,31 @@
 .size-xs {
   --_size: 1.25rem;
   --_text: var(--idg-font-size-step-neg1);
+  --_least-text: 13.328px;
 }
 
 .size-sm {
   --_size: 1.75rem;
   --_text: var(--idg-font-size-step-0);
+  --_least-text: 16px;
 }
 
 .size-md {
   --_size: 2.5rem;
   --_text: var(--idg-font-size-step-2);
+  --_least-text: 23.04px;
 }
 
 .size-lg {
   --_size: 3.5rem;
   --_text: var(--idg-font-size-step-3);
+  --_least-text: 27.648px;
 }
 
 .size-xl {
   --_size: 5rem;
   --_text: var(--idg-font-size-step-5);
+  --_least-text: 39.808px;
 }
 
 /* The image keeps the logo's proportions at a fixed height. Its width and height attributes give it
@@ -86,10 +91,14 @@
    and the padding, which grow with the text, are taken out of the window. A media query measures in
    the browser's own text size, and no phone is below 14rem at normal size (320px is 20rem), so below
    it a wordmark is no larger than an eighth of the window less 3rem (a page's gutters),
-   so that a word of up to ten capitals in a wide face keeps its line. */
+   so that a word of up to ten capitals in a wide face keeps its line, and never smaller than it is
+   at the browser's own text size (its step on the narrowest phone, in the UX mode's scale). */
 @media (max-width: 14rem) {
   .wordmark {
-    font-size: min(calc(var(--_text) * var(--idg-ux-type-scale)), (100vw - 3rem) / 8);
+    font-size: max(
+      var(--_least-text) * var(--idg-ux-type-scale),
+      min(calc(var(--_text) * var(--idg-ux-type-scale)), (100vw - 3rem) / 8)
+    );
   }
 }
 

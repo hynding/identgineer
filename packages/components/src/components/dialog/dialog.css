@@ -278,9 +278,14 @@
   }
 
   /* The heading takes the size of the text (shrinking, as above, for a word wider than a ninth of
-     the row). */
+     the row), and never less than it is at the browser's own text size (23.04px, step 2 on the
+     narrowest phone, in the UX mode's scale): the row narrows as the text grows, and past that a
+     longer word breaks instead of the heading growing smaller. */
   .heading {
-    font-size: min(calc(var(--idg-font-size-step-0) * var(--idg-ux-type-scale)), 100cqi / 9);
+    font-size: max(
+      23.04px * var(--idg-ux-type-scale),
+      min(calc(var(--idg-font-size-step-0) * var(--idg-ux-type-scale)), 100cqi / 9)
+    );
   }
 }
 
