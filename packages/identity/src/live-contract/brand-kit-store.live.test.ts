@@ -205,7 +205,9 @@ describe.skipIf(liveBackend === undefined)(
       expect((await rejection(other.store.update(documentId, kitOf({ name: "Taken" })))).code).toBe(
         "not-found",
       );
-      expect((await rejection(other.store.remove(documentId))).code).toBe("not-found");
+      // A delete the caller may not see answers 204, as one of a kit that is gone does: it deletes
+      // nothing and tells nothing.
+      await other.store.remove(documentId);
       expect(recordOf(await owner.store.get(documentId)).kit).toEqual(kit);
     });
 
@@ -229,7 +231,8 @@ describe.skipIf(liveBackend === undefined)(
       expect((await rejection(other.store.update(documentId, kitOf({ name: "Taken" })))).code).toBe(
         "not-found",
       );
-      expect((await rejection(other.store.remove(documentId))).code).toBe("not-found");
+      await other.store.remove(documentId);
+      expect(recordOf(await owner.store.get(documentId)).kit).toEqual(kit);
       const change = { body: { data: { name: "Taken" } } };
       expect((await raw("PUT", `/api/brand-kits/${documentId}`, change)).status).toBe(403);
       expect((await raw("DELETE", `/api/brand-kits/${documentId}`)).status).toBe(403);
@@ -285,7 +288,7 @@ describe.skipIf(liveBackend === undefined)(
       }
     });
 
-    it("sets the owner from the session, whatever owner a client sends", async () => {
+    it("sets the owner from the session, and refuses a body naming one", async () => {
       const owner = await signedInUser("kit-claim");
       const target = await signedInUser("kit-target");
       const data = {
@@ -296,10 +299,16 @@ describe.skipIf(liveBackend === undefined)(
         corners: "soft",
         tone: "calm",
       };
-      const created = await raw("POST", "/api/brand-kits", {
+      // A body naming the owner is refused (400 Invalid key owner), as the user type is not readable.
+      const claimed = await raw("POST", "/api/brand-kits", {
         jwt: owner.jwt,
         body: { data: { ...data, owner: target.id } },
       });
+      expect(claimed.status).toBe(400);
+      expect(claimed.text).toContain("Invalid key owner");
+      expect(await allDocumentIds(target.store.list)).toEqual([]);
+      expect(await allDocumentIds(owner.store.list)).toEqual([]);
+      const created = await raw("POST", "/api/brand-kits", { jwt: owner.jwt, body: { data } });
       expect(created.status).toBe(201);
       const { documentId } = (JSON.parse(created.text) as { data: { documentId: string } }).data;
       expect((await rejection(target.store.get(documentId))).code).toBe("not-found");
@@ -309,7 +318,8 @@ describe.skipIf(liveBackend === undefined)(
         jwt: owner.jwt,
         body: { data: { owner: target.id } },
       });
-      expect(moved.status).toBe(200);
+      expect(moved.status).toBe(400);
+      expect(moved.text).toContain("Invalid key owner");
       expect((await rejection(target.store.get(documentId))).code).toBe("not-found");
       expect(await allDocumentIds(target.store.list)).toEqual([]);
       expect(await allDocumentIds(owner.store.list)).toEqual([documentId]);
