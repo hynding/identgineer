@@ -769,6 +769,23 @@ test.describe("the sandbox", () => {
     ).toContain(true);
   });
 
+  // The element "Start again" removes is not the visitor's any more: what it fires as it goes (a
+  // popover open as it is removed fires its close) is not logged (issue 86, 96-4).
+  test("logs nothing that the element removed by Start again fires as it goes", async ({
+    page,
+  }) => {
+    const frame = await openSandbox(page, "/sandbox/#component=idg-popover");
+    await measured(page);
+    await frame.locator("idg-popover [slot=trigger]").click();
+    await expect(page.locator(".sandbox-log li")).toHaveText(["idgOpen null"]);
+    const button = page.getByRole("button", { name: "Start again" });
+    await button.scrollIntoViewIfNeeded();
+    await button.click();
+    await measured(page);
+    await page.waitForTimeout(300);
+    await expect(page.locator(".sandbox-log li")).toHaveText(["idgOpen null"]);
+  });
+
   test("logs each event the component fires, its detail as text", async ({ page }) => {
     const frame = await openSandbox(page, "/sandbox/#component=idg-checkbox");
     await measured(page);
