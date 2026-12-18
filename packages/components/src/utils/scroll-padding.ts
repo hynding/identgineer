@@ -111,3 +111,21 @@ function targetWhereTheAddressPutIt(document: Document, bar: number): Element | 
   const there = [margin, padding + margin].some((place) => Math.abs(top - place) < SAME_PLACE);
   return there && top < bar - SAME_PLACE ? target : undefined;
 }
+
+/**
+ * Brings the element the address names into view when the shell that holds it first renders, and
+ * the page has not moved from the top since it opened. A page that is not prerendered lays a
+ * shell's content out only once the shell has rendered, after the browser has given up placing the
+ * element, so the page is left at the top with the element far below. A prerendered page was
+ * placed by the browser and is not at the top, unless the element was already in view there, where
+ * this moves nothing. A page reloaded or returned to keeps the place the browser gave back.
+ */
+export function revealAddressTarget(document: Document, host: Element): void {
+  const view = document.defaultView;
+  if (document.location.hash === "" || view?.scrollY !== 0) return;
+  const [entry] = view.performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
+  if (entry !== undefined && entry.type !== "navigate") return;
+  const target = document.querySelector(":target");
+  if (target && host.contains(target))
+    target.scrollIntoView({ block: "start", behavior: "instant" });
+}

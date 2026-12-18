@@ -1324,7 +1324,11 @@ nothing is pinned). A page opened at an address that names a section is placed b
 any bar is measured, under the room the token gives; once the first bar is measured the layout
 scrolls the section back into view (no smooth scroll, the scroll padding respected) if the page is
 still where the address left it and the bar covers the section, and leaves a visitor who has scrolled
-since where they are. A bar of one row is measured within a pixel or so of the token and covers
+since where they are. A page that is not prerendered lays out a shell's content only once the
+shell has rendered, after the browser has placed the section, so each shell, as it first renders,
+brings a section it holds into view if the page is still at the top it opened at, whether the shell
+is the page or embedded in it; a page reloaded or returned to keeps the place the browser gave
+back. A bar of one row is measured within a pixel or so of the token and covers
 nothing, so the page does not move as it hydrates. A shell that is embedded in the page publishes
 nothing, as it pins nothing for the page, takes no part of the root's scroll padding, and its own links and actions are kept clear of the page's bar like any content. The browser
 would otherwise treat the pinned bar's own controls as too near the top and scroll the page up

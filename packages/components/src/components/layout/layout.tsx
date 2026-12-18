@@ -12,7 +12,12 @@ import {
 import { reflectControls } from "../../utils/aria-reflection";
 import { deepActiveElement, firstFocusable, isWithin } from "../../utils/focus";
 import { lockScroll, unlockScroll } from "../../utils/scroll-lock";
-import { pinInset, releaseScrollPadding, reserveScrollPadding } from "../../utils/scroll-padding";
+import {
+  pinInset,
+  releaseScrollPadding,
+  reserveScrollPadding,
+  revealAddressTarget,
+} from "../../utils/scroll-padding";
 import { itemsInSlot, watchItems } from "../../utils/slot-items";
 import {
   navigationModeOf,
@@ -212,6 +217,7 @@ export class IdgLayout {
   componentDidLoad(): void {
     this.loaded = true;
     this.readPresence();
+    revealAddressTarget(document, this.host);
     this.observeSizes();
     this.readSizes();
     // The attribute was in the markup, so nothing changed for the watcher to see.
