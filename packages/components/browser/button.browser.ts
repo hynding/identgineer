@@ -112,10 +112,11 @@ test.describe("idg-button aria-disabled", () => {
     await open(page);
     const changes = await page.locator("#blocked-loading").evaluate(async (host) => {
       const button = host as HTMLElement & { variant: string; loading: boolean };
-      const control = host.shadowRoot!.querySelector("button")!;
+      const control = host.shadowRoot?.querySelector("button");
+      if (!control) throw new Error("no control");
       const written: (string | null)[] = [];
       const observer = new MutationObserver((records) => {
-        for (const record of records) written.push(control.getAttribute("aria-disabled"));
+        written.push(...records.map(() => control.getAttribute("aria-disabled")));
       });
       observer.observe(control, { attributes: true, attributeFilter: ["aria-disabled"] });
       const rendered = () => new Promise((resolve) => setTimeout(resolve, 50));
@@ -141,7 +142,7 @@ test.describe("idg-button loading", () => {
       const icon = document.createElement("span");
       icon.slot = "start";
       icon.textContent = "+";
-      document.querySelector("#live-reset")!.append(icon);
+      document.querySelector("#live-reset")?.append(icon);
     });
     for (const [id, label] of [
       ["live-submit", /^Submit$/],
@@ -157,8 +158,9 @@ test.describe("idg-button loading", () => {
       expect(await control.boundingBox(), id).toEqual(idle);
       await expect(control).toHaveAccessibleName(label);
       const spinner = await host.locator(".spinner").boundingBox();
-      expect(spinner!.x, id).toBeGreaterThanOrEqual(idle!.x);
-      expect(spinner!.x + spinner!.width, id).toBeLessThanOrEqual(idle!.x + idle!.width);
+      if (!spinner || !idle) throw new Error(`${id}: no box`);
+      expect(spinner.x, id).toBeGreaterThanOrEqual(idle.x);
+      expect(spinner.x + spinner.width, id).toBeLessThanOrEqual(idle.x + idle.width);
     }
   });
 });
