@@ -786,6 +786,23 @@ test.describe("the sandbox", () => {
     await expect(page.locator(".sandbox-log li")).toHaveText(["idgOpen null"]);
   });
 
+  // A dialog closed inside the preview has nothing there to open it again: its `open` control is
+  // read back, so the control says it is closed and ticking it opens it (issue 86, 96-5).
+  test("reads a dialog closed inside the preview back into its open control", async ({ page }) => {
+    const frame = await openSandbox(
+      page,
+      "/sandbox/#v=1&component=idg-dialog&prop.heading=Discard&prop.open=true&slot=Lost",
+    );
+    await measured(page);
+    await expect(control(page, "checkbox", "open")).toBeChecked();
+    await frame.locator("idg-dialog").getByRole("button").first().press("Escape");
+    await expect.poll(() => visitorState(frame, "idg-dialog")).toMatchObject({ dialog: false });
+    await expect(control(page, "checkbox", "open")).not.toBeChecked();
+    await expect.poll(() => page.evaluate(() => location.hash)).not.toContain("prop.open=true");
+    await control(page, "checkbox", "open").check();
+    await expect.poll(() => visitorState(frame, "idg-dialog")).toMatchObject({ dialog: true });
+  });
+
   test("logs each event the component fires, its detail as text", async ({ page }) => {
     const frame = await openSandbox(page, "/sandbox/#component=idg-checkbox");
     await measured(page);
