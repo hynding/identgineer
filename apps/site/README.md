@@ -504,10 +504,10 @@ events, which the log shows. Setting the control again (off, then on) draws the 
   `browser/sandbox-bar.browser.ts` holds it to 64px at 1440x900, 1536x864, 1366x768, 1280x800,
   1280x720, 1024x768 and 390x844). In another design, layout or UX mode of the page the closed bar adds
   from 50 to 100px at 390px and 51 to 76px at 1440px, with the default preview look; a long preview look
-  wraps it further, and so does text at 200%. The closed bar pushes the previewed component below
-  the fold on load at 1440x900, 1536x864, 1024x768 and 390x844, where main showed 46, 21, 40 and 13px
-  of it (main showed none at 1366x768, 1280x800 and 1280x720), and no test says it is in view; the
-  page's top is issue 114. Opened, its eight controls are two rows of four from 64rem of window where
+  wraps it further, and so does text at 200%. The page's heading is in its content, not a hero, and
+  the links to the demos come after the workbench, so the previewed component is whole in the window
+  as the page loads at 1280x720, 1280x800, 1366x768, 1440x900, 1536x864, 1920x1080 and 390x844
+  (`browser/sandbox.browser.ts`, issue 114). Opened, its eight controls are two rows of four from 64rem of window where
   the sandbox's column is 40rem or more (so each cell holds the follow button's longest word and its
   padding: four columns fit, each control within its cell, from a column of 37.4rem in the widest
   design, Brutalist in the focus mode, its capitals measured without the site's fonts, 36.4rem with
@@ -2357,11 +2357,10 @@ its row; that it fits at 320px in every design, layout and UX mode at 100% text 
 the browser's own text size), no box of it scrolling sideways, nothing cut or spilled, and no word
 broken inside itself at 100% (at 200% names, values, the look in words and the headings may break
 inside a word where the column Bento leaves, under 11rem, cannot hold it whole); and axe in the eight layouts, light and
-dark. The page has a layout shift of its own as it hydrates, and it is main's, not the
-inspector's: at 768x1024 the preview stage's note ("Loading the preview…", `p.sandbox-stage-note`)
-collapses from 78px to nothing and shifts the page on most loads (85 to 95% of them, with
-`inspect=1` in the address or not, on main and on this branch alike; issue 127), and now and then
-a larger one is seen higher up the page and in its bar. The shift tests therefore count only those
+dark. The preview stage's note ("Loading the preview…",
+`p.sandbox-stage-note`) is set at the top of the stage, where the frame's measuring does not move it
+(issue 127; `browser/sandbox.browser.ts` holds its place through every change of the stage's
+classes). The shift tests therefore count only those
 that touch the inspector's section. The unit tests hold the filter, the look in words, the probe (every value of
 the registry, its element taken out again, equal to `showVariation`'s attributes), the address's
 `inspect` and the manifest against the token names, and that the inspector's stylesheet has no rule
@@ -2379,8 +2378,7 @@ frame is not in the page or fetched until Compare is on and is gone when it is o
 (written, reloaded, shared into a new context) and back and forward; that nothing above the stage,
 fixed and sticky elements and the shell's shadow root among them, moves in window coordinates as
 Compare is turned on and off, at six window sizes; that the page has no layout shift at the preview
-or below as it loads with `compare=1`, at seven window sizes (the stage note of a single preview
-collapsing as its frame is shown, issue 127, is main's and is left out); the inspector's marks,
+or below as it loads with `compare=1`, at seven window sizes, counting the preview's own box and every shift that names no element; the inspector's marks,
 equal to the values read from each frame's own document, its list of only those that differ, and
 either side's values equal to a page of that look alone; that it fits from 320 to 1920px in every
 design, layout and UX mode at 100% and 200% text with both bars open; and axe in the eight
