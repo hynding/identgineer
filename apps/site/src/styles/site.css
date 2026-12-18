@@ -1366,6 +1366,20 @@ figcaption {
   line-height: var(--idg-font-line-height-tight);
 }
 
+/* The hero narrows as a larger text size grows its gutters and padding. A media query measures in
+   the browser's own text size, and no phone is below 14rem at normal size (320px is 20rem), so
+   below it the heading is never smaller than at the browser's own size on the narrowest phone in
+   any layout and UX mode (31.68px: 11cqi of the widest hero a 320px window leaves, 288px), so a
+   larger text never makes it smaller; past that a longer word breaks. */
+@media (max-width: 14rem) {
+  .site-layout .page-hero h1 {
+    font-size: max(
+      31.68px,
+      min(calc(var(--idg-font-size-step-5) * var(--idg-ux-type-scale)), 11cqi)
+    );
+  }
+}
+
 /* The room the reading page has, which decides whether the guide sits beside the article. */
 .reading {
   container: reading / inline-size;
