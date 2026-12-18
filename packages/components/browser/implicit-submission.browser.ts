@@ -72,12 +72,28 @@ test.describe("Enter in an idg-input submits as Enter in a native input does", (
     expect(await pressEnter(page, "idg-idg-loading")).toEqual(native);
   });
 
-  test("Enter in a native field submits past an available idg-button, with no submitter", async ({
+  test("Enter in a native field clicks an available idg-button that is the default button, once", async ({
     page,
   }) => {
     await open(page);
+    // A form-associated element cannot be a SubmitEvent's submitter, so it is null, as for a click.
     expect(await pressEnter(page, "mixed-idg-button")).toEqual({
       submits: 1,
+      submitter: null,
+      clicks: 1,
+    });
+    // With two text fields as well, as a native default button is pressed.
+    const native = await pressEnter(page, "native-two-button");
+    expect(native).toEqual({ submits: 1, submitter: "Go", clicks: 1 });
+    expect(await pressEnter(page, "mixed-two-idg-button")).toEqual({ ...native, submitter: null });
+  });
+
+  test("Enter with Control in a native field beside an idg-button submits nothing", async ({
+    page,
+  }) => {
+    await open(page);
+    expect(await pressEnter(page, "mixed-idg-button", "Control+Enter")).toEqual({
+      submits: 0,
       submitter: null,
       clicks: 0,
     });

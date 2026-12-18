@@ -22,7 +22,6 @@ import { BrandLogoSize, BrandLogoVariant } from "./components/brand-logo/brand-l
 import { BrandSwatchesTheme } from "./components/brand-swatches/brand-swatches-types";
 import { BreadcrumbSeparator } from "./components/breadcrumb/breadcrumb-options";
 import { ButtonSize, ButtonType, ButtonVariant } from "./components/button/button-options";
-import { Element } from "@stencil/core";
 import { CardPadding, CardVariant } from "./components/card/card-options";
 import { CheckedDetail, RadioSelectDetail, ValueDetail } from "./utils/event-details";
 import { GapStep, SizeStep } from "./utils/layout-steps";
@@ -88,7 +87,6 @@ export { BrandLogoSize, BrandLogoVariant } from "./components/brand-logo/brand-l
 export { BrandSwatchesTheme } from "./components/brand-swatches/brand-swatches-types";
 export { BreadcrumbSeparator } from "./components/breadcrumb/breadcrumb-options";
 export { ButtonSize, ButtonType, ButtonVariant } from "./components/button/button-options";
-export { Element } from "@stencil/core";
 export { CardPadding, CardVariant } from "./components/card/card-options";
 export { CheckedDetail, RadioSelectDetail, ValueDetail } from "./utils/event-details";
 export { GapStep, SizeStep } from "./utils/layout-steps";
@@ -677,8 +675,8 @@ export namespace Components {
      * @a11yKeyboard Tab focuses it; Enter and Space activate a button, and Enter follows a link.
      * `disabled` takes it out of the tab order; `unavailable` and `loading` keep it focusable and
      * make a press do nothing. A submit or reset button acts on its form. As its form's default
-     * button (its first submit button), one that is disabled, busy or unavailable keeps Enter in a
-     * single-line field of the form from submitting it.
+     * button (its first submit button) it is what Enter in a single-line field of the form presses,
+     * and one that is disabled, busy or unavailable submits nothing.
      * @a11yName Named by its default slot. The spinner and a `shortcut` hint are hidden from assistive
      * technology, and `shortcut` is also given as `aria-keyshortcuts`. `accessible-description` is
      * read as its description, not part of its name.
@@ -1012,7 +1010,7 @@ export namespace Components {
           * Opens the dialog when `modal`; otherwise moves focus to the panel's heading. Without a consent object there is nothing to choose, so it does nothing and says `false`.
           * @param opener - The element that opened the dialog, which focus goes back to when it closes; by default what has focus as it opens. A browser that does not focus a button it clicks (Safari) leaves focus on the page's body, which is no place to give it back to.
          */
-        "open": (opener?: Element) => Promise<boolean>;
+        "open": (opener?: HTMLElement) => Promise<boolean>;
     }
     /**
      * A block at least as tall as `min-height` that centres its content, with optional regions pinned
@@ -1103,12 +1101,12 @@ export namespace Components {
           * Opens the dialog without a modal: the page stays usable and focus is not contained. Focus goes back to `opener` when it closes, where given, else to what had focus as it opened.
           * @param opener - The element that opened the dialog. A browser that does not focus a button it clicks (Safari) leaves focus on the page's body, which is no place to give it back to.
          */
-        "show": (opener?: Element) => Promise<void>;
+        "show": (opener?: HTMLElement) => Promise<void>;
         /**
           * Opens the dialog as a modal: the rest of the page is inert until it closes. Focus goes back to `opener` when it closes, where given, else to what had focus as it opened.
           * @param opener - The element that opened the dialog. A browser that does not focus a button it clicks (Safari) leaves focus on the page's body, which is no place to give it back to.
          */
-        "showModal": (opener?: Element) => Promise<void>;
+        "showModal": (opener?: HTMLElement) => Promise<void>;
         /**
           * Width: `sm`, `md`, `lg`, or `full` for the whole viewport less a margin.
           * @default "md"
@@ -3422,8 +3420,8 @@ declare global {
      * @a11yKeyboard Tab focuses it; Enter and Space activate a button, and Enter follows a link.
      * `disabled` takes it out of the tab order; `unavailable` and `loading` keep it focusable and
      * make a press do nothing. A submit or reset button acts on its form. As its form's default
-     * button (its first submit button), one that is disabled, busy or unavailable keeps Enter in a
-     * single-line field of the form from submitting it.
+     * button (its first submit button) it is what Enter in a single-line field of the form presses,
+     * and one that is disabled, busy or unavailable submits nothing.
      * @a11yName Named by its default slot. The spinner and a `shortcut` hint are hidden from assistive
      * technology, and `shortcut` is also given as `aria-keyshortcuts`. `accessible-description` is
      * read as its description, not part of its name.
@@ -5430,8 +5428,8 @@ declare namespace LocalJSX {
      * @a11yKeyboard Tab focuses it; Enter and Space activate a button, and Enter follows a link.
      * `disabled` takes it out of the tab order; `unavailable` and `loading` keep it focusable and
      * make a press do nothing. A submit or reset button acts on its form. As its form's default
-     * button (its first submit button), one that is disabled, busy or unavailable keeps Enter in a
-     * single-line field of the form from submitting it.
+     * button (its first submit button) it is what Enter in a single-line field of the form presses,
+     * and one that is disabled, busy or unavailable submits nothing.
      * @a11yName Named by its default slot. The spinner and a `shortcut` hint are hidden from assistive
      * technology, and `shortcut` is also given as `aria-keyshortcuts`. `accessible-description` is
      * read as its description, not part of its name.
@@ -8516,8 +8514,8 @@ declare module "@stencil/core" {
              * @a11yKeyboard Tab focuses it; Enter and Space activate a button, and Enter follows a link.
              * `disabled` takes it out of the tab order; `unavailable` and `loading` keep it focusable and
              * make a press do nothing. A submit or reset button acts on its form. As its form's default
-             * button (its first submit button), one that is disabled, busy or unavailable keeps Enter in a
-             * single-line field of the form from submitting it.
+             * button (its first submit button) it is what Enter in a single-line field of the form presses,
+             * and one that is disabled, busy or unavailable submits nothing.
              * @a11yName Named by its default slot. The spinner and a `shortcut` hint are hidden from assistive
              * technology, and `shortcut` is also given as `aria-keyshortcuts`. `accessible-description` is
              * read as its description, not part of its name.
