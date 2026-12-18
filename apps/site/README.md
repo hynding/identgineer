@@ -1828,7 +1828,7 @@ hundred, from all 103 pages measured with `node lighthouse/run.ts` in full Chrom
 The site's stylesheet and the preview frame's are now served without their comments, as the
 sandbox page's own one was (below; `checks/built-site.test.ts` holds each to its source less its
 comments), which took every page of the shell to 18,982 bytes of style, 9,004 fewer, and the
-sandbox to 30,218; the limits above were measured before that and are not lowered. The same change
+sandbox to 30,223; the limits above were measured before that and are not lowered. The same change
 of the shell (the header the first paint waits for, a section the address names brought into view
 as its shell renders) costs every page 152 to 233 bytes of JavaScript and 76 to 154 of document,
 and the reset page, which draws both of its forms and the warning for a link that is not one,
