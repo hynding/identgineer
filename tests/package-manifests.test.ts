@@ -30,6 +30,7 @@ const manifestOf = (directory: ShippedPackageDirectory): Manifest =>
 const WORKSPACE_ONLY_ENTRIES: Partial<Record<ShippedPackageDirectory, readonly string[]>> = {
   components: [
     "./button-look",
+    "./css-whitespace",
     "./bundles",
     "./stencil-workspace-sources",
     "./browser/without-calc-size",
