@@ -14,6 +14,7 @@ import {
 import { namedByContent } from "../scripts/content-names";
 import { HTACCESS_FILE, htaccess } from "../scripts/htaccess";
 import { SECURITY_TXT_FILE, securityTxt } from "../scripts/security-txt";
+import { withoutComments } from "../scripts/strip-css-comments";
 import { CONTENT_TYPES } from "../scripts/static-server";
 import { BACKEND_META, TRACKING_KEY_META, siteBackendFrom } from "../src/account/backend";
 import { styleAttributesWrittenIn } from "./markup-style-attributes";
@@ -577,6 +578,21 @@ describe.skipIf(!built)("the built site", () => {
     }
     expect(filesIn(WWW).filter((file) => !needed.has(file))).toEqual([]);
   });
+
+  // Every page loads the site's stylesheet, and the sandbox's frame its own: their comments are for
+  // the source, so they are served as the source's rules alone.
+  it.each(["assets/site.css", "assets/sandbox-frame.css"])(
+    "serves %s as its source's rules without the comments",
+    (sheet) => {
+      const css = readFileSync(join(WWW, sheet), "utf8");
+      const source = readFileSync(
+        fileURLToPath(new URL(`../src/styles/${sheet.slice("assets/".length)}`, import.meta.url)),
+        "utf8",
+      );
+      expect(css).not.toContain("/*");
+      expect(css).toBe(withoutComments(source));
+    },
+  );
 
   // The token inspector's stylesheet is fetched as the inspector is opened, so the sandbox's page
   // links nothing of it and carries none of its rules, and it is served as small as the page's own
