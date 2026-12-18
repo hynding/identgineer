@@ -173,7 +173,9 @@ export function misfitsOf(page: Page, scope?: string, breaksWords?: string): Pro
           }
         }
       };
-      findCovers(document);
+      // Only a page scrolled from its top has anything under a pinned box: at the top, what is drawn
+      // where the box is covers it.
+      if (window.scrollY > 0) findCovers(document);
       /**
        * The part of a box the page has not scrolled under a pinned box that spans it: a link under
        * the top bar is behind the bar, out of sight, not over the bar's links.
