@@ -152,7 +152,7 @@ describe("event ingestion", () => {
     expect(key.minLength).toBe(35);
   });
 
-  it("owns the ingest key on the server: a client need not send it, and what it sends is dropped", () => {
+  it("owns the ingest key on the server: a client need not send it, and may not", () => {
     // Not required, so a create without one passes validation; the beforeCreate hook issues it.
     expect(fieldOf("Property", "ingestKey").required).not.toBe(true);
     expect(ir.hooks).toContainEqual(
@@ -163,12 +163,9 @@ describe("event ingestion", () => {
         output: [{ name: "ingestKey", type: "string" }],
       }),
     );
-    // A key sent on a create or an update is taken out of the body before the controller reads it.
-    expect(ir.middlewares).toContainEqual({
-      name: "DropClientIngestKey",
-      contentType: "Property",
-      actions: ["create", "update"],
-    });
+    // The server alone writes it: a body naming it is refused, and the admin form shows it disabled.
+    expect(fieldOf("Property", "ingestKey").writable).toBe(false);
+    expect(ir.middlewares ?? []).toEqual([]);
   });
 
   it("allows only https origins on a property", () => {

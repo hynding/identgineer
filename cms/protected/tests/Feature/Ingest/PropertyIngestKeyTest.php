@@ -12,8 +12,9 @@ use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 /**
- * A property's ingest key is the server's, on strapi-php's content API: issued on create, never
- * taken from a client on create or update (DropClientIngestKey, IssueIngestKey).
+ * A property's ingest key is the server's, on strapi-php's content API: issued on create
+ * (IssueIngestKey), and refused in any body that names it (`writable: false` in camis.json), so no
+ * client chooses, changes, clears or probes one.
  */
 final class PropertyIngestKeyTest extends TestCase
 {
@@ -56,16 +57,15 @@ final class PropertyIngestKeyTest extends TestCase
         $this->assertSame($key, Property::query()->sole()->ingest_key);
     }
 
-    public function test_a_key_sent_on_create_is_ignored_so_two_owners_sending_one_value_both_succeed(): void
+    public function test_a_key_sent_on_create_is_refused_and_nothing_is_created(): void
     {
-        $alice = $this->create($this->signIn('alice'), ['ingestKey' => self::CHOSEN]);
-        $mallory = $this->create($this->signIn('mallory'), ['ingestKey' => self::CHOSEN]);
-        $alice->assertCreated();
-        $mallory->assertCreated();
-        $keys = [(string) $alice->json('data.ingestKey'), (string) $mallory->json('data.ingestKey')];
-        $this->assertNotContains(self::CHOSEN, $keys);
-        $this->assertNotSame($keys[0], $keys[1]);
-        $this->assertSame(0, Property::query()->where('ingest_key', self::CHOSEN)->count());
+        foreach ([self::CHOSEN, null, ''] as $sent) {
+            $this->create($this->signIn('alice'.count(User::all())), ['ingestKey' => $sent])
+                ->assertStatus(400)
+                ->assertJsonPath('error.name', 'ValidationError')
+                ->assertJsonPath('error.message', 'Invalid key ingestKey');
+        }
+        $this->assertSame(0, Property::query()->count());
     }
 
     public function test_an_update_cannot_change_or_clear_the_key_in_the_body_or_the_query(): void
@@ -75,22 +75,25 @@ final class PropertyIngestKeyTest extends TestCase
         $documentId = (string) $created->json('data.documentId');
         $issued = (string) $created->json('data.ingestKey');
         foreach ([self::CHOSEN, null, ''] as $sent) {
-            $this->withToken($token)->putJson('/api/properties/'.$documentId, ['data' => ['name' => 'Renamed', 'ingestKey' => $sent]])->assertOk();
+            $this->withToken($token)->putJson('/api/properties/'.$documentId, ['data' => ['name' => 'Renamed', 'ingestKey' => $sent]])
+                ->assertStatus(400)
+                ->assertJsonPath('error.message', 'Invalid key ingestKey');
         }
         $this->withToken($token)->putJson('/api/properties/'.$documentId.'?data[ingestKey]='.self::CHOSEN, ['data' => ['name' => 'Again']])->assertOk();
-        $this->withToken($token)->putJson('/api/properties/'.$documentId.'?data[ingestKey]='.self::CHOSEN, [])->assertSuccessful();
+        $this->withToken($token)->putJson('/api/properties/'.$documentId.'?data[ingestKey]='.self::CHOSEN, [])->assertStatus(400);
         $property = Property::query()->sole();
         $this->assertSame($issued, $property->ingest_key);
         $this->assertSame('Again', $property->name);
     }
 
-    public function test_a_key_taken_by_no_one_cannot_be_probed_through_the_unique_check(): void
+    public function test_a_key_cannot_be_probed_through_the_unique_check(): void
     {
         $alice = $this->create($this->signIn('alice'))->assertCreated();
-        // Sending Alice's own key on another create says nothing: it is dropped, and a fresh key issued.
+        // Sending Alice's own key on another create answers as any key does: refused, by its name alone.
         $probe = $this->create($this->signIn('mallory'), ['ingestKey' => (string) $alice->json('data.ingestKey')]);
-        $probe->assertCreated();
-        $this->assertNotSame($alice->json('data.ingestKey'), $probe->json('data.ingestKey'));
+        $guess = $this->create($this->signIn('trudy'), ['ingestKey' => self::CHOSEN]);
+        $this->assertSame([$guess->status(), $guess->json()], [$probe->status(), $probe->json()]);
+        $this->assertSame(1, Property::query()->count());
     }
 
     public function test_a_model_save_such_as_the_admin_panels_keeps_the_key_and_the_rest_of_the_change(): void
