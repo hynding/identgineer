@@ -208,9 +208,9 @@ const CONTEXTS: Readonly<
 // - idg-progress: the label's zero minimum and the label's and value's break-word;
 // - idg-stat: the delta's maximum and break-word, and, without calc-size() under 16rem of window,
 //   the figure's max-content width, its maximum and its breaking anywhere (main: break-word). The
-//   stat compared without calc-size() checks that the stat is the size it was wherever that rule
-//   applies; it does not check the threshold, since in the probe's contexts the rule leaves the
-//   stat's size as it was (a threshold raised to 60rem passes too);
+//   stat compared without calc-size() checks the fallback's other rules at 320 and 768px, where at
+//   100% text that rule does not apply; it does not check the rule's threshold either, since in the
+//   probe's contexts the rule leaves the stat's size as it was (a threshold of 60rem passes too);
 // - idg-button: the host's and the control's maximum, their minimum (no narrower than the longest
 //   word, unless the window is narrow against the text) and the padding's reach;
 // - idg-card: the padding's reach, the heading's break-word and the card's break-word up to 40rem
