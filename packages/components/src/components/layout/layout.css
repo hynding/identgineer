@@ -1296,18 +1296,11 @@
     color: inherit;
   }
 
-  /* In one column the brand has the header tile's first row to itself, the actions and the menu
-     button under it: beside the button, the name had a third of a phone's tile and was set smaller
-     than the page's text. */
+  /* In one column the brand has the header tile's first row to itself and the menu button the
+     next: beside the button, the name had a third of a phone's tile and was set smaller than the
+     page's text. The actions keep a row of their own, as a large menu button (pixel, focus) leaves
+     them too little room beside it. */
   .header {
-    grid-template-areas:
-      "brand brand"
-      "actions toggle"
-      "nav nav";
-  }
-
-  /* An open navigation is followed by the actions, as in the markup, so Tab never jumps back up. */
-  .header:has(.drawer[open]) {
     grid-template-areas:
       "brand brand"
       ". toggle"
@@ -1316,8 +1309,7 @@
   }
 
   @container idg-shell (min-inline-size: 40rem) {
-    .header,
-    .header:has(.drawer[open]) {
+    .header {
       grid-template-areas:
         "brand toggle"
         "nav nav"
