@@ -120,9 +120,6 @@ export function renderDocument({
     '<meta charset="utf-8">',
     policyMeta(assets.policyPlace),
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
-    // The first paint waits until the shell's header is whole, so it does not grow under the
-    // visitor as its items arrive; the rest of the page is painted as it comes.
-    `<link rel="expect" href="#${HEADER_END_ID}" blocking="render">`,
     // Before anything the page loads, so no request leaves with the address in its referrer.
     metadata.referrer === undefined ? "" : meta("name", "referrer", metadata.referrer),
     importMap(assets.importMap),
@@ -131,6 +128,9 @@ export function renderDocument({
     assets.inlineScript === undefined
       ? ""
       : `<script>${inlineScriptText(assets.inlineScript)}</script>`,
+    // The first paint waits until the shell's header is whole, so it does not grow under the
+    // visitor as its items arrive; the rest of the page is painted as it comes.
+    `<link rel="expect" href="#${HEADER_END_ID}" blocking="render">`,
     `<title>${escape(metadata.title)}</title>`,
     meta("name", "description", metadata.description),
     ...buildMeta.map(({ name, content }) => meta("name", name, content)),

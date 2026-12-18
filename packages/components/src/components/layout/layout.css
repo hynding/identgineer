@@ -915,11 +915,11 @@
     padding-block-start: 0;
   }
 
-  /* On a phone the hero starts one gap under the masthead, a gap that narrows with the window,
-     rather than under the masthead's own padding, the hero's margin and a whole section's gap. */
+  /* On a phone the hero starts one of the layout's gaps under the masthead, rather than under the
+     masthead's own padding, the hero's margin and a whole section's gap. */
   .hero {
     margin-block-start: 0;
-    padding-block: min(var(--_section), 10cqi);
+    padding-block: var(--idg-layout-gap);
     padding-inline: 0;
     border-radius: 0;
     border-block-end: var(--_rule);
