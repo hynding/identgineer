@@ -179,7 +179,10 @@ visitor:
   coordinates; `viewportClass` is a size bucket, not a resolution.
 - `properties` is flat and bounded by the wire format (32 values, strings of at most 1024 code
   points), and keeps only the keys the property's `allowedEvents` lists for the event (enforced by
-  the ingestion handler; camis cannot bound JSON).
+  the ingestion handler). The field's `maxBytes` (198,850, the JSON of the largest properties the
+  wire format allows, `tests/tracking-model.test.ts`) bounds it on strapi-php's API too; Strapi's
+  API and both admin forms take a longer value (camis' `jsonMaxBytes` gap), and no route but
+  ingestion writes events.
 - The visitor's `user` id that the tracking SDK may send is never stored.
 - Events older than the property's `retentionDays` are deleted by the `PurgeExpiredEvents` daily
   schedule.
