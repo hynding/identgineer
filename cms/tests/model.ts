@@ -48,6 +48,10 @@ export interface Field {
   relationKind?: string;
   target?: string;
   allowedTypes?: string[];
+  mimeTypes?: string[];
+  maxBytes?: number;
+  writable?: boolean | "create";
+  onDelete?: "restrict" | "cascade" | "setNull";
   private?: boolean;
   names?: { api?: string };
   inverse?: string;

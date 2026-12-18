@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contentTypeNamed, loadIr, type Field } from "./model";
+import { contentTypeNamed, loadIr, readCmsText, type Field } from "./model";
 
 const ir = loadIr();
 const OWNED = ["Profile", "BrandKit", "Property", "Event", "ConsentRecord"];
@@ -277,7 +277,23 @@ describe("the ingest key's rotation", () => {
 });
 
 describe("media", () => {
-  it("Profile.avatar accepts images only", () => {
+  // The types CAMIS_UPLOAD_ALLOWED_TYPES lets in (.env.example) and protected/public/.htaccess serves.
+  const IMAGES = ["image/png", "image/jpeg", "image/webp"];
+
+  it("Profile.avatar links images only, of the types uploads take", () => {
     expect(fieldOf("Profile", "avatar").allowedTypes).toEqual(["image"]);
+    expect(fieldOf("Profile", "avatar").mimeTypes).toEqual(IMAGES);
+  });
+
+  it("an SEO share image links images only, of the types uploads take", () => {
+    const shareImage = ir.components
+      .find((c) => c.name === "Seo")
+      ?.fields.find((f) => f.name === "shareImage");
+    expect(shareImage?.mimeTypes).toEqual(IMAGES);
+  });
+
+  it("names the types uploads take in .env.example", () => {
+    const allowed = /^CAMIS_UPLOAD_ALLOWED_TYPES=(.*)$/m.exec(readCmsText(".env.example"))?.[1];
+    expect(allowed?.split(",")).toEqual(IMAGES);
   });
 });

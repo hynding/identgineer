@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   EVENT_NAME_PATTERN,
   MAX_PATH_LENGTH,
+  MAX_PROPERTIES_PER_EVENT,
+  MAX_WIRE_STRING_LENGTH,
   MAX_TRACKING_BATCH_BYTES,
   PROPERTY_KEY_PATTERN,
 } from "../../packages/tracking/src/wire-format.ts";
@@ -118,5 +120,17 @@ describe("IngestEvent's declared guards", () => {
   it("throttles each client address", () => {
     const perMinute = ingestEvent().throttle?.perMinute ?? 0;
     expect(Number.isInteger(perMinute) && perMinute > 0).toBe(true);
+  });
+});
+
+describe("Event.properties", () => {
+  // The most bytes the JSON of the SDK's largest properties can take, as JavaScript writes it: each
+  // property a quoted key of 64 characters, a colon and a comma, and a quoted string whose every
+  // code point JSON.stringify can write as an escape of six bytes (a control character, a lone
+  // surrogate); no number, boolean or null is longer than such a string.
+  const LARGEST = 2 + MAX_PROPERTIES_PER_EVENT * (2 + 64 + 2 + 2 + MAX_WIRE_STRING_LENGTH * 6);
+
+  it("is bounded in bytes by the wire format's largest properties", () => {
+    expect(fieldOf("Event", "properties").maxBytes).toBe(LARGEST);
   });
 });
