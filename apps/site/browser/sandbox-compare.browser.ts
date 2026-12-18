@@ -161,6 +161,31 @@ test.describe("the compare view's two frames", () => {
       'Second look: idgChange {"checked": false, "value": "on"}',
     ]);
   });
+
+  // Each look keeps its own fifty, so a busy side does not push the other's out (issue 86, 133-3).
+  test("keep the last fifty events of each look, however busy the other", TAG, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const [first, second] = await openCompared(
+      page,
+      "/sandbox/#v=1&component=idg-checkbox&compare=1&compare.theme=ember",
+    );
+    await bothMeasured(page);
+    await second.locator("idg-checkbox").click();
+    await first.evaluate(() => {
+      const checkbox = document.querySelector("idg-checkbox");
+      for (let index = 0; index < 60; index += 1) {
+        checkbox?.dispatchEvent(new CustomEvent("idgChange", { detail: index }));
+      }
+    });
+    await expect(page.locator(".sandbox-log li").last()).toHaveText("First look: idgChange 59");
+    const items = await page.locator(".sandbox-log li").allTextContents();
+    expect(items.filter((item) => item.startsWith("First look: "))).toHaveLength(50);
+    expect(items.filter((item) => item.startsWith("Second look: "))).toEqual([
+      'Second look: idgChange {"checked": true, "value": "on"}',
+    ]);
+    expect(items[0]).toBe('Second look: idgChange {"checked": true, "value": "on"}');
+    expect(items[1]).toBe("First look: idgChange 10");
+  });
 });
 
 test.describe("the compare view's messages", () => {
