@@ -81,7 +81,7 @@ const FIRST_COMPONENT = "idg-button";
 const FRAME_ANSWER_MS = 8_000;
 /** The longest the page waits for an idle moment before it loads the frame anyway. */
 const FRAME_IDLE_WAIT_MS = 2_000;
-/** The events the log keeps, the newest last. */
+/** The events the log keeps of each look, the newest last. */
 const LOG_SIZE = 50;
 
 const FRAME_PATH = "/sandbox/frame/";
@@ -494,8 +494,11 @@ export class SiteSandboxPage {
     if (message.type === "ready") this.send(side, true);
     else if (message.type === "event") {
       const logged = { id: (this.nextEventId += 1), name: message.name, detail: message.detail };
+      // Each look keeps its own last events, so a busy one does not push the other's out.
+      const own = this.log.filter((kept) => (kept.side ?? "first") === side);
+      const dropped = own.length < LOG_SIZE ? undefined : own[0];
       this.log = [
-        ...this.log.slice(1 - LOG_SIZE),
+        ...this.log.filter((kept) => kept !== dropped),
         this.second === undefined ? logged : { ...logged, side },
       ];
     }
