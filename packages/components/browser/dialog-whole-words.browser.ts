@@ -7,7 +7,7 @@ import { setBrowserTextSize } from "./text-size";
 // A dialog's heading is its accessible name and is read first, and a button's label is read whole:
 // at the narrowest phone, at 100% and with the browser's text at 200%, in every design and UX mode,
 // the consent preferences' dialog wraps its heading and its buttons' labels between words, never
-// inside one.
+// inside one, with the question before an erase drawn as well, and its body never scrolls sideways.
 
 /**
  * The words of a preferences panel's heading (the dialog's, for the modal one) and of its buttons'
@@ -80,6 +80,16 @@ for (const percent of [100, 200]) {
         await applyAxes(page, { design, ux });
         await openPreferences(page);
         for (const word of await brokenWords(page)) broken.push(`${ux}: ${word}`);
+        // The question before an erase, with its own two buttons, in the same body.
+        await page.locator("#prefs-dialog").locator("idg-button.erase button").click();
+        await expect(page.locator("#prefs-dialog").locator(".confirm")).toBeVisible();
+        for (const word of await brokenWords(page)) broken.push(`${ux} confirming: ${word}`);
+        const sideways = await page
+          .locator("#prefs-dialog")
+          .locator("idg-dialog .body")
+          .evaluate((body) => body.scrollWidth - body.clientWidth);
+        if (sideways > 0)
+          broken.push(`${ux} confirming: the body scrolls ${String(sideways)}px sideways`);
         await closePreferences(page);
       }
       expect(broken).toEqual([]);

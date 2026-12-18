@@ -227,7 +227,8 @@ const CONTEXTS: Readonly<
 //   the dialog has at any window (the rule has no effect at 320px or more at 100% text, so any
 //   threshold raised into a phone's width is seen here);
 // - idg-consent-preferences: in a modal, the buttons' minimum of their longest word and no maximum
-//   (main: none and the room), which only a dialog's body holds, whose size the window sets;
+//   (main: none and the room), which only a dialog's body holds, whose size the window sets, and,
+//   under 14rem of window, the buttons' labels' size;
 // - idg-consent-banner: the buttons' minimum width (main: none, so a long label let a control
 //   overflow its host and overlap its neighbour);
 // - idg-alert: break-word on the content, and, under 14rem of window, the UX mode's type scale, the
@@ -308,7 +309,11 @@ const REFERENCE: Readonly<Record<string, string>> = {
       overflow-wrap: anywhere;
     }
     .body { position: static; overflow-wrap: anywhere; }`,
-  "idg-consent-preferences": `:host([modal]) .actions > idg-button { min-inline-size: 0; max-inline-size: 100%; }`,
+  "idg-consent-preferences": `
+    :host([modal]) .actions > idg-button { min-inline-size: 0; max-inline-size: 100%; }
+    .actions > idg-button::part(control) {
+      font-size: calc(var(--idg-font-size-step-0) * var(--idg-ux-type-scale));
+    }`,
   "idg-consent-banner": `.choices > idg-button { min-inline-size: 0; }`,
   "idg-alert": `
     .alert {
