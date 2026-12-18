@@ -450,7 +450,12 @@ const filesUnder = (dir) =>
  * the camis file each was written against (as camis' manifest gives it): camis writes them on every
  * build, so a change to camis' file stops the run until the protected one is read again.
  */
-const REPLACED = { "strapi-php": new Map(), strapi: new Map() };
+const REPLACED = {
+  "strapi-php": new Map([
+    ["public/.htaccess", "83ed81b783c8d54a460bb3831c2ab9d3ef0688674ac03dc6bdf213b3d1ebcb0c"],
+  ]),
+  strapi: new Map(),
+};
 
 /** The files camis writes on every build of the target in `dir`, with their sha256, by its manifest. */
 const overwrittenBy = (dir) => {

@@ -6,6 +6,13 @@
 # sends where it lacks them: its own answers and refusals, and an answer PHP sent before Laravel
 # could (index.php sends them too). Every directive here needs AllowOverride FileInfo, Options and
 # AuthConfig; a host that allows less answers every request with 500.
+#
+# camis writes a public/.htaccess of its own, which this file replaces whole (cms/scripts/live-backend.js
+# pins the sha256 of the one it was compared with). This one is stricter: it serves no upload but PNG,
+# JPEG and WebP (camis' serves other kinds as downloads), refuses every request without mod_rewrite or
+# mod_headers, adds HSTS and CORP to Apache's own answers, and redirects nothing. It takes camis'
+# rules that it lacked: no handler for a file Apache serves, and no source, type or image map or
+# send-as-is file.
 
 # Without rewriting, a leftover file would be served and nothing would reach Laravel; without
 # headers, Apache's own answers would go without them: refuse every request instead.
@@ -15,6 +22,13 @@
 <IfModule !mod_headers.c>
     Require all denied
 </IfModule>
+
+# A file Apache serves itself goes to no handler, whatever extension the host maps to one (PHP, a
+# type map, an image map, send-as-is, a handler added later): only the front controller runs. (From
+# camis' own public/.htaccess, which this file replaces.)
+<If "-f %{REQUEST_FILENAME} && %{REQUEST_FILENAME} != '%{CONTEXT_DOCUMENT_ROOT}/index.php' && %{REQUEST_FILENAME} != '%{CONTEXT_DOCUMENT_ROOT}/public/index.php'">
+    SetHandler default-handler
+</If>
 
 # No folder is ever listed, no file is guessed from a name without its extension, and Apache's own
 # error pages do not name its version.
@@ -42,8 +56,8 @@ ServerSignature Off
     # info, and runs the script, whatever that path ends with) is refused too, index.php's
     # included: Laravel needs none, as every request reaches index.php rewritten. (AcceptPathInfo
     # Off would refuse only for the handlers that read it; this refuses for all.)
-    RewriteRule ^(?!index\.php$).*\.(?:php\d*|phtml|phar|pht|phps|inc|cgi|pl|py|sh|s?html?|xhtml)(?:\.[^/]*)?$ - [NC,R=404,L]
-    RewriteCond %{REQUEST_FILENAME} \.(?:php\d*|phtml|phar|pht|phps|inc|cgi|pl|py|sh|s?html?|xhtml)(?:\.[^/]*)?$ [NC]
+    RewriteRule ^(?!index\.php$).*\.(?:php\d*|phtml|phar|pht|phps|pgif|inc|cgi|pl|py|sh|s?html?|xhtml|var|map|asis)(?:\.[^/]*)?$ - [NC,R=404,L]
+    RewriteCond %{REQUEST_FILENAME} \.(?:php\d*|phtml|phar|pht|phps|pgif|inc|cgi|pl|py|sh|s?html?|xhtml|var|map|asis)(?:\.[^/]*)?$ [NC]
     RewriteRule !^index\.php$ - [R=404,L]
 
     # What people upload is served only as the images the app accepts (CAMIS_UPLOAD_ALLOWED_TYPES:
@@ -62,7 +76,7 @@ ServerSignature Off
     # (a backup, an archive, a dump, an editor's copy, a host's configuration) is missing.
     RewriteCond %{REQUEST_FILENAME} -f
     RewriteCond %{REQUEST_FILENAME} !/(?:index\.php|robots\.txt|favicon\.ico)$
-    RewriteCond %{REQUEST_FILENAME} !\.(?:css|js|map|woff2?|ttf|otf|eot|svg|png|jpe?g|gif|webp|avif|ico)$ [NC]
+    RewriteCond %{REQUEST_FILENAME} !\.(?:css|js|woff2?|ttf|otf|eot|svg|png|jpe?g|gif|webp|avif|ico)$ [NC]
     RewriteRule !^(?:uploads|storage|\.well-known)/ - [R=404,L]
 
     # Handle Authorization Header

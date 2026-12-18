@@ -542,8 +542,12 @@ const UPLOAD_FOLDERS = readFileSync(
 );
 const GOING_LIVE = readFileSync(new URL("../../docs/GOING-LIVE.md", import.meta.url), "utf8");
 
-/** A `.htaccess` that hands images to a script handler, as one put in an upload folder could. */
-const CHILD_HTACCESS = "RewriteEngine On\nOptions +ExecCGI\nAddHandler cgi-script .png\n";
+/**
+ * A `.htaccess` that hands images to a script handler, as one put in an upload folder could: in an
+ * `<If>` of its own, which Apache applies after public/.htaccess's.
+ */
+const CHILD_HTACCESS =
+  'RewriteEngine On\nOptions +ExecCGI\n<If "true">\n    SetHandler cgi-script\n</If>\n';
 
 /** Both upload folders, as served: uploads/, and storage/, storage:link's link to storage/app/public. */
 const UPLOADED_SCRIPTS = ["/uploads/y.png", "/storage/y.png"];
