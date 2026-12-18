@@ -1306,7 +1306,8 @@ stalls on a stylesheet does. The marker is about 17 to 19 KB into each page as g
 What comes after the marker is laid out where it will stay. The home page's hero has its columns
 before its showcase arrives (at most two, so its text keeps the one it has beside the showcase), and
 a hero still arriving starts where it will once whole rather than centred on what has come (the
-immersive layout). The content's and the related items' regions are not drawn until their own
+immersive layout), its showcase laid out unseen until the hero is whole (beside the text it is
+centred on the row, so it would move up as each card came). The content's and the related items' regions are not drawn until their own
 content has come, nor the footer's: empty, under a hero still arriving, they would be pushed down
 the window as it came (issue 140).
 
