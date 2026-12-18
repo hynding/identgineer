@@ -283,6 +283,11 @@ function writeAssets(backend: SiteBackend | undefined): void {
   // The rules that draw a table as cards are written from the widths the content code names, so a
   // page carries them in its head, as a stylesheet, whichever of its blocks is a table.
   write("assets/table-cards.css", tableCardsCss());
+  // Every page loads the site's stylesheet: its comments, for the source, were most of its bytes.
+  for (const sheet of ["site.css", "sandbox-frame.css"]) {
+    const source = readFileSync(join(SITE, "src/styles", sheet), "utf8");
+    write(`assets/${sheet}`, strippedStylesheet(source));
+  }
   write(SANDBOX_STYLESHEET.slice(1), sandboxStylesheet());
   write(
     INSPECTOR_STYLESHEET.slice(1),
