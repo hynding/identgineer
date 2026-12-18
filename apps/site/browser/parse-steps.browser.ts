@@ -76,7 +76,9 @@ test.describe("the page as the parser reaches each step", () => {
             await page.setViewportSize(size);
             await page.goto(`${path}?idg-layout=${layout}${hash}`, { waitUntil: "commit" });
             // Polled by time: frames are what the page may not have yet.
-            await page.waitForFunction(() => document.body !== null, null, { polling: 100 });
+            await page.waitForFunction(() => document.querySelector("body") !== null, null, {
+              polling: 100,
+            });
             // Two frames with what the page has so far, where the browser may paint: until the
             // shell's header is whole no frame may come, so the wait also ends after a second.
             await page.evaluate(
