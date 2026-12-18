@@ -5,7 +5,7 @@ export type ResetCode =
   | { readonly kind: "invalid" };
 
 /** The identity client sends a reset code of up to 512 visible characters; camis issues 128. */
-const CODE = /^[A-Za-z0-9_-]{1,512}$/;
+export const CODE = /^[A-Za-z0-9_-]{1,512}$/;
 
 interface Address {
   readonly pathname: string;

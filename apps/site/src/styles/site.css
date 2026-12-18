@@ -2950,6 +2950,20 @@ site-account-link {
   background: var(--idg-color-bg-subtle);
 }
 
+/* The reset page holds the warning for a link that is not one, and both of its forms, and hides what
+   its address does not ask for. Opened from a reset email's link, it draws what it will once its
+   script has read the code from the first paint, by the mark its head's script sets on the root
+   (src/account/reset-mark.ts) and the page takes off once it has drawn the same, so nothing is added
+   or taken away as the page hydrates. */
+:root[data-reset-code="code"] .account-form > idg-password-reset[mode="complete"],
+:root[data-reset-code="invalid"] .account-form > .reset-invalid {
+  display: block;
+}
+
+:root[data-reset-code="code"] .account-form > idg-password-reset[mode="request"] {
+  display: none;
+}
+
 /* The links a form takes in its slots (the reset, registering, signing in) are the site's links. */
 .account-form a[slot] {
   color: var(--idg-color-link);

@@ -22,19 +22,19 @@ const FORMS = [
   {
     name: "asking for a reset link",
     path: "/account/reset/",
-    form: "idg-password-reset",
+    form: 'idg-password-reset[mode="request"]',
     checks: false,
   },
   {
     name: "setting a new password",
     path: "/account/reset/?code=reset1",
-    form: "idg-password-reset",
+    form: 'idg-password-reset[mode="complete"]',
     checks: false,
   },
   {
     name: "asking again from a link that is not a reset link",
     path: "/account/reset/?code=not.a.code",
-    form: "idg-password-reset",
+    form: 'idg-password-reset[mode="request"]',
     checks: false,
   },
 ] as const;

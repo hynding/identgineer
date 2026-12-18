@@ -123,12 +123,16 @@ and, for the pages that are a form, the form itself are prerendered; the browser
   is signed in, so the footer under it never moves
   (`browser/account-stability.browser.ts`, in every layout, design and UX mode at 320 and 1440 px).
   Without a script the form is not drawn (`needs-script`). A reset link's `?code=` is read in the
-  browser, so the form a visitor with one gets is known only when the page is hydrated: the place
-  is held from then on. The form for a new password is taller than the one that asks for a link,
-  so it moves what is under it once, as the page hydrates (a layout shift of 0.03 to 0.085 at 320 px
-  and 0.016 to 0.025 at 1440 px, measured with a code in the address; Lighthouse measures the page
-  without one). Holding the taller form's place on every visit would leave the page without a code
-  a gap under its form.
+  browser, so the page is prerendered with what it draws for each: the warning for a code that is
+  not one, the form for a new password (drawn with a code, as it is when the page has one, so
+  without the field for one) and the form that asks for a link, each hidden but the last. A script
+  inlined into the head (`src/account/reset-mark.ts`) reads the query as the page does and marks the
+  root `data-reset-code="code"` or `"invalid"` before the first paint, and the site's stylesheet
+  draws what the mark names, so the form for a new password, which is taller, or the warning is in
+  the first paint where the page will draw it; the page takes the mark off once it has drawn the
+  same, and the footer does not move (`browser/account-stability.browser.ts`, with a code and with
+  one that is not, and a unit test holds that the script and the page read every query alike).
+  Without scripting the page asks for a link, as before.
 - A registration and a password reset sign in from an answer whose refresh token came in the body,
   which the identity package keeps in memory only: that session ends with the page. The page stays,
   says the visitor is signed in on this page only, and links to signing in, which keeps the session
@@ -1298,7 +1302,8 @@ require-trusted-types-for 'script'; trusted-types 'none'
 - **Scripts** are the bootstrap script and the client build, both files of the site's own origin,
   each checked by its integrity. Every page holds one inline script, its import map, which runs
   nothing and is allowed by its SHA-256 hash; the sandbox's page holds one more, its compare mark
-  (above), allowed in that page's policy alone by its hash (below). The `Integrity-Policy` header
+  (above), and the reset page one more, its code's mark (above), each allowed in that page's policy
+  alone by its hash (below). The `Integrity-Policy` header
   (`blocked-destinations=(script)`) has a browser refuse any script without an integrity, or asked
   for without CORS, so the bootstrap script is a CORS request (`crossorigin="anonymous"`). Browsers
   enforce it for scripts alone: Chrome and Edge from 138 and Firefox from 145, with partial support
@@ -1375,7 +1380,8 @@ the `.htaccess` the build writes beside it (below, "Shared hosting"). It is
   header still sends no referrer.
 
 A header that `files` names for a file replaces the one of the same name in `headers` for that file;
-the others still apply. The sandbox uses that:
+the others still apply. The reset page has the site's policy with the hash of its code's mark
+beside the import map's, as the sandbox's page has its compare mark's. The sandbox uses that:
 
 - `sandbox/index.html` has the site's policy with `frame-src 'self'`, so it may frame the site's own
   pages and no other origin's, and with the hash of its one inline script, the compare mark, in
@@ -1385,7 +1391,7 @@ the others still apply. The sandbox uses that:
   is refused by the browser and fails `checks/built-site.test.ts`. It is a hash, not
   `'unsafe-inline'`, `'unsafe-hashes'` or a nonce: no other inline script runs on the page, an
   injected one included, and no other page's policy, nor the frame's, names a hash of a script but
-  its import map's. The script takes nothing from the address but the fact that the view is on, and
+  its import map's, but the reset page's, its mark's. The script takes nothing from the address but the fact that the view is on, and
   writes only the one attribute: it writes no HTML, runs no text and reads no storage, which a
   unit test holds of its source.
 - `sandbox/frame/index.html`, the preview frame, has a policy of its own: `default-src 'none';
