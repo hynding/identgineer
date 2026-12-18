@@ -287,7 +287,8 @@ export class IdgConsentBanner {
   // The Choose button is named as the opener: a browser that does not focus a button it clicks
   // (Safari) would leave the panel's dialog nothing to give focus back to.
   private openPanel(panel: PreferencesPanel): void {
-    const opener = this.host.shadowRoot?.querySelector<HTMLElement>("idg-button.choose") ?? undefined;
+    const opener =
+      this.host.shadowRoot?.querySelector<HTMLElement>("idg-button.choose") ?? undefined;
     try {
       void Promise.resolve(panel.open?.(opener)).catch(() => undefined);
     } catch {

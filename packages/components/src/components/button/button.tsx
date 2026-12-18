@@ -182,7 +182,8 @@ export class IdgButton {
     const host = (this.native?.getRootNode() as ShadowRoot | undefined)?.host;
     if (!form || field.form !== form || defaultButton(form) !== host) return;
     event.preventDefault();
-    if (!this.isBlocked() && !event.ctrlKey && !event.altKey && !event.metaKey) this.native?.click();
+    if (!this.isBlocked() && !event.ctrlKey && !event.altKey && !event.metaKey)
+      this.native?.click();
   }
 
   // Handled on the inner control, which every pointer and keyboard activation passes through,
