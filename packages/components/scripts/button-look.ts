@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { collapseCssWhitespace } from "./css-whitespace.ts";
 
 /**
  * idg-button's look for a native `<button>` or `<a>` in the light DOM, for a page that draws many
@@ -274,11 +275,13 @@ function collapsedWhitespace(text: string): string {
 
 /**
  * A block's declarations on one line, each `name:value`, split at their own semicolons, not those
- * in a string or a `url()`, and whitespace outside strings made one space.
+ * in a string or a `url()`, with whitespace outside strings made one space and then taken out
+ * where the build takes it out of the component's stylesheets, so that each value is the one the
+ * component's shadow root has (a script reading a custom property sees it as written).
  */
 function declarations(body: string, leftOut?: RegExp): string {
   return split(body)
-    .map(({ text }) => collapsedWhitespace(text).trim())
+    .map(({ text }) => collapseCssWhitespace(collapsedWhitespace(text)).trim())
     .filter((declaration) => declaration !== "")
     .map((declaration) => {
       const colon = topLevel(declaration).indexOf(":");
