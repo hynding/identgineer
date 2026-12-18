@@ -1,7 +1,7 @@
 import { REGISTRY } from "@identgineer/variations";
 import { expect, test } from "./fixtures";
 import { setBrowserTextSize } from "./identity-demo-page";
-import { misfitsOf, settled } from "./misfits";
+import { ENGINES, misfitsOf, settled } from "./misfits";
 import { LAYOUTS, hydrated, sidewaysScroll } from "./pages";
 import { SANDBOX_FIT_TAG } from "./parts";
 
@@ -73,30 +73,35 @@ DESIGNS.forEach((design, designIndex) => {
 // stand for, as media queries in rem ignore it) the page scrolled sideways at 320px, as a boolean's
 // name longer than the panel's column (idg-button's accessibleExpanded) pushed past it. The page as
 // a whole, the site's shell and footer with it, scrolls no further than the window in every design
-// with every layout, a UX mode turning with them.
-DESIGNS.forEach((design, designIndex) => {
-  test(
-    `the sandbox in ${design} does not scroll sideways at 320px with the browser's text at 200%, in every layout`,
-    { tag: SANDBOX_FIT_TAG },
-    async ({ page }) => {
-      test.setTimeout(90_000);
-      await page.setViewportSize({ width: 320, height: 900 });
-      const problems: string[] = [];
-      for (const [layoutIndex, layout] of LAYOUTS.entries()) {
-        const ux = UX_MODES[(designIndex + layoutIndex) % UX_MODES.length] ?? "comfortable";
-        await page.goto(
-          `/sandbox/?idg-design=${design}&idg-layout=${layout}&idg-ux=${ux}#component=idg-button`,
-        );
-        await hydrated(page, "site-sandbox-page");
-        await expect(page.locator(".sandbox-stage")).toHaveClass(/is-shown/);
-        await setBrowserTextSize(page, 200);
-        await settled(page);
-        const sideways = await sidewaysScroll(page);
-        if (sideways > 0) problems.push(`${layout}/${ux}: scrolls ${String(sideways)}px sideways`);
-        const { cut } = await misfitsOf(page, ".sandbox");
-        for (const what of cut) problems.push(`${layout}/${ux}: ${what} cut`);
-      }
-      expect(problems).toEqual([]);
-    },
-  );
-});
+// with every layout, a UX mode turning with them, in each engine a visitor may come with (an engine
+// without calc-size() breaks the name by the window's width in rem, which the text's size moves).
+for (const engine of ENGINES) {
+  DESIGNS.forEach((design, designIndex) => {
+    test(
+      `the sandbox in ${design}${engine.name} does not scroll sideways at 320px with the browser's text at 200%, in every layout`,
+      { tag: SANDBOX_FIT_TAG },
+      async ({ page }) => {
+        test.setTimeout(90_000);
+        await page.setViewportSize({ width: 320, height: 900 });
+        const problems: string[] = [];
+        for (const [layoutIndex, layout] of LAYOUTS.entries()) {
+          const ux = UX_MODES[(designIndex + layoutIndex) % UX_MODES.length] ?? "comfortable";
+          await page.goto(
+            `/sandbox/?idg-design=${design}&idg-layout=${layout}&idg-ux=${ux}#component=idg-button`,
+          );
+          await hydrated(page, "site-sandbox-page");
+          await expect(page.locator(".sandbox-stage")).toHaveClass(/is-shown/);
+          await setBrowserTextSize(page, 200);
+          if (engine.strip !== undefined) expect(await engine.strip(page)).toBeGreaterThan(0);
+          await settled(page);
+          const sideways = await sidewaysScroll(page);
+          if (sideways > 0)
+            problems.push(`${layout}/${ux}: scrolls ${String(sideways)}px sideways`);
+          const { cut } = await misfitsOf(page, ".sandbox");
+          for (const what of cut) problems.push(`${layout}/${ux}: ${what} cut`);
+        }
+        expect(problems).toEqual([]);
+      },
+    );
+  });
+}
