@@ -317,6 +317,15 @@ export interface LogoPages {
 }
 
 /**
+ * The pages that read their address before the first paint, with a script inlined into their head,
+ * and the policy that allows it, given in place of the site's.
+ */
+export interface MarkedPages {
+  readonly files: readonly string[];
+  readonly policy: string;
+}
+
+/**
  * `_headers.json`: the headers of every page (`headers`), of every other response (`assets`), and
  * those added for each file named.
  */
@@ -343,7 +352,8 @@ export function responseHeaders(file: HeadersFile, path: string): Readonly<Recor
  * referrer, so the requests for its own scripts and styles do not carry the address either. The
  * sandbox's page and preview frame are sent with their own policies, and the files the frame loads
  * allow its opaque origin to read them. A page that draws a brand's logo is sent with the policy given
- * for it (`logoPages`), and no other page is. A file's header takes the place of the header of the same
+ * for it (`logoPages`), and no other page is; so is a page that marks its root from its address before
+ * the first paint (`markedPages`), with a policy that allows that script. A file's header takes the place of the header of the same
  * name that every response carries: a deployment must replace it, never send both (two policies
  * would both apply, and the site's `frame-ancestors 'none'` would refuse the frame).
  */
@@ -354,6 +364,7 @@ export function headersFile(
   sandbox?: SandboxFiles,
   logoPages?: LogoPages,
   immutableFiles: readonly string[] = [],
+  markedPages?: MarkedPages,
 ): HeadersFile {
   const secret = new Set(secretAddressFiles);
   type Entry = readonly [string, Readonly<Record<string, string>>];
@@ -379,12 +390,20 @@ export function headersFile(
           file,
           { "Content-Security-Policy": logoPages.policy },
         ]);
+  const markedEntries: readonly Entry[] =
+    markedPages === undefined
+      ? []
+      : markedPages.files.map((file): Entry => [
+          file,
+          { "Content-Security-Policy": markedPages.policy },
+        ]);
   const immutableEntries = immutableFiles.map((file): Entry => [file, IMMUTABLE]);
   const files: Record<string, Readonly<Record<string, string>>> = {};
   for (const [file, headers] of [
     ...privateEntries,
     ...sandboxEntries,
     ...logoEntries,
+    ...markedEntries,
     ...immutableEntries,
   ]) {
     files[file] = { ...files[file], ...headers };

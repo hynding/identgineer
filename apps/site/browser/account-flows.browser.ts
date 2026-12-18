@@ -237,12 +237,12 @@ test.describe("resetting a password @account-flows", () => {
       await page.getByRole("button", { name: "Send reset link" }).click();
       await expect(
         page
-          .locator("idg-password-reset")
+          .locator('idg-password-reset[mode="request"]')
           .getByText(
             "If an account uses this address, we have sent it a link to reset the password.",
           ),
       ).toBeVisible({ timeout: 10_000 });
-      said.push(await page.locator("idg-password-reset").innerText());
+      said.push(await page.locator('idg-password-reset[mode="request"]').innerText());
     }
     expect(said[0]).toBe(said[1]);
     expect(backend.identity.findUser(ADA.email)?.resetCode).toMatch(/^reset\d+$/);
@@ -266,7 +266,7 @@ test.describe("resetting a password @account-flows", () => {
     await field(page, "password").fill(NEW_PASSWORD);
     await field(page, "passwordConfirmation").fill(NEW_PASSWORD);
     await page.getByRole("button", { name: "Set new password" }).click();
-    await expect(page.locator("idg-password-reset")).toContainText(
+    await expect(page.locator('idg-password-reset[mode="complete"]')).toContainText(
       "Your password is changed and you are signed in.",
     );
     const notice = page.locator(".account-notice");

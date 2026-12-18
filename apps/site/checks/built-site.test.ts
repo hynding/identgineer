@@ -14,13 +14,16 @@ import {
 import { namedByContent } from "../scripts/content-names";
 import { HTACCESS_FILE, htaccess } from "../scripts/htaccess";
 import { SECURITY_TXT_FILE, securityTxt } from "../scripts/security-txt";
+import { withoutComments } from "../scripts/strip-css-comments";
 import { CONTENT_TYPES } from "../scripts/static-server";
 import { BACKEND_META, TRACKING_KEY_META, siteBackendFrom } from "../src/account/backend";
+import { RESET_MARK_SCRIPT } from "../src/account/reset-mark";
 import { styleAttributesWrittenIn } from "./markup-style-attributes";
 import { scriptsIn } from "./page-scripts";
 import { tableCardsCss } from "../src/content/table-cards";
 import { generatedRoutes } from "../src/reference/generated-routes";
 import { SAMPLE_PICTURES } from "../src/sandbox/catalogue";
+import { COMPARE_MARK_SCRIPT } from "../src/sandbox/compare-mark";
 import {
   SANDBOX_FRAME_PAGE,
   isAccountPath,
@@ -30,8 +33,15 @@ import {
 } from "../src/routes";
 
 const WWW = fileURLToPath(new URL("../www", import.meta.url));
-/** The sandbox's page, the one page with an inline script of its own. */
+/** The sandbox's page, which marks its root before the first paint when its address turns the compare view on. */
 const SANDBOX_PAGE = "sandbox/index.html";
+/** The reset page, which marks its root before the first paint when its address holds a code. */
+const RESET_PAGE = "account/reset/index.html";
+/** The pages with an inline script of their own, and the script each runs. */
+const MARKS: ReadonlyMap<string, string> = new Map([
+  [SANDBOX_PAGE, COMPARE_MARK_SCRIPT],
+  [RESET_PAGE, RESET_MARK_SCRIPT],
+]);
 
 function filesIn(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -180,11 +190,12 @@ describe.skipIf(!built)("the built site", () => {
     expect(pages.get(file)?.duplicateIds).toEqual([]);
   });
 
-  // Every page holds one inline script, its import map, which runs nothing; one page runs one more,
-  // the sandbox's, which marks its root before the first paint when its address turns the compare
-  // view on. Each page's policy allows exactly those texts, by their hashes.
+  // Every page holds one inline script, its import map, which runs nothing; two pages run one more,
+  // which marks the root before the first paint: the sandbox's, when its address turns the compare
+  // view on, and the reset page's, when its address holds a code. Each page's policy allows exactly
+  // those texts, by their hashes.
   it.each(htmlFiles)(
-    "%s runs no inline script but its import map and the sandbox's mark, each allowed by its hash, and every other script is the site's own",
+    "%s runs no inline script but its import map and its own mark, each allowed by its hash, and every other script is the site's own",
     (file) => {
       const scripts = pages.get(file)?.elements.filter((element) => element.localName === "script");
       expect(scripts?.length).toBeGreaterThan(0);
@@ -214,7 +225,8 @@ describe.skipIf(!built)("the built site", () => {
         written: true,
       });
       const mapSource = scriptSource(read.inline[0]?.text ?? "");
-      if (file !== SANDBOX_PAGE) {
+      const expected = MARKS.get(file);
+      if (expected === undefined) {
         expect(ownScripts).toEqual([]);
         expect(read.inline).toHaveLength(1);
         expect(scriptSources).toEqual(["'self'", mapSource]);
@@ -222,6 +234,7 @@ describe.skipIf(!built)("the built site", () => {
       }
       expect(ownScripts).toHaveLength(1);
       const [mark] = ownScripts;
+      expect(mark?.textContent).toBe(expected);
       expect(mark?.parentElement?.localName).toBe("head");
       for (const attribute of ["async", "defer", "type", "nonce"]) {
         expect(mark?.hasAttribute(attribute), attribute).toBe(false);
@@ -422,7 +435,7 @@ describe.skipIf(!built)("the built site", () => {
     expect(sitePolicy).not.toContain("frame-src");
   });
 
-  it("serves every page with the site's policy, which shows no image drawn from data, but the sandbox's page, its preview frame and the pages that draw a visitor's logo", () => {
+  it("serves every page with the site's policy, which shows no image drawn from data, but the sandbox's page, its preview frame, the reset page and the pages that draw a visitor's logo", () => {
     const own = Object.entries(headersFile.files)
       .filter(([, headers]) => headers["Content-Security-Policy"] !== undefined)
       .map(([file]) => file)
@@ -431,6 +444,7 @@ describe.skipIf(!built)("the built site", () => {
       [
         "sandbox/index.html",
         SANDBOX_FRAME_PAGE.file,
+        RESET_PAGE,
         pageFile("/sandbox/brand/"),
         pageFile("/components/idg-brand-editor/"),
       ].sort(),
@@ -578,6 +592,21 @@ describe.skipIf(!built)("the built site", () => {
     expect(filesIn(WWW).filter((file) => !needed.has(file))).toEqual([]);
   });
 
+  // Every page loads the site's stylesheet, and the sandbox's frame its own: their comments are for
+  // the source, so they are served as the source's rules alone.
+  it.each(["assets/site.css", "assets/sandbox-frame.css"])(
+    "serves %s as its source's rules without the comments",
+    (sheet) => {
+      const css = readFileSync(join(WWW, sheet), "utf8");
+      const source = readFileSync(
+        fileURLToPath(new URL(`../src/styles/${sheet.slice("assets/".length)}`, import.meta.url)),
+        "utf8",
+      );
+      expect(css).not.toContain("/*");
+      expect(css).toBe(withoutComments(source));
+    },
+  );
+
   // The token inspector's stylesheet is fetched as the inspector is opened, so the sandbox's page
   // links nothing of it and carries none of its rules, and it is served as small as the page's own
   // style is, without its comments.
@@ -668,25 +697,29 @@ describe.skipIf(!built)("the built site", () => {
     const accountHeaders = Object.fromEntries(
       Object.entries(headersFile.files).filter(([file]) => accountFiles.includes(file)),
     );
+    // The reset page runs its mark, which its own policy allows by its hash beside the import map's.
+    const siteScripts = /script-src 'self' ([^;]+);/.exec(policy)?.[1] ?? "";
+    const resetPolicy = policy.replace(
+      `script-src 'self' ${siteScripts};`,
+      `script-src 'self' ${[siteScripts, scriptSource(RESET_MARK_SCRIPT)].sort().join(" ")};`,
+    );
+    const resetHeaders = {
+      "Cache-Control": "no-store",
+      "X-Robots-Tag": "noindex",
+      "Referrer-Policy": "no-referrer",
+      "Content-Security-Policy": resetPolicy,
+    };
     expect(accountHeaders).toEqual(
       Object.fromEntries(
         accountPages.map((page) => [
           page.file,
           page.view === "reset"
-            ? {
-                "Cache-Control": "no-store",
-                "X-Robots-Tag": "noindex",
-                "Referrer-Policy": "no-referrer",
-              }
+            ? resetHeaders
             : { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" },
         ]),
       ),
     );
-    expect(headersFile.files["account/reset/index.html"]).toEqual({
-      "Cache-Control": "no-store",
-      "X-Robots-Tag": "noindex",
-      "Referrer-Policy": "no-referrer",
-    });
+    expect(headersFile.files[RESET_PAGE]).toEqual(resetHeaders);
     for (const [file, page] of pages) {
       const referrer = page.elements
         .filter(

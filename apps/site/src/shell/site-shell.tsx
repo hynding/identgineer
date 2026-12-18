@@ -8,6 +8,7 @@ import { readNavigationLabels } from "../content/navigation";
 import { navigationRoutes, routeOfPath, type RoutePath } from "../routes";
 import { BrandMark } from "./brand-mark";
 import { colophonText } from "./colophon";
+import { HEADER_END_ID } from "./first-paint";
 
 const APPEARANCE_DIALOG = "appearance";
 const ANALYTICS_CHOICES = "analytics-choices";
@@ -121,6 +122,7 @@ export const SiteShell: FunctionalComponent<SiteShellProps> = (
         </idg-button>
       </idg-tooltip>
       <site-account-link slot="actions" />
+      <span id={HEADER_END_ID} hidden />
       {children}
       <div slot="footer" class="site-footer">
         <div class="site-footer-brand">

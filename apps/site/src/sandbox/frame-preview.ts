@@ -167,8 +167,10 @@ export function drawPreview(
   const drawn = drawSlots(element, entry, state.slots, catalogue, reuse ? previous : undefined);
   if (!reuse) {
     for (const event of entry.events) {
+      // An element taken out of the preview is not the visitor's any more: what it fires as it
+      // goes (a popover open as it is removed fires its close) is not theirs to read.
       element.addEventListener(event.name, (fired) => {
-        onEvent(event.name, (fired as CustomEvent<unknown>).detail);
+        if (element.isConnected) onEvent(event.name, (fired as CustomEvent<unknown>).detail);
       });
     }
     root.replaceChildren(element);

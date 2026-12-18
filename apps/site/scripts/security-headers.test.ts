@@ -356,6 +356,28 @@ describe("the headers file", () => {
     });
   });
 
+  it("sends the reset page with the policy given for it, beside its own headers", () => {
+    const { headers, files } = headersFile(
+      "site",
+      ["account/index.html", "account/reset/index.html"],
+      ["account/reset/index.html"],
+      undefined,
+      undefined,
+      [],
+      { files: ["account/reset/index.html"], policy: "marked" },
+    );
+    expect(headers).toEqual(PAGES("site"));
+    expect(files).toEqual({
+      "account/index.html": { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" },
+      "account/reset/index.html": {
+        "Cache-Control": "no-store",
+        "X-Robots-Tag": "noindex",
+        "Referrer-Policy": "no-referrer",
+        "Content-Security-Policy": "marked",
+      },
+    });
+  });
+
   it("lets a browser keep a file named by its content for a year, beside any other header it has", () => {
     const { files } = headersFile(
       "site",

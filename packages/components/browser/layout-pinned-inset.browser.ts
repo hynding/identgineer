@@ -113,7 +113,9 @@ test("a shell taken from the page takes its bar from what the page keeps clear o
   expect(Number.parseFloat(await published(page)), "put back").toBeCloseTo(wrapped.height, 0);
 });
 
-test("a layout that pins nothing publishes nothing, whatever the bar it had", async ({ page }) => {
+test("a layout that pins nothing publishes a bar of no size, whatever the bar it had", async ({
+  page,
+}) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await openShell(page, { width: 1280, height: 700, layout: "top-bar" });
   await setLinkCount(page, 3);
@@ -122,7 +124,19 @@ test("a layout that pins nothing publishes nothing, whatever the bar it had", as
     document.documentElement.dataset.layout = "bento";
   });
   await frames(page, 4);
-  expect(await published(page)).toBe("");
+  expect(await published(page)).toBe("0px");
+  expect(await rootPadding(page)).toBe(0);
+});
+
+// The top bar pins nothing below 72rem and scrolls away with the page, so the page keeps no room
+// for it, though its token is the size of a bar of one row.
+test("a top bar too narrow to be pinned leaves the page no room to keep clear of it", async ({
+  page,
+}) => {
+  await openShell(page, { width: 1000, height: 700, layout: "top-bar" });
+  await setLinkCount(page, 3);
+  expect(await published(page)).toBe("0px");
+  expect(await rootPadding(page)).toBe(0);
 });
 
 test("a shell that is embedded and then is not publishes the bar it pins again, and none while it is", async ({
@@ -348,3 +362,56 @@ test("shells inside a page that has no shell of its own leave its scroll padding
   await frames(page, 3);
   expect(await rootPaddingText(page), "inside it again").toBe(bare);
 });
+
+// An embedded shell's items take no negative scroll margin (they are content of the page, cleared
+// of its bar like any other), so its drawer keeps no room for the page's bar either: a focused item
+// scrolled into view is put at the drawer's own top edge, not as far below it as the page's bar is
+// tall.
+for (const layout of ["side-rail", "dashboard"]) {
+  test(`${layout}: the drawer of a shell inside the page keeps no room for the page's bar`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await openShell(page, { width: 1280, height: 700, layout: "top-bar" });
+    await setLinkCount(page, 20);
+    expect(Number.parseFloat(await published(page)), "the page's bar wraps").toBeGreaterThan(90);
+    await page.locator("#shell").evaluate((host, shellLayout) => {
+      const box = document.createElement("div");
+      box.style.inlineSize = "20rem";
+      const shell = document.createElement("idg-layout");
+      shell.id = "embedded-shell";
+      shell.setAttribute("embedded", "");
+      shell.setAttribute("data-layout", shellLayout);
+      const brand = document.createElement("a");
+      brand.slot = "brand";
+      brand.href = "#";
+      brand.textContent = "Embedded";
+      shell.append(brand);
+      for (let index = 0; index < 40; index += 1) {
+        const link = document.createElement("a");
+        link.slot = "navigation";
+        link.id = `embedded-${String(index)}`;
+        link.href = "#";
+        link.textContent = `Page ${String(index)}`;
+        shell.append(link);
+      }
+      box.append(shell);
+      host.append(box);
+    }, layout);
+    await expect(page.locator("#embedded-shell.hydrated")).toHaveCount(1);
+    await page.locator("#embedded-shell").locator('[part="toggle"]').click();
+    const drawer = page.locator("#embedded-shell").locator('[part~="drawer"]');
+    await expect(drawer).toBeVisible();
+    await frames(page, 3);
+    await drawer.evaluate((panel) => {
+      panel.scrollTop = panel.scrollHeight;
+      document.getElementById("embedded-20")?.scrollIntoView({ block: "start" });
+    });
+    await frames(page, 3);
+    const place = await drawer.evaluate((panel) => {
+      const link = document.getElementById("embedded-20");
+      return (link?.getBoundingClientRect().top ?? Number.NaN) - panel.getBoundingClientRect().top;
+    });
+    expect(place, "the item below the drawer's top").toBeLessThan(4);
+  });
+}

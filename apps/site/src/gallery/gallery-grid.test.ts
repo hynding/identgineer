@@ -47,12 +47,22 @@ describe("the columns of a gallery's tiles", () => {
     }
   });
 
-  it("are written as rules for every count, one for each width the grid steps at", () => {
+  it("are written for every count at each width the grid steps at, one rule for each number of columns", () => {
     const css = gridCss(24);
-    expect(css).toContain('.gallery-tiles[data-count="9"]');
-    for (const { minimum } of GRID_STEPS)
-      expect(css).toContain(`(min-inline-size: ${String(minimum)}em)`);
-    const nine = css.split("\n").filter((line) => line.includes('data-count="9"'));
-    expect(nine.join("\n")).toContain("repeat(3,");
+    const blocks = css.split(/(?=@container)/);
+    expect(blocks).toHaveLength(GRID_STEPS.length);
+    GRID_STEPS.forEach(({ minimum, fit }, index) => {
+      const block = blocks[index] ?? "";
+      expect(block).toContain(`@container gallery (min-inline-size: ${String(minimum)}em)`);
+      const rules = block.split("\n").filter((line) => line.includes("{") && !line.includes("@"));
+      const columns = rules.map((rule) => /repeat\((\d+),/.exec(rule)?.[1]);
+      expect(new Set(columns).size).toBe(rules.length);
+      for (let count = 1; count <= 24; count += 1) {
+        const naming = rules.filter((rule) => rule.includes(`[data-count="${String(count)}"]`));
+        expect(naming, `${String(count)} at ${String(minimum)}em`).toHaveLength(1);
+        expect(naming[0]).toContain(`repeat(${String(columnsFor(count, fit))},`);
+        expect(naming[0]).toMatch(/^ {2}\.gallery-tiles:is\(/);
+      }
+    });
   });
 });

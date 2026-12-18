@@ -7,7 +7,8 @@ type Arrangement = "same-row" | "stacked" | "no-toggle";
 
 /** Where the brand and the menu button sit at 100% text, as the shell has always drawn them. */
 const HEADER: Record<string, Record<number, Arrangement>> = {
-  bento: { 320: "same-row", 360: "same-row", 390: "same-row", 768: "same-row", 1280: "no-toggle" },
+  // Bento gives the brand the header tile's first row in one column (issue 77).
+  bento: { 320: "stacked", 360: "stacked", 390: "stacked", 768: "same-row", 1280: "no-toggle" },
   centered: { 320: "stacked", 360: "stacked", 390: "stacked", 768: "no-toggle", 1280: "no-toggle" },
   dashboard: {
     320: "same-row",

@@ -1,0 +1,5 @@
+/* Each section starts well below the first window, so the browser has to scroll to reach the one
+   the address names. */
+.tall {
+  padding-block-start: 80rem;
+}

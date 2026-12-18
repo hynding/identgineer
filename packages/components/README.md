@@ -170,19 +170,17 @@ wherever the window has room, as with `calc-size()`; a `full-width` button's con
 as a flex item there, with the same largest size, rather than at a set 100%. Where the window is
 narrow against the text the reach is none and the word breaks inside the button. A stat's figure falls back
 to `overflow-wrap: break-word`: it is whole wherever what holds the stat sizes it by its content,
-and breaks only where the stat is narrower than it, but at 200% text in a phone's window a parent
-sized by its content is as wide as the figure, where `calc-size()` would let it break to fit.
+and breaks only where the stat is narrower than it. In a window no wider than sixteen times the
+page's text size (`@media (width <= 16rem)`), where `calc-size()` lets the figure break in the room
+the stat has, the figure is as wide as itself (`inline-size: max-content`), so what sizes the stat
+by its content sees it whole, but no wider than the room, and breaks anywhere inside it.
 `browser/whole-words.browser.ts` holds the button, a `full-width` button in a column narrower than
 a word, and the figure whole in both engines.
 
 The sweep of every page at 200% text in a phone's window without `calc-size()`
-(`browser/reflow-200.browser.ts`) leaves five pages out, which clip before any button fallback is
-read, on a stat's figure or on the page's own layout, and which are read with `calc-size()` in the
-same file: the package's `index.html`, `csp-demo.html` and `fixtures/surfaces.html`, each of which holds
-`idg-stat` cards whose figure ("$48.2k", "99.98%") is clipped in its card where `calc-size()` would
-let it break to fit (the paragraph above); the brand page (`fixtures/brand.html`); and the
-choice-width page (`fixtures/choice-width.html`), which clip as they did before the fallbacks were
-read at all. They fail the same way on main.
+(`browser/reflow-200.browser.ts`) reads every page that holds a declaration with `calc-size()`; the
+brand page, the choice-width page and the layout's address fixture hold none, so they are drawn
+without it as with it, and are read with it in the same file.
 
 ## `idg-button`
 
@@ -1350,7 +1348,9 @@ layout pins its chrome. The inset is the token `--idg-layout-sticky-inset`, the 
 one row, which is `0px` in the layouts that pin nothing, so arithmetic on it holds in every layout; while the bar is pinned the layout measures it
 and publishes its height as `--idg-layout-pinned-inset` on the root element, which is read first, so a
 `top-bar` whose navigation wraps onto more rows (`dashboard`'s strip of actions, if it grows) is
-cleared as tall as it is drawn, and the inset returns to one row when the window widens. The value is
+cleared as tall as it is drawn, and the inset returns to one row when the window widens. Where the
+layout pins nothing, as `top-bar` below 72rem and `dashboard` below 40rem, whose bar scrolls away with
+the page, it publishes `0px`, so a section a link opens is not kept clear of a bar that is not there. The value is
 the text of an adopted stylesheet, never an attribute of the markup, so the prerendered page and the
 content security policy are as they were. The root padding already clears the bar, so the
 `scroll-margin` of a target only keeps room of its own. What a page pins under the bar with
@@ -1366,7 +1366,13 @@ after it, and a bar that wraps is a row taller by far more, so the offset follow
 nothing is pinned). A page opened at an address that names a section is placed by the browser before
 any bar is measured, under the room the token gives; once the first bar is measured the layout
 scrolls the section back into view (no smooth scroll, the scroll padding respected) if the page is
-still where the address left it, and leaves a visitor who has scrolled since where they are. A shell that is embedded in the page publishes
+still where the address left it and the bar covers the section, and leaves a visitor who has scrolled
+since where they are. A page that is not prerendered lays out a shell's content only once the
+shell has rendered, after the browser has placed the section, so each shell, as it first renders,
+brings a section it holds into view if the page is still at the top it opened at, whether the shell
+is the page or embedded in it; a page reloaded or returned to keeps the place the browser gave
+back. A bar of one row is measured within a pixel or so of the token and covers
+nothing, so the page does not move as it hydrates. A shell that is embedded in the page publishes
 nothing, as it pins nothing for the page, takes no part of the root's scroll padding, and its own links and actions are kept clear of the page's bar like any content. The browser
 would otherwise treat the pinned bar's own controls as too near the top and scroll the page up
 whenever one was focused, so the brand, navigation and actions the page slots in cancel the padding

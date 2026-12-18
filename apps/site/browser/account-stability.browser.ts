@@ -22,13 +22,19 @@ const FORMS = [
   {
     name: "asking for a reset link",
     path: "/account/reset/",
-    form: "idg-password-reset",
+    form: 'idg-password-reset[mode="request"]',
     checks: false,
   },
   {
     name: "setting a new password",
     path: "/account/reset/?code=reset1",
-    form: "idg-password-reset",
+    form: 'idg-password-reset[mode="complete"]',
+    checks: false,
+  },
+  {
+    name: "asking again from a link that is not a reset link",
+    path: "/account/reset/?code=not.a.code",
+    form: 'idg-password-reset[mode="request"]',
     checks: false,
   },
 ] as const;
@@ -40,7 +46,7 @@ const WIDTHS = [320, 1440] as const;
 function places(page: Page): Promise<{ footer: number }> {
   return page.evaluate(() => ({
     footer: Math.round(
-      (document.querySelector("footer.footer")?.getBoundingClientRect().top ?? -1) + scrollY,
+      (document.querySelector(".site-footer")?.getBoundingClientRect().top ?? Number.NaN) + scrollY,
     ),
   }));
 }
@@ -120,7 +126,7 @@ test.describe("the account's forms keep their place while the session is checked
           const shown = await places(page);
           const shifted = await shiftsOf(page);
 
-          if (!form.path.includes("?") && checking.footer !== prerendered.footer) {
+          if (checking.footer !== prerendered.footer) {
             problems.push(
               `${where}: the footer moves from ${String(prerendered.footer)} to ${String(checking.footer)} when the page is hydrated`,
             );

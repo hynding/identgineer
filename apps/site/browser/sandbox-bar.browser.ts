@@ -10,7 +10,10 @@ import {
   settled,
   sizeReports,
 } from "./sandbox-page";
+import { setBrowserTextSize } from "./identity-demo-page";
+import { hydrated } from "./pages";
 import { watchPage } from "./watch-page";
+import { withClientBuild, withoutClientBuild } from "./without-client-build";
 
 // The variation bar is a disclosure above the preview at every width, closed until opened: closed it
 // is one row that says the look in words, so it adds little above the stage and the stage is in
@@ -438,6 +441,49 @@ test.describe("the variation bar's disclosure", () => {
         expect((await columns()).length).toBeLessThan(4);
         await page.setViewportSize({ width: 390, height: size.height });
         expect(await columns()).toEqual([8]);
+      },
+    );
+  }
+});
+
+// A shared address that sets a long look is served with the closed bar's words for the default look,
+// which become the address's once the page is hydrated: the row can wrap then, and the stage moves
+// by what the README states, at most (issue 86, 107-3). The figures are the most measured in either
+// font the suite is run with (Inter, and DejaVu where Inter is not installed).
+const LONG_LOOK_ADDRESS =
+  "/sandbox/#v=1&component=idg-button&preview.theme=graphite&preview.design=brutalist&preview.layout=split-hero&preview.ux=comfortable&preview.scheme=light";
+const CLOSED_ROW_MOVES = [
+  { width: 390, height: 844, text: 100, most: 50 },
+  { width: 600, height: 900, text: 100, most: 26 },
+  { width: 768, height: 1024, text: 100, most: 27 },
+  { width: 1024, height: 768, text: 100, most: 0 },
+  { width: 1440, height: 900, text: 100, most: 0 },
+  { width: 390, height: 844, text: 200, most: 205 },
+  { width: 1024, height: 768, text: 200, most: 49 },
+] as const;
+
+test.describe("the closed bar's row, for a shared address of a long look", () => {
+  for (const { width, height, text, most } of CLOSED_ROW_MOVES) {
+    test(
+      `moves the stage at most ${String(most)}px as the page hydrates at ${String(width)}x${String(height)} with the text at ${String(text)}%`,
+      TAG,
+      async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        await withoutClientBuild(page);
+        await page.goto(LONG_LOOK_ADDRESS);
+        await setBrowserTextSize(page, text);
+        await page.evaluate(() => document.fonts.ready);
+        const served = await stageTop(page);
+        await withClientBuild(page);
+        await page.goto("about:blank");
+        await page.goto(LONG_LOOK_ADDRESS);
+        await setBrowserTextSize(page, text);
+        await hydrated(page, "site-sandbox-page");
+        await expect(summary(page)).toContainText(/graphite/i);
+        await page.evaluate(() => document.fonts.ready);
+        const moved = (await stageTop(page)) - served;
+        expect(moved).toBeGreaterThanOrEqual(0);
+        expect(moved).toBeLessThanOrEqual(most);
       },
     );
   }

@@ -142,6 +142,8 @@ const VISITOR_CHANGES: readonly {
   readonly address: string;
   readonly act: (frame: Frame) => Promise<void>;
   readonly edit: { readonly name: string; readonly value: string };
+  /** What the visitor did is read back into a control, which draws the preview once more. */
+  readonly readBack?: string;
 }[] = [
   {
     // The example starts open.
@@ -162,8 +164,24 @@ const VISITOR_CHANGES: readonly {
     address: "v=1&component=idg-dialog&prop.heading=Discard&prop.open=true&slot=Lost",
     act: (frame) => frame.locator("idg-dialog").getByRole("button").first().press("Escape"),
     edit: { name: "heading", value: "Keep" },
+    readBack: "open",
   },
 ];
+
+/**
+ * Waits, for a preview that reads what the visitor did back into a control, until the control says
+ * so and the preview has been drawn with it, so that this drawing is not taken for a later one.
+ */
+async function readBackDrawn(
+  page: Page,
+  frame: Frame,
+  readBack: string | undefined,
+  sentBefore: number,
+): Promise<void> {
+  if (readBack === undefined) return;
+  await expect(control(page, "checkbox", readBack)).not.toBeChecked();
+  await expect.poll(async () => (await pageMessages(frame)).slice(sentBefore)).toEqual(["render"]);
+}
 
 /** The index of an option among a choice property's options, which is the select's value. */
 function optionIndex(tag: string, prop: string, option: string): string {
@@ -223,6 +241,83 @@ test.describe("the sandbox", () => {
       { note: false, preview: 0 },
     ]);
   });
+
+  // Issue 114. The previewed component, not only the stage's edge, is in the window as the page
+  // loads, at common laptop and desktop windows from 1280x720 and on a phone.
+  for (const size of [
+    { width: 1280, height: 720 },
+    { width: 1280, height: 800 },
+    { width: 1366, height: 768 },
+    { width: 1440, height: 900 },
+    { width: 1536, height: 864 },
+    { width: 1920, height: 1080 },
+    { width: 390, height: 844 },
+  ] as const) {
+    test(`shows the previewed component whole in the window on load at ${String(size.width)}x${String(size.height)}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(size);
+      const frame = await openSandbox(page, "/sandbox/");
+      // Measured where it is, without being scrolled to: the frame is in the window.
+      await expect(page.locator(".sandbox-stage")).not.toHaveClass(/is-measuring/);
+      const top = await page.evaluate(
+        () => document.querySelector(".sandbox-frame")?.getBoundingClientRect().top ?? Infinity,
+      );
+      const component = await frame.evaluate(() => {
+        const drawn = document.querySelector(".sandbox-frame-root")?.firstElementChild;
+        if (!drawn) throw new Error("nothing drawn");
+        const { top: start, bottom, height } = drawn.getBoundingClientRect();
+        return { start, bottom, height };
+      });
+      expect(component.height).toBeGreaterThan(0);
+      expect(top + component.start).toBeGreaterThanOrEqual(0);
+      expect(top + component.bottom).toBeLessThanOrEqual(size.height);
+      expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    });
+  }
+
+  // Issue 127. The stage holds the note "Loading the preview…" and the frame in one cell, and while
+  // the frame is measured at its most the cell is as tall as that, cut to the stage's height: the
+  // note's place must not depend on the cell's height, or it leaves the window as the frame is
+  // measured. Its place is read as each class of the stage changes, so the step is never missed.
+  for (const { layout, size } of [
+    { layout: "top-bar", size: { width: 768, height: 1024 } },
+    { layout: "dashboard", size: { width: 1280, height: 800 } },
+    { layout: "top-bar", size: { width: 390, height: 844 } },
+  ] as const) {
+    test(`keeps the stage's note where the server drew it while the frame is measured and shown, in ${layout} at ${String(size.width)}x${String(size.height)}`, async ({
+      page,
+    }) => {
+      await page.addInitScript(() => {
+        const places: string[] = [];
+        Object.assign(window, { notePlaces: places });
+        const read = () => {
+          const stage = document.querySelector(".sandbox-stage");
+          const note = stage?.querySelector(".sandbox-stage-note");
+          if (!stage || !note) return;
+          const offset = Math.round(
+            note.getBoundingClientRect().top - stage.getBoundingClientRect().top,
+          );
+          places.push(`${stage.className.replace(/\s+/g, " ")}: ${String(offset)}`);
+        };
+        new MutationObserver(read).observe(document, {
+          subtree: true,
+          attributes: true,
+          attributeFilter: ["class"],
+        });
+        document.addEventListener("DOMContentLoaded", read);
+      });
+      await page.setViewportSize(size);
+      await openSandbox(page, `/sandbox/?idg-layout=${layout}#v=1&component=idg-button`);
+      await measured(page);
+      const places = await page.evaluate(
+        () => (window as unknown as { notePlaces: string[] }).notePlaces,
+      );
+      expect(places.some((place) => place.includes("is-measuring"))).toBe(true);
+      const offsets = new Set(places.map((place) => place.split(": ")[1]));
+      expect([...offsets], places.join("\n")).toHaveLength(1);
+    });
+  }
 
   test("loads the frame once the page has hydrated, never from the prerendered page", async ({
     page,
@@ -534,7 +629,7 @@ test.describe("the sandbox", () => {
     await expect.poll(() => paintedImages(frame)).toEqual(["data:image/svg+xml"]);
   });
 
-  for (const { tag, address, act, edit } of VISITOR_CHANGES) {
+  for (const { tag, address, act, edit, readBack } of VISITOR_CHANGES) {
     test(`keeps what the visitor did in ${tag} through a window height change and an edit of another property`, async ({
       page,
     }) => {
@@ -543,8 +638,10 @@ test.describe("the sandbox", () => {
       const frame = await openSandbox(page, `/sandbox/#${address}`);
       await measured(page);
       const start = await visitorState(frame, tag);
+      const sentBefore = (await pageMessages(frame)).length;
       await act(frame);
       await expect.poll(() => visitorState(frame, tag)).not.toEqual(start);
+      await readBackDrawn(page, frame, readBack, sentBefore);
       const done = await visitorState(frame, tag);
       const sent = (await pageMessages(frame)).length;
       // Taller by as much as a phone's address bar, which moves the most: the frame is measured
@@ -631,6 +728,102 @@ test.describe("the sandbox", () => {
       });
     }
   }
+
+  // A new look is drawn on the element the visitor used, not on a new one (issue 86, 96-1).
+  for (const { tag, address, act, readBack } of VISITOR_CHANGES) {
+    test(`keeps what the visitor did in ${tag} through a change of the page's variation`, async ({
+      page,
+    }) => {
+      await recordPageMessages(page);
+      await page.setViewportSize({ width: 1280, height: 900 });
+      const frame = await openSandbox(page, `/sandbox/?idg-theme=aurora#${address}`);
+      await measured(page);
+      const start = await visitorState(frame, tag);
+      const sentBefore = (await pageMessages(frame)).length;
+      await act(frame);
+      await expect.poll(() => visitorState(frame, tag)).not.toEqual(start);
+      await readBackDrawn(page, frame, readBack, sentBefore);
+      const done = await visitorState(frame, tag);
+      await frame.evaluate((name) => {
+        Object.assign(document.querySelector(name) ?? {}, { drawnBefore: true });
+      }, tag);
+      const sent = (await pageMessages(frame)).length;
+      await page.evaluate(() => {
+        document.documentElement.setAttribute("data-theme", "ember");
+      });
+      await expect.poll(async () => (await pageMessages(frame)).slice(sent)).toEqual(["render"]);
+      await expect.poll(() => variationOf(frame)).toEqual(await variationOf(page));
+      await measured(page);
+      expect(await visitorState(frame, tag)).toEqual(done);
+      expect(
+        await frame.evaluate((name) => "drawnBefore" in (document.querySelector(name) ?? {}), tag),
+      ).toBe(true);
+    });
+  }
+
+  // Opening a state draws a new element and measures it from the most height, as what the visitor
+  // did may have changed its height, even where the state opened differs from the one drawn only in
+  // its text, which an edit would draw without measuring (issue 86, 96-2).
+  test("measures the frame when a state is opened that differs only in its text", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const address = (text: string) =>
+      `#v=1&component=idg-accordion-item&prop.heading=Returns&prop.open=true&slot=${text}`;
+    const frame = await openSandbox(page, `/sandbox/${address("Short")}`);
+    await measured(page);
+    await page.evaluate(() => {
+      const stage = document.querySelector(".sandbox-stage");
+      const seen: boolean[] = [];
+      Object.assign(window, { measuring: seen });
+      if (stage === null) return;
+      new MutationObserver(() => {
+        seen.push(stage.classList.contains("is-measuring"));
+      }).observe(stage, { attributes: true, attributeFilter: ["class"] });
+    });
+    await page.evaluate((next) => {
+      location.hash = next;
+    }, address("Other"));
+    await expect.poll(() => drawn(frame)).toContain("Other");
+    await measured(page);
+    expect(
+      await page.evaluate(() => (window as unknown as { measuring: boolean[] }).measuring),
+    ).toContain(true);
+  });
+
+  // The element "Start again" removes is not the visitor's any more: what it fires as it goes (a
+  // popover open as it is removed fires its close) is not logged (issue 86, 96-4).
+  test("logs nothing that the element removed by Start again fires as it goes", async ({
+    page,
+  }) => {
+    const frame = await openSandbox(page, "/sandbox/#component=idg-popover");
+    await measured(page);
+    await frame.locator("idg-popover [slot=trigger]").click();
+    await expect(page.locator(".sandbox-log li")).toHaveText(["idgOpen null"]);
+    const button = page.getByRole("button", { name: "Start again" });
+    await button.scrollIntoViewIfNeeded();
+    await button.click();
+    await measured(page);
+    await page.waitForTimeout(300);
+    await expect(page.locator(".sandbox-log li")).toHaveText(["idgOpen null"]);
+  });
+
+  // A dialog closed inside the preview has nothing there to open it again: its `open` control is
+  // read back, so the control says it is closed and ticking it opens it (issue 86, 96-5).
+  test("reads a dialog closed inside the preview back into its open control", async ({ page }) => {
+    const frame = await openSandbox(
+      page,
+      "/sandbox/#v=1&component=idg-dialog&prop.heading=Discard&prop.open=true&slot=Lost",
+    );
+    await measured(page);
+    await expect(control(page, "checkbox", "open")).toBeChecked();
+    await frame.locator("idg-dialog").getByRole("button").first().press("Escape");
+    await expect.poll(() => visitorState(frame, "idg-dialog")).toMatchObject({ dialog: false });
+    await expect(control(page, "checkbox", "open")).not.toBeChecked();
+    await expect.poll(() => page.evaluate(() => location.hash)).not.toContain("prop.open=true");
+    await control(page, "checkbox", "open").check();
+    await expect.poll(() => visitorState(frame, "idg-dialog")).toMatchObject({ dialog: true });
+  });
 
   test("logs each event the component fires, its detail as text", async ({ page }) => {
     const frame = await openSandbox(page, "/sandbox/#component=idg-checkbox");

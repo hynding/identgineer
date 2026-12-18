@@ -346,7 +346,7 @@ const FIELD_KEY = /[a-z*][a-z0-9_.*-]*/y;
 // RFC 8941's bare items: a string (printable ASCII, `"` and `\` escaped), an integer, a decimal,
 // a token, a byte sequence and a boolean. Each alternative starts with a different character or
 // ends where the next cannot go on, so none is read two ways.
-const FIELD_QUOTED = /"(?:[ !#-[\]-~]|\\["\\])*"/y;
+const FIELD_QUOTED = /"(?:[\x20\x21\x23-\x5B\x5D-\x7E]|\\["\\])*"/y;
 const FIELD_UNQUOTED =
   /(?:-?\d{1,12}\.\d{1,3}|-?\d{1,15}|[A-Za-z*][!#$%&'*+.^_`|~0-9A-Za-z:/-]*|:[A-Za-z0-9+/=]*:|\?[01])(?=;|$)/y;
 const PARAMETER_SPACE = / */y;

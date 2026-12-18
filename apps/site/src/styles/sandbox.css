@@ -106,9 +106,10 @@
 }
 
 /* At the stage's start, not its middle: compared, the first stage is narrower, and a note in its
-   middle would move as a link that turns the view on hydrates the page. */
+   middle would move as a link that turns the view on hydrates the page. And at its top: while the
+   frame is measured at its most the cell is that tall, and a note in its middle left the window. */
 .sandbox-stage-note {
-  align-self: center;
+  align-self: start;
   justify-self: start;
   padding: var(--idg-space-m);
   color: var(--idg-color-text-muted);
@@ -152,6 +153,29 @@
 .sandbox-bar-controls,
 .sandbox-control {
   justify-self: stretch;
+}
+
+/* A boolean's name is a property's, one word that can be longer than a phone's column with the text
+   enlarged (accessibleExpanded). The checkbox keeps its label as wide as its longest word, which
+   would push past the column; here the label is no wider than its choice, so the word stays whole
+   wherever it fits and breaks inside itself only where it does not. */
+.sandbox-control::part(label) {
+  min-inline-size: calc-size(min-content, min(size, 100%));
+}
+
+/* An engine without calc-size() (Firefox, Safari), in a window narrow against the text (in rem,
+   which the browser's text size moves: a phone's at twice the text), sizes the name as itself but
+   never wider than the choice: one that fits goes whole under the box where it does not fit beside
+   it, and only one wider than the choice breaks, anywhere inside it. */
+@supports not (min-inline-size: calc-size(min-content, size)) {
+  @media (width <= 16rem) {
+    .sandbox-control::part(label) {
+      flex-basis: auto;
+      inline-size: max-content;
+      max-inline-size: 100%;
+      overflow-wrap: anywhere;
+    }
+  }
 }
 
 .sandbox-controls,

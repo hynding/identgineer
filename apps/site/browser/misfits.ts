@@ -18,7 +18,8 @@ export interface Misfit {
  * letters sit on more than one line is broken inside itself. A line or a control that reaches past
  * the window, or past the nearest box that clips what overflows it, is cut; one that reaches past
  * the nearest box drawn with a border or a background has spilled out of it. Two links, buttons or
- * fields that cover each other, neither inside the other, overlap. A scope, a selector, limits the
+ * fields that cover each other, neither inside the other, overlap; what the page has scrolled under
+ * a pinned box drawn across it (the top bar) is behind that box, and is not counted. A scope, a selector, limits the
  * walk to what is inside the first element that matches it. Words inside an element that matches
  * `breaksWords` are not counted as broken: an element whose own rule is that text from anywhere
  * breaks where it has to.
@@ -151,6 +152,45 @@ export function misfitsOf(page: Page, scope?: string, breaksWords?: string): Pro
         }
       };
 
+      const isPinnedStyle = (style: CSSStyleDeclaration) =>
+        style.position === "sticky" || style.position === "fixed";
+      /** Whether an element moves with the page: neither it nor a box it is in is pinned. */
+      const scrollsWithPage = (element: Element) => {
+        for (let current: Element | null = element; current; current = parentOf(current)) {
+          if (current === document.documentElement || current === document.body) break;
+          if (isPinnedStyle(getComputedStyle(current))) return false;
+        }
+        return true;
+      };
+      /** The pinned boxes drawn over what the page scrolls under them (a bar with a background). */
+      const covers: DOMRect[] = [];
+      const findCovers = (root: Document | ShadowRoot) => {
+        for (const element of root.querySelectorAll("*")) {
+          if (element.shadowRoot) findCovers(element.shadowRoot);
+          const style = getComputedStyle(element);
+          if (isPinnedStyle(style) && isDrawnBox(style) && element.checkVisibility()) {
+            covers.push(element.getBoundingClientRect());
+          }
+        }
+      };
+      // Only a page scrolled from its top has anything under a pinned box: at the top, what is drawn
+      // where the box is covers it.
+      if (window.scrollY > 0) findCovers(document);
+      /**
+       * The part of a box the page has not scrolled under a pinned box that spans it: a link under
+       * the top bar is behind the bar, out of sight, not over the bar's links.
+       */
+      const uncovered = (box: DOMRect): DOMRect | undefined => {
+        let top = box.top;
+        let bottom = box.bottom;
+        for (const cover of covers) {
+          if (cover.left > box.left || cover.right < box.right) continue;
+          if (cover.top <= top && cover.bottom > top) top = cover.bottom;
+          if (cover.top < bottom && cover.bottom >= bottom) bottom = cover.top;
+        }
+        return bottom - top > 0 ? new DOMRect(box.left, top, box.width, bottom - top) : undefined;
+      };
+
       const controls: { element: Element; boxes: DOMRect[] }[] = [];
       const hidden = (element: Element) =>
         !element.checkVisibility({ visibilityProperty: true }) ||
@@ -174,9 +214,11 @@ export function misfitsOf(page: Page, scope?: string, breaksWords?: string): Pro
                 // rectangle around both, which would cover the links beside it.
                 // Only the part in view can cover another control.
                 const lines = [...node.getClientRects()].filter((line) => line.width > 0);
-                const boxes = (lines.length > 0 ? lines : [box]).flatMap(
-                  (line) => inView(line, node) ?? [],
-                );
+                const moves = scrollsWithPage(node);
+                const boxes = (lines.length > 0 ? lines : [box]).flatMap((line) => {
+                  const shown = inView(line, node);
+                  return (shown && moves ? uncovered(shown) : shown) ?? [];
+                });
                 if (boxes.length > 0) controls.push({ element: node, boxes });
               }
             }

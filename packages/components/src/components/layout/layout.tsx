@@ -12,7 +12,12 @@ import {
 import { reflectControls } from "../../utils/aria-reflection";
 import { deepActiveElement, firstFocusable, isWithin } from "../../utils/focus";
 import { lockScroll, unlockScroll } from "../../utils/scroll-lock";
-import { pinInset, releaseScrollPadding, reserveScrollPadding } from "../../utils/scroll-padding";
+import {
+  pinInset,
+  releaseScrollPadding,
+  reserveScrollPadding,
+  revealAddressTarget,
+} from "../../utils/scroll-padding";
 import { itemsInSlot, watchItems } from "../../utils/slot-items";
 import {
   navigationModeOf,
@@ -212,6 +217,7 @@ export class IdgLayout {
   componentDidLoad(): void {
     this.loaded = true;
     this.readPresence();
+    revealAddressTarget(document, this.host);
     this.observeSizes();
     this.readSizes();
     // The attribute was in the markup, so nothing changed for the watcher to see.
@@ -326,8 +332,9 @@ export class IdgLayout {
       if (position !== "sticky" || display === "contents") return [];
       return [element.getBoundingClientRect().height];
     });
-    const tallest = Math.max(0, ...pinnedHeights);
-    pinInset(document, this, tallest > 0 ? tallest : undefined);
+    // A bar that is not pinned, as the top bar's below 72rem, scrolls away: the page keeps no room
+    // for it, whatever its token says.
+    pinInset(document, this, Math.max(0, ...pinnedHeights));
   }
 
   private readonly readMode = (): void => {

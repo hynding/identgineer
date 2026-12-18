@@ -63,14 +63,16 @@ export function frameBounds(windowHeight: number): FrameBounds {
 /**
  * The page's sizing of its frame: the last height the frame reported that it took, within the
  * bounds it had then, so a measure after the bounds change shows no height they never allowed; the
- * number of the last message it sent; whether it is measuring from the most; and the height the
- * frame had before the measure gave it the most.
+ * number of the last message it sent; whether it is measuring from the most; the height the
+ * frame had before the measure gave it the most; and, where the measure began again while it was
+ * pending (the window's height changed with the frame out of view), the most it was given first.
  */
 export interface FrameSizing {
   readonly content: number | undefined;
   readonly draw: number;
   readonly measuring: boolean;
   readonly from: number;
+  readonly given?: number;
 }
 
 export const FIRST_SIZING: FrameSizing = {
@@ -99,8 +101,23 @@ export const NEAR = 16;
  * A measure begun keeps the height the frame had before it, which the frame may not have left yet.
  */
 export function drawn(sizing: FrameSizing, measure: boolean, bounds: FrameBounds): FrameSizing {
-  const from = sizing.measuring ? sizing.from : frameHeight(sizing, bounds);
-  return { ...sizing, draw: sizing.draw + 1, measuring: sizing.measuring || measure, from };
+  const draw = sizing.draw + 1;
+  if (!sizing.measuring) {
+    return {
+      ...settledSizing(sizing),
+      draw,
+      measuring: measure,
+      from: frameHeight(sizing, bounds),
+    };
+  }
+  // The frame may still be laid out at the most it was given, which is no measure of a new one.
+  return measure ? { ...sizing, draw, given: bounds.cap } : { ...sizing, draw };
+}
+
+/** The sizing without the most of a measure begun again, which ends with the measure. */
+function settledSizing(sizing: FrameSizing): FrameSizing {
+  const { content, draw, measuring, from } = sizing;
+  return { content, draw, measuring, from };
 }
 
 /**
@@ -115,13 +132,20 @@ export function reported(
   if (report.draw !== sizing.draw || (sizing.measuring && !nearerTheMost(report, sizing, bounds))) {
     return sizing;
   }
-  return { ...sizing, content: withinBounds(report.height, bounds), measuring: false };
+  return {
+    ...settledSizing(sizing),
+    content: withinBounds(report.height, bounds),
+    measuring: false,
+  };
 }
 
+/** Whether the report was made nearer the most than every height the frame had before it. */
 function nearerTheMost(report: HeightReport, sizing: FrameSizing, bounds: FrameBounds): boolean {
-  return (
-    Math.abs(bounds.cap - sizing.from) <= NEAR ||
-    Math.abs(report.viewport - bounds.cap) < Math.abs(report.viewport - sizing.from)
+  return [sizing.from, sizing.given].every(
+    (before) =>
+      before === undefined ||
+      Math.abs(bounds.cap - before) <= NEAR ||
+      Math.abs(report.viewport - bounds.cap) < Math.abs(report.viewport - before),
   );
 }
 

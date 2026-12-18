@@ -25,13 +25,19 @@ export function columnsFor(count: number, fit: number): number {
 /**
  * The rules that set each tile list's columns from its own count, for every count up to `largest`:
  * a list says how many tiles it holds, and the grid is chosen for that number at each width, so
- * a value added to a registry needs no rule written for it.
+ * a value added to a registry needs no rule written for it. The counts given the same number of
+ * columns at a width share one rule, which keeps the page's own stylesheet small.
  */
 export function gridCss(largest: number): string {
   return GRID_STEPS.map(({ minimum, fit }) => {
-    const rules = Array.from({ length: largest }, (_, index) => index + 1).map(
-      (count) =>
-        `  .gallery-tiles[data-count="${String(count)}"] { grid-template-columns: repeat(${String(columnsFor(count, fit))}, minmax(0, 1fr)); }`,
+    const countsBy = new Map<number, number[]>();
+    for (let count = 1; count <= largest; count += 1) {
+      const columns = columnsFor(count, fit);
+      countsBy.set(columns, [...(countsBy.get(columns) ?? []), count]);
+    }
+    const rules = [...countsBy].map(
+      ([columns, counts]) =>
+        `  .gallery-tiles:is(${counts.map((count) => `[data-count="${String(count)}"]`).join(", ")}) { grid-template-columns: repeat(${String(columns)}, minmax(0, 1fr)); }`,
     );
     return `@container gallery (min-inline-size: ${String(minimum)}em) {\n${rules.join("\n")}\n}`;
   }).join("\n");
