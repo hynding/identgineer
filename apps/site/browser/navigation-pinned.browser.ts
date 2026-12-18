@@ -257,9 +257,7 @@ test("a page the address opens at a section under a bar of one row does not move
   await hydrated(page, "site-content-page");
   await page.evaluate(() => document.fonts.ready);
   await frame(page, 3);
-  const places = await page.evaluate(
-    () => (window as unknown as { places: number[] }).places,
-  );
+  const places = await page.evaluate(() => (window as unknown as { places: number[] }).places);
   expect(new Set(places).size, `the page was scrolled to ${places.join(", ")}`).toBe(1);
 });
 
