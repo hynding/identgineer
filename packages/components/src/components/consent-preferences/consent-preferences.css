@@ -100,6 +100,12 @@
    designs, in a fallback face) would be wider than it: the labels are held to an eighth of the
    window less 3rem, measured in rem so that no button changes size at ordinary text sizes. */
 @media (max-width: 14rem) {
+  /* In the page, which cannot scroll sideways, a word wider than the column breaks at a syllable
+     with a hyphen (a dialog's body scrolls to it instead). */
+  :host(:not([modal])) {
+    hyphens: auto;
+  }
+
   .actions > idg-button::part(control) {
     font-size: min(
       calc(var(--idg-font-size-step-0) * var(--idg-ux-type-scale)),

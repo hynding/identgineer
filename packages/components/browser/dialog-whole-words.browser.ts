@@ -119,3 +119,37 @@ for (const percent of [100]) {
     expect(broken).toEqual([]);
   });
 }
+
+// With the text at 200% a 320px window is 10rem, and the panel in the page cannot scroll sideways,
+// so a word of a label or the heading wider than the column must break: there, and only under a
+// 14rem window, it breaks at a syllable with a hyphen, in the page's language, not at any letter.
+test("the consent preferences in the page hyphenate their heading and labels only where the window is under 14rem", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await openConsent(page, { query: "?granted" });
+  const hyphenation = () =>
+    page.evaluate(() => {
+      const root = document.getElementById("prefs")?.shadowRoot;
+      if (!root) throw new Error("the preferences panel is not drawn");
+      const texts = [
+        root.querySelector(".heading"),
+        ...[...root.querySelectorAll("idg-button")].map((button) =>
+          button.shadowRoot?.querySelector(".label"),
+        ),
+      ];
+      return [
+        ...new Set(
+          texts.map((text) =>
+            text
+              ? `${getComputedStyle(text).hyphens} ${text.closest("[lang]")?.getAttribute("lang") ?? document.documentElement.lang}`
+              : "missing",
+          ),
+        ),
+      ];
+    });
+  await setBrowserTextSize(page, 100);
+  expect(await hyphenation()).toEqual(["manual en"]);
+  await setBrowserTextSize(page, 200);
+  expect(await hyphenation()).toEqual(["auto en"]);
+});

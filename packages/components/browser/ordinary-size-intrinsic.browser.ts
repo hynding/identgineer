@@ -228,7 +228,7 @@ const CONTEXTS: Readonly<
 //   threshold raised into a phone's width is seen here);
 // - idg-consent-preferences: in a modal, the buttons' minimum of their longest word and no maximum
 //   (main: none and the room), which only a dialog's body holds, whose size the window sets, and,
-//   under 14rem of window, the buttons' labels' size;
+//   under 14rem of window, the buttons' labels' size and, in the page, hyphenation;
 // - idg-consent-banner: the buttons' minimum width (main: none, so a long label let a control
 //   overflow its host and overlap its neighbour);
 // - idg-alert: break-word on the content, and, under 14rem of window, the UX mode's type scale, the
@@ -311,6 +311,7 @@ const REFERENCE: Readonly<Record<string, string>> = {
     .body { position: static; overflow-wrap: anywhere; }`,
   "idg-consent-preferences": `
     :host([modal]) .actions > idg-button { min-inline-size: 0; max-inline-size: 100%; }
+    :host { hyphens: manual; }
     .actions > idg-button::part(control) {
       font-size: calc(var(--idg-font-size-step-0) * var(--idg-ux-type-scale));
     }`,
