@@ -1305,7 +1305,9 @@ layout pins its chrome. The inset is the token `--idg-layout-sticky-inset`, the 
 one row, which is `0px` in the layouts that pin nothing, so arithmetic on it holds in every layout; while the bar is pinned the layout measures it
 and publishes its height as `--idg-layout-pinned-inset` on the root element, which is read first, so a
 `top-bar` whose navigation wraps onto more rows (`dashboard`'s strip of actions, if it grows) is
-cleared as tall as it is drawn, and the inset returns to one row when the window widens. The value is
+cleared as tall as it is drawn, and the inset returns to one row when the window widens. Where the
+layout pins nothing, as `top-bar` below 72rem and `dashboard` below 40rem, whose bar scrolls away with
+the page, it publishes `0px`, so a section a link opens is not kept clear of a bar that is not there. The value is
 the text of an adopted stylesheet, never an attribute of the markup, so the prerendered page and the
 content security policy are as they were. The root padding already clears the bar, so the
 `scroll-margin` of a target only keeps room of its own. What a page pins under the bar with

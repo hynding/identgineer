@@ -326,8 +326,9 @@ export class IdgLayout {
       if (position !== "sticky" || display === "contents") return [];
       return [element.getBoundingClientRect().height];
     });
-    const tallest = Math.max(0, ...pinnedHeights);
-    pinInset(document, this, tallest > 0 ? tallest : undefined);
+    // A bar that is not pinned, as the top bar's below 72rem, scrolls away: the page keeps no room
+    // for it, whatever its token says.
+    pinInset(document, this, Math.max(0, ...pinnedHeights));
   }
 
   private readonly readMode = (): void => {

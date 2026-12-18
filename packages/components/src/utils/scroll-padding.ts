@@ -61,8 +61,9 @@ export function releaseScrollPadding(document: Document): void {
 }
 
 /**
- * Publishes how tall the bar a shell pins is, or `undefined` once it pins none, so that what the
- * page keeps clear of the bar is the bar as it is drawn now. With several shells it is the tallest.
+ * Publishes how tall the bar a shell pins is, `0` while it pins none, or `undefined` once it is gone
+ * or embedded, so that what the page keeps clear of the bar is the bar as it is drawn now. With
+ * several shells it is the tallest.
  * It is set as the text of an adopted stylesheet, as the rules above are, so a strict `style-src`
  * and the prerendered markup are as they were, and the token's size holds until a bar is measured.
  */

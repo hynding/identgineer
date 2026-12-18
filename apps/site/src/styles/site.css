@@ -315,13 +315,29 @@ figcaption {
 /* How far under the bar a target is kept clear by its own margin. Once the layout has hydrated it
    publishes the bar as drawn and the page's scroll padding clears it, so a margin of the bar's size
    as well would count it twice; until then there is no padding, and the margin is what keeps a target
-   that a link in the address opened out from under the bar. Any published height is taken as the end
-   of the wait, by being too big for the token to survive the sum. */
+   that a link in the address opened out from under the bar. Any published height, a bar of no
+   size among them, is taken as the end of the wait, by being too big for the token to survive the
+   sum. Where the layout pins nothing (the top bar below 72rem, anything below 40rem) the bar scrolls
+   away and no margin is kept for it from the first paint. */
 :root {
   --_early-inset: max(
     0px,
-    calc(var(--idg-layout-sticky-inset) - 1000 * var(--idg-layout-pinned-inset, 0px))
+    calc(var(--idg-layout-sticky-inset) - 1000 * (var(--idg-layout-pinned-inset, -1px) + 1px))
   );
+}
+
+@media (width < 72rem) {
+  @container style(--idg-layout-shell: top-bar) {
+    body {
+      --_early-inset: 0px;
+    }
+  }
+}
+
+@media (width < 40rem) {
+  body {
+    --_early-inset: 0px;
+  }
 }
 
 .feature {
