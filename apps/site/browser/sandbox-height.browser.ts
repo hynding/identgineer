@@ -258,6 +258,36 @@ test.describe("the sandbox's frame height", { tag: SANDBOX_HEIGHT_TAG }, () => {
     expect(await seenSince(page, seen)).toEqual([cap]);
   });
 
+  // A measure left pending out of view, and the window grown meanwhile: the stage goes to the new
+  // most in one step once in view, not through the old most or the height before (issue 86, 96-3).
+  test("shows a cover made as tall as the screen out of view, the window grown meanwhile, at the new most in one step once in view", async ({
+    page,
+  }) => {
+    const frame = await openInView(page, "v=1&component=idg-cover&prop.minHeight=m", {
+      width: 390,
+      height: 700,
+    });
+    await settled(page, frame);
+    const seen = (await stageHeights(page)).length;
+    await page.getByRole("combobox", { name: "minHeight", exact: true }).evaluate((select) => {
+      select.scrollIntoView({ block: "start" });
+    });
+    await page.getByRole("combobox", { name: "minHeight", exact: true }).selectOption("screen");
+    await expect.poll(() => drawn(frame)).toContain('min-height="screen"');
+    expect(
+      await page.evaluate(() => {
+        const box = document.querySelector(".sandbox-stage")?.getBoundingClientRect();
+        return box !== undefined && (box.bottom <= 0 || box.top >= innerHeight);
+      }),
+    ).toBe(true);
+    await expect(page.locator(".sandbox-stage")).toHaveClass(/is-measuring/);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const cap = await capHeight(page);
+    await measured(page);
+    expect(await settled(page, frame)).toBe(cap);
+    expect(await seenSince(page, seen)).toEqual([cap]);
+  });
+
   for (const zoom of [0.67, 0.33, 0.25]) {
     test(`ends each measure on a page zoomed to ${String(zoom)}, where the frame given the most is laid out a few pixels off it`, async ({
       page,

@@ -202,6 +202,21 @@ describe("the page's sizing of its frame", () => {
     expect(shownHeight(measured, { floor: 128, cap: 300 })).toBe(300);
   });
 
+  // A measure left pending (the frame out of view) and the window grown meanwhile: the frame may
+  // report once laid out at the most it was given first, before the new one. That report is not of
+  // the new most, so it is not shown as a step on the way (issue 86, 96-3).
+  it("takes no report made at the most the frame was given before the window grew, while it measures again", () => {
+    const grown = { floor: 128, cap: 860 } as const;
+    const measuring = drawn({ content: 300, draw: 1, measuring: false, from: 128 }, true, BOUNDS);
+    const again = drawn(measuring, true, BOUNDS);
+    expect(frameHeight(again, grown)).toBe(860);
+    expect(reported(again, report(774, 720, again.draw), grown)).toBe(again);
+    expect(reported(again, report(300, 300, again.draw), grown)).toBe(again);
+    const taken = reported(again, report(914, 860, again.draw), grown);
+    expect(taken.measuring).toBe(false);
+    expect(shownHeight(taken, grown)).toBe(860);
+  });
+
   it("settles a preview as tall as the frame and its padding at the most from any height it had, in one step", () => {
     // A cover whose least height is the frame's: its content is the frame's height and 54px more.
     const follows = (viewport: number, draw: number) => report(viewport + 54, viewport, draw);
