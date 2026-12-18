@@ -212,6 +212,7 @@
           "type": "string",
           "name": "ingestKey",
           "unique": true,
+          "writable": false,
           "minLength": 35,
           "maxLength": 64,
           "pattern": "^pk_[A-Za-z0-9]{32,61}$"
@@ -440,9 +441,6 @@
       "input": [{ "name": "ingestKey", "type": "string" }],
       "output": [{ "name": "ingestKey", "type": "string" }]
     }
-  ],
-  "middlewares": [
-    { "name": "DropClientIngestKey", "contentType": "Property", "actions": ["create", "update"] }
   ],
   "endpoints": [
     {

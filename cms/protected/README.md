@@ -19,8 +19,7 @@ Keep each language under the path its own target expects:
 | Its parts (range, SQL, figures)    | `app/Summary/*.php`                                         | `src/summary/*.ts`                                                        |
 | `IssueIngestKey` hook (Property)   | `app/Hooks/IssueIngestKey.php`                              | `src/hooks/issue-ingest-key.ts`                                           |
 | `RotateIngestKey` endpoint         | `app/Hooks/RotateIngestKey.php`                             | `src/api/property/controllers/rotate-ingest-key.ts`                       |
-| The key kept on a model save       | `app/Ingest/ServerOwnedIngestKey.php`                       | — (Strapi's admin panel can still edit it)                                |
-| `DropClientIngestKey` middleware   | `app/Hooks/DropClientIngestKey.php`                         | `src/middlewares/drop-client-ingest-key.ts`                               |
+| The key kept on a model save       | `app/Ingest/ServerOwnedIngestKey.php`                       | — (Strapi's admin shows the non-writable field disabled)                  |
 | `PurgeExpiredEvents` schedule      | `app/Hooks/PurgeExpiredEvents.php`                          | `src/cron/purge-expired-events.ts`                                        |
 | Handler tests (PHPUnit)            | `tests/Feature/Ingest/*.php`, `tests/Feature/Summary/*.php` | — (Vitest, `cms/tests/ingest-*.test.ts`, `cms/tests/summary-*.test.ts`)   |
 | Extra API routes (strapi-php only) | `routes/api-custom.php`                                     | —                                                                         |
@@ -160,14 +159,12 @@ held to `cms/tests/fixtures/property-summary-vectors.json`.
   document id and the caller as owner (an update on strapi-php, a lookup before the update on
   Strapi), so another user's property and a missing one are both 404 and neither changes. A
   database failure is 503, logged as `RotateIngestKey: the database failed (<error class>)`.
-- On strapi-php, `ServerOwnedIngestKey` (registered by `AppServiceProvider`) keeps the stored key
-  on every model save, so the admin panel, which saves the model past the routes, cannot change it;
-  the rotation writes with the query builder, which no model event sees.
-- `DropClientIngestKey` (Property's create and update routes) removes `ingestKey` from the body's
-  `data` (any other `data`, a multipart body's JSON text among them, is refused with 400 by
-  camis' generated controllers or by Strapi's own) and, on strapi-php, from the query
-  string, before the controller validates it. A key is therefore never set, changed, cleared or
-  probed through the content API on either target.
+- `ingestKey` is `writable: false` in `camis.json`: camis' content API refuses a body naming it
+  (400 `Invalid key ingestKey` on strapi-php; Strapi drops a non-writable attribute) and both
+  admin panels show it disabled, so a key is never set, changed, cleared or probed through either.
+  On strapi-php, `ServerOwnedIngestKey` (registered by `AppServiceProvider`) also keeps the stored
+  key on every other model save (the MCP tools, code added later); the rotation writes with the
+  query builder, which no model event sees.
 - `PurgeExpiredEvents` (daily) deletes, for each property, the events older than its
   `retentionDays`. It deletes in bulk, so no per-entry webhook or lifecycle runs. A property whose
   `retentionDays` is below 1 or not a whole number (only a row written past the model's 1 to 400)

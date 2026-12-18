@@ -268,22 +268,21 @@ What is configuration:
 
 What is hand-written, in `protected/` on both targets ([protected/README.md](protected/README.md)
 has the files and the full rules): the handler, the `IssueIngestKey` hook, the `RotateIngestKey`
-endpoint, the `DropClientIngestKey` route middleware and the `PurgeExpiredEvents` schedule (by each property's
+endpoint and the `PurgeExpiredEvents` schedule (by each property's
 `retentionDays`).
 
 **The key is the server's.** A client creates a property without `ingestKey` (`POST
 /api/properties`, as the dashboard will); `IssueIngestKey` gives it `pk_` and 40 secure random
-characters, and the answer carries it. `DropClientIngestKey` takes `ingestKey` out of every create
-and update body (and query string) on both targets before validation, so no client can choose,
-change, clear or probe a key (a unique check on a client's value would tell whether that key is
-taken). The model's pattern requires 32 to 61 random characters after `pk_`. An owner replaces a
+characters, and the answer carries it. The field is `writable: false` in `camis.json`: a create or
+update body naming `ingestKey` is refused with 400 `Invalid key ingestKey` on strapi-php (Strapi's
+content API drops a non-writable attribute), so no client can choose, change, clear or probe a key
+(a unique check on a client's value would tell whether that key is taken). The model's pattern requires 32 to 61 random characters after `pk_`. An owner replaces a
 key with `POST /api/properties/:id/ingest-key` (`RotateIngestKey`, throttled to 10 a minute per
 address): the server chooses the new key and answers it (`{ data: { propertyId, ingestKey } }`,
 `Cache-Control: no-store`), the old one finds nothing from then on, the body is never read, and
-another user's property answers 404 as a missing one does. On strapi-php a model save keeps the
-stored key whatever it was given (`protected/app/Ingest/ServerOwnedIngestKey.php`), so the admin
-panel's form cannot change it either; Strapi's admin panel still can, until camis has a field the
-server owns.
+another user's property answers 404 as a missing one does. Both admin panels show the field
+disabled; on strapi-php every other model save also keeps the stored key whatever it was given
+(`protected/app/Ingest/ServerOwnedIngestKey.php`).
 
 The handler accepts what `@identgineer/tracking` sends, both transports:
 
