@@ -163,6 +163,16 @@
   min-inline-size: calc-size(min-content, min(size, 100%));
 }
 
+/* An engine without calc-size() (Firefox, Safari) breaks the name only in a window narrow against
+   the text, measured in rem, which the browser's text size moves: a phone's at twice the text. */
+@supports not (min-inline-size: calc-size(min-content, size)) {
+  @media (width <= 16rem) {
+    .sandbox-control::part(label) {
+      min-inline-size: 0;
+    }
+  }
+}
+
 .sandbox-controls,
 .sandbox-bar-controls {
   display: grid;
