@@ -216,10 +216,12 @@ Unknown `variant`, `size` and `type` values fall back to the defaults.
 - **Drawn on a server:** a button whose shadow root a server drew is not painted until the parser
   has reached its label (light DOM after the shadow root), so on a slow connection it is never shown
   at its padding's width and then widened (`browser/button-streamed.browser.ts`). An empty one shows
-  once it hydrates. It still takes no room until then: in a row that places its items from the end
-  or the centre, those beside it move when the label arrives, as no rule can know the label's width
-  before it is parsed. A page that streams such a row holds its first paint until the row is parsed,
-  with `<link rel="expect" href="#an-id-after-the-row" blocking="render">` in its head.
+  once it hydrates. Until then, unseen, it keeps only its minimum width, its padding's: in a row
+  that places its items from the end or the centre, those beside it move when the label arrives and
+  the button widens, as no rule can know the label's width before it is parsed. A page that streams
+  such a row can hold its first paint until the row is parsed, with
+  `<link rel="expect" href="#an-id-after-the-row" blocking="render">` in its head; only Chromium 124
+  and later hold the paint for it, and other browsers paint as the row arrives.
 - **Unavailable:** sets `aria-disabled="true"`, draws the control faded like a disabled one and keeps
   it focusable, with no spinner, so nothing changes size or place when it becomes available again:
   for an action that is not ready yet, such as the consent banner's before its consent object.
