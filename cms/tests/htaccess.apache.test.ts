@@ -134,6 +134,10 @@ const app = (frontController = FRONT_CONTROLLER, planted: Record<string, string>
     "public/uploads/shell.phtml": PLANTED,
     "public/storage/shell.phar": PLANTED,
     "public/.well-known/.hidden": PLANTED,
+    "public/js/filament/app.js.map": PLANTED,
+    "public/type.var": PLANTED,
+    "public/page.asis": PLANTED,
+    "public/css/map.MAP": PLANTED,
     "public/.well-known-not/file": PLANTED,
     "public/uploads/.user.ini": PLANTED,
     "public/storage/.hidden": PLANTED,
@@ -214,6 +218,10 @@ const LEFTOVERS = [
   "/storage/shell.phar",
   "/.well-known/.hidden",
   "/.well-known-not/file",
+  "/js/filament/app.js.map",
+  "/type.var",
+  "/page.asis",
+  "/css/map.MAP",
   "/.htaccess",
   "/index.php/.env",
   "/uploads/.user.ini",
@@ -417,6 +425,7 @@ const STAND_INS = [
   "uploads/page.html",
   "uploads/page.html.png",
   "storage/shell.php",
+  "js/handled.js",
 ];
 
 /**
@@ -474,7 +483,7 @@ describe.each([
       root: inRoot === "" ? dir : join(dir, "public"),
       port: PORT,
       modules: ["mpm_prefork", ...HOST_MODULES.filter((name) => name !== "mpm_event"), "cgi"],
-      hostSettings: ["Options +ExecCGI", "AddHandler cgi-script .php .phtml .phar .html .inc"],
+      hostSettings: ["Options +ExecCGI", "AddHandler cgi-script .php .phtml .phar .html .inc .js"],
       scripts: ["index.php", ...STAND_INS].map((path) => (inRoot === "" ? `public/${path}` : path)),
     });
   }, 30_000);
@@ -509,6 +518,11 @@ describe.each([
     expect(answer.body).not.toContain(RAN);
     expect(answer.body).not.toContain('{"from":"laravel"}');
     expect(hardening(answer)).toEqual(APACHE_HEADERS);
+  });
+
+  it("hands no file it serves to a handler, whatever the host maps its extension to", async () => {
+    const answer = await ask(apache, "/js/handled.js");
+    expect([answer.status, answer.body], apache.errors()).toEqual([200, STAND_IN]);
   });
 
   it("serves an image in a folder named as a script, as an image", async () => {

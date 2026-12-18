@@ -14,6 +14,9 @@ import {
   SCRIPT,
 } from "./fake-php";
 
+/** The sha256 of the public/.htaccess camis writes for strapi-php today, as its manifest gives it. */
+const CAMIS_HTACCESS = "83ed81b783c8d54a460bb3831c2ab9d3ef0688674ac03dc6bdf213b3d1ebcb0c";
+
 const run = (camisDir: string | undefined) => {
   const env: NodeJS.ProcessEnv = { ...process.env, CAMIS_DIR: camisDir };
   if (camisDir === undefined) delete env.CAMIS_DIR;
@@ -321,6 +324,36 @@ describe("cms/scripts/live-backend.js", () => {
         "camis now generates src/api/property/controllers/rotate-ingest-key.ts for Strapi, which cms/protected replaces",
       );
       expect(result.stderr).not.toContain("src/hooks/issue-ingest-key.ts");
+      expect(setup.records("phpunit.jsonl")).toEqual([]);
+    },
+  );
+
+  it(
+    "takes the protected public/.htaccess over the one camis generates, which it replaces on purpose, while camis' file is the one it was written against",
+    { timeout: 30_000 },
+    () => {
+      const setup = fake({
+        manifest: [{ path: "public/.htaccess", mode: "overwrite", sha256: CAMIS_HTACCESS }],
+      });
+      const result = runFake(setup, [NODE, "-e", ""]);
+      expect(result.stderr).toBe("");
+      expect(result.status).toBe(0);
+    },
+  );
+
+  it(
+    "stops before the PHPUnit tests when camis' public/.htaccess changes, so the protected one is read again",
+    { timeout: 30_000 },
+    () => {
+      const changed = "0".repeat(64);
+      const setup = fake({
+        manifest: [{ path: "public/.htaccess", mode: "overwrite", sha256: changed }],
+      });
+      const result = runFake(setup, [NODE, "-e", ""]);
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain(
+        `camis' public/.htaccess has changed (sha256 ${changed}, not ${CAMIS_HTACCESS})`,
+      );
       expect(setup.records("phpunit.jsonl")).toEqual([]);
     },
   );
