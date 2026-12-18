@@ -169,6 +169,8 @@ for (const layout of LAYOUTS) {
 
 // In a page written right to left, a box that scrolls starts at its right edge: the shade of what
 // is beyond its end is drawn at its left edge, and the other way round once it is scrolled to its end.
+// Chromium scrolls such a box to a whole pixel short of a fractional end, so the shade there is
+// still fading out: it is held to less than the other edge's.
 test("a box that scrolls in a page written right to left shades the edge it has more beyond", async ({
   page,
 }) => {
@@ -185,23 +187,26 @@ test("a box that scrolls in a page written right to left shades the edge it has 
         .map((box) => {
           // The first layer is drawn at the left edge, the second at the right.
           const [left = "", right = ""] = getComputedStyle(box).backgroundSize.split(",");
-          return {
-            left: Number.parseFloat(left) > 0,
-            right: Number.parseFloat(right) > 0,
-          };
+          return { left: Number.parseFloat(left), right: Number.parseFloat(right) };
         }),
     );
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
   const before = await edges();
   expect(before.length).toBeGreaterThan(0);
-  for (const shaded of before) expect(shaded).toEqual({ left: true, right: false });
+  for (const { left, right } of before) {
+    expect(left, "the end, at the left").toBeGreaterThan(0);
+    expect(right, "the start, at the right").toBe(0);
+  }
   await page.evaluate(() => {
     for (const box of document.querySelectorAll<HTMLElement>(".table-scroll, .code-sample pre")) {
       box.scrollLeft = -box.scrollWidth;
     }
   });
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
-  for (const shaded of await edges()) expect(shaded).toEqual({ left: false, right: true });
+  for (const { left, right } of await edges()) {
+    expect(right, "the start, at the right").toBeGreaterThan(0);
+    expect(left, "the end, at the left").toBeLessThan(right);
+  }
 });
 
 // A short name in code (an attribute, a value) is read whole: it never wraps, even at a hyphen.
