@@ -2354,7 +2354,9 @@ section as the page loads with `inspect=1` at four window sizes and one that sho
 its row; that it fits at 320px in every design, layout and UX mode at 100% text and at 200% (set as
 the browser's own text size), no box of it scrolling sideways, nothing cut or spilled, and no word
 broken inside itself at 100% (at 200% names, values, the look in words and the headings may break
-inside a word where the column Bento leaves, under 11rem, cannot hold it whole); and axe in the eight layouts, light and
+inside a word where the column Bento leaves, under 11rem, cannot hold it whole, the look in words
+and the group headings at a syllable with a hyphen, as `hyphens: auto` breaks them in a window under
+14rem); and axe in the eight layouts, light and
 dark. The page has a layout shift of its own as it hydrates, and it is main's, not the
 inspector's: at 768x1024 the preview stage's note ("Loading the preview…", `p.sandbox-stage-note`)
 collapses from 78px to nothing and shifts the page on most loads (85 to 95% of them, with
