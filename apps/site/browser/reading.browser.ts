@@ -167,6 +167,43 @@ for (const layout of LAYOUTS) {
   });
 }
 
+// In a page written right to left, a box that scrolls starts at its right edge: the shade of what
+// is beyond its end is drawn at its left edge, and the other way round once it is scrolled to its end.
+test("a box that scrolls in a page written right to left shades the edge it has more beyond", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto("/docs/theming/");
+  await hydrated(page, "site-content-page");
+  await page.evaluate(() => {
+    document.documentElement.dir = "rtl";
+  });
+  const edges = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>(".table-scroll, .code-sample pre")]
+        .filter((box) => box.scrollWidth > box.clientWidth)
+        .map((box) => {
+          // The first layer is drawn at the left edge, the second at the right.
+          const [left = "", right = ""] = getComputedStyle(box).backgroundSize.split(",");
+          return {
+            left: Number.parseFloat(left) > 0,
+            right: Number.parseFloat(right) > 0,
+          };
+        }),
+    );
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+  const before = await edges();
+  expect(before.length).toBeGreaterThan(0);
+  for (const shaded of before) expect(shaded).toEqual({ left: true, right: false });
+  await page.evaluate(() => {
+    for (const box of document.querySelectorAll<HTMLElement>(".table-scroll, .code-sample pre")) {
+      box.scrollLeft = -box.scrollWidth;
+    }
+  });
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+  for (const shaded of await edges()) expect(shaded).toEqual({ left: false, right: true });
+});
+
 // A short name in code (an attribute, a value) is read whole: it never wraps, even at a hyphen.
 for (const layout of LAYOUTS) {
   test(`a short name in code is never wrapped in ${layout}`, async ({ page }) => {
