@@ -1289,6 +1289,20 @@ script, so nothing moves when the client build arrives. The one thing only a scr
 sandbox's preview, which the frame draws once the page tells it what to; the check masks it, so its
 place is still compared.
 
+The first paint waits until the shell's header is whole: every page's head says
+`<link rel="expect" href="#header-end" blocking="render">`, after its scripts, and the shell draws
+an empty element with that id right after the last of the header's items (`src/shell/first-paint.ts`).
+The shell's own tree comes before what is slotted into it, so without the wait a slow connection or
+a slow CPU paints the header without its brand, navigation and actions, which then push the page
+down as they arrive (issues 112 and 140; `browser/parse-steps.browser.ts` holds the document before
+each step the parser can stop at and allows no layout shift). Past the element the page paints as
+it arrives. Chrome and Edge wait, from version 124; a browser that knows neither `rel="expect"`
+nor `blocking` (Firefox, Safari) ignores the link and paints as it did without it. A page whose
+marker is missing is painted when its parsing ends, and Chromium sets no time limit on the wait: a
+connection that stalls before the marker leaves the window blank as long as it stalls, as one that
+stalls on a stylesheet does. The marker is about 17 to 19 KB into each page as gzip transfers it
+(68 to 85 KB of HTML), and 46 KB into the sandbox's, after its catalogue.
+
 ## The policy
 
 The build writes the policy the pages need; nothing else may be loaded:
@@ -1811,6 +1825,15 @@ hundred, from all 103 pages measured with `node lighthouse/run.ts` in full Chrom
 | `/components/idg-brand-editor/`, `/components/idg-brand-export/` | 183,400 (181,506)     | the default     | the default          |
 | `/components/idg-brand-guidelines/`, `-logo/`, `-swatches/`      | 156,300 (154,689)     | the default     | the default          |
 
+The site's stylesheet and the preview frame's are now served without their comments, as the
+sandbox page's own one was (below; `checks/built-site.test.ts` holds each to its source less its
+comments), which took every page of the shell to 18,982 bytes of style, 9,004 fewer, and the
+sandbox to 30,218; the limits above were measured before that and are not lowered. The same change
+of the shell (the header the first paint waits for, a section the address names brought into view
+as its shell renders) costs every page 152 to 233 bytes of JavaScript and 76 to 154 of document,
+and the reset page, which draws both of its forms and the warning for a link that is not one,
+hidden, from its first paint, 2,487 and 2,750: 131,852 and 28,377 bytes, within the default.
+
 No limit is higher than before the client build's chunks were named by their bytes (above, "The
 policy"), which a test holds (`lighthouse/budgets.test.ts`): the names cost each page 40 to 65
 bytes of JavaScript, and regrouping the bundles gave more back. The documents were first measured
@@ -2012,10 +2035,9 @@ the identity package, which keeps the session in the page, leave to the page. Th
 therefore measured at the page they send a signed-out visitor to (see "What is measured"), and the
 redirect is a cost a visitor who opens one of them without a session pays once.
 
-Lighthouse also reports, without scoring, that `site.css` is not minified (its comments are the
-documentation of the styles: 8 KB, about 1 KB compressed) and that most of it is unused by any one
-page (15 KB), that the stylesheets and `bootstrap.js` block the first paint (they are what stops
-the page flashing before it is styled, and the banner showing late), and that the server's
+Lighthouse also reports, without scoring, that the stylesheets and `bootstrap.js` block the first
+paint (they are what stops the page flashing before it is styled, and the banner showing late), and
+that the server's
 `Cache-Control: no-store` keeps pages out of the back/forward cache (the static server never
 caches, so that a test reads the build it was given; a host does cache).
 
