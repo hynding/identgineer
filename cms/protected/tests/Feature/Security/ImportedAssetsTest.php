@@ -107,7 +107,6 @@ final class ImportedAssetsTest extends TestCase
 
     public function test_an_import_stores_only_the_files_no_server_could_send_as_other_than_they_are(): void
     {
-        Log::spy();
         $archive = $this->archive([
             '.htaccess' => "RewriteEngine On\nAddHandler cgi-script .png\n",
             'sub/.htaccess' => "Options +ExecCGI\n",
@@ -121,10 +120,15 @@ final class ImportedAssetsTest extends TestCase
             'photo.png' => self::png(),
         ]);
 
-        $this->artisan('strapi:import', ['--file' => $archive, '--force' => true, '--only' => 'files'])->assertSuccessful();
+        $import = $this->artisan('strapi:import', ['--file' => $archive, '--force' => true, '--only' => 'files']);
+        // camis' import refuses each before it reaches the disk, and names it; the disk would too.
+        foreach (['.htaccess', 'sub/.htaccess', '.user.ini', 'web.config', 'x.html', 'x.svg', 'x.php.png', 'png.html', 'page.png'] as $name) {
+            $import->expectsOutputToContain("Not imported: asset {$name} (");
+        }
+        $import->assertSuccessful();
+        $import->run();
 
         $this->assertSame(['photo.png'], $this->stored());
-        Log::shouldHaveReceived('warning')->times(9);
     }
 
     /** @return array<string, array{string, string}> */

@@ -143,9 +143,20 @@ final class IngestDatabaseOutageTest extends TestCase
 
     public function test_a_database_failure_on_another_api_route_keeps_camis_answer(): void
     {
-        // The public pages list reads the database without a session; only the ingestion route is changed.
+        // The public pages list reads the database without a session; only the ingestion route is
+        // changed. camis answers a failure it does not list as the database being unavailable (here
+        // a value the query cannot read) 400, which the ingestion route answers 503.
+        $this->seed(RolePermissionSeeder::class);
+        Schema::rename('pages', 'pages_kept');
+        DB::statement("CREATE VIEW pages AS SELECT * FROM pages_kept WHERE json(published_at || '{') IS NOT NULL");
+        DB::table('pages_kept')->insert(['document_id' => 'p1', 'title' => 'T', 'slug' => 't', 'published_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
+        $this->getJson('/api/pages')->assertStatus(400)->assertJsonPath('error.name', 'ValidationError');
+    }
+
+    public function test_a_database_unavailable_on_another_api_route_is_camis_503(): void
+    {
         $this->seed(RolePermissionSeeder::class);
         Schema::rename('pages', 'pages_gone');
-        $this->getJson('/api/pages')->assertStatus(400)->assertJsonPath('error.name', 'ValidationError');
+        $this->getJson('/api/pages')->assertStatus(503)->assertJsonPath('error.name', 'ServiceUnavailableError');
     }
 }
