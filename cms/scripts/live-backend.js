@@ -446,14 +446,11 @@ const filesUnder = (dir) =>
     .map((entry) => relative(dir, join(entry.parentPath, entry.name)).split(sep).join("/"));
 
 /**
- * Files cms/protected replaces in what camis generates for Strapi, on purpose, by the sha256 of the
- * camis file each was written against (as camis' manifest gives it): camis writes them on every
+ * Files cms/protected replaces in what camis generates for a target, on purpose, by the sha256 of
+ * the camis file each was written against (as camis' manifest gives it): camis writes them on every
  * build, so a change to camis' file stops the run until the protected one is read again.
- * config/api.ts caps REST pages at 25 rows, where camis writes maxLimit 100.
  */
-const STRAPI_REPLACED = new Map([
-  ["config/api.ts", "727ec48fe06420e82e2215bbcc39ad09cbf66374286fef746ec2af298cf73c7d"],
-]);
+const REPLACED = { "strapi-php": new Map(), strapi: new Map() };
 
 /** The files camis writes on every build of the target in `dir`, with their sha256, by its manifest. */
 const overwrittenBy = (dir) => {
@@ -467,14 +464,15 @@ const overwrittenBy = (dir) => {
   );
 };
 
-/** Why a protected file at `path` may not replace the file camis writes for Strapi, if it may not. */
-const strapiClash = (path, generatedSha) => {
-  const pinned = STRAPI_REPLACED.get(path);
+/** Why a protected file at `path` may not replace the file camis writes for `target`, if it may not. */
+const clash = (target, path, generatedSha) => {
+  const forTarget = target === "strapi" ? " for Strapi" : "";
+  const pinned = REPLACED[target].get(path);
   if (pinned === undefined) {
-    return `camis now generates ${path} for Strapi, which cms/protected replaces: move the protected code to a file camis does not write`;
+    return `camis now generates ${path}${forTarget}, which cms/protected replaces: move the protected code to a file camis does not write`;
   }
   if (generatedSha === pinned) return undefined;
-  return `camis' ${path} for Strapi has changed (sha256 ${String(generatedSha)}, not ${pinned}): read it again, carry what it now says into cms/protected/${path} or drop that file, and pin the new sha256 in STRAPI_REPLACED`;
+  return `camis' ${path}${forTarget} has changed (sha256 ${String(generatedSha)}, not ${pinned}): read it again, carry what it now says into cms/protected/${path} or drop that file, and pin the new sha256 in REPLACED`;
 };
 
 /**
@@ -482,22 +480,19 @@ const strapiClash = (path, generatedSha) => {
  * camis writes on every build (its manifest's "overwrite" files) would replace camis' file
  * unnoticed: on strapi-php the protected AppServiceProvider among them, which today is Laravel's
  * own, and on Strapi a controller or a route under src/. A stub camis seeds once is meant to be
- * replaced, and so are the files STRAPI_REPLACED names while camis writes them as it did.
+ * replaced, and so are the files REPLACED names while camis writes them as it did.
  */
 const refuseProtectedOverGenerated = () => {
-  const forStrapiPhp = overwrittenBy(APP_DIR);
-  const forStrapi = overwrittenBy(join(LIVE_DIR, "strapi"));
-  const clashes = filesUnder(join(CMS_DIR, "protected")).flatMap((path) => {
-    const strapi = forStrapi.has(path) ? strapiClash(path, forStrapi.get(path)) : undefined;
-    return [
-      ...(forStrapiPhp.has(path)
-        ? [
-            `camis now generates ${path}, which cms/protected replaces: move the protected code to a file camis does not write`,
-          ]
-        : []),
-      ...(strapi === undefined ? [] : [strapi]),
-    ];
-  });
+  const written = {
+    "strapi-php": overwrittenBy(APP_DIR),
+    strapi: overwrittenBy(join(LIVE_DIR, "strapi")),
+  };
+  const clashes = filesUnder(join(CMS_DIR, "protected")).flatMap((path) =>
+    Object.entries(written).flatMap(([target, files]) => {
+      const why = files.has(path) ? clash(target, path, files.get(path)) : undefined;
+      return why === undefined ? [] : [why];
+    }),
+  );
   if (clashes.length > 0) fail(clashes.join("\n"));
 };
 

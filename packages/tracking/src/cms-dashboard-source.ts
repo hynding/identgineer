@@ -26,7 +26,7 @@ import type {
   CmsTrackedProperty,
 } from "./cms-dashboard-types.ts";
 
-/** The CMS's page cap (`CAMIS_REST_MAX_LIMIT` on strapi-php, `config/api.ts` on Strapi). */
+/** The CMS's page cap (`CAMIS_REST_MAX_LIMIT`, on both targets). */
 export const MAX_DASHBOARD_PAGE_SIZE = 25;
 /** The most properties `listProperties` follows pages for: the components' own limit. */
 export const MAX_DASHBOARD_PROPERTIES = 200;

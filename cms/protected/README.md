@@ -31,16 +31,12 @@ Keep each language under the path its own target expects:
 | Front controller (strapi-php only) | `public/index.php`: the headers before anything can fail    | —                                                                         |
 | App settings (strapi-php only)     | `config/app.php`: debug only in a development environment   | — (inert)                                                                 |
 | Live contract aid (strapi-php)     | `app/Testing/ProviderThatFailsToRegister.php`               | —                                                                         |
-| REST page cap (Strapi only)        | —                                                           | `config/api.ts`                                                           |
 
 Each hook, endpoint and route path above is seeded by camis as a stub the first time it builds,
 implementing a generated contract (`app/Hooks/Contracts/*.php`, `src/hooks/contracts/*.ts`). Copy a
 stub here before filling it in; editing it under `cms/generated/` would be lost on the next clean
 build. The Strapi files restate the contract's interface rather than import it, so they compile
 here too.
-
-`config/api.ts` replaces Strapi's generated REST settings to cap a page at 25 rows, as
-`CAMIS_REST_MAX_LIMIT` does on strapi-php (see `cms/README.md`); it is inert in the Laravel app.
 
 ## The ingestion endpoint
 

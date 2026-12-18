@@ -696,9 +696,8 @@ against a row or limit per key (hence the handler's own checks); the Strapi targ
 unique index, so `Event.dedupeKey` is unique only by the handler's per-process lock there (two
 Strapi processes could both store a repeat; strapi-php has the index); no read route has a throttle either, so
 public brand kits, which anyone may list page by page by design, can be enumerated as fast as the
-server answers (pages are capped at 25 rows, `CAMIS_REST_MAX_LIMIT` for strapi-php and
-`protected/config/api.ts` for Strapi, whose generated `maxLimit` reads no variable; a list asks for
-summaries without logos); JSON fields cannot be bounded; media
+server answers (pages are capped at 25 rows by `CAMIS_REST_MAX_LIMIT`, which both targets read; a
+list asks for summaries without logos); JSON fields cannot be bounded; media
 fields cannot name MIME types (strapi-php's global `CAMIS_UPLOAD_ALLOWED_TYPES` is used instead,
 without SVG; brand logos are text for that reason among others); string lengths are counted as
 each target counts them (UTF-16 units on Strapi, code points on strapi-php), hence the doubled
