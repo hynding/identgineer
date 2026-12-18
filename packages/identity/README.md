@@ -126,15 +126,15 @@ and the types.
 
 `IdentityError.code` is one of:
 
-| Code                  | When                                                                                                                           |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `invalid-credentials` | Any failed sign-in (wrong password, unknown or blocked account), a wrong reset or confirmation code, a failed provider sign-in |
-| `throttled`           | The server answered 429, or the client is holding attempts back; `retryAfterSeconds` says how long                             |
-| `network`             | The CMS could not be reached, or the request timed out                                                                         |
-| `validation`          | Input was refused; `fields` names the fields for registration and profile input only                                           |
-| `unauthorized`        | No session, or the session ended                                                                                               |
-| `email-not-confirmed` | The password was right but the address is not confirmed (the backend discloses this only then)                                 |
-| `unknown`             | Anything else, including a malformed answer                                                                                    |
+| Code                  | When                                                                                                                                                                                                                                                           |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `invalid-credentials` | Any failed sign-in (wrong password, unknown or blocked account), a wrong reset or confirmation code, a failed provider sign-in                                                                                                                                 |
+| `throttled`           | The server answered 429, or the client is holding attempts back; `retryAfterSeconds` says how long                                                                                                                                                             |
+| `network`             | The CMS could not be reached, or the request timed out                                                                                                                                                                                                         |
+| `validation`          | Input was refused; `fields` names the fields for registration and profile input only                                                                                                                                                                           |
+| `unauthorized`        | No session, or the session ended                                                                                                                                                                                                                               |
+| `email-not-confirmed` | The password was right but the address is not confirmed: only where the backend shows accounts; where it hides them (`CAMIS_AUTH_HIDE_ACCOUNT_EXISTENCE`, the deployed setting) this is `invalid-credentials`, and the person is sent to the confirmation mail |
+| `unknown`             | Anything else, including a malformed answer                                                                                                                                                                                                                    |
 
 `message` is fixed per code. The backend's own messages are never passed on: they can tell
 whether an account exists.

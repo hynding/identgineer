@@ -224,8 +224,9 @@ visitor:
   (strapi-php answers `400 Invalid key owner`, as the user type is not readable), so
   `GET /api/brand-kits` would mix the caller's kits with every public kit of other users, with
   nothing in an answer to tell them apart. A kit of someone else is not found (404) for a
-  signed-in user; a public one cannot be changed or deleted by anyone but its owner (403 for the
-  public role). The owner grant is not widened: widening it to public kits would let anyone change
+  signed-in user's read or change, and their delete answers 204 and deletes nothing, as a delete of
+  a kit that is gone does; a public one cannot be changed or deleted by anyone but its owner (403
+  for the public role). The owner grant is not widened: widening it to public kits would let anyone change
   them.
 - No role but `super-admin` reads User or File, so a populate of a kit's `owner` shows nothing
   about the owner to anyone else.
