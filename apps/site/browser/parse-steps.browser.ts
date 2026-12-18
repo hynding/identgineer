@@ -16,6 +16,22 @@ import { SERVED_IN_TWO_ORIGIN, serveInTwo } from "./served-in-two";
  * first thing in its content, is taken at its own steps too (issue 140): its text before its
  * actions, and all of its text before the showcase beside or under it, in every layout.
  */
+/**
+ * The home page's own steps above the fold, besides its hero's actions and showcase below: each
+ * block of the hero, each card of the showcase, and the first section's head, body and picture.
+ */
+const HOME_STEPS = [
+  ["the hero with its eyebrow alone", '<h1 class="hero-title"'],
+  ["the hero without its lede", '<p class="lede"'],
+  ["the showcase's profile without its text", '<div class="profile-text"'],
+  ["the showcase without its figure", '<idg-card class="showcase-stat'],
+  ["the showcase without its palette", '<idg-card class="showcase-palette'],
+  ["the first section without its body", '<div class="feature-body"'],
+  ["the first section without its picture", '<figure class="feature-visual'],
+  ["the first section's picture without its caption", "<figcaption"],
+  ["the first section alone", '<section class="feature feature-tracking"'],
+] as const;
+
 const STEPS: readonly {
   readonly name: string;
   readonly before: string;
@@ -35,6 +51,7 @@ const STEPS: readonly {
   },
   { name: "the content without its first section's heading", before: "<h2" },
   { name: "everything but the footer", before: '<div slot="footer"' },
+  ...HOME_STEPS.map(([name, before]) => ({ name, before, path: "/", looks: everyLayout() })),
   {
     name: "the hero without its actions",
     before: '<idg-cluster class="hero-actions',
