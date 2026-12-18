@@ -155,12 +155,20 @@ body {
 /* The hero. idg-layout paints it on the accent's subtle colour, so its text keeps to the colour
    made for that. */
 
+/* The text and the showcase side by side where both fit, else one under the other. The columns are
+   there before the showcase is (a page still arriving paints the text alone): at most two, so the
+   text keeps the one it will have beside the showcase, not the whole row. */
 .hero {
+  --_hero-gap: calc(var(--idg-space-xl) * var(--idg-density-gap-scale));
+
   container: hero / inline-size;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--idg-size-l)), 1fr));
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(max(min(100%, var(--idg-size-l)), (100% - var(--_hero-gap)) / 2), 1fr)
+  );
   align-items: center;
-  gap: calc(var(--idg-space-xl) * var(--idg-density-gap-scale));
+  gap: var(--_hero-gap);
   padding-block: var(--idg-space-m);
 }
 
@@ -1220,6 +1228,22 @@ figcaption {
    tall as the window it would sit empty at the window's foot and be pushed off as the content came. */
 .site-layout:not(:has(> [slot="footer"]))::part(footer) {
   display: none;
+}
+
+/* The related items arrive just before it, after the content, which until then would push their
+   region (drawn, empty, under a hero still arriving) down the window: it keeps its place, unseen. */
+.site-layout:not(:has(> [slot="footer"]))::part(aside) {
+  visibility: hidden;
+}
+
+/* A hero still arriving starts where it will once whole, not centred on what has come so far, and
+   the content's region under it (a tile in some layouts) is not drawn empty until its content comes. */
+.site-layout:not(:has(> [slot="hero"] + *))::part(hero) {
+  justify-content: flex-start;
+}
+
+.site-layout:not(:has(> :not([slot], [hidden])))::part(main) {
+  visibility: hidden;
 }
 
 .site-footer {
