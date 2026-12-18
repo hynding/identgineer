@@ -147,6 +147,30 @@ describe("idg-button's look for a native element", () => {
     );
   });
 
+  it("leaves out the control's position, which only makes it the spinner's containing block, and keeps it anywhere else", () => {
+    expect(
+      buttonLook([
+        {
+          file: "button.css",
+          css: [
+            ".control {",
+            "  position: relative;",
+            "  color: red;",
+            "}",
+            "",
+            ".control {",
+            "  position: relative;",
+            "}",
+            "",
+            ".variant-ghost {",
+            "  position: relative;",
+            "}",
+          ].join("\n"),
+        },
+      ]),
+    ).toBe(`${HEADER}.idg-button-look{color:red}\n.idg-button-look-ghost{position:relative}\n`);
+  });
+
   it("keeps only the sizes and variants a page chooses, and the selectors of a list that name them", () => {
     expect(
       buttonLook(
