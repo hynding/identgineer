@@ -161,19 +161,17 @@ wherever the window has room, as with `calc-size()`; a `full-width` button's con
 as a flex item there, with the same largest size, rather than at a set 100%. Where the window is
 narrow against the text the reach is none and the word breaks inside the button. A stat's figure falls back
 to `overflow-wrap: break-word`: it is whole wherever what holds the stat sizes it by its content,
-and breaks only where the stat is narrower than it, but at 200% text in a phone's window a parent
-sized by its content is as wide as the figure, where `calc-size()` would let it break to fit.
+and breaks only where the stat is narrower than it. In a window no wider than sixteen times the
+page's text size (`@media (width <= 16rem)`), where `calc-size()` lets the figure break in the room
+the stat has, the figure is as wide as itself (`inline-size: max-content`), so what sizes the stat
+by its content sees it whole, but no wider than the room, and breaks anywhere inside it.
 `browser/whole-words.browser.ts` holds the button, a `full-width` button in a column narrower than
 a word, and the figure whole in both engines.
 
 The sweep of every page at 200% text in a phone's window without `calc-size()`
-(`browser/reflow-200.browser.ts`) leaves five pages out, which clip before any button fallback is
-read, on a stat's figure or on the page's own layout, and which are read with `calc-size()` in the
-same file: the package's `index.html`, `csp-demo.html` and `fixtures/surfaces.html`, each of which holds
-`idg-stat` cards whose figure ("$48.2k", "99.98%") is clipped in its card where `calc-size()` would
-let it break to fit (the paragraph above); the brand page (`fixtures/brand.html`); and the
-choice-width page (`fixtures/choice-width.html`), which clip as they did before the fallbacks were
-read at all. They fail the same way on main.
+(`browser/reflow-200.browser.ts`) reads every page that holds a declaration with `calc-size()`; the
+brand page, the choice-width page and the layout's address fixture hold none, so they are drawn
+without it as with it, and are read with it in the same file.
 
 ## `idg-button`
 
