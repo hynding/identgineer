@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { DESIGNS, applyAxes } from "./axes";
 import { expect, test } from "./fixtures";
 import { hydrated, settleFrames } from "./reflow";
+import { withoutCalcSize } from "./without-calc-size";
 
 // The adjustments for a large text size in a narrow window (padding that gives way, labels that
 // wrap, a list drawn above its panel) must not change a component anywhere there is room. Each
@@ -97,6 +98,12 @@ const COMPONENTS: Readonly<Record<string, Markup>> = {
   }),
   progress: element("idg-progress", { label: "Sprint fourteen", value: "64", "show-value": "" }),
   stat: element("idg-stat", { label: "Revenue", value: "$48.2k", delta: "12.4%", direction: "up" }),
+  "stat without calc-size()": element("idg-stat", {
+    label: "Revenue",
+    value: "$48.2k",
+    delta: "12.4%",
+    direction: "up",
+  }),
   button: element("idg-button", {}, "Save all changes"),
   "large button": element("idg-button", { size: "lg" }, "Compare plans"),
   card: element(
@@ -199,7 +206,10 @@ const CONTEXTS: Readonly<
 // - idg-tabs: the vertical list's calc-size minimum, the drawing of a vertical list above its panel
 //   under 20rem, and the panel's break-word;
 // - idg-progress: the label's zero minimum and the label's and value's break-word;
-// - idg-stat: the delta's maximum and break-word;
+// - idg-stat: the delta's maximum and break-word, and, without calc-size() under 16rem of window,
+//   the figure's max-content width, its maximum and its breaking anywhere (main: break-word); the
+//   rule has no effect at 320px or more at 100% text, so any threshold raised into a phone's width
+//   is seen by the stat compared without calc-size();
 // - idg-button: the host's and the control's maximum, their minimum (no narrower than the longest
 //   word, unless the window is narrow against the text) and the padding's reach;
 // - idg-card: the padding's reach, the heading's break-word and the card's break-word up to 40rem
@@ -246,7 +256,11 @@ const REFERENCE: Readonly<Record<string, string>> = {
   "idg-progress": `
     .label { min-inline-size: auto; overflow-wrap: normal; }
     .value { overflow-wrap: normal; }`,
-  "idg-stat": `.delta { max-inline-size: none; overflow-wrap: normal; }`,
+  "idg-stat": `
+    .delta { max-inline-size: none; overflow-wrap: normal; }
+    @media (width <= 16rem) {
+      .value { inline-size: auto; max-inline-size: none; overflow-wrap: break-word; }
+    }`,
   "idg-button": `
     :host { min-inline-size: auto; max-inline-size: none; }
     .control {
@@ -549,6 +563,8 @@ const AT_375 = new Set([
 // The consent banner's buttons are also compared at 1280px, where a design's own sizes are largest and
 // a column of 160px was once drawn 0.58px wider than it was.
 const AT_1280 = new Set(["consent banner"]);
+// Compared as an engine without calc-size() (Firefox, Safari) draws them.
+const WITHOUT_CALC_SIZE = new Set(["stat without calc-size()"]);
 for (const width of [320, 375, 768, 1280]) {
   test.describe(`at ${String(width)}px and 100% text a component is the size it was in a parent sized by its content or a narrow column`, () => {
     for (const [name, component] of Object.entries(COMPONENTS)) {
@@ -568,10 +584,12 @@ for (const width of [320, 375, 768, 1280]) {
           );
           document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
         }, PART_STYLES);
+        let stripped = 0;
         const failures: string[] = [];
         for (const design of DESIGNS) {
           await applyAxes(page, { design });
           await place(page, component);
+          if (WITHOUT_CALC_SIZE.has(name)) stripped += await withoutCalcSize(page);
           const found = await sizes(page);
           await withReference(page);
           const expected = await sizes(page);
@@ -642,6 +660,7 @@ for (const width of [320, 375, 768, 1280]) {
             }
           });
         }
+        if (WITHOUT_CALC_SIZE.has(name)) expect(stripped).toBeGreaterThan(0);
         expect(failures).toEqual([]);
       });
     }
