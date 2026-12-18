@@ -525,9 +525,10 @@ its control is unticked, and ticking it draws the dialog open again.
   doing. The bar is above the stage, in the page and on the screen, so a change of the stage's height
   (a width, a UX mode) cannot move a control in use. Open, the summary is only "Preview look", not
   the look in words, so a look that wraps a closed row cannot move a control in use either (closed,
-  an address that changes the default look to a long one moves the stage 50px at 390px, 28px at
-  1024px, 26 to 27px at 600 to 768px and nothing at 1440px, and 204px and 102px at 390px and 1024px
-  with the text at 200%); the words are for the closed bar, and the stage
+  an address that changes the default look to a long one moves the stage 50px at 390px, 25 to 26px
+  at 600px, 27px at 768px and nothing at 1024px and 1440px, and 153 to 205px at 390px and 49px at
+  1024px with the text at 200%, the larger without Inter; `browser/sandbox-bar.browser.ts` holds
+  these as the most); the words are for the closed bar, and the stage
   does not move with any choice made with the bar open. A test holds that with a card of long text at
   1440x900, 1280x720, 1024x768 and 390x844, in a long look (graphite, brutalist, split-hero,
   comfortable, light) and at 200% text. Typing in a field of the properties
