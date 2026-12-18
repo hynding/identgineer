@@ -34,6 +34,8 @@
      content, so a button is as wide as its label needs wherever there is room. */
   min-inline-size: calc-size(min-content, min(size, 100% + var(--_word-reach)));
   max-inline-size: 100%;
+  /* The containing block of the spinner. */
+  position: relative;
   --_height-scale: 1;
   --_padding-scale: 1;
 
@@ -228,13 +230,10 @@
 }
 
 /* A busy button keeps its size: its content stays in place, unseen but still its name, and the
-   spinner is drawn over the middle. Opacity, not colour, so forced colours cannot show it again. */
-.control:has(> .spinner) {
-  position: relative;
-}
-
-.control:has(> .spinner) > :not(.spinner),
-.control:has(> .spinner) > slot::slotted(*) {
+   spinner (first in the control, which is positioned) is drawn over the middle. Opacity, not
+   colour, so forced colours cannot show it again. */
+.spinner ~ *,
+.spinner ~ slot::slotted(*) {
   opacity: 0;
 }
 
