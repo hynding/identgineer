@@ -408,9 +408,10 @@ a slot of one neither an editor nor a reason.
 The page draws the catalogue, each name a link to the component's reference page, and a workbench:
 a picker, the preview, the controls, an editor of each slot's content and a log of the events the
 component fires (the last 50, the newest last). The controls show what the visitor set, not what the
-element made of it: an element that changes itself (a dialog closed from inside the preview takes
-its `open` off) is not read back, as the frame's messages carry nothing from the element but its
-events, which the log shows. Setting the control again (off, then on) draws the dialog open again.
+element made of it, as the frame's messages carry nothing from the element but its events, which
+the log shows; but an element opened by its `open` property and closed inside the preview (its
+`idgClose`) has that property read back, as a dialog has nothing in the preview to open it again:
+its control is unticked, and ticking it draws the dialog open again.
 
 - **The preview runs in a frame of its own.** `/sandbox/frame/` is a page of the site loaded in an
   `<iframe sandbox="allow-scripts">`, without `allow-same-origin`, so the frame's document has an

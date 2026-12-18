@@ -501,8 +501,25 @@ export class SiteSandboxPage {
         ...this.log.filter((kept) => kept !== dropped),
         this.second === undefined ? logged : { ...logged, side },
       ];
+      if (message.name === "idgClose") this.closed(entry);
     }
   };
+
+  /**
+   * An element opened by its `open` property and closed inside the preview (a dialog has nothing
+   * there to open it again) has the property read back, so its control says so and opens it again.
+   */
+  private closed(entry: CatalogueEntry) {
+    const prop = entry.props.find(({ name }) => name === "open");
+    const state = this.state;
+    if (prop?.control.kind !== "boolean" || state?.props.open !== true) return;
+    this.setProp(
+      state.tag,
+      this.generation,
+      prop,
+      prop.control.default === undefined ? undefined : false,
+    );
+  }
 
   private readonly addressChanged = () => {
     const first = this.firstEntry();
