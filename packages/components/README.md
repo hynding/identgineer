@@ -213,6 +213,10 @@ Unknown `variant`, `size` and `type` values fall back to the defaults.
   The button keeps its size: the label and slots stay in place, unseen but still its name, and the
   spinner is drawn over the middle. The spinner rotates only where `--idg-motion-enabled` is `1` and `prefers-reduced-motion` is not
   set, otherwise it pulses or stays still.
+- **Drawn on a server:** a button whose shadow root a server drew is not painted until the parser
+  has reached its label (light DOM after the shadow root), so on a slow connection it is never shown
+  at its padding's width and then widened (`browser/button-streamed.browser.ts`). An empty one shows
+  once it hydrates.
 - **Unavailable:** sets `aria-disabled="true"`, draws the control faded like a disabled one and keeps
   it focusable, with no spinner, so nothing changes size or place when it becomes available again:
   for an action that is not ready yet, such as the consent banner's before its consent object.

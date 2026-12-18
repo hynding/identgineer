@@ -9,6 +9,12 @@
   max-inline-size: 100%;
 }
 
+/* A button a server drew (s-id, until it hydrates) whose label the parser has not reached yet: its
+   shadow root comes first and would be painted at its padding's width, then widen (issue 149). */
+:host([s-id]:empty) {
+  visibility: hidden;
+}
+
 /* An engine without calc-size() (Firefox, Safari) drops the two smallest sizes, and the button's
    smallest is its longest word (its label breaks a word only where the button is narrower). The
    host's largest is then the room it is in and the same reach past it, so a row narrower than the

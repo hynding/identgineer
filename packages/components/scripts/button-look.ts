@@ -9,7 +9,8 @@ import { fileURLToPath } from "node:url";
  * class of its own (`.idg-button-look-sm`, `.idg-button-look-ghost`), one class each as in the
  * source, so the order of the rules decides between them as it does there. What needs the
  * component's own markup, properties or script is left out: the busy spinner, the shortcut hint,
- * the full width and the switch to a new variant without a transition. A selector it does not know
+ * the full width, the switch to a new variant without a transition and the hiding of a server-drawn
+ * button whose label is not parsed yet. A selector it does not know
  * stops the build, so a new rule is given an equivalent or left out on purpose. A page may keep
  * only the sizes and variants it draws.
  */
@@ -29,7 +30,7 @@ const HEADER =
   "   shadow root by the components package's scripts/button-look.ts. Do not edit. */\n";
 /** What only the component's markup, properties or script give a meaning to. */
 const LEFT_OUT =
-  /:host\(\[full-width\]\)|\.spinner(?![\w-])|\.shortcut(?![\w-])|\.restyled(?![\w-])/;
+  /:host\(\[full-width\]\)|:host\(\[s-id\]|\.spinner(?![\w-])|\.shortcut(?![\w-])|\.restyled(?![\w-])/;
 /** Groups whose rules are kept, each mapped: these names whole, not the start of a longer one. */
 const GROUPS = /^@(supports|container|media)(?![\w-])/;
 /**
