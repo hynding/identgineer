@@ -50,4 +50,33 @@ test.describe("the sweep's controls over each other", () => {
     const { overlapping } = await misfitsOf(page);
     expect(overlapping.some((pair) => pair.includes('"Over"'))).toBe(true);
   });
+
+  // With the page at its top nothing has been scrolled under the bar: a control of the page drawn
+  // where the bar is covers the bar's own, and is counted.
+  test("still counts a link of the page drawn under the pinned bar with the page at its top", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1920, height: 900 });
+    await page.goto(ADDRESS);
+    await hydrated(page, "site-sandbox-page");
+    await page.evaluate(() => {
+      window.scrollTo(0, 0);
+      const home = document.querySelector('idg-layout > a[slot="navigation"]');
+      const link = home?.cloneNode(true);
+      if (!(home instanceof HTMLElement) || !(link instanceof HTMLElement))
+        throw new Error("no link");
+      link.removeAttribute("slot");
+      link.textContent = "Under";
+      const box = home.getBoundingClientRect();
+      Object.assign(link.style, {
+        position: "absolute",
+        insetBlockStart: `${String(box.top)}px`,
+        insetInlineStart: `${String(box.left)}px`,
+      });
+      document.body.append(link);
+    });
+    await settled(page);
+    const { overlapping } = await misfitsOf(page);
+    expect(overlapping.some((pair) => pair.includes('"Under"'))).toBe(true);
+  });
 });
