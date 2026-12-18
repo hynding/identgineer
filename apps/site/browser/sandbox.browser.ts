@@ -709,6 +709,66 @@ test.describe("the sandbox", () => {
     }
   }
 
+  // A new look is drawn on the element the visitor used, not on a new one (issue 86, 96-1).
+  for (const { tag, address, act } of VISITOR_CHANGES) {
+    test(`keeps what the visitor did in ${tag} through a change of the page's variation`, async ({
+      page,
+    }) => {
+      await recordPageMessages(page);
+      await page.setViewportSize({ width: 1280, height: 900 });
+      const frame = await openSandbox(page, `/sandbox/?idg-theme=aurora#${address}`);
+      await measured(page);
+      const start = await visitorState(frame, tag);
+      await act(frame);
+      await expect.poll(() => visitorState(frame, tag)).not.toEqual(start);
+      const done = await visitorState(frame, tag);
+      await frame.evaluate((name) => {
+        Object.assign(document.querySelector(name) ?? {}, { drawnBefore: true });
+      }, tag);
+      const sent = (await pageMessages(frame)).length;
+      await page.evaluate(() => {
+        document.documentElement.setAttribute("data-theme", "ember");
+      });
+      await expect.poll(async () => (await pageMessages(frame)).slice(sent)).toEqual(["render"]);
+      await expect.poll(() => variationOf(frame)).toEqual(await variationOf(page));
+      await measured(page);
+      expect(await visitorState(frame, tag)).toEqual(done);
+      expect(
+        await frame.evaluate((name) => "drawnBefore" in (document.querySelector(name) ?? {}), tag),
+      ).toBe(true);
+    });
+  }
+
+  // Opening a state draws a new element and measures it from the most height, as what the visitor
+  // did may have changed its height, even where the state opened differs from the one drawn only in
+  // its text, which an edit would draw without measuring (issue 86, 96-2).
+  test("measures the frame when a state is opened that differs only in its text", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const address = (text: string) =>
+      `#v=1&component=idg-accordion-item&prop.heading=Returns&prop.open=true&slot=${text}`;
+    const frame = await openSandbox(page, `/sandbox/${address("Short")}`);
+    await measured(page);
+    await page.evaluate(() => {
+      const stage = document.querySelector(".sandbox-stage");
+      const seen: boolean[] = [];
+      Object.assign(window, { measuring: seen });
+      if (stage === null) return;
+      new MutationObserver(() => {
+        seen.push(stage.classList.contains("is-measuring"));
+      }).observe(stage, { attributes: true, attributeFilter: ["class"] });
+    });
+    await page.evaluate((next) => {
+      location.hash = next;
+    }, address("Other"));
+    await expect.poll(() => drawn(frame)).toContain("Other");
+    await measured(page);
+    expect(
+      await page.evaluate(() => (window as unknown as { measuring: boolean[] }).measuring),
+    ).toContain(true);
+  });
+
   test("logs each event the component fires, its detail as text", async ({ page }) => {
     const frame = await openSandbox(page, "/sandbox/#component=idg-checkbox");
     await measured(page);
