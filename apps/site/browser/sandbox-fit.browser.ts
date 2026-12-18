@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { REGISTRY } from "@identgineer/variations";
 import { expect, test } from "./fixtures";
 import { setBrowserTextSize } from "./identity-demo-page";
@@ -99,9 +100,49 @@ for (const engine of ENGINES) {
             problems.push(`${layout}/${ux}: scrolls ${String(sideways)}px sideways`);
           const { cut } = await misfitsOf(page, ".sandbox");
           for (const what of cut) problems.push(`${layout}/${ux}: ${what} cut`);
+          for (const name of await brokenNamesThatFit(page)) {
+            problems.push(`${layout}/${ux}: ${name}`);
+          }
         }
         expect(problems).toEqual([]);
       },
     );
+  });
+}
+
+/**
+ * The names of the boolean properties drawn on more than one line though they fit whole in their
+ * control's column: a name breaks inside itself only where it is wider than the column.
+ */
+function brokenNamesThatFit(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const context = document.createElement("canvas").getContext("2d");
+    if (context === null) throw new Error("no canvas");
+    const broken: string[] = [];
+    for (const control of document.querySelectorAll("idg-checkbox.sandbox-control")) {
+      const label = control.shadowRoot?.querySelector('[part~="label"]');
+      const name = control.textContent.trim();
+      if (!label || name === "" || /\s/.test(name)) continue;
+      const style = getComputedStyle(label);
+      context.font = style.font;
+      context.letterSpacing = style.letterSpacing === "normal" ? "0px" : style.letterSpacing;
+      const shown = style.textTransform === "uppercase" ? name.toUpperCase() : name;
+      const width = context.measureText(shown).width;
+      const column = control.getBoundingClientRect().width;
+      if (width > column - 1) continue;
+      const range = document.createRange();
+      range.selectNodeContents(control);
+      const lines = new Set(
+        [...range.getClientRects()]
+          .filter((line) => line.width > 0)
+          .map((line) => Math.round(line.top)),
+      ).size;
+      if (lines > 1) {
+        broken.push(
+          `"${name}" (${String(Math.round(width))}px in a ${String(Math.round(column))}px column) on ${String(lines)} lines`,
+        );
+      }
+    }
+    return broken;
   });
 }
