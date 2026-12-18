@@ -838,8 +838,9 @@ look, tokens)`), so another look can be read the same way. The tokens' styleshee
   frame's `ready`, `rendered`, `refused`, `size` and `event` change only its own side: one frame
   cannot draw, size, refuse or log for the other. Each frame is sent only its own look
   (`frameState(state, side)`), never the other's or the compare setting. While comparing, each
-  logged event says its side ("First look: …", "Second look: …"). The two looks share the page's
-  one log of 50 events, so a side that logs many in a row pushes the other's older entries out.
+  logged event says its side ("First look: …", "Second look: …"). The page's one log keeps the
+  last 50 events of each look, so a side that logs many in a row pushes out only its own older
+  entries.
   In the address, `compare=1` turns it on, and `compare.theme`, `compare.design`,
   `compare.layout`, `compare.ux` and `compare.scheme` are the second look's choices, read like the
   `preview.*` keys (one value the registry has, given once; any other spelling, `compare=0` or
