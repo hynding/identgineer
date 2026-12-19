@@ -202,13 +202,63 @@ test.describe("the properties page @account-data", () => {
     await expect(form.locator("idg-alert")).toContainText(
       "Your account holds 25 properties, as many as it may. Remove one to make room.",
     );
+    backend.respond("DELETE", /^\/api\/properties\//, {
+      status: 400,
+      body: { data: null, error: { status: 400, name: "ValidationError", message: MARKUP } },
+    });
     await page.getByRole("button", { name: "Remove Shop" }).click();
     await page.getByRole("button", { name: "Remove the property" }).click();
     await expect(page.locator(".property idg-alert")).toContainText(
-      "Shop has received events, and a property with events cannot be removed yet.",
+      "The change could not be made. Check what you wrote and try again.",
     );
     await expectInert(page);
     expect(backend.properties()).toHaveLength(1);
+  });
+
+  test("says how many events a removal deletes, and removes them with the property", async ({
+    page,
+    context,
+  }) => {
+    const backend = await signedIn(context);
+    const shop = backend.addProperty({ name: "Shop", domain: "shop.example.com" });
+    const blog = backend.addProperty({ name: "Blog", domain: "blog.example.com" });
+    backend.addEvents(shop, 1234);
+    backend.addEvents(blog, 1);
+    await openAccount(page, "/account/properties/");
+    const card = page.locator(`[data-property="${shop}"]`);
+    await card.getByRole("button", { name: "Remove Shop" }).click();
+    const count = card.locator(".property-remove [role='status']");
+    await expect(count).toHaveText(
+      "Its 1,234 events, and the consent its visitors gave, are deleted with it, for good.",
+    );
+    await card.getByRole("button", { name: "Remove the property" }).click();
+    await expect(page.locator(".property-name")).toHaveText(["Blog"]);
+    expect(backend.eventsOf(shop)).toHaveLength(0);
+    expect(backend.eventsOf(blog)).toHaveLength(1);
+
+    const other = page.locator(`[data-property="${blog}"]`);
+    await other.getByRole("button", { name: "Remove Blog" }).click();
+    await expect(other.locator(".property-remove [role='status']")).toHaveText(
+      "Its 1 event, and the consent its visitors gave, are deleted with it, for good.",
+    );
+  });
+
+  test("still removes a property when its events cannot be counted, saying they go too", async ({
+    page,
+    context,
+  }) => {
+    const backend = await signedIn(context);
+    const shop = backend.addProperty({ name: "Shop", domain: "shop.example.com" });
+    backend.addEvents(shop, 3);
+    backend.respond("GET", /^\/api\/events$/, "abort");
+    await openAccount(page, "/account/properties/");
+    await page.getByRole("button", { name: "Remove Shop" }).click();
+    await expect(page.locator(".property-remove [role='status']")).toHaveText(
+      "Its events, however many, and the consent its visitors gave, are deleted with it, for good.",
+    );
+    await page.getByRole("button", { name: "Remove the property" }).click();
+    await expect(page.locator(".property-name")).toHaveCount(0);
+    expect(backend.eventsOf(shop)).toHaveLength(0);
   });
 
   for (const [what, answer] of [

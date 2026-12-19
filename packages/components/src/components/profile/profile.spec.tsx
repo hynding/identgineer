@@ -282,7 +282,7 @@ describe("idg-profile account deletion", () => {
     const { client } = await signedIn();
     const { root } = await mount(client);
     expect(textOf(root, '[part="delete-statement"]')).toBe(
-      "Deleting the account removes, at once and for good: your profile, your brand kits, your properties with their settings and ingest keys, and every session and sign-in token. An avatar image you uploaded stays in the media library until an administrator removes it. While one of your properties holds events, the account cannot be deleted.",
+      "Deleting the account removes, at once and for good: your profile, your brand kits, your properties with their settings, ingest keys, events and the consent their visitors gave, a change of address still waiting, and every session and sign-in token. An avatar image you uploaded stays in the media library until an administrator removes it.",
     );
     expect(nativeInput(root, "accountPassword").getAttribute("autocomplete")).toBe(
       "current-password",

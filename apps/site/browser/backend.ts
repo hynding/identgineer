@@ -201,8 +201,9 @@ export async function fakeBackend(context: BrowserContext) {
     if (method === "DELETE") {
       // Another account's property: 204, and nothing goes, as camis answers.
       if (found === undefined) return { status: 204 };
-      if (events.some((event) => event.property === id)) {
-        return json(400, { data: null, error: { status: 400, name: "ValidationError" } });
+      // Its events go with it (cms/camis.json's onDelete).
+      for (let index = events.length - 1; index >= 0; index -= 1) {
+        if (events[index]?.property === id) events.splice(index, 1);
       }
       properties.splice(properties.indexOf(found), 1);
       return { status: 204 };
@@ -410,6 +411,9 @@ export async function fakeBackend(context: BrowserContext) {
     /** The account's properties as the fake holds them, keys included. */
     properties: (email: string = ADA.email): readonly FakeProperty[] =>
       properties.filter((property) => property.owner === email),
+    /** The events the fake holds for a property. */
+    eventsOf: (property: string): readonly FakeEvent[] =>
+      events.filter((event) => event.property === property),
     /** Adds `count` events to a property, a minute apart and newest first by their number. */
     addEvents: (property: string, count: number, make?: (index: number) => Partial<FakeEvent>) => {
       for (let index = 0; index < count; index += 1) {
