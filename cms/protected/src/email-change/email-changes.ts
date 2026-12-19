@@ -85,7 +85,7 @@ const isPlainAddress = (address: string): boolean => {
   if (at !== address.lastIndexOf("@")) return false;
   const local = address.slice(0, at);
   const labels = address.slice(at + 1).split(".");
-  const last = labels.at(-1) ?? "";
+  const last = labels[labels.length - 1] ?? "";
   return (
     Array.from(local).length <= MAX_LOCAL_PART_CHARACTERS &&
     LOCAL_PART.test(local) &&
