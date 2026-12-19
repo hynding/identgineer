@@ -11,8 +11,9 @@ import emailExtension from "../protected/src/extensions/email/strapi-server";
 // Strapi's users-permissions tokens are stateless: one issued before a password change, a reset or
 // a change of address would work until it expires. cms/protected keeps, in Strapi's core store, the
 // second an account's credentials last changed and refuses, as an invalid token, every token issued
-// in or before it, as strapi-php ends every session then (cms/protected/README.md). Against an
-// in-memory Strapi.
+// in or before it, as strapi-php ends every session then (cms/protected/README.md). The token the
+// change itself answers with is taken at once, with no wait: in legacy-support it is issued for the
+// second after, in refresh mode its session is the only one left. Against an in-memory Strapi.
 
 const USER = "plugin::users-permissions.user";
 const JWT = "plugin::users-permissions.jwt";
@@ -31,7 +32,8 @@ const second = (time: number): number => Math.floor(time / 1000);
 
 const fakeStrapi = (mode: "legacy-support" | "refresh" = "legacy-support") => {
   let clock = NOON + 250;
-  const waits: number[] = [];
+  const sessions = new Set<string>();
+  const sessionChecks: string[] = [];
   const users = new Map<number, Row>();
   const reads: Row[] = [];
   const stored = new Map<string, unknown>();
@@ -55,11 +57,24 @@ const fakeStrapi = (mode: "legacy-support" | "refresh" = "legacy-support") => {
       return Promise.resolve(mode === "refresh" ? { id: claims.userId } : claims);
     },
     issue(payload) {
-      return tokenOf({ ...payload, iat: second(clock) });
+      // As jsonwebtoken signs: an issue time the payload holds is kept.
+      return tokenOf({ ...payload, iat: payload.iat ?? second(clock) });
     },
   };
 
   const strapi: CredentialStrapiLike = {
+    config: {
+      get: (key, fallback) => (key === "plugin::users-permissions.jwtManagement" ? mode : fallback),
+    },
+    sessionManager(origin) {
+      expect(origin).toBe("users-permissions");
+      return {
+        isSessionActive(sessionId) {
+          sessionChecks.push(sessionId);
+          return Promise.resolve(sessions.has(sessionId));
+        },
+      };
+    },
     db: {
       lifecycles: {
         subscribe(given) {
@@ -112,14 +127,7 @@ const fakeStrapi = (mode: "legacy-support" | "refresh" = "legacy-support") => {
     },
   };
 
-  const time: CredentialClock = {
-    now: () => clock,
-    until(at) {
-      waits.push(at);
-      clock = Math.max(clock, at);
-      return Promise.resolve();
-    },
-  };
+  const time: CredentialClock = { now: () => clock };
 
   /** An update as Strapi's query engine runs it: the lifecycles around the write. */
   const update = async (id: number, data: Row): Promise<void> => {
@@ -148,7 +156,8 @@ const fakeStrapi = (mode: "legacy-support" | "refresh" = "legacy-support") => {
     reads,
     stored,
     storeReads,
-    waits,
+    sessions,
+    sessionChecks,
     update,
     remove,
     ask,
@@ -182,13 +191,22 @@ describe("tokens from before an account's last change of credentials, on Strapi"
     await expect(fake.ask(sameSecond)).rejects.toThrow("Invalid token.");
   });
 
-  it("answers a password change only once its second is over, so the token it answers with is taken", async () => {
+  it("answers a password change at once, and takes the token it answers with, issued for the second after", async () => {
     const fake = setUp();
+    const before = fake.time.now();
     await fake.update(1, { password: "new" });
+    expect(fake.time.now()).toBe(before);
     expect(fake.stored.get("1")).toBe(second(NOON));
-    expect(fake.waits).toEqual([(second(NOON) + 1) * 1000]);
     const fresh = fake.issue(1);
+    expect(
+      JSON.parse(Buffer.from(fresh.split(".")[1] ?? "", "base64url").toString()),
+    ).toMatchObject({ id: 1, iat: second(NOON) + 1 });
     await expect(fake.ask(fresh)).resolves.toMatchObject({ id: 1 });
+    // Another account's token, issued in that second, keeps its own issue time.
+    expect(fake.issue(2)).toBe(tokenOf({ id: 2, iat: second(NOON) }));
+    // A second later the issue time is the clock's again.
+    fake.later(1000);
+    expect(fake.issue(1)).toBe(tokenOf({ id: 1, iat: second(NOON) + 1 }));
   });
 
   it("stamps a reset, which writes the password with its code cleared, as a change", async () => {
@@ -207,7 +225,6 @@ describe("tokens from before an account's last change of credentials, on Strapi"
     await fake.update(1, { confirmed: true, confirmationToken: null });
     await fake.update(1, { password: null });
     expect(fake.stored.size).toBe(0);
-    expect(fake.waits).toEqual([]);
     await expect(fake.ask(earlier)).resolves.toMatchObject({ id: 1 });
 
     await fake.update(1, { email: "moved@example.com", confirmed: true });
@@ -234,11 +251,19 @@ describe("tokens from before an account's last change of credentials, on Strapi"
 
   it("reads a token's issue time from the token itself, as refresh mode answers the account's id alone", async () => {
     const fake = setUp("refresh");
-    const earlier = tokenOf({ userId: 1, type: "access", iat: second(NOON) });
+    const access = (sessionId: string, iat: number) =>
+      tokenOf({ userId: 1, sessionId, type: "access", iat });
+    const before = access("old", second(NOON) - 1);
+    const sameSecond = access("old", second(NOON));
     await fake.update(1, { password: "new" });
-    await expect(fake.ask(earlier)).rejects.toThrow("Invalid token.");
-    const fresh = tokenOf({ userId: 1, type: "access", iat: second(NOON) + 1 });
-    await expect(fake.ask(fresh)).resolves.toEqual({ id: 1 });
+    // Strapi ends the account's sessions on a change and opens one for the token it answers with.
+    fake.sessions.add("new");
+    await expect(fake.ask(before)).rejects.toThrow("Invalid token.");
+    await expect(fake.ask(sameSecond)).rejects.toThrow("Invalid token.");
+    await expect(fake.ask(access("new", second(NOON)))).resolves.toEqual({ id: 1 });
+    expect(fake.sessionChecks).toEqual(["old", "new"]);
+    await expect(fake.ask(access("new", second(NOON) + 1))).resolves.toEqual({ id: 1 });
+    expect(fake.sessionChecks).toEqual(["old", "new"]);
   });
 
   it("forgets an account's change when the account is deleted", async () => {
