@@ -63,6 +63,17 @@ describe("camis.json", () => {
     expect(contentTypeNamed(ir, name).options?.apiActions).toEqual(["list", "read"]);
   });
 
+  // camis makes Strapi's pluralName (the API's path) the plural's kebab case and keeps the
+  // collection as the table's name: a space in either is a schema Strapi refuses to start with.
+  it.each(
+    ir.contentTypes
+      .filter((ct) => ct.builtin === undefined)
+      .map((ct) => [ct.name, (ct as { names?: { plural?: string; collection?: string } }).names]),
+  )("names %s's plural and collection as Strapi takes them", (_name, names) => {
+    expect(names?.plural).toMatch(/^[A-Z][A-Za-z]*$/);
+    expect(names?.collection).toMatch(/^[a-z][a-z0-9_]*$/);
+  });
+
   it("opens no content API action to the public by type option", () => {
     expect(ir.contentTypes.filter((ct) => ct.options?.publicApiActions !== undefined)).toEqual([]);
   });
