@@ -413,6 +413,49 @@ describe("idg-profile address change", () => {
     );
   });
 
+  it("says the change had ended when sending again finds none, with focus on the new address", async () => {
+    const { client } = await signedIn();
+    await client.requestEmailChange({ email: NEW_EMAIL, password: PASSWORD });
+    const { root, waitForChanges } = await mount(client);
+    const focused = focusOf(root);
+    // Cancelled from another tab (or expired) while this one still shows it waiting.
+    await client.cancelEmailChange();
+    button(root, '[part="email-resend"]').click();
+    await settle(waitForChanges);
+    expect(textOf(root, '[part="email-expired"]')).toBe(
+      "That change had expired or was cancelled, so no link was sent. Ask for a new one below.",
+    );
+    expect(shadowOf(root).querySelector('[part="email-sent"]')).toBeNull();
+    expect(shadowOf(root).querySelector(EMAIL_FORM)).not.toBeNull();
+    expect(focused()).toBe(control(root, "newEmail"));
+  });
+
+  it("keeps a resend that ends after the account changed from showing its change", async () => {
+    const { client } = await signedIn();
+    await client.requestEmailChange({ email: NEW_EMAIL, password: PASSWORD });
+    let answer: (view: { email: string; expiresAt: string }) => void = () => undefined;
+    const late = new Promise<{ email: string; expiresAt: string }>((resolve) => {
+      answer = resolve;
+    });
+    const { root, waitForChanges } = await mount({
+      ...client,
+      resendEmailChange: () => late,
+    });
+    button(root, '[part="email-resend"]').click();
+    await waitForChanges();
+    await client.cancelEmailChange();
+    await client.signOut();
+    await client.signIn({ identifier: "ada", password: PASSWORD });
+    await settle(waitForChanges);
+    expect(shadowOf(root).querySelector(EMAIL_FORM)).not.toBeNull();
+
+    answer({ email: "stale@example.com", expiresAt: new Date(Date.now() + 60_000).toISOString() });
+    await settle(waitForChanges);
+    expect(shadowOf(root).querySelector(EMAIL_FORM)).not.toBeNull();
+    expect(shadowOf(root).textContent).not.toContain("stale@example.com");
+    expect(shadowOf(root).querySelector('[part="email-sent"]')).toBeNull();
+  });
+
   it("cancels the change, then asks again with focus on the new address", async () => {
     const { client } = await signedIn();
     await client.requestEmailChange({ email: NEW_EMAIL, password: PASSWORD });
