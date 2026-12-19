@@ -140,6 +140,29 @@ describe("a property's name in any other write, on Strapi (its Content Manager)"
     }
   });
 
+  it("refuses a name with no visible character in a write of many properties", async () => {
+    const lifecycle = subscriber();
+    const rows = (name: string) => ({
+      params: {
+        data: [
+          { name: "Shop", domain: "a.example.com" },
+          { name, domain: "b.example.com" },
+        ],
+      },
+      state: {},
+    });
+    await expect(lifecycle.beforeCreateMany(rows("\u200b"))).rejects.toMatchObject({
+      message: INVISIBLE_NAME,
+      status: 400,
+    });
+    await expect(lifecycle.beforeCreateMany(rows("Store"))).resolves.toBeUndefined();
+    await expect(lifecycle.beforeUpdateMany(writeOf({ name: "\u3164" }))).rejects.toMatchObject({
+      message: INVISIBLE_NAME,
+      status: 400,
+    });
+    await expect(lifecycle.beforeUpdateMany(writeOf({ active: false }))).resolves.toBeUndefined();
+  });
+
   it("leaves a write that names none, or not as text, to the model's own checks", async () => {
     const lifecycle = subscriber();
     for (const data of [{}, { domain: "x.example.com" }, { name: 42 }, { name: null }]) {
