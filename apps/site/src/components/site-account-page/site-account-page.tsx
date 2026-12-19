@@ -1,5 +1,5 @@
 import { Build, Component, Listen, Prop, State, h } from "@stencil/core";
-import type { IdentityClient, IdentityState } from "@identgineer/identity";
+import { IdentityError, type IdentityClient, type IdentityState } from "@identgineer/identity";
 import { validatedSource, type DashboardSource } from "@identgineer/components";
 import {
   createCmsDashboardSource,
@@ -9,7 +9,8 @@ import {
 import { accessOf, type Access, type AccessInput } from "../../account/access";
 import type { SiteBackend } from "../../account/backend";
 import { pageBackend } from "../../account/page-backend";
-import { takeResetCode, type ResetCode } from "../../account/reset-code";
+import { takeEmailCode } from "../../account/email-code";
+import { takeResetCode, type LinkCode, type ResetCode } from "../../account/reset-code";
 import { RESET_MARK } from "../../account/reset-mark";
 import { pageIdentity, restoreSession } from "../../account/session";
 import { accountRoutes, type AccountRoute, type AccountView } from "../../routes";
@@ -17,11 +18,17 @@ import { SiteShell } from "../../shell/site-shell";
 
 type SignOutOutcome = NonNullable<AccessInput["signOut"]>;
 
+/** Where the confirmation of a new address is: not sent yet, under way, or how it ended. */
+type EmailOutcome =
+  | { readonly kind: "ready" | "confirming" | "refused" | "failed" }
+  | { readonly kind: "confirmed"; readonly email: string };
+
 /** What each page is for, under its title. */
 const LEDES: Readonly<Record<AccountView, string>> = {
   "sign-in": "Sign in to see your profile, the sites you track and their dashboard.",
   register: "An account tracks your own sites with consent-first analytics.",
   reset: "Forgotten it? Ask for a link to set a new one.",
+  email: "The link you were sent makes its address your account's once you confirm it here.",
   profile: "Your profile, your password and the devices you are signed in on.",
   properties: "The sites and apps your account tracks.",
   dashboard: "How one of your sites is visited, over a day, a week or a month.",
@@ -77,12 +84,16 @@ export class SiteAccountPage {
   @State() private signOut: SignOutOutcome | undefined;
   @State() private passwordReset = false;
   @State() private registeredHere = false;
+  @State() private emailOutcome: EmailOutcome = { kind: "ready" };
 
   private backend: SiteBackend | undefined;
   private client: IdentityClient | undefined;
   private source: DashboardSource | undefined;
   private manager: CmsPropertyManager | undefined;
   private resetCode: ResetCode = { kind: "none" };
+  private emailCode: LinkCode = { kind: "none" };
+  private emailResult: HTMLElement | undefined;
+  private focusEmailResult = false;
   private redirected = false;
   /**
    * Set while a sign-out from this page is under way. The card with the button is gone at once (the
@@ -97,6 +108,7 @@ export class SiteAccountPage {
     if (!Build.isBrowser) return;
     // Before anything else, so the code is in the address for no longer than the page takes to run.
     if (this.view === "reset") this.resetCode = takeResetCode(location, history);
+    if (this.view === "email") this.emailCode = takeEmailCode(location, history);
     if (this.backend === undefined) return;
     const client = pageIdentity(this.backend);
     this.client = client;
@@ -132,6 +144,10 @@ export class SiteAccountPage {
   }
 
   componentDidRender(): void {
+    if (this.focusEmailResult) {
+      this.focusEmailResult = false;
+      this.emailResult?.focus();
+    }
     const access = this.access();
     if (access?.kind === "redirect" && !this.redirected) {
       this.redirected = true;
@@ -180,6 +196,27 @@ export class SiteAccountPage {
     } finally {
       this.signingOut = false;
     }
+  };
+
+  /**
+   * Confirms the new address with the link's code, which is sent nowhere else and written nowhere
+   * in the page. The backend signs out every session of the account, this tab's too.
+   */
+  private readonly confirmEmail = async (): Promise<void> => {
+    const { client, emailCode } = this;
+    if (client === undefined || emailCode.kind !== "code") return;
+    if (this.emailOutcome.kind === "confirming") return;
+    this.emailOutcome = { kind: "confirming" };
+    try {
+      const { email } = await client.confirmEmailChange({ code: emailCode.code });
+      this.emailOutcome = { kind: "confirmed", email };
+    } catch (error) {
+      const refused =
+        error instanceof IdentityError &&
+        (error.code === "invalid-credentials" || error.code === "validation");
+      this.emailOutcome = { kind: refused ? "refused" : "failed" };
+    }
+    this.focusEmailResult = true;
   };
 
   private access(): Access | undefined {
@@ -346,6 +383,80 @@ export class SiteAccountPage {
     );
   }
 
+  /** The outcome of a link, which takes focus once it is the answer to the button. */
+  private renderEmailResult(variant: "success" | "warning", title: string, body: unknown) {
+    return (
+      <div
+        class="account-notice account-email-result"
+        tabindex="-1"
+        ref={(element) => (this.emailResult = element)}
+      >
+        <idg-alert variant={variant}>
+          <span slot="title">{title}</span>
+          {body}
+        </idg-alert>
+      </div>
+    );
+  }
+
+  private renderNewLink(lead: string) {
+    return [
+      `${lead} Ask for a new one from `,
+      <a href="/account/">your account</a>,
+      ", and open the link in the latest email it sends.",
+    ];
+  }
+
+  private renderEmail() {
+    const outcome = this.emailOutcome;
+    if (this.emailCode.kind !== "code") {
+      return this.renderEmailResult(
+        "warning",
+        "This link is not a link to confirm an address",
+        this.renderNewLink("Its address holds no code the account's pages send."),
+      );
+    }
+    if (outcome.kind === "confirmed") {
+      return this.renderEmailResult("success", "Your address is changed", [
+        <p>
+          The account's address is now <bdi>{emailParts(outcome.email)}</bdi>.
+        </p>,
+        <p>
+          Every session of the account is signed out, this one too: sign in with the new address.
+        </p>,
+        <idg-button href="/account/sign-in/">Sign in</idg-button>,
+      ]);
+    }
+    if (outcome.kind === "refused") {
+      return this.renderEmailResult(
+        "warning",
+        "This link is not valid, or has expired",
+        this.renderNewLink("A link works once, for 30 minutes, and only the latest one sent."),
+      );
+    }
+    return (
+      <div class="account-form account-email">
+        {outcome.kind === "failed"
+          ? this.renderEmailResult(
+              "warning",
+              "The address could not be confirmed",
+              "The server could not be reached, or asked to wait. Try again in a moment.",
+            )
+          : null}
+        <p>
+          Confirming makes the address this link was sent to your account's, and signs out every
+          session of the account, this one too. Until then, nothing changes.
+        </p>
+        <idg-button
+          loading={outcome.kind === "confirming"}
+          onClick={() => void this.confirmEmail()}
+        >
+          Confirm the new address
+        </idg-button>
+      </div>
+    );
+  }
+
   private renderProfile(client: IdentityClient) {
     const { identity } = this;
     if (identity.status !== "signed-in") return null;
@@ -387,6 +498,8 @@ export class SiteAccountPage {
         return this.renderRegister(client);
       case "reset":
         return this.renderReset(client);
+      case "email":
+        return this.renderEmail();
       case "profile":
         return this.renderProfile(client);
       case "properties":

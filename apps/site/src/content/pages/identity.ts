@@ -113,7 +113,9 @@ try {
       link("/account/reset/", "reset a password"),
       ", and once signed in, ",
       link("/account/", "your account"),
-      " holds the profile, the password and the devices you are signed in on.",
+      " holds the profile, the password, a change of address (made once the link sent to the new one opens ",
+      link("/account/email/", "its confirmation"),
+      ") and the devices you are signed in on.",
     ),
     bullets(
       "Real autocomplete hints on every field, so password managers know what each one is for",

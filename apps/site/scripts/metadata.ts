@@ -51,7 +51,7 @@ export function pageMetadata(page: PrerenderedPage, siteUrl: URL, seo: Seo = {})
       page.path === undefined || page.view !== undefined || seo.noIndex === true
         ? "noindex"
         : undefined,
-    referrer: page.view === "reset" ? "no-referrer" : undefined,
+    referrer: page.view === "reset" || page.view === "email" ? "no-referrer" : undefined,
     openGraph,
     themeColors: defaultThemeColors(),
   };

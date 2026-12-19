@@ -62,7 +62,7 @@ describe("the pages measured", () => {
 
   it("measure a page of the account that is for a signed-in visitor at the page a signed-out visitor is sent to, as a redirect cannot be scored: the first page's whole load comes before the first paint of the second", () => {
     const measured = (page: string) => all.find((target) => target.id === page)?.path;
-    expect(accountRoutes()).toHaveLength(6);
+    expect(accountRoutes()).toHaveLength(7);
     for (const route of accountRoutes()) {
       expect(measured(route.path), route.path).toBe(
         route.access === "signed-in" ? signInHref(route.path) : route.path,

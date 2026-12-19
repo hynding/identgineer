@@ -64,12 +64,14 @@ export interface ContentRoute extends RouteFields {
 }
 
 /** What an account page shows, drawn in the browser by one component. */
-export type AccountView = "sign-in" | "register" | "reset" | "profile" | "properties" | "dashboard";
+export type AccountView =
+  "sign-in" | "register" | "reset" | "email" | "profile" | "properties" | "dashboard";
 
 /**
  * Whom an account page is for: a signed-out visitor (sign-in and registration, which send a
  * signed-in one on), a signed-in one (the rest, which send a signed-out one to sign in), or anyone
- * (the password reset, which a link in an email opens whoever is signed in).
+ * (the password reset and the confirmation of a new address, which a link in an email opens whoever
+ * is signed in).
  */
 export type AccountAccess = "signed-out" | "signed-in" | "anyone";
 
@@ -233,6 +235,17 @@ export const ROUTES: readonly Route[] = [
     status: "live",
     component: "site-account-page",
     view: "reset",
+    access: "anyone",
+  },
+  {
+    path: "/account/email/",
+    label: "Confirm your new address",
+    title: "Confirm your new email address",
+    description:
+      "Confirm, from the link you were sent, the new email address of your Identgineer account.",
+    status: "live",
+    component: "site-account-page",
+    view: "email",
     access: "anyone",
   },
   {

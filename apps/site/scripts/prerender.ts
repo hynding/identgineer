@@ -396,7 +396,10 @@ async function prerender(): Promise<void> {
   write(SECURITY_TXT_FILE, securityTxt(siteUrl));
   const policy = contentSecurityPolicy(styles, backend?.origin, { inlineScripts: [importMap] });
   const privateFiles = pages.flatMap((page) => (page.view === undefined ? [] : [page.file]));
-  const secretAddressFiles = pages.flatMap((page) => (page.view === "reset" ? [page.file] : []));
+  const secretAddressFiles = pages.flatMap((page) =>
+    page.view === "reset" || page.view === "email" ? [page.file] : [],
+  );
+  const resetFiles = pages.flatMap((page) => (page.view === "reset" ? [page.file] : []));
   const sandbox = {
     page: pageFile("/sandbox/"),
     pagePolicy: contentSecurityPolicy(styles, backend?.origin, {
@@ -428,7 +431,7 @@ async function prerender(): Promise<void> {
     }),
   };
   const markedPages = {
-    files: secretAddressFiles,
+    files: resetFiles,
     policy: contentSecurityPolicy(styles, backend?.origin, {
       inlineScripts: [importMap, RESET_MARK_SCRIPT],
     }),
