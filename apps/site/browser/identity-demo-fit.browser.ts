@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { REGISTRY } from "@identgineer/variations";
 import { expect, test } from "./fixtures";
 import {
@@ -81,6 +82,32 @@ DESIGNS.forEach((design, designIndex) => {
 // a UX mode of its own: no word is broken inside itself where it could stand alone on a line. The
 // page's sideways scroll is not held: the site's footer is wider than a phone at this size on
 // every page alike, and on the main branch as well.
+/**
+ * The sections whose steps do not follow the rules for a narrow column as their width says: the
+ * numbers are inside the text in a section narrower than 12rem, and outside it in a wider one.
+ */
+function narrowRuleMismatches(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const found: string[] = [];
+    for (const steps of document.querySelectorAll<HTMLElement>(".demo-section .demo-steps")) {
+      // The container's own width, inside its padding, is what its query reads.
+      const section = steps.closest<HTMLElement>(".demo-section");
+      if (section === null) continue;
+      const style = getComputedStyle(section);
+      const width =
+        section.clientWidth -
+        parseFloat(style.paddingInlineStart) -
+        parseFloat(style.paddingInlineEnd);
+      const inside = getComputedStyle(steps).listStylePosition === "inside";
+      if (inside !== width < 12 * rem) {
+        found.push(`steps ${inside ? "inside" : "outside"} in a section of ${String(width)}px`);
+      }
+    }
+    return found;
+  });
+}
+
 const WIDTHS = [320, 390] as const;
 const LIBRARY_ELEMENTS =
   "idg-alert, idg-profile, idg-sign-in, idg-register, idg-password-reset, idg-user-menu";
@@ -123,6 +150,10 @@ LAYOUTS.forEach((layout, layoutIndex) => {
             for (const what of cut) problems.push(`${where}: ${what} cut`);
             for (const what of spilled) problems.push(`${where}: ${what} spilled`);
             for (const pair of overlapping) problems.push(`${where}: ${pair} overlap`);
+            // The rules for a narrow column are in force in every section narrower than 12rem
+            // (the steps' numbers go inside their text), and in no other.
+            for (const mismatch of await narrowRuleMismatches(page))
+              problems.push(`${where}: ${mismatch}`);
           };
           await askForCode(page, "demo@example.test");
           await check("with a code asked for");
@@ -136,35 +167,41 @@ LAYOUTS.forEach((layout, layoutIndex) => {
 });
 
 // The narrowest column the demo has: the bento layout with the focus mode, at the smallest phone,
-// with the browser's text at 200%, in every design. What a design spends on spacing is what the
-// column loses, and a sweep that gives each pair one design can miss the one that breaks a word.
+// with the browser's text at 200%, in every design, and with a classic scrollbar taking 15px of it,
+// as most desktops show one. What a design spends on spacing is what the column loses, and a sweep
+// that gives each pair one design can miss the one that breaks a word.
+const BENTO_FOCUS_WIDTHS = [
+  [320, "320px"],
+  [305, "320px less a classic scrollbar"],
+] as const;
 DESIGNS.forEach((design) => {
-  test(
-    `the identity demo in ${design}, in bento with focus at 320px with the browser's text size at 200%: no word broken, nothing cut or spilled`,
-    { tag: IDENTITY_DEMO_TAG },
-    async ({ page }) => {
-      await page.setViewportSize({ width: 320, height: 900 });
-      await openDemo(
-        page,
-        `?idg-design=${design}&idg-theme=aurora&idg-layout=bento&idg-ux=focus&idg-scheme=light`,
-      );
-      await setBrowserTextSize(page, 200);
-      await settled(page);
-      // The numbers of the steps are inside their text here, so that no indent narrows it.
-      await expect(page.locator(".demo-steps")).toHaveCSS("list-style-position", "inside");
-      const { brokenWords, cut, spilled, overlapping } = await misfitsOf(
-        page,
-        ".demo",
-        LIBRARY_ELEMENTS,
-      );
-      expect({ brokenWords, cut, spilled, overlapping }).toEqual({
-        brokenWords: [],
-        cut: [],
-        spilled: [],
-        overlapping: [],
-      });
-    },
-  );
+  for (const [width, named] of BENTO_FOCUS_WIDTHS)
+    test(
+      `the identity demo in ${design}, in bento with focus at ${named} with the browser's text size at 200%: no word broken, nothing cut or spilled`,
+      { tag: IDENTITY_DEMO_TAG },
+      async ({ page }) => {
+        await page.setViewportSize({ width, height: 900 });
+        await openDemo(
+          page,
+          `?idg-design=${design}&idg-theme=aurora&idg-layout=bento&idg-ux=focus&idg-scheme=light`,
+        );
+        await setBrowserTextSize(page, 200);
+        await settled(page);
+        // The numbers of the steps are inside their text here, so that no indent narrows it.
+        await expect(page.locator(".demo-steps")).toHaveCSS("list-style-position", "inside");
+        const { brokenWords, cut, spilled, overlapping } = await misfitsOf(
+          page,
+          ".demo",
+          LIBRARY_ELEMENTS,
+        );
+        expect({ brokenWords, cut, spilled, overlapping }).toEqual({
+          brokenWords: [],
+          cut: [],
+          spilled: [],
+          overlapping: [],
+        });
+      },
+    );
 });
 
 // The rules for a column too narrow for the text apply only where the text is enlarged. A UX mode

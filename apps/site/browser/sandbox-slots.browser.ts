@@ -798,8 +798,17 @@ test.describe("the sandbox's property fields given half of a character", () => {
         expect(new URL(page.url()).hash).toBe("#v=1&component=idg-card&prop.heading=Plan");
       }
       expect(await settledDrawing(frame)).toContain('heading="Plan"');
-      // A tab is kept, as a line feed is.
+      // A tab is kept, as a line feed is: in the field, in the address and in the preview, and a
+      // link of that address opens it again.
       await paste(heading, "Plan\tTwo");
+      await expect(heading).toHaveValue("Plan\tTwo");
+      await expect(page.locator("idg-field").filter({ has: heading })).not.toContainText(CONTROL);
+      await expect
+        .poll(() => new URLSearchParams(new URL(page.url()).hash.slice(1)).get("prop.heading"))
+        .toBe("Plan\tTwo");
+      expect(await settledDrawing(frame)).toContain('heading="Plan\tTwo"');
+      const reopened = await openSandbox(page, `/sandbox/${new URL(page.url()).hash}`);
+      expect(await settledDrawing(reopened)).toContain('heading="Plan\tTwo"');
       await expect(heading).toHaveValue("Plan\tTwo");
     },
   );

@@ -127,6 +127,16 @@ site-sandbox-inspector {
   overflow-wrap: break-word;
 }
 
+/* With the text enlarged on a phone a word there can be wider than the column, and it breaks at a
+   syllable, with a hyphen, rather than at any letter. Only then: hyphenation also breaks words a
+   line could hold whole. In rem, so that it follows the browser's text size. */
+@media (max-width: 14rem) {
+  .inspect-look,
+  .inspect-group h3 {
+    hyphens: auto;
+  }
+}
+
 .inspect-value {
   flex: 1 1 10rem;
   display: flex;

@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import type { PageComponent } from "../src/routes.ts";
+import { HERO_END_ID } from "../src/components/site-home/hero-end.ts";
 import { HEADER_END_ID } from "../src/shell/first-paint.ts";
 import type { PageMetadata } from "./metadata.ts";
 
@@ -100,6 +101,11 @@ export function withPolicy(document: string, place: string, policy: string): str
   return parts.join(`content="${policy}"`);
 }
 
+/** The ids of the elements a page's first paint waits for, by the page's component. */
+function firstPaintWaitsFor(component: string): readonly string[] {
+  return component === "site-home" ? [HEADER_END_ID, HERO_END_ID] : [HEADER_END_ID];
+}
+
 function meta(attribute: "name" | "property", key: string, content: string): string {
   return `<meta ${attribute}="${escape(key)}" content="${escape(content)}">`;
 }
@@ -129,8 +135,11 @@ export function renderDocument({
       ? ""
       : `<script>${inlineScriptText(assets.inlineScript)}</script>`,
     // The first paint waits until the shell's header is whole, so it does not grow under the
-    // visitor as its items arrive; the rest of the page is painted as it comes.
-    `<link rel="expect" href="#${HEADER_END_ID}" blocking="render">`,
+    // visitor as its items arrive (and on the home page until its hero's actions are); the rest of
+    // the page is painted as it comes.
+    ...firstPaintWaitsFor(component).map(
+      (id) => `<link rel="expect" href="#${id}" blocking="render">`,
+    ),
     `<title>${escape(metadata.title)}</title>`,
     meta("name", "description", metadata.description),
     ...buildMeta.map(({ name, content }) => meta("name", name, content)),

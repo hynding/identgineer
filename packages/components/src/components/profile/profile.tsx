@@ -61,8 +61,10 @@ const MIN_HEADING_LEVEL = 2;
  *   address asked for moves focus to the note that says where the link went; cancelling it, back
  *   to the new address's field. Every session
  *   but the current device's has a button to sign it out, named with the device's name for a screen
- *   reader, and there is one to sign out everywhere. While signed out nothing here takes focus, and
- *   while the client does not know yet a skeleton stands in.
+ *   reader, and there is one to sign out everywhere. Once a session is signed out its row goes, and
+ *   focus moves to the next session's button, else the previous one's, else the sessions heading.
+ *   While signed out nothing here takes focus, and while the client does not know yet a skeleton
+ *   stands in.
  * @a11yName Each field has a visible label and its error tied to it; the current device is marked
  *   with a badge in text. A saved form, a failed attempt, a link sent again or a change cancelled,
  *   and a signed-out session are announced through an alert or a polite status.
@@ -148,6 +150,7 @@ export class IdgProfile {
     this.follow(state);
   });
   private userId?: number;
+  private sessionsHeading?: HTMLElement;
 
   connectedCallback(): void {
     this.bind();
@@ -163,6 +166,7 @@ export class IdgProfile {
     this.password.afterRender();
     this.email.afterRender();
     this.deletion.afterRender();
+    this.sessions.afterRender(this.sessionsHeading);
   }
 
   @Watch("client")
@@ -236,7 +240,13 @@ export class IdgProfile {
         </section>
       ) : null,
       <section class="section" aria-labelledby="sessions-heading">
-        <Heading class="heading" id="sessions-heading">
+        {/* Focus comes here when the last session that could be ended is gone, and only by script. */}
+        <Heading
+          class="heading"
+          id="sessions-heading"
+          tabindex="-1"
+          ref={(element?: HTMLElement) => (this.sessionsHeading = element)}
+        >
           {labels.sessionsHeading}
         </Heading>
         {this.sessions.render(labels, this.locale())}

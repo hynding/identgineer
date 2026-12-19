@@ -80,9 +80,11 @@ export class SiteBrandDemoPage {
   private connected = false;
   private stop: (() => void) | undefined;
   private region: HTMLElement | undefined;
+  private logos: HTMLElement | undefined;
   private heading: HTMLElement | undefined;
   private focusHeading = false;
   private applied: readonly Declaration[] = [];
+  private logosApplied: readonly Declaration[] = [];
   private spoken = 0;
 
   connectedCallback(): void {
@@ -98,6 +100,7 @@ export class SiteBrandDemoPage {
     this.live = undefined;
     this.loading = undefined;
     this.applied = [];
+    this.logosApplied = [];
   }
 
   componentDidRender(): void {
@@ -146,14 +149,19 @@ export class SiteBrandDemoPage {
    * The saved kit's theme reaches the region as custom property values, one at a time through its
    * style object, from the package's emitter (`themeProperties` reads that and nothing else). The
    * server draws the same values from the page's stylesheet, so this changes nothing the first time.
+   * The saved kit's logo and mark wear its light scheme, on a surface of their own, whatever the
+   * page's scheme, which would otherwise have to be followed as it changes.
    */
   private wearTheme(): void {
-    const { live, region, session } = this;
+    const { live, region, logos, session } = this;
     const shown = session?.shown();
     if (live === undefined || region === undefined || shown === undefined) return;
     const next = this.look.scheme === "dark" ? shown.properties.dark : shown.properties.light;
     live.showThemeProperties(region.style, this.applied, next);
     this.applied = next;
+    if (logos === undefined) return;
+    live.showThemeProperties(logos.style, this.logosApplied, shown.properties.light);
+    this.logosApplied = shown.properties.light;
   }
 
   private say(text: string): Said {
@@ -369,7 +377,14 @@ export class SiteBrandDemoPage {
     return (
       <section class="demo-section" aria-labelledby="brand-saved">
         <h2 id="brand-saved">The saved kit</h2>
-        <div class="brand-logos">
+        <div
+          class="brand-logos"
+          data-theme={kit.id}
+          data-scheme="light"
+          ref={(element) => {
+            this.logos = element;
+          }}
+        >
           <idg-brand-logo logo={kit.logo} name={kit.name} variant="logo" size="lg" />
           <idg-brand-logo logo={kit.mark} name={kit.name} variant="mark" size="lg" decorative />
         </div>

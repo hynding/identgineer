@@ -64,6 +64,19 @@ const STEPS: readonly {
     path: "/",
     looks: everyLayout(),
   },
+  // Issue 149: a button whose shadow tree has arrived but not its label.
+  {
+    name: "the hero's Surprise me button without its icon or label",
+    before: '<idg-icon slot="start" class="sc-idg-icon-h hydrated" name="sparkles"',
+    path: "/",
+    looks: everyLayout(),
+  },
+  {
+    name: "the hero's Surprise me button with its icon and not its label",
+    before: "Surprise me</idg-button>",
+    path: "/",
+    looks: everyLayout(),
+  },
 ];
 
 const PAGES = [

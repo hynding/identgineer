@@ -12,18 +12,22 @@ import {
   type HeadersFile,
 } from "../scripts/security-headers";
 import { namedByContent } from "../scripts/content-names";
+import { isEmptyChunk } from "../scripts/empty-chunks";
 import { HTACCESS_FILE, htaccess } from "../scripts/htaccess";
 import { SECURITY_TXT_FILE, securityTxt } from "../scripts/security-txt";
 import { withoutComments } from "../scripts/strip-css-comments";
 import { CONTENT_TYPES } from "../scripts/static-server";
 import { BACKEND_META, TRACKING_KEY_META, siteBackendFrom } from "../src/account/backend";
 import { RESET_MARK_SCRIPT } from "../src/account/reset-mark";
+import { HERO_END_ID } from "../src/components/site-home/hero-end";
 import { styleAttributesWrittenIn } from "./markup-style-attributes";
 import { scriptsIn } from "./page-scripts";
+import { expectedTargets, missingExpectTargets } from "./render-expect";
 import { tableCardsCss } from "../src/content/table-cards";
 import { generatedRoutes } from "../src/reference/generated-routes";
 import { SAMPLE_PICTURES } from "../src/sandbox/catalogue";
 import { COMPARE_MARK_SCRIPT } from "../src/sandbox/compare-mark";
+import { HEADER_END_ID } from "../src/shell/first-paint";
 import {
   SANDBOX_FRAME_PAGE,
   isAccountPath,
@@ -85,6 +89,8 @@ interface BuiltPage {
   readonly elements: readonly Element[];
   readonly ids: ReadonlySet<string>;
   readonly duplicateIds: readonly string[];
+  readonly expectedTargets: readonly string[];
+  readonly missingExpectTargets: readonly string[];
 }
 
 function readPage(file: string): BuiltPage {
@@ -97,6 +103,8 @@ function readPage(file: string): BuiltPage {
     elements,
     ids: new Set(elements.map((element) => element.id).filter(Boolean)),
     duplicateIds: duplicateIds(document),
+    expectedTargets: expectedTargets(document),
+    missingExpectTargets: missingExpectTargets(document),
   };
 }
 
@@ -191,6 +199,19 @@ describe.skipIf(!built)("the built site", () => {
   it.each(htmlFiles)("%s gives no two elements of one tree the same id", (file) => {
     expect(pages.get(file)?.duplicateIds).toEqual([]);
   });
+
+  // A browser holds the first paint until the element a render-blocking expect link names has been
+  // parsed, and looks for it in the document's own tree only: one that is missing, or drawn in a
+  // shadow root, holds the paint until the whole page has been parsed.
+  it.each(shellFiles)(
+    "%s holds its first paint for the header's end, and the home page for its hero's end too, which are in its own tree",
+    (file) => {
+      expect(pages.get(file)?.expectedTargets).toEqual(
+        file === "index.html" ? [`#${HEADER_END_ID}`, `#${HERO_END_ID}`] : [`#${HEADER_END_ID}`],
+      );
+      expect(pages.get(file)?.missingExpectTargets).toEqual([]);
+    },
+  );
 
   // Every page holds one inline script, its import map, which runs nothing; two pages run one more,
   // which marks the root before the first paint: the sandbox's, when its address turns the compare
@@ -532,6 +553,13 @@ describe.skipIf(!built)("the built site", () => {
       }
     }
     expect(problems).toEqual([]);
+  });
+
+  it("has no chunk in its client build that only exports a function doing nothing, which each page would fetch", () => {
+    const empty = filesIn(join(WWW, "build"))
+      .filter((file) => file.endsWith(".js") && isEmptyChunk(readFileSync(join(WWW, file), "utf8")))
+      .sort();
+    expect(empty).toEqual([]);
   });
 
   it("serves nothing that no page needs", () => {

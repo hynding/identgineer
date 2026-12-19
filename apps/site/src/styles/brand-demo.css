@@ -33,11 +33,16 @@
   color: var(--idg-color-text-muted);
 }
 
+/* The saved kit's logo and mark, in that kit's light scheme on its own surface (data-scheme). */
 .brand-logos {
   display: flex;
   flex-wrap: wrap;
   gap: var(--idg-space-m);
   align-items: center;
+  padding: var(--idg-space-s);
+  border-radius: var(--idg-shape-radius-md);
+  background: var(--idg-color-surface);
+  color: var(--idg-color-text);
 }
 
 .brand-controls {
@@ -87,17 +92,16 @@
 }
 
 /*
- * The notice and the caption under the preview's controls hold longer words than the other demos'
+ * The caption under the preview's controls holds longer words than the other demos'
  * ("appearance", "components"), and in a wide design with a UX mode that enlarges the text, on a
- * phone with the text enlarged, one of them is wider than the column. As the steps do, the text is
- * sized to the column in a column too narrow for the text (in rem, so the threshold follows the
- * browser's text size and not the UX mode's). The editor's text is the page's own scale in such a
+ * phone with the text enlarged, one of them is wider than the column. As the steps and the notice
+ * do, the text is sized to the column in a column too narrow for the text (in rem, so the threshold
+ * follows the browser's text size and not the UX mode's). The editor's text is the page's own scale in such a
  * column: a hex field keeps room for eight digits of the monospace face, which is wider than the
  * field when a design with thick borders and a UX mode that enlarges the text meet, so the editor
  * does not take that mode's enlargement on top of the browser's.
  */
 @container (inline-size < 12rem) {
-  .demo .demo-notice p,
   .demo .brand-caption {
     font-size: min(1em, 13cqi);
   }

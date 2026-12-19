@@ -87,4 +87,42 @@ describe("the site's own tracker", () => {
     expect(JSON.stringify(collector.requests)).not.toContain("secret");
     tracker.dispose();
   });
+
+  // The shell draws the consent parts on every render of a page, which asks for the tracker each
+  // time: after the first, the page's storages are not reached for again.
+  it("is made once for a page, however often the shell asks for it", () => {
+    let reached = 0;
+    const storages = { localStorage: createMemoryStorage(), sessionStorage: createMemoryStorage() };
+    // The root element the tracker marks while it asks.
+    const root = { setAttribute: () => undefined, removeAttribute: () => undefined };
+    Object.defineProperty(globalThis, "document", {
+      configurable: true,
+      value: { documentElement: root },
+    });
+    for (const [area, storage] of Object.entries(storages)) {
+      Object.defineProperty(globalThis, area, {
+        configurable: true,
+        get: () => {
+          reached += 1;
+          return storage;
+        },
+      });
+    }
+    // A property of its own, so that the tracker the test above made for KEY is not the one asked for.
+    const backend = { ...BACKEND, trackingKey: "pk_ZYXWVUTSRQPONMLKJIHGFEDCBAzyxwvutsrqponmlkji" };
+    try {
+      const first = pageTracker(backend);
+      const before = reached;
+      expect(before).toBeGreaterThan(0);
+      for (let render = 0; render < 3; render += 1) {
+        expect(pageTracker(backend)).toBe(first);
+      }
+      expect(reached).toBe(before);
+      first?.dispose();
+    } finally {
+      for (const area of [...Object.keys(storages), "document"]) {
+        Reflect.deleteProperty(globalThis, area);
+      }
+    }
+  });
 });

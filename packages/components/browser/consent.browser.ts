@@ -275,6 +275,64 @@ test.describe("the consent banner and the preferences", () => {
     expect(await consentState(page)).toMatchObject({ state: "granted" });
   });
 
+  // Safari does not focus a button it clicks: the page passes the button that opened the panel, and
+  // focus goes back there however the dialog closes.
+  for (const close of ["Escape", "Save preferences"] as const) {
+    test(`the modal preferences give focus back to the opener passed to open(), which never took focus, after ${close}`, async ({
+      page,
+    }) => {
+      await openConsent(page, { query: "?granted" });
+      await page.evaluate(() => {
+        const opener = document.getElementById("before");
+        if (!opener) throw new Error("no opener");
+        opener.addEventListener("mousedown", (event) => {
+          event.preventDefault();
+        });
+        opener.addEventListener("click", () => {
+          const panel = document.getElementById("prefs-dialog") as HTMLIdgConsentPreferencesElement;
+          void panel.open(opener);
+        });
+      });
+      await page.locator("#before").click();
+      const dialog = modalPanel(page).locator("idg-dialog dialog");
+      await expect(dialog).toBeVisible();
+      if (close === "Escape") {
+        await page.keyboard.press("Escape");
+      } else {
+        await modalPanel(page).locator("idg-button.save button").focus();
+        await page.keyboard.press("Enter");
+      }
+      await expect(dialog).toBeHidden();
+      await expect(page.locator("#before")).toBeFocused();
+    });
+  }
+
+  // open() opens the dialog at once, and the panel draws itself open a frame later: Save pressed, or
+  // close() called, before that frame still closes it.
+  for (const close of ["Save preferences", "close()"] as const) {
+    test(`the modal preferences close on ${close} in the frame they opened in`, async ({
+      page,
+    }) => {
+      await openConsent(page, { query: "?granted" });
+      await page.evaluate(async (close) => {
+        const panel = document.getElementById("prefs-dialog") as HTMLIdgConsentPreferencesElement;
+        await panel.open();
+        if (close === "close()") {
+          await panel.close();
+          return;
+        }
+        const save = panel.shadowRoot?.querySelector("idg-button.save");
+        const control = save?.shadowRoot?.querySelector("button");
+        if (!control) throw new Error("no Save button");
+        control.click();
+      }, close);
+      await expect(modalPanel(page).locator("idg-dialog dialog")).toBeHidden();
+      if (close === "Save preferences") {
+        expect(await consentState(page)).toMatchObject({ state: "granted" });
+      }
+    });
+  }
+
   test("shows an inline error, not an exception, when the consent object throws", async ({
     page,
   }) => {

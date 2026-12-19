@@ -7,9 +7,10 @@ import { expect, test } from "./fixtures";
 // computed style of the native element and of its label is the component's inner control's and
 // label's, and its box is the component's, at rest, hovered, focused from the keyboard, pressed and
 // disabled, in every design, light and dark, in every UX mode, at 320px with the text at 200%, and
-// in forced colours. The host's own display and vertical alignment are the native element's, since
-// the native element is the host and the control at once: the control inside is a flex item of the
-// host, which makes its display a block-level one.
+// in forced colours, but for the control's position, which the look leaves out with the spinner.
+// The host's own display and vertical alignment are the native element's, since the native element
+// is the host and the control at once: the control inside is a flex item of the host, which makes
+// its display a block-level one.
 
 const PAGE = "/fixtures/button-look.html";
 /** The pairs, the component's id and the native element's. */
@@ -17,6 +18,16 @@ const BUTTON = ["component", "native"] as const;
 const DISABLED = ["component-disabled", "native-disabled"] as const;
 const LINK = ["component-link", "native-link"] as const;
 const OUTER_PROPERTIES = ["display", "vertical-align"];
+/**
+ * The component's control is positioned only as the containing block of its busy spinner, which the
+ * look leaves out with it: a native element is not made a positioned box painted above what it
+ * overlaps. A positioned box's offsets compute to lengths, a static one's to auto.
+ */
+const LEFT_OUT_PROPERTIES = new Set([
+  "position",
+  ...["top", "right", "bottom", "left"],
+  ...["inset-block-start", "inset-block-end", "inset-inline-start", "inset-inline-end"],
+]);
 
 type State = "rest" | "hover" | "focus-visible" | "active";
 
@@ -102,7 +113,7 @@ async function differences(
   const actual = await lookOf(page, native);
   await enter(page, native, "rest");
   return Object.keys({ ...expected, ...actual })
-    .filter((key) => expected[key] !== actual[key])
+    .filter((key) => !LEFT_OUT_PROPERTIES.has(key) && expected[key] !== actual[key])
     .map(
       (key) =>
         `${where}, ${native} ${state}: ${key} is ${String(actual[key])}, not ${String(expected[key])}`,

@@ -66,13 +66,14 @@ describe("idg-button slots and parts", () => {
     expect(shadow?.querySelector('slot[name="end"]')).not.toBeNull();
   });
 
-  it("offers the start slot when not loading, and the spinner instead when loading", async () => {
+  it("offers the start slot, and adds the spinner while loading, keeping the slot in place", async () => {
     const idle = await render(<idg-button>Save</idg-button>);
     expect(idle.root.shadowRoot?.querySelector('slot[name="start"]')).not.toBeNull();
     expect(idle.root.shadowRoot?.querySelector('[part="spinner"]')).toBeNull();
 
     const busy = await render(<idg-button loading>Save</idg-button>);
-    expect(busy.root.shadowRoot?.querySelector('slot[name="start"]')).toBeNull();
+    expect(busy.root.shadowRoot?.querySelector('slot[name="start"]')).not.toBeNull();
+    expect(busy.root.shadowRoot?.querySelector('[part="spinner"]')).not.toBeNull();
   });
 
   it("shows a shortcut hint, hidden from assistive technology, and announces it as a key shortcut", async () => {

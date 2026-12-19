@@ -335,14 +335,13 @@ export class SiteTrackingDemoPage {
   };
 
   /**
-   * Opens the demo's preferences, as the banner's third button does. The button is given focus
-   * first: a browser that does not focus a clicked button (Safari's) would otherwise leave the
-   * dialog nothing to return focus to when it closes. The banner's own button needs the same of the
-   * library, which is tracked in issue 115.
+   * Opens the demo's preferences, as the banner's third button does, naming the button as the
+   * opener: a browser that does not focus a clicked button (Safari's) would otherwise leave the
+   * dialog nothing to give focus back to when it closes.
    */
   private readonly openPreferences = (event: MouseEvent): void => {
-    (event.currentTarget as HTMLElement | null)?.shadowRoot?.querySelector("button")?.focus();
-    void this.preferences?.open();
+    const opener = event.currentTarget instanceof HTMLElement ? event.currentTarget : undefined;
+    void this.preferences?.open(opener);
   };
 
   private readonly probe = async (id: ProbeId): Promise<void> => {
@@ -354,23 +353,6 @@ export class SiteTrackingDemoPage {
     if (run === this.run && session === this.session) {
       this.probeSaid = this.say(probeText(result));
     }
-  };
-
-  /**
-   * The consent question goes away once it is answered, by its own buttons or by saving in the
-   * preferences it opened, and the library gives focus back to what had it, or else to the page's
-   * main landmark, which this page's layout draws inside a shadow tree the library cannot search.
-   * When that leaves focus on the body, it goes to the heading of the section the question was in,
-   * after the frame in which the library moves it.
-   */
-  private readonly choiceMade = (): void => {
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        if (document.activeElement === document.body) {
-          document.getElementById("tracking-consent")?.focus();
-        }
-      });
-    });
   };
 
   private renderNotice() {
@@ -412,9 +394,7 @@ export class SiteTrackingDemoPage {
   private renderConsent(session: DemoSession | undefined) {
     return (
       <section class="demo-section" aria-labelledby="tracking-consent">
-        <h2 id="tracking-consent" tabindex={-1}>
-          Consent
-        </h2>
+        <h2 id="tracking-consent">Consent</h2>
         <p class="demo-lede">
           The tracker records nothing until the visitor accepts, and a browser&apos;s Global Privacy
           Control or Do Not Track setting denies it whatever was chosen. The choice is kept in this
@@ -427,7 +407,6 @@ export class SiteTrackingDemoPage {
             announceSignal
             asking
             preferences={PREFERENCES_ID}
-            onIdgConsentChange={this.choiceMade}
             labels={BANNER_LABELS}
           />
           <idg-button variant="ghost" size="sm" onClick={this.openPreferences}>
@@ -439,7 +418,6 @@ export class SiteTrackingDemoPage {
             id={PREFERENCES_ID}
             consent={session.consent()}
             modal
-            onIdgConsentChange={this.choiceMade}
             labels={PREFERENCES_LABELS}
             ref={(element) => {
               this.preferences = element;

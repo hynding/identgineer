@@ -64,6 +64,9 @@ a generator and helpers the browser suites share, and nothing a user should impo
 - `@identgineer/components/button-look`: the script that makes the button look from the component's
   own stylesheets (they are in `src`, which is not shipped; the finished result is
   `@identgineer/components/button-look.css`).
+- `@identgineer/components/css-whitespace`: the Stencil plugin that takes out the whitespace the
+  CSS minifier leaves in component stylesheets, which the site's Stencil build shares with this
+  package's.
 - `@identgineer/components/bundles`: the list of lazy bundles, read by the site's tests and build.
 - `@identgineer/components/stencil-workspace-sources`: the rollup plugin the site's Stencil build
   shares with this package's.

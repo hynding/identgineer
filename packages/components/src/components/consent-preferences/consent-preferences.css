@@ -88,6 +88,34 @@
   max-inline-size: 100%;
 }
 
+/* In a dialog, whose body scrolls, a button is never narrower than the longest word of its label: a
+   word wider than the dialog (a large text size in a narrow window) is scrolled to, not broken. */
+:host([modal]) .actions > idg-button {
+  min-inline-size: min-content;
+  max-inline-size: none;
+}
+
+/* In a window under 14rem (only a large text size makes one) a dialog's column holds about ten
+   letters at the browser's size, and the longest word of a button ("withdraw", in capitals in some
+   designs, in a fallback face) would be wider than it: the labels are held to an eighth of the
+   window less 3rem, measured in rem so that no button changes size at ordinary text sizes, and
+   never smaller than they are at the browser's own text size (16px, step 0 on the narrowest
+   phone, in the UX mode's scale): past that, a larger text scrolls the dialog's body instead. */
+@media (max-width: 14rem) {
+  /* In the page, which cannot scroll sideways, a word wider than the column breaks at a syllable
+     with a hyphen (a dialog's body scrolls to it instead). */
+  :host(:not([modal])) {
+    hyphens: auto;
+  }
+
+  .actions > idg-button::part(control) {
+    font-size: max(
+      16px * var(--idg-ux-type-scale),
+      min(calc(var(--idg-font-size-step-0) * var(--idg-ux-type-scale)), (100vw - 3rem) / 8)
+    );
+  }
+}
+
 /* The buttons give their padding way where the box is narrow against the text, as the banner's
    do, for the words of their labels. */
 .actions > idg-button::part(control) {

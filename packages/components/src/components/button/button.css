@@ -9,6 +9,12 @@
   max-inline-size: 100%;
 }
 
+/* A button a server drew (s-id, until it hydrates) whose label the parser has not reached yet: its
+   shadow root comes first and would be painted at its padding's width, then widen (issue 149). */
+:host([s-id]:empty) {
+  visibility: hidden;
+}
+
 /* An engine without calc-size() (Firefox, Safari) drops the two smallest sizes, and the button's
    smallest is its longest word (its label breaks a word only where the button is narrower). The
    host's largest is then the room it is in and the same reach past it, so a row narrower than the
@@ -28,6 +34,8 @@
      content, so a button is as wide as its label needs wherever there is room. */
   min-inline-size: calc-size(min-content, min(size, 100% + var(--_word-reach)));
   max-inline-size: 100%;
+  /* The containing block of the spinner. */
+  position: relative;
   --_height-scale: 1;
   --_padding-scale: 1;
 
@@ -133,6 +141,11 @@
   color: var(--idg-color-on-danger);
 }
 
+/* A change of variant is drawn at once; the script turns transitions back on once it is styled. */
+.restyled {
+  transition: none;
+}
+
 /* State. The :not() guards keep a blocked control from reacting as if it were live. */
 
 .control:not(:disabled):not([aria-disabled="true"]):hover {
@@ -216,9 +229,19 @@
   overflow-wrap: break-word;
 }
 
+/* A busy button keeps its size: its content stays in place, unseen but still its name, and the
+   spinner (first in the control, which is positioned) is drawn over the middle. Opacity, not
+   colour, so forced colours cannot show it again. */
+.spinner ~ *,
+.spinner ~ slot::slotted(*) {
+  opacity: 0;
+}
+
 .spinner {
+  position: absolute;
+  inset: 0;
+  margin: auto;
   box-sizing: border-box;
-  flex: none;
   inline-size: 1em;
   block-size: 1em;
   border: 0.15em solid currentcolor;

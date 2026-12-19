@@ -188,6 +188,20 @@ describe("the document a page is rendered from", () => {
     expect(position("/assets/tokens.css")).toBeLessThan(position("/assets/site.css"));
   });
 
+  it("makes the first paint wait for the shell's header, and the home page's for its hero's actions too (issue 149)", () => {
+    const expected = (doc: string) =>
+      [...doc.matchAll(/<link rel="expect" href="#([\w-]+)" blocking="render">/g)].map(
+        (match) => match[1],
+      );
+    expect(expected(head)).toEqual(["header-end", "hero-end"]);
+    const other = renderDocument({
+      metadata: METADATA,
+      component: "site-content-page",
+      assets: ASSETS,
+    });
+    expect(expected(other)).toEqual(["header-end"]);
+  });
+
   it("loads the components as a module after the stylesheets, checked by its integrity", () => {
     expect(head).toContain(
       '<script type="module" src="/build/site.esm.js" integrity="sha384-entry"></script>',

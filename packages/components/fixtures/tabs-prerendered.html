@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en" data-theme="aurora" data-design="flat" data-ux="comfortable">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>idg-tabs drawn on the server fixture</title>
+    <link rel="stylesheet" href="/tokens/index.css" />
+    <link rel="stylesheet" href="/demo.css" />
+    <script type="module" src="/build/identgineer.esm.js"></script>
+  </head>
+  <body>
+    <main>
+      <h1>idg-tabs drawn on the server</h1>
+      <!-- The state a server writes on the hosts when it draws the first tab selected, in a list that
+           the page has since given another tab (a saved preference) before the components load. -->
+      <idg-tabs id="chosen" label="Framework" value="react">
+        <idg-tab value="html" role="tab" selected aria-selected="true" tabindex="0">HTML</idg-tab>
+        <idg-tab value="react" role="tab" aria-selected="false" tabindex="-1">React</idg-tab>
+        <idg-tab value="vue" role="tab" aria-selected="false" tabindex="-1">Vue</idg-tab>
+        <idg-tab-panel value="html" role="tabpanel" selected>HTML snippet</idg-tab-panel>
+        <idg-tab-panel value="react" role="tabpanel" hidden>React snippet</idg-tab-panel>
+        <idg-tab-panel value="vue" role="tabpanel" hidden>Vue snippet</idg-tab-panel>
+      </idg-tabs>
+      <!-- A tab the server drew disabled, which the page has since enabled. -->
+      <idg-tabs id="enabled" label="Plan">
+        <idg-tab value="free" role="tab" selected aria-selected="true" tabindex="0">Free</idg-tab>
+        <idg-tab value="team" role="tab" aria-selected="false" aria-disabled="true" tabindex="-1"
+          >Team</idg-tab
+        >
+        <idg-tab-panel value="free" role="tabpanel" selected>Free plan</idg-tab-panel>
+        <idg-tab-panel value="team" role="tabpanel" hidden>Team plan</idg-tab-panel>
+      </idg-tabs>
+    </main>
+  </body>
+</html>

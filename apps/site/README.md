@@ -282,6 +282,15 @@ whose figure is clipped in its card, and the brand page and the choice-width pag
 as they did before the fallbacks were read; they are read with `calc-size()`, and fail the same way
 on main without it.
 
+A page's heading in its hero is never smaller with the text enlarged than at the browser's own
+size, from 320px up (`browser/text-size-floor.browser.ts`): a media query in rem tells a larger text
+from a narrow window, and the heading is held at the largest it is at 100% in any layout and UX mode
+there, breaking inside a word, hyphenated where the language allows, rather than leave the hero up
+to 450%. What it leaves: a window of 224 to 319px is not held between 100% and the size at which it
+is narrower than 14rem; just above 100% the heading of a layout with wider gutters grows to that
+cross-layout size (in the focus UX mode, 24.29px at 100%, 31.68px at 106%); and at 450% the hero's
+eyebrow and lede are wider than the hero, which they were before the heading was held.
+
 A browser without container style queries (Firefox) applies none of the eight arrangements, idg-layout's or
 the site's: whatever the layout, it gets the shell's own arrangement (the bar, then the hero, the
 content and the "On this page" list one under another, at the content's measure), with the menu
@@ -1241,7 +1250,10 @@ prerendered, so that the page costs the response headers of four files, as the i
    `tsconfig.json` maps `@identgineer/components` to its source, whose `src/components.d.ts` is
    committed. `tsconfig.build.json` drops the mapping, so Stencil reads the built collection. Both
    `src/components.d.ts` files are written again by every build, and CI fails if that changes them.
-2. **`scripts/prerender.ts`** first renames each chunk of the client build by a digest of the
+2. **`scripts/prerender.ts`** first takes out the chunk Stencil writes for global scripts, which
+   the site has none of: a function that does nothing, which every page fetched, and which the
+   entry now declares itself (`scripts/empty-chunks.ts`; a build that names it any other way is
+   refused). It renames each chunk of the client build by a digest of the
    bytes it is served with (`scripts/content-names.ts`, below under the headers), then writes the
    stylesheets and the head script, so that every page can give the integrity of each file it
    loads, and renders every page with the hydrate build's `renderToString`. The document it starts
@@ -1314,6 +1326,13 @@ marker is missing is painted when its parsing ends, and Chromium sets no time li
 connection that stalls before the marker leaves the window blank as long as it stalls, as one that
 stalls on a stylesheet does. The marker is about 17 to 19 KB into each page as gzip transfers it
 (68 to 85 KB of HTML), and 46 KB into the sandbox's, after its catalogue.
+
+The home page's first paint also waits for its hero's actions: its head names a second element,
+`#hero-end`, which the hero draws right after them. Each action is a button whose icon comes before
+its label, and a button painted with its icon alone is narrow, then widens and may move to the next
+row as its label arrives (issue 149; the button's own rule keeps one that has nothing in it yet
+unseen, and `browser/parse-steps.browser.ts` holds the page before the icon and before the label).
+The hero is the first of the page's content, so the paint waits for little more than its text.
 
 What comes after the marker is laid out where it will stay. The home page's hero has its columns
 before its showcase arrives (at most two, so its text keeps the one it has beside the showcase), and
@@ -1752,13 +1771,11 @@ a visitor's logo), so an uploaded logo or mark is drawn, in the editor's preview
 saved kit, with no console message. The guide's third step uploads a logo with a script in it: the
 sanitiser removes the script and lists what it removed, and the cleaned logo is drawn, inert.
 
-**Not done, and why.** The saved kit's logo and mark are drawn on the page's own surface, in the
-site's colours, and not in the saved kit's theme as the preview is (the mark's monogram is in the
-site's accent). The preview can wear the theme because it has a scheme of its own; the saved kit
-sits in the page's scheme, the visitor's choice or the system's, so wearing the kit's light or dark
-values there means following that scheme as it changes, with script that loads with the page, or
-giving the block a surface and scheme of its own, with CSS. The page's script has under 200 bytes of
-room in its budget and its CSS about 30, so neither was done.
+**The saved kit's logo and mark** wear the saved kit's theme, as the preview does, in its light
+scheme and on a surface of their own (`data-theme` and `data-scheme="light"` on the block, with the
+values set on it as on the region), whatever the page's scheme: following the page's scheme as it
+changes would need script that loads with the page. The server draws the example kit's from the
+page's stylesheet (`browser/brand-demo.browser.ts`, in both schemes of the page).
 
 **Caps** (stated on the page): the store holds 5 kits, and a logo or mark is at most 512 KB
 (the sanitiser's limit); the editor's own limits on names and taglines apply. "Start again" restores the
@@ -1824,31 +1841,34 @@ page that needs more is named in `PAGE_BUDGETS` with its reason, and may not be 
 | Largest contentful paint | 2.5 s         | 1356 ms at the slowest median but the sandbox's 1653 ms; a single run up to 3.5 s                                                                                                                                                           |
 | Total blocking time      | 300 ms        | 165 ms at the slowest median (the home page in the bento layout); 256 ms in a run; the brand demo's medians are 50 to 76 ms                                                                                                                 |
 | Cumulative layout shift  | 0.02          | 0 in every median; 0.048 in the worst run                                                                                                                                                                                                   |
-| JavaScript               | 135,300 bytes | 133,868 (`/components/idg-profile/`; the home page 133,646); each its own budget (below): the sandbox 166,564, the brand demo 167,807, the identity demo 139,456, the tracking demo 141,699, the brand components' pages 154,689 to 181,506 |
-| CSS                      | 28,300 bytes  | 27,986 (every page of the shell); each its own budget (below): the sandbox 39,515, the brand demo 30,952, the identity demo 29,575, the tracking demo 29,783                                                                                |
-| Documents                | 43,900 bytes  | 43,373 (`/variations/`; the home page 42,948); its own budget (below): the sandbox 92,915, its frame's document with its own                                                                                                                |
+| JavaScript               | 135,300 bytes | 134,187 (`/components/idg-profile/`; the home page 133,698); each its own budget (below): the sandbox 166,420, the brand demo 168,027, the identity demo 139,718, the tracking demo 141,676, the brand components' pages 155,645 to 182,207 |
+| CSS                      | 19,400 bytes  | 19,205 (every page of the shell); each its own budget (below): the sandbox 30,494, the brand demo 22,182, the identity demo 20,799, the tracking demo 21,007                                                                                |
+| Documents                | 43,900 bytes  | 43,466 (`/variations/`; the home page 43,056); its own budget (below): the sandbox 93,048, its frame's document with its own                                                                                                                |
 | Fonts, images            | 0             | 0                                                                                                                                                                                                                                           |
-| Requests                 | 55            | 50 (the home page in a layout; the brand demo 46)                                                                                                                                                                                           |
+| Requests                 | 55            | 49 (the home page in a layout; the brand demo 46)                                                                                                                                                                                           |
 
 The byte budgets are a little over the most any page measured: about 1%, rounded up to the
 hundred, from all 103 pages measured with `node lighthouse/run.ts` in full Chromium, five runs each
 (the bytes are the same in every run), and a test holds each limit to its measurement
-(`lighthouse/budgets.test.ts`). A page over the default has its own limits in `PAGE_BUDGETS`:
+(`lighthouse/budgets.test.ts`). No limit is raised: where 1% over the measurement is more than the
+limit was (the default's JavaScript and document, the sandbox's document, and the JavaScript of the
+brand, identity and brand component pages), the limit stays where it was. A page over the default has its own limits in `PAGE_BUDGETS`:
 
 | Page                                                             | JavaScript (measured) | CSS (measured)  | Documents (measured) |
 | ---------------------------------------------------------------- | --------------------- | --------------- | -------------------- |
-| the default                                                      | 135,300 (133,868)     | 28,300 (27,986) | 43,900 (43,373)      |
-| `/sandbox/`                                                      | 168,200 (166,564)     | 40,000 (39,515) | 93,500 (92,915)      |
-| `/sandbox/brand/`                                                | 168,700 (167,807)     | 31,300 (30,952) | the default          |
-| `/sandbox/identity/`                                             | 140,900 (139,456)     | 29,900 (29,575) | the default          |
-| `/sandbox/tracking/`                                             | 143,100 (141,699)     | 30,100 (29,783) | the default          |
-| `/components/idg-brand-editor/`, `/components/idg-brand-export/` | 183,400 (181,506)     | the default     | the default          |
-| `/components/idg-brand-guidelines/`, `-logo/`, `-swatches/`      | 156,300 (154,689)     | the default     | the default          |
+| the default                                                      | 135,300 (134,187)     | 19,400 (19,205) | 43,900 (43,466)      |
+| `/sandbox/`                                                      | 168,100 (166,420)     | 30,800 (30,494) | 93,500 (93,048)      |
+| `/sandbox/brand/`                                                | 168,700 (168,027)     | 22,500 (22,182) | the default          |
+| `/sandbox/identity/`                                             | 140,900 (139,718)     | 21,100 (20,799) | the default          |
+| `/sandbox/tracking/`                                             | 143,100 (141,676)     | 21,300 (21,007) | the default          |
+| `/components/idg-brand-editor/`, `/components/idg-brand-export/` | 183,400 (182,207)     | the default     | the default          |
+| `/components/idg-brand-guidelines/`, `-logo/`, `-swatches/`      | 156,300 (155,645)     | the default     | the default          |
 
 The site's stylesheet and the preview frame's are now served without their comments, as the
 sandbox page's own one was (below; `checks/built-site.test.ts` holds each to its source less its
 comments), which took every page of the shell to 18,982 bytes of style, 9,004 fewer, and the
-sandbox to 30,223; the limits above were measured before that and are not lowered. The same change
+sandbox to 30,223; the CSS limits above were lowered to it once the minified stylesheets were
+measured. The same change
 of the shell (the header the first paint waits for, a section the address names brought into view
 as its shell renders) costs every page 152 to 233 bytes of JavaScript and 76 to 154 of document,
 and the reset page, which draws both of its forms and the warning for a link that is not one,
@@ -2407,7 +2427,9 @@ section as the page loads with `inspect=1` at four window sizes and one that sho
 its row; that it fits at 320px in every design, layout and UX mode at 100% text and at 200% (set as
 the browser's own text size), no box of it scrolling sideways, nothing cut or spilled, and no word
 broken inside itself at 100% (at 200% names, values, the look in words and the headings may break
-inside a word where the column Bento leaves, under 11rem, cannot hold it whole); and axe in the eight layouts, light and
+inside a word where the column Bento leaves, under 11rem, cannot hold it whole, the look in words
+and the group headings at a syllable with a hyphen, as `hyphens: auto` breaks them in a window under
+14rem); and axe in the eight layouts, light and
 dark. The preview stage's note ("Loading the preview…",
 `p.sandbox-stage-note`) is set at the top of the stage, where the frame's measuring does not move it
 (issue 127; `browser/sandbox.browser.ts` holds its place through every change of the stage's

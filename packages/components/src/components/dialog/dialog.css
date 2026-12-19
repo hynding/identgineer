@@ -16,9 +16,9 @@
   --_gutter: calc(var(--idg-space-s) * var(--idg-density-gap-scale));
   --_pad: calc(var(--idg-space-m) * var(--idg-density-gap-scale));
   --_gap: calc(var(--idg-space-s) * var(--idg-density-gap-scale));
-  /* Movement is scaled by --idg-motion-enabled, so where it is 0 the dialog only fades. */
+  /* Movement is scaled by --idg-motion-enabled, so where it is 0 the dialog only fades. It rises
+     and never scales, so its size measured as it opens is the size it comes to rest at. */
   --_rise: calc(var(--idg-space-l) * var(--idg-motion-enabled));
-  --_shrink: calc(1 - 0.04 * var(--idg-motion-enabled));
   --_scrim: color-mix(in srgb, color-mix(in srgb, var(--idg-color-bg) 30%, black) 58%, transparent);
   --_scrim-pattern: none;
   --_scrim-filter: var(--idg-surface-backdrop-filter);
@@ -48,8 +48,7 @@
   letter-spacing: var(--idg-font-body-letter-spacing);
   opacity: 0;
   translate: 0 var(--_rise);
-  scale: var(--_shrink);
-  transition-property: opacity, translate, scale, overlay, display;
+  transition-property: opacity, translate, overlay, display;
   transition-duration: var(--idg-motion-duration-base);
   transition-timing-function: var(--idg-motion-easing-standard);
   transition-behavior: allow-discrete;
@@ -59,14 +58,12 @@
   display: flex;
   opacity: 1;
   translate: 0 0;
-  scale: 1;
 }
 
 @starting-style {
   .dialog[open] {
     opacity: 0;
     translate: 0 var(--_rise);
-    scale: var(--_shrink);
   }
 }
 
@@ -173,27 +170,37 @@
 
 /* Regions */
 
+/* The header is as wide as the dialog, which is sized by the window and never by its content, so it
+   is a size container that the heading's type is measured against. Where the longest word of the
+   titles does not fit beside the close button, the button goes to a row of its own above them
+   (the rows are stacked in reverse, so the items keep their order and align to the top). */
 .header {
   display: flex;
-  align-items: flex-start;
+  flex-wrap: wrap-reverse;
+  align-items: flex-end;
   gap: var(--_gap);
   padding-block: var(--_pad) 0;
   padding-inline: var(--_pad);
+  container-type: inline-size;
 }
 
+/* From no width, as wide as the row leaves, and never narrower than its longest word. */
 .titles {
   display: flex;
-  flex: 1 1 auto;
+  flex: 1 1 0;
   flex-direction: column;
   gap: var(--idg-space-3xs);
-  min-inline-size: 0;
   align-self: center;
 }
 
+/* The heading wraps between words and is never broken inside one: where the row is less than nine
+   times its size (the widest a word of twelve letters is in capitals in a display face, or in the
+   fallback face of a system without it), its type shrinks to a ninth of the row, and only a longer
+   word still breaks. At ordinary widths the row is more, and the heading is the size it always was. */
 .heading {
   margin: 0;
   font-family: var(--idg-font-family-display);
-  font-size: calc(var(--idg-font-size-step-2) * var(--idg-ux-type-scale));
+  font-size: min(calc(var(--idg-font-size-step-2) * var(--idg-ux-type-scale)), 100cqi / 9);
   font-weight: var(--idg-font-display-weight);
   letter-spacing: var(--idg-font-display-letter-spacing);
   line-height: var(--idg-font-display-line-height);
@@ -201,7 +208,7 @@
   text-decoration-thickness: 2px;
   text-transform: var(--idg-ornament-heading-transform);
   text-underline-offset: 0.2em;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .close {
@@ -213,6 +220,7 @@
   min-inline-size: var(--idg-density-target-size);
   min-block-size: var(--idg-density-target-size);
   margin-block-start: calc(-1 * var(--idg-space-2xs));
+  margin-inline-start: auto;
   margin-inline-end: calc(-1 * var(--idg-space-2xs));
   padding: 0;
   border: 0;
@@ -241,7 +249,7 @@
   padding: var(--_gap) var(--_pad) var(--_pad);
   overflow: auto;
   overscroll-behavior: contain;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 /* The design's own rule above the actions, empty in designs that draw no border. */
@@ -269,9 +277,15 @@
     --_gap: var(--idg-space-xs);
   }
 
-  /* The heading takes the size of the text, so that a word of it keeps its line in what is left beside the close button. */
+  /* The heading takes the size of the text (shrinking, as above, for a word wider than a ninth of
+     the row), and never less than it is at the browser's own text size (23.04px, step 2 on the
+     narrowest phone, in the UX mode's scale): the row narrows as the text grows, and past that a
+     longer word breaks instead of the heading growing smaller. */
   .heading {
-    font-size: calc(var(--idg-font-size-step-0) * var(--idg-ux-type-scale));
+    font-size: max(
+      23.04px * var(--idg-ux-type-scale),
+      min(calc(var(--idg-font-size-step-0) * var(--idg-ux-type-scale)), 100cqi / 9)
+    );
   }
 }
 

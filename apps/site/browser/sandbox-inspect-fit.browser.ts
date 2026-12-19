@@ -80,6 +80,34 @@ for (const design of DESIGNS) {
   );
 }
 
+// Where a word of the look in words or of a group's heading is wider than the column at twice the
+// text, it breaks at a syllable with a hyphen, in the page's language, rather than at any letter.
+test(
+  "the token inspector hyphenates the look in words and its groups' headings where they must break",
+  TAG,
+  async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 900 });
+    await openInspector(
+      page,
+      "/sandbox/?idg-layout=bento&idg-ux=focus#v=1&component=idg-button&inspect=1",
+    );
+    await setBrowserTextSize(page, 200);
+    await settled(page);
+    const texts = await box(page)
+      .locator(".inspect-look, .inspect-group h3")
+      .evaluateAll((elements) =>
+        elements.map((element) => ({
+          hyphens: getComputedStyle(element).hyphens,
+          lang: element.closest("[lang]")?.getAttribute("lang") ?? "",
+        })),
+      );
+    expect(texts.length).toBeGreaterThan(1);
+    expect(new Set(texts.map((text) => JSON.stringify(text)))).toEqual(
+      new Set([JSON.stringify({ hyphens: "auto", lang: "en" })]),
+    );
+  },
+);
+
 // The open inspector (with a card for a preview, whose frame has no unnamed button), in each layout of the site and in both schemes, has nothing axe finds wrong:
 // the filter's label, the status regions, the box that the keyboard reaches, the copy buttons' names.
 for (const layout of LAYOUTS) {

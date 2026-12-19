@@ -22,10 +22,27 @@ function isLive(candidate: unknown, doc: Document): candidate is HTMLElement {
   );
 }
 
+const MAIN = "main, [role='main']";
+
+/**
+ * The page's main landmark: the document's own, else the first in a shadow tree, in the order the
+ * page is written. A page shell such as idg-layout draws it inside its shadow tree, where a query of
+ * the document does not reach.
+ */
+function mainLandmark(root: Document | ShadowRoot): HTMLElement | null {
+  const own = root.querySelector<HTMLElement>(MAIN);
+  if (own !== null) return own;
+  for (const element of Array.from(root.querySelectorAll("*"))) {
+    const inner = element.shadowRoot === null ? null : mainLandmark(element.shadowRoot);
+    if (inner !== null) return inner;
+  }
+  return null;
+}
+
 /**
  * Puts focus somewhere sensible after something that had it went away: on `previous`, the element
  * that had focus before the user came to what is now gone, if it is still on the page; else on
- * the page's main landmark; else nothing, which leaves it on the body.
+ * the page's main landmark, in a shadow tree or not; else nothing, which leaves it on the body.
  *
  * A landmark is not focusable as it is, and the page owns it, so it is given `tabindex="-1"` only
  * while it has focus and gets back what it had when it loses it.
@@ -33,7 +50,7 @@ function isLive(candidate: unknown, doc: Document): candidate is HTMLElement {
 export function returnFocus(previous: unknown, doc: Document): FocusReturn {
   try {
     if (isLive(previous, doc) && takesFocus(previous, doc)) return "previous";
-    const main = doc.querySelector<HTMLElement>("main, [role='main']");
+    const main = mainLandmark(doc);
     if (main === null) return "body";
     if (!main.hasAttribute("tabindex")) {
       main.setAttribute("tabindex", "-1");

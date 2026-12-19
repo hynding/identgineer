@@ -1,4 +1,5 @@
 import type { Config } from "@stencil/core";
+import { cssWhitespace } from "./scripts/css-whitespace";
 import { BUNDLES } from "./stencil-bundles";
 import { transpileWorkspaceSources } from "./stencil-workspace-sources";
 
@@ -9,6 +10,8 @@ export const config: Config = {
   // before hydration, which a strict CSP and Trusted Types both refuse.
   invisiblePrehydration: false,
   rollupPlugins: { before: [transpileWorkspaceSources] },
+  // Each stylesheet without the whitespace the minifier leaves (scripts/css-whitespace.ts).
+  plugins: [cssWhitespace],
   // Which components share a bundle is decided in `stencil-bundles.ts`, where its reasons are.
   bundles: BUNDLES.map(({ components }) => ({ components: [...components] })),
   outputTargets: [

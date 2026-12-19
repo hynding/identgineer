@@ -257,6 +257,38 @@ test.describe("the sandbox's snippets", () => {
     await expect(tab(page, "vue")).toHaveAttribute("aria-selected", "true");
   });
 
+  test(
+    "draw the visitor's tab from the panel's first render, never the first tab before it",
+    TAG,
+    async ({ page }) => {
+      await page.addInitScript((key) => {
+        // The page's own frame only: a sandboxed frame of the page cannot reach the storage.
+        if (window !== window.top) return;
+        localStorage.setItem(key, "vue");
+        // Every tab that is ever said to be selected, in order, from the start of the page.
+        const said: string[] = [];
+        (window as unknown as { selectedTabs: string[] }).selectedTabs = said;
+        new MutationObserver((records) => {
+          for (const record of records) {
+            const target = record.target as Element;
+            if (target.localName === "idg-tab" && target.getAttribute("aria-selected") === "true") {
+              said.push(target.getAttribute("value") ?? "");
+            }
+          }
+        }).observe(document, {
+          subtree: true,
+          attributes: true,
+          attributeFilter: ["aria-selected"],
+        });
+      }, PREFERENCE);
+      await openComponent(page, "idg-button");
+      await expect(tab(page, "vue")).toHaveAttribute("aria-selected", "true");
+      expect(
+        await page.evaluate(() => (window as unknown as { selectedTabs: string[] }).selectedTabs),
+      ).toEqual(["vue"]);
+    },
+  );
+
   test("work where the browser's storage is blocked", TAG, async ({ page }) => {
     await page.addInitScript(() => {
       Object.defineProperty(window, "localStorage", {

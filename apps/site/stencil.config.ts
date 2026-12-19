@@ -1,4 +1,5 @@
 import type { Config } from "@stencil/core";
+import { cssWhitespace } from "@identgineer/components/css-whitespace";
 import {
   keepWorkspaceSideEffects,
   transpileWorkspaceSources,
@@ -44,6 +45,10 @@ export const config: Config = {
   rollupPlugins: {
     before: [transpileWorkspaceSources, keepWorkspaceSideEffects],
   },
+  // Every component's stylesheet, the library's from its collection included, without the
+  // whitespace the minifier leaves (scripts/css-whitespace.ts in the components package): each page
+  // loads them, and a server-drawn component carries its own in each copy.
+  plugins: [cssWhitespace],
   outputTargets: [
     {
       type: "www",

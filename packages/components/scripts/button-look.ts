@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { collapseCssWhitespace } from "./css-whitespace.ts";
 
 /**
  * idg-button's look for a native `<button>` or `<a>` in the light DOM, for a page that draws many
@@ -8,9 +9,11 @@ import { fileURLToPath } from "node:url";
  * inner control's go to the one element, `.idg-button-look`, and each size and variant becomes a
  * class of its own (`.idg-button-look-sm`, `.idg-button-look-ghost`), one class each as in the
  * source, so the order of the rules decides between them as it does there. What needs the
- * component's own markup or properties is left out: the busy spinner, the shortcut hint and the full
- * width. A selector it does not know stops the build, so a new rule is given an equivalent or left
- * out on purpose. A page may keep only the sizes and variants it draws.
+ * component's own markup, properties or script is left out: the busy spinner and the control's
+ * position, which only makes it the spinner's containing block, the shortcut hint, the full width,
+ * the switch to a new variant without a transition and the hiding of a server-drawn button whose
+ * label is not parsed yet. A selector it does not know stops the build, so a new rule is given an
+ * equivalent or left out on purpose. A page may keep only the sizes and variants it draws.
  */
 export const BUTTON_LOOK_SOURCES = [
   new URL("../src/styles/control.css", import.meta.url),
@@ -26,8 +29,15 @@ const LOOK = "idg-button-look";
 const HEADER =
   "/* idg-button's look for a native <button> or <a> in the light DOM, made from the rules of its\n" +
   "   shadow root by the components package's scripts/button-look.ts. Do not edit. */\n";
-/** What only the component's markup or properties give a meaning to. */
-const LEFT_OUT = /:host\(\[full-width\]\)|\.spinner(?![\w-])|\.shortcut(?![\w-])/;
+/** What only the component's markup, properties or script give a meaning to. */
+const LEFT_OUT =
+  /:host\(\[full-width\]\)|:host\(\[s-id\]|\.spinner(?![\w-])|\.shortcut(?![\w-])|\.restyled(?![\w-])/;
+/**
+ * What a rule of the control alone declares that only the component's markup needs: its position,
+ * which makes it the containing block of the busy spinner, which the look leaves out, and would make
+ * a native element a positioned box painted above content it overlaps.
+ */
+const CONTROL_ONLY = { selector: ".control", property: /^position$/ } as const;
 /** Groups whose rules are kept, each mapped: these names whole, not the start of a longer one. */
 const GROUPS = /^@(supports|container|media)(?![\w-])/;
 /**
@@ -265,16 +275,20 @@ function collapsedWhitespace(text: string): string {
 
 /**
  * A block's declarations on one line, each `name:value`, split at their own semicolons, not those
- * in a string or a `url()`, and whitespace outside strings made one space.
+ * in a string or a `url()`, with whitespace outside strings made one space and then taken out
+ * where the build takes it out of the component's stylesheets, so that each value is the one the
+ * component's shadow root has (a script reading a custom property sees it as written).
  */
-function declarations(body: string): string {
+function declarations(body: string, leftOut?: RegExp): string {
   return split(body)
-    .map(({ text }) => collapsedWhitespace(text).trim())
+    .map(({ text }) => collapseCssWhitespace(collapsedWhitespace(text)).trim())
     .filter((declaration) => declaration !== "")
     .map((declaration) => {
       const colon = topLevel(declaration).indexOf(":");
-      return `${declaration.slice(0, colon).trim()}:${declaration.slice(colon + 1).trim()}`;
+      return [declaration.slice(0, colon).trim(), declaration.slice(colon + 1).trim()] as const;
     })
+    .filter(([property]) => leftOut?.test(property) !== true)
+    .map(([property, value]) => `${property}:${value}`)
     .join(";");
 }
 
@@ -289,7 +303,9 @@ function serialised(nodes: readonly Node[], file: string, choice: LookChoice): s
       const light = lightSelector(selector, file, choice);
       return light === undefined ? [] : [light];
     });
-    return selectors.length === 0 ? [] : [`${selectors.join(",")}{${declarations(node.body)}}`];
+    const controlOnly = node.selectors.every(({ text }) => text === CONTROL_ONLY.selector);
+    const body = declarations(node.body, controlOnly ? CONTROL_ONLY.property : undefined);
+    return selectors.length === 0 || body === "" ? [] : [`${selectors.join(",")}{${body}}`];
   });
 }
 

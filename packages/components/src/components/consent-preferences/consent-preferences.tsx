@@ -71,7 +71,8 @@ type Failure = "save" | "erase";
  *   closes it and returns focus to what opened it. Erase asks for a confirmation with its own two
  *   buttons: focus goes to the one that keeps the choice, and keeping it returns focus to Erase,
  *   in a modal as without one. A confirmed Erase returns focus to Erase when there is no modal; in a
- *   modal it closes the dialog, as Save does, and focus goes to what opened it, or to the page's
+ *   modal it closes the dialog, as Save does, and focus goes to what opened it (the opener passed to
+ *   `open()`, else what had focus as it opened), or to the page's
  *   `main` landmark where that is no longer on the page (to the body where the page has no `main`).
  * @a11yName The switch is named "Analytics" and described by its explanation, and by the privacy
  *   signal's note when one holds it off. Necessary storage is written as text, never as a control.
@@ -130,9 +131,10 @@ export class IdgConsentPreferences {
   /** True from a save or erase until the render that follows it: a repeated press is ignored. */
   private busy = false;
   /** What had focus when the dialog was opened, for the dialog to give it back to. */
-  private opener?: Element;
+  private opener?: HTMLElement;
   private returnAfterClose = false;
   private analyticsSwitch?: HTMLIdgSwitchElement;
+  private dialog?: HTMLIdgDialogElement;
   private readonly binding = new ConsentBinding(
     (status) => {
       this.take(status);
@@ -159,12 +161,20 @@ export class IdgConsentPreferences {
   /**
    * Opens the dialog when `modal`; otherwise moves focus to the panel's heading. Without a consent
    * object there is nothing to choose, so it does nothing and says `false`.
+   *
+   * @param opener - The element that opened the dialog, which focus goes back to when it closes;
+   *   by default what has focus as it opens. A browser that does not focus a button it clicks
+   *   (Safari) leaves focus on the page's body, which is no place to give it back to.
    */
   @Method()
-  open(): Promise<boolean> {
-    if (this.binding.current() === undefined) return Promise.resolve(false);
+  async open(opener?: HTMLElement): Promise<boolean> {
+    if (this.binding.current() === undefined) return false;
     if (this.modal) {
-      this.opener = deepActiveElement(this.host.ownerDocument) ?? undefined;
+      const active = deepActiveElement(this.host.ownerDocument);
+      this.opener = opener ?? (active instanceof HTMLElement ? active : undefined);
+      // The dialog is opened by its method, so that it gives focus back to the same opener when it
+      // closes itself (Escape, its close button); `isOpen` then finds it open already.
+      await this.dialog?.showModal(this.opener);
       this.isOpen = true;
     } else {
       const heading = this.host.shadowRoot?.querySelector<HTMLElement>(".heading");
@@ -172,14 +182,13 @@ export class IdgConsentPreferences {
       if (typeof heading?.scrollIntoView === "function")
         heading.scrollIntoView({ block: "nearest" });
     }
-    return Promise.resolve(true);
+    return true;
   }
 
   /** Closes the dialog when `modal`, dropping an unsaved edit; does nothing otherwise. */
   @Method()
-  close(): Promise<void> {
-    if (this.modal) this.isOpen = false;
-    return Promise.resolve();
+  async close(): Promise<void> {
+    if (this.modal) await this.closeDialog();
   }
 
   private bind(): void {
@@ -267,7 +276,15 @@ export class IdgConsentPreferences {
   // Closes the dialog of an action that succeeded, and has focus put back once it has closed.
   private closeAfterAction(): void {
     this.returnAfterClose = this.isOpen;
+    void this.closeDialog();
+  }
+
+  // `open()` opens the dialog through its method, at once, and this panel draws it open a frame
+  // later. Closed in between, the panel's render would find `open` false before and after, and leave
+  // the dialog open, so it is closed through its method too.
+  private async closeDialog(): Promise<void> {
     this.isOpen = false;
+    await this.dialog?.close();
   }
 
   private askToErase = (): void => {
@@ -444,6 +461,7 @@ export class IdgConsentPreferences {
     if (this.modal) {
       return (
         <idg-dialog
+          ref={(element) => (this.dialog = element)}
           heading={labels.title}
           closeLabel={labels.close}
           open={this.isOpen}
