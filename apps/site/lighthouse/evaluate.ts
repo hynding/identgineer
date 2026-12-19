@@ -1,4 +1,10 @@
-import { CATEGORIES, scoreWithout, type CategoryId, type RunSummary } from "./summary.ts";
+import {
+  CATEGORIES,
+  endedWhereAsked,
+  scoreWithout,
+  type CategoryId,
+  type RunSummary,
+} from "./summary.ts";
 
 /** How many times each page is measured: the median of an odd number of runs is one of them. */
 export const RUNS = 5;
@@ -269,7 +275,9 @@ export function checkPage({
     problems.push(`a request to ${url} is not to a local server (${origins.join(", ")})`);
   }
   for (const url of new Set(runs.map((run) => run.url))) {
-    if (url !== expectedUrl) problems.push(`the page ended at ${url}, not at ${expectedUrl}`);
+    if (!endedWhereAsked(url, expectedUrl)) {
+      problems.push(`the page ended at ${url}, not at ${expectedUrl}`);
+    }
   }
   for (const audit of unusedExclusions(runs, excludedAudits)) {
     problems.push(`the exclusion of "${audit}" is unused, as the audit passes in every run`);

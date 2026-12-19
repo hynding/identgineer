@@ -164,9 +164,14 @@ export function weightedAudits(report: LighthouseReport, category: string): Weig
 }
 
 /**
- * The address without its query, when the query is a link's code alone: a page that takes the code
- * out of its address as it starts (the address confirmation) ends there without a redirect.
+ * Whether a page asked for at `asked` ended there: at the same address, or at it without its query
+ * when the query is a link's code alone, which a page takes out of its address as it starts (the
+ * address confirmation), without a redirect.
  */
+export function endedWhereAsked(ended: string, asked: string): boolean {
+  return ended === asked || ended === withoutCode(asked);
+}
+
 function withoutCode(url: string): string | undefined {
   const address = new URL(url);
   const names = [...address.searchParams.keys()];
@@ -184,7 +189,7 @@ export function refuseFailedRun(report: LighthouseReport, url: string): void {
   if (report.runtimeError !== undefined) {
     throw new LighthouseRunError(report.runtimeError.code, report.runtimeError.message);
   }
-  if (report.finalDisplayedUrl !== url && report.finalDisplayedUrl !== withoutCode(url)) {
+  if (!endedWhereAsked(report.finalDisplayedUrl, url)) {
     throw new Error(
       `The page ended at ${report.finalDisplayedUrl}, not at ${url}, so nothing of it was measured`,
     );
