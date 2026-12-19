@@ -448,7 +448,7 @@ test.describe("the profile and signing out @account-flows", () => {
     await openAccount(page, "/account/");
     const form = page.locator("idg-profile").locator('form[part="delete"]');
     await expect(form.locator('[part="delete-statement"]')).toContainText(
-      "your properties with their settings and ingest keys",
+      "your properties with their settings, ingest keys, events and the consent their visitors gave",
     );
     await form.getByLabel("Current password").fill("not the password");
     await form.getByRole("button", { name: "Delete the account for good" }).click();
