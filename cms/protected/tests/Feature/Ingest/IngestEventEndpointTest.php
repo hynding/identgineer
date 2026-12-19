@@ -15,10 +15,10 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Feature\FailingStatements;
 use Tests\TestCase;
 
 /**
@@ -27,6 +27,7 @@ use Tests\TestCase;
  */
 final class IngestEventEndpointTest extends TestCase
 {
+    use FailingStatements;
     use RefreshDatabase;
 
     private const ORIGIN = 'https://shop.example.com';
@@ -513,7 +514,7 @@ final class IngestEventEndpointTest extends TestCase
     public function test_a_database_failure_in_the_lookup_answers_503_and_logs_no_key_or_query(): void
     {
         $before = strlen($this->logText());
-        Schema::rename('properties', 'properties_gone');
+        $this->failStatementsOnTable('properties', self::A_MISSING_TABLE);
         $this->ingest(self::batch())->assertStatus(503)->assertJsonPath('error.name', 'ServiceUnavailableError');
         $log = substr($this->logText(), $before);
         $this->assertStringContainsString('IngestEvent', $log);
@@ -525,7 +526,7 @@ final class IngestEventEndpointTest extends TestCase
     public function test_a_database_failure_in_the_store_answers_503_and_logs_no_key_or_value(): void
     {
         $before = strlen($this->logText());
-        Schema::rename('events', 'events_gone');
+        $this->failStatementsOnTable('events', self::A_MISSING_TABLE);
         $this->ingest(self::batch(['events' => [self::event(['user' => 'visitor_42', 'properties' => ['plan' => 'secret-plan']])]]))->assertStatus(503);
         $log = substr($this->logText(), $before);
         $this->assertStringContainsString('IngestEvent', $log);

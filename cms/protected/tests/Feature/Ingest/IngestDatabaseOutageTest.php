@@ -20,8 +20,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Testing\TestResponse;
+use Tests\Feature\FailingStatements;
 use Tests\TestCase;
 
 /**
@@ -32,6 +32,7 @@ use Tests\TestCase;
  */
 final class IngestDatabaseOutageTest extends TestCase
 {
+    use FailingStatements;
     use RefreshDatabase;
 
     private const ORIGIN = 'https://shop.example.com';
@@ -93,7 +94,7 @@ final class IngestDatabaseOutageTest extends TestCase
     public function test_a_broken_cache_table_before_the_handler_answers_503_logged_without_detail(): void
     {
         $before = strlen($this->logText());
-        Schema::rename('cache', 'cache_gone');
+        $this->failStatementsOnTable('cache', self::A_MISSING_TABLE);
         $this->ingest()
             ->assertStatus(503)
             ->assertExactJson(['data' => null, 'error' => ['status' => 503, 'name' => 'ServiceUnavailableError', 'message' => 'Service Unavailable', 'details' => []]]);
@@ -106,7 +107,7 @@ final class IngestDatabaseOutageTest extends TestCase
 
     public function test_the_handlers_own_key_counter_answers_503_when_the_cache_fails(): void
     {
-        Schema::rename('cache', 'cache_gone');
+        $this->failStatementsOnTable('cache', self::A_MISSING_TABLE);
         $body = self::body();
         $request = Request::create('/api/ingest/events', 'POST', [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_ORIGIN' => self::ORIGIN, 'HTTP_X_IDG_WRITE_KEY' => $this->property->ingest_key], $body);
         try {
@@ -123,7 +124,7 @@ final class IngestDatabaseOutageTest extends TestCase
         Route::middleware(['api', StrapiPublicRoute::class])->prefix('v2')->group(function (): void {
             Route::post('/ingest/events', CamisEndpoints::class)->defaults('camis.endpoint', 'IngestEvent')->middleware([StrapiEndpointCors::class, StrapiEndpointGuard::class]);
         });
-        Schema::rename('cache', 'cache_gone');
+        $this->failStatementsOnTable('cache', self::A_MISSING_TABLE);
         $this->ingest('/v2/ingest/events')->assertStatus(503)->assertJsonPath('error.name', 'ServiceUnavailableError');
     }
 
@@ -145,18 +146,16 @@ final class IngestDatabaseOutageTest extends TestCase
     {
         // The public pages list reads the database without a session; only the ingestion route is
         // changed. camis answers a failure it does not list as the database being unavailable (here
-        // a value the query cannot read) 400, which the ingestion route answers 503.
+        // a statement the database refuses) 400, which the ingestion route answers 503.
         $this->seed(RolePermissionSeeder::class);
-        Schema::rename('pages', 'pages_kept');
-        DB::statement("CREATE VIEW pages AS SELECT * FROM pages_kept WHERE json(published_at || '{') IS NOT NULL");
-        DB::table('pages_kept')->insert(['document_id' => 'p1', 'title' => 'T', 'slug' => 't', 'published_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
+        $this->failStatementsOnTable('pages', self::A_REFUSED_STATEMENT);
         $this->getJson('/api/pages')->assertStatus(400)->assertJsonPath('error.name', 'ValidationError');
     }
 
     public function test_a_database_unavailable_on_another_api_route_is_camis_503(): void
     {
         $this->seed(RolePermissionSeeder::class);
-        Schema::rename('pages', 'pages_gone');
+        $this->failStatementsOnTable('pages', self::A_MISSING_TABLE);
         $this->getJson('/api/pages')->assertStatus(503)->assertJsonPath('error.name', 'ServiceUnavailableError');
     }
 }

@@ -11,11 +11,11 @@ use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Feature\Ingest\SharedVectors;
+use Tests\Feature\FailingStatements;
 use Tests\TestCase;
 
 /**
@@ -26,6 +26,7 @@ use Tests\TestCase;
  */
 final class PropertySummaryEndpointTest extends TestCase
 {
+    use FailingStatements;
     use RefreshDatabase;
 
     private const NOW = '2026-03-10T14:25:00.000Z';
@@ -245,7 +246,7 @@ final class PropertySummaryEndpointTest extends TestCase
     public function test_answers_503_when_the_count_fails_and_logs_the_class_alone(): void
     {
         Log::spy();
-        Schema::drop('events');
+        $this->failStatementsOnTable('events', self::A_MISSING_TABLE);
 
         $this->summary($this->mine->document_id, '?range=7d', $this->me)->assertStatus(503);
 

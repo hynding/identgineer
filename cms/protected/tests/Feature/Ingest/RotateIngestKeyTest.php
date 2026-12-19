@@ -13,9 +13,9 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use Tests\Feature\FailingStatements;
 use Tests\TestCase;
 
 /**
@@ -25,6 +25,7 @@ use Tests\TestCase;
  */
 final class RotateIngestKeyTest extends TestCase
 {
+    use FailingStatements;
     use RefreshDatabase;
 
     private const STRONG_KEY = '/\Apk_[A-Za-z0-9]{32,61}\z/';
@@ -177,7 +178,7 @@ final class RotateIngestKeyTest extends TestCase
         $token = $this->me->createToken('test', ['*'])->plainTextToken;
         $log = storage_path('logs/laravel.log');
         $before = is_file($log) ? strlen((string) file_get_contents($log)) : 0;
-        Schema::rename('properties', 'properties_gone');
+        $this->failStatementsOnTable('properties', self::A_MISSING_TABLE);
 
         $answer = $this->postJson('/api/properties/'.$this->mine->document_id.'/ingest-key', [], ['Authorization' => 'Bearer '.$token]);
 
