@@ -116,6 +116,29 @@ describe("collapsing a stylesheet's whitespace", () => {
     );
   });
 
+  it("leaves a public custom property's value as it is after a nested rule in the same block", () => {
+    expect(collapseCssWhitespace(":host { a { color: red } --idg-x: a  ,  b; color:  red; }")).toBe(
+      ":host { a { color:red } --idg-x: a  ,  b; color:red; }",
+    );
+  });
+
+  it("takes out the whitespace after a colon only in a declaration and an at-rule's condition, never in a selector", () => {
+    expect(
+      collapseCssWhitespace(
+        [
+          "a: hover { color: red; }",
+          ".b { c: hover { d: e; } f: g; }",
+          ":is(a: hover) {}",
+          "@supports selector(a: hover) { h: i; }",
+          "@media (j: k) {}",
+          '[title="x;y"] .l: m { n: o; }',
+        ].join("\n"),
+      ),
+    ).toBe(
+      'a: hover { color:red; } .b { c: hover { d:e; } f:g; } :is(a: hover) {} @supports selector(a: hover) { h:i; } @media(j:k) {} [title="x;y"] .l: m { n:o; }',
+    );
+  });
+
   it("collapses a component's private custom property, which only var() reads, and no script", () => {
     expect(
       collapseCssWhitespace(
@@ -146,5 +169,12 @@ describe("the Stencil plugin", () => {
   it("collapses a stylesheet's whitespace and leaves any other file alone", () => {
     expect(cssWhitespace.transform("a {  color:  red; }", "/x/a.css")).toBe("a { color:red; }");
     expect(cssWhitespace.transform("const a  =  1;", "/x/a.ts")).toBeNull();
+  });
+
+  it("decides by the file's name without its query", () => {
+    expect(cssWhitespace.transform("a {  color:  red; }", "/x/a.css?inline&tag=b")).toBe(
+      "a { color:red; }",
+    );
+    expect(cssWhitespace.transform("const a  =  1;", "/x/a.ts?b.css")).toBeNull();
   });
 });
