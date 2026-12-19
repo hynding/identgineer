@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { contentTypeNamed, loadIr, readCmsText, type Field } from "./model";
 
 const ir = loadIr();
-const OWNED = ["Profile", "BrandKit", "Property", "Event", "ConsentRecord"];
+const OWNED = ["Profile", "BrandKit", "Property"];
+/** Types that belong to a property, and so to its owner, through the relation alone. */
+const OF_A_PROPERTY = ["Event", "ConsentRecord"];
 const INGESTED = ["Event", "ConsentRecord"];
 
 /** Field names that would hold identifying data the tracking model must never keep. */
@@ -38,6 +40,20 @@ describe("camis.json", () => {
     expect(["manyToOne", "oneToOne"]).toContain(owner.relationKind);
     expect(owner.required).toBe(true);
   });
+
+  it.each(OF_A_PROPERTY)(
+    "gives %s a required property and no owner of its own, which a grant reads through the property",
+    (contentType) => {
+      const property = fieldOf(contentType, "property");
+      expect([property.type, property.target, property.relationKind, property.required]).toEqual([
+        "relation",
+        "Property",
+        "manyToOne",
+        true,
+      ]);
+      expect(contentTypeNamed(ir, contentType).fields.map((f) => f.name)).not.toContain("owner");
+    },
+  );
 
   it("keeps one profile per user", () => {
     expect(fieldOf("Profile", "owner").relationKind).toBe("oneToOne");

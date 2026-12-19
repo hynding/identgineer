@@ -149,6 +149,16 @@ export const OWNER_CONDITION: Expression = {
   right: { kind: "var", name: "user.id" },
 };
 
+/**
+ * The ownership condition of the types that belong to a property (Event, ConsentRecord): the
+ * property's owner is the caller, `record.property.ownerId == user.id`, one hop through the relation.
+ */
+export const PROPERTY_OWNER_CONDITION: Expression = {
+  kind: "eq",
+  left: { kind: "var", name: "record.property.ownerId" },
+  right: { kind: "var", name: "user.id" },
+};
+
 /** The condition of the read-only grants on public brand kits: `record.isPublic == true`. */
 export const PUBLIC_KIT_CONDITION: Expression = {
   kind: "eq",

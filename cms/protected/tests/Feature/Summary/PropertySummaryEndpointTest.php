@@ -84,7 +84,6 @@ final class PropertySummaryEndpointTest extends TestCase
             'occurred_at' => Carbon::parse($occurredAt),
             'session_id' => $sessionId,
             'property_id' => $property->getKey(),
-            'owner_id' => $property->owner_id,
         ]);
     }
 

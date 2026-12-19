@@ -221,7 +221,6 @@ describe("the Strapi ingestion handler accepts", () => {
         referrerHost: null,
         properties: null,
         property: "prop7",
-        owner: "owner1",
       },
     ]);
   });
@@ -242,12 +241,13 @@ describe("the Strapi ingestion handler accepts", () => {
     expect(backend.events.map((e) => e.property)).toEqual(["prop7"]);
   });
 
-  it("the property and owner of the key only, whatever the body names", async () => {
+  it("the property of the key only, whatever the body names, and no owner of its own", async () => {
     const body = batchOf({ events: [wireEvent({ properties: { plan: "x" } })] });
     await send(handler, { body: { ...body, property: 99 } });
     expect(backend.events).toEqual([]);
     await send(handler, { body });
-    expect(backend.events[0]).toMatchObject({ property: "prop7", owner: "owner1" });
+    expect(backend.events[0]).toMatchObject({ property: "prop7" });
+    expect(backend.events[0]).not.toHaveProperty("owner");
   });
 
   it("a repeated event once, and the repeat still answered 202", async () => {

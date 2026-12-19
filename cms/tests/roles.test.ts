@@ -4,6 +4,7 @@ import {
   loadIr,
   loadRoles,
   OWNER_CONDITION,
+  PROPERTY_OWNER_CONDITION,
   PUBLIC_KIT_CONDITION,
   roleNamed,
   type Action,
@@ -19,16 +20,23 @@ const ACTIONS: Action[] = ["create", "read", "update", "delete", "publish"];
 const WRITES: Action[] = ["create", "update", "delete", "publish"];
 /** Site content anyone may read. */
 const SITE_CONTENT = ["Page", "NavigationItem"];
-/** Types holding one user's data: each row belongs to its `owner`. */
-const OWNED = ["Profile", "BrandKit", "Property", "Event", "ConsentRecord"];
+/** Types holding one user's data, each row belonging to its `owner`. */
+const OWNED_DIRECTLY = ["Profile", "BrandKit", "Property"];
+/** Types holding one user's data through their property: each row belongs to its property's owner. */
+const OWNED_THROUGH_PROPERTY = ["Event", "ConsentRecord"];
+const OWNED = [...OWNED_DIRECTLY, ...OWNED_THROUGH_PROPERTY];
 /** Types written only by the public ingestion endpoints, never through a grant. */
 const INGESTED = ["Event", "ConsentRecord"];
 const PRIVATE = ["User", "File", ...OWNED];
 
 const ME = 7;
 const SOMEONE_ELSE = 8;
-const mine = { "user.id": ME, "record.ownerId": ME };
-const theirs = { "user.id": ME, "record.ownerId": SOMEONE_ELSE };
+const mine = { "user.id": ME, "record.ownerId": ME, "record.property.ownerId": ME };
+const theirs = {
+  "user.id": ME,
+  "record.ownerId": SOMEONE_ELSE,
+  "record.property.ownerId": SOMEONE_ELSE,
+};
 // Brand kits are read under two grants, so every check of one says whether it is public.
 const myPrivateKit = { ...mine, "record.isPublic": false };
 const myPublicKit = { ...mine, "record.isPublic": true };
@@ -130,11 +138,38 @@ describe("the authenticated role", () => {
     for (const action of ACTIONS) expect(allows(authenticated, "User", action, mine)).toBe(false);
   });
 
-  it.each(OWNED)("holds every %s grant under the ownership condition", (contentType) => {
+  it.each(OWNED_DIRECTLY)("holds every %s grant under the ownership condition", (contentType) => {
     const grants = authenticated.grants.filter((g) => g.contentType === contentType);
     expect(grants.length).toBeGreaterThan(0);
     for (const grant of grants) expect(grant.condition).toEqual(OWNER_CONDITION);
   });
+
+  it.each(OWNED_THROUGH_PROPERTY)(
+    "holds every %s grant under its property's ownership, through the relation",
+    (contentType) => {
+      const grants = authenticated.grants.filter((g) => g.contentType === contentType);
+      expect(grants.length).toBeGreaterThan(0);
+      for (const grant of grants) expect(grant.condition).toEqual(PROPERTY_OWNER_CONDITION);
+    },
+  );
+
+  it.each(OWNED_THROUGH_PROPERTY)(
+    "reads a %s by its property's owner alone, not by an owner of its own",
+    (contentType) => {
+      const misfiled = {
+        "user.id": ME,
+        "record.ownerId": ME,
+        "record.property.ownerId": SOMEONE_ELSE,
+      };
+      expect(allows(authenticated, contentType, "read", misfiled)).toBe(false);
+      expect(
+        allows(authenticated, contentType, "read", {
+          "user.id": ME,
+          "record.property.ownerId": null,
+        }),
+      ).toBe(false);
+    },
+  );
 
   it.each(OWNED)("fills the owner of a %s it creates from the session", (contentType) => {
     for (const grant of authenticated.grants.filter(
