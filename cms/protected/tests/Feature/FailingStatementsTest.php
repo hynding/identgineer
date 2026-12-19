@@ -47,8 +47,9 @@ final class FailingStatementsTest extends TestCase
 
     public function test_the_schema_is_untouched(): void
     {
+        $tables = Schema::getTableListing();
         $this->failStatementsOnTable('events', self::A_MISSING_TABLE);
-        $this->assertTrue(Schema::hasTable('events'));
         $this->assertSame(1, DB::transactionLevel());
+        $this->assertSame($tables, Schema::getTableListing());
     }
 }
