@@ -58,7 +58,7 @@ export function makeReport(options: ReportOptions = {}): LighthouseReport {
   };
   const bytes = {
     script: 50_000,
-    stylesheet: 20_000,
+    stylesheet: 15_000,
     font: 0,
     image: 0,
     document: 20_000,

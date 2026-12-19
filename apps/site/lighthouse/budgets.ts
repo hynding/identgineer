@@ -10,7 +10,8 @@ import { NOT_FOUND_REQUEST, NO_BACKEND } from "./targets.ts";
  *
  * The bytes and the requests are a little over the most any page measured, which does not vary
  * between runs, transferred as gzip compresses them (README, "Served as deployed"): the bytes about
- * 1% over, rounded up to the hundred, from every page measured in full Chromium. The times vary
+ * 1% over, rounded up to the hundred, from every page measured in full Chromium, or where they were
+ * when that would raise them, as no limit is ever raised. The times vary
  * with the machine (README, "How steady it is"): the largest contentful paint, which the simulated
  * connection decides, is 1354 ms to within a few on nearly every run and a frame or more later in
  * a few; the total blocking time, which the speed of the machine decides, is up to about 200 ms in
@@ -24,7 +25,7 @@ export const DEFAULT_BUDGET: Budget = {
   cumulativeLayoutShift: 0.02,
   // The most of any page without limits of its own: 134,187 (/components/idg-profile/) and 19,205.
   javascriptBytes: 135_300,
-  cssBytes: 28_300,
+  cssBytes: 19_400,
   // The site names the fonts of the visitor's machine and loads no file, and draws no image.
   fontBytes: 0,
   imageBytes: 0,
@@ -65,7 +66,7 @@ export const PAGE_BUDGETS: Readonly<Record<string, PageBudget>> = {
       "of every other page. The table cards' file is linked by every page of the shell " +
       "(checks/built-site.test.ts), and a rule added to the site's own stylesheet would be loaded " +
       "by every page, so the page keeps its own.",
-    limits: { javascriptBytes: 140_900, cssBytes: 29_900 },
+    limits: { javascriptBytes: 140_900, cssBytes: 21_100 },
   },
   "/sandbox/tracking/": {
     reason:
@@ -75,7 +76,7 @@ export const PAGE_BUDGETS: Readonly<Record<string, PageBudget>> = {
       "identity demo's rules, 5,617, then the page's own, in one file built when the page is " +
       `prerendered): 21,007 bytes of style, over the ${SHELL_STYLE} of every other page. The shared ` +
       "rules are not in the site's own stylesheet, which every page loads.",
-    limits: { javascriptBytes: 143_100, cssBytes: 30_100 },
+    limits: { javascriptBytes: 143_100, cssBytes: 21_300 },
   },
   "/sandbox/brand/": {
     reason:
@@ -87,14 +88,14 @@ export const PAGE_BUDGETS: Readonly<Record<string, PageBudget>> = {
       "(assets/brand-demo.css, 13,163 bytes: the demo pages' shared rules, the page's own and the " +
       "example kit's theme as the brand package emits it, in one file built when the page is " +
       "prerendered): 22,182 bytes of style in every run.",
-    limits: { javascriptBytes: 168_700, cssBytes: 31_300 },
+    limits: { javascriptBytes: 168_700, cssBytes: 22_500 },
   },
   "/sandbox/": {
     reason:
       `${SANDBOX_FRAME_LOAD}166,420 bytes of JavaScript and 30,494 of style in every run, ` +
       "the frame's included, and its document with the page's: 93,048 bytes, the page holding " +
       "the catalogue of every component the sandbox previews and the frame a catalogue of its own.",
-    limits: { javascriptBytes: 168_200, cssBytes: 40_000, documentBytes: 93_500 },
+    limits: { javascriptBytes: 168_100, cssBytes: 30_800, documentBytes: 93_500 },
   },
   "/components/idg-brand-editor/": {
     reason: `${BRAND_CHUNKS}182,207 bytes of JavaScript in every run, with the export's page the most.`,

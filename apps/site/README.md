@@ -1821,30 +1821,33 @@ page that needs more is named in `PAGE_BUDGETS` with its reason, and may not be 
 | Total blocking time      | 300 ms        | 165 ms at the slowest median (the home page in the bento layout); 256 ms in a run; the brand demo's medians are 50 to 76 ms                                                                                                                 |
 | Cumulative layout shift  | 0.02          | 0 in every median; 0.048 in the worst run                                                                                                                                                                                                   |
 | JavaScript               | 135,300 bytes | 134,187 (`/components/idg-profile/`; the home page 133,698); each its own budget (below): the sandbox 166,420, the brand demo 168,027, the identity demo 139,718, the tracking demo 141,676, the brand components' pages 155,645 to 182,207 |
-| CSS                      | 28,300 bytes  | 19,205 (every page of the shell); each its own budget (below): the sandbox 30,494, the brand demo 22,182, the identity demo 20,799, the tracking demo 21,007                                                                                |
+| CSS                      | 19,400 bytes  | 19,205 (every page of the shell); each its own budget (below): the sandbox 30,494, the brand demo 22,182, the identity demo 20,799, the tracking demo 21,007                                                                                |
 | Documents                | 43,900 bytes  | 43,466 (`/variations/`; the home page 43,056); its own budget (below): the sandbox 93,048, its frame's document with its own                                                                                                                |
 | Fonts, images            | 0             | 0                                                                                                                                                                                                                                           |
-| Requests                 | 55            | 50 (the home page in a layout; the brand demo 46)                                                                                                                                                                                           |
+| Requests                 | 55            | 49 (the home page in a layout; the brand demo 46)                                                                                                                                                                                           |
 
 The byte budgets are a little over the most any page measured: about 1%, rounded up to the
 hundred, from all 103 pages measured with `node lighthouse/run.ts` in full Chromium, five runs each
 (the bytes are the same in every run), and a test holds each limit to its measurement
-(`lighthouse/budgets.test.ts`). A page over the default has its own limits in `PAGE_BUDGETS`:
+(`lighthouse/budgets.test.ts`). No limit is raised: where 1% over the measurement is more than the
+limit was (the default's JavaScript and document, the sandbox's document, and the JavaScript of the
+brand, identity and brand component pages), the limit stays where it was. A page over the default has its own limits in `PAGE_BUDGETS`:
 
 | Page                                                             | JavaScript (measured) | CSS (measured)  | Documents (measured) |
 | ---------------------------------------------------------------- | --------------------- | --------------- | -------------------- |
-| the default                                                      | 135,300 (134,187)     | 28,300 (19,205) | 43,900 (43,466)      |
-| `/sandbox/`                                                      | 168,200 (166,420)     | 40,000 (30,494) | 93,500 (93,048)      |
-| `/sandbox/brand/`                                                | 168,700 (168,027)     | 31,300 (22,182) | the default          |
-| `/sandbox/identity/`                                             | 140,900 (139,718)     | 29,900 (20,799) | the default          |
-| `/sandbox/tracking/`                                             | 143,100 (141,676)     | 30,100 (21,007) | the default          |
+| the default                                                      | 135,300 (134,187)     | 19,400 (19,205) | 43,900 (43,466)      |
+| `/sandbox/`                                                      | 168,100 (166,420)     | 30,800 (30,494) | 93,500 (93,048)      |
+| `/sandbox/brand/`                                                | 168,700 (168,027)     | 22,500 (22,182) | the default          |
+| `/sandbox/identity/`                                             | 140,900 (139,718)     | 21,100 (20,799) | the default          |
+| `/sandbox/tracking/`                                             | 143,100 (141,676)     | 21,300 (21,007) | the default          |
 | `/components/idg-brand-editor/`, `/components/idg-brand-export/` | 183,400 (182,207)     | the default     | the default          |
 | `/components/idg-brand-guidelines/`, `-logo/`, `-swatches/`      | 156,300 (155,645)     | the default     | the default          |
 
 The site's stylesheet and the preview frame's are now served without their comments, as the
 sandbox page's own one was (below; `checks/built-site.test.ts` holds each to its source less its
 comments), which took every page of the shell to 18,982 bytes of style, 9,004 fewer, and the
-sandbox to 30,223; the limits above were measured before that and are not lowered. The same change
+sandbox to 30,223; the CSS limits above were lowered to it once the minified stylesheets were
+measured. The same change
 of the shell (the header the first paint waits for, a section the address names brought into view
 as its shell renders) costs every page 152 to 233 bytes of JavaScript and 76 to 154 of document,
 and the reset page, which draws both of its forms and the warning for a link that is not one,
