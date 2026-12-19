@@ -355,15 +355,40 @@ final class EmailChangeTest extends TestCase
         }
     }
 
-    public function test_an_address_is_kept_in_one_unicode_form_and_lower_case(): void
+    public function test_an_address_is_kept_in_lower_case_an_international_domain_in_its_xn_form(): void
     {
         $token = $this->token('alice');
 
-        $this->ask($token, "E\u{301}lodie@Exe\u{301}mple.FR")->assertOk()
-            ->assertJsonPath('data.email', "\u{e9}lodie@ex\u{e9}mple.fr");
+        $this->ask($token, 'Elodie@XN--Exmple-CUA.FR')->assertOk()
+            ->assertJsonPath('data.email', 'elodie@xn--exmple-cua.fr');
 
-        $this->assertSame("\u{e9}lodie@ex\u{e9}mple.fr", EmailChange::query()->value('new_email'));
-        $this->assertCount(1, $this->mailsTo("\u{e9}lodie@ex\u{e9}mple.fr"));
+        $this->assertSame('elodie@xn--exmple-cua.fr', EmailChange::query()->value('new_email'));
+        $this->assertCount(1, $this->mailsTo('elodie@xn--exmple-cua.fr'));
+    }
+
+    public function test_an_address_outside_ascii_is_refused_naming_its_ascii_form_before_anything_is_stored(): void
+    {
+        $this->account('bob');
+        $this->token('alice');
+        // Spellings a mailer folds to bob@example.com under UTS-46, or that another account's
+        // address differs from only in its script.
+        $spellings = [
+            "bob@\u{ff45}\u{ff58}\u{ff41}\u{ff4d}\u{ff50}\u{ff4c}\u{ff45}.com",
+            "bob@\u{1d41e}\u{1d431}\u{1d41a}\u{1d426}\u{1d429}\u{1d425}\u{1d41e}.com",
+            "\u{ff42}ob@example.com", "\u{212a}ate@example.com", "bob@ex\u{e4}mple.com", "\u{e9}lodie@example.fr",
+        ];
+        foreach ($spellings as $email) {
+            // Past camis' throttle of the client address, six a minute, with a token that lasts.
+            $this->travel(61)->seconds();
+            $token = (string) $this->signIn('alice@example.com')->json('jwt');
+            $this->ask($token, $email)->assertStatus(400)
+                ->assertJsonPath('error.name', 'ValidationError')
+                ->assertJsonPath('error.details.errors.0.path', ['email'])
+                ->assertJsonPath('error.details.errors.0.message', 'email must be a valid email in ASCII, an international domain in its xn-- form');
+        }
+
+        $this->assertSame([], $this->mails());
+        $this->assertSame(0, EmailChange::query()->count());
     }
 
     public function test_an_address_another_account_has_as_its_username_is_answered_as_a_taken_one(): void

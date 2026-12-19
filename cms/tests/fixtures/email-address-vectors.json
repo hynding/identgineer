@@ -1,5 +1,5 @@
 {
-  "description": "Addresses an account's address may change to, and what both targets' EmailChanges store for each (null: refused before anything is stored or counted). Accepted: a plain addr-spec after NFC normalisation, a dot-atom local part of at most 64 characters (letters of any script, digits and RFC 5322's atext symbols, no quotes, brackets, commas, controls or whitespace), at least two dot-separated labels of letters, digits and inner hyphens, at most 63 characters each, a last label that is not all digits, no address literal, no trailing dot, at most 254 characters in all; stored lower-cased.",
+  "description": "Addresses an account's address may change to, and what both targets' EmailChanges store for each (null: refused before anything is stored or counted). Accepted: ASCII alone, as registration on strapi-php takes it and as a mailer sends it unchanged (an international domain in its xn-- form; no look-alike a mailer would fold to another address), a dot-atom local part of at most 64 characters (letters, digits and RFC 5322's atext symbols, no quotes, brackets, commas, controls or whitespace), at least two dot-separated labels of letters, digits and inner hyphens, at most 63 characters each, a last label that is not all digits, no address literal, no trailing dot, at most 254 characters in all; stored lower-cased.",
   "addresses": [
     {
       "address": "alice@example.com",
@@ -23,15 +23,15 @@
     },
     {
       "address": "élodie@exemple.fr",
-      "normal": "élodie@exemple.fr"
+      "normal": null
     },
     {
       "address": "élodie@exémple.fr",
-      "normal": "élodie@exémple.fr"
+      "normal": null
     },
     {
       "address": "ÉLODIE@EXÄMPLE.FR",
-      "normal": "élodie@exämple.fr"
+      "normal": null
     },
     {
       "address": "a@xn--exmple-cua.fr",
@@ -240,6 +240,34 @@
     {
       "address": "@b.com",
       "normal": null
+    },
+    {
+      "address": "user@ｅｘａｍｐｌｅ.com",
+      "normal": null
+    },
+    {
+      "address": "user@𝐞𝐱𝐚𝐦𝐩𝐥𝐞.com",
+      "normal": null
+    },
+    {
+      "address": "user@xn--exmple-cua.com",
+      "normal": "user@xn--exmple-cua.com"
+    },
+    {
+      "address": "user@exämple.com",
+      "normal": null
+    },
+    {
+      "address": "Kate@example.com",
+      "normal": null
+    },
+    {
+      "address": "İnci@example.com",
+      "normal": null
+    },
+    {
+      "address": "User@XN--Exmple-CUA.com",
+      "normal": "user@xn--exmple-cua.com"
     }
   ]
 }

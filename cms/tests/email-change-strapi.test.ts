@@ -29,6 +29,8 @@ const LINK = "https://site.example/account/email/";
 const CHANGE = "api::email-change.email-change";
 const USER = "plugin::users-permissions.user";
 const MINUTE = 60_000;
+const ASCII_ADDRESS =
+  "email must be a valid email in ASCII, an international domain in its xn-- form";
 
 type Row = Record<string, unknown>;
 
@@ -473,13 +475,41 @@ describe("an account's change of address on Strapi", () => {
     }
   });
 
-  it("keeps an address in one unicode form and lower case", async () => {
+  it("keeps an address in lower case, an international domain in its xn-- form", async () => {
     const { fake, ask } = setUp();
     const alice = fake.account("alice");
-    const answer = await ask(alice.id, "E\u0301lodie@Exe\u0301mple.FR");
-    expect((answer.body as { data: Row }).data.email).toBe("\u00e9lodie@ex\u00e9mple.fr");
-    expect(fake.changes.map((row) => row.newEmail)).toEqual(["\u00e9lodie@ex\u00e9mple.fr"]);
-    expect(fake.mailsTo("\u00e9lodie@ex\u00e9mple.fr")).toHaveLength(1);
+    const answer = await ask(alice.id, "Elodie@XN--Exmple-CUA.FR");
+    expect((answer.body as { data: Row }).data.email).toBe("elodie@xn--exmple-cua.fr");
+    expect(fake.changes.map((row) => row.newEmail)).toEqual(["elodie@xn--exmple-cua.fr"]);
+    expect(fake.mailsTo("elodie@xn--exmple-cua.fr")).toHaveLength(1);
+  });
+
+  it("refuses an address outside ASCII, saying to write it in its ASCII form, before anything is kept", async () => {
+    const { fake, ask } = setUp();
+    fake.account("bob");
+    const alice = fake.account("alice");
+    // Spellings a mailer folds to bob@example.com under UTS-46, or that another account's address
+    // differs from only in its script.
+    const spellings = [
+      "bob@\uff45\uff58\uff41\uff4d\uff50\uff4c\uff45.com",
+      "bob@\u{1d41e}\u{1d431}\u{1d41a}\u{1d426}\u{1d429}\u{1d425}\u{1d41e}.com",
+      "\uff42ob@example.com",
+      "\u212aate@example.com",
+      "bob@ex\u00e4mple.com",
+      "\u00e9lodie@example.fr",
+    ];
+    for (const email of spellings) {
+      const answer = await ask(alice.id, email);
+      expect([answer.status, errorOf(answer).name], JSON.stringify(email)).toEqual([
+        400,
+        "ValidationError",
+      ]);
+      expect(errorOf(answer).details).toMatchObject({
+        errors: [{ path: ["email"], message: ASCII_ADDRESS }],
+      });
+    }
+    expect(fake.mails).toEqual([]);
+    expect(fake.changes).toEqual([]);
   });
 
   it("answers an address another account has as its username as a taken one", async () => {
