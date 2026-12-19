@@ -3,11 +3,17 @@
 // lifetime in refresh mode). strapi-php ends every session then. Here the server keeps, for each
 // account, the second its credentials last changed, in Strapi's core store (no API reads or writes
 // it), and refuses a token issued in or before that second as an invalid one, so Strapi answers as
-// strapi-php does. The token the change answers with is told apart without waiting: in
-// legacy-support this process issues it for the second after the change; in refresh mode Strapi
-// ends the account's sessions and opens one for it, so a token of that second is taken while its
-// session is open. Set up from the email plugin's extension (src/extensions/email/strapi-server.ts),
-// as camis writes src/index.ts and users-permissions' own extension.
+// strapi-php does. In refresh mode it also ends the account's sessions once the change is written,
+// wherever it is made: users-permissions' controllers end them on a change of password, but a
+// password or an address set in the admin panel would leave every refresh token working.
+//
+// The token the change answers with is told apart without waiting: in legacy-support the request
+// that made the change (Strapi runs each request in an async context) issues the account's tokens
+// of that second for the second after; every other token of that second keeps its own issue time
+// and is refused. In refresh mode users-permissions opens a session for it after ending the
+// others, so a token of that second is taken while its session is open. Set up from the email
+// plugin's extension (src/extensions/email/strapi-server.ts), as camis writes src/index.ts and
+// users-permissions' own extension.
 //
 // Issue times are whole seconds from each process's clock: processes whose clocks differ by more
 // than the change's second may take a token issued just before it (a clock ahead) or refuse one
@@ -34,7 +40,10 @@ export interface CredentialJwtService {
   issue(payload: Row, options?: Row): unknown;
 }
 
-/** A database lifecycle event of an update or a delete, as Strapi's query engine passes it. */
+/**
+ * A database lifecycle event of an update or a delete, as Strapi's query engine passes it. The
+ * state is the subscriber's own, shared by the events before and after one write.
+ */
 export interface CredentialEvent {
   readonly params: { readonly where?: unknown; data?: Row };
   readonly state: Row;
@@ -44,6 +53,7 @@ export interface CredentialEvent {
 export interface CredentialSubscriber {
   readonly models: readonly string[];
   beforeUpdate?(event: CredentialEvent): Promise<void>;
+  afterUpdate?(event: CredentialEvent): Promise<void>;
   afterDelete?(event: CredentialEvent): Promise<void>;
 }
 
@@ -57,12 +67,15 @@ export interface CredentialStore {
 /** Strapi's session manager for users-permissions, in refresh mode. */
 export interface CredentialSessions {
   isSessionActive(sessionId: string): Promise<boolean>;
+  invalidateRefreshToken(userId: string): Promise<unknown>;
 }
 
 /** The parts of Strapi 5 the check uses. Restated, as Strapi is not installed here. */
 export interface CredentialStrapiLike {
   readonly config: { get(key: string, fallback: string): unknown };
   sessionManager?(origin: string): CredentialSessions;
+  /** The async context Strapi runs each request in; its store is the request's Koa context. */
+  readonly requestContext?: { get(): unknown };
   readonly db: {
     readonly lifecycles: { subscribe(subscriber: CredentialSubscriber): unknown };
     query(uid: string): { findOne(params: Row): Promise<Row | null> };
@@ -137,6 +150,12 @@ const credentialsChangedBy = async (
   return password || lower(current.email) !== lower(data.email) ? idOf(current) : undefined;
 };
 
+/** The request this code runs in, if any: the key its changes are kept under. */
+const requestOf = (strapi: CredentialStrapiLike): object | undefined => {
+  const request = strapi.requestContext?.get();
+  return typeof request === "object" && request !== null ? request : undefined;
+};
+
 /**
  * Keeps the second each account's credentials change, and refuses every users-permissions token
  * issued in or before it, but the change's own (see the top of this file).
@@ -146,9 +165,10 @@ export const refuseTokensFromBeforeCredentialChanges = (
   clock: CredentialClock = systemClock,
 ): void => {
   const store = () => strapi.store(STORE);
-  // The second of each change this process made and has not yet seen end: a token it issues for
-  // the account within that second is issued for the second after.
-  const changedHere = new Map<string, number>();
+  // For each request that changed credentials, the second of each account's change: a token that
+  // request issues for the account within that second is issued for the second after. Gone with
+  // the request.
+  const changesOf = new WeakMap<object, Map<string, number>>();
 
   /**
    * The second a change made now is stamped with. In legacy-support, a change in the second after
@@ -162,6 +182,14 @@ export const refuseTokensFromBeforeCredentialChanges = (
     return typeof earlier === "number" ? Math.max(now, earlier + 1) : now;
   };
 
+  const remember = (account: string, second: number): void => {
+    const request = requestOf(strapi);
+    if (request === undefined) return;
+    const changes = changesOf.get(request) ?? new Map<string, number>();
+    changes.set(account, second);
+    changesOf.set(request, changes);
+  };
+
   strapi.db.lifecycles.subscribe({
     models: [USER],
     // Kept before the write: should keeping it fail, the credentials do not change either.
@@ -170,12 +198,19 @@ export const refuseTokensFromBeforeCredentialChanges = (
       if (account === undefined) return;
       const second = await stampOf(account);
       await store().set({ key: account, value: second });
-      changedHere.set(account, second);
+      remember(account, second);
+      event.state.changedCredentialsOf = account;
+    },
+    // Ended after the write, so no session opens between the two; users-permissions opens the
+    // change's own session after this.
+    async afterUpdate(event) {
+      const account = event.state.changedCredentialsOf;
+      if (typeof account !== "string" || !isRefreshMode(strapi)) return;
+      await strapi.sessionManager?.("users-permissions").invalidateRefreshToken(account);
     },
     async afterDelete(event) {
       const account = idOf(event.result);
       if (account === undefined) return;
-      changedHere.delete(account);
       await store().delete({ key: account });
     },
   });
@@ -185,12 +220,12 @@ export const refuseTokensFromBeforeCredentialChanges = (
     // Synchronous, as users-permissions' controllers do not wait for a legacy-support token.
     issue(payload, options) {
       const account = idOf(payload);
-      const changed = account === undefined ? undefined : changedHere.get(account);
-      if (account === undefined || changed === undefined || isRefreshMode(strapi)) {
-        return jwt.issue(payload, options);
-      }
-      if (secondOf(clock.now()) > changed) {
-        changedHere.delete(account);
+      const request = requestOf(strapi);
+      const changed =
+        account === undefined || request === undefined
+          ? undefined
+          : changesOf.get(request)?.get(account);
+      if (changed === undefined || isRefreshMode(strapi) || secondOf(clock.now()) > changed) {
         return jwt.issue(payload, options);
       }
       const toJSON = (payload as { toJSON?: unknown }).toJSON;
