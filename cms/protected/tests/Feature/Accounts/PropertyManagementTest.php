@@ -9,6 +9,8 @@ use App\Models\Property;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Sleep;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
@@ -166,6 +168,28 @@ final class PropertyManagementTest extends TestCase
         $first = Property::query()->where('name', 'Shop 0')->sole()->document_id;
         $this->as($token)->deleteJson('/api/properties/'.$first)->assertNoContent();
         $this->create($token, ['name' => 'Room again'])->assertCreated();
+    }
+
+    public function test_a_create_waits_for_the_owners_lock_and_is_refused_when_it_stays_held(): void
+    {
+        $token = $this->signIn('alice');
+        $owner = User::query()->where('username', 'alice')->sole()->getKey();
+        // Another create of the same owner holding the lock: this one waits for it, in time that
+        // passes at once, and is refused when it is not released rather than counting alongside.
+        Sleep::fake(syncWithCarbon: true);
+        $held = Cache::lock('limit-properties-per-owner:'.$owner, 60);
+        $this->assertTrue($held->get());
+        $before = now();
+
+        $this->create($token)->assertStatus(503)->assertJsonPath('error.name', 'ServiceUnavailableError');
+        $this->assertSame(0, Property::query()->count());
+        // It waited for the lock's whole wait, not a moment.
+        $this->assertGreaterThanOrEqual(9.0, $before->diffInSeconds(now()));
+
+        // Another owner's lock is not this one's.
+        $this->create($this->signIn('bob'))->assertCreated();
+        $held->release();
+        $this->create($token)->assertCreated();
     }
 
     public function test_the_limit_is_twenty_five_the_cms_page_size_so_one_page_lists_them_all(): void
