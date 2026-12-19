@@ -1,0 +1,240 @@
+import { describe, expect, it } from "vitest";
+import { PASSWORD, rejection, settle, setup } from "./test-harness.ts";
+
+const NEW = "ada.new@example.com";
+const MINUTE = 60_000;
+
+/** Ada signed in with a change to NEW asked for, and the code the fake mailed for it. */
+const asked = async (options: Parameters<typeof setup>[0] = {}) => {
+  const context = setup(options);
+  await context.signIn();
+  const pending = await context.client.requestEmailChange({ email: NEW, password: PASSWORD });
+  return { ...context, pending, code: () => context.api.emailChangeCode(NEW) };
+};
+
+describe("requestEmailChange", () => {
+  it("asks with the password and the new address, and answers the change waiting for its link", async () => {
+    const { api, clock, pending } = await asked();
+    const request = api.requests.find((sent) => sent.path === "/api/account/email-change");
+    expect(request?.method).toBe("POST");
+    expect(request?.body).toEqual({ email: NEW, password: PASSWORD });
+    expect(request?.credentials).toBe("omit");
+    expect(pending).toEqual({
+      email: NEW,
+      expiresAt: new Date(clock.now() + 30 * MINUTE).toISOString(),
+    });
+    expect(Object.isFrozen(pending)).toBe(true);
+    // Nothing changes until the link is followed.
+    expect(api.findUser("ada@example.com")?.email).toBe("ada@example.com");
+  });
+
+  it("answers an address another account holds as any other", async () => {
+    const { api, client, signIn } = setup();
+    api.addUser({ username: "bea", email: "bea@example.com", password: PASSWORD });
+    await signIn();
+    expect(
+      await client.requestEmailChange({ email: "Bea@example.com", password: PASSWORD }),
+    ).toEqual({ email: "bea@example.com", expiresAt: expect.any(String) as string });
+    expect(api.emailChangeCode("bea@example.com")).toBeUndefined();
+  });
+
+  it("refuses a wrong password, counting it against the sign-in throttle", async () => {
+    const { client, signIn } = setup({ throttlePerMinute: 1 });
+    await signIn();
+    expect(
+      await rejection(client.requestEmailChange({ email: NEW, password: "not the password" })),
+    ).toMatchObject({ code: "invalid-credentials" });
+    expect(
+      await rejection(client.requestEmailChange({ email: NEW, password: "nor this" })),
+    ).toMatchObject({ code: "throttled" });
+  });
+
+  it("refuses the current address, a malformed one and a missing password locally, sending nothing", async () => {
+    const { api, client, signIn } = setup();
+    await signIn();
+    const sent = api.requests.length;
+    for (const email of [
+      "ADA@example.com",
+      "not-an-address",
+      "a b@example.com",
+      "",
+      7,
+      `${"x".repeat(243)}@example.com`,
+    ]) {
+      expect(
+        await rejection(client.requestEmailChange({ email: email as string, password: PASSWORD })),
+      ).toMatchObject({ code: "validation", fields: ["email"] });
+    }
+    for (const password of ["", "é".repeat(2049)]) {
+      expect(await rejection(client.requestEmailChange({ email: NEW, password }))).toMatchObject({
+        code: "validation",
+        fields: ["password"],
+      });
+    }
+    expect(await rejection(client.requestEmailChange(null as never))).toMatchObject({
+      code: "validation",
+    });
+    expect(api.requests).toHaveLength(sent);
+  });
+
+  it("takes the server's refusal of the address as the address's", async () => {
+    const { api, client, signIn } = setup();
+    await signIn();
+    api.respondNext("POST", "/api/account/email-change", {
+      status: 400,
+      body: {
+        data: null,
+        error: {
+          status: 400,
+          name: "ValidationError",
+          message: "email must be a valid email",
+          details: { errors: [{ path: ["email"], message: "email must be a valid email" }] },
+        },
+      },
+    });
+    expect(
+      await rejection(client.requestEmailChange({ email: NEW, password: PASSWORD })),
+    ).toMatchObject({
+      code: "validation",
+      fields: ["email"],
+    });
+  });
+
+  it("answers the account's hourly limit as throttled, with its wait", async () => {
+    const { client, signIn } = setup();
+    await signIn();
+    for (let i = 0; i < 5; i++) {
+      await client.requestEmailChange({ email: `n${String(i)}@example.com`, password: PASSWORD });
+    }
+    expect(
+      await rejection(client.requestEmailChange({ email: NEW, password: PASSWORD })),
+    ).toMatchObject({ code: "throttled", retryAfterSeconds: expect.any(Number) as number });
+  });
+
+  it("needs a session", async () => {
+    const { client } = setup();
+    expect(
+      await rejection(client.requestEmailChange({ email: NEW, password: PASSWORD })),
+    ).toMatchObject({
+      code: "unauthorized",
+    });
+  });
+});
+
+describe("pendingEmailChange", () => {
+  it("reads the change waiting for its link, and none once it has expired", async () => {
+    const { client, clock, pending } = await asked();
+    expect(await client.pendingEmailChange()).toEqual(pending);
+    clock.advance(31 * MINUTE);
+    expect(await client.pendingEmailChange()).toBeNull();
+  });
+
+  it("reads none before any is asked for", async () => {
+    const { client, signIn } = setup();
+    await signIn();
+    expect(await client.pendingEmailChange()).toBeNull();
+  });
+});
+
+describe("resendEmailChange", () => {
+  it("sends a new link, with a new lifetime, and the old link stops working", async () => {
+    const { client, clock, code } = await asked();
+    const first = code();
+    clock.advance(10 * MINUTE);
+    expect(await client.resendEmailChange()).toEqual({
+      email: NEW,
+      expiresAt: new Date(clock.now() + 30 * MINUTE).toISOString(),
+    });
+    expect(code()).not.toBe(first);
+    expect(await rejection(client.confirmEmailChange({ code: first ?? "" }))).toMatchObject({
+      code: "invalid-credentials",
+    });
+  });
+
+  it("answers null when no change is waiting", async () => {
+    const { client, signIn } = setup();
+    await signIn();
+    expect(await client.resendEmailChange()).toBeNull();
+  });
+});
+
+describe("cancelEmailChange", () => {
+  it("cancels the change, after which its link does nothing", async () => {
+    const { client, code } = await asked();
+    const sent = code() ?? "";
+    await client.cancelEmailChange();
+    expect(await client.pendingEmailChange()).toBeNull();
+    expect(await rejection(client.confirmEmailChange({ code: sent }))).toMatchObject({
+      code: "invalid-credentials",
+    });
+  });
+
+  it("does nothing when no change is waiting", async () => {
+    const { client, signIn } = setup();
+    await signIn();
+    await expect(client.cancelEmailChange()).resolves.toBeUndefined();
+  });
+});
+
+describe("confirmEmailChange", () => {
+  it("changes the address without a session, with the code alone, sending no credential", async () => {
+    const { api, code, makeClient } = await asked();
+    const elsewhere = makeClient();
+    expect(await elsewhere.confirmEmailChange({ code: code() ?? "" })).toEqual({ email: NEW });
+    const request = api.requests.find((sent) => sent.path === "/api/account/email-change/confirm");
+    expect(request?.body).toEqual({ token: code() ?? expect.any(String) });
+    expect(request?.headers.authorization).toBeUndefined();
+    expect(request?.credentials).toBe("omit");
+    expect(api.findUser(NEW)?.username).toBe("ada");
+    expect(api.findUser("ada@example.com")).toBeUndefined();
+  });
+
+  it("ends every session, so a tab signed in as the account is signed out", async () => {
+    const { api, client, code } = await asked();
+    await client.confirmEmailChange({ code: code() ?? "" });
+    await settle();
+    expect(client.getState().status).toBe("signed-out");
+    expect(api.activeSessionCount(NEW)).toBe(0);
+  });
+
+  it("refuses a used, guessed or malformed code alike", async () => {
+    const { client, code } = await asked();
+    const sent = code() ?? "";
+    await client.confirmEmailChange({ code: sent });
+    for (const wrong of [sent, "A".repeat(43)]) {
+      expect(await rejection(client.confirmEmailChange({ code: wrong }))).toMatchObject({
+        code: "invalid-credentials",
+      });
+    }
+  });
+
+  it("refuses a code that cannot be one locally, sending nothing", async () => {
+    const { api, client } = setup();
+    for (const code of ["", "x".repeat(513), 7 as unknown as string]) {
+      expect(await rejection(client.confirmEmailChange({ code }))).toMatchObject({
+        code: "validation",
+      });
+    }
+    expect(api.requests).toHaveLength(0);
+  });
+
+  it("refuses an expired code, and one asked for before the password changed", async () => {
+    const first = await asked();
+    first.clock.advance(31 * MINUTE);
+    expect(
+      await rejection(first.client.confirmEmailChange({ code: first.code() ?? "" })),
+    ).toMatchObject({
+      code: "invalid-credentials",
+    });
+
+    const second = await asked();
+    await second.client.changePassword({
+      currentPassword: PASSWORD,
+      password: "a brand new passphrase",
+      passwordConfirmation: "a brand new passphrase",
+    });
+    expect(
+      await rejection(second.client.confirmEmailChange({ code: second.code() ?? "" })),
+    ).toMatchObject({ code: "invalid-credentials" });
+  });
+});
