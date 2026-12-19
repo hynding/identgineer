@@ -58,15 +58,20 @@ export function isVisiblePropertyName(name: string): boolean {
 
 const PROPERTY = "api::property.property";
 
-/** A database lifecycle event of a create or an update, as Strapi's query engine passes it. */
+/**
+ * A database lifecycle event of a create or an update, as Strapi's query engine passes it: one
+ * row's data, or, for createMany, each row's.
+ */
 export interface NameEvent {
-  readonly params: { readonly data?: Record<string, unknown> };
+  readonly params: { readonly data?: Record<string, unknown> | readonly Record<string, unknown>[] };
 }
 
 export interface NameSubscriber {
   readonly models: readonly string[];
   readonly beforeCreate: (event: NameEvent) => Promise<void>;
   readonly beforeUpdate: (event: NameEvent) => Promise<void>;
+  readonly beforeCreateMany: (event: NameEvent) => Promise<void>;
+  readonly beforeUpdateMany: (event: NameEvent) => Promise<void>;
 }
 
 /** The part of Strapi 5 the lifecycle needs. Restated, as Strapi is not installed here. */
@@ -88,10 +93,13 @@ const refusal = (): Error =>
   });
 
 const refuseInvisible = (event: NameEvent): Promise<void> => {
-  const name = event.params.data?.name;
-  return typeof name === "string" && !isVisiblePropertyName(name)
-    ? Promise.reject(refusal())
-    : Promise.resolve();
+  const data = event.params.data;
+  const rows = Array.isArray(data) ? data : [data];
+  const invisible = rows.some((row: Record<string, unknown> | undefined) => {
+    const name = row?.name;
+    return typeof name === "string" && !isVisiblePropertyName(name);
+  });
+  return invisible ? Promise.reject(refusal()) : Promise.resolve();
 };
 
 /**
@@ -104,6 +112,8 @@ export const refuseInvisiblePropertyNames = (strapi: NameStrapiLike): void => {
     models: [PROPERTY],
     beforeCreate: refuseInvisible,
     beforeUpdate: refuseInvisible,
+    beforeCreateMany: refuseInvisible,
+    beforeUpdateMany: refuseInvisible,
   });
 };
 
