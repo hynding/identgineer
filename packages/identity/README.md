@@ -90,6 +90,13 @@ anything, and `providerSignInUrl` throws it.
 | `retryAfterSeconds()`                                                 | none                                                       | seconds until credential requests are accepted again                                                                                                     |
 | `dispose()`                                                           | none                                                       | stops timers and the cross-tab channel; see below                                                                                                        |
 
+`deleteAccount` and the five methods of a change of address load their code with `import()` the
+first time one is called, so a bundler puts them in a chunk of their own that a page which never
+calls them does not fetch. The methods are on every client all the same. Serve that chunk with the
+rest of your bundle and allow it wherever your policy names your scripts (a `script-src` of
+`'self'` does); if it cannot be fetched the call rejects with `network`, and the next call tries
+again.
+
 ### Concurrency
 
 Every piece of work that may change the session takes a ticket the moment it is called, before it
