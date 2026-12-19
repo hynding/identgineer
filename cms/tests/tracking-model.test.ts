@@ -109,6 +109,28 @@ describe("Property, what its key may send", () => {
   });
 });
 
+describe("Property's name", () => {
+  // What String.prototype.trim removes, which the property manager trims a name of.
+  const BLANKS = [
+    "",
+    " ",
+    "\t\n\r\f\v",
+    "\u00a0",
+    "\u3000",
+    "\u2000\u200a",
+    "\u2028\u2029",
+    "\ufeff",
+  ];
+
+  it("refuses a name of blanks alone, as the site's manager does, and takes any other", () => {
+    // Strapi tests the pattern as a RegExp without flags; strapi-php with /u, held in PHPUnit.
+    const pattern = patternOf(fieldOf("Property", "name"));
+    for (const blank of BLANKS) expect(pattern.test(blank), JSON.stringify(blank)).toBe(false);
+    for (const name of ["Shop", " Shop ", "\u00a0é", "店"])
+      expect(pattern.test(name), name).toBe(true);
+  });
+});
+
 describe("IngestEvent's declared guards", () => {
   it("refuses a body larger than the SDK may send", () => {
     expect(ingestEvent().maxBodyBytes).toBe(MAX_TRACKING_BATCH_BYTES);

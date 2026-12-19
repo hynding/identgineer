@@ -151,6 +151,17 @@ final class PropertyManagementTest extends TestCase
         $this->assertSame([str_repeat('é', 80)], Property::query()->pluck('name')->all());
     }
 
+    public function test_a_name_of_blanks_alone_is_refused_on_create_and_rename(): void
+    {
+        [$token, $id] = $this->owned();
+        foreach ([' ', "\t\n\r\f\v", "\u{a0}", "\u{3000}", "\u{2000}\u{200a}", "\u{2028}\u{2029}", "\u{feff}"] as $blank) {
+            $this->create($token, ['name' => $blank])->assertStatus(400);
+            $this->as($token)->putJson('/api/properties/'.$id, ['data' => ['name' => $blank]])->assertStatus(400);
+        }
+        $this->as($token)->putJson('/api/properties/'.$id, ['data' => ['name' => " \u{a0}Shop "]])->assertOk();
+        $this->assertSame([" \u{a0}Shop "], Property::query()->pluck('name')->all());
+    }
+
     public function test_an_account_holds_at_most_the_limit_and_another_account_is_not_held_by_it(): void
     {
         $token = $this->signIn('alice');
