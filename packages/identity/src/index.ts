@@ -5,6 +5,7 @@ export type { IdentityErrorCode, IdentityErrorDetails } from "./identity-error.t
 export type {
   ChangePasswordInput,
   ConfirmEmailInput,
+  DeleteAccountInput,
   EmailInput,
   RegisterInput,
   RegisterResult,

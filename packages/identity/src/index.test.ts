@@ -26,6 +26,7 @@ describe("the public API", () => {
           "changePassword",
           "completeProviderSignIn",
           "confirmEmail",
+          "deleteAccount",
           "currentUser",
           "dispose",
           "getProfile",

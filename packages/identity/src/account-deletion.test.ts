@@ -19,9 +19,9 @@ describe("deleteAccount", () => {
   it("keeps the account and the session for a wrong password", async () => {
     const { client, signIn } = setup();
     await signIn();
-    expect(await rejection(client.deleteAccount({ password: "not the password" }))).toMatchObject(
-      { code: "invalid-credentials" },
-    );
+    expect(await rejection(client.deleteAccount({ password: "not the password" }))).toMatchObject({
+      code: "invalid-credentials",
+    });
     expect(client.getState().status).toBe("signed-in");
     await expect(client.currentUser()).resolves.toMatchObject({ username: "ada" });
   });
@@ -30,7 +30,7 @@ describe("deleteAccount", () => {
     const { api, client, signIn } = setup();
     await signIn();
     const sent = api.requests.length;
-    for (const password of ["", "é".repeat(37), 7 as unknown as string]) {
+    for (const password of ["", "é".repeat(2049), 7 as unknown as string]) {
       expect(await rejection(client.deleteAccount({ password }))).toMatchObject({
         code: "validation",
         fields: ["password"],

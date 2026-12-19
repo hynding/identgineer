@@ -1,12 +1,14 @@
 import {
   changePassword,
   confirmEmail,
+  deleteAccount,
   register,
   requestPasswordReset,
   resendConfirmation,
   resetPassword,
   type ChangePasswordInput,
   type ConfirmEmailInput,
+  type DeleteAccountInput,
   type EmailInput,
   type RegisterInput,
   type RegisterResult,
@@ -59,6 +61,11 @@ export interface IdentityClient {
   readonly resendConfirmation: (input: EmailInput) => Promise<RequestAccepted>;
   /** Changes the password. The server ends every other session; this one continues. */
   readonly changePassword: (input: ChangePasswordInput) => Promise<void>;
+  /**
+   * Deletes the account, with its password: its own content, sessions and tokens go with it.
+   * Signs this tab out and tells the others.
+   */
+  readonly deleteAccount: (input: DeleteAccountInput) => Promise<void>;
   /** Seconds until credential requests are accepted again (0 when they are), for a countdown. */
   readonly retryAfterSeconds: () => number;
   /** Reads the signed-in account again from the server. */
@@ -126,6 +133,7 @@ export const createIdentityClient = (options: IdentityClientOptions): IdentityCl
     confirmEmail: live(confirmEmail(context)),
     resendConfirmation: live(resendConfirmation(context)),
     changePassword: live(changePassword(context)),
+    deleteAccount: live(deleteAccount(context)),
     retryAfterSeconds: context.throttle.remainingSeconds,
     currentUser: live(currentUser(context)),
     listSessions: live(listSessions(context)),

@@ -323,7 +323,36 @@ const me: FakeRoute = {
   handle: (context) => ok(context.store.wire(context.user())),
 };
 
+/**
+ * camis' DELETE /api/users/me: the session's own account, with its sessions and tokens, after its
+ * password; one answer for a missing and a wrong password. Answered as camis answers it, with the
+ * account as it was.
+ */
+const deleteMe: FakeRoute = {
+  method: "DELETE",
+  path: /^\/api\/users\/me$/,
+  throttled: "account-deletion",
+  authenticated: true,
+  handle: (context) => {
+    const user = context.user();
+    const sent = context.jsonBody().password;
+    if (typeof sent !== "string" || sent !== user.password) {
+      return strapiError(400, "ValidationError", "The provided current password is invalid");
+    }
+    const wire = context.store.wire(user);
+    context.store.invalidate(user.id);
+    context.store.dropLastingTokens(user.id);
+    context.dropAccessToken();
+    context.store.users.delete(user.id);
+    const cookies = context.cookieMode()
+      ? [{ name: context.settings.refreshCookieName, value: null }]
+      : [];
+    return ok(wire, { cookies });
+  },
+};
+
 export const AUTH_ROUTES: readonly FakeRoute[] = [
+  deleteMe,
   register,
   login,
   forgotPassword,

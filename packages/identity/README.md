@@ -61,28 +61,29 @@ one set elsewhere still signs in. A token answer whose `jwt` or `refreshToken` i
 ASCII is refused as a malformed answer (`unknown`), since it could not be sent back. After `dispose()` every method rejects with code `unknown` without sending
 anything, and `providerSignInUrl` throws it.
 
-| Method                                                                | Request                                                    | Resolves to                                           |
-| --------------------------------------------------------------------- | ---------------------------------------------------------- | ----------------------------------------------------- |
-| `signIn({ identifier, password })`                                    | `POST /api/auth/local`                                     | the user                                              |
-| `register({ username, email, password })`                             | `POST /api/auth/local/register`                            | `{ outcome: "check-email" }` or `signed-in` with user |
-| `signOut({ everywhere? })`                                            | `POST /api/auth/logout`                                    | `{ outcome }`; always signs out locally (see below)   |
-| `currentUser()`                                                       | `GET /api/users/me`                                        | the user (also updates the state)                     |
-| `requestPasswordReset({ email })`                                     | `POST /api/auth/forgot-password`                           | `{ outcome: "accepted" }`                             |
-| `resetPassword({ code, password, passwordConfirmation })`             | `POST /api/auth/reset-password`                            | the user, signed in                                   |
-| `confirmEmail({ confirmation })`                                      | `GET /api/auth/email-confirmation` (redirect not followed) | nothing                                               |
-| `resendConfirmation({ email })`                                       | `POST /api/auth/send-email-confirmation`                   | `{ outcome: "accepted" }`                             |
-| `changePassword({ currentPassword, password, passwordConfirmation })` | `POST /api/auth/change-password`                           | nothing; the session continues on new tokens          |
-| `listSessions()`                                                      | `GET /api/auth/sessions`                                   | the account's sessions, this one `current`            |
-| `revokeSession(id)`                                                   | `DELETE /api/auth/sessions/{id}`                           | nothing                                               |
-| `getProfile()`                                                        | `GET /api/profiles`                                        | the owner's profile, or `null`                        |
-| `saveProfile(input)`                                                  | `POST /api/profiles` or `PUT /api/profiles/{documentId}`   | the saved profile                                     |
-| `providerSignInUrl(provider, { callback? })`                          | builds `GET /api/connect/{provider}`                       | the URL to send the browser to                        |
-| `completeProviderSignIn(provider, { search?, returnTo? })`            | `GET /api/auth/{provider}/callback`                        | `{ user, redirectTo }`                                |
-| `restore()`                                                           | `POST /api/auth/refresh`, then `GET /api/users/me`         | the state                                             |
-| `authorizedFetch(input, init?)`                                       | any path or `URL` under `baseUrl`                          | the `Response`                                        |
-| `getState()`, `subscribe(listener)`                                   | none                                                       | the state; an unsubscribe function                    |
-| `retryAfterSeconds()`                                                 | none                                                       | seconds until credential requests are accepted again  |
-| `dispose()`                                                           | none                                                       | stops timers and the cross-tab channel; see below     |
+| Method                                                                | Request                                                    | Resolves to                                                                                             |
+| --------------------------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `signIn({ identifier, password })`                                    | `POST /api/auth/local`                                     | the user                                                                                                |
+| `register({ username, email, password })`                             | `POST /api/auth/local/register`                            | `{ outcome: "check-email" }` or `signed-in` with user                                                   |
+| `signOut({ everywhere? })`                                            | `POST /api/auth/logout`                                    | `{ outcome }`; always signs out locally (see below)                                                     |
+| `currentUser()`                                                       | `GET /api/users/me`                                        | the user (also updates the state)                                                                       |
+| `requestPasswordReset({ email })`                                     | `POST /api/auth/forgot-password`                           | `{ outcome: "accepted" }`                                                                               |
+| `resetPassword({ code, password, passwordConfirmation })`             | `POST /api/auth/reset-password`                            | the user, signed in                                                                                     |
+| `confirmEmail({ confirmation })`                                      | `GET /api/auth/email-confirmation` (redirect not followed) | nothing                                                                                                 |
+| `resendConfirmation({ email })`                                       | `POST /api/auth/send-email-confirmation`                   | `{ outcome: "accepted" }`                                                                               |
+| `changePassword({ currentPassword, password, passwordConfirmation })` | `POST /api/auth/change-password`                           | nothing; the session continues on new tokens                                                            |
+| `deleteAccount({ password })`                                         | `DELETE /api/users/me` (camis)                             | nothing; the account, its own content, sessions and tokens are gone, and the tab is signed out (`user`) |
+| `listSessions()`                                                      | `GET /api/auth/sessions`                                   | the account's sessions, this one `current`                                                              |
+| `revokeSession(id)`                                                   | `DELETE /api/auth/sessions/{id}`                           | nothing                                                                                                 |
+| `getProfile()`                                                        | `GET /api/profiles`                                        | the owner's profile, or `null`                                                                          |
+| `saveProfile(input)`                                                  | `POST /api/profiles` or `PUT /api/profiles/{documentId}`   | the saved profile                                                                                       |
+| `providerSignInUrl(provider, { callback? })`                          | builds `GET /api/connect/{provider}`                       | the URL to send the browser to                                                                          |
+| `completeProviderSignIn(provider, { search?, returnTo? })`            | `GET /api/auth/{provider}/callback`                        | `{ user, redirectTo }`                                                                                  |
+| `restore()`                                                           | `POST /api/auth/refresh`, then `GET /api/users/me`         | the state                                                                                               |
+| `authorizedFetch(input, init?)`                                       | any path or `URL` under `baseUrl`                          | the `Response`                                                                                          |
+| `getState()`, `subscribe(listener)`                                   | none                                                       | the state; an unsubscribe function                                                                      |
+| `retryAfterSeconds()`                                                 | none                                                       | seconds until credential requests are accepted again                                                    |
+| `dispose()`                                                           | none                                                       | stops timers and the cross-tab channel; see below                                                       |
 
 ### Concurrency
 

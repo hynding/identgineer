@@ -62,7 +62,8 @@ export type ThrottleGroup =
   | "confirmation"
   | "provider"
   | "refresh"
-  | "password-change";
+  | "password-change"
+  | "account-deletion";
 
 export interface FakeRoute {
   readonly method: string;
