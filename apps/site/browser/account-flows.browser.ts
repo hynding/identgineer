@@ -7,6 +7,7 @@ import {
   signInThroughForm,
   storedText,
 } from "./account-page";
+import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { hydrated } from "./pages";
 import { watchPage } from "./watch-page";
@@ -291,6 +292,89 @@ test.describe("resetting a password @account-flows", () => {
         "This link is not a reset link",
       );
       await expect(page.getByRole("button", { name: "Send reset link" })).toBeVisible();
+    });
+  }
+});
+
+test.describe("changing the address @account-flows", () => {
+  const NEW_EMAIL = "ada.new@example.com";
+
+  /** Asks for the change from the profile, signed in, and gives the code the link carries. */
+  async function askForChange(page: Page, backend: Awaited<ReturnType<typeof fakeBackend>>) {
+    backend.addUser();
+    await backend.signIn();
+    await openAccount(page, "/account/");
+    const form = page.locator("idg-profile").locator('form[part="email"]');
+    await form.getByLabel("New email address").fill(NEW_EMAIL);
+    await form.getByLabel("Current password").fill(PASSWORD);
+    await form.getByRole("button", { name: "Send a confirmation link" }).click();
+    await expect(page.locator("idg-profile").locator('[part="email-pending"]')).toContainText(
+      NEW_EMAIL,
+    );
+    expect(backend.identity.findUser(ADA.email)).toBeDefined();
+    return backend.identity.emailChangeCode(NEW_EMAIL) ?? "";
+  }
+
+  test("asks from the profile, confirms from the link with the code taken out of the address, and the new address signs in", async ({
+    page,
+    context,
+  }) => {
+    const backend = await fakeBackend(context);
+    const code = await askForChange(page, backend);
+    expect(code).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    await openAccount(page, `/account/email/?code=${code}`);
+    expect(new URL(page.url()).search).toBe("");
+    expect(await page.evaluate(() => location.href)).not.toContain(code);
+    expect(backend.identity.findUser(ADA.email)).toBeDefined();
+    await page.getByRole("button", { name: "Confirm the new address" }).click();
+    const result = page.locator(".account-email-result");
+    await expect(result).toContainText(`The account's address is now ${NEW_EMAIL}.`);
+    await expect(result).toBeFocused();
+    expect(backend.identity.findUser(NEW_EMAIL)).toBeDefined();
+    expect(backend.identity.activeSessionCount(NEW_EMAIL)).toBe(0);
+    await expectAccountLink(page, "Sign in", "/account/sign-in/");
+    await result.getByRole("link", { name: "Sign in" }).click();
+    await landsOn(page, "/account/sign-in/");
+    await signInThroughForm(page, { email: NEW_EMAIL, password: PASSWORD });
+    await landsOn(page, "/account/");
+  });
+
+  test("refuses a link used already, and changes nothing more", async ({ page, context }) => {
+    const backend = await fakeBackend(context);
+    const code = await askForChange(page, backend);
+    for (const said of [
+      `The account's address is now ${NEW_EMAIL}.`,
+      "This link is not valid, or has expired",
+    ]) {
+      await openAccount(page, `/account/email/?code=${code}`);
+      await page.getByRole("button", { name: "Confirm the new address" }).click();
+      await expect(page.locator(".account-email-result")).toContainText(said);
+    }
+    await expect(page.locator(".account-email-result").getByRole("link")).toHaveAttribute(
+      "href",
+      "/account/",
+    );
+  });
+
+  for (const search of ["", "?code=%3Cb%3Ex%3C%2Fb%3E", "?code=a&code=b", "?code=short"]) {
+    test(`says a link with "${search}" is not a confirmation link, sends nothing, and writes none of it in the page`, async ({
+      page,
+      context,
+    }) => {
+      const backend = await fakeBackend(context);
+      const before = backend.identity.requests.length;
+      await openAccount(page, `/account/email/${search}`);
+      expect(new URL(page.url()).search).toBe("");
+      await expect(page.locator(".account-email-result")).toContainText(
+        "This link is not a link to confirm an address",
+      );
+      await expect(page.getByRole("button", { name: "Confirm the new address" })).toHaveCount(0);
+      expect(await page.locator("b").count()).toBe(0);
+      expect(
+        backend.identity.requests
+          .slice(before)
+          .filter((request) => request.path.includes("email-change")),
+      ).toEqual([]);
     });
   }
 });

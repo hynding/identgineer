@@ -56,8 +56,9 @@ describe("page metadata", () => {
     }
   });
 
-  it("keeps the reset page's address, which holds a reset code, out of referrers, and no other's", () => {
+  it("keeps the addresses of the reset page and the address confirmation, which hold a code, out of referrers, and no other's", () => {
     expect(pageMetadata(page("account/reset/index.html"), SITE).referrer).toBe("no-referrer");
+    expect(pageMetadata(page("account/email/index.html"), SITE).referrer).toBe("no-referrer");
     for (const file of ["index.html", "404.html", "account/index.html", "dashboard/index.html"]) {
       expect(pageMetadata(page(file), SITE).referrer, file).toBeUndefined();
     }
