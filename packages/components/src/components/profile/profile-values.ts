@@ -68,6 +68,16 @@ function isCalendarDate(year: number, month: number, day: number): boolean {
 }
 
 const TIME_STYLE: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" };
+// A date style cannot name the era, and draws year 0 (1 BC) as year 1: before year 1 the parts are
+// named one by one, with the era.
+const ERA_STYLE: Intl.DateTimeFormatOptions = {
+  era: "short",
+  year: "numeric",
+  month: "short",
+  day: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+};
 
 /**
  * A time from the backend in the page's language, or nothing when it is not a date and time: a
@@ -81,13 +91,17 @@ export function formatTime(value: string, locale: string | undefined): string | 
   }
   const time = new Date(value);
   if (Number.isNaN(time.getTime())) return undefined;
-  return dateTimeFormat(locale).format(time);
+  // The year where the time is drawn, the browser's time zone, which the formatter uses too.
+  return dateTimeFormat(locale, time.getFullYear() < 1 ? ERA_STYLE : TIME_STYLE).format(time);
 }
 
-function dateTimeFormat(locale: string | undefined): Intl.DateTimeFormat {
+function dateTimeFormat(
+  locale: string | undefined,
+  style: Intl.DateTimeFormatOptions,
+): Intl.DateTimeFormat {
   try {
-    return new Intl.DateTimeFormat(locale, TIME_STYLE);
+    return new Intl.DateTimeFormat(locale, style);
   } catch {
-    return new Intl.DateTimeFormat(undefined, TIME_STYLE);
+    return new Intl.DateTimeFormat(undefined, style);
   }
 }
