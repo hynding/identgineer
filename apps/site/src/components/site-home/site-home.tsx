@@ -2,7 +2,7 @@ import { Component, Prop, State, h } from "@stencil/core";
 import { REGISTRY, applyVariations, shuffleVariations } from "@identgineer/variations";
 import { isOverview, linkableRoutes } from "../../routes";
 import { describeLook, lookCount } from "../../shell/appearance";
-import { HERO_END_ID } from "../../shell/first-paint";
+import { HERO_END_ID } from "./hero-end";
 import { DashboardFigures, SignInPreview, ThemeTiles, VISITS_PER_DAY } from "../../shell/showcase";
 import { SiteShell, openAppearance } from "../../shell/site-shell";
 

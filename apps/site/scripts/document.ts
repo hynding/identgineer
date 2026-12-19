@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import type { PageComponent } from "../src/routes.ts";
-import { firstPaintWaitsFor } from "../src/shell/first-paint.ts";
+import { HERO_END_ID } from "../src/components/site-home/hero-end.ts";
+import { HEADER_END_ID } from "../src/shell/first-paint.ts";
 import type { PageMetadata } from "./metadata.ts";
 
 /** A script of the site's own, by its path, and the integrity its bytes are checked against. */
@@ -98,6 +99,11 @@ export function withPolicy(document: string, place: string, policy: string): str
     throw new Error("A document must hold the place for its policy exactly once");
   }
   return parts.join(`content="${policy}"`);
+}
+
+/** The ids of the elements a page's first paint waits for, by the page's component. */
+function firstPaintWaitsFor(component: string): readonly string[] {
+  return component === "site-home" ? [HEADER_END_ID, HERO_END_ID] : [HEADER_END_ID];
 }
 
 function meta(attribute: "name" | "property", key: string, content: string): string {
