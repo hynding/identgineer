@@ -5,6 +5,8 @@ limit packed-bytes 91000
 limit unpacked-bytes 311000
 LICENSE
 README.md
+dist/account-deletion-operations.d.ts
+dist/account-deletion-operations.js
 dist/account-operations.d.ts
 dist/account-operations.js
 dist/alarm.d.ts
@@ -33,6 +35,10 @@ dist/index.d.ts
 dist/index.js
 dist/input-checks.d.ts
 dist/input-checks.js
+dist/lazy-module.d.ts
+dist/lazy-module.js
+dist/lazy-operations.d.ts
+dist/lazy-operations.js
 dist/locks.d.ts
 dist/locks.js
 dist/map-error.d.ts

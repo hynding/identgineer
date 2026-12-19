@@ -59,7 +59,7 @@ export interface ChangePasswordInput {
   readonly passwordConfirmation: string;
 }
 
-const WRONG_CURRENT_PASSWORD = "The provided current password is invalid";
+export const WRONG_CURRENT_PASSWORD = "The provided current password is invalid";
 
 export interface DeleteAccountInput {
   /** The account's current password: a copied token alone deletes nothing. */
@@ -85,7 +85,7 @@ const isNeutralRegistration = (body: unknown): boolean =>
   !Object.hasOwn(body, "user");
 
 /** A validation error without field errors is the backend refusing a code or a password. */
-const isRefusedSecret = (response: ApiResponse): boolean =>
+export const isRefusedSecret = (response: ApiResponse): boolean =>
   response.status === 400 &&
   errorName(response) === "ValidationError" &&
   fieldsOf(response).length === 0;
@@ -239,42 +239,5 @@ export const changePassword =
       if (!response.ok) throw failureOf(response, context.clock.now());
       // Every session of the account ended on the server; this answer carries the new one.
       await signInFrom(context, response, ticket);
-    });
-  };
-
-/**
- * Deletes the signed-in account (camis' DELETE /api/users/me): its own rows, its sessions and its
- * tokens go with it, in one transaction on the server. Needs the current password, and counts a
- * wrong one as a failed sign-in. Afterwards this tab is signed out and the other tabs are told.
- */
-export const deleteAccount =
-  (context: ClientContext) =>
-  async (input: DeleteAccountInput): Promise<void> => {
-    requireObject(input);
-    requireValid(
-      { password: isFilled(input.password) && isCheckedPassword(input.password) },
-      { nameFields: true },
-    );
-    context.throttle.check();
-    // It ends every session, so it takes its turn like a sign-out: nothing refreshes meanwhile.
-    const ticket = context.session.ticket("session");
-    return context.exclusive(async () => {
-      if (!context.session.valid(ticket)) throw new IdentityError("unauthorized");
-      const response = await context.authorizedRequest({
-        method: "DELETE",
-        path: "/api/users/me",
-        body: { password: input.password },
-      });
-      // camis' words for a wrong password; any other refusal (its delete failing) is not one.
-      if (
-        isRefusedSecret(response) &&
-        readErrorEnvelope(response.body)?.message === WRONG_CURRENT_PASSWORD
-      ) {
-        context.throttle.signInFailed();
-        throw new IdentityError("invalid-credentials");
-      }
-      if (!response.ok) throw failureOf(response, context.clock.now());
-      context.signedOut("user");
-      context.crossTab.announce("signed-out");
     });
   };

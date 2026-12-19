@@ -1,7 +1,6 @@
 import {
   changePassword,
   confirmEmail,
-  deleteAccount,
   register,
   requestPasswordReset,
   resendConfirmation,
@@ -16,19 +15,20 @@ import {
   type ResetPasswordInput,
 } from "./account-operations.ts";
 import { authorizedFetch } from "./authorized-fetch.ts";
-import {
-  cancelEmailChange,
-  confirmEmailChange,
-  pendingEmailChange,
-  requestEmailChange,
-  resendEmailChange,
-  type ConfirmEmailChangeInput,
-  type EmailChangeInput,
-  type EmailChanged,
-  type PendingEmailChange,
+import type {
+  ConfirmEmailChangeInput,
+  EmailChangeInput,
+  EmailChanged,
+  PendingEmailChange,
 } from "./email-change-operations.ts";
 import { IdentityError } from "./identity-error.ts";
-import { createClientContext, type IdentityClientOptions } from "./client-context.ts";
+import { lazyModule } from "./lazy-module.ts";
+import type * as LazyOperations from "./lazy-operations.ts";
+import {
+  createClientContext,
+  type ClientContext,
+  type IdentityClientOptions,
+} from "./client-context.ts";
 import { signIn, type SignInInput } from "./credential-operations.ts";
 import { getProfile, saveProfile } from "./profile-operations.ts";
 import {
@@ -143,6 +143,16 @@ export const createIdentityClient = (options: IdentityClientOptions): IdentityCl
       if (!context.isActive()) throw disposedError();
       return operation(...args);
     };
+  // Fetched on first use: only the account's own page changes its address or deletes it.
+  const lazyOperations = lazyModule(() => import("./lazy-operations.ts"));
+  const later =
+    <A extends unknown[], R>(
+      pick: (
+        operations: typeof LazyOperations,
+      ) => (context: ClientContext) => (...args: A) => Promise<R>,
+    ) =>
+    async (...args: A): Promise<R> =>
+      pick(await lazyOperations())(context)(...args);
   const reevaluateOnSignIn = reevaluate(context);
   context.onOtherTabSignedIn(() => {
     reevaluateOnSignIn().catch(() => undefined);
@@ -156,12 +166,12 @@ export const createIdentityClient = (options: IdentityClientOptions): IdentityCl
     confirmEmail: live(confirmEmail(context)),
     resendConfirmation: live(resendConfirmation(context)),
     changePassword: live(changePassword(context)),
-    deleteAccount: live(deleteAccount(context)),
-    requestEmailChange: live(requestEmailChange(context)),
-    pendingEmailChange: live(pendingEmailChange(context)),
-    resendEmailChange: live(resendEmailChange(context)),
-    cancelEmailChange: live(cancelEmailChange(context)),
-    confirmEmailChange: live(confirmEmailChange(context)),
+    deleteAccount: live(later((operations) => operations.deleteAccount)),
+    requestEmailChange: live(later((operations) => operations.requestEmailChange)),
+    pendingEmailChange: live(later((operations) => operations.pendingEmailChange)),
+    resendEmailChange: live(later((operations) => operations.resendEmailChange)),
+    cancelEmailChange: live(later((operations) => operations.cancelEmailChange)),
+    confirmEmailChange: live(later((operations) => operations.confirmEmailChange)),
     retryAfterSeconds: context.throttle.remainingSeconds,
     currentUser: live(currentUser(context)),
     listSessions: live(listSessions(context)),
