@@ -21,7 +21,20 @@ type Mode =
   | { readonly kind: "idle" }
   | { readonly kind: "renaming"; readonly error?: string }
   | { readonly kind: "key"; readonly key: string }
-  | { readonly kind: "removing" };
+  | { readonly kind: "removing"; readonly events: EventCount };
+
+/** The events a removal would delete: being counted, counted, or not to be read. */
+type EventCount = number | "counting" | "unknown";
+
+const EVENT_COUNT = new Intl.NumberFormat("en");
+
+/** What the removal's confirmation says goes with the property's events. */
+function eventsGone(events: EventCount): string {
+  if (events === "counting") return "Counting its events…";
+  const consent = "and the consent its visitors gave, are deleted with it, for good.";
+  if (events === "unknown") return `Its events, however many, ${consent}`;
+  return `Its ${EVENT_COUNT.format(events)} ${events === 1 ? "event" : "events"}, ${consent}`;
+}
 
 interface CreateErrors {
   readonly name?: string;
@@ -224,6 +237,25 @@ export class SitePropertiesView {
     }
   }
 
+  /** Asks to confirm a removal, and counts the events it would delete meanwhile. */
+  private async startRemoval(property: TrackedProperty): Promise<void> {
+    const manager = this.manager;
+    if (manager === undefined) return;
+    this.setMode(property.id, { kind: "removing", events: "counting" });
+    this.focusNext = `[data-property="${property.id}"] .property-keep`;
+    let events: EventCount;
+    try {
+      events = await manager.countEvents(property.id);
+    } catch {
+      // The removal does not need the count, so it is still offered, saying the events go too.
+      events = "unknown";
+    }
+    // Only while that confirmation is still the one shown.
+    if (this.mode(property.id).kind === "removing") {
+      this.setMode(property.id, { kind: "removing", events });
+    }
+  }
+
   private async remove(property: TrackedProperty): Promise<void> {
     const manager = this.manager;
     if (manager === undefined || this.busy) return;
@@ -240,12 +272,7 @@ export class SitePropertiesView {
       this.focusNext = "form.property-create idg-input[name='name']";
     } catch (failure) {
       this.setMode(property.id, { kind: "idle" });
-      this.fail(
-        property.id,
-        writeCode(failure) === "refused"
-          ? `${property.name} has received events, and a property with events cannot be removed yet.`
-          : writeFailure(failure),
-      );
+      this.fail(property.id, writeFailure(failure));
     } finally {
       this.busy = false;
     }
@@ -397,6 +424,10 @@ export class SitePropertiesView {
             Remove {name}? Its settings and its key go with it, and a site that still sends with the
             key is refused.
           </p>
+          {/* Drawn with the confirmation and filled in place, so the count is announced. */}
+          <p class="property-remove-count" role="status">
+            {eventsGone(mode.events)}
+          </p>
           <idg-cluster gap="s">
             <idg-button
               variant="danger"
@@ -445,10 +476,7 @@ export class SitePropertiesView {
             class="property-remove-start"
             variant="ghost"
             size="sm"
-            onClick={() => {
-              this.setMode(property.id, { kind: "removing" });
-              this.focusNext = `[data-property="${property.id}"] .property-keep`;
-            }}
+            onClick={() => void this.startRemoval(property)}
           >
             Remove<span class="visually-hidden"> {name}</span>
           </idg-button>

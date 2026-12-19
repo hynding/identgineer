@@ -139,7 +139,8 @@ export function createCmsPropertyManager(options: CmsPropertyManagerOptions): Cm
 
   /** The answer's data and meta, or undefined for a delete; a refusal for anything else. */
   const answer = async (request: Call): Promise<{ data: unknown; meta: unknown } | undefined> => {
-    const query = new URLSearchParams(request.query);
+    const query = new URLSearchParams();
+    for (const [key, value] of request.query ?? []) query.append(key, value);
     request.fields.forEach((field, index) => {
       query.append(`fields[${String(index)}]`, field);
     });

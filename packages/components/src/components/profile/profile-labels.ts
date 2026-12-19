@@ -133,10 +133,9 @@ export const PROFILE_LABELS: ProfileLabels = {
   emailUnavailable: "The address change could not be read.",
   deleteHeading: "Delete the account",
   deleteStatement:
-    "Deleting the account removes, at once and for good: your profile, your brand kits, your properties with their settings and ingest keys, and every session and sign-in token. An avatar image you uploaded stays in the media library until an administrator removes it. While one of your properties holds events, the account cannot be deleted.",
+    "Deleting the account removes, at once and for good: your profile, your brand kits, your properties with their settings, ingest keys, events and the consent their visitors gave, a change of address still waiting, and every session and sign-in token. An avatar image you uploaded stays in the media library until an administrator removes it.",
   deleteAccount: "Delete the account for good",
-  deleteRefused:
-    "The account was not deleted. If one of your properties has received events, it cannot be deleted yet.",
+  deleteRefused: "The account was not deleted: the CMS refused it. Try again in a moment.",
   sessionsHeading: "Where you are signed in",
   thisDevice: "This device",
   unknownDevice: "Unknown device",
