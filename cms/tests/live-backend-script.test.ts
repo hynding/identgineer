@@ -254,6 +254,23 @@ describe("cms/scripts/live-backend.js", () => {
   );
 
   it(
+    "links every server's address changes to the site's page, and relaxes their rates for the run's many requests",
+    { timeout: 30_000 },
+    () => {
+      const setup = fake();
+      expect(runFake(setup, [NODE, "-e", ""]).status).toBe(0);
+      for (const server of booted(setup.records("server.jsonl"))) {
+        expect([
+          server.env.IDG_EMAIL_CHANGE_URL,
+          server.env.CAMIS_ENDPOINT_REQUEST_EMAIL_CHANGE_THROTTLE_PER_MINUTE,
+          server.env.CAMIS_ENDPOINT_RESEND_EMAIL_CHANGE_THROTTLE_PER_MINUTE,
+          server.env.CAMIS_ENDPOINT_CONFIRM_EMAIL_CHANGE_THROTTLE_PER_MINUTE,
+        ]).toEqual(["http://127.0.0.1:5173/account/email/", "1000", "1000", "1000"]);
+      }
+    },
+  );
+
+  it(
     "runs the ingestion, summary, security, deploy and account PHPUnit tests in the app with the shared vector files",
     { timeout: 30_000 },
     () => {

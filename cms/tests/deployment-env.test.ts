@@ -184,12 +184,13 @@ describe(".env.example, strapi-php's deployment settings for the identity SDK", 
     expect(idle).toBeLessThanOrEqual(absolute);
   });
 
-  it.each(["CAMIS_EMAIL_RESET_PASSWORD_URL", "CAMIS_EMAIL_CONFIRMATION_REDIRECTION"])(
-    "points %s at the site over https",
-    (key) => {
-      expect(settings.get(key)?.value).toMatch(/^https:\/\/identgineer\.example\.com\//);
-    },
-  );
+  it.each([
+    "CAMIS_EMAIL_RESET_PASSWORD_URL",
+    "CAMIS_EMAIL_CONFIRMATION_REDIRECTION",
+    "IDG_EMAIL_CHANGE_URL",
+  ])("points %s at the site over https", (key) => {
+    expect(settings.get(key)?.value).toMatch(/^https:\/\/identgineer\.example\.com\//);
+  });
 
   // config/sanctum.php in the generated app has 'expiration' => null and reads no variable.
   it("does not set SANCTUM_TOKEN_EXPIRATION, which strapi-php does not read", () => {
