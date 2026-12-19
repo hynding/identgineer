@@ -65,6 +65,8 @@ dist/page-environment.d.ts
 dist/page-environment.js
 dist/parse-tracking-batch.d.ts
 dist/parse-tracking-batch.js
+dist/property-name.d.ts
+dist/property-name.js
 dist/queue-persistence.d.ts
 dist/queue-persistence.js
 dist/random-token.d.ts

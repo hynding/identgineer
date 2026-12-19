@@ -101,6 +101,14 @@ describe("importing the package", () => {
     expect([...reached].filter((file) => file.includes("dashboard"))).toEqual([]);
   });
 
+  it("checks a property's name from a module that imports nothing", async () => {
+    // The account's property form reaches this check from every page that loads the account; an
+    // import here would pull its module, and the wire format behind it, out of the shared chunk.
+    const { readFileSync } = await import("node:fs");
+    const source = readFileSync(new URL("./property-name.ts", import.meta.url), "utf8");
+    expect(source).not.toMatch(/^\s*(import|export)\b[^;]*\bfrom\b/m);
+  });
+
   it("keeps the wire format free of any browser API", async () => {
     const { readFileSync } = await import("node:fs");
     for (const file of [

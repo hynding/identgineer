@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { isVisiblePropertyName as clientIsVisible } from "../../packages/tracking/src/cms-property-manager";
+import { isVisiblePropertyName as clientIsVisible } from "../../packages/tracking/src/property-name";
 import { isVisiblePropertyName } from "../protected/src/middlewares/require-visible-property-name";
 import { INVISIBLE_NAME_RANGES } from "../protected/src/middlewares/invisible-name-table";
 import {
