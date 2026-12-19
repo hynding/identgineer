@@ -37,6 +37,14 @@ const FORMS = [
     form: 'idg-password-reset[mode="request"]',
     checks: false,
   },
+  // The confirmation of a new address asks no one who is signed in either, and its prerendered page
+  // is drawn as for a link with a code, the link a visitor opens.
+  {
+    name: "confirming a new address",
+    path: `/account/email/?code=${"Q".repeat(43)}`,
+    form: ".account-email",
+    checks: false,
+  },
 ] as const;
 
 /** The smallest phone in common use, and a desktop window. */
