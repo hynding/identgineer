@@ -1,7 +1,11 @@
 import { Build, Component, Listen, Prop, State, h } from "@stencil/core";
 import type { IdentityClient, IdentityState } from "@identgineer/identity";
 import { validatedSource, type DashboardSource } from "@identgineer/components";
-import { createCmsDashboardSource } from "@identgineer/tracking/dashboard";
+import {
+  createCmsDashboardSource,
+  createCmsPropertyManager,
+  type CmsPropertyManager,
+} from "@identgineer/tracking/dashboard";
 import { accessOf, type Access, type AccessInput } from "../../account/access";
 import type { SiteBackend } from "../../account/backend";
 import { pageBackend } from "../../account/page-backend";
@@ -77,6 +81,7 @@ export class SiteAccountPage {
   private backend: SiteBackend | undefined;
   private client: IdentityClient | undefined;
   private source: DashboardSource | undefined;
+  private manager: CmsPropertyManager | undefined;
   private resetCode: ResetCode = { kind: "none" };
   private redirected = false;
   /**
@@ -98,6 +103,10 @@ export class SiteAccountPage {
     this.source = validatedSource(
       createCmsDashboardSource({ baseUrl: this.backend.baseUrl, fetch: client.authorizedFetch }),
     );
+    this.manager = createCmsPropertyManager({
+      baseUrl: this.backend.baseUrl,
+      fetch: client.authorizedFetch,
+    });
     this.identity = client.getState();
     this.unsubscribe = client.subscribe((state) => {
       // Signed in after the page knew the visitor as signed out: on the registration page, that is
@@ -375,7 +384,7 @@ export class SiteAccountPage {
       case "profile":
         return this.renderProfile(client);
       case "properties":
-        return <site-properties-view source={source} backend={backend} />;
+        return <site-properties-view source={source} backend={backend} manager={this.manager} />;
       case "dashboard":
         return <site-dashboard-view source={source} />;
     }

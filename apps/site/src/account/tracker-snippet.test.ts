@@ -14,7 +14,7 @@ describe("the snippet that adds the tracker to a property's pages", () => {
         "",
         "const tracker = createTracker({",
         '  endpoint: "https://cms.example.com/cms/api/ingest/events",',
-        `  writeKey: "${KEY_PLACEHOLDER}", // the property's ingest key, from the CMS`,
+        `  writeKey: "${KEY_PLACEHOLDER}", // the property's ingest key`,
         "  consentVersion: 1,",
         "  autoPageViews: true,",
         "  events: {},",
@@ -33,5 +33,14 @@ describe("the snippet that adds the tracker to a property's pages", () => {
       origin: "https://cms.example.com",
     });
     expect(snippet).toContain('endpoint: "https://cms.example.com/a%22b/api/ingest/events",');
+  });
+
+  it("holds a property's key when given one, as a JSON string", () => {
+    const backend = { baseUrl: "https://cms.example.com/", origin: "https://cms.example.com" };
+    const key = `pk_${"a1".repeat(20)}`;
+    expect(trackerSnippet(backend, key)).toContain(
+      `  writeKey: "${key}", // the property's ingest key`,
+    );
+    expect(trackerSnippet(backend, 'pk_"x')).toContain('writeKey: "pk_\\"x",');
   });
 });

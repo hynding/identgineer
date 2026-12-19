@@ -136,7 +136,11 @@ test.describe("the properties page @account-data", () => {
       "Write the site's host name alone, in lower case, such as shop.example.com.",
     );
     await expect(form.getByLabel("Name")).toBeFocused();
-    expect(backend.requests.filter((request) => request.method === "POST")).toEqual([]);
+    expect(
+      backend.requests.filter(
+        (request) => request.path === "/api/properties" && request.method === "POST",
+      ),
+    ).toEqual([]);
   });
 
   test("renames a property, shows its key on purpose, and removes it once asked to confirm", async ({
