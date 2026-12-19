@@ -119,7 +119,8 @@ export const PROFILE_LABELS: ProfileLabels = {
     "A link goes to the new address, and your current address is told. Once the link is opened, the new address is the account's, every session signs out, and you sign in with the new address.",
   newEmail: "New email address",
   newEmailRequired: "Enter the new email address.",
-  newEmailInvalid: "Enter an email address, such as name@example.com.",
+  newEmailInvalid:
+    "Enter an email address in ASCII, such as name@example.com, with an international domain in its xn-- form.",
   newEmailUnchanged: "This is already your address.",
   requestEmailChange: "Send a confirmation link",
   emailPending:
