@@ -236,25 +236,39 @@ held to `cms/tests/fixtures/property-summary-vectors.json`.
   `src/credential-change/credential-change.ts`, set up at boot from `src/extensions/email/strapi-server.ts`
   (camis writes `src/index.ts` and users-permissions' extension, and nothing for the email plugin),
   keeps the second an account's password or address last changed in Strapi's core store
-  (`plugin_credential-changes_<id>`, which no API reads or writes; a database lifecycle of the user,
-  so a change made in the admin panel counts too) and refuses, with the answer an invalid token gets
-  (401 "Missing or invalid credentials"), any token whose `iat` is in or before that second, in
-  `legacy-support` and in refresh mode alike. A change answers at once, with no wait inside its
-  transaction: in `legacy-support` the token a password change or a reset answers with is issued, by
-  the process that made the change, for the second after it, and a further change within that
-  second is stamped with the second after, so that token is refused in turn; in refresh mode Strapi
-  ends the account's sessions and opens one for that token, so a token of the change's second is
-  taken while its session is open (one more query, for a token of that second alone; a password set
-  in the admin panel ends no session, so there a token issued earlier in that same second is taken). Issue times are whole
-  seconds of each process's clock: Strapi processes whose clocks differ may take a token issued just
-  before a change (a clock ahead) or refuse one issued just after it (a clock behind), so keep them
-  in step (NTP). In legacy-support a token another process issues within the change's second (a sign-in
-  there right after a confirmation) is refused too, and its holder signs in again. Every request with a token Strapi has verified reads the stamp from the core store
-  (one query); a request without a token, or with one Strapi refuses, reads nothing; admin and API tokens are not
-  users-permissions tokens and are not touched. Refresh mode's refresh tokens are revoked by Strapi
-  on a password change or reset, and by the confirmation of an address change
-  (`invalidateRefreshToken`). Tested in `cms/tests/credential-change-strapi.test.ts`, and on
-  strapi-php by `packages/identity/src/live-contract/credential-change.live.test.ts`.
+  (`plugin_credential-changes_<id>`, which no API reads or writes) from a database lifecycle of the
+  user, so a change made in the admin panel counts too, and refuses, with the answer an invalid
+  token gets (401 "Missing or invalid credentials"), any token whose `iat` is in or before that
+  second, in `legacy-support` and in refresh mode alike. In refresh mode the same lifecycle also
+  ends every session of the account (`invalidateRefreshToken`) once the change is written, wherever
+  it was made, so no refresh token from before it can be exchanged; users-permissions' password
+  change and reset end them again and then open the session they answer with, and the
+  confirmation of an address change ends them again too. A change answers at once, with no wait
+  inside its transaction. Which tokens survive a change made in second S:
+  - `legacy-support`: the token the password change or the reset answers with, which the request
+    that made the change (each Strapi request runs in its own async context) issues for S+1; a
+    further change within S is stamped S+1, so that token is refused in turn. Every other token
+    issued in S, by any request or process, keeps its own `iat` and is refused, a sign-in with the
+    new password just after the change included: its holder signs in again.
+  - refresh mode: the tokens of the session the password change or the reset opens; an access
+    token of S is taken only while its session is open (one more query, for a token of that second
+    alone).
+  - Both modes, and strapi-php in both: a sign-in whose check of the old password finished before
+    the change was written and whose token is issued after it (the window is the time the sign-in
+    takes to check the password's hash) is taken, if issued after S in `legacy-support`, in any
+    second in refresh mode (its session opens after the others were ended), and on strapi-php
+    (its token is created after the change deleted the others). On Strapi 5.48, of 36 sign-ins
+    with the old password sent alongside 12 changes, 5 got a token in each mode: `legacy-support`
+    refused all 5 (each issued in S), refresh mode took one.
+
+  Issue times are whole seconds of each process's clock: Strapi processes whose clocks differ may
+  take a token issued just before a change (a clock ahead) or refuse one issued just after it (a
+  clock behind), so keep them in step (NTP). Every request with a token Strapi has verified reads
+  the stamp from the core store (one query); a request without a token, or with one Strapi refuses,
+  reads nothing; admin and API tokens are not users-permissions tokens and are not touched. Tested
+  in `cms/tests/credential-change-strapi.test.ts`, and on strapi-php by
+  `packages/identity/src/live-contract/credential-change.live.test.ts`.
+
 - `PurgeExpiredEvents` (daily) deletes, for each property, the events older than its
   `retentionDays`. It deletes in bulk, so no per-entry webhook or lifecycle runs. A property whose
   `retentionDays` is below 1 or not a whole number (only a row written past the model's 1 to 400)
