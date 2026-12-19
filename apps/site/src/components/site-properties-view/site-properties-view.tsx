@@ -67,6 +67,17 @@ function hostOf(property: TrackedProperty): string | undefined {
 }
 
 /**
+ * A host with a chance to break after each dot: its labels, each ending in its dot but the last,
+ * a `<wbr>` between them, so a host too long for its card breaks between labels before inside one.
+ */
+function hostLabels(host: string) {
+  const labels = host.split(".");
+  return labels.map((label, index) =>
+    index === labels.length - 1 ? label : [`${label}.`, <wbr />],
+  );
+}
+
+/**
  * The signed-in visitor's properties, as the dashboard's source lists them (a name and a domain,
  * never the ingest key), each with a link to its dashboard, and the snippet that adds the tracker to
  * a site. Every name and domain is text from the backend and is drawn as text, isolated in `<bdi>`.
@@ -530,7 +541,7 @@ export class SitePropertiesView {
               </h2>
               {host === undefined ? null : (
                 <p class="property-host">
-                  <bdi>{host}</bdi>
+                  <bdi>{hostLabels(host)}</bdi>
                 </p>
               )}
               <idg-button

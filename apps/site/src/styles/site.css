@@ -3140,13 +3140,26 @@ site-account-link {
   overflow-wrap: anywhere;
 }
 
+/* A host is up to 253 characters, set in mono. It breaks where it has to, between its labels first
+   (the view puts a <wbr> after each dot), then after a hyphen, and counts each label whole where
+   what holds it sizes itself by its content, so its card is as wide as its longest label where
+   there is room. Only in a window narrow against the text (no wider than thirty times the page's
+   text size) is the room the card has the most the host may take, and a label longer than that
+   breaks anywhere inside it. */
 .site-layout .property-host {
   margin: 0;
   max-inline-size: 100%;
   color: var(--idg-color-text-muted);
   font-family: var(--idg-font-family-mono);
   font-size: calc(var(--idg-font-size-step-neg1) * var(--idg-ux-type-scale));
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+}
+
+@media (width <= 30rem) {
+  .site-layout .property-host {
+    inline-size: max-content;
+    overflow-wrap: anywhere;
+  }
 }
 
 /* Adding a property, and the snippet with the key of the one just added. */
