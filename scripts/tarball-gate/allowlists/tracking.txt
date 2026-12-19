@@ -21,6 +21,12 @@ dist/cms-dashboard-source.d.ts
 dist/cms-dashboard-source.js
 dist/cms-dashboard-types.d.ts
 dist/cms-dashboard-types.js
+dist/cms-http.d.ts
+dist/cms-http.js
+dist/cms-property-error.d.ts
+dist/cms-property-error.js
+dist/cms-property-manager.d.ts
+dist/cms-property-manager.js
 dist/code-point-length.d.ts
 dist/code-point-length.js
 dist/consent-asking.d.ts
