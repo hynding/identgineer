@@ -187,7 +187,8 @@ held to `cms/tests/fixtures/property-summary-vectors.json`.
   way: on strapi-php by the model (`PropertyNames::register`, from `AppServiceProvider`), which the
   admin panel's form, the MCP tools and code added later save through, its error shown under the
   form's `data.name`; on Strapi by a lifecycle on Property (`refuseInvisiblePropertyNames`, set up
-  from the email plugin's extension), which the Content Manager writes through. The admin forms
+  from the email plugin's extension), which the Content Manager writes through (Strapi logs each refusal there as an error, as it logs
+  any error that is not its own class). The admin forms
   take any other name of 1 to 80 characters, in any script: the model declares no pattern on the
   name, as strapi-php's Filament form tests a pattern without the `u` flag, byte by byte.
   `cms/tests/property-name-strapi.test.ts` runs both checks over `@identgineer/tracking`'s
@@ -238,9 +239,18 @@ held to `cms/tests/fixtures/property-summary-vectors.json`.
   (`plugin_credential-changes_<id>`, which no API reads or writes; a database lifecycle of the user,
   so a change made in the admin panel counts too) and refuses, with the answer an invalid token gets
   (401 "Missing or invalid credentials"), any token whose `iat` is in or before that second, in
-  `legacy-support` and in refresh mode alike. A change answers only once its second is over, so the
-  token a password change or a reset answers with, issued after it, is the one that works. Only a
-  request with a token Strapi has verified reads the stamp (one query); admin and API tokens are not
+  `legacy-support` and in refresh mode alike. A change answers at once, with no wait inside its
+  transaction: in `legacy-support` the token a password change or a reset answers with is issued, by
+  the process that made the change, for the second after it, and a further change within that
+  second is stamped with the second after, so that token is refused in turn; in refresh mode Strapi
+  ends the account's sessions and opens one for that token, so a token of the change's second is
+  taken while its session is open (one more query, for a token of that second alone; a password set
+  in the admin panel ends no session, so there a token issued earlier in that same second is taken). Issue times are whole
+  seconds of each process's clock: Strapi processes whose clocks differ may take a token issued just
+  before a change (a clock ahead) or refuse one issued just after it (a clock behind), so keep them
+  in step (NTP). In legacy-support a token another process issues within the change's second (a sign-in
+  there right after a confirmation) is refused too, and its holder signs in again. Every request with a token Strapi has verified reads the stamp from the core store
+  (one query); a request without a token, or with one Strapi refuses, reads nothing; admin and API tokens are not
   users-permissions tokens and are not touched. Refresh mode's refresh tokens are revoked by Strapi
   on a password change or reset, and by the confirmation of an address change
   (`invalidateRefreshToken`). Tested in `cms/tests/credential-change-strapi.test.ts`, and on

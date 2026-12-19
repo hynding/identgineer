@@ -134,7 +134,6 @@ const fakeStrapi = (mode: "legacy-support" | "refresh" = "legacy-support") => {
     const event = { model: { uid: USER }, params: { where: { id }, data: { ...data } }, state: {} };
     await subscriber?.beforeUpdate?.(event);
     Object.assign(users.get(id) ?? {}, event.params.data);
-    await subscriber?.afterUpdate?.(event);
   };
 
   /** A delete as Strapi's query engine runs it: the row gone, then its lifecycle. */
@@ -207,6 +206,26 @@ describe("tokens from before an account's last change of credentials, on Strapi"
     // A second later the issue time is the clock's again.
     fake.later(1000);
     expect(fake.issue(1)).toBe(tokenOf({ id: 1, iat: second(NOON) + 1 }));
+  });
+
+  it("refuses the token a change answered with once a second change follows in its second", async () => {
+    const fake = setUp();
+    await fake.update(1, { password: "new" });
+    const first = fake.issue(1);
+    await fake.update(1, { resetPasswordToken: null, password: "newer" });
+    // The first change's token was issued for the second after it: the stamp moves past it.
+    expect(fake.stored.get("1")).toBe(second(NOON) + 1);
+    await expect(fake.ask(first)).rejects.toThrow("Invalid token.");
+    const later = fake.issue(1);
+    expect(later).toBe(tokenOf({ id: 1, iat: second(NOON) + 2 }));
+    await expect(fake.ask(later)).resolves.toMatchObject({ id: 1 });
+  });
+
+  it("keeps the second itself in refresh mode, whose tokens of that second are told by their session", async () => {
+    const fake = setUp("refresh");
+    await fake.update(1, { password: "new" });
+    await fake.update(1, { password: "newer" });
+    expect(fake.stored.get("1")).toBe(second(NOON));
   });
 
   it("stamps a reset, which writes the password with its code cleared, as a change", async () => {

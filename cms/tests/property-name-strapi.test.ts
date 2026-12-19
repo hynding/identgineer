@@ -92,6 +92,7 @@ const PROPERTY = "api::property.property";
 const fakeStrapi = () => {
   const subscribers: NameSubscriber[] = [];
   const strapi = {
+    config: { get: (_key: string, fallback: string) => fallback },
     db: {
       lifecycles: { subscribe: (subscriber: NameSubscriber) => subscribers.push(subscriber) },
       query: () => ({ findOne: () => Promise.resolve(null) }),
