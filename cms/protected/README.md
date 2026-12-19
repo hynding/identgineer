@@ -124,11 +124,9 @@ SQLSTATE and the driver code. Requests, queued jobs and artisan commands report 
 handler; with an exception handler that is not Laravel's an app serving requests fails to boot.
 Not covered: artisan prints an uncaught exception's message on the terminal it runs in, a failed
 queued job's full exception text is kept in `failed_jobs`, and a number written into hand-written
-SQL is logged as written. An error tracker wired into `bootstrap/app.php` (for example
-`\Sentry\Laravel\Integration::handles($exceptions)`) registers its report callback before this
-one and receives the whole exception, message and bindings included: one added later must scrub
-them itself (in Sentry, a `before_send` callback that drops the exception's message, with
-`breadcrumbs.sql_bindings` and `send_default_pii` off). On Strapi a failed
+SQL is logged as written. An error tracker wired into `bootstrap/app.php` registers its report callback before this one
+and receives the whole exception, message and bindings included: one added later must be
+configured to scrub them before it sends anything. On Strapi a failed
 query's error, whose message knex writes with the SQL's values in, is logged as Strapi logs it; not
 changed here. camis could log this way itself (noted for camis).
 
