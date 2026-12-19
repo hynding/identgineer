@@ -19,13 +19,6 @@ import { contentTypeNamed, loadIr, type Field } from "./model";
 // SDK's wire format: a value the SDK sends that the CMS would refuse to store.
 
 const ir = loadIr();
-const PROPERTY_NAME_VECTORS = JSON.parse(
-  readFileSync(
-    new URL("../../packages/tracking/src/testing/property-name-vectors.json", import.meta.url),
-    "utf8",
-  ),
-) as { names: { name: string; visible: boolean }[] };
-
 const fieldIn = (fields: readonly Field[], owner: string, name: string): Field => {
   const field = fields.find((f) => f.name === name);
   if (field === undefined) throw new Error(`${owner} has no "${name}" field`);
@@ -131,33 +124,12 @@ describe("A property's removal", () => {
 });
 
 describe("Property's name", () => {
-  // What String.prototype.trim removes, which the property manager trims a name of.
-  const BLANKS = [
-    "",
-    " ",
-    "\t\n\r\f\v",
-    "\u00a0",
-    "\u3000",
-    "\u2000\u200a",
-    "\u2028\u2029",
-    "\ufeff",
-  ];
-
-  it("refuses a name of blanks alone, as the site's manager does, and takes any other", () => {
-    // Strapi tests the pattern as a RegExp without flags; strapi-php with /u, held in PHPUnit.
-    const pattern = patternOf(fieldOf("Property", "name"));
-    for (const blank of BLANKS) expect(pattern.test(blank), JSON.stringify(blank)).toBe(false);
-    for (const name of ["Shop", " Shop ", "\u00a0é", "店"])
-      expect(pattern.test(name), name).toBe(true);
-  });
-
-  it("refuses a name with no visible character in the basic plane, as the shared vectors say", () => {
-    const pattern = patternOf(fieldOf("Property", "name"));
-    const outsideTheBasicPlane = /[\u{10000}-\u{10ffff}]/u;
-    for (const { name, visible } of PROPERTY_NAME_VECTORS.names) {
-      if (outsideTheBasicPlane.test(name)) continue;
-      expect(pattern.test(name), JSON.stringify(name)).toBe(visible);
-    }
+  it("declares no pattern on a name, which the admin form would test byte by byte", () => {
+    // strapi-php's Filament form tests a field's pattern without the u flag, so a pattern naming
+    // characters beyond ASCII would refuse every name in another script there. A name's visible
+    // character is checked by RequireVisiblePropertyName and, for every other write, by the model.
+    expect(fieldOf("Property", "name").pattern).toBeUndefined();
+    expect(fieldOf("Property", "name")).toMatchObject({ required: true, maxLength: 80 });
   });
 
   it("checks a name for a visible character on its create and update routes, answering in words", () => {

@@ -4,10 +4,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import emailExtension from "../protected/src/extensions/email/strapi-server.ts";
 import requireVisiblePropertyName, {
   INVISIBLE_NAME,
   isVisiblePropertyName,
+  refuseInvisiblePropertyNames,
   type NameContext,
+  type NameSubscriber,
 } from "../protected/src/middlewares/require-visible-property-name.ts";
 
 // RequireVisiblePropertyName around Property's create and update routes, on Strapi, and its check
@@ -82,6 +85,71 @@ const corpus = (): string[] => {
 const php = spawnSync("php", ["-r", "echo PHP_VERSION;"], { encoding: "utf8" });
 const hasPhp = php.status === 0;
 const required = process.env.CI !== undefined && process.env.CI !== "";
+
+const PROPERTY = "api::property.property";
+
+/** Strapi enough for the extension's bootstrap, keeping every lifecycle subscriber. */
+const fakeStrapi = () => {
+  const subscribers: NameSubscriber[] = [];
+  const strapi = {
+    db: {
+      lifecycles: { subscribe: (subscriber: NameSubscriber) => subscribers.push(subscriber) },
+      query: () => ({ findOne: () => Promise.resolve(null) }),
+    },
+    store: () => ({
+      get: () => Promise.resolve(null),
+      set: () => Promise.resolve(null),
+      delete: () => Promise.resolve(null),
+    }),
+    get: () => ({ extend: () => undefined }),
+  };
+  return { strapi, subscribers };
+};
+
+const writeOf = (data: Record<string, unknown>) => ({ params: { data }, state: {} });
+
+describe("a property's name in any other write, on Strapi (its Content Manager)", () => {
+  const subscriber = (): NameSubscriber => {
+    const fake = fakeStrapi();
+    refuseInvisiblePropertyNames(fake.strapi);
+    const [only] = fake.subscribers;
+    if (only === undefined) throw new Error("nothing subscribed");
+    expect(only.models).toEqual([PROPERTY]);
+    return only;
+  };
+
+  it("refuses a create or an update to a name with no visible character, in the route's words", async () => {
+    const lifecycle = subscriber();
+    for (const { name, visible } of vectors.names) {
+      for (const write of [lifecycle.beforeCreate, lifecycle.beforeUpdate]) {
+        const result = write(writeOf({ name, domain: "shop.example.com" }));
+        if (visible) {
+          await expect(result, JSON.stringify(name)).resolves.toBeUndefined();
+          continue;
+        }
+        await expect(result, JSON.stringify(name)).rejects.toMatchObject({
+          message: INVISIBLE_NAME,
+          name: "ValidationError",
+          status: 400,
+          details: { errors: [{ path: ["name"], message: INVISIBLE_NAME, name: "ValidationError" }] },
+        });
+      }
+    }
+  });
+
+  it("leaves a write that names none, or not as text, to the model's own checks", async () => {
+    const lifecycle = subscriber();
+    for (const data of [{}, { domain: "x.example.com" }, { name: 42 }, { name: null }]) {
+      await expect(lifecycle.beforeUpdate(writeOf(data))).resolves.toBeUndefined();
+    }
+  });
+
+  it("is set up by the email plugin's extension at bootstrap", async () => {
+    const fake = fakeStrapi();
+    await emailExtension({}).bootstrap?.({ strapi: fake.strapi });
+    expect(fake.subscribers.map((subscriber) => subscriber.models)).toContainEqual([PROPERTY]);
+  });
+});
 
 describe("a property's name on its create and update routes, on Strapi", () => {
   it("holds a visible character as the shared vectors say", () => {
