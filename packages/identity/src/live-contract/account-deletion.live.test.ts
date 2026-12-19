@@ -1,5 +1,10 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { createCmsPropertyManager } from "../../../tracking/src/dashboard.ts";
+import { createTracker } from "../../../tracking/src/index.ts";
+import { createFakePage, createMemoryStorage } from "../../../tracking/src/testing/index.ts";
+import { createBrowserFetch } from "./browser-fetch.ts";
+import { createCookieJar } from "./cookie-jar.ts";
+
 import {
   createBrowser,
   disposeTabs,
@@ -11,7 +16,6 @@ import {
   type LiveBackend,
   type LiveServer,
 } from "./live-backend.ts";
-import { trackPageView } from "./track-page-view.ts";
 
 // deleteAccount against strapi-php (camis' DELETE /api/users/me): the password is needed, the
 // account's own content, sessions and refresh cookie go with it, and its password signs nothing in
@@ -20,6 +24,34 @@ import { trackPageView } from "./track-page-view.ts";
 
 const backend = liveBackend ?? ({} as LiveBackend);
 const main = (): LiveServer => backend.servers.main;
+
+/**
+ * Sends one page view with `ingestKey` from a page on `domain`'s https origin, through the tracker
+ * and a browser's preflight, as a site would; resolves with the answers' statuses.
+ */
+const trackPageView = async (
+  server: LiveServer,
+  ingestKey: string,
+  domain: string,
+): Promise<number[]> => {
+  const site = `https://${domain}`;
+  const browser = createBrowserFetch({ jar: createCookieJar(), pageOrigin: site });
+  const tracker = createTracker({
+    endpoint: `${server.url}/api/ingest/events`,
+    writeKey: ingestKey,
+    events: {},
+    fetch: browser.fetch,
+    localStorage: createMemoryStorage(),
+    sessionStorage: createMemoryStorage(),
+    crossTab: null,
+    page: createFakePage({ href: `${site}/` }),
+  });
+  tracker.consent.grant();
+  tracker.page();
+  await tracker.flush();
+  tracker.dispose();
+  return browser.sent.map((request) => request.status);
+};
 
 afterAll(disposeTabs);
 
