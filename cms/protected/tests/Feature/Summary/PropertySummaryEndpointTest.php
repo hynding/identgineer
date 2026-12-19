@@ -248,9 +248,13 @@ final class PropertySummaryEndpointTest extends TestCase
         Log::spy();
         $this->failStatementsOnTable('events', self::A_MISSING_TABLE);
 
-        $this->summary($this->mine->document_id, '?range=7d', $this->me)->assertStatus(503);
+        $answer = $this->summary($this->mine->document_id, '?range=7d', $this->me)->assertStatus(503);
 
+        $this->assertAFailedStatementCarried('select', 'events', 'property_id');
         Log::shouldHaveReceived('error')->once()->with('PropertySummary: the database failed at the count (QueryException); answered 503');
+        foreach (['select', 'events', 'property_id', 'SQLSTATE'] as $detail) {
+            $this->assertStringNotContainsString($detail, (string) $answer->getContent());
+        }
     }
 
     public function test_answers_the_shared_vectors(): void

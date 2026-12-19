@@ -95,18 +95,21 @@ final class IngestDatabaseOutageTest extends TestCase
     {
         $before = strlen($this->logText());
         $this->failStatementsOnTable('cache', self::A_MISSING_TABLE);
-        $this->ingest()
+        $answer = $this->ingest()
             ->assertStatus(503)
             ->assertExactJson(['data' => null, 'error' => ['status' => 503, 'name' => 'ServiceUnavailableError', 'message' => 'Service Unavailable', 'details' => []]]);
+        $this->assertAFailedStatementCarried('select', 'cache', 'camis-endpoint', self::ADDRESS);
         $log = substr($this->logText(), $before);
         $this->assertStringContainsString('IngestEvent', $log);
         foreach (['select', 'cache', self::ADDRESS, (string) $this->property->ingest_key, 'camis-endpoint'] as $secret) {
             $this->assertStringNotContainsString($secret, $log);
+            $this->assertStringNotContainsString($secret, (string) $answer->getContent());
         }
     }
 
     public function test_the_handlers_own_key_counter_answers_503_when_the_cache_fails(): void
     {
+        $before = strlen($this->logText());
         $this->failStatementsOnTable('cache', self::A_MISSING_TABLE);
         $body = self::body();
         $request = Request::create('/api/ingest/events', 'POST', [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_ORIGIN' => self::ORIGIN, 'HTTP_X_IDG_WRITE_KEY' => $this->property->ingest_key], $body);
@@ -115,6 +118,13 @@ final class IngestDatabaseOutageTest extends TestCase
             $this->fail('the handler answered');
         } catch (StrapiError $error) {
             $this->assertSame(503, $error->status);
+            $this->assertStringNotContainsString('cache', $error->getMessage());
+        }
+        $this->assertAFailedStatementCarried('select', 'cache', 'ingest-key');
+        $log = substr($this->logText(), $before);
+        $this->assertStringContainsString('IngestEvent', $log);
+        foreach (['select', 'cache', 'ingest-key', (string) $this->property->ingest_key, self::ORIGIN] as $secret) {
+            $this->assertStringNotContainsString($secret, $log);
         }
     }
 
@@ -124,8 +134,16 @@ final class IngestDatabaseOutageTest extends TestCase
         Route::middleware(['api', StrapiPublicRoute::class])->prefix('v2')->group(function (): void {
             Route::post('/ingest/events', CamisEndpoints::class)->defaults('camis.endpoint', 'IngestEvent')->middleware([StrapiEndpointCors::class, StrapiEndpointGuard::class]);
         });
+        $before = strlen($this->logText());
         $this->failStatementsOnTable('cache', self::A_MISSING_TABLE);
-        $this->ingest('/v2/ingest/events')->assertStatus(503)->assertJsonPath('error.name', 'ServiceUnavailableError');
+        $answer = $this->ingest('/v2/ingest/events')->assertStatus(503)->assertJsonPath('error.name', 'ServiceUnavailableError');
+        $this->assertAFailedStatementCarried('select', 'cache', 'camis-endpoint', self::ADDRESS);
+        $log = substr($this->logText(), $before);
+        $this->assertStringContainsString('IngestEvent', $log);
+        foreach (['select', 'cache', 'camis-endpoint', self::ADDRESS] as $secret) {
+            $this->assertStringNotContainsString($secret, $log);
+            $this->assertStringNotContainsString($secret, (string) $answer->getContent());
+        }
     }
 
     public function test_an_exception_handler_that_is_not_laravels_fails_at_boot_when_serving_requests(): void
@@ -149,13 +167,21 @@ final class IngestDatabaseOutageTest extends TestCase
         // a statement the database refuses) 400, which the ingestion route answers 503.
         $this->seed(RolePermissionSeeder::class);
         $this->failStatementsOnTable('pages', self::A_REFUSED_STATEMENT);
-        $this->getJson('/api/pages')->assertStatus(400)->assertJsonPath('error.name', 'ValidationError');
+        $answer = $this->getJson('/api/pages')->assertStatus(400)->assertJsonPath('error.name', 'ValidationError');
+        $this->assertAFailedStatementCarried('select', 'pages');
+        foreach (['select', 'pages', 'SQLSTATE'] as $detail) {
+            $this->assertStringNotContainsString($detail, (string) $answer->getContent());
+        }
     }
 
     public function test_a_database_unavailable_on_another_api_route_is_camis_503(): void
     {
         $this->seed(RolePermissionSeeder::class);
         $this->failStatementsOnTable('pages', self::A_MISSING_TABLE);
-        $this->getJson('/api/pages')->assertStatus(503)->assertJsonPath('error.name', 'ServiceUnavailableError');
+        $answer = $this->getJson('/api/pages')->assertStatus(503)->assertJsonPath('error.name', 'ServiceUnavailableError');
+        $this->assertAFailedStatementCarried('select', 'pages');
+        foreach (['select', 'pages', 'SQLSTATE'] as $detail) {
+            $this->assertStringNotContainsString($detail, (string) $answer->getContent());
+        }
     }
 }

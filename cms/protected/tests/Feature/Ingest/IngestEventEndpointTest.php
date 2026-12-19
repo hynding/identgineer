@@ -515,11 +515,13 @@ final class IngestEventEndpointTest extends TestCase
     {
         $before = strlen($this->logText());
         $this->failStatementsOnTable('properties', self::A_MISSING_TABLE);
-        $this->ingest(self::batch())->assertStatus(503)->assertJsonPath('error.name', 'ServiceUnavailableError');
+        $answer = $this->ingest(self::batch())->assertStatus(503)->assertJsonPath('error.name', 'ServiceUnavailableError');
+        $this->assertAFailedStatementCarried('select', 'properties', (string) $this->property->ingest_key);
         $log = substr($this->logText(), $before);
         $this->assertStringContainsString('IngestEvent', $log);
         foreach ([$this->property->ingest_key, 'select', 'properties', self::ORIGIN, $this->userAgent, self::ADDRESS] as $secret) {
             $this->assertStringNotContainsString($secret, $log);
+            $this->assertStringNotContainsString($secret, (string) $answer->getContent());
         }
     }
 
@@ -527,11 +529,13 @@ final class IngestEventEndpointTest extends TestCase
     {
         $before = strlen($this->logText());
         $this->failStatementsOnTable('events', self::A_MISSING_TABLE);
-        $this->ingest(self::batch(['events' => [self::event(['user' => 'visitor_42', 'properties' => ['plan' => 'secret-plan']])]]))->assertStatus(503);
+        $answer = $this->ingest(self::batch(['events' => [self::event(['user' => 'visitor_42', 'properties' => ['plan' => 'secret-plan']])]]))->assertStatus(503);
+        $this->assertAFailedStatementCarried('insert', 'events', 'secret-plan', 'visitor_42');
         $log = substr($this->logText(), $before);
         $this->assertStringContainsString('IngestEvent', $log);
         foreach ([$this->property->ingest_key, 'insert', 'secret-plan', 'visitor_42', self::EVENT_ID] as $secret) {
             $this->assertStringNotContainsString($secret, $log);
+            $this->assertStringNotContainsString($secret, (string) $answer->getContent());
         }
     }
 
