@@ -183,10 +183,10 @@ final class RotateIngestKeyTest extends TestCase
         $answer = $this->postJson('/api/properties/'.$this->mine->document_id.'/ingest-key', [], ['Authorization' => 'Bearer '.$token]);
 
         $answer->assertStatus(503)->assertJsonPath('error.name', 'ServiceUnavailableError');
-        $this->assertAFailedStatementCarried('select', 'properties', $this->mine->document_id);
+        $this->assertAFailedStatementCarried('update', 'properties', 'ingest_key', $this->mine->document_id);
         $logged = substr(is_file($log) ? (string) file_get_contents($log) : '', $before);
         $this->assertStringContainsString('RotateIngestKey: the database failed (', $logged);
-        foreach (['properties', 'select', 'update', $this->mine->document_id] as $secret) {
+        foreach (['properties', 'select', 'update', 'ingest_key', 'pk_', $this->mine->document_id] as $secret) {
             $this->assertStringNotContainsString($secret, Str::lower($logged));
             $this->assertStringNotContainsString($secret, Str::lower((string) $answer->getContent()));
         }

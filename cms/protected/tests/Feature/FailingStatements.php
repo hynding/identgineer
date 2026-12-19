@@ -5,13 +5,16 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use Illuminate\Database\Connection;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use PDOException;
 
 /**
- * Makes every statement on one table fail with a real error of the database under test, without
- * changing the schema: a rename or a drop would commit the test's transaction on MariaDB and MySQL,
- * leaving the table renamed for the tests after it. Each failing statement is preceded by one the
- * database answers with its own error, which the statement on the table then raises.
+ * Makes every statement on one table fail without changing the schema: a rename or a drop would
+ * commit the test's transaction on MariaDB and MySQL, leaving the table renamed for the tests after
+ * it. The database under test answers a statement of the chosen kind with its own error, and the
+ * statement on the table fails with that error, its own SQL and its own bindings, as Laravel would
+ * raise it: what a handler might log is all there, so a test can prove it was not logged.
  */
 trait FailingStatements
 {
@@ -21,19 +24,49 @@ trait FailingStatements
     /** A statement the database refuses, not listed as the database being unavailable: 400. */
     protected const A_REFUSED_STATEMENT = 'refused statement';
 
+    /** @var list<QueryException> */
+    private array $failedStatements = [];
+
     protected function failStatementsOnTable(string $table, string $failure): void
     {
         // The table by name, quoted by the query builder or bare in hand-written SQL.
-        $named = '/(?<!\\w)'.preg_quote($table, '/').'(?!\\w)/';
+        $named = '/(?<!\w)'.preg_quote($table, '/').'(?!\w)/';
         $failing = $failure === self::A_MISSING_TABLE
             ? 'select 1 from '.$table.'_made_missing'
             : 'select from where';
-        DB::connection()->beforeExecuting(static function (string $query, array $bindings, Connection $connection) use ($named, $failing): void {
-            if (preg_match($named, $query) === 1) {
-                // In a savepoint of its own: PostgreSQL ignores every later statement of a
-                // transaction a statement failed in, and the test's whole run is one transaction.
-                $connection->transaction(static fn (): array => $connection->select($failing));
+        DB::connection()->beforeExecuting(function (string $query, array $bindings, Connection $connection) use ($named, $failing): void {
+            if (preg_match($named, $query) !== 1) {
+                return;
             }
+            $error = new QueryException($connection->getName(), $query, $connection->prepareBindings($bindings), self::databaseError($connection, $failing));
+            $this->failedStatements[] = $error;
+
+            throw $error;
         });
+    }
+
+    /**
+     * That a statement failed, and its error carried each value: the precondition of a test that
+     * the error's detail reached neither the log nor the answer.
+     */
+    protected function assertAFailedStatementCarried(string ...$values): void
+    {
+        $this->assertNotEmpty($this->failedStatements, 'no statement on the table ran');
+        $messages = implode("\n", array_map(static fn (QueryException $error): string => $error->getMessage(), $this->failedStatements));
+        foreach ($values as $value) {
+            $this->assertStringContainsString($value, $messages);
+        }
+    }
+
+    private static function databaseError(Connection $connection, string $failing): PDOException
+    {
+        try {
+            // In a savepoint of its own: PostgreSQL ignores every later statement of a transaction
+            // a statement failed in, and the test's whole run is one transaction.
+            $connection->transaction(static fn (): int|false => $connection->getPdo()->exec($failing));
+        } catch (PDOException $error) {
+            return $error;
+        }
+        throw new \LogicException('the database ran "'.$failing.'"');
     }
 }

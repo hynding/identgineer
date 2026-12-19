@@ -250,10 +250,10 @@ final class PropertySummaryEndpointTest extends TestCase
 
         $answer = $this->summary($this->mine->document_id, '?range=7d', $this->me)->assertStatus(503);
 
-        $this->assertAFailedStatementCarried('select', 'events', 'property_id');
+        $this->assertAFailedStatementCarried('SELECT', 'events', 'property_id');
         Log::shouldHaveReceived('error')->once()->with('PropertySummary: the database failed at the count (QueryException); answered 503');
         foreach (['select', 'events', 'property_id', 'SQLSTATE'] as $detail) {
-            $this->assertStringNotContainsString($detail, (string) $answer->getContent());
+            $this->assertStringNotContainsStringIgnoringCase($detail, (string) $answer->getContent());
         }
     }
 

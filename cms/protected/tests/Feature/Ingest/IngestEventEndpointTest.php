@@ -530,7 +530,7 @@ final class IngestEventEndpointTest extends TestCase
         $before = strlen($this->logText());
         $this->failStatementsOnTable('events', self::A_MISSING_TABLE);
         $answer = $this->ingest(self::batch(['events' => [self::event(['user' => 'visitor_42', 'properties' => ['plan' => 'secret-plan']])]]))->assertStatus(503);
-        $this->assertAFailedStatementCarried('insert', 'events', 'secret-plan', 'visitor_42');
+        $this->assertAFailedStatementCarried('insert', 'events', '{"plan":"secret-plan"}');
         $log = substr($this->logText(), $before);
         $this->assertStringContainsString('IngestEvent', $log);
         foreach ([$this->property->ingest_key, 'insert', 'secret-plan', 'visitor_42', self::EVENT_ID] as $secret) {

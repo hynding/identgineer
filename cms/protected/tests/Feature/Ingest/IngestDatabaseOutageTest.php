@@ -98,7 +98,7 @@ final class IngestDatabaseOutageTest extends TestCase
         $answer = $this->ingest()
             ->assertStatus(503)
             ->assertExactJson(['data' => null, 'error' => ['status' => 503, 'name' => 'ServiceUnavailableError', 'message' => 'Service Unavailable', 'details' => []]]);
-        $this->assertAFailedStatementCarried('select', 'cache', 'camis-endpoint', self::ADDRESS);
+        $this->assertAFailedStatementCarried('select', 'cache', 'camis-endpoint|IngestEvent|');
         $log = substr($this->logText(), $before);
         $this->assertStringContainsString('IngestEvent', $log);
         foreach (['select', 'cache', self::ADDRESS, (string) $this->property->ingest_key, 'camis-endpoint'] as $secret) {
@@ -137,7 +137,7 @@ final class IngestDatabaseOutageTest extends TestCase
         $before = strlen($this->logText());
         $this->failStatementsOnTable('cache', self::A_MISSING_TABLE);
         $answer = $this->ingest('/v2/ingest/events')->assertStatus(503)->assertJsonPath('error.name', 'ServiceUnavailableError');
-        $this->assertAFailedStatementCarried('select', 'cache', 'camis-endpoint', self::ADDRESS);
+        $this->assertAFailedStatementCarried('select', 'cache', 'camis-endpoint|IngestEvent|');
         $log = substr($this->logText(), $before);
         $this->assertStringContainsString('IngestEvent', $log);
         foreach (['select', 'cache', 'camis-endpoint', self::ADDRESS] as $secret) {
@@ -166,10 +166,12 @@ final class IngestDatabaseOutageTest extends TestCase
         // changed. camis answers a failure it does not list as the database being unavailable (here
         // a statement the database refuses) 400, which the ingestion route answers 503.
         $this->seed(RolePermissionSeeder::class);
+        // Only the answer is checked: on a route of camis' own, Laravel's default report logs the
+        // query with its bindings, which these handlers do not reach.
         $this->failStatementsOnTable('pages', self::A_REFUSED_STATEMENT);
-        $answer = $this->getJson('/api/pages')->assertStatus(400)->assertJsonPath('error.name', 'ValidationError');
-        $this->assertAFailedStatementCarried('select', 'pages');
-        foreach (['select', 'pages', 'SQLSTATE'] as $detail) {
+        $answer = $this->getJson('/api/pages?filters[slug][$eq]=a-secret-slug')->assertStatus(400)->assertJsonPath('error.name', 'ValidationError');
+        $this->assertAFailedStatementCarried('select', 'pages', 'a-secret-slug');
+        foreach (['select', 'pages', 'SQLSTATE', 'a-secret-slug'] as $detail) {
             $this->assertStringNotContainsString($detail, (string) $answer->getContent());
         }
     }
@@ -178,9 +180,9 @@ final class IngestDatabaseOutageTest extends TestCase
     {
         $this->seed(RolePermissionSeeder::class);
         $this->failStatementsOnTable('pages', self::A_MISSING_TABLE);
-        $answer = $this->getJson('/api/pages')->assertStatus(503)->assertJsonPath('error.name', 'ServiceUnavailableError');
-        $this->assertAFailedStatementCarried('select', 'pages');
-        foreach (['select', 'pages', 'SQLSTATE'] as $detail) {
+        $answer = $this->getJson('/api/pages?filters[slug][$eq]=a-secret-slug')->assertStatus(503)->assertJsonPath('error.name', 'ServiceUnavailableError');
+        $this->assertAFailedStatementCarried('select', 'pages', 'a-secret-slug');
+        foreach (['select', 'pages', 'SQLSTATE', 'a-secret-slug'] as $detail) {
             $this->assertStringNotContainsString($detail, (string) $answer->getContent());
         }
     }

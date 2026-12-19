@@ -33,6 +33,20 @@ final class FailingStatementsTest extends TestCase
         $this->assertSame(0, DB::table('users')->count());
     }
 
+    public function test_the_failure_carries_the_statements_own_sql_and_bindings(): void
+    {
+        $this->failStatementsOnTable('pages', self::A_MISSING_TABLE);
+        try {
+            DB::table('pages')->where('slug', 'a-slug')->first();
+            $this->fail('the statement ran');
+        } catch (QueryException $error) {
+            $this->assertStringContainsString('pages', $error->getSql());
+            $this->assertSame(['a-slug'], $error->getBindings());
+            $this->assertStringContainsString('a-slug', $error->getMessage());
+        }
+        $this->assertAFailedStatementCarried('a-slug');
+    }
+
     public function test_a_refused_statement_is_not_a_missing_table(): void
     {
         $this->failStatementsOnTable('pages', self::A_REFUSED_STATEMENT);
