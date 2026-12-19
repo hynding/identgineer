@@ -3,6 +3,7 @@ import {
   DOMAIN,
   MAX_DOMAIN_LENGTH,
   own,
+  readPagination,
   readProperty,
 } from "./cms-dashboard-records.ts";
 import type { CmsDashboardFetch, CmsTrackedProperty } from "./cms-dashboard-types.ts";
@@ -53,7 +54,13 @@ export interface CmsCreatedProperty {
 export interface CmsPropertyManager {
   readonly createProperty: (property: CmsNewProperty) => Promise<CmsCreatedProperty>;
   readonly renameProperty: (propertyId: string, name: string) => Promise<CmsTrackedProperty>;
+  /** Removes the property with its events and consent records, which the CMS deletes with it. */
   readonly removeProperty: (propertyId: string) => Promise<void>;
+  /**
+   * How many events the property holds, which its removal deletes: the total of a one-row list of
+   * them. The CMS lists the caller's events alone, so another account's property counts none.
+   */
+  readonly countEvents: (propertyId: string) => Promise<number>;
   /** The property's ingest key, read on purpose: no other call asks for it. */
   readonly revealIngestKey: (propertyId: string) => Promise<string>;
 }
@@ -64,6 +71,8 @@ interface Call {
   readonly fields: readonly string[];
   readonly body?: unknown;
   readonly aboutProperty: boolean;
+  /** Parameters before the fields asked for. */
+  readonly query?: readonly (readonly [string, string])[];
 }
 
 /** A trimmed name the model takes, or a refusal. */
@@ -92,8 +101,7 @@ function checkPropertyId(propertyId: unknown): string {
 
 /**
  * What a refused write means. 403 and 404 are one answer for a property, so a stranger's id and a
- * missing one cannot be told apart. 409 is the account's limit; 400 a change the CMS refused, such
- * as removing a property that holds events.
+ * missing one cannot be told apart. 409 is the account's limit; 400 a change the CMS refused.
  */
 function failureCode(status: number, aboutProperty: boolean): CmsPropertyErrorCode {
   if (status === 401) return "unauthenticated";
@@ -129,9 +137,9 @@ export function createCmsPropertyManager(options: CmsPropertyManagerOptions): Cm
   const send: CmsDashboardFetch = options.fetch;
   const prefix = `${base.origin}${base.pathname.replace(/\/+$/, "")}`;
 
-  /** The answer's data, or undefined for a delete; a refusal for anything else. */
-  const call = async (request: Call): Promise<unknown> => {
-    const query = new URLSearchParams();
+  /** The answer's data and meta, or undefined for a delete; a refusal for anything else. */
+  const answer = async (request: Call): Promise<{ data: unknown; meta: unknown } | undefined> => {
+    const query = new URLSearchParams(request.query);
     request.fields.forEach((field, index) => {
       query.append(`fields[${String(index)}]`, field);
     });
@@ -161,8 +169,11 @@ export function createCmsPropertyManager(options: CmsPropertyManagerOptions): Cm
       discard(response);
       throw new Refusal(failureCode(status, request.aboutProperty));
     }
-    return envelope(await readJson(response, MAX_ANSWER_BYTES)).data;
+    return envelope(await readJson(response, MAX_ANSWER_BYTES));
   };
+
+  /** The answer's data, or undefined for a delete. */
+  const call = async (request: Call): Promise<unknown> => (await answer(request))?.data;
 
   const guarded =
     <Args extends unknown[], Result>(
@@ -223,6 +234,25 @@ export function createCmsPropertyManager(options: CmsPropertyManagerOptions): Cm
       const found = await call({ method: "GET", path, fields: ["name"], aboutProperty: true });
       if (own(found, "documentId") !== propertyId) throw invalidResponse();
       await call({ method: "DELETE", path, fields: [], aboutProperty: true });
+    }),
+
+    countEvents: guarded("countEvents", async (propertyId: string): Promise<number> => {
+      const asked = { page: 1, pageSize: 1 };
+      const answered = await answer({
+        method: "GET",
+        path: "/api/events",
+        query: [
+          ["filters[property][documentId][$eq]", checkPropertyId(propertyId)],
+          ["pagination[pageSize]", String(asked.pageSize)],
+        ],
+        fields: ["name"],
+        aboutProperty: true,
+      });
+      const rows = answered?.data;
+      if (!Array.isArray(rows)) throw invalidResponse();
+      const pagination = readPagination(answered?.meta, asked, rows.length);
+      if (pagination === undefined) throw invalidResponse();
+      return pagination.total;
     }),
 
     revealIngestKey: guarded("revealIngestKey", async (propertyId: string): Promise<string> => {

@@ -4,7 +4,7 @@ import type { CmsDashboardErrorCode } from "./cms-dashboard-error.ts";
 export type CmsPropertyErrorCode = CmsDashboardErrorCode | "limit-reached" | "refused";
 
 export type CmsPropertyMethod =
-  "createProperty" | "renameProperty" | "removeProperty" | "revealIngestKey";
+  "createProperty" | "renameProperty" | "removeProperty" | "revealIngestKey" | "countEvents";
 
 // Fixed text per code: nothing the server sent, no id, no key and no URL is ever part of a message.
 const MESSAGES: Readonly<Record<CmsPropertyErrorCode, string>> = {
