@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   EVENT_NAME_PATTERN,
@@ -18,6 +19,12 @@ import { contentTypeNamed, loadIr, type Field } from "./model";
 // SDK's wire format: a value the SDK sends that the CMS would refuse to store.
 
 const ir = loadIr();
+const PROPERTY_NAME_VECTORS = JSON.parse(
+  readFileSync(
+    new URL("../../packages/tracking/src/testing/property-name-vectors.json", import.meta.url),
+    "utf8",
+  ),
+) as { names: { name: string; visible: boolean }[] };
 
 const fieldIn = (fields: readonly Field[], owner: string, name: string): Field => {
   const field = fields.find((f) => f.name === name);
@@ -142,6 +149,23 @@ describe("Property's name", () => {
     for (const blank of BLANKS) expect(pattern.test(blank), JSON.stringify(blank)).toBe(false);
     for (const name of ["Shop", " Shop ", "\u00a0é", "店"])
       expect(pattern.test(name), name).toBe(true);
+  });
+
+  it("refuses a name with no visible character in the basic plane, as the shared vectors say", () => {
+    const pattern = patternOf(fieldOf("Property", "name"));
+    const outsideTheBasicPlane = /[\u{10000}-\u{10ffff}]/u;
+    for (const { name, visible } of PROPERTY_NAME_VECTORS.names) {
+      if (outsideTheBasicPlane.test(name)) continue;
+      expect(pattern.test(name), JSON.stringify(name)).toBe(visible);
+    }
+  });
+
+  it("checks a name for a visible character on its create and update routes, answering in words", () => {
+    expect(ir.middlewares).toContainEqual({
+      name: "RequireVisiblePropertyName",
+      contentType: "Property",
+      actions: ["create", "update"],
+    });
   });
 });
 

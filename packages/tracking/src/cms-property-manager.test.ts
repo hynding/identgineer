@@ -1,7 +1,9 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   CmsPropertyError,
   createCmsPropertyManager,
+  isVisiblePropertyName,
   MAX_PROPERTIES_PER_ACCOUNT,
   MAX_PROPERTY_NAME_LENGTH,
   type CmsDashboardFetch,
@@ -15,6 +17,9 @@ import {
 // onDelete), and a list of events holds the caller's alone. What it sends, what it accepts back, and how every refusal maps to a code.
 
 const BASE = "https://cms.example.com/backend";
+const PROPERTY_NAME_VECTORS = JSON.parse(
+  readFileSync(new URL("./testing/property-name-vectors.json", import.meta.url), "utf8"),
+) as { names: { name: string; visible: boolean }[] };
 const KEY = `pk_${"A1b2".repeat(10)}`;
 const OTHER_KEY = `pk_${"Z9y8".repeat(10)}`;
 
@@ -224,6 +229,20 @@ describe("createCmsPropertyManager", () => {
     expect(cms.sent).toEqual([]);
     await manager.createProperty({ name: "😀".repeat(40), domain: "shop.example.com" });
     expect(cms.sent).toHaveLength(1);
+  });
+
+  it("refuses a name with no visible character, as the CMS does, and takes any name with one", async () => {
+    const cms = fakeCms();
+    const manager = managerOver(cms.fetch);
+    for (const { name, visible } of PROPERTY_NAME_VECTORS.names) {
+      expect(isVisiblePropertyName(name), JSON.stringify(name)).toBe(visible);
+      if (visible) continue;
+      expect(
+        await codeOf(manager.createProperty({ name, domain: "shop.example.com" })),
+        JSON.stringify(name),
+      ).toBe("invalid-request");
+    }
+    expect(cms.sent).toEqual([]);
   });
 
   it("answers an account at its limit as limit-reached", async () => {

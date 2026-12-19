@@ -1,0 +1,173 @@
+{
+  "description": "Property names and whether each holds a visible character: what the site's form, the property manager, the CMS's API (RequireVisiblePropertyName on both targets) and the model's pattern refuse when it holds none. Not visible: white space, controls, and default-ignorable characters (zero-width spaces and joiners, direction marks and embeddings, the soft hyphen, variation selectors, Hangul fillers, tags) and the blank braille pattern. Characters outside the basic plane (tags and variation selectors from U+E0000) are beyond the model's pattern, which Strapi tests without the u flag: the API's check refuses them.",
+  "names": [
+    {
+      "name": "Shop",
+      "visible": true
+    },
+    {
+      "name": " Shop ",
+      "visible": true
+    },
+    {
+      "name": " é",
+      "visible": true
+    },
+    {
+      "name": "店",
+      "visible": true
+    },
+    {
+      "name": "😀",
+      "visible": true
+    },
+    {
+      "name": "a​",
+      "visible": true
+    },
+    {
+      "name": "́",
+      "visible": true
+    },
+    {
+      "name": "‮Shop",
+      "visible": true
+    },
+    {
+      "name": "⠀a",
+      "visible": true
+    },
+    {
+      "name": "x󠀠",
+      "visible": true
+    },
+    {
+      "name": "Ünïcödé shop",
+      "visible": true
+    },
+    {
+      "name": "",
+      "visible": false
+    },
+    {
+      "name": " ",
+      "visible": false
+    },
+    {
+      "name": "\t\n\r\f\u000b",
+      "visible": false
+    },
+    {
+      "name": " ",
+      "visible": false
+    },
+    {
+      "name": "　",
+      "visible": false
+    },
+    {
+      "name": "  ",
+      "visible": false
+    },
+    {
+      "name": "  ",
+      "visible": false
+    },
+    {
+      "name": "﻿",
+      "visible": false
+    },
+    {
+      "name": "​",
+      "visible": false
+    },
+    {
+      "name": "​‌‍",
+      "visible": false
+    },
+    {
+      "name": "‎‏",
+      "visible": false
+    },
+    {
+      "name": "⁠",
+      "visible": false
+    },
+    {
+      "name": "­",
+      "visible": false
+    },
+    {
+      "name": "͏",
+      "visible": false
+    },
+    {
+      "name": "؜",
+      "visible": false
+    },
+    {
+      "name": "ᅟᅠ",
+      "visible": false
+    },
+    {
+      "name": "឴",
+      "visible": false
+    },
+    {
+      "name": "ㅤ",
+      "visible": false
+    },
+    {
+      "name": "ﾠ",
+      "visible": false
+    },
+    {
+      "name": "᠎",
+      "visible": false
+    },
+    {
+      "name": "️",
+      "visible": false
+    },
+    {
+      "name": "⠀",
+      "visible": false
+    },
+    {
+      "name": "‮",
+      "visible": false
+    },
+    {
+      "name": "⁦⁩",
+      "visible": false
+    },
+    {
+      "name": "\u0000",
+      "visible": false
+    },
+    {
+      "name": "",
+      "visible": false
+    },
+    {
+      "name": "",
+      "visible": false
+    },
+    {
+      "name": "￹",
+      "visible": false
+    },
+    {
+      "name": "󠀠󠁿",
+      "visible": false
+    },
+    {
+      "name": "󠄀",
+      "visible": false
+    },
+    {
+      "name": " ​ ﻿ ",
+      "visible": false
+    }
+  ]
+}

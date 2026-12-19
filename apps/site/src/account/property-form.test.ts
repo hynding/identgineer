@@ -11,6 +11,20 @@ describe("the property form's checks", () => {
     expect(nameError("😀".repeat(40))).toBeUndefined();
   });
 
+  it("asks for a name with a visible character, as the CMS does", () => {
+    for (const name of [
+      "\u200b",
+      "\u200b\u200c\u200d",
+      "\u2060\u00ad",
+      "\u3164",
+      "\u2800",
+      "\u{e0020}",
+    ]) {
+      expect(nameError(name), JSON.stringify(name)).toBe(PROPERTY_TEXT.nameMissing);
+    }
+    expect(nameError("a\u200b")).toBeUndefined();
+  });
+
   it("asks for a host name alone, in lower case, as the model's pattern takes it", () => {
     for (const domain of [
       "",

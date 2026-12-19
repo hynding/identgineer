@@ -232,6 +232,24 @@ final class PropertyManagementTest extends TestCase
         $this->assertSame([" \u{a0}Shop "], Property::query()->pluck('name')->all());
     }
 
+    public function test_a_name_with_no_visible_character_is_refused_in_words_on_create_and_rename(): void
+    {
+        [$token, $id] = $this->owned();
+        $invisible = ["\u{200b}", "\u{200b}\u{200c}\u{200d}", "\u{2060}\u{ad}", "\u{3164}", "\u{2800}", "\u{202e}", "\u{e0020}\u{e007f}", " \u{200b}\u{a0} "];
+        foreach ($invisible as $name) {
+            foreach ([$this->create($token, ['name' => $name]), $this->as($token)->putJson('/api/properties/'.$id, ['data' => ['name' => $name]])] as $answer) {
+                $answer->assertStatus(400)
+                    ->assertJsonPath('error.name', 'ValidationError')
+                    ->assertJsonPath('error.message', 'name must hold a visible character')
+                    ->assertJsonPath('error.details.errors.0.path', ['name'])
+                    ->assertJsonPath('error.details.errors.0.message', 'name must hold a visible character');
+            }
+        }
+        $this->assertSame(1, Property::query()->count());
+        $this->assertNotSame("\u{200b}", Property::query()->value('name'));
+        $this->as($token)->putJson('/api/properties/'.$id, ['data' => ['name' => "a\u{200b}"]])->assertOk();
+    }
+
     public function test_an_account_holds_at_most_the_limit_and_another_account_is_not_held_by_it(): void
     {
         $token = $this->signIn('alice');
