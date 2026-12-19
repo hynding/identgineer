@@ -24,6 +24,9 @@ export const config: Config = {
   // of its members, loads the family's other members too, about 1.5 KB.
   bundles: [
     { components: ["site-sandbox-inspector"] },
+    // Left to the bundler, the profile joins the registration and the password reset, which only
+    // the account's pages draw too, and every one of those pages would fetch all three.
+    { components: ["idg-profile"] },
     { components: ["idg-breadcrumb", "idg-breadcrumb-item"] },
     { components: ["idg-accordion", "idg-accordion-item"] },
     { components: ["idg-toast-region", "idg-toast"] },
