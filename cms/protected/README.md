@@ -183,7 +183,16 @@ held to `cms/tests/fixtures/property-summary-vectors.json`.
   address is opened (`ConfirmEmailChange`, public: the link's code is the credential). Both targets
   answer alike, held to each other by `cms/tests/email-change-strapi.test.ts` (the Strapi handler,
   and `app/Accounts`' address checks and mails through plain PHP on
-  `cms/tests/fixtures/email-address-vectors.json`) and `tests/Feature/Accounts/EmailChangeTest.php`:
+  `cms/tests/fixtures/email-address-vectors.json`, and a generated corpus in
+  `cms/tests/email-address-parity.test.ts`) and `tests/Feature/Accounts/EmailChangeTest.php`:
+  - the new address is taken in ASCII alone, as registration on strapi-php takes one, and stored in
+    lower case: an international domain is entered in its `xn--` form, and a local part outside
+    ASCII is refused. A mailer folds look-alikes (fullwidth or mathematical letters, a Kelvin sign)
+    to plain letters under UTS-46, so accepting them would let a taken address through under
+    another spelling and mail its owner a link; in ASCII the address compared with every account's
+    address and username is exactly the one mailed. Anything else is refused by field, "email must
+    be a valid email in ASCII, an international domain in its xn-- form", before anything is
+    stored or counted;
   - the code is 32 random bytes in base64url; only its SHA-256 is stored, looked up by it and
     compared again with `hash_equals` / `timingSafeEqual`; it works once, for 30 minutes, and only
     the latest one: a new request or a resend replaces the change, a password change voids it (the
