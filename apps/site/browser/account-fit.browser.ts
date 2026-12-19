@@ -21,6 +21,14 @@ const WIDTHS = [320, 390, 820, 1440, 1920] as const;
  */
 const LONG_NAME = "The Northwind Traders online shop and its seasonal catalogue";
 
+/**
+ * The longest label a host may hold, 63 characters in one word. Wider than a property's card in a
+ * narrow window, it is broken inside itself there, as `.property-host`'s rule says: the one
+ * allowance of this check, for this label alone, which may break and must still neither cut, spill
+ * nor overlap anything, nor scroll the page sideways.
+ */
+const LONGEST_LABEL = "northwindtradersonlineshopandseasonalcatalogueforeverycustomer1";
+
 interface State {
   readonly name: string;
   readonly path: string;
@@ -30,6 +38,8 @@ interface State {
   readonly act?: (page: Page) => Promise<void>;
   /** What is on the page once the state has been drawn. */
   readonly ready: string;
+  /** Words the state's rules let break inside themselves: none, but for LONGEST_LABEL's state. */
+  readonly mayBreak?: readonly string[];
 }
 
 async function signedIn(context: BrowserContext) {
@@ -116,6 +126,17 @@ const STATES: readonly State[] = [
     ready: ".property-list",
   },
   {
+    name: "a property whose host holds the longest label",
+    path: "/account/properties/",
+    prepare: async (context) => {
+      const backend = await signedIn(context);
+      backend.addProperty({ name: "Shop", domain: `${LONGEST_LABEL}.example.com` });
+      backend.addProperty({ name: "Blog", domain: "blog.example.com" });
+    },
+    ready: ".property-list",
+    mayBreak: [LONGEST_LABEL],
+  },
+  {
     name: "confirming a property's removal",
     path: "/account/properties/",
     prepare: async (context) => {
@@ -162,10 +183,15 @@ async function declined(page: Page): Promise<void> {
   });
 }
 
-/** What does not fit the page at each width: sideways scroll, cut, spilled, broken or overlapping. */
+/**
+ * What does not fit the page at each width: sideways scroll, cut, spilled, broken or overlapping.
+ * A word of `mayBreak` broken is not a problem; where it broke is added to `allowances`.
+ */
 async function misfitsAtEveryWidth(
   page: Page,
   where: (width: number) => string,
+  mayBreak: readonly string[] = [],
+  allowances: string[] = [],
 ): Promise<string[]> {
   const problems: string[] = [];
   for (const width of WIDTHS) {
@@ -181,7 +207,10 @@ async function misfitsAtEveryWidth(
       undefined,
       "idg-event-table",
     );
-    for (const word of brokenWords) problems.push(`${at}: "${word}" broken`);
+    for (const word of brokenWords) {
+      if (mayBreak.some((allowed) => word.startsWith(`${allowed} (in `))) allowances.push(at);
+      else problems.push(`${at}: "${word}" broken`);
+    }
     for (const what of cut) problems.push(`${at}: ${what} cut`);
     for (const what of spilled) problems.push(`${at}: ${what} spilled`);
     for (const pair of overlapping) problems.push(`${at}: ${pair} overlap`);
@@ -207,6 +236,7 @@ for (const engine of ENGINES) {
           await state.prepare(context);
           await declined(page);
           const problems: string[] = [];
+          const allowances: string[] = [];
           for (const [uxIndex, ux] of UX_MODES.entries()) {
             const turn = designIndex + layoutIndex + uxIndex;
             const theme = THEMES[turn % THEMES.length] ?? "aurora";
@@ -231,7 +261,11 @@ for (const engine of ENGINES) {
               await drawn(page);
               expect(await stripped(), `${engine.name} taken out`).toBeGreaterThan(0);
               problems.push(
-                ...(await misfitsAtEveryWidth(page, (w) => where(w, ", before acting"))),
+                ...(await misfitsAtEveryWidth(
+                  page,
+                  (w) => where(w, ", before acting"),
+                  state.mayBreak,
+                )),
               );
               await page.setViewportSize({ width: 320, height: 900 });
               await state.act(page);
@@ -242,9 +276,15 @@ for (const engine of ENGINES) {
             const taken = await stripped();
             if (state.act === undefined)
               expect(taken, `${engine.name} taken out`).toBeGreaterThan(0);
-            problems.push(...(await misfitsAtEveryWidth(page, (w) => where(w, ""))));
+            problems.push(
+              ...(await misfitsAtEveryWidth(page, (w) => where(w, ""), state.mayBreak, allowances)),
+            );
           }
           expect(problems).toEqual([]);
+          // The allowance is the CSS's doing, not a word the fixture never breaks: at 320px the
+          // longest label is wider than any card.
+          if (state.mayBreak !== undefined)
+            expect(allowances.some((at) => at.includes(" at 320px"))).toBe(true);
         },
       );
     });
