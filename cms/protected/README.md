@@ -192,8 +192,14 @@ held to `cms/tests/fixtures/property-summary-vectors.json`.
   - an address held by another account is answered as any other, and the change is stored, but
     that address is sent a notice and no code, and the confirmation refuses it;
   - the current address is told when a change is asked for and when it is made; a confirmed change
-    sets the address (and the username, where it was the old address), marks it confirmed and ends
-    every session and token of the account;
+    sets the address (and the username, where it was the old address) and marks it confirmed. On
+    strapi-php it ends every session and token of the account at once. On Strapi it revokes the
+    account's refresh tokens alone, which `jwtManagement: 'refresh'` keeps (`invalidateRefreshToken`):
+    an access token already issued stays valid until it expires, at most `accessTokenLifespan`
+    (10 minutes by default) in refresh mode and the token's whole lifetime (30 days) in
+    `legacy-support`, the mode the generated project runs in, as camis writes no `jwtManagement`
+    into its `config/plugins.ts`. Nothing under `protected/` can refuse an older token on every
+    route (`docs/SECURITY-MODEL.md`);
   - each account asks or resends at most 5 times an hour (a cache count on strapi-php, the process's
     memory on Strapi), on top of camis' per-address throttle of each endpoint;
   - `IDG_EMAIL_CHANGE_URL` (`config/account.php`) is the site's `/account/email/`, the link the code
