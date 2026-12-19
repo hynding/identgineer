@@ -70,64 +70,80 @@ const fakeStrapi = () => {
       throw new TypeError("SQLITE_BUSY: select * from users where email = 'secret@example.com'");
   };
 
-  const strapi: EmailChangeStrapiLike = {
-    db: {
-      query(uid: string) {
-        const rows = (): Row[] =>
-          uid === USER ? ([...users.values()] as unknown as Row[]) : changes;
-        return {
-          async findOne({ where, populate }) {
-            guard();
-            const row = rows().find((r) => matches(r, where)) ?? null;
-            if (row === null) return null;
-            if (uid === CHANGE && populate?.includes("owner")) {
-              return { ...row, owner: users.get(row.owner as number) ?? null };
-            }
-            return { ...row };
-          },
-          async deleteMany({ where }) {
-            guard();
-            const doomed = rows().filter((r) => matches(r, where));
-            for (const row of doomed) changes.splice(changes.indexOf(row), 1);
-            return { count: doomed.length };
-          },
-          async update({ where, data }) {
-            guard();
-            const user = [...users.values()].find((u) => matches(u as unknown as Row, where));
-            if (user === undefined) return null;
-            Object.assign(user, data);
-            return { ...user };
-          },
-        };
-      },
-      transaction: (work) => work(),
-    },
-    documents: (uid: string) => ({
-      async create({ data }) {
-        guard();
-        expect(uid).toBe(CHANGE);
-        const row = { id: nextId++, documentId: `doc${String(nextId)}`, ...data };
-        changes.push(row);
-        return { ...row };
-      },
-    }),
-    plugin: (name: string) => ({
-      service: () =>
-        name === "users-permissions"
-          ? {
-              validatePassword: async (password: string, hash: string) => hashOf(password) === hash,
-            }
-          : {
-              send: async (mail: { to: string; subject: string; text: string }) => {
+  // A promise of what work returns, or of what it throws, as an async database or mailer gives.
+  const settled = <T>(work: () => T): Promise<T> => {
+    try {
+      return Promise.resolve(work());
+    } catch (error) {
+      return Promise.reject(error instanceof Error ? error : new Error(String(error)));
+    }
+  };
+
+  const query = (uid: string) => {
+    const rows = (): Row[] => (uid === USER ? ([...users.values()] as unknown as Row[]) : changes);
+    return {
+      findOne: ({ where, populate }: { where: Row; populate?: string[] }) =>
+        settled(() => {
+          guard();
+          const row = rows().find((r) => matches(r, where));
+          if (row === undefined) return null;
+          if (uid === CHANGE && populate?.includes("owner")) {
+            return { ...row, owner: users.get(row.owner as number) ?? null };
+          }
+          return { ...row };
+        }),
+      deleteMany: ({ where }: { where: Row }) =>
+        settled(() => {
+          guard();
+          const doomed = rows().filter((r) => matches(r, where));
+          for (const row of doomed) changes.splice(changes.indexOf(row), 1);
+          return { count: doomed.length };
+        }),
+      update: ({ where, data }: { where: Row; data: Row }) =>
+        settled(() => {
+          guard();
+          const user = [...users.values()].find((u) => matches(u as unknown as Row, where));
+          if (user === undefined) return null;
+          Object.assign(user, data);
+          return { ...user };
+        }),
+    };
+  };
+
+  const plugin = (name: string) => ({
+    service: () =>
+      name === "users-permissions"
+        ? {
+            validatePassword: (password: string, hash: string) =>
+              settled(() => hashOf(password) === hash),
+          }
+        : {
+            send: (mail: { to: string; subject: string; text: string }) =>
+              settled(() => {
                 if (failing === "mail") throw new RangeError("SMTP refused secret@example.com");
                 mails.push(mail);
-              },
-            },
+              }),
+          },
+  });
+
+  const strapi: EmailChangeStrapiLike = {
+    db: { query, transaction: (work) => work() },
+    documents: (uid: string) => ({
+      create: ({ data }: { data: Row }) =>
+        settled(() => {
+          guard();
+          expect(uid).toBe(CHANGE);
+          const row = { id: nextId++, documentId: `doc${String(nextId)}`, ...data };
+          changes.push(row);
+          return { ...row };
+        }),
     }),
+    plugin: plugin as unknown as EmailChangeStrapiLike["plugin"],
     sessionManager: (origin: string) => ({
-      invalidateRefreshToken: async (userId: string) => {
-        invalidated.push(`${origin}:${userId}`);
-      },
+      invalidateRefreshToken: (userId: string) =>
+        settled(() => {
+          invalidated.push(`${origin}:${userId}`);
+        }),
     }),
     log: { error: (message: string) => logs.push(message) },
   };
@@ -168,7 +184,7 @@ type Fake = ReturnType<typeof fakeStrapi>;
 const contextOf = (userId: number | undefined, body?: unknown) => {
   const headers: Record<string, string> = {};
   const context: EmailChangeContext & { headers: Record<string, string> } = {
-    state: { user: userId === undefined ? undefined : { id: userId } },
+    state: userId === undefined ? {} : { user: { id: userId } },
     request: { body },
     status: 404,
     body: undefined,
@@ -180,7 +196,9 @@ const contextOf = (userId: number | undefined, body?: unknown) => {
   return context;
 };
 
-const setUp = (linkUrl: string | undefined = LINK) => {
+// Called with no argument for the site's page; `setUp(undefined)` sets none.
+const setUp = (...page: [linkUrl?: string]) => {
+  const linkUrl = page.length === 0 ? LINK : page[0];
   const fake = fakeStrapi();
   const changes = createEmailChanges({ strapi: fake.strapi, linkUrl, now: fake.now });
   const call = async (
@@ -369,7 +387,9 @@ describe("an account's change of address on Strapi", () => {
   it("refuses a wrong or missing password, and sends and keeps nothing", async () => {
     const { fake, ask, askWith } = setUp();
     const alice = fake.account("alice");
-    for (const password of ["wrong password", "", undefined, 42, "é".repeat(2049)]) {
+    // A missing password is the body below, with no password at all.
+    // Four here and one below: the five an hour that are counted.
+    for (const password of ["wrong password", "", 42, "é".repeat(2049)]) {
       const answer = await ask(alice.id, "alice.new@example.com", password);
       expect([answer.status, errorOf(answer).name, errorOf(answer).message]).toEqual([
         400,

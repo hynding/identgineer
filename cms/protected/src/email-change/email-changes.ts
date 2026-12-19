@@ -1,0 +1,365 @@
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { askedMail, changedMail, linkMail, takenMail, type Mail } from "./mail";
+
+// An account's change of address on Strapi, behind the RequestEmailChange, ResendEmailChange and
+// ConfirmEmailChange controllers: the same rules and answers as strapi-php's
+// App\Accounts\EmailChanges, which describes them. The code leaves a request only in the link
+// mailed to an address no account holds; the row keeps its SHA-256.
+
+export const LIFETIME_MINUTES = 30;
+export const PER_HOUR = 5;
+export const MAX_ADDRESS_CHARACTERS = 254;
+export const WRONG_PASSWORD = "The provided current password is invalid";
+export const REFUSED_LINK = "This link is not valid, or has expired";
+
+const CHANGE = "api::email-change.email-change";
+const USER = "plugin::users-permissions.user";
+// 32 random bytes in base64url, without padding.
+const CODE = /^[A-Za-z0-9_-]{43}$/;
+const MAX_CHECKED_PASSWORD_BYTES = 4096;
+const HOUR_MS = 3_600_000;
+
+type Row = Record<string, unknown>;
+
+interface Query {
+  findOne(params: { where: Row; select?: string[]; populate?: string[] }): Promise<Row | null>;
+  deleteMany(params: { where: Row }): Promise<{ count: number }>;
+  update(params: { where: Row; data: Row }): Promise<Row | null>;
+}
+
+/** The parts of Strapi 5 an address change uses. Restated, as Strapi is not installed here. */
+export interface EmailChangeStrapiLike {
+  db: { query(uid: string): Query; transaction<T>(work: () => Promise<T>): Promise<T> };
+  documents(uid: string): { create(params: { data: Row }): Promise<Row> };
+  plugin(name: "users-permissions"): {
+    service(name: "user"): { validatePassword(password: string, hash: string): Promise<boolean> };
+  };
+  plugin(name: "email"): {
+    service(name: "email"): {
+      send(mail: { to: string; subject: string; text: string }): Promise<unknown>;
+    };
+  };
+  sessionManager?(origin: string): { invalidateRefreshToken(userId: string): Promise<void> };
+  readonly log: { error(message: string): void };
+}
+
+export interface EmailChangeContext {
+  readonly state: { readonly user?: { readonly id?: unknown } | null };
+  readonly request: { readonly body?: unknown };
+  status: number;
+  body: unknown;
+  set(field: string, value: string): void;
+}
+
+export interface EmailChangeOptions {
+  readonly strapi: EmailChangeStrapiLike;
+  /** IDG_EMAIL_CHANGE_URL: the site's page a link opens. */
+  readonly linkUrl: string | undefined;
+  readonly now?: () => number;
+}
+
+const sha256 = (text: string): string => createHash("sha256").update(text).digest("hex");
+
+const sameSecret = (left: string, right: string): boolean => {
+  const a = Buffer.from(left);
+  const b = Buffer.from(right);
+  return a.length === b.length && timingSafeEqual(a, b);
+};
+
+const errorName = (error: unknown): string =>
+  error instanceof Error ? error.constructor.name : typeof error;
+
+/** One `@`, something before it, a dot inside the part after it, no whitespace, at most 254 characters. */
+export const isAddress = (value: unknown): value is string => {
+  if (typeof value !== "string" || /\s/.test(value)) return false;
+  if (Array.from(value).length > MAX_ADDRESS_CHARACTERS) return false;
+  const at = value.indexOf("@");
+  if (at <= 0 || at !== value.lastIndexOf("@")) return false;
+  const domain = value.slice(at + 1);
+  return domain.length > 2 && domain.slice(1, -1).includes(".");
+};
+
+/** The confirming page's address, or undefined when it is not one to link to. */
+export const linkBase = (url: string | undefined): string | undefined => {
+  if (url === undefined) return undefined;
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return undefined;
+  }
+  const plain =
+    (parsed.protocol === "https:" || parsed.protocol === "http:") &&
+    parsed.hostname !== "" &&
+    parsed.username === "" &&
+    parsed.password === "" &&
+    !url.includes("?") &&
+    !url.includes("#");
+  return plain ? url : undefined;
+};
+
+const lower = (text: string): string => text.toLowerCase();
+
+/** The signed-in user's id; an API token or a guest has none. */
+const userIdOf = (context: EmailChangeContext): number | undefined => {
+  const id = context.state.user?.id;
+  return typeof id === "number" && Number.isSafeInteger(id) ? id : undefined;
+};
+
+interface Answer {
+  readonly status: number;
+  readonly body: unknown;
+  readonly headers?: Record<string, string>;
+}
+
+const refusal = (
+  status: number,
+  name: string,
+  message: string,
+  details: Row = {},
+  headers: Record<string, string> = {},
+): Answer => ({ status, body: { data: null, error: { status, name, message, details } }, headers });
+
+const fieldRefusal = (message: string): Answer =>
+  refusal(400, "ValidationError", message, {
+    errors: [{ path: ["email"], message, name: "ValidationError" }],
+  });
+
+const FORBIDDEN = refusal(403, "ForbiddenError", "Forbidden");
+const REFUSED = refusal(400, "ValidationError", REFUSED_LINK);
+
+export const createEmailChanges = ({ strapi, linkUrl, now = Date.now }: EmailChangeOptions) => {
+  // Each account's attempts in the last hour, in this process's memory (cms/protected/README.md).
+  const attempts = new Map<string, number[]>();
+
+  const unavailable = (why: string): Answer => {
+    // The reason alone: never the address, the code or a query's bindings.
+    strapi.log.error(`EmailChanges: ${why}; answered 503`);
+    return refusal(503, "ServiceUnavailableError", "Service Unavailable");
+  };
+
+  const countAttempt = (userId: string): Answer | undefined => {
+    const at = now();
+    const recent = (attempts.get(userId) ?? []).filter((time) => time > at - HOUR_MS);
+    recent.push(at);
+    attempts.set(userId, recent);
+    if (recent.length <= PER_HOUR) return undefined;
+    const [oldest = at] = recent;
+    const retryAfter = Math.max(1, Math.ceil((oldest + HOUR_MS - at) / 1000));
+    return refusal(
+      429,
+      "RateLimitError",
+      "Too many requests, please try again later.",
+      {},
+      {
+        "Retry-After": String(retryAfter),
+      },
+    );
+  };
+
+  const userRow = (id: unknown): Promise<Row | null> =>
+    strapi.db.query(USER).findOne({ where: { id } });
+
+  const fingerprint = (user: Row): string =>
+    sha256(typeof user.password === "string" ? user.password : "");
+
+  const passwordMatches = async (user: Row, password: unknown): Promise<boolean> =>
+    typeof password === "string" &&
+    password !== "" &&
+    Buffer.byteLength(password) <= MAX_CHECKED_PASSWORD_BYTES &&
+    typeof user.password === "string" &&
+    (await strapi
+      .plugin("users-permissions")
+      .service("user")
+      .validatePassword(password, user.password));
+
+  const heldByAnother = async (email: string, userId: unknown): Promise<boolean> =>
+    (await strapi.db
+      .query(USER)
+      .findOne({ where: { email: { $eqi: email }, id: { $ne: userId } }, select: ["id"] })) !==
+    null;
+
+  const stillValid = (change: Row, user: Row): boolean =>
+    Date.parse(String(change.expiresAt)) > now() &&
+    sameSecret(String(change.passwordFingerprint), fingerprint(user));
+
+  const send = async ({ to, subject, text }: Mail): Promise<void> => {
+    await strapi.plugin("email").service("email").send({ to, subject, text });
+  };
+
+  const issue = async (
+    user: Row,
+    email: string,
+    link: string,
+    notifyOldAddress: boolean,
+  ): Promise<Answer> => {
+    const code = randomBytes(32).toString("base64url");
+    const expiresAt = new Date(now() + LIFETIME_MINUTES * 60_000).toISOString();
+    let change: Row;
+    let taken: boolean;
+    try {
+      taken = await heldByAnother(email, user.id);
+      change = await strapi.db.transaction(async () => {
+        // One change at a time: a newer one replaces the account's older one and its code.
+        await strapi.db.query(CHANGE).deleteMany({ where: { owner: user.id } });
+        return strapi.documents(CHANGE).create({
+          data: {
+            owner: user.id,
+            newEmail: email,
+            tokenHash: sha256(code),
+            passwordFingerprint: fingerprint(user),
+            expiresAt,
+          },
+        });
+      });
+    } catch (error) {
+      return unavailable(`the database failed (${errorName(error)})`);
+    }
+    try {
+      await send(
+        taken ? takenMail(email) : linkMail(email, `${link}?code=${code}`, LIFETIME_MINUTES),
+      );
+      if (notifyOldAddress) await send(askedMail(String(user.email), email, LIFETIME_MINUTES));
+    } catch (error) {
+      await strapi.db.query(CHANGE).deleteMany({ where: { id: change.id } });
+      return unavailable(`the mail could not be sent (${errorName(error)})`);
+    }
+    return { status: 200, body: { data: { email, expiresAt } } };
+  };
+
+  const request = async (context: EmailChangeContext): Promise<Answer> => {
+    const userId = userIdOf(context);
+    if (userId === undefined) return FORBIDDEN;
+    const body = (context.request.body ?? {}) as Row;
+    const email = body.email;
+    if (!isAddress(email)) return fieldRefusal("email must be a valid email");
+    // Counted from here: every request that checks the password or sends mail.
+    const limited = countAttempt(String(userId));
+    if (limited !== undefined) return limited;
+    let user: Row | null;
+    try {
+      user = await userRow(userId);
+    } catch (error) {
+      return unavailable(`the database failed (${errorName(error)})`);
+    }
+    if (user === null || !(await passwordMatches(user, body.password))) {
+      return refusal(400, "ValidationError", WRONG_PASSWORD);
+    }
+    const address = lower(email);
+    if (address === lower(String(user.email))) {
+      return fieldRefusal("email is the account's address already");
+    }
+    const link = linkBase(linkUrl);
+    if (link === undefined) {
+      return unavailable(
+        "IDG_EMAIL_CHANGE_URL is not an absolute http(s) address without a query or fragment",
+      );
+    }
+    return issue(user, address, link, true);
+  };
+
+  const resend = async (context: EmailChangeContext): Promise<Answer> => {
+    const userId = userIdOf(context);
+    if (userId === undefined) return FORBIDDEN;
+    const limited = countAttempt(String(userId));
+    if (limited !== undefined) return limited;
+    const link = linkBase(linkUrl);
+    if (link === undefined) {
+      return unavailable(
+        "IDG_EMAIL_CHANGE_URL is not an absolute http(s) address without a query or fragment",
+      );
+    }
+    let user: Row | null;
+    let change: Row | null;
+    try {
+      user = await userRow(userId);
+      change = await strapi.db.query(CHANGE).findOne({ where: { owner: userId } });
+    } catch (error) {
+      return unavailable(`the database failed (${errorName(error)})`);
+    }
+    if (user === null || change === null || !stillValid(change, user)) {
+      return refusal(404, "NotFoundError", "No change of address is waiting");
+    }
+    return issue(user, String(change.newEmail), link, false);
+  };
+
+  /** The old and new address once changed, or undefined for a refused code. */
+  const apply = async (hash: string): Promise<[string, string] | undefined> => {
+    const changes = strapi.db.query(CHANGE);
+    const change = await changes.findOne({ where: { tokenHash: hash }, populate: ["owner"] });
+    // The lookup is by the hash, which no caller chooses; this compares it as a secret anyway.
+    if (change === null || !sameSecret(String(change.tokenHash), hash)) return undefined;
+    const ownerId = (change.owner as Row | null | undefined)?.id;
+    const user = ownerId === undefined ? null : await userRow(ownerId);
+    const newAddress = String(change.newEmail);
+    if (user === null || !stillValid(change, user) || (await heldByAnother(newAddress, user.id))) {
+      await changes.deleteMany({ where: { id: change.id } });
+      return undefined;
+    }
+    // Single use: of two requests with one code, one deletes the change and the other finds none.
+    if ((await changes.deleteMany({ where: { id: change.id, tokenHash: hash } })).count !== 1) {
+      return undefined;
+    }
+    const oldAddress = String(user.email);
+    const data: Row = { email: newAddress, confirmed: true };
+    // A username that is the old address would still sign in as it.
+    if (lower(String(user.username)) === lower(oldAddress)) data.username = newAddress;
+    await strapi.db.query(USER).update({ where: { id: user.id }, data });
+    await strapi.sessionManager?.("users-permissions").invalidateRefreshToken(String(user.id));
+    return [oldAddress, newAddress];
+  };
+
+  const confirm = async (context: EmailChangeContext): Promise<Answer> => {
+    const code = ((context.request.body ?? {}) as Row).token;
+    if (typeof code !== "string" || !CODE.test(code)) return REFUSED;
+    let done: [string, string] | undefined;
+    try {
+      done = await strapi.db.transaction(() => apply(sha256(code)));
+    } catch (error) {
+      return unavailable(`the database failed (${errorName(error)})`);
+    }
+    if (done === undefined) return REFUSED;
+    const [oldAddress, newAddress] = done;
+    try {
+      await send(changedMail(oldAddress, newAddress));
+    } catch (error) {
+      // A notice about a change already made: logged, and the change stands.
+      strapi.log.error(
+        `EmailChanges: the notice of a change could not be sent (${errorName(error)})`,
+      );
+    }
+    return { status: 200, body: { data: { email: newAddress } } };
+  };
+
+  const answering =
+    (handler: (context: EmailChangeContext) => Promise<Answer>) =>
+    async (context: EmailChangeContext): Promise<void> => {
+      // Every answer, refusals too: none is for a cache.
+      context.set("Cache-Control", "no-store");
+      const answer = await handler(context);
+      for (const [field, value] of Object.entries(answer.headers ?? {})) context.set(field, value);
+      context.status = answer.status;
+      context.body = answer.body;
+    };
+
+  return {
+    request: answering(request),
+    resend: answering(resend),
+    confirm: answering(confirm),
+  };
+};
+
+const instances = new WeakMap<EmailChangeStrapiLike, ReturnType<typeof createEmailChanges>>();
+
+/**
+ * The handlers of one Strapi, made once so its three controllers share each account's hourly
+ * count; IDG_EMAIL_CHANGE_URL is read then.
+ */
+export const emailChangesFor = (strapi: EmailChangeStrapiLike) => {
+  let changes = instances.get(strapi);
+  if (changes === undefined) {
+    changes = createEmailChanges({ strapi, linkUrl: process.env.IDG_EMAIL_CHANGE_URL });
+    instances.set(strapi, changes);
+  }
+  return changes;
+};
