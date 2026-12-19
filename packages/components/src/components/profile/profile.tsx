@@ -44,6 +44,7 @@ const MIN_HEADING_LEVEL = 2;
  * @part email-resend - The button that sends the link again.
  * @part email-cancel - The button that cancels the change.
  * @part email-sent - The confirmation that a link was sent again or the change cancelled.
+ * @part email-expired - The notice that sending again found the change expired or cancelled.
  * @part delete - The form that deletes the account.
  * @part delete-statement - What goes with the account, above that form.
  * @part sessions - The sessions and "Sign out everywhere".

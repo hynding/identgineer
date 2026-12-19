@@ -40,7 +40,8 @@ export class EmailSection {
   private readonly attempts = new Attempts();
   private readonly controls: Partial<Record<Field, ValueControl>> = {};
   private note: HTMLElement | undefined;
-  private done: { readonly key: number; readonly text: string } | undefined;
+  private done:
+    { readonly key: number; readonly text: string; readonly ended?: boolean } | undefined;
   private focus: "invalid" | "waiting" | "newEmail" | undefined;
 
   constructor(private readonly host: SectionHost) {
@@ -165,10 +166,14 @@ export class EmailSection {
     this.feedback.clear();
     try {
       if (action === "resend") {
-        this.waiting = await client.resendEmailChange();
+        const waiting = await client.resendEmailChange();
+        // Assigned only while current: a resend that ends after the account changed is not its.
         if (!this.attempts.isCurrent(attempt)) return;
-        if (this.waiting === null) this.focus = "newEmail";
-        else this.done = { key: attempt, text: labels.emailResent };
+        this.waiting = waiting;
+        if (waiting === null) {
+          this.done = { key: attempt, text: labels.emailChangeEnded, ended: true };
+          this.focus = "newEmail";
+        } else this.done = { key: attempt, text: labels.emailResent };
       } else {
         await client.cancelEmailChange();
         if (!this.attempts.isCurrent(attempt)) return;
@@ -188,7 +193,11 @@ export class EmailSection {
   private renderDone() {
     const done = this.done;
     return done === undefined ? null : (
-      <idg-alert key={done.key} part="email-sent" variant="success">
+      <idg-alert
+        key={done.key}
+        part={done.ended === true ? "email-expired" : "email-sent"}
+        variant={done.ended === true ? "warning" : "success"}
+      >
         {done.text}
       </idg-alert>
     );

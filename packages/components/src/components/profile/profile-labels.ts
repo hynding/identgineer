@@ -66,6 +66,7 @@ export interface ProfileLabels extends FeedbackLabels, NewPasswordLabels {
   readonly cancelEmailChange: string;
   readonly emailResent: string;
   readonly emailChangeCancelled: string;
+  readonly emailChangeEnded: string;
   /** The change waiting could not be read. */
   readonly emailUnavailable: string;
   readonly deleteHeading: string;
@@ -127,6 +128,8 @@ export const PROFILE_LABELS: ProfileLabels = {
   cancelEmailChange: "Cancel the change",
   emailResent: "A new link was sent. The earlier one no longer works.",
   emailChangeCancelled: "The change was cancelled.",
+  emailChangeEnded:
+    "That change had expired or was cancelled, so no link was sent. Ask for a new one below.",
   emailUnavailable: "The address change could not be read.",
   deleteHeading: "Delete the account",
   deleteStatement:
