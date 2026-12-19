@@ -22,6 +22,7 @@ import { RESET_MARK_SCRIPT } from "../src/account/reset-mark";
 import { HERO_END_ID } from "../src/components/site-home/hero-end";
 import { styleAttributesWrittenIn } from "./markup-style-attributes";
 import { scriptsIn } from "./page-scripts";
+import { expectedTargets, missingExpectTargets } from "./render-expect";
 import { tableCardsCss } from "../src/content/table-cards";
 import { generatedRoutes } from "../src/reference/generated-routes";
 import { SAMPLE_PICTURES } from "../src/sandbox/catalogue";
@@ -86,6 +87,8 @@ interface BuiltPage {
   readonly elements: readonly Element[];
   readonly ids: ReadonlySet<string>;
   readonly duplicateIds: readonly string[];
+  readonly expectedTargets: readonly string[];
+  readonly missingExpectTargets: readonly string[];
 }
 
 function readPage(file: string): BuiltPage {
@@ -98,6 +101,8 @@ function readPage(file: string): BuiltPage {
     elements,
     ids: new Set(elements.map((element) => element.id).filter(Boolean)),
     duplicateIds: duplicateIds(document),
+    expectedTargets: expectedTargets(document),
+    missingExpectTargets: missingExpectTargets(document),
   };
 }
 
@@ -199,24 +204,10 @@ describe.skipIf(!built)("the built site", () => {
   it.each(shellFiles)(
     "%s holds its first paint for the header's end, and the home page for its hero's end too, which are in its own tree",
     (file) => {
-      const elements = pages.get(file)?.elements ?? [];
-      const expected = elements
-        .filter(
-          (element) =>
-            element.localName === "link" &&
-            element.getAttribute("rel") === "expect" &&
-            element.getAttribute("blocking") === "render",
-        )
-        .map((link) => link.getAttribute("href"));
-      expect(expected).toEqual(
+      expect(pages.get(file)?.expectedTargets).toEqual(
         file === "index.html" ? [`#${HEADER_END_ID}`, `#${HERO_END_ID}`] : [`#${HEADER_END_ID}`],
       );
-      const ownTree = new Set(
-        elements
-          .filter((element) => element.id !== "" && element.closest("template") === null)
-          .map((element) => `#${element.id}`),
-      );
-      expect(expected.filter((href) => href === null || !ownTree.has(href))).toEqual([]);
+      expect(pages.get(file)?.missingExpectTargets).toEqual([]);
     },
   );
 

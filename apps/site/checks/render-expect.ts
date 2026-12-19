@@ -14,19 +14,7 @@ export function expectedTargets(document: Document): string[] {
  * paint until the whole page has been parsed.
  */
 export function missingExpectTargets(document: Document): string[] {
-  const own = new Set(
-    flattened(document)
-      .filter((element) => element.id !== "" && element.closest("template") === null)
-      .map((element) => `#${element.id}`),
-  );
+  // querySelectorAll does not enter a template's content, where a declarative shadow root's is too.
+  const own = new Set([...document.querySelectorAll("[id]")].map((element) => `#${element.id}`));
   return expectedTargets(document).filter((href) => !own.has(href));
-}
-
-/** Every element, those in each template's content included, as the built-site check reads a page. */
-function flattened(root: ParentNode): Element[] {
-  return [...root.querySelectorAll("*")].flatMap((element) =>
-    element.nodeName === "TEMPLATE"
-      ? [element, ...flattened((element as HTMLTemplateElement).content)]
-      : [element],
-  );
 }
