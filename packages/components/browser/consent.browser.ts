@@ -307,6 +307,32 @@ test.describe("the consent banner and the preferences", () => {
     });
   }
 
+  // open() opens the dialog at once, and the panel draws itself open a frame later: Save pressed, or
+  // close() called, before that frame still closes it.
+  for (const close of ["Save preferences", "close()"] as const) {
+    test(`the modal preferences close on ${close} in the frame they opened in`, async ({
+      page,
+    }) => {
+      await openConsent(page, { query: "?granted" });
+      await page.evaluate(async (close) => {
+        const panel = document.getElementById("prefs-dialog") as HTMLIdgConsentPreferencesElement;
+        await panel.open();
+        if (close === "close()") {
+          await panel.close();
+          return;
+        }
+        const save = panel.shadowRoot?.querySelector("idg-button.save");
+        const control = save?.shadowRoot?.querySelector("button");
+        if (!control) throw new Error("no Save button");
+        control.click();
+      }, close);
+      await expect(modalPanel(page).locator("idg-dialog dialog")).toBeHidden();
+      if (close === "Save preferences") {
+        expect(await consentState(page)).toMatchObject({ state: "granted" });
+      }
+    });
+  }
+
   test("shows an inline error, not an exception, when the consent object throws", async ({
     page,
   }) => {
