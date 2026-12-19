@@ -91,7 +91,8 @@ scripting, and no highlighter.
 | `/account/sign-in/`    | Signing in, with links to the reset and to registering                                                      | signed-out |
 | `/account/register/`   | Creating an account                                                                                         | signed-out |
 | `/account/reset/`      | Asking for a reset link, or, with the link's `?code=`, setting a new password                               | anyone     |
-| `/account/`            | The profile: who is signed in, the profile, the password, the devices, signing out                          | signed-in  |
+| `/account/email/`      | With the link's `?code=`, confirming the account's new address                                              | anyone     |
+| `/account/`            | The profile: who is signed in, the profile, the password, the address, the devices, signing out, deletion   | signed-in  |
 | `/account/properties/` | The visitor's tracked properties, each with a link to its dashboard, and the snippet that adds the tracker  | signed-in  |
 | `/dashboard/`          | One property's visitors, page views and events over 24 hours, 7 or 30 days, and its events a page at a time | signed-in  |
 
@@ -133,6 +134,13 @@ and, for the pages that are a form, the form itself are prerendered; the browser
   same, and the footer does not move (`browser/account-stability.browser.ts`, with a code and with
   one that is not, and a unit test holds that the script and the page read every query alike).
   Without scripting the page asks for a link, as before.
+- The confirmation of a new address (`/account/email/`) takes its link's `?code=` out of the address
+  as the page starts (`src/account/email-code.ts`), as the reset does, and sends no referrer. It has
+  no mark: its prerendered page is drawn as for a link with a code, the case a visitor opens, so
+  only a link without one changes what is drawn. It confirms when the button is pressed, not on
+  load, as some mail filters open links and run their scripts; the outcome takes focus. A confirmed
+  change ends every session of the account, this tab's too, and the page says to sign in with the
+  new address.
 - A registration and a password reset sign in from an answer whose refresh token came in the body,
   which the identity package keeps in memory only: that session ends with the page. The page stays,
   says the visitor is signed in on this page only, and links to signing in, which keeps the session

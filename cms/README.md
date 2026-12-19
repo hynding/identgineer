@@ -197,30 +197,36 @@ visitor:
 
 ## Roles
 
-| Role            | Content type   | Actions                        | Condition / assign                      | Why                                                               |
-| --------------- | -------------- | ------------------------------ | --------------------------------------- | ----------------------------------------------------------------- |
-| `public`        | Page           | read                           | —                                       | The site is public content                                        |
-| `public`        | NavigationItem | read                           | —                                       | The site's menus                                                  |
-| `public`        | BrandKit       | read                           | `record.isPublic == true`               | Show kits their owners made public                                |
-| `authenticated` | Page           | read                           | —                                       | Signed-in callers do not inherit the public role on Strapi        |
-| `authenticated` | NavigationItem | read                           | —                                       | As above                                                          |
-| `authenticated` | Profile        | create, read, update           | `record.ownerId == user.id`, owner = me | Manage their own profile; no delete                               |
-| `authenticated` | BrandKit       | create, read, update, delete   | `record.ownerId == user.id`, owner = me | Manage their own brand kits                                       |
-| `authenticated` | Property       | create, read, update, delete   | `record.ownerId == user.id`, owner = me | Manage the sites they track                                       |
-| `authenticated` | Event          | read                           | `record.property.ownerId == user.id`    | See analytics of their own properties; never write them           |
-| `authenticated` | Property       | `PropertySummary` endpoint     | the handler checks the owner            | Figures of their own properties ([reads](#the-dashboards-reads))  |
-| `authenticated` | Property       | `RotateIngestKey` endpoint     | the handler checks the owner            | Replace their own property's ingest key                           |
-| `authenticated` | ConsentRecord  | read                           | `record.property.ownerId == user.id`    | Show consent evidence for their own properties; never write it    |
-| `authenticated` | File           | create                         | —                                       | Upload an avatar; no listing, editing or deleting files           |
-| `super-admin`   | every type     | every action (publish on Page) | —                                       | camis' admin role, as Strapi's Super Admin; signs in to the admin |
+| Role            | Content type   | Actions                                             | Condition / assign                      | Why                                                                      |
+| --------------- | -------------- | --------------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------ |
+| `public`        | Page           | read                                                | —                                       | The site is public content                                               |
+| `public`        | NavigationItem | read                                                | —                                       | The site's menus                                                         |
+| `public`        | BrandKit       | read                                                | `record.isPublic == true`               | Show kits their owners made public                                       |
+| `authenticated` | Page           | read                                                | —                                       | Signed-in callers do not inherit the public role on Strapi               |
+| `authenticated` | NavigationItem | read                                                | —                                       | As above                                                                 |
+| `authenticated` | Profile        | create, read, update                                | `record.ownerId == user.id`, owner = me | Manage their own profile; no delete                                      |
+| `authenticated` | BrandKit       | create, read, update, delete                        | `record.ownerId == user.id`, owner = me | Manage their own brand kits                                              |
+| `authenticated` | Property       | create, read, update, delete                        | `record.ownerId == user.id`, owner = me | Manage the sites they track                                              |
+| `authenticated` | Event          | read                                                | `record.property.ownerId == user.id`    | See analytics of their own properties; never write them                  |
+| `authenticated` | Property       | `PropertySummary` endpoint                          | the handler checks the owner            | Figures of their own properties ([reads](#the-dashboards-reads))         |
+| `authenticated` | Property       | `RotateIngestKey` endpoint                          | the handler checks the owner            | Replace their own property's ingest key                                  |
+| `authenticated` | ConsentRecord  | read                                                | `record.property.ownerId == user.id`    | Show consent evidence for their own properties; never write it           |
+| `authenticated` | EmailChange    | read, delete                                        | `record.ownerId == user.id`, owner = me | See and cancel their own change of address; never write it               |
+| `authenticated` | User           | `RequestEmailChange`, `ResendEmailChange` endpoints | the handler uses the caller             | Ask for a change of their own address ([protected](protected/README.md)) |
+| `authenticated` | File           | create                                              | —                                       | Upload an avatar; no listing, editing or deleting files                  |
+| `super-admin`   | every type     | every action (publish on Page)                      | —                                       | camis' admin role, as Strapi's Super Admin; signs in to the admin        |
 
 - New registrations get `authenticated` (`defaultRole`).
 - The site's properties page (`/account/properties/`) creates, renames and removes a user's
   properties through these grants, with `createCmsPropertyManager` of `@identgineer/tracking/dashboard`.
   An account holds at most 25 (`LimitPropertiesPerOwner` around the create route, 409); a name holds
   1 to 80 characters. The account page deletes an account through camis' `DELETE /api/users/me`,
-  which deletes the account's profile, brand kits and properties, then its sessions and tokens, in
-  one transaction.
+  which deletes the account's profile, brand kits, properties and any change of address waiting,
+  then its sessions and tokens, in one transaction.
+- The account's address changes only from the link mailed to the new address: the profile asks
+  (`RequestEmailChange`, with the current password), the site's `/account/email/` confirms
+  (`ConfirmEmailChange`, public, the link's code the credential). users-permissions has no such
+  route on either target, so the rules live in `protected/` (its README says how).
 - `public` holds no grant on User, Profile, Property, Event, ConsentRecord or File, and no
   endpoint. Its one conditioned grant reads brand kits marked public. Tracking reaches the CMS only
   through the ingestion endpoint, which is public by declaration in `camis.json`, not by a grant.
