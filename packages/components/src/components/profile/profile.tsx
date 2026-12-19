@@ -10,6 +10,7 @@ import { restoreOnce } from "../../identity/restore-once";
 import { StateBinding } from "../../identity/state-binding";
 import { systemTimers, type CountdownClock } from "../../identity/throttle-countdown";
 import { headingLevel } from "../../utils/heading-level";
+import { DeleteSection } from "./profile-delete";
 import { DetailsSection } from "./profile-details";
 import { PROFILE_LABELS, type ProfileLabels } from "./profile-labels";
 import { PasswordSection } from "./profile-password";
@@ -92,6 +93,9 @@ export class IdgProfile {
   /** Fires after another session is signed out, with its id. */
   @Event() idgSessionRevoked!: EventEmitter<SessionRevokedDetail>;
 
+  /** Fires once the account is deleted and this tab signed out. Navigating on is the page's job. */
+  @Event() idgAccountDeleted!: EventEmitter<void>;
+
   /** Fires after "Sign out everywhere", with how it went. Navigating on is the page's job. */
   @Event() idgSignedOut!: EventEmitter<SignedOutDetail>;
 
@@ -119,6 +123,9 @@ export class IdgProfile {
     revoked: (detail) => this.idgSessionRevoked.emit(detail),
     signedOut: (detail) => this.idgSignedOut.emit(detail),
   });
+  private readonly deletion = new DeleteSection(this.sectionHost, () =>
+    this.idgAccountDeleted.emit(),
+  );
   private readonly binding = new StateBinding<ProfileClient>((state, client) => {
     if (state.status === "unknown") void restoreOnce(client);
     this.follow(state);
@@ -137,6 +144,7 @@ export class IdgProfile {
   componentDidRender(): void {
     this.details.afterRender();
     this.password.afterRender();
+    this.deletion.afterRender();
   }
 
   @Watch("client")
@@ -172,6 +180,7 @@ export class IdgProfile {
     this.details.reset();
     this.password.reset();
     this.sessions.reset();
+    this.deletion.reset();
   }
 
   private locale(): string | undefined {
@@ -204,6 +213,14 @@ export class IdgProfile {
         </Heading>
         {this.sessions.render(labels, this.locale())}
       </section>,
+      this.binding.current()?.deleteAccount === undefined ? null : (
+        <section class="section" aria-labelledby="delete-heading">
+          <Heading class="heading" id="delete-heading">
+            {labels.deleteHeading}
+          </Heading>
+          {this.deletion.render(labels)}
+        </section>
+      ),
     ];
   }
 

@@ -125,6 +125,8 @@ export interface ProfileClient extends StateSource, RestoreSource, ThrottleSourc
   }) => Promise<void>;
   readonly listSessions: () => Promise<readonly SessionView[]>;
   readonly revokeSession: (id: string) => Promise<void>;
+  /** Deletes the account; without it the profile offers no deletion. */
+  readonly deleteAccount?: (input: { readonly password: string }) => Promise<void>;
 }
 
 export interface SessionGuardClient extends StateSource, RestoreSource {}

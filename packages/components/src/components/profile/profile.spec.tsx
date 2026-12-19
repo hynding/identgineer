@@ -388,13 +388,13 @@ describe("idg-profile sessions", () => {
     const { client } = await signedIn();
     const { root, waitForChanges } = await mount(client);
     await settle(waitForChanges);
-    expect(shadowOf(root).querySelectorAll("h2.heading")).toHaveLength(3);
+    expect(shadowOf(root).querySelectorAll("h2.heading")).toHaveLength(4);
     (root as HTMLElement & { headingLevel?: number }).headingLevel = 4;
     await waitForChanges();
-    expect(shadowOf(root).querySelectorAll("h4.heading")).toHaveLength(3);
+    expect(shadowOf(root).querySelectorAll("h4.heading")).toHaveLength(4);
     (root as HTMLElement & { headingLevel?: number }).headingLevel = 1;
     await waitForChanges();
-    expect(shadowOf(root).querySelectorAll("h2.heading")).toHaveLength(3);
+    expect(shadowOf(root).querySelectorAll("h2.heading")).toHaveLength(4);
   });
 
   it("says plainly when signing out everywhere could not reach the server", async () => {

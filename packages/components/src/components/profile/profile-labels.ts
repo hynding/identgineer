@@ -50,6 +50,12 @@ export interface ProfileLabels extends FeedbackLabels, NewPasswordLabels {
   /** Shown after signing out everywhere could not reach the server. */
   readonly serverUnreachable: string;
   readonly signedOut: string;
+  readonly deleteHeading: string;
+  /** Exactly what deleting the account removes, and what it leaves. */
+  readonly deleteStatement: string;
+  readonly deleteAccount: string;
+  /** The CMS refused the deletion for another reason than the password. */
+  readonly deleteRefused: string;
   readonly errorUnauthorized: string;
   readonly dismiss: string;
 }
@@ -88,6 +94,12 @@ export const PROFILE_LABELS: ProfileLabels = {
   errorCurrentPassword: "The current password is not correct.",
   changePassword: "Change password",
   passwordChanged: "Password changed. Your other sessions were signed out.",
+  deleteHeading: "Delete the account",
+  deleteStatement:
+    "Deleting the account removes, at once and for good: your profile, your brand kits, your properties with their settings and ingest keys, and every session and sign-in token. An avatar image you uploaded stays in the media library until an administrator removes it. While one of your properties holds events, the account cannot be deleted.",
+  deleteAccount: "Delete the account for good",
+  deleteRefused:
+    "The account was not deleted. If one of your properties has received events, it cannot be deleted yet.",
   sessionsHeading: "Where you are signed in",
   thisDevice: "This device",
   unknownDevice: "Unknown device",
