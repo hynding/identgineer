@@ -95,7 +95,7 @@ final class DatabaseFailureReportsTest extends TestCase
         }
         report($error);
         $connection = preg_quote(DB::connection()->getName(), '/');
-        $this->assertMatchesRegularExpression(sprintf(self::ONE_LINE, 'QueryException on connection "'.$connection.'", SQLSTATE 23\d{3} \(driver code \d+\): insert into [^\n]*users[^\n]*values \((?:\?, )+\?\)'), $this->logged());
+        $this->assertMatchesRegularExpression(sprintf(self::ONE_LINE, '(?:UniqueConstraintViolation|Query)Exception on connection "'.$connection.'", SQLSTATE 23\d{3} \(driver code \d+\): insert into [^\n]*users[^\n]*values \((?:\?, )+\?\)(?: returning "id")?'), $this->logged());
         $this->assertNothingOf($error);
         $this->assertStringNotContainsString(self::ADDRESS, $this->logged());
     }
@@ -105,7 +105,7 @@ final class DatabaseFailureReportsTest extends TestCase
         $error = $this->duplicateAccount();
         // Laravel's view exceptions, among others, repeat the message of the one they wrap.
         report(new RuntimeException('Saving failed: '.$error->getMessage(), 0, $error));
-        $this->assertMatchesRegularExpression(sprintf(self::ONE_LINE, 'QueryException in RuntimeException on connection "[^"]+", SQLSTATE 23\d{3} \(driver code \d+\): insert into [^\n]*'), $this->logged());
+        $this->assertMatchesRegularExpression(sprintf(self::ONE_LINE, '(?:UniqueConstraintViolation|Query)Exception in RuntimeException on connection "[^"]+", SQLSTATE 23\d{3} \(driver code \d+\): insert into [^\n]*'), $this->logged());
         $this->assertNothingOf($error);
     }
 
@@ -121,10 +121,12 @@ final class DatabaseFailureReportsTest extends TestCase
 
     public function test_string_literals_written_into_the_sql_are_left_out(): void
     {
-        $error = new QueryException('sqlite', "select * from users where email = '".self::ADDRESS."' and name = 'it''s' and id = ?", [7], new PDOException('SQLSTATE[HY000]: General error'));
+        $driverError = new PDOException('SQLSTATE[HY000]: General error: 1 no such column');
+        $driverError->errorInfo = ['HY000', 1, 'no such column'];
+        $error = new QueryException('sqlite', "select * from users where email = '".self::ADDRESS."' and name = 'it''s' and id = ?", [7], $driverError);
         report($error);
-        $this->assertMatchesRegularExpression(sprintf(self::ONE_LINE, 'QueryException on connection "sqlite", SQLSTATE HY000: select \* from users where email = \'…\' and name = \'…\' and id = \?'), $this->logged());
-        $unterminated = new QueryException('sqlite', "select * from users where email = '".self::ADDRESS, [], new PDOException('SQLSTATE[HY000]: General error'));
+        $this->assertMatchesRegularExpression(sprintf(self::ONE_LINE, 'QueryException on connection "sqlite", SQLSTATE HY000 \(driver code 1\): select \* from users where email = \'…\' and name = \'…\' and id = \?'), $this->logged());
+        $unterminated = new QueryException('sqlite', "select * from users where email = '".self::ADDRESS, [], $driverError);
         report($unterminated);
         $this->assertStringNotContainsString(self::ADDRESS, $this->logged());
     }
@@ -157,7 +159,7 @@ final class DatabaseFailureReportsTest extends TestCase
         $output = new BufferedOutput;
         $code = $this->app->make(ConsoleKernel::class)->handle(new ArrayInput(['command' => 'camis-test:duplicate-account']), $output);
         $this->assertSame(1, $code);
-        $this->assertMatchesRegularExpression(sprintf(self::ONE_LINE, 'QueryException on connection "[^"]+", SQLSTATE 23\d{3} \(driver code \d+\): insert into [^\n]*'), $this->logged());
+        $this->assertMatchesRegularExpression(sprintf(self::ONE_LINE, '(?:UniqueConstraintViolation|Query)Exception on connection "[^"]+", SQLSTATE 23\d{3} \(driver code \d+\): insert into [^\n]*'), $this->logged());
         $this->assertStringNotContainsString(self::ADDRESS, $this->logged());
     }
 
@@ -170,7 +172,7 @@ final class DatabaseFailureReportsTest extends TestCase
             DB::transaction(static fn () => User::factory()->create(['email' => 'carol@example.com']));
         });
         $this->artisan('queue:work', ['connection' => 'database', '--once' => true, '--tries' => 1])->assertExitCode(0);
-        $this->assertMatchesRegularExpression(sprintf(self::ONE_LINE, 'QueryException on connection "[^"]+", SQLSTATE 23\d{3} \(driver code \d+\): insert into [^\n]*'), $this->logged());
+        $this->assertMatchesRegularExpression(sprintf(self::ONE_LINE, '(?:UniqueConstraintViolation|Query)Exception on connection "[^"]+", SQLSTATE 23\d{3} \(driver code \d+\): insert into [^\n]*'), $this->logged());
         $this->assertStringNotContainsString(self::ADDRESS, $this->logged());
     }
 
