@@ -358,8 +358,8 @@
       "kind": "collection",
       "names": {
         "display": "Email change",
-        "plural": "Email changes",
-        "collection": "email-changes"
+        "plural": "EmailChanges",
+        "collection": "email_changes"
       },
       "description": "An account's change of address, waiting for its confirmation from the new address. The server alone writes it; its owner reads and cancels it.",
       "fields": [
