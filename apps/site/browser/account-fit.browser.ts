@@ -162,6 +162,33 @@ async function declined(page: Page): Promise<void> {
   });
 }
 
+/** What does not fit the page at each width: sideways scroll, cut, spilled, broken or overlapping. */
+async function misfitsAtEveryWidth(
+  page: Page,
+  where: (width: number) => string,
+): Promise<string[]> {
+  const problems: string[] = [];
+  for (const width of WIDTHS) {
+    await page.setViewportSize({ width, height: 900 });
+    await settled(page);
+    const at = where(width);
+    const sideways = await sidewaysScroll(page);
+    if (sideways > 0) problems.push(`${at}: scrolls ${String(sideways)}px sideways`);
+    // idg-event-table breaks a long word of an event where it has to, in its cell, so a cell
+    // never widens the table: its words are not counted, everything else is.
+    const { brokenWords, cut, spilled, overlapping } = await misfitsOf(
+      page,
+      undefined,
+      "idg-event-table",
+    );
+    for (const word of brokenWords) problems.push(`${at}: "${word}" broken`);
+    for (const what of cut) problems.push(`${at}: ${what} cut`);
+    for (const what of spilled) problems.push(`${at}: ${what} spilled`);
+    for (const pair of overlapping) problems.push(`${at}: ${pair} overlap`);
+  }
+  return problems;
+}
+
 // Each state with each design, a different layout for each design and from state to state, the
 // UX mode, theme and scheme turning with them, in each engine: so each state meets each design,
 // each layout and each UX mode, at 320 to 1920px.
@@ -190,35 +217,32 @@ for (const engine of ENGINES) {
               `${BACKEND_SITE}${state.path}${join}idg-design=${design}&idg-theme=${theme}&idg-layout=${layout}&idg-ux=${ux}&idg-scheme=${scheme}`,
             );
             await hydrated(page, "site-account-page");
-            await state.act?.(page);
+            const where = (width: number, phase: string) =>
+              `${theme}/${ux}/${scheme} at ${String(width)}px${phase}`;
+            // A state reached by acting on a page is checked as it was drawn too, so what it opens
+            // from (the list a removal is confirmed in) meets the same designs and layouts.
+            const stripped = async () => {
+              await expect(
+                page.locator("idg-consent-banner").getByRole("button", { name: "Decline" }),
+              ).toHaveCount(0);
+              return engine.strip === undefined ? 1 : engine.strip(page);
+            };
+            if (state.act !== undefined) {
+              await drawn(page);
+              expect(await stripped(), `${engine.name} taken out`).toBeGreaterThan(0);
+              problems.push(
+                ...(await misfitsAtEveryWidth(page, (w) => where(w, ", before acting"))),
+              );
+              await page.setViewportSize({ width: 320, height: 900 });
+              await state.act(page);
+            }
             await expect(page.locator(state.ready).first()).toBeVisible({ timeout: 10_000 });
             await drawn(page);
-            await expect(
-              page.locator("idg-consent-banner").getByRole("button", { name: "Decline" }),
-            ).toHaveCount(0);
-            if (engine.strip) {
-              expect(await engine.strip(page), `${engine.name} taken out`).toBeGreaterThan(0);
-            }
-            for (const width of WIDTHS) {
-              await page.setViewportSize({ width, height: 900 });
-              await settled(page);
-              const where = `${theme}/${ux}/${scheme} at ${String(width)}px`;
-              const sideways = await sidewaysScroll(page);
-              if (sideways > 0) problems.push(`${where}: scrolls ${String(sideways)}px sideways`);
-              // idg-event-table breaks a long word of an event where it has to, in its cell, so a
-              // cell never widens the table, and a property's host (up to 253 characters, set in
-              // mono) breaks anywhere by its own rule: their words are not counted, everything
-              // else is.
-              const { brokenWords, cut, spilled, overlapping } = await misfitsOf(
-                page,
-                undefined,
-                "idg-event-table, .property-host",
-              );
-              for (const word of brokenWords) problems.push(`${where}: "${word}" broken`);
-              for (const what of cut) problems.push(`${where}: ${what} cut`);
-              for (const what of spilled) problems.push(`${where}: ${what} spilled`);
-              for (const pair of overlapping) problems.push(`${where}: ${pair} overlap`);
-            }
+            // What acting drew is taken out of too; the page's own rules were already.
+            const taken = await stripped();
+            if (state.act === undefined)
+              expect(taken, `${engine.name} taken out`).toBeGreaterThan(0);
+            problems.push(...(await misfitsAtEveryWidth(page, (w) => where(w, ""))));
           }
           expect(problems).toEqual([]);
         },
