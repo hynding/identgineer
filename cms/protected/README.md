@@ -203,7 +203,9 @@ held to `cms/tests/fixtures/property-summary-vectors.json`.
   - each account asks or resends at most 5 times an hour (a cache count on strapi-php, the process's
     memory on Strapi), on top of camis' per-address throttle of each endpoint;
   - `IDG_EMAIL_CHANGE_URL` (`config/account.php`) is the site's `/account/email/`, the link the code
-    is added to; without a valid `https://` or `http://` one with no query, a request is 503 and
+    is added to; without a valid `https://` one with no query (`http://` only to `localhost`,
+    `127.0.0.1` or `[::1]`, for local development; strapi-php's production check refuses any other
+    on both counts), a request is 503 and
     logged as `EmailChanges: <reason>`, never with an address or a code.
 - `PurgeExpiredEvents` (daily) deletes, for each property, the events older than its
   `retentionDays`. It deletes in bulk, so no per-entry webhook or lifecycle runs. A property whose

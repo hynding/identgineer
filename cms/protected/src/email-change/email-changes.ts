@@ -105,7 +105,14 @@ export const normalAddress = (value: unknown): string | undefined => {
   return isPlainAddress(address) ? address : undefined;
 };
 
-/** The confirming page's address, or undefined when it is not one to link to. */
+// The hosts a plain http link may name: this machine, for local development alone. Anywhere else a
+// code in a plain http link could be read on its way.
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+/**
+ * The confirming page's address, or undefined when it is not one to link to: https, or http to a
+ * loopback host, with no query, fragment or credentials.
+ */
 export const linkBase = (url: string | undefined): string | undefined => {
   if (url === undefined) return undefined;
   let parsed: URL;
@@ -115,7 +122,8 @@ export const linkBase = (url: string | undefined): string | undefined => {
     return undefined;
   }
   const plain =
-    (parsed.protocol === "https:" || parsed.protocol === "http:") &&
+    (parsed.protocol === "https:" ||
+      (parsed.protocol === "http:" && LOOPBACK_HOSTS.has(parsed.hostname))) &&
     parsed.hostname !== "" &&
     parsed.username === "" &&
     parsed.password === "" &&
@@ -283,7 +291,7 @@ export const createEmailChanges = ({ strapi, linkUrl, now = Date.now }: EmailCha
     const link = linkBase(linkUrl);
     if (link === undefined) {
       return unavailable(
-        "IDG_EMAIL_CHANGE_URL is not an absolute http(s) address without a query or fragment",
+        "IDG_EMAIL_CHANGE_URL is not an https address (or http on this machine) without a query or fragment",
       );
     }
     return issue(user, address, link, true);
@@ -297,7 +305,7 @@ export const createEmailChanges = ({ strapi, linkUrl, now = Date.now }: EmailCha
     const link = linkBase(linkUrl);
     if (link === undefined) {
       return unavailable(
-        "IDG_EMAIL_CHANGE_URL is not an absolute http(s) address without a query or fragment",
+        "IDG_EMAIL_CHANGE_URL is not an https address (or http on this machine) without a query or fragment",
       );
     }
     let user: Row | null;

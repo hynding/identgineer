@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Security;
 
+use App\Accounts\EmailChanges;
+
 /**
  * What a production deployment must not be served with: debug on, an application key, token secret
  * or credential of a service the app uses (mail, Redis, Memcached, an S3 or Cloudinary disk) missing
@@ -61,10 +63,19 @@ final class DeploymentCheck
             self::memcachedProblem($config),
             ...self::diskProblems($config),
             self::uploadTypesProblem($config('camis.upload.allowed_types')),
+            self::emailChangeLinkProblem($config('account.email_change.url')),
             $config('session.secure') === true ? null : 'SESSION_SECURE_COOKIE is not true: the admin session cookie would be sent over plain http',
             $config('session.http_only') === true ? null : 'SESSION_HTTP_ONLY is not true: scripts could read the admin session cookie',
             in_array(is_string($config('session.same_site')) ? strtolower($config('session.same_site')) : null, ['strict', 'lax'], true) ? null : 'SESSION_SAME_SITE is not strict or lax: other sites could send the admin session cookie',
         ]));
+    }
+
+    /** Unset turns a change of address off; set, it is a page to link to. */
+    private static function emailChangeLinkProblem(mixed $url): ?string
+    {
+        return $url === null || $url === '' || EmailChanges::linkOf($url) !== null
+            ? null
+            : 'IDG_EMAIL_CHANGE_URL is not an https address without a query or fragment: a change of address\'s link would carry its code over plain http, or nowhere';
     }
 
     /** Whether $environment is checked as production: any but the development ones, named exactly. */

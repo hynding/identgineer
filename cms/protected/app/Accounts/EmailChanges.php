@@ -62,6 +62,9 @@ final class EmailChanges
     // Letters and digits of any script with inner hyphens, at most 63 characters: no address literal.
     private const LABEL = '/\A[\p{L}\p{N}](?:[\p{L}\p{M}\p{N}-]{0,61}[\p{L}\p{M}\p{N}])?\z/u';
 
+    /** The hosts a plain http link may name: this machine. */
+    private const LOOPBACK_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
+
     private const DIGITS = '/\A\p{N}+\z/u';
 
     public static function request(Request $request): JsonResponse
@@ -90,7 +93,7 @@ final class EmailChanges
         }
         $link = self::linkBase();
         if ($link === null) {
-            return self::unavailable('IDG_EMAIL_CHANGE_URL is not an absolute http(s) address without a query or fragment');
+            return self::unavailable('IDG_EMAIL_CHANGE_URL is not an https address (or http on this machine) without a query or fragment');
         }
 
         return self::issue($user, $email, $link, notifyOldAddress: true);
@@ -107,7 +110,7 @@ final class EmailChanges
         }
         $link = self::linkBase();
         if ($link === null) {
-            return self::unavailable('IDG_EMAIL_CHANGE_URL is not an absolute http(s) address without a query or fragment');
+            return self::unavailable('IDG_EMAIL_CHANGE_URL is not an https address (or http on this machine) without a query or fragment');
         }
         try {
             $change = EmailChange::query()->where('owner_id', $user->getKey())->latest('id')->first();
@@ -278,16 +281,27 @@ final class EmailChanges
     /** The confirming page's address, or null when it is not one to link to. */
     private static function linkBase(): ?string
     {
-        $url = config('account.email_change.url');
+        return self::linkOf(config('account.email_change.url'));
+    }
+
+    /**
+     * $url when it is one to link to: https, or http to a loopback host (local development alone,
+     * as a code in a plain http link could be read on its way), with no query, fragment or
+     * credentials. DeploymentCheck refuses any other in production.
+     */
+    public static function linkOf(mixed $url): ?string
+    {
         if (! is_string($url) || filter_var($url, FILTER_VALIDATE_URL) === false) {
             return null;
         }
         $parts = parse_url($url);
-        if (! is_array($parts) || ! in_array($parts['scheme'] ?? '', ['https', 'http'], true) || ($parts['host'] ?? '') === '' || isset($parts['query']) || isset($parts['fragment']) || isset($parts['user']) || isset($parts['pass'])) {
+        if (! is_array($parts) || ($parts['host'] ?? '') === '' || isset($parts['query']) || isset($parts['fragment']) || isset($parts['user']) || isset($parts['pass'])) {
             return null;
         }
+        $scheme = $parts['scheme'] ?? '';
+        $plainHere = $scheme === 'http' && in_array(strtolower($parts['host']), self::LOOPBACK_HOSTS, true);
 
-        return $url;
+        return $scheme === 'https' || $plainHere ? $url : null;
     }
 
     private static function countAttempt(User $user): ?JsonResponse
