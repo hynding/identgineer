@@ -231,9 +231,12 @@ final class EmailChangeTest extends TestCase
         $code = $this->codeSentTo('alice.new@example.com');
 
         $guessed = substr($code, 0, -1).($code[42] === 'A' ? 'B' : 'A');
-        foreach ([$guessed, str_repeat('A', 43), 'x', '', str_repeat('A', 5000), 42, null, ['$ne' => 'x'], hash('sha256', $code)] as $wrong) {
+        foreach ([$guessed, str_repeat('A', 43), 'x', '', str_repeat('A', 600), 42, null, ['$ne' => 'x'], hash('sha256', $code)] as $wrong) {
             $this->refusedLink($this->confirm($wrong));
         }
+        // Over the endpoint's declared body size: camis refuses it before the handler.
+        $this->travel(61)->seconds(); // past camis' throttle of the client address, ten a minute
+        $this->confirm(str_repeat('A', 5000))->assertStatus(413);
         $this->refusedLink($this->as(null)->postJson('/api/account/email-change/confirm', []));
         $this->assertSame('alice@example.com', User::query()->value('email'));
         $this->confirm($code)->assertOk();
@@ -306,9 +309,12 @@ final class EmailChangeTest extends TestCase
 
     public function test_the_current_address_and_a_malformed_one_are_refused_by_field(): void
     {
-        $token = $this->token('alice');
+        $this->token('alice');
 
         foreach (['ALICE@example.com', 'not-an-address', 'a b@example.com', '@example.com', 'alice@example', 'alice@@example.com', str_repeat('a', 243).'@example.com', '', 42, null] as $email) {
+            // Past camis' throttle of the client address, six a minute, with a token that lasts.
+            $this->travel(61)->seconds();
+            $token = (string) $this->signIn('alice@example.com')->json('jwt');
             $this->ask($token, 'x', body: ['password' => 'password', 'email' => $email])->assertStatus(400)
                 ->assertJsonPath('error.name', 'ValidationError')
                 ->assertJsonPath('error.details.errors.0.path', ['email']);
@@ -337,7 +343,7 @@ final class EmailChangeTest extends TestCase
             $this->assertStringContainsString('already', $notice['text']);
         }
         $this->assertCount(1, $this->mailsTo('alice@example.com'));
-        $this->assertSame(['alice@example.com', 'bob@example.com'], User::query()->orderBy('id')->pluck('email')->all());
+        $this->assertSame(['bob@example.com', 'alice@example.com'], User::query()->orderBy('id')->pluck('email')->all());
     }
 
     public function test_an_address_taken_after_the_request_is_refused_when_the_link_is_followed(): void
@@ -357,6 +363,8 @@ final class EmailChangeTest extends TestCase
         $this->ask($token, 'alice.new@example.com')->assertOk();
         $first = $this->codeSentTo('alice.new@example.com');
         $this->travel(20)->minutes();
+        // The session's token may not last that long; a new one is the same account's.
+        $token = (string) $this->signIn('alice@example.com')->json('jwt');
 
         $answer = $this->resend($token)->assertOk()->assertJsonPath('data.email', 'alice.new@example.com');
         $this->assertEqualsWithDelta(now()->addMinutes(EmailChanges::LIFETIME_MINUTES)->getTimestamp(), \Carbon\CarbonImmutable::parse((string) $answer->json('data.expiresAt'))->getTimestamp(), 5);
@@ -375,6 +383,7 @@ final class EmailChangeTest extends TestCase
 
         $this->ask($token, 'alice.new@example.com')->assertOk();
         $this->travel(EmailChanges::LIFETIME_MINUTES + 1)->minutes();
+        $token = (string) $this->signIn('alice@example.com')->json('jwt');
         $this->resend($token)->assertNotFound();
 
         $this->ask($token, 'alice.new@example.com')->assertOk();
@@ -425,6 +434,7 @@ final class EmailChangeTest extends TestCase
         $this->assertCount(0, $this->mailsTo('one.more@example.com'));
 
         $this->travel(61)->minutes();
+        $token = (string) $this->signIn('alice@example.com')->json('jwt');
         $this->ask($token, 'one.more@example.com')->assertOk();
     }
 
