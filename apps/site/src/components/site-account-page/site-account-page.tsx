@@ -512,10 +512,10 @@ export class SiteAccountPage {
               "The server could not be reached, or asked to wait. Try again in a moment.",
             )
           : null}
-        <p>
-          Confirming makes the address this link was sent to your account's, and signs out every
-          session of the account, this one too. Until then, nothing changes.
-        </p>
+        {/* Two short paragraphs, not one long one: drawn once the page has hydrated, a block larger
+            than the title's would be the page's largest paint, seconds after the first. */}
+        <p>Confirming makes the address this link was sent to your account's.</p>
+        <p>It signs out every session of the account, this one too.</p>
         <idg-button
           loading={outcome.kind === "confirming"}
           onClick={() => void this.confirmEmail()}
