@@ -15,6 +15,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Sleep;
 use Illuminate\Testing\TestResponse;
+use Tests\Feature\FailingStatements;
 use Tests\TestCase;
 
 /**
@@ -26,6 +27,7 @@ use Tests\TestCase;
  */
 final class PropertyManagementTest extends TestCase
 {
+    use FailingStatements;
     use RefreshDatabase;
 
     private const MISSING = 'nosuchproperty0000000003';
@@ -289,6 +291,25 @@ final class PropertyManagementTest extends TestCase
         $this->create($this->signIn('bob'))->assertCreated();
         $held->release();
         $this->create($token)->assertCreated();
+    }
+
+    public function test_a_failed_count_answers_503_and_logs_neither_the_query_nor_the_owner(): void
+    {
+        $token = $this->signIn('alice');
+        $log = storage_path('logs/laravel.log');
+        $before = is_file($log) ? strlen((string) file_get_contents($log)) : 0;
+        $this->failStatementsOnTable('properties', self::A_MISSING_TABLE);
+
+        $answer = $this->create($token)->assertStatus(503)->assertJsonPath('error.name', 'ServiceUnavailableError');
+
+        $this->assertAFailedStatementCarried('select', 'properties', 'owner_id');
+        $logged = substr(is_file($log) ? (string) file_get_contents($log) : '', $before);
+        // The one line logged, and nothing after its words: no message, no bindings.
+        $this->assertMatchesRegularExpression('/\A\[[^\]]+\] \w+\.ERROR: LimitPropertiesPerOwner: the database failed \(QueryException\); answered 503 *\n\z/', $logged);
+        foreach (['select', 'properties', 'owner_id', 'SQLSTATE'] as $detail) {
+            $this->assertStringNotContainsString($detail, $logged);
+            $this->assertStringNotContainsString($detail, (string) $answer->getContent());
+        }
     }
 
     public function test_the_limit_is_twenty_five_the_cms_page_size_so_one_page_lists_them_all(): void
