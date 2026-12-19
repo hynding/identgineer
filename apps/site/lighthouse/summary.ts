@@ -164,6 +164,18 @@ export function weightedAudits(report: LighthouseReport, category: string): Weig
 }
 
 /**
+ * The address without its query, when the query is a link's code alone: a page that takes the code
+ * out of its address as it starts (the address confirmation) ends there without a redirect.
+ */
+function withoutCode(url: string): string | undefined {
+  const address = new URL(url);
+  const names = [...address.searchParams.keys()];
+  if (names.length !== 1 || names[0] !== "code") return undefined;
+  address.search = "";
+  return address.href;
+}
+
+/**
  * Refuses a run that did not measure the page asked for, with its real cause, before anything else
  * is read of it: Lighthouse's own error, or an end at another address (a redirect, or the browser's
  * error page for a host it may not reach), where every audit fails for want of the page.
@@ -172,7 +184,7 @@ export function refuseFailedRun(report: LighthouseReport, url: string): void {
   if (report.runtimeError !== undefined) {
     throw new LighthouseRunError(report.runtimeError.code, report.runtimeError.message);
   }
-  if (report.finalDisplayedUrl !== url) {
+  if (report.finalDisplayedUrl !== url && report.finalDisplayedUrl !== withoutCode(url)) {
     throw new Error(
       `The page ended at ${report.finalDisplayedUrl}, not at ${url}, so nothing of it was measured`,
     );
