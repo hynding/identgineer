@@ -94,7 +94,7 @@ describe.skipIf(liveBackend === undefined)(
       const [link] = await waitForMails(backend, moved, 1, (mail) => mail.includes("?code="));
       const confirmation = /\?code=([A-Za-z0-9_-]{43})/.exec(link ?? "")?.[1] ?? "";
       expect(
-        (await post(main(), "/api/account/email-change/confirm", { code: confirmation })).status,
+        (await post(main(), "/api/account/email-change/confirm", { token: confirmation })).status,
       ).toBe(200);
       expect(await me(reset)).toBe(401);
       const after = tokenOf(

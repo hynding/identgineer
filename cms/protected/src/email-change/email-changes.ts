@@ -353,6 +353,8 @@ export const createEmailChanges = ({ strapi, linkUrl, now = Date.now }: EmailCha
     const data: Row = { email: newAddress, confirmed: true };
     // A username that is the old address would still sign in as it.
     if (lower(String(user.username)) === lower(oldAddress)) data.username = newAddress;
+    // The new address ends every access token issued before it (credential-change.ts), and every
+    // refresh token here.
     await strapi.db.query(USER).update({ where: { id: user.id }, data });
     await strapi.sessionManager?.("users-permissions").invalidateRefreshToken(String(user.id));
     return [oldAddress, newAddress];

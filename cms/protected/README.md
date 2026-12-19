@@ -201,14 +201,8 @@ held to `cms/tests/fixtures/property-summary-vectors.json`.
   - an address held by another account is answered as any other, and the change is stored, but
     that address is sent a notice and no code, and the confirmation refuses it;
   - the current address is told when a change is asked for and when it is made; a confirmed change
-    sets the address (and the username, where it was the old address) and marks it confirmed. On
-    strapi-php it ends every session and token of the account at once. On Strapi it revokes the
-    account's refresh tokens alone, which `jwtManagement: 'refresh'` keeps (`invalidateRefreshToken`):
-    an access token already issued stays valid until it expires, at most `accessTokenLifespan`
-    (10 minutes by default) in refresh mode and the token's whole lifetime (30 days) in
-    `legacy-support`, the mode the generated project runs in, as camis writes no `jwtManagement`
-    into its `config/plugins.ts`. Nothing under `protected/` can refuse an older token on every
-    route (`docs/SECURITY-MODEL.md`);
+    sets the address (and the username, where it was the old address) and marks it confirmed, and
+    ends every session and token of the account at once, on both targets (below);
   - two confirmations of one address make it one account's: on strapi-php the users table's unique
     address refuses the second write, answered as a link to a taken address; Strapi keeps no unique
     index on users' addresses, so its confirmations of one address run one at a time, in each
@@ -220,6 +214,23 @@ held to `cms/tests/fixtures/property-summary-vectors.json`.
     `127.0.0.1` or `[::1]`, for local development; strapi-php's production check refuses any other
     on both counts), a request is 503 and
     logged as `EmailChanges: <reason>`, never with an address or a code.
+- A change of an account's credentials ends every token issued before it, on both targets, as a
+  password change, a password reset and a confirmed change of address do. strapi-php keeps each
+  session on the server and ends them all (a password change or a reset answers with a new one for
+  the session that made it). Strapi's users-permissions tokens are stateless, so
+  `src/credential-change/credential-change.ts`, set up at boot from `src/extensions/email/strapi-server.ts`
+  (camis writes `src/index.ts` and users-permissions' extension, and nothing for the email plugin),
+  keeps the second an account's password or address last changed in Strapi's core store
+  (`plugin_credential-changes_<id>`, which no API reads or writes; a database lifecycle of the user,
+  so a change made in the admin panel counts too) and refuses, with the answer an invalid token gets
+  (401 "Missing or invalid credentials"), any token whose `iat` is in or before that second, in
+  `legacy-support` and in refresh mode alike. A change answers only once its second is over, so the
+  token a password change or a reset answers with, issued after it, is the one that works. Only a
+  request with a token Strapi has verified reads the stamp (one query); admin and API tokens are not
+  users-permissions tokens and are not touched. Refresh mode's refresh tokens are revoked by Strapi
+  on a password change or reset, and by the confirmation of an address change
+  (`invalidateRefreshToken`). Tested in `cms/tests/credential-change-strapi.test.ts`, and on
+  strapi-php by `packages/identity/src/live-contract/credential-change.live.test.ts`.
 - `PurgeExpiredEvents` (daily) deletes, for each property, the events older than its
   `retentionDays`. It deletes in bulk, so no per-entry webhook or lifecycle runs. A property whose
   `retentionDays` is below 1 or not a whole number (only a row written past the model's 1 to 400)

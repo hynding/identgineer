@@ -151,8 +151,7 @@ export const cancelEmailChange = (context: ClientContext) => async (): Promise<v
 
 /**
  * Follows the link: changes the account's address with the mailed code alone, no session needed.
- * strapi-php ends every session of the account, so a tab signed in as it is signed out (Strapi
- * revokes its refresh tokens alone: cms/protected/README.md). A used,
+ * The CMS ends every session of the account, so a tab signed in as it is signed out. A used,
  * expired, replaced, cancelled or guessed code is `invalid-credentials`, alike.
  */
 export const confirmEmailChange =
@@ -174,8 +173,7 @@ export const confirmEmailChange =
     if (!response.ok) throw failureOf(response, context.clock.now());
     const data = dataOf(response) as { email?: unknown } | null | undefined;
     if (typeof data?.email !== "string") throw new IdentityError("unknown");
-    // A tab signed in as the account finds its session ended (on strapi-php; on Strapi only once
-    // its access token expires), and is signed out by it.
+    // A tab signed in as the account finds its session ended, and is signed out by it.
     if (context.session.getState().status === "signed-in") {
       await currentUser(context)().catch(() => undefined);
     }

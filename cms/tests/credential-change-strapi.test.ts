@@ -9,9 +9,10 @@ import {
 import emailExtension from "../protected/src/extensions/email/strapi-server";
 
 // Strapi's users-permissions tokens are stateless: one issued before a password change, a reset or
-// a change of address would work until it expires. cms/protected stamps the account with the second
-// its credentials last changed and refuses, as an invalid token, every token issued in or before it,
-// as strapi-php ends every session then (cms/protected/README.md). Against an in-memory Strapi.
+// a change of address would work until it expires. cms/protected keeps, in Strapi's core store, the
+// second an account's credentials last changed and refuses, as an invalid token, every token issued
+// in or before it, as strapi-php ends every session then (cms/protected/README.md). Against an
+// in-memory Strapi.
 
 const USER = "plugin::users-permissions.user";
 const JWT = "plugin::users-permissions.jwt";
@@ -33,6 +34,8 @@ const fakeStrapi = (mode: "legacy-support" | "refresh" = "legacy-support") => {
   const waits: number[] = [];
   const users = new Map<number, Row>();
   const reads: Row[] = [];
+  const stored = new Map<string, unknown>();
+  const storeReads: string[] = [];
   let subscriber: CredentialSubscriber | undefined;
   let jwt: CredentialJwtService = {
     getToken(context) {
@@ -42,12 +45,14 @@ const fakeStrapi = (mode: "legacy-support" | "refresh" = "legacy-support") => {
       if (parts[0]?.toLowerCase() !== "bearer" || parts.length !== 2) return null;
       return this.verify(parts[1] ?? "");
     },
-    async verify(token) {
+    verify(token) {
       const [, payload, signature] = token.split(".");
-      if (signature !== "signed" || payload === undefined) throw new Error("Invalid token.");
+      if (signature !== "signed" || payload === undefined) {
+        return Promise.reject(new Error("Invalid token."));
+      }
       const claims = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as Row;
       // In refresh mode users-permissions answers the account's id alone.
-      return mode === "refresh" ? { id: claims.userId } : claims;
+      return Promise.resolve(mode === "refresh" ? { id: claims.userId } : claims);
     },
     issue(payload) {
       return tokenOf({ ...payload, iat: second(clock) });
@@ -64,21 +69,39 @@ const fakeStrapi = (mode: "legacy-support" | "refresh" = "legacy-support") => {
       query(uid) {
         if (uid !== USER) throw new Error(`no ${uid} here`);
         return {
-          async findOne(params) {
+          findOne(params) {
             reads.push(params);
             const where = params.where as { id?: unknown };
             const user = users.get(Number(where.id));
-            if (user === undefined) return null;
+            if (user === undefined) return Promise.resolve(null);
             const select = params.select as string[] | undefined;
-            return select === undefined
-              ? { ...user }
-              : Object.fromEntries(select.map((name) => [name, user[name] ?? null]));
+            return Promise.resolve(
+              select === undefined
+                ? { ...user }
+                : Object.fromEntries(select.map((name) => [name, user[name] ?? null])),
+            );
           },
         };
       },
     },
-    get(name) {
-      if (name !== "services") throw new Error(`no ${name} here`);
+    store(params) {
+      expect(params).toEqual({ type: "plugin", name: "credential-changes" });
+      return {
+        get({ key }) {
+          storeReads.push(key);
+          return Promise.resolve(stored.get(key) ?? null);
+        },
+        set({ key, value }) {
+          stored.set(key, value);
+          return Promise.resolve();
+        },
+        delete({ key }) {
+          stored.delete(key);
+          return Promise.resolve();
+        },
+      };
+    },
+    get() {
       return {
         extend(uid, extend) {
           if (uid !== JWT) throw new Error(`no ${uid} here`);
@@ -90,9 +113,10 @@ const fakeStrapi = (mode: "legacy-support" | "refresh" = "legacy-support") => {
 
   const time: CredentialClock = {
     now: () => clock,
-    async until(at) {
+    until(at) {
       waits.push(at);
       clock = Math.max(clock, at);
+      return Promise.resolve();
     },
   };
 
@@ -102,6 +126,13 @@ const fakeStrapi = (mode: "legacy-support" | "refresh" = "legacy-support") => {
     await subscriber?.beforeUpdate?.(event);
     Object.assign(users.get(id) ?? {}, event.params.data);
     await subscriber?.afterUpdate?.(event);
+  };
+
+  /** A delete as Strapi's query engine runs it: the row gone, then its lifecycle. */
+  const remove = async (id: number): Promise<void> => {
+    const result = users.get(id);
+    users.delete(id);
+    await subscriber?.afterDelete?.({ params: { where: { id } }, state: {}, result });
   };
 
   const ask = (token?: string) =>
@@ -114,8 +145,11 @@ const fakeStrapi = (mode: "legacy-support" | "refresh" = "legacy-support") => {
     time,
     users,
     reads,
+    stored,
+    storeReads,
     waits,
     update,
+    remove,
     ask,
     issue: (id: number) => jwt.issue({ id }) as string,
     later: (milliseconds: number) => {
@@ -123,7 +157,7 @@ const fakeStrapi = (mode: "legacy-support" | "refresh" = "legacy-support") => {
     },
     subscriber: () => subscriber,
     account: (id: number, email = `user${String(id)}@example.com`) => {
-      users.set(id, { id, email, password: "hashed", credentialsChangedAt: null });
+      users.set(id, { id, email, password: "hashed" });
     },
   };
 };
@@ -150,9 +184,7 @@ describe("tokens from before an account's last change of credentials, on Strapi"
   it("answers a password change only once its second is over, so the token it answers with is taken", async () => {
     const fake = setUp();
     await fake.update(1, { password: "new" });
-    expect(fake.users.get(1)?.credentialsChangedAt).toBe(
-      new Date(second(NOON) * 1000).toISOString(),
-    );
+    expect(fake.stored.get("1")).toBe(second(NOON));
     expect(fake.waits).toEqual([(second(NOON) + 1) * 1000]);
     const fresh = fake.issue(1);
     await expect(fake.ask(fresh)).resolves.toMatchObject({ id: 1 });
@@ -173,7 +205,7 @@ describe("tokens from before an account's last change of credentials, on Strapi"
     await fake.update(1, { resetPasswordToken: "abc" });
     await fake.update(1, { confirmed: true, confirmationToken: null });
     await fake.update(1, { password: null });
-    expect(fake.users.get(1)?.credentialsChangedAt).toBeNull();
+    expect(fake.stored.size).toBe(0);
     expect(fake.waits).toEqual([]);
     await expect(fake.ask(earlier)).resolves.toMatchObject({ id: 1 });
 
@@ -194,9 +226,9 @@ describe("tokens from before an account's last change of credentials, on Strapi"
     await expect(fake.ask(tokenOf({ id: 1, iat: second(NOON) }, "forged"))).rejects.toThrow(
       "Invalid token.",
     );
-    expect(fake.reads).toEqual([]);
+    expect([fake.reads, fake.storeReads]).toEqual([[], []]);
     await fake.ask(fake.issue(1));
-    expect(fake.reads).toEqual([{ where: { id: 1 }, select: ["credentialsChangedAt"] }]);
+    expect([fake.reads, fake.storeReads]).toEqual([[], ["1"]]);
   });
 
   it("reads a token's issue time from the token itself, as refresh mode answers the account's id alone", async () => {
@@ -206,6 +238,14 @@ describe("tokens from before an account's last change of credentials, on Strapi"
     await expect(fake.ask(earlier)).rejects.toThrow("Invalid token.");
     const fresh = tokenOf({ userId: 1, type: "access", iat: second(NOON) + 1 });
     await expect(fake.ask(fresh)).resolves.toEqual({ id: 1 });
+  });
+
+  it("forgets an account's change when the account is deleted", async () => {
+    const fake = setUp();
+    await fake.update(1, { password: "new" });
+    await fake.update(2, { password: "new" });
+    await fake.remove(1);
+    expect([...fake.stored.keys()]).toEqual(["2"]);
   });
 
   it("refuses a token without an issue time once the account's credentials have changed", async () => {

@@ -421,14 +421,3 @@ describe("media", () => {
     expect(allowed?.split(",")).toEqual(IMAGES);
   });
 });
-
-describe("an account's last change of credentials", () => {
-  it("is kept on the account by the server alone, and out of every answer", () => {
-    expect(fieldOf("User", "credentialsChangedAt")).toEqual({
-      type: "dateTime",
-      name: "credentialsChangedAt",
-      private: true,
-      writable: false,
-    });
-  });
-});

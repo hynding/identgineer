@@ -213,9 +213,8 @@ export class SiteAccountPage {
 
   /**
    * Confirms the new address with the link's code, which is sent nowhere else and written nowhere
-   * in the page. strapi-php, the backend the site goes live on (docs/GOING-LIVE.md), signs out every
-   * session of the account, this tab's too, which the page says; local Strapi revokes refresh
-   * tokens alone (cms/protected/README.md).
+   * in the page. The backend signs out every session of the account, this tab's too, on strapi-php
+   * and on Strapi alike (cms/protected/README.md).
    */
   private readonly confirmEmail = async (): Promise<void> => {
     const { client, emailCode } = this;
