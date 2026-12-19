@@ -103,7 +103,8 @@ and the same rules (no cookies, no redirect, no cache, bounded answers):
 | `revealIngestKey(id)`              | `GET /api/properties/<id>?fields[0]=ingestKey`                                                  | The only call besides a create that asks for the key                                                                                                                             |
 
 A name is trimmed and must hold 1 to `MAX_PROPERTY_NAME_LENGTH` (80) UTF-16 units, as Strapi counts,
-and at least one visible character (`isVisiblePropertyName`: blanks, joiners, fillers and tags alone are refused);
+and at least one visible character (`isVisiblePropertyName`: blanks, joiners, fillers, tags, marks with no base character, format
+characters and U+FFFC alone are refused);
 a domain must match the model's pattern (`shop.example.com`, lower case, no scheme). Anything else is
 refused before sending. An account holds at most `MAX_PROPERTIES_PER_ACCOUNT` (25). It rejects only
 with `CmsPropertyError`, with the codes above and two of its own: `limit-reached` (409, the account

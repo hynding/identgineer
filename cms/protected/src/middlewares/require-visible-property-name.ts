@@ -1,17 +1,19 @@
 // Ring 2 middleware — hand-written. Strapi runs it around Property's create and update routes
 // (global::require-visible-property-name), before the controller. A name must hold a character a
-// reader sees: one of white space, controls and default-ignorable characters alone (zero-width
-// spaces, direction marks, a soft hyphen, fillers, variation selectors, tags) reads as no name. The
-// model's pattern refuses most such names too, but answers with its regular expression, and cannot
-// name a character outside the basic plane, as Strapi tests it without the u flag; this answers in
-// words first. strapi-php's half is app/Hooks/RequireVisiblePropertyName.php, held to the same
+// reader sees: one of white space, controls, default-ignorable characters (zero-width spaces,
+// direction marks, a soft hyphen, fillers, variation selectors, tags), marks, format characters and
+// the object replacement character alone reads as no name. The model declares no pattern for it,
+// which strapi-php's admin form would test byte by byte; this answers in words, and
+// refuseInvisiblePropertyNames below refuses every other write. strapi-php's half is
+// app/Hooks/RequireVisiblePropertyName.php with app/Accounts/PropertyNames.php, held to the same
 // vectors (packages/tracking/src/testing/property-name-vectors.json).
 
 /** The refusal of a name with no visible character. */
 export const INVISIBLE_NAME = "name must hold a visible character";
 
 // What reads as nothing: controls and white space up to U+00A0, then the default-ignorable
-// characters, the other white space and the blank braille pattern, as code point ranges.
+// characters, the other white space, the blank braille pattern and the object replacement
+// character, as code point ranges.
 const INVISIBLE: readonly (readonly [number, number])[] = [
   [0x0000, 0x0020],
   [0x007f, 0x00a0],
@@ -31,13 +33,20 @@ const INVISIBLE: readonly (readonly [number, number])[] = [
   [0xfe00, 0xfe0f],
   [0xfeff, 0xfeff],
   [0xffa0, 0xffa0],
-  [0xfff0, 0xfffb],
+  [0xfff0, 0xfffc],
+  [0x1bca0, 0x1bca3],
   [0xe0000, 0xe0fff],
 ];
 
+// A mark has no base character to sit on alone, and a format character shows nothing itself.
+const MARK_OR_FORMAT = /^[\p{M}\p{Cf}]$/u;
+
 const isInvisible = (character: string): boolean => {
   const point = character.codePointAt(0) ?? 0;
-  return INVISIBLE.some(([first, last]) => point >= first && point <= last);
+  return (
+    INVISIBLE.some(([first, last]) => point >= first && point <= last) ||
+    MARK_OR_FORMAT.test(character)
+  );
 };
 
 /** Whether a name holds a character a reader sees. */

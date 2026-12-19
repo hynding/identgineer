@@ -181,7 +181,8 @@ held to `cms/tests/fixtures/property-summary-vectors.json`.
   `LimitPropertiesPerOwner: the database failed (<error class>)`.
 - `RequireVisiblePropertyName` runs before them, around Property's create and update routes on both
   targets: a name that holds no visible character (blanks, zero-width spaces and joiners, Hangul
-  fillers, variation selectors, tag characters) is answered 400 `ValidationError` "name must hold a
+  fillers, variation selectors, tag characters, combining and other marks with no base character,
+  format characters, the object replacement character U+FFFC) is answered 400 `ValidationError` "name must hold a
   visible character" on the `name` path, and nothing is kept. Every other write is refused the same
   way: on strapi-php by the model (`PropertyNames::register`, from `AppServiceProvider`), which the
   admin panel's form, the MCP tools and code added later save through, its error shown under the

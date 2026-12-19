@@ -77,8 +77,9 @@ interface Call {
 
 // What reads as nothing in a name: controls and white space up to U+00A0, then the
 // default-ignorable characters (zero-width spaces, direction marks, a soft hyphen, fillers,
-// variation selectors, tags), the other white space and the blank braille pattern. The CMS refuses
-// a name of these alone (RequireVisiblePropertyName, testing/property-name-vectors.json).
+// variation selectors, tags, shorthand format controls), the other white space, the blank braille
+// pattern and the object replacement character, and below, marks and format characters. The CMS
+// refuses a name of these alone (RequireVisiblePropertyName, testing/property-name-vectors.json).
 const INVISIBLE: readonly (readonly [number, number])[] = [
   [0x0000, 0x0020],
   [0x007f, 0x00a0],
@@ -98,13 +99,20 @@ const INVISIBLE: readonly (readonly [number, number])[] = [
   [0xfe00, 0xfe0f],
   [0xfeff, 0xfeff],
   [0xffa0, 0xffa0],
-  [0xfff0, 0xfffb],
+  [0xfff0, 0xfffc],
+  [0x1bca0, 0x1bca3],
   [0xe0000, 0xe0fff],
 ];
 
+// A mark has no base character to sit on alone, and a format character shows nothing itself.
+const MARK_OR_FORMAT = /^[\p{M}\p{Cf}]$/u;
+
 const isInvisible = (character: string): boolean => {
   const point = character.codePointAt(0) ?? 0;
-  return INVISIBLE.some(([first, last]) => point >= first && point <= last);
+  return (
+    INVISIBLE.some(([first, last]) => point >= first && point <= last) ||
+    MARK_OR_FORMAT.test(character)
+  );
 };
 
 /** Whether a property's name holds a character a reader sees, as the CMS requires. */
