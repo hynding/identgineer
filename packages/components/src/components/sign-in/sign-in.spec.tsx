@@ -210,7 +210,9 @@ describe("idg-sign-in signing in", () => {
   });
 
   it("asks to confirm the address when the backend says so", async () => {
-    const { api, client } = identitySetup({ emailConfirmation: true });
+    // Only a backend that shows whether accounts exist says so; one that hides them answers as a
+    // wrong password (below).
+    const { api, client } = identitySetup({ emailConfirmation: true, hideAccountExistence: false });
     api.addUser({ username: "bo", email: "bo@example.com", password: PASSWORD, confirmed: false });
     const { root, waitForChanges } = await mount(client);
     fill(root, { identifier: "bo@example.com", password: PASSWORD });
@@ -219,6 +221,22 @@ describe("idg-sign-in signing in", () => {
     expect(textOf(root, '[part="error"]')).toBe(
       "Confirm your email address before signing in. Check your inbox for the link.",
     );
+  });
+});
+
+describe("idg-sign-in with accounts hidden", () => {
+  it("says an unconfirmed account's right password is not correct, as a wrong one", async () => {
+    const { api, client } = identitySetup({ emailConfirmation: true });
+    api.addUser({ username: "bo", email: "bo@example.com", password: PASSWORD, confirmed: false });
+    const { root, waitForChanges } = await mount(client);
+    fill(root, { identifier: "bo@example.com", password: PASSWORD });
+    submit(root);
+    await settle(waitForChanges);
+    const unconfirmed = textOf(root, '[part="error"]');
+    fill(root, { identifier: "bo@example.com", password: "not the password" });
+    submit(root);
+    await settle(waitForChanges);
+    expect(unconfirmed).toBe(textOf(root, '[part="error"]'));
   });
 });
 
