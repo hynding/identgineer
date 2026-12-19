@@ -89,6 +89,33 @@ const STATES: readonly State[] = [
     ready: 'idg-password-reset[mode="complete"]',
   },
   {
+    name: "confirming a new address",
+    path: `/account/email/?code=${"Q".repeat(43)}`,
+    prepare: async (context) => {
+      await fakeBackend(context);
+    },
+    ready: ".account-email",
+  },
+  {
+    name: "a confirmation refused",
+    path: `/account/email/?code=${"Q".repeat(43)}`,
+    prepare: async (context) => {
+      await fakeBackend(context);
+    },
+    act: async (page) => {
+      await page.getByRole("button", { name: "Confirm the new address" }).click();
+    },
+    ready: ".account-email-result",
+  },
+  {
+    name: "a link that is not a confirmation link",
+    path: "/account/email/?code=%3Cb%3E",
+    prepare: async (context) => {
+      await fakeBackend(context);
+    },
+    ready: ".account-email-result",
+  },
+  {
     name: "the server out of reach",
     path: "/account/",
     prepare: async (context) => {
@@ -104,6 +131,27 @@ const STATES: readonly State[] = [
       await signedIn(context);
     },
     ready: "idg-profile",
+  },
+  {
+    name: "the profile's change of address, with errors",
+    path: "/account/",
+    prepare: async (context) => {
+      await signedIn(context);
+    },
+    act: async (page) => {
+      const form = page.locator("idg-profile").locator('form[part="email"]');
+      await form.getByRole("button", { name: "Send a confirmation link" }).click();
+    },
+    ready: 'idg-profile form[part="email"] .error-text',
+  },
+  {
+    name: "the profile with a change of address waiting",
+    path: "/account/",
+    prepare: async (context) => {
+      const backend = await signedIn(context);
+      await backend.askEmailChange("ada.new@example.com");
+    },
+    ready: 'idg-profile [part="email-pending"]',
   },
   {
     name: "no properties",

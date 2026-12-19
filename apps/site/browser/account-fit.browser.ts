@@ -76,6 +76,33 @@ const STATES: readonly State[] = [
     ready: "idg-profile",
   },
   {
+    name: "the profile with a change of address waiting",
+    path: "/account/",
+    prepare: async (context) => {
+      const backend = await signedIn(context);
+      await backend.askEmailChange(
+        "ada.lovelace.countess-of-lovelace@analytical-engine.example.com",
+      );
+    },
+    ready: 'idg-profile [part="email-pending"]',
+  },
+  {
+    name: "confirming a new address",
+    path: `/account/email/?code=${"Q".repeat(43)}`,
+    prepare: async (context) => {
+      await fakeBackend(context);
+    },
+    ready: ".account-email",
+  },
+  {
+    name: "a link that is not a confirmation link",
+    path: "/account/email/",
+    prepare: async (context) => {
+      await fakeBackend(context);
+    },
+    ready: ".account-email-result",
+  },
+  {
     name: "the properties",
     path: "/account/properties/",
     prepare: async (context) => {

@@ -372,6 +372,31 @@ export async function fakeBackend(context: BrowserContext) {
       if (response.status !== 200)
         throw new Error(`signing in answered ${String(response.status)}`);
     },
+    /**
+     * Asks for a change of the account's address, as the profile does, from a session of its own,
+     * and gives the code of the link the new address is sent.
+     */
+    askEmailChange: async (email: string, user = ADA): Promise<string> => {
+      const signedIn = await identity.fetch(`${BACKEND_ORIGIN}/api/auth/local`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Requested-With": "identgineer" },
+        body: JSON.stringify({ identifier: user.email, password: user.password }),
+      });
+      const { jwt } = (await signedIn.json()) as { jwt: string };
+      const asked = await identity.fetch(`${BACKEND_ORIGIN}/api/account/email-change`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Requested-With": "identgineer",
+          Authorization: `Bearer ${jwt}`,
+        },
+        body: JSON.stringify({ email, password: user.password }),
+      });
+      if (asked.status !== 200) {
+        throw new Error(`asking for a change of address answered ${String(asked.status)}`);
+      }
+      return identity.emailChangeCode(email) ?? "";
+    },
     addProperty: (
       property: Omit<FakeProperty, "documentId" | "owner" | "ingestKey"> & {
         owner?: string;
