@@ -25,9 +25,10 @@ const MIN_HEADING_LEVEL = 2;
 /**
  * The signed-in owner's account, for the identity client it is given in `client`: their `Profile`
  * (display name, about, language, time zone and email preference), a password change, a change of
- * the account's address (when the client offers one), and the
- * sessions of the account with a button to sign each other one out and one to sign out everywhere.
- * Avatars are not uploaded here; the page can show the one it has with `avatar-src`.
+ * the account's address, the sessions of the account with a button to sign each other one out and
+ * one to sign out everywhere, and the account's deletion. The address and the deletion are offered
+ * only by a client that has them. Avatars are not uploaded here; the page can show the one it has
+ * with `avatar-src`.
  *
  * @part details - The profile form.
  * @part details-saved - The confirmation of a saved profile.
@@ -43,6 +44,8 @@ const MIN_HEADING_LEVEL = 2;
  * @part email-resend - The button that sends the link again.
  * @part email-cancel - The button that cancels the change.
  * @part email-sent - The confirmation that a link was sent again or the change cancelled.
+ * @part delete - The form that deletes the account.
+ * @part delete-statement - What goes with the account, above that form.
  * @part sessions - The sessions and "Sign out everywhere".
  * @part session - One session.
  * @part error - The summary of a failed attempt, in each form (`role="alert"`).
@@ -50,17 +53,18 @@ const MIN_HEADING_LEVEL = 2;
  * @part outcome - Signing out everywhere could not reach the server, or failed.
  * @part signed-out - The note shown while nobody is signed in.
  * @a11yRole A `section` landmark for each part, named by its heading (level 2 or deeper, from
- *   `heading-level`): details, password, address (when offered), sessions and deletion (when
- *   offered). The details and password parts are native
+ *   `heading-level`): details, password, address, sessions and deletion. The forms are native
  *   forms named by their headings; a signed-out visitor sees a note instead.
  * @a11yKeyboard Native controls in document order: Tab moves and Enter submits a form, and in
- *   either form a field left empty or refused takes focus (the first one in error). Every session
+ *   each form a field left empty or refused takes focus (the first one in error). A change of
+ *   address asked for moves focus to the note that says where the link went; cancelling it, back
+ *   to the new address's field. Every session
  *   but the current device's has a button to sign it out, named with the device's name for a screen
  *   reader, and there is one to sign out everywhere. While signed out nothing here takes focus, and
  *   while the client does not know yet a skeleton stands in.
  * @a11yName Each field has a visible label and its error tied to it; the current device is marked
- *   with a badge in text. A saved form, a failed attempt and a signed-out session are announced
- *   through an alert or a polite status.
+ *   with a badge in text. A saved form, a failed attempt, a link sent again or a change cancelled,
+ *   and a signed-out session are announced through an alert or a polite status.
  * @a11yAuthor Give it a `client`, set `heading-level` to follow the page, and translate `labels`.
  *   Guard the page itself: the element is not access control.
  */

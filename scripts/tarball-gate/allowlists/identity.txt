@@ -21,6 +21,8 @@ dist/credential-operations.d.ts
 dist/credential-operations.js
 dist/cross-tab.d.ts
 dist/cross-tab.js
+dist/email-change-operations.d.ts
+dist/email-change-operations.js
 dist/identifiers.d.ts
 dist/identifiers.js
 dist/identity-client.d.ts
@@ -59,6 +61,8 @@ dist/shapes.d.ts
 dist/shapes.js
 dist/testing/fake-auth-routes.d.ts
 dist/testing/fake-auth-routes.js
+dist/testing/fake-email-change-routes.d.ts
+dist/testing/fake-email-change-routes.js
 dist/testing/fake-http.d.ts
 dist/testing/fake-http.js
 dist/testing/fake-identity-api.d.ts
