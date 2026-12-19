@@ -53,6 +53,7 @@ import {
   previewFramePolicy,
 } from "./security-headers.ts";
 import { nameBuildByContent } from "./content-names.ts";
+import { removeEmptyChunks } from "./empty-chunks.ts";
 import { importMapText, integrityOfBytes } from "./subresource-integrity.ts";
 import { HTACCESS_FILE, htaccess } from "./htaccess.ts";
 import { SECURITY_TXT_FILE, securityTxt } from "./security-txt.ts";
@@ -326,6 +327,8 @@ async function prerender(): Promise<void> {
   for (const warning of backendWarnings) console.warn(warning);
   const hydrate = (await import(pathToFileURL(HYDRATE).href)) as HydrateModule;
   for (const file of UNUSED_OUTPUT) rmSync(join(WWW, file), { force: true });
+  // Stencil's chunk for the global scripts the site does not have, a function doing nothing.
+  removeEmptyChunks(join(WWW, BUILD), MODULE_FILE);
   // Each chunk is kept for a year, so it is named by the bytes it is served with.
   nameBuildByContent(join(WWW, BUILD), MODULE_FILE);
   // Every file a page loads is written before the pages, which give the integrity of its bytes.
