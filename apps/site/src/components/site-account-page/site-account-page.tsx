@@ -145,6 +145,12 @@ export class SiteAccountPage {
     this.signOut = event.detail.outcome;
   }
 
+  /** The profile deleted the account, which signed this tab out: go on as after a sign-out. */
+  @Listen("idgAccountDeleted")
+  protected accountDeleted(): void {
+    this.signOut = "signed-out";
+  }
+
   @Listen("idgPasswordReset")
   protected resetDone(): void {
     this.passwordReset = true;

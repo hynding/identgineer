@@ -4054,6 +4054,7 @@ declare global {
         "idgProfileSaved": ProfileSavedDetail;
         "idgPasswordChanged": void;
         "idgSessionRevoked": SessionRevokedDetail;
+        "idgAccountDeleted": void;
         "idgSignedOut": SignedOutDetail;
     }
     /**
@@ -6589,6 +6590,10 @@ declare namespace LocalJSX {
           * The text, merged over the English defaults. Assign a new object to change it.
          */
         "labels"?: Partial<ProfileLabels>;
+        /**
+          * Fires once the account is deleted and this tab signed out. Navigating on is the page's job.
+         */
+        "onIdgAccountDeleted"?: (event: IdgProfileCustomEvent<void>) => void;
         /**
           * Fires after the password is changed. It carries nothing.
          */
