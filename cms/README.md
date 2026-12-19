@@ -215,6 +215,12 @@ visitor:
 | `super-admin`   | every type     | every action (publish on Page) | —                                       | camis' admin role, as Strapi's Super Admin; signs in to the admin |
 
 - New registrations get `authenticated` (`defaultRole`).
+- The site's properties page (`/account/properties/`) creates, renames and removes a user's
+  properties through these grants, with `createCmsPropertyManager` of `@identgineer/tracking/dashboard`.
+  An account holds at most 25 (`LimitPropertiesPerOwner` around the create route, 409); a name holds
+  1 to 80 characters. The account page deletes an account through camis' `DELETE /api/users/me`,
+  which deletes the account's profile, brand kits and properties, then its sessions and tokens, in
+  one transaction.
 - `public` holds no grant on User, Profile, Property, Event, ConsentRecord or File, and no
   endpoint. Its one conditioned grant reads brand kits marked public. Tracking reaches the CMS only
   through the ingestion endpoint, which is public by declaration in `camis.json`, not by a grant.
