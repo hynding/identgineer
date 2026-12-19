@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Accounts\PropertyNames;
 use App\Deploy\BackupDatabaseCommand;
 use App\Deploy\DeploymentCheckCommand;
 use App\Deploy\MigrationsPendingCommand;
@@ -46,6 +47,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         ServerOwnedIngestKey::register();
+        PropertyNames::register();
         IngestDatabaseFailures::register($this->app->make(ExceptionHandler::class), servesRequests: ! $this->app->runningInConsole());
         $kernel = $this->app->make(Kernel::class);
         if ($kernel instanceof HttpKernel) {

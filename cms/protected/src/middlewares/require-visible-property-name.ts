@@ -47,6 +47,57 @@ export function isVisiblePropertyName(name: string): boolean {
   return false;
 }
 
+const PROPERTY = "api::property.property";
+
+/** A database lifecycle event of a create or an update, as Strapi's query engine passes it. */
+export interface NameEvent {
+  readonly params: { readonly data?: Record<string, unknown> };
+}
+
+export interface NameSubscriber {
+  readonly models: readonly string[];
+  readonly beforeCreate: (event: NameEvent) => Promise<void>;
+  readonly beforeUpdate: (event: NameEvent) => Promise<void>;
+}
+
+/** The part of Strapi 5 the lifecycle needs. Restated, as Strapi is not installed here. */
+export interface NameStrapiLike {
+  readonly db: { readonly lifecycles: { subscribe(subscriber: NameSubscriber): unknown } };
+}
+
+/**
+ * The refusal as Strapi's error middleware answers it: an error with a 4xx status is answered with
+ * its status, name, message and details, as the middleware's own answer below.
+ */
+const refusal = (): Error =>
+  Object.assign(new Error(INVISIBLE_NAME), {
+    name: "ValidationError",
+    status: 400,
+    statusCode: 400,
+    expose: true,
+    details: { errors: [{ path: ["name"], message: INVISIBLE_NAME, name: "ValidationError" }] },
+  });
+
+const refuseInvisible = (event: NameEvent): Promise<void> => {
+  const name = event.params.data?.name;
+  return typeof name === "string" && !isVisiblePropertyName(name)
+    ? Promise.reject(refusal())
+    : Promise.resolve();
+};
+
+/**
+ * Refuses such a name in every other write of a property, the Content Manager's included: the
+ * middleware answers the content API's routes before the write, and Strapi's admin writes through
+ * the document service, which this lifecycle sees. Set up from the email plugin's extension.
+ */
+export const refuseInvisiblePropertyNames = (strapi: NameStrapiLike): void => {
+  strapi.db.lifecycles.subscribe({
+    models: [PROPERTY],
+    beforeCreate: refuseInvisible,
+    beforeUpdate: refuseInvisible,
+  });
+};
+
 /** The part of Koa's context the middleware reads and writes. */
 export interface NameContext {
   readonly request: { readonly body?: unknown };

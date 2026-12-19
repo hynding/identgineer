@@ -63,7 +63,8 @@ const fakeStrapi = (mode: "legacy-support" | "refresh" = "legacy-support") => {
     db: {
       lifecycles: {
         subscribe(given) {
-          subscriber = given;
+          // The extension also subscribes to properties' writes (property-name-strapi.test.ts).
+          if (given.models.includes(USER)) subscriber = given;
         },
       },
       query(uid) {

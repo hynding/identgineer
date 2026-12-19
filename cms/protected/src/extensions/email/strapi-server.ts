@@ -5,9 +5,13 @@ import {
   refuseTokensFromBeforeCredentialChanges,
   type CredentialStrapiLike,
 } from "../../credential-change/credential-change";
+import {
+  refuseInvisiblePropertyNames,
+  type NameStrapiLike,
+} from "../../middlewares/require-visible-property-name";
 
 interface EmailPlugin {
-  bootstrap?: (deps: { strapi: CredentialStrapiLike }) => unknown;
+  bootstrap?: (deps: { strapi: CredentialStrapiLike & NameStrapiLike }) => unknown;
 }
 
 export default (plugin: EmailPlugin): EmailPlugin => {
@@ -16,6 +20,7 @@ export default (plugin: EmailPlugin): EmailPlugin => {
     await bootstrap?.(deps);
     // Before Strapi serves a request: its plugins bootstrap ahead of the server's start.
     refuseTokensFromBeforeCredentialChanges(deps.strapi);
+    refuseInvisiblePropertyNames(deps.strapi);
   };
   return plugin;
 };

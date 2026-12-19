@@ -182,10 +182,15 @@ held to `cms/tests/fixtures/property-summary-vectors.json`.
 - `RequireVisiblePropertyName` runs before them, around Property's create and update routes on both
   targets: a name that holds no visible character (blanks, zero-width spaces and joiners, Hangul
   fillers, variation selectors, tag characters) is answered 400 `ValidationError` "name must hold a
-  visible character" on the `name` path, and nothing is kept. The model's pattern says the same for
-  every character it can name; Strapi's patterns take no `u` flag, so the characters beyond U+FFFF
-  are left to the hook. `cms/tests/property-name-strapi.test.ts` runs both checks over
-  `@identgineer/tracking`'s `property-name-vectors.json`.
+  visible character" on the `name` path, and nothing is kept. Every other write is refused the same
+  way: on strapi-php by the model (`PropertyNames::register`, from `AppServiceProvider`), which the
+  admin panel's form, the MCP tools and code added later save through, its error shown under the
+  form's `data.name`; on Strapi by a lifecycle on Property (`refuseInvisiblePropertyNames`, set up
+  from the email plugin's extension), which the Content Manager writes through. The admin forms
+  take any other name of 1 to 80 characters, in any script: the model declares no pattern on the
+  name, as strapi-php's Filament form tests a pattern without the `u` flag, byte by byte.
+  `cms/tests/property-name-strapi.test.ts` runs both checks over `@identgineer/tracking`'s
+  `property-name-vectors.json`; `PropertyAdminNameTest` saves names through the Filament form.
 - A change of address (`EmailChange`, owned by its account) is asked for with the new address and
   the current password (`RequestEmailChange`), and made only when the link mailed to the new
   address is opened (`ConfirmEmailChange`, public: the link's code is the credential). Both targets

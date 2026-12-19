@@ -131,7 +131,9 @@ describe("a property's name in any other write, on Strapi (its Content Manager)"
           message: INVISIBLE_NAME,
           name: "ValidationError",
           status: 400,
-          details: { errors: [{ path: ["name"], message: INVISIBLE_NAME, name: "ValidationError" }] },
+          details: {
+            errors: [{ path: ["name"], message: INVISIBLE_NAME, name: "ValidationError" }],
+          },
         });
       }
     }
