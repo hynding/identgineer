@@ -1,7 +1,7 @@
 import { createManualClock } from "@identgineer/identity/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createMockBackend, DEMO_ACCOUNT } from "../mock-backend/index.ts";
-import { DEMO_CHANNEL_PREFIX, createDemoClient } from "./demo-client.ts";
+import { DEMO_CHANNEL_PREFIX, createDemoClient, demoProfileClient } from "./demo-client.ts";
 
 /**
  * What the identity client reaches for outside its own closure: the global `fetch` (unless given
@@ -148,5 +148,34 @@ describe("the demo's identity client", () => {
     await expect(client.authorizedFetch("https://example.com/")).rejects.toBeDefined();
     expect(globalFetch).not.toHaveBeenCalled();
     client.dispose();
+  });
+});
+
+describe("the demo's profile", () => {
+  it("is offered neither the account's deletion nor a change of its address, which the mock has no routes for, and is the client's own for the rest", () => {
+    const client = createDemoClient(createMockBackend());
+    const profile = demoProfileClient(client);
+    expect(profile.deleteAccount).toBeUndefined();
+    expect(profile.requestEmailChange).toBeUndefined();
+    expect(profile.pendingEmailChange).toBeUndefined();
+    expect(profile.resendEmailChange).toBeUndefined();
+    expect(profile.cancelEmailChange).toBeUndefined();
+    expect(Object.keys(profile).sort()).toEqual(
+      [
+        "changePassword",
+        "getProfile",
+        "getState",
+        "listSessions",
+        "restore",
+        "retryAfterSeconds",
+        "revokeSession",
+        "saveProfile",
+        "signOut",
+        "subscribe",
+      ].sort(),
+    );
+    for (const [name, method] of Object.entries(profile)) {
+      expect(method, name).toBe(client[name as keyof typeof client]);
+    }
   });
 });
