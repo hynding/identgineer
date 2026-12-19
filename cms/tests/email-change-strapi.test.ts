@@ -589,6 +589,15 @@ describe("an account's change of address on Strapi", () => {
   });
 
   it.each([
+    "https://site.example/account/email/",
+    "http://127.0.0.1:5173/account/email/",
+    "http://localhost/account/email/",
+    "http://[::1]:8080/account/email/",
+  ])("links to an https page, or to a plain http one on this machine (%s)", (url) => {
+    expect(linkBase(url)).toBe(url);
+  });
+
+  it.each([
     undefined,
     "",
     "not a url",
@@ -597,6 +606,9 @@ describe("an account's change of address on Strapi", () => {
     "https://user:pw@site.example/",
     "javascript:alert(1)",
     "ftp://site.example/",
+    // A code sent over plain http could be read on the way: http only to this machine.
+    "http://site.example/account/email/",
+    "http://127.0.0.2.example/account/email/",
   ])("keeps and sends nothing without a page to link to (%s)", async (url) => {
     expect(linkBase(url)).toBeUndefined();
     const { fake, ask } = setUp(url);

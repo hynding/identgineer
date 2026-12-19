@@ -522,6 +522,21 @@ final class EmailChangeTest extends TestCase
         $this->ask($token, 'one.more@example.com')->assertOk();
     }
 
+    public function test_a_link_over_plain_http_is_made_only_to_this_machine(): void
+    {
+        $this->assertNull(EmailChanges::linkOf('http://site.example/account/email/'));
+        $this->assertNull(EmailChanges::linkOf('http://127.0.0.2.example/account/email/'));
+        foreach (['https://site.example/account/email/', 'http://127.0.0.1:5173/account/email/', 'http://localhost/account/email/', 'http://[::1]:8080/account/email/'] as $url) {
+            $this->assertSame($url, EmailChanges::linkOf($url));
+        }
+        config(['account.email_change.url' => 'http://site.example/account/email/']);
+
+        $this->ask($this->token('alice'), 'alice.new@example.com')->assertStatus(503);
+
+        $this->assertSame([], $this->mails());
+        $this->assertSame(0, EmailChange::query()->count());
+    }
+
     public function test_no_change_is_kept_or_sent_without_the_link_s_address(): void
     {
         config(['account.email_change.url' => null]);
