@@ -318,6 +318,23 @@ describe("an account's change of address on Strapi", () => {
     expectRefusedLink(await confirm(code));
   });
 
+  it("takes one of two links to one address followed at once, as Strapi has no unique address", async () => {
+    const { fake, ask, confirm } = setUp();
+    const alice = fake.account("alice");
+    const bob = fake.account("bob");
+    await ask(alice.id, "shared@example.com");
+    const first = codeSentTo(fake, "shared@example.com");
+    await ask(bob.id, "shared@example.com");
+    const second = codeSentTo(fake, "shared@example.com");
+
+    const answers = await Promise.all([confirm(first), confirm(second)]);
+
+    expect(answers.map((answer) => answer.status).sort()).toEqual([200, 400]);
+    expect([alice.email, bob.email].filter((email) => email === "shared@example.com")).toHaveLength(
+      1,
+    );
+  });
+
   it("refuses a link past its lifetime, and drops the change", async () => {
     const { fake, ask, confirm } = setUp();
     const alice = fake.account("alice");

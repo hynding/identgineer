@@ -537,6 +537,24 @@ final class EmailChangeTest extends TestCase
         $this->assertSame(0, EmailChange::query()->count());
     }
 
+    public function test_a_link_whose_address_another_account_takes_while_it_is_confirmed_is_refused(): void
+    {
+        $token = $this->token('alice');
+        $this->ask($token, 'alice.new@example.com')->assertOk();
+        $code = $this->codeSentTo('alice.new@example.com');
+        // Another confirmation taking the address between this one's check and its write: the
+        // users table's unique address refuses the second write.
+        User::updating(function (User $user): void {
+            if ($user->email === 'alice.new@example.com' && ! User::query()->where('username', 'bob')->exists()) {
+                $this->account('bob')->forceFill(['email' => 'alice.new@example.com'])->save();
+            }
+        });
+
+        $this->refusedLink($this->confirm($code));
+
+        $this->assertSame('alice@example.com', User::query()->where('username', 'alice')->sole()->email);
+    }
+
     public function test_no_change_is_kept_or_sent_without_the_link_s_address(): void
     {
         config(['account.email_change.url' => null]);
