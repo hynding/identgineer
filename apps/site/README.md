@@ -147,13 +147,17 @@ and, for the pages that are a form, the form itself are prerendered; the browser
   on every page.
 
 Every name and domain the backend sends is drawn as text, isolated in `<bdi>`. The properties page
-lists what the dashboard source returns, a name and a domain: the site has no client to create,
-rename or remove a property (the tracking package has none, and the CMS's admin does it) and never
-reads a property's ingest key, so the snippet names the CMS's ingestion endpoint and a placeholder
-for the key the CMS shows. The dashboard keeps the property and range in the address
-(`?property=&range=`), drops an answer for a choice the visitor has moved on from, and says each
-failure in its own words, never the server's. Deleting the account and changing its address are not
-offered: the identity package has neither.
+lists what the dashboard source returns, a name and a domain, and creates, renames and removes the
+visitor's properties with the tracking package's `createCmsPropertyManager`. It shows a property's
+ingest key in a complete snippet when the property is created or when the visitor asks for it, and
+drops it from the page once they are done. A removal asks to be confirmed, and the confirmation
+counts the property's events as it opens and says, in a status a screen reader announces, how many
+go with it, with the consent its visitors gave; when they cannot be counted it says they go however
+many there are, and the removal works either way. The dashboard keeps the property and range in the
+address (`?property=&range=`), drops an answer for a choice the visitor has moved on from, and says
+each failure in its own words, never the server's. The account page (`idg-profile`) also changes
+the account's address, which `/account/email/` confirms from the mailed link, and deletes the
+account, its properties and their events with it.
 
 Without a backend each account page says this build has none and links to Getting started; without
 JavaScript it says it needs it. The account pages ask not to be indexed (`noindex` in the page and

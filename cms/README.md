@@ -220,9 +220,11 @@ visitor:
 - The site's properties page (`/account/properties/`) creates, renames and removes a user's
   properties through these grants, with `createCmsPropertyManager` of `@identgineer/tracking/dashboard`.
   An account holds at most 25 (`LimitPropertiesPerOwner` around the create route, 409); a name holds
-  1 to 80 characters. The account page deletes an account through camis' `DELETE /api/users/me`,
-  which deletes the account's profile, brand kits, properties and any change of address waiting,
-  then its sessions and tokens, in one transaction.
+  1 to 80 characters, not blanks alone. Removing a property deletes its events and consent records
+  with it; the page counts the events first (`GET /api/events`, filtered by the property, one row
+  and its total). The account page deletes an account through camis' `DELETE /api/users/me`,
+  which deletes the account's profile, brand kits, properties (with their events and consent
+  records) and any change of address waiting, then its sessions and tokens, in one transaction.
 - The account's address changes only from the link mailed to the new address: the profile asks
   (`RequestEmailChange`, with the current password), the site's `/account/email/` confirms
   (`ConfirmEmailChange`, public, the link's code the credential). users-permissions has no such
@@ -625,7 +627,7 @@ commit the `camis.json` and `roles.json` it writes.
 
 ## Capability gaps
 
-`pnpm cms:generate` reports these today (camis `master` at d780cc4). Each is a camis
+`pnpm cms:generate` reports these today (camis `master` at c338be3). Each is a camis
 limitation, not a choice made here.
 
 **What Strapi enforces now.** camis' generated Strapi project enforces grant conditions and
@@ -701,16 +703,31 @@ Limits that remain on Strapi, for this model:
 - `remoteDataTransfer` (strapi-php): `strapi transfer` needs a WebSocket server; move data as an
   archive instead (see `DEPLOY.md`).
 - Starting Strapi on an existing database fails while rows repeat a value of a unique field
-  (`username`, `Property.ingestKey`, `Event.dedupeKey`); fix such rows first.
+  (`username`, `Property.ingestKey`, `Event.dedupeKey`, `EmailChange.tokenHash`); fix such rows
+  first.
 
-**Refused by camis: a property's events on removal.** An event and a consent record belong to a
-required property. Declaring what removing the property does with them (`"onDelete": "cascade"` or
-`"restrict"` on `Event.property` and `ConsentRecord.property`) is an error-severity gap on the
-Strapi target ("Strapi cannot apply: it keeps relations in link tables, so deleting the linked
-entry only unlinks it"), and `setNull` needs an optional relation, so the model declares none. On
-strapi-php the foreign key is then `restrict`: a property with events or consent records cannot be
-deleted (by its owner, or by camis' `DELETE /api/users/me` for its owner) until they are purged.
-On Strapi deleting it unlinks them, leaving rows no one can read.
+**A property's removal takes its events and consent records.** `Event.property` and
+`ConsentRecord.property` state `"onDelete": "cascade"`: removing a property deletes its events and
+consent records in the same transaction, whoever may read them, and so does camis' `DELETE
+/api/users/me`, which deletes the account's properties (with its profile, brand kits and change of
+address, the rows it owns). Another account's delete of a property removes nothing. On strapi-php
+the foreign keys state the cascade and the Property model applies it; on Strapi camis' generated
+`src/on-delete/` applies it to every delete through the document service, users-permissions' user
+service and i18n's delete of a locale (the generated `DEPLOY.md`, "A relation's onDelete").
+Reported as warnings:
+
+- `onDelete @ Event.property`, `@ ConsentRecord.property` (Strapi): a delete that bypasses the
+  document service (a query engine call such as `strapi.db.query(uid).delete()`, a data transfer
+  import, SQL, or Strapi's own removal of a type's other locales or drafts on the boot after it
+  stops keeping them) only unlinks the events and consent records, leaving rows no one can read.
+  Nothing here deletes properties that way; `PurgeExpiredEvents` deletes events, not properties.
+- The two foreign keys (strapi-php): a database migrated by an earlier build keeps the
+  `restrict` constraint it was made with. No such database exists yet (nothing is deployed); one
+  that does needs the migration `camis build` prints (`docs/GOING-LIVE.md`).
+- The owner relation of a property stays without `onDelete`: on strapi-php a relation to the
+  built-in user that restricts or cascades is a camis error. Account deletion removes the
+  properties as owned rows instead, which cascades into their events and consent records. An
+  administrator's delete of a user on Strapi leaves them (`accountDeletionAdminDelete`, above).
 
 **Found while storing brand kits, fixed in camis.** Both need a camis that includes the fixes.
 

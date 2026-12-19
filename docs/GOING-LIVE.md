@@ -159,6 +159,18 @@ made. Before going live:
 4. Send a change of address to a mailbox you read and open the link, as the last step of the
    checks in [the host](#the-host): the confirmation signs every session out.
 
+### What goes with a property or an account
+
+Removing a property deletes its events and consent records with it, and deleting an account
+deletes its properties, so theirs too (`onDelete: cascade` on `Event.property` and
+`ConsentRecord.property`, `cms/README.md`). The foreign keys of a new database state the cascade.
+A database migrated before it keeps the `restrict` keys it was made with, which refuse both: had
+one been deployed, it would need the migration `camis build` prints for each relation, under
+`cms/protected/database/migrations`, dropping `events.property_id`'s and
+`consent_records.property_id`'s foreign keys and adding them again with `cascadeOnDelete()`. None
+is deployed yet, so none is added. A row deleted with SQL or past the app (a script, a database
+console) takes them through the foreign keys alone, which is the same here.
+
 ### What the host must provide
 
 - **PHP 8.3 or newer**, with the extensions Laravel and Filament need. Set `expose_php` to `Off` in
@@ -315,3 +327,11 @@ Local Strapi (`cms/generated/strapi`) is for development and is not deployed. It
 Strapi's `strapi::security` defaults, which camis generates in `config/middlewares.ts`: the
 headers above, the admin's policy, `Cache-Control: no-store` and the CORS refusal are not held there
 (`cms/README.md`, "Backend hardening").
+
+It applies a property's cascade to every delete through Strapi's document service (camis'
+generated `DEPLOY.md`, "A relation's onDelete"). A delete past it, a query engine call, a data
+transfer import (`strapi import`, `strapi transfer`) or SQL, only unlinks the property's events and
+consent records: delete them first. The project enables transfer tokens (`TRANSFER_TOKEN_SALT`),
+and while a remote transfer runs the check on a locale's delete is off for the whole process, so
+issue no transfer token on local Strapi unless a transfer needs one, revoke it after, and delete no
+locale while a transfer runs.
