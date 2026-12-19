@@ -249,13 +249,6 @@
           "required": true
         },
         {
-          "type": "relation",
-          "name": "owner",
-          "relationKind": "manyToOne",
-          "target": "User",
-          "required": true
-        },
-        {
           "type": "string",
           "name": "name",
           "required": true,
@@ -323,13 +316,6 @@
           "name": "property",
           "relationKind": "manyToOne",
           "target": "Property",
-          "required": true
-        },
-        {
-          "type": "relation",
-          "name": "owner",
-          "relationKind": "manyToOne",
-          "target": "User",
           "required": true
         },
         {

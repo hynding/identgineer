@@ -104,7 +104,7 @@
             "kind": "eq",
             "left": {
               "kind": "var",
-              "name": "record.ownerId"
+              "name": "record.property.ownerId"
             },
             "right": {
               "kind": "var",
@@ -119,7 +119,7 @@
             "kind": "eq",
             "left": {
               "kind": "var",
-              "name": "record.ownerId"
+              "name": "record.property.ownerId"
             },
             "right": {
               "kind": "var",

@@ -90,11 +90,11 @@ printed.
   `allowedEvents` (repeatable: an event `name` and the
   `propertyKeys` kept for it), `allowedQueryParams` (repeatable: the query parameter names a stored
   path keeps), `ingestKey` (public, unique, `pk_…`), `retentionDays` (1–400, default 180), `active`.
-- **Event** — `property`, `owner` (copied from the property, see below), `name` (the tracking wire
+- **Event** — `property` (its owner's: grants read `record.property.ownerId`), `name` (the tracking wire
   format's `[a-z][a-z0-9_]{0,63}`), `dedupeKey` (unique and private, see [Event ingestion](#event-ingestion)),
   `occurredAt`, `sessionId` (optional), `path` (optional), `referrerHost`, `properties` (JSON),
   `viewportClass` (`xs`–`xl`), `country` (two letters, optional). Read-only content API.
-- **ConsentRecord** — append-only: `property`, `owner`, `subjectId`, `categories` (component:
+- **ConsentRecord** — append-only: `property` (as Event's), `subjectId`, `categories` (component:
   `necessary`, `analytics`, `marketing`, `personalisation`), `policyVersion`, `recordedAt`,
   `withdrawnAt`. A withdrawal is a new record. Read-only content API.
 
@@ -191,9 +191,6 @@ visitor:
 
 - `allowedOrigins` and consent `categories` are components rather than JSON, so each value is
   validated (`https://` origins, booleans per category).
-- Event and ConsentRecord carry a denormalised `owner`. camis conditions cannot follow a relation
-  (`record.property.ownerId`), so the owner of the event's property is copied onto the event when
-  it is ingested, and the read grant checks `record.ownerId`.
 - The logo and mark are sanitised SVG text, not images in the media library (see
   [Brand kits](#brand-kits)).
 - Profile has no delete action: a profile goes with its account.
@@ -277,14 +274,15 @@ endpoint and the `PurgeExpiredEvents` schedule (by each property's
 **The key is the server's.** A client creates a property without `ingestKey` (`POST
 /api/properties`, as the dashboard will); `IssueIngestKey` gives it `pk_` and 40 secure random
 characters, and the answer carries it. The field is `writable: false` in `camis.json`: a create or
-update body naming `ingestKey` is refused with 400 `Invalid key ingestKey` on strapi-php (Strapi's
-content API drops a non-writable attribute), so no client can choose, change, clear or probe a key
+update body naming `ingestKey` is refused with 400 `Invalid key ingestKey` on strapi-php (and by Strapi's
+content API), so no client can choose, change, clear or probe a key
 (a unique check on a client's value would tell whether that key is taken). The model's pattern requires 32 to 61 random characters after `pk_`. An owner replaces a
 key with `POST /api/properties/:id/ingest-key` (`RotateIngestKey`, throttled to 10 a minute per
 address): the server chooses the new key and answers it (`{ data: { propertyId, ingestKey } }`,
 `Cache-Control: no-store`), the old one finds nothing from then on, the body is never read, and
-another user's property answers 404 as a missing one does. Both admin panels show the field
-disabled; on strapi-php every other model save also keeps the stored key whatever it was given
+another user's property answers 404 as a missing one does. strapi-php's admin panel shows the field
+disabled (Strapi's Content Manager still lets an editor change it: camis' `serverOwnedField`
+gap), and every other model save there keeps the stored key whatever it was given
 (`protected/app/Ingest/ServerOwnedIngestKey.php`).
 
 The handler accepts what `@identgineer/tracking` sends, both transports:
@@ -362,6 +360,13 @@ Local Strapi is never booted by any script here.
 repeatable components, so the strapi-php migrations were renumbered: the allowed origins'
 migration is now `000010`, not `000008`. A database migrated before this change has stale
 migration names; recreate it (nothing was ingested before this change).
+
+Event and ConsentRecord later lost their `owner` (their grants read the property's owner through
+the relation): a database migrated before that keeps a required `owner_id` column on both tables,
+and every ingested event would fail there. Recreate it, or drop both columns with their foreign keys
+before the first ingestion (`camis:schema-sync`, which the Content-Type Builder runs, drops a column
+the model no longer declares; or by hand, `$table->dropConstrainedForeignId('owner_id')` in a
+migration of your own under `protected/database/migrations`).
 
 ## The dashboard's reads
 
@@ -442,9 +447,8 @@ refused with 400, on both targets; ingestion still writes and checks it.
 - `listProperties` stops after 200 properties; the rest are not shown.
 - `populate=property` on `GET /api/events` shows the caller's own property in full, its
   `ingestKey` included, which is the caller's to see; never anyone else's.
-- An event keeps the `owner` it was stored with. A property moved to another owner (only the admin
-  panel can do that) leaves its earlier events readable by the earlier owner and out of the new
-  owner's lists, while the summary counts them for the new owner.
+- An event belongs to whoever owns its property now: a property moved to another owner (only the
+  admin panel can do that) takes its events with it, in the lists as in the summary.
 - The SQL was run on sqlite, MariaDB 10.11 and PostgreSQL 16 (strapi-php's, with native and emulated
   prepares), and Strapi's on sqlite through Strapi 5.48 itself, once, by hand. Strapi's MySQL form
   was run on MariaDB 10.11 through PDO, on tables shaped as Strapi's, with every vector (sessions

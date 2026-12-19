@@ -19,7 +19,7 @@ Keep each language under the path its own target expects:
 | Its parts (range, SQL, figures)    | `app/Summary/*.php`                                         | `src/summary/*.ts`                                                        |
 | `IssueIngestKey` hook (Property)   | `app/Hooks/IssueIngestKey.php`                              | `src/hooks/issue-ingest-key.ts`                                           |
 | `RotateIngestKey` endpoint         | `app/Hooks/RotateIngestKey.php`                             | `src/api/property/controllers/rotate-ingest-key.ts`                       |
-| The key kept on a model save       | `app/Ingest/ServerOwnedIngestKey.php`                       | — (Strapi's admin shows the non-writable field disabled)                  |
+| The key kept on a model save       | `app/Ingest/ServerOwnedIngestKey.php`                       | — (Strapi's Content Manager can still change it: `serverOwnedField`)      |
 | `PurgeExpiredEvents` schedule      | `app/Hooks/PurgeExpiredEvents.php`                          | `src/cron/purge-expired-events.ts`                                        |
 | Handler tests (PHPUnit)            | `tests/Feature/Ingest/*.php`, `tests/Feature/Summary/*.php` | — (Vitest, `cms/tests/ingest-*.test.ts`, `cms/tests/summary-*.test.ts`)   |
 | Extra API routes (strapi-php only) | `routes/api-custom.php`                                     | —                                                                         |
@@ -160,8 +160,9 @@ held to `cms/tests/fixtures/property-summary-vectors.json`.
   Strapi), so another user's property and a missing one are both 404 and neither changes. A
   database failure is 503, logged as `RotateIngestKey: the database failed (<error class>)`.
 - `ingestKey` is `writable: false` in `camis.json`: camis' content API refuses a body naming it
-  (400 `Invalid key ingestKey` on strapi-php; Strapi drops a non-writable attribute) and both
-  admin panels show it disabled, so a key is never set, changed, cleared or probed through either.
+  (400 `Invalid key ingestKey`) on both targets and strapi-php's admin panel shows it disabled, so a
+  key is never set, changed, cleared or probed through either content API (Strapi's Content
+  Manager still lets an editor change it, camis' `serverOwnedField` gap).
   On strapi-php, `ServerOwnedIngestKey` (registered by `AppServiceProvider`) also keeps the stored
   key on every other model save (the MCP tools, code added later); the rotation writes with the
   query builder, which no model event sees.

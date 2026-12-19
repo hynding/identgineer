@@ -17,7 +17,7 @@ export interface IngestPolicy {
   readonly allowedQueryParams: ReadonlySet<string>;
 }
 
-/** One Event row, before the property and owner relations are added. */
+/** One Event row, before its property relation is added. */
 export interface EventRow {
   readonly name: string;
   readonly dedupeKey: string;
