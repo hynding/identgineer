@@ -10,23 +10,28 @@
  * `url()`, comments and the whitespace beside them, an escape and the whitespace that ends a hex
  * escape, and the value of a public custom property, which a script reading it sees as written. A
  * component's private one (`--_`), which only its own `var()` reads, is collapsed as any other
- * value.
+ * value. The whitespace after a colon goes only in a declaration and in an at-rule's condition: in
+ * a selector, `a: hover` is no selector, and `a:hover` would be one.
  */
 export function collapseCssWhitespace(css: string): string {
   let out = "";
   let index = 0;
-  // Whether the next non-whitespace character starts a declaration, which may be a custom property.
-  let declarationStart = true;
+  // Whether the next non-whitespace character starts a statement: a declaration, which may be a
+  // custom property, a rule or an at-rule.
+  let statementStart = true;
+  let statement: Statement = "declaration";
   // Whether a comment was the last thing written.
   let afterComment = false;
-  // For each parenthesis open, whether it is a math function's (or a group inside one).
-  const math: boolean[] = [];
+  // Each parenthesis open: whether it is a math function's (or a group inside one), and whether it
+  // is in `selector()`, whose argument is a selector.
+  const groups: Group[] = [];
   while (index < css.length) {
     const char = css.charAt(index);
     if (isWhitespace(char)) {
       let end = index;
       while (end < css.length && isWhitespace(css.charAt(end))) end++;
-      if (keepsSpace(out, css, end, afterComment, math.at(-1) === true)) out += " ";
+      const group = groups.at(-1);
+      if (keepsSpace(out, css, end, afterComment, group, colonStrips(statement, group))) out += " ";
       index = end;
       continue;
     }
@@ -39,26 +44,58 @@ export function collapseCssWhitespace(css: string): string {
       continue;
     }
     afterComment = false;
-    if (declarationStart && css.startsWith("--", index) && css.charAt(index + 2) !== "_") {
+    if (statementStart && css.startsWith("--", index) && css.charAt(index + 2) !== "_") {
       const stop = endOfDeclaration(css, index);
       out += css.slice(index, stop);
       index = stop;
       continue;
     }
+    if (statementStart) statement = statementAt(css, index);
     let stop = index + 1;
     if (char === '"' || char === "'") stop = endOfString(css, index);
     else if (char === "\\") stop = endOfEscape(css, index);
     else if (isUrlStart(css, index)) stop = endOfUrl(css, index);
-    else if (char === "(")
-      math.push(
-        MATH_FUNCTIONS.has(nameBefore(out)) || (nameBefore(out) === "" && math.at(-1) === true),
-      );
-    else if (char === ")") math.pop();
+    else if (char === "(") groups.push(groupAfter(nameBefore(out), groups.at(-1)));
+    else if (char === ")") groups.pop();
     out += css.slice(index, stop);
     index = stop;
-    declarationStart = char === "{" || char === ";";
+    statementStart = char === "{" || char === ";" || char === "}";
   }
   return out;
+}
+
+/** What a statement is, which decides whether the whitespace after a colon in it can go. */
+type Statement = "declaration" | "rule" | "at-rule";
+
+interface Group {
+  readonly math: boolean;
+  readonly selector: boolean;
+}
+
+function groupAfter(name: string, outer: Group | undefined): Group {
+  return {
+    math: MATH_FUNCTIONS.has(name) || (name === "" && outer?.math === true),
+    selector: name === "selector" || outer?.selector === true,
+  };
+}
+
+/**
+ * The kind of the statement that starts at `start`: an at-rule, a rule if a `{` comes before any
+ * `;` or `}` outside its brackets, strings and comments, or else a declaration.
+ */
+function statementAt(css: string, start: number): Statement {
+  if (css.charAt(start) === "@") return "at-rule";
+  const end = endOfDeclaration(css, start, true);
+  return css.charAt(end) === "{" ? "rule" : "declaration";
+}
+
+/**
+ * Whether the whitespace after a colon can go: in a declaration, or in an at-rule's condition
+ * (`(forced-colors: active)`, `style(--a: 1)`) outside `selector()`.
+ */
+function colonStrips(statement: Statement, group: Group | undefined): boolean {
+  if (statement === "declaration") return true;
+  return statement === "at-rule" && group !== undefined && !group.selector;
 }
 
 /** The functions whose arguments are a calculation, where * and / need no whitespace beside them. */
@@ -93,7 +130,8 @@ function nameBefore(out: string): string {
 
 /**
  * Whether the whitespace before `css[end]` must stay, as one space: not at the start or the end, not
- * after an opening parenthesis or before a closing one, not beside a comma, not after a colon, not
+ * after an opening parenthesis or before a closing one, not beside a comma, not after a colon where
+ * `colonStrips`, not
  * beside > < = or /, not between an at-rule's name and a parenthesis, and in a calculation not
  * beside *. Beside a comment it stays, so that taking the comment out joins no tokens, and so does
  * one between a / and a *, which joined would start a comment. The space before a colon stays
@@ -105,19 +143,22 @@ function keepsSpace(
   css: string,
   end: number,
   afterComment: boolean,
-  inMath: boolean,
+  group: Group | undefined,
+  colonStrips: boolean,
 ): boolean {
   if (out === "" || end >= css.length) return false;
   if (afterComment || css.startsWith("/*", end)) return true;
   const before = out.charAt(out.length - 1);
   const next = css.charAt(end);
   if (before === "(" || next === ")" || before === "," || next === ",") return false;
-  if (before === ":" || COMPARISONS.has(before) || COMPARISONS.has(next)) return false;
+  if ((before === ":" && colonStrips) || COMPARISONS.has(before) || COMPARISONS.has(next)) {
+    return false;
+  }
   if (next === "(" && /@[\w-]+$/.test(out)) return false;
   // Joined, a / and the * after it would start a comment.
   if (before === "/") return next === "*";
   if (next === "/") return false;
-  return !(inMath && (before === "*" || next === "*"));
+  return !(group?.math === true && (before === "*" || next === "*"));
 }
 
 /**
@@ -179,9 +220,10 @@ function endOfUrl(css: string, start: number): number {
 
 /**
  * The index of the `;` or `}` that ends the declaration starting at `start`, outside the brackets,
- * strings and comments of its value.
+ * strings and comments of its value, or with `atBlock` of a `{` there too, which would open a rule's
+ * block.
  */
-function endOfDeclaration(css: string, start: number): number {
+function endOfDeclaration(css: string, start: number, atBlock = false): number {
   let depth = 0;
   let index = start;
   while (index < css.length) {
@@ -199,6 +241,7 @@ function endOfDeclaration(css: string, start: number): number {
       index = end === -1 ? css.length : end + 2;
       continue;
     }
+    if (char === "{" && atBlock && depth === 0) return index;
     if (char === "(" || char === "[" || char === "{") depth++;
     else if (char === ")" || char === "]") depth--;
     else if (char === "}") {
