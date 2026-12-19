@@ -1,101 +1,225 @@
 {
-  "description": "Addresses an account's address may change to, as both targets' EmailChanges check them (one @, something before it, a dot inside the part after it, no whitespace, at most 254 characters) and as the identity client checks them before sending.",
+  "description": "Addresses an account's address may change to, and what both targets' EmailChanges store for each (null: refused before anything is stored or counted). Accepted: a plain addr-spec after NFC normalisation, a dot-atom local part of at most 64 characters (letters of any script, digits and RFC 5322's atext symbols, no quotes, brackets, commas, controls or whitespace), at least two dot-separated labels of letters, digits and inner hyphens, at most 63 characters each, a last label that is not all digits, no address literal, no trailing dot, at most 254 characters in all; stored lower-cased.",
   "addresses": [
     {
       "address": "alice@example.com",
-      "valid": true
+      "normal": "alice@example.com"
     },
     {
       "address": "Alice.New+tag@Example.co.uk",
-      "valid": true
+      "normal": "alice.new+tag@example.co.uk"
     },
     {
       "address": "a@b.cd",
-      "valid": true
+      "normal": "a@b.cd"
+    },
+    {
+      "address": "o'brien@example.com",
+      "normal": "o'brien@example.com"
+    },
+    {
+      "address": "x{y}~|#$%&*/=?^_`!@example.com",
+      "normal": "x{y}~|#$%&*/=?^_`!@example.com"
     },
     {
       "address": "élodie@exemple.fr",
-      "valid": true
+      "normal": "élodie@exemple.fr"
+    },
+    {
+      "address": "élodie@exémple.fr",
+      "normal": "élodie@exémple.fr"
+    },
+    {
+      "address": "ÉLODIE@EXÄMPLE.FR",
+      "normal": "élodie@exämple.fr"
+    },
+    {
+      "address": "a@xn--exmple-cua.fr",
+      "normal": "a@xn--exmple-cua.fr"
+    },
+    {
+      "address": "a@sub-domain.example-1.com",
+      "normal": "a@sub-domain.example-1.com"
+    },
+    {
+      "address": "a@example.c0m",
+      "normal": "a@example.c0m"
+    },
+    {
+      "address": "llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll@example.com",
+      "normal": "llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll@example.com"
+    },
+    {
+      "address": "llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll@ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "normal": "llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll@ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    },
+    {
+      "address": "a@ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.com",
+      "normal": "a@ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.com"
     },
     {
       "address": "not-an-address",
-      "valid": false
+      "normal": null
     },
     {
       "address": "@example.com",
-      "valid": false
+      "normal": null
     },
     {
       "address": "alice@example",
-      "valid": false
+      "normal": null
     },
     {
       "address": "alice@.com",
-      "valid": false
+      "normal": null
     },
     {
       "address": "alice@example.",
-      "valid": false
+      "normal": null
     },
     {
       "address": "alice@@example.com",
-      "valid": false
+      "normal": null
     },
     {
       "address": "al@ice@example.com",
-      "valid": false
+      "normal": null
     },
     {
       "address": "a b@example.com",
-      "valid": false
+      "normal": null
     },
     {
       "address": "alice@example.com ",
-      "valid": false
+      "normal": null
     },
     {
       "address": "alice@exa\tmple.com",
-      "valid": false
+      "normal": null
     },
     {
       "address": "alice@exa mple.com",
-      "valid": false
+      "normal": null
     },
     {
       "address": "alice@exa mple.com",
-      "valid": false
+      "normal": null
     },
     {
       "address": "alice@exa﻿mple.com",
-      "valid": false
+      "normal": null
     },
     {
       "address": "alice\r\nBcc: mallory@example.com",
-      "valid": false
+      "normal": null
     },
     {
       "address": "",
-      "valid": false
+      "normal": null
     },
     {
-      "address": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx@example.com",
-      "valid": true
+      "address": "<victim@example.com>",
+      "normal": null
     },
     {
-      "address": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx@example.com",
-      "valid": false
+      "address": "victim@example.com.",
+      "normal": null
     },
     {
-      "address": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé@example.com",
-      "valid": true
+      "address": "x,victim@example.com",
+      "normal": null
     },
     {
-      "address": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀@example.com",
-      "valid": true
+      "address": "\"victim@example.com\"",
+      "normal": null
     },
     {
-      "address": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀@example.com",
-      "valid": false
+      "address": "a\u0000b@example.com",
+      "normal": null
+    },
+    {
+      "address": "\"victim\"@example.com",
+      "normal": null
+    },
+    {
+      "address": "victim@[127.0.0.1]",
+      "normal": null
+    },
+    {
+      "address": "a@1.2.3.4",
+      "normal": null
+    },
+    {
+      "address": "a@example.123",
+      "normal": null
+    },
+    {
+      "address": "a..b@example.com",
+      "normal": null
+    },
+    {
+      "address": ".a@example.com",
+      "normal": null
+    },
+    {
+      "address": "a.@example.com",
+      "normal": null
+    },
+    {
+      "address": "a@-ex.com",
+      "normal": null
+    },
+    {
+      "address": "a@ex-.com",
+      "normal": null
+    },
+    {
+      "address": "a@ex_ample.com",
+      "normal": null
+    },
+    {
+      "address": "a@example..com",
+      "normal": null
+    },
+    {
+      "address": "ab@example.com",
+      "normal": null
+    },
+    {
+      "address": "a(comment)@example.com",
+      "normal": null
+    },
+    {
+      "address": "a\\b@example.com",
+      "normal": null
+    },
+    {
+      "address": "a;b@example.com",
+      "normal": null
+    },
+    {
+      "address": "a:b@example.com",
+      "normal": null
+    },
+    {
+      "address": "a@exämple​.fr",
+      "normal": null
+    },
+    {
+      "address": "victim@example.com\u0000",
+      "normal": null
+    },
+    {
+      "address": "lllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll@example.com",
+      "normal": null
+    },
+    {
+      "address": "a@dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.com",
+      "normal": null
+    },
+    {
+      "address": "llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll@ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "normal": null
     }
   ]
 }

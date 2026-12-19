@@ -326,6 +326,90 @@ final class EmailChangeTest extends TestCase
         $this->assertSame(0, EmailChange::query()->count());
     }
 
+    public function test_spellings_that_are_not_a_plain_address_are_refused_before_anything_is_stored_or_counted(): void
+    {
+        $this->token('alice');
+        $this->token('victim');
+        $spellings = [
+            '<victim@example.com>', 'victim@example.com.', 'x,victim@example.com', '"victim@example.com"',
+            "a\u{0}b@example.com", '"victim"@example.com', 'victim@[127.0.0.1]', 'a@1.2.3.4',
+            'a..b@example.com', '.a@example.com', 'a@-example.com', 'a@exa_mple.com', 'a(b)@example.com',
+            'a\\b@example.com', 'a;b@example.com', "a\u{7f}b@example.com", str_repeat('l', 65).'@example.com',
+        ];
+        foreach ($spellings as $email) {
+            // Past camis' throttle of the client address, six a minute, with a token that lasts.
+            $this->travel(61)->seconds();
+            $token = (string) $this->signIn('alice@example.com')->json('jwt');
+            $this->ask($token, $email)->assertStatus(400)
+                ->assertJsonPath('error.name', 'ValidationError')
+                ->assertJsonPath('error.details.errors.0.path', ['email']);
+        }
+
+        $this->assertSame([], $this->mails());
+        $this->assertSame(0, EmailChange::query()->count());
+        // None of them was counted against the hour.
+        $this->travel(61)->seconds();
+        $token = (string) $this->signIn('alice@example.com')->json('jwt');
+        for ($i = 1; $i <= EmailChanges::PER_HOUR; $i++) {
+            $this->ask($token, "new{$i}@example.com")->assertOk();
+        }
+    }
+
+    public function test_an_address_is_kept_in_one_unicode_form_and_lower_case(): void
+    {
+        $token = $this->token('alice');
+
+        $this->ask($token, "E\u{301}lodie@Exe\u{301}mple.FR")->assertOk()
+            ->assertJsonPath('data.email', "\u{e9}lodie@ex\u{e9}mple.fr");
+
+        $this->assertSame("\u{e9}lodie@ex\u{e9}mple.fr", EmailChange::query()->value('new_email'));
+        $this->assertCount(1, $this->mailsTo("\u{e9}lodie@ex\u{e9}mple.fr"));
+    }
+
+    public function test_an_address_another_account_has_as_its_username_is_answered_as_a_taken_one(): void
+    {
+        $this->account('bob', 'alice.new@example.com');
+        $token = $this->token('alice');
+
+        $this->ask($token, 'alice.new@example.com')->assertOk()->assertJsonPath('data.email', 'alice.new@example.com');
+
+        $mails = $this->mailsTo('alice.new@example.com');
+        $this->assertCount(1, $mails);
+        $this->assertStringNotContainsString('code=', $mails[0]['text']);
+        $this->assertStringContainsString('already uses this address', $mails[0]['text']);
+    }
+
+    public function test_an_address_another_account_takes_as_its_username_after_the_request_is_refused_when_the_link_is_followed(): void
+    {
+        $token = $this->token('alice');
+        $this->ask($token, 'alice.new@example.com')->assertOk();
+        $code = $this->codeSentTo('alice.new@example.com');
+        $this->account('bob', 'alice.new@example.com');
+
+        $this->refusedLink($this->confirm($code));
+        $this->assertSame('alice@example.com', User::query()->where('username', 'alice')->value('email'));
+    }
+
+    public function test_a_mail_that_cannot_be_made_is_a_503_that_keeps_nothing_and_logs_no_address(): void
+    {
+        $token = $this->token('alice');
+        \Illuminate\Support\Facades\Mail::shouldReceive('raw')->andThrow(
+            new \Symfony\Component\Mime\Exception\RfcComplianceException('Email "alice.new@example.com" does not comply with addr-spec of RFC 2822.'),
+        );
+        $logged = [];
+        \Illuminate\Support\Facades\Log::listen(function (\Illuminate\Log\Events\MessageLogged $event) use (&$logged): void {
+            $logged[] = $event->message.json_encode($event->context);
+        });
+
+        $this->ask($token, 'alice.new@example.com')->assertStatus(503)->assertJsonPath('error.name', 'ServiceUnavailableError');
+
+        $this->assertSame(0, EmailChange::query()->count());
+        $this->assertNotEmpty($logged);
+        foreach ($logged as $line) {
+            $this->assertStringNotContainsString('@', $line);
+        }
+    }
+
     public function test_an_address_another_account_holds_gets_the_same_answer_and_a_notice_in_place_of_a_link(): void
     {
         $this->account('bob');

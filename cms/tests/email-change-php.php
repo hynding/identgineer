@@ -12,7 +12,7 @@ use App\Accounts\EmailChanges;
 
 $vectors = json_decode((string) file_get_contents($argv[1]), true, flags: JSON_THROW_ON_ERROR);
 echo json_encode([
-    'addresses' => array_map(fn (array $vector) => EmailChanges::isAddress($vector['address']), $vectors['addresses']),
+    'addresses' => array_map(fn (array $vector) => EmailChanges::normalAddress($vector['address']), $vectors['addresses']),
     'lifetimeMinutes' => EmailChanges::LIFETIME_MINUTES,
     'perHour' => EmailChanges::PER_HOUR,
     'link' => EmailChangeMail::link('https://site.example/account/email/?code=CODE', 30),

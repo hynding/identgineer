@@ -8,7 +8,7 @@ import requestController from "../protected/src/api/email-change/controllers/req
 import resendController from "../protected/src/api/email-change/controllers/resend-email-change";
 import {
   createEmailChanges,
-  isAddress,
+  normalAddress,
   LIFETIME_MINUTES,
   linkBase,
   PER_HOUR,
@@ -56,6 +56,7 @@ const fakeStrapi = () => {
 
   const matches = (row: Row, where: Row): boolean =>
     Object.entries(where).every(([key, condition]) => {
+      if (key === "$or") return (condition as Row[]).some((either) => matches(row, either));
       const value = key === "owner" ? ((row.owner as Row | undefined)?.id ?? row.owner) : row[key];
       if (condition !== null && typeof condition === "object") {
         const { $eqi, $ne } = condition as { $eqi?: string; $ne?: unknown };
@@ -421,6 +422,71 @@ describe("an account's change of address on Strapi", () => {
     expect(fake.changes).toEqual([]);
   });
 
+  it("refuses spellings that are not a plain address before anything is kept or counted", async () => {
+    const { fake, ask } = setUp();
+    const alice = fake.account("alice");
+    const spellings = [
+      "<victim@example.com>",
+      "victim@example.com.",
+      "x,victim@example.com",
+      '"victim@example.com"',
+      "a\u0000b@example.com",
+      '"victim"@example.com',
+      "victim@[127.0.0.1]",
+      "victim@127.0.0.1",
+      "a..b@example.com",
+      "a@example..com",
+      "a@-example.com",
+      "a@exa_mple.com",
+      "a(comment)@example.com",
+      "a\u200b@example.com",
+    ];
+    for (const email of spellings) {
+      const answer = await ask(alice.id, email);
+      expect([answer.status, errorOf(answer).name], JSON.stringify(email)).toEqual([
+        400,
+        "ValidationError",
+      ]);
+      expect(errorOf(answer).details).toMatchObject({ errors: [{ path: ["email"] }] });
+    }
+    expect(fake.mails).toEqual([]);
+    expect(fake.changes).toEqual([]);
+    for (let i = 0; i < PER_HOUR; i++) {
+      expect((await ask(alice.id, "alice.new@example.com")).status).toBe(200);
+    }
+  });
+
+  it("keeps an address in one unicode form and lower case", async () => {
+    const { fake, ask } = setUp();
+    const alice = fake.account("alice");
+    const answer = await ask(alice.id, "E\u0301lodie@Exe\u0301mple.FR");
+    expect((answer.body as { data: Row }).data.email).toBe("\u00e9lodie@ex\u00e9mple.fr");
+    expect(fake.changes.map((row) => row.email)).toEqual(["\u00e9lodie@ex\u00e9mple.fr"]);
+    expect(fake.mailsTo("\u00e9lodie@ex\u00e9mple.fr")).toHaveLength(1);
+  });
+
+  it("answers an address another account has as its username as a taken one", async () => {
+    const { fake, ask, confirm } = setUp();
+    fake.account("bob", "alice.new@example.com");
+    const alice = fake.account("alice");
+    const answer = await ask(alice.id, "Alice.New@example.com");
+    expect(answer.status).toBe(200);
+    expect(fake.mailsTo("alice.new@example.com")).toEqual([takenMail("alice.new@example.com")]);
+    expect(() => codeSentTo(fake, "alice.new@example.com")).toThrow();
+    expect(fake.changes).toHaveLength(1);
+    expectRefusedLink(await confirm("A".repeat(43)));
+  });
+
+  it("refuses a link to an address another account took as its username since it was sent", async () => {
+    const { fake, ask, confirm } = setUp();
+    const alice = fake.account("alice");
+    await ask(alice.id, "alice.new@example.com");
+    const code = codeSentTo(fake, "alice.new@example.com");
+    fake.account("bob", "Alice.New@example.com");
+    expectRefusedLink(await confirm(code));
+    expect(alice.email).toBe("alice@example.com");
+  });
+
   it("answers an address another account holds as any other, and sends it a notice in place of a link", async () => {
     const { fake, ask, resend } = setUp();
     fake.account("bob");
@@ -588,13 +654,13 @@ const required = process.env.CI !== undefined && process.env.CI !== "";
 
 describe("the address check and the mails, on both targets", () => {
   const vectors = JSON.parse(readFileSync(VECTORS, "utf8")) as {
-    addresses: { address: string; valid: boolean }[];
+    addresses: { address: string; normal: string | null }[];
   };
 
   it.each(vectors.addresses.map((v) => [JSON.stringify(v.address).slice(0, 40), v] as const))(
     "Strapi takes %s as the vectors say",
     (_, vector) => {
-      expect(isAddress(vector.address)).toBe(vector.valid);
+      expect(normalAddress(vector.address) ?? null).toBe(vector.normal);
     },
   );
 
@@ -610,7 +676,7 @@ describe("the address check and the mails, on both targets", () => {
     const answers = JSON.parse(result.stdout) as Record<string, unknown>;
     const pair = (mail: { subject: string; text: string }) => [mail.subject, mail.text];
     expect(answers).toEqual({
-      addresses: vectors.addresses.map((v) => v.valid),
+      addresses: vectors.addresses.map((v) => v.normal),
       lifetimeMinutes: LIFETIME_MINUTES,
       perHour: PER_HOUR,
       link: pair(linkMail("x", "https://site.example/account/email/?code=CODE", 30)),
