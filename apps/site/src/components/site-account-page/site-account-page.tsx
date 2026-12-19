@@ -43,7 +43,7 @@ function clientOf(client: IdentityClient | undefined): { client: IdentityClient 
 }
 
 /** The pages that are a form for a visitor who is signed out. */
-const FORM_VIEWS: readonly AccountView[] = ["sign-in", "register", "reset"];
+const FORM_VIEWS: readonly AccountView[] = ["sign-in", "register", "reset", "email"];
 
 function routeOf(view: string): AccountRoute | undefined {
   return accountRoutes().find((route) => route.view === view);
@@ -407,9 +407,11 @@ export class SiteAccountPage {
     ];
   }
 
+  // The prerendered page has no address to read, so it is drawn as for the link a visitor opens, one
+  // with a code: only a link without one changes the page as it hydrates.
   private renderEmail() {
     const outcome = this.emailOutcome;
-    if (this.emailCode.kind !== "code") {
+    if (Build.isBrowser && this.emailCode.kind !== "code") {
       return this.renderEmailResult(
         "warning",
         "This link is not a link to confirm an address",
@@ -516,6 +518,8 @@ export class SiteAccountPage {
         return this.renderSignIn(this.client);
       case "register":
         return this.renderRegister(this.client);
+      case "email":
+        return this.renderEmail();
       default:
         return this.renderReset(this.client);
     }
