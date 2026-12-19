@@ -192,6 +192,17 @@ const STATES: readonly State[] = [
     ready: "idg-event-table tbody tr",
   },
   {
+    name: "confirming a property's removal, its events counted",
+    path: "/account/properties/",
+    prepare: async (context) => {
+      await withData(context);
+    },
+    act: async (page) => {
+      await page.getByRole("button", { name: "Remove Shop" }).click();
+    },
+    ready: ".property-remove-count:has-text('30 events')",
+  },
+  {
     name: "the dashboard's figures refused",
     path: "/dashboard/",
     prepare: async (context) => {

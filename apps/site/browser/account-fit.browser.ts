@@ -26,6 +26,8 @@ interface State {
   readonly path: string;
   /** What the fake backend holds, and whether the visitor is signed in. */
   readonly prepare: (context: BrowserContext) => Promise<void>;
+  /** What the visitor does once the page is drawn, to reach the state. */
+  readonly act?: (page: Page) => Promise<void>;
   /** What is on the page once the state has been drawn. */
   readonly ready: string;
 }
@@ -114,6 +116,23 @@ const STATES: readonly State[] = [
     ready: ".property-list",
   },
   {
+    name: "confirming a property's removal",
+    path: "/account/properties/",
+    prepare: async (context) => {
+      const backend = await signedIn(context);
+      const shop = backend.addProperty({
+        name: LONG_NAME,
+        domain: "shop.northwind-traders.example.com",
+      });
+      backend.addEvents(shop, 1234);
+    },
+    act: async (page) => {
+      await page.locator(".property-remove-start").first().click();
+      await expect(page.locator(".property-remove-count")).toContainText("1,234 events");
+    },
+    ready: ".property-remove",
+  },
+  {
     name: "the dashboard",
     path: "/dashboard/",
     prepare: async (context) => {
@@ -171,6 +190,7 @@ for (const engine of ENGINES) {
               `${BACKEND_SITE}${state.path}${join}idg-design=${design}&idg-theme=${theme}&idg-layout=${layout}&idg-ux=${ux}&idg-scheme=${scheme}`,
             );
             await hydrated(page, "site-account-page");
+            await state.act?.(page);
             await expect(page.locator(state.ready).first()).toBeVisible({ timeout: 10_000 });
             await drawn(page);
             await expect(
@@ -186,11 +206,13 @@ for (const engine of ENGINES) {
               const sideways = await sidewaysScroll(page);
               if (sideways > 0) problems.push(`${where}: scrolls ${String(sideways)}px sideways`);
               // idg-event-table breaks a long word of an event where it has to, in its cell, so a
-              // cell never widens the table: its words are not counted, everything else is.
+              // cell never widens the table, and a property's host (up to 253 characters, set in
+              // mono) breaks anywhere by its own rule: their words are not counted, everything
+              // else is.
               const { brokenWords, cut, spilled, overlapping } = await misfitsOf(
                 page,
                 undefined,
-                "idg-event-table",
+                "idg-event-table, .property-host",
               );
               for (const word of brokenWords) problems.push(`${where}: "${word}" broken`);
               for (const what of cut) problems.push(`${where}: ${what} cut`);
