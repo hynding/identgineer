@@ -49,6 +49,8 @@ const NEW_PASSWORD = "a new and long password";
 const DETAILS = 'form[part="details"]';
 const PASSWORD_FORM = 'form[part="password"]';
 const DELETE_FORM = 'form[part="delete"]';
+const EMAIL_FORM = 'form[part="email"]';
+const NEW_EMAIL = "ada.new@example.com";
 
 async function mount(client?: unknown) {
   const rendered = await render(<idg-profile />);
@@ -326,6 +328,117 @@ describe("idg-profile account deletion", () => {
   });
 });
 
+describe("idg-profile address change", () => {
+  const shadowFocus = (root: HTMLElement) => shadowOf(root).activeElement;
+
+  it("shows the account's address and asks for a new one with the current password", async () => {
+    const { client } = await signedIn();
+    const { root } = await mount(client);
+    expect(textOf(root, '[part="email-current"]')).toBe(
+      "Your account's address is ada@example.com.",
+    );
+    expect(nativeInput(root, "newEmail").getAttribute("type")).toBe("email");
+    expect(nativeInput(root, "newEmail").getAttribute("autocomplete")).toBe("email");
+    expect(nativeInput(root, "emailPassword").getAttribute("autocomplete")).toBe(
+      "current-password",
+    );
+    expect(textOf(root, `${EMAIL_FORM} [part="email-note"]`)).toContain("signs out");
+  });
+
+  it("asks for the change, then says where the link went and until when, with focus there", async () => {
+    const { api, client } = await signedIn();
+    const { root, waitForChanges } = await mount(client);
+    fill(root, { newEmail: NEW_EMAIL, emailPassword: PASSWORD });
+    submit(root, EMAIL_FORM);
+    await settle(waitForChanges);
+    const pending = shadowOf(root).querySelector('[part="email-pending"]');
+    expect(pending?.textContent).toContain(NEW_EMAIL);
+    expect(pending?.textContent).toContain("ada@example.com");
+    expect(shadowFocus(root)).toBe(pending);
+    expect(shadowOf(root).querySelector(EMAIL_FORM)).toBeNull();
+    expect(api.emailChangeCode(NEW_EMAIL)).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect((await client.currentUser()).email).toBe("ada@example.com");
+    expect(JSON.stringify(events.seen)).not.toContain(PASSWORD);
+  });
+
+  it("shows a change already waiting when it opens", async () => {
+    const { client } = await signedIn();
+    await client.requestEmailChange({ email: NEW_EMAIL, password: PASSWORD });
+    const { root } = await mount(client);
+    expect(textOf(root, '[part="email-pending"]')).toContain(NEW_EMAIL);
+  });
+
+  it("sends the link again, saying the earlier one no longer works", async () => {
+    const { api, client } = await signedIn();
+    await client.requestEmailChange({ email: NEW_EMAIL, password: PASSWORD });
+    const first = api.emailChangeCode(NEW_EMAIL);
+    const { root, waitForChanges } = await mount(client);
+    button(root, '[part="email-resend"]').click();
+    await settle(waitForChanges);
+    expect(api.emailChangeCode(NEW_EMAIL)).not.toBe(first);
+    expect(textOf(root, '[part="email-sent"]')).toBe(
+      "A new link was sent. The earlier one no longer works.",
+    );
+  });
+
+  it("cancels the change, then asks again with focus on the new address", async () => {
+    const { client } = await signedIn();
+    await client.requestEmailChange({ email: NEW_EMAIL, password: PASSWORD });
+    const { root, waitForChanges } = await mount(client);
+    button(root, '[part="email-cancel"]').click();
+    await settle(waitForChanges);
+    expect(await client.pendingEmailChange()).toBeNull();
+    expect(textOf(root, '[part="email-sent"]')).toBe("The change was cancelled.");
+    expect(shadowOf(root).querySelector(EMAIL_FORM)).not.toBeNull();
+    expect(shadowFocus(root)).toBe(control(root, "newEmail"));
+  });
+
+  it("refuses a wrong password at the summary and empties it", async () => {
+    const { client } = await signedIn();
+    const { root, waitForChanges } = await mount(client);
+    fill(root, { newEmail: NEW_EMAIL, emailPassword: "not the password" });
+    submit(root, EMAIL_FORM);
+    await settle(waitForChanges);
+    expect(textOf(root, `${EMAIL_FORM} [part="error"]`)).toBe(
+      "The current password is not correct.",
+    );
+    expect(control(root, "emailPassword").value).toBe("");
+    expect(control(root, "newEmail").value).toBe(NEW_EMAIL);
+  });
+
+  it("checks the address and the password itself, sending nothing", async () => {
+    const { api, client } = await signedIn();
+    const { root, waitForChanges } = await mount(client);
+    const before = api.requests.length;
+    const cases: [string, string][] = [
+      ["", "Enter the new email address."],
+      ["not-an-address", "Enter an email address, such as name@example.com."],
+      ["ADA@example.com", "This is already your address."],
+    ];
+    for (const [address, message] of cases) {
+      fill(root, { newEmail: address, emailPassword: PASSWORD });
+      submit(root, EMAIL_FORM);
+      await waitForChanges();
+      expect(fieldOf(root, "newEmail").error).toBe(message);
+    }
+    fill(root, { newEmail: NEW_EMAIL, emailPassword: "" });
+    submit(root, EMAIL_FORM);
+    await waitForChanges();
+    expect(fieldOf(root, "emailPassword").error).toBe("Enter your current password.");
+    expect(shadowFocus(root)).toBe(control(root, "emailPassword"));
+    expect(api.requests).toHaveLength(before);
+  });
+
+  it("offers no address change to a client without one", async () => {
+    const { client } = await signedIn();
+    const { requestEmailChange: _request, ...withoutChange } = client;
+    const { root, waitForChanges } = await mount({ ...withoutChange });
+    await settle(waitForChanges);
+    expect(shadowOf(root).querySelector('[part="email-current"]')).toBeNull();
+    expect(shadowOf(root).querySelectorAll("h2.heading")).toHaveLength(4);
+  });
+});
+
 describe("idg-profile sessions", () => {
   it("lists the sessions, this one marked, and signs another out", async () => {
     const { client, makeClient } = await signedIn();
@@ -388,13 +501,13 @@ describe("idg-profile sessions", () => {
     const { client } = await signedIn();
     const { root, waitForChanges } = await mount(client);
     await settle(waitForChanges);
-    expect(shadowOf(root).querySelectorAll("h2.heading")).toHaveLength(4);
+    expect(shadowOf(root).querySelectorAll("h2.heading")).toHaveLength(5);
     (root as HTMLElement & { headingLevel?: number }).headingLevel = 4;
     await waitForChanges();
-    expect(shadowOf(root).querySelectorAll("h4.heading")).toHaveLength(4);
+    expect(shadowOf(root).querySelectorAll("h4.heading")).toHaveLength(5);
     (root as HTMLElement & { headingLevel?: number }).headingLevel = 1;
     await waitForChanges();
-    expect(shadowOf(root).querySelectorAll("h2.heading")).toHaveLength(4);
+    expect(shadowOf(root).querySelectorAll("h2.heading")).toHaveLength(5);
   });
 
   it("says plainly when signing out everywhere could not reach the server", async () => {
