@@ -461,7 +461,7 @@ describe("an account's change of address on Strapi", () => {
     const alice = fake.account("alice");
     const answer = await ask(alice.id, "E\u0301lodie@Exe\u0301mple.FR");
     expect((answer.body as { data: Row }).data.email).toBe("\u00e9lodie@ex\u00e9mple.fr");
-    expect(fake.changes.map((row) => row.email)).toEqual(["\u00e9lodie@ex\u00e9mple.fr"]);
+    expect(fake.changes.map((row) => row.newEmail)).toEqual(["\u00e9lodie@ex\u00e9mple.fr"]);
     expect(fake.mailsTo("\u00e9lodie@ex\u00e9mple.fr")).toHaveLength(1);
   });
 

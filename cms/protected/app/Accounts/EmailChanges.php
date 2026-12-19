@@ -15,7 +15,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use PDOException;
-use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
+use Normalizer;
+use Throwable;
 
 /**
  * An account's change of address, behind RequestEmailChange, ResendEmailChange and
@@ -51,8 +52,17 @@ final class EmailChanges
     // 32 random bytes in base64url, without padding.
     private const CODE = '/\A[A-Za-z0-9_-]{43}\z/';
 
-    // What JavaScript's \s matches, which the identity client refuses in an address too.
-    private const WHITESPACE = '/[\t\n\v\f\r\p{Zs}\x{2028}\x{2029}\x{FEFF}]/u';
+    public const MAX_LOCAL_PART_CHARACTERS = 64;
+
+    // RFC 5322's atext, and letters, marks and digits of any script (RFC 6531): a dot-atom local
+    // part with no quotes, brackets, commas, controls or whitespace, so no mailer reads it as
+    // anything else.
+    private const LOCAL_PART = '/\A[A-Za-z0-9!#$%&\'*+\/=?^_`{|}~\-\p{L}\p{M}\p{N}]+(?:\.[A-Za-z0-9!#$%&\'*+\/=?^_`{|}~\-\p{L}\p{M}\p{N}]+)*\z/u';
+
+    // Letters and digits of any script with inner hyphens, at most 63 characters: no address literal.
+    private const LABEL = '/\A[\p{L}\p{N}](?:[\p{L}\p{M}\p{N}-]{0,61}[\p{L}\p{M}\p{N}])?\z/u';
+
+    private const DIGITS = '/\A\p{N}+\z/u';
 
     public static function request(Request $request): JsonResponse
     {
@@ -61,20 +71,21 @@ final class EmailChanges
             return self::refusal(403, 'ForbiddenError', 'Forbidden');
         }
         $body = $request->json()->all();
-        $email = $body['email'] ?? null;
-        if (! self::isAddress($email)) {
+        // Refused before anything is kept, counted or sent.
+        $email = self::normalAddress($body['email'] ?? null);
+        if ($email === null) {
             return self::fieldRefusal('email must be a valid email');
         }
         // Counted from here: every request that checks the password or sends mail.
         if (($limited = self::countAttempt($user)) !== null) {
             return $limited;
         }
-        $email = mb_strtolower($email);
         $password = $body['password'] ?? null;
         if (! is_string($password) || $password === '' || strlen($password) > 4096 || ! StrapiUsers::passwordMatches($user, $password)) {
             return self::refusal(400, 'ValidationError', self::WRONG_PASSWORD);
         }
-        if ($email === mb_strtolower((string) $user->email)) {
+        $current = (string) $user->email;
+        if ($email === (self::normalAddress($current) ?? mb_strtolower($current))) {
             return self::fieldRefusal('email is the account\'s address already');
         }
         $link = self::linkBase();
@@ -195,7 +206,9 @@ final class EmailChanges
             if ($notifyOldAddress) {
                 self::send((string) $user->email, ...EmailChangeMail::asked($email, self::LIFETIME_MINUTES));
             }
-        } catch (TransportExceptionInterface $error) {
+        } catch (Throwable $error) {
+            // Any failure to make or send a mail, not only the transport's: the same 503, with
+            // nothing kept, and the exception's class alone logged, as its message may hold the address.
             EmailChange::query()->whereKey($change->getKey())->delete();
 
             return self::unavailable('the mail could not be sent ('.class_basename($error).')');
@@ -217,24 +230,49 @@ final class EmailChanges
         return hash('sha256', (string) $user->getAuthPassword());
     }
 
+    /** An address another account has as its address or username: either signs in as it. */
     private static function heldByAnother(string $email, User $user): bool
     {
-        return User::query()->whereRaw('lower(email) = ?', [mb_strtolower($email)])->whereKeyNot($user->getKey())->exists();
+        $address = mb_strtolower($email);
+
+        return User::query()
+            ->where(fn ($query) => $query->whereRaw('lower(email) = ?', [$address])->orWhereRaw('lower(username) = ?', [$address]))
+            ->whereKeyNot($user->getKey())
+            ->exists();
     }
 
-    /** One `@`, something before it, a dot inside the part after it, no whitespace, at most 254 characters. */
-    public static function isAddress(mixed $value): bool
+    /**
+     * The address as kept and compared, in NFC and lower case, or null when the value is not a plain
+     * addr-spec (cms/tests/fixtures/email-address-vectors.json, which Strapi's check shares).
+     */
+    public static function normalAddress(mixed $value): ?string
     {
-        if (! is_string($value) || mb_strlen($value) > self::MAX_ADDRESS_CHARACTERS || preg_match(self::WHITESPACE, $value) !== 0) {
-            return false;
+        if (! is_string($value) || ! mb_check_encoding($value, 'UTF-8')) {
+            return null;
         }
-        $at = strpos($value, '@');
-        if ($at === false || $at === 0 || $at !== strrpos($value, '@')) {
-            return false;
-        }
-        $domain = substr($value, $at + 1);
+        $composed = Normalizer::normalize($value, Normalizer::FORM_C);
+        $address = is_string($composed) ? Normalizer::normalize(mb_strtolower($composed), Normalizer::FORM_C) : false;
 
-        return strlen($domain) > 2 && str_contains(substr($domain, 1, -1), '.');
+        return is_string($address) && self::isPlainAddress($address) ? $address : null;
+    }
+
+    private static function isPlainAddress(string $address): bool
+    {
+        if (mb_strlen($address) > self::MAX_ADDRESS_CHARACTERS || substr_count($address, '@') !== 1) {
+            return false;
+        }
+        [$local, $domain] = explode('@', $address);
+        $labels = explode('.', $domain);
+        foreach ($labels as $label) {
+            if (preg_match(self::LABEL, $label) !== 1) {
+                return false;
+            }
+        }
+
+        return mb_strlen($local) <= self::MAX_LOCAL_PART_CHARACTERS
+            && preg_match(self::LOCAL_PART, $local) === 1
+            && count($labels) >= 2
+            && preg_match(self::DIGITS, (string) end($labels)) !== 1;
     }
 
     /** The confirming page's address, or null when it is not one to link to. */
@@ -274,7 +312,7 @@ final class EmailChanges
     {
         try {
             self::send($to, $subject, $text);
-        } catch (TransportExceptionInterface $error) {
+        } catch (Throwable $error) {
             Log::error('EmailChanges: the notice of a change could not be sent ('.class_basename($error).')');
         }
     }

@@ -69,14 +69,40 @@ const sameSecret = (left: string, right: string): boolean => {
 const errorName = (error: unknown): string =>
   error instanceof Error ? error.constructor.name : typeof error;
 
-/** One `@`, something before it, a dot inside the part after it, no whitespace, at most 254 characters. */
-export const isAddress = (value: unknown): value is string => {
-  if (typeof value !== "string" || /\s/.test(value)) return false;
-  if (Array.from(value).length > MAX_ADDRESS_CHARACTERS) return false;
-  const at = value.indexOf("@");
-  if (at <= 0 || at !== value.lastIndexOf("@")) return false;
-  const domain = value.slice(at + 1);
-  return domain.length > 2 && domain.slice(1, -1).includes(".");
+export const MAX_LOCAL_PART_CHARACTERS = 64;
+
+// RFC 5322's atext, and letters, marks and digits of any script (RFC 6531): a dot-atom local part
+// with no quotes, brackets, commas, controls or whitespace, so no mailer reads it as anything else.
+const ATOM = "[A-Za-z0-9!#$%&'*+/=?^_`{|}~\\-\\p{L}\\p{M}\\p{N}]+";
+const LOCAL_PART = new RegExp(String.raw`^${ATOM}(?:\.${ATOM})*$`, "u");
+// Letters and digits of any script with inner hyphens, at most 63 characters: no address literal.
+const LABEL = /^[\p{L}\p{N}](?:[\p{L}\p{M}\p{N}-]{0,61}[\p{L}\p{M}\p{N}])?$/u;
+const DIGITS = /^\p{N}+$/u;
+
+const isPlainAddress = (address: string): boolean => {
+  if (Array.from(address).length > MAX_ADDRESS_CHARACTERS) return false;
+  const at = address.indexOf("@");
+  if (at !== address.lastIndexOf("@")) return false;
+  const local = address.slice(0, at);
+  const labels = address.slice(at + 1).split(".");
+  const last = labels.at(-1) ?? "";
+  return (
+    Array.from(local).length <= MAX_LOCAL_PART_CHARACTERS &&
+    LOCAL_PART.test(local) &&
+    labels.length >= 2 &&
+    labels.every((label) => LABEL.test(label)) &&
+    !DIGITS.test(last)
+  );
+};
+
+/**
+ * The address as kept and compared, in NFC and lower case, or undefined when the value is not a
+ * plain addr-spec (cms/tests/fixtures/email-address-vectors.json, which strapi-php shares).
+ */
+export const normalAddress = (value: unknown): string | undefined => {
+  if (typeof value !== "string") return undefined;
+  const address = value.normalize("NFC").toLowerCase().normalize("NFC");
+  return isPlainAddress(address) ? address : undefined;
 };
 
 /** The confirming page's address, or undefined when it is not one to link to. */
@@ -173,11 +199,15 @@ export const createEmailChanges = ({ strapi, linkUrl, now = Date.now }: EmailCha
       .service("user")
       .validatePassword(password, user.password));
 
+  // An address another account has as its address or username: either signs in as it.
   const heldByAnother = async (email: string, userId: unknown): Promise<boolean> =>
-    (await strapi.db
-      .query(USER)
-      .findOne({ where: { email: { $eqi: email }, id: { $ne: userId } }, select: ["id"] })) !==
-    null;
+    (await strapi.db.query(USER).findOne({
+      where: {
+        $or: [{ email: { $eqi: email } }, { username: { $eqi: email } }],
+        id: { $ne: userId },
+      },
+      select: ["id"],
+    })) !== null;
 
   const stillValid = (change: Row, user: Row): boolean =>
     Date.parse(String(change.expiresAt)) > now() &&
@@ -231,8 +261,9 @@ export const createEmailChanges = ({ strapi, linkUrl, now = Date.now }: EmailCha
     const userId = userIdOf(context);
     if (userId === undefined) return FORBIDDEN;
     const body = (context.request.body ?? {}) as Row;
-    const email = body.email;
-    if (!isAddress(email)) return fieldRefusal("email must be a valid email");
+    // Refused before anything is kept, counted or sent.
+    const address = normalAddress(body.email);
+    if (address === undefined) return fieldRefusal("email must be a valid email");
     // Counted from here: every request that checks the password or sends mail.
     const limited = countAttempt(String(userId));
     if (limited !== undefined) return limited;
@@ -245,8 +276,8 @@ export const createEmailChanges = ({ strapi, linkUrl, now = Date.now }: EmailCha
     if (user === null || !(await passwordMatches(user, body.password))) {
       return refusal(400, "ValidationError", WRONG_PASSWORD);
     }
-    const address = lower(email);
-    if (address === lower(String(user.email))) {
+    const current = String(user.email);
+    if (address === (normalAddress(current) ?? lower(current))) {
       return fieldRefusal("email is the account's address already");
     }
     const link = linkBase(linkUrl);
