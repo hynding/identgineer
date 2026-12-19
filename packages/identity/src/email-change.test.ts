@@ -4,6 +4,14 @@ import { PASSWORD, rejection, settle, setup } from "./test-harness.ts";
 const NEW = "ada.new@example.com";
 const MINUTE = 60_000;
 
+/** Lets `ms` pass in steps, so the session refreshes on its schedule as it would. */
+const pass = async (clock: { advance: (ms: number) => void }, ms: number) => {
+  for (let left = ms; left > 0; left -= 5 * MINUTE) {
+    clock.advance(Math.min(left, 5 * MINUTE));
+    await settle();
+  }
+};
+
 /** Ada signed in with a change to NEW asked for, and the code the fake mailed for it. */
 const asked = async (options: Parameters<typeof setup>[0] = {}) => {
   const context = setup(options);
@@ -38,15 +46,14 @@ describe("requestEmailChange", () => {
     expect(api.emailChangeCode("bea@example.com")).toBeUndefined();
   });
 
-  it("refuses a wrong password, counting it against the sign-in throttle", async () => {
-    const { client, signIn } = setup({ throttlePerMinute: 1 });
+  // The CMS counts a wrong password among the account's five requests an hour (below).
+  it("refuses a wrong password", async () => {
+    const { api, client, signIn } = setup();
     await signIn();
     expect(
       await rejection(client.requestEmailChange({ email: NEW, password: "not the password" })),
     ).toMatchObject({ code: "invalid-credentials" });
-    expect(
-      await rejection(client.requestEmailChange({ email: NEW, password: "nor this" })),
-    ).toMatchObject({ code: "throttled" });
+    expect(api.emailChangeCode(NEW)).toBeUndefined();
   });
 
   it("refuses the current address, a malformed one and a missing password locally, sending nothing", async () => {
@@ -125,7 +132,7 @@ describe("pendingEmailChange", () => {
   it("reads the change waiting for its link, and none once it has expired", async () => {
     const { client, clock, pending } = await asked();
     expect(await client.pendingEmailChange()).toEqual(pending);
-    clock.advance(31 * MINUTE);
+    await pass(clock, 31 * MINUTE);
     expect(await client.pendingEmailChange()).toBeNull();
   });
 
@@ -140,7 +147,7 @@ describe("resendEmailChange", () => {
   it("sends a new link, with a new lifetime, and the old link stops working", async () => {
     const { client, clock, code } = await asked();
     const first = code();
-    clock.advance(10 * MINUTE);
+    await pass(clock, 10 * MINUTE);
     expect(await client.resendEmailChange()).toEqual({
       email: NEW,
       expiresAt: new Date(clock.now() + 30 * MINUTE).toISOString(),
@@ -180,10 +187,11 @@ describe("confirmEmailChange", () => {
   it("changes the address without a session, with the code alone, sending no credential", async () => {
     const { api, code, makeClient } = await asked();
     const elsewhere = makeClient();
-    expect(await elsewhere.confirmEmailChange({ code: code() ?? "" })).toEqual({ email: NEW });
+    const mailed = code() ?? "";
+    expect(await elsewhere.confirmEmailChange({ code: mailed })).toEqual({ email: NEW });
     const request = api.requests.find((sent) => sent.path === "/api/account/email-change/confirm");
-    expect(request?.body).toEqual({ token: code() ?? expect.any(String) });
-    expect(request?.headers.authorization).toBeUndefined();
+    expect(request?.body).toEqual({ token: mailed });
+    expect(request?.headers.get("Authorization")).toBeNull();
     expect(request?.credentials).toBe("omit");
     expect(api.findUser(NEW)?.username).toBe("ada");
     expect(api.findUser("ada@example.com")).toBeUndefined();
@@ -220,7 +228,7 @@ describe("confirmEmailChange", () => {
 
   it("refuses an expired code, and one asked for before the password changed", async () => {
     const first = await asked();
-    first.clock.advance(31 * MINUTE);
+    await pass(first.clock, 31 * MINUTE);
     expect(
       await rejection(first.client.confirmEmailChange({ code: first.code() ?? "" })),
     ).toMatchObject({

@@ -16,6 +16,17 @@ import {
   type ResetPasswordInput,
 } from "./account-operations.ts";
 import { authorizedFetch } from "./authorized-fetch.ts";
+import {
+  cancelEmailChange,
+  confirmEmailChange,
+  pendingEmailChange,
+  requestEmailChange,
+  resendEmailChange,
+  type ConfirmEmailChangeInput,
+  type EmailChangeInput,
+  type EmailChanged,
+  type PendingEmailChange,
+} from "./email-change-operations.ts";
 import { IdentityError } from "./identity-error.ts";
 import { createClientContext, type IdentityClientOptions } from "./client-context.ts";
 import { signIn, type SignInInput } from "./credential-operations.ts";
@@ -66,6 +77,18 @@ export interface IdentityClient {
    * Signs this tab out and tells the others.
    */
   readonly deleteAccount: (input: DeleteAccountInput) => Promise<void>;
+  /**
+   * Asks, with the password, for the address to change: the new address is mailed a link and the
+   * current one is told. Resolves the same whether or not another account holds the address.
+   */
+  readonly requestEmailChange: (input: EmailChangeInput) => Promise<PendingEmailChange>;
+  /** The change waiting for its link, or null. */
+  readonly pendingEmailChange: () => Promise<PendingEmailChange | null>;
+  /** Mails a new link for the change waiting, or resolves null when none is. */
+  readonly resendEmailChange: () => Promise<PendingEmailChange | null>;
+  readonly cancelEmailChange: () => Promise<void>;
+  /** Changes the address with the mailed code; every session of the account ends. */
+  readonly confirmEmailChange: (input: ConfirmEmailChangeInput) => Promise<EmailChanged>;
   /** Seconds until credential requests are accepted again (0 when they are), for a countdown. */
   readonly retryAfterSeconds: () => number;
   /** Reads the signed-in account again from the server. */
@@ -134,6 +157,11 @@ export const createIdentityClient = (options: IdentityClientOptions): IdentityCl
     resendConfirmation: live(resendConfirmation(context)),
     changePassword: live(changePassword(context)),
     deleteAccount: live(deleteAccount(context)),
+    requestEmailChange: live(requestEmailChange(context)),
+    pendingEmailChange: live(pendingEmailChange(context)),
+    resendEmailChange: live(resendEmailChange(context)),
+    cancelEmailChange: live(cancelEmailChange(context)),
+    confirmEmailChange: live(confirmEmailChange(context)),
     retryAfterSeconds: context.throttle.remainingSeconds,
     currentUser: live(currentUser(context)),
     listSessions: live(listSessions(context)),
