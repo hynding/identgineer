@@ -112,13 +112,23 @@ hashes from an insert into `laravel.log`. `app/Security/DatabaseFailureReports.p
 from `AppServiceProvider` after `IngestDatabaseFailures` (whose line stays the one on the ingestion
 route), logs any failure with a `QueryException` or a `PDOException` anywhere in its chain as
 `DatabaseFailureReports: <class>[ in <wrapping class>] on connection "<name>", SQLSTATE <state>
-(driver code <code>): <SQL with its placeholders>`, each quoted string literal written into the SQL
-shown as `'…'` and the rest of a statement after a quote left open dropped, and skips the default
-report; the answer is camis' as before. Requests, queued jobs and artisan commands report through
-the same handler; with an exception handler that is not Laravel's an app serving requests fails to
-boot. Not covered: artisan prints an uncaught exception's message on the terminal it runs in, a
-failed queued job's full exception text is kept in `failed_jobs`, and a value written into the SQL
-other than as a quoted string (a number, a dollar-quoted PostgreSQL string) stays. On Strapi a failed
+(driver code <code>): <SQL with its placeholders>`, and skips the default report; the answer is
+camis' as before. A statement is logged in full only as the query builder writes it: with no
+apostrophe, dollar sign (PostgreSQL's dollar quoting), comment marker (`--`, `/*`, `#`), double
+quote on MySQL and MariaDB (a string there) or, on SQLite and PostgreSQL, double-quoted token not
+shaped as a name (SQLite takes one it finds no column for as a string), and at most 4000
+characters. Any other is logged as `[statement withheld: <reason>] <first keyword>, <length>
+characters`, as no masking of literals reads every dialect reliably. The stack trace and the
+driver's message are dropped from the log too: an operator finds the call site from the SQL, the
+SQLSTATE and the driver code. Requests, queued jobs and artisan commands report through the same
+handler; with an exception handler that is not Laravel's an app serving requests fails to boot.
+Not covered: artisan prints an uncaught exception's message on the terminal it runs in, a failed
+queued job's full exception text is kept in `failed_jobs`, and a number written into hand-written
+SQL is logged as written. An error tracker wired into `bootstrap/app.php` (for example
+`\Sentry\Laravel\Integration::handles($exceptions)`) registers its report callback before this
+one and receives the whole exception, message and bindings included: one added later must scrub
+them itself (in Sentry, a `before_send` callback that drops the exception's message, with
+`breadcrumbs.sql_bindings` and `send_default_pii` off). On Strapi a failed
 query's error, whose message knex writes with the SQL's values in, is logged as Strapi logs it; not
 changed here. camis could log this way itself (noted for camis).
 
@@ -289,7 +299,8 @@ held to `cms/tests/fixtures/property-summary-vectors.json`.
     second in refresh mode (its session opens after the others were ended), and on strapi-php
     (its token is created after the change deleted the others). On Strapi 5.48, of 36 sign-ins
     with the old password sent alongside 12 changes, 5 got a token in each mode: `legacy-support`
-    refused all 5 (each issued in S), refresh mode took one.
+    refused all 5 (each issued in S), refresh mode took one. This race is accepted for now, and
+    closing it is tracked as a follow-up.
 
   Issue times are whole seconds of each process's clock: Strapi processes whose clocks differ may
   take a token issued just before a change (a clock ahead) or refuse one issued just after it (a
