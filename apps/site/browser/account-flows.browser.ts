@@ -296,6 +296,51 @@ test.describe("resetting a password @account-flows", () => {
   }
 });
 
+test.describe("asking for the confirmation link again @account-flows", () => {
+  test("is offered to everyone who signs in, and says the same whether an account waits at the address or not", async ({
+    page,
+    context,
+  }) => {
+    const backend = await fakeBackend(context);
+    backend.identity.addUser({ ...ADA, confirmed: false });
+    const said: string[] = [];
+    for (const email of [ADA.email, "nobody@example.com"]) {
+      await openAccount(page, "/account/sign-in/");
+      const resend = page.locator(".account-resend");
+      await resend.getByText("Never got the email that confirms your account?").click();
+      await resend.getByLabel("Email").fill(email);
+      await resend.getByRole("button", { name: "Send the link again" }).click();
+      const status = resend.getByRole("status");
+      await expect(status).toHaveText(
+        "If an account at this address waits for confirmation, a new link is on its way.",
+      );
+      said.push(await resend.innerText());
+    }
+    expect(said[0]).toBe(said[1]);
+    expect(backend.identity.findUser(ADA.email)?.confirmationCode).toMatch(/^confirm\d+$/);
+  });
+
+  test("asks for an address that is one, and sends nothing without it", async ({
+    page,
+    context,
+  }) => {
+    const backend = await fakeBackend(context);
+    const before = backend.identity.requests.length;
+    await openAccount(page, "/account/sign-in/");
+    const resend = page.locator(".account-resend");
+    await resend.getByText("Never got the email that confirms your account?").click();
+    await resend.getByLabel("Email").fill("not an address");
+    await resend.getByRole("button", { name: "Send the link again" }).click();
+    await expect(resend).toContainText("Enter an email address, such as name@example.com.");
+    await expect(resend.getByLabel("Email")).toBeFocused();
+    expect(
+      backend.identity.requests
+        .slice(before)
+        .filter((request) => request.path.includes("confirmation")),
+    ).toEqual([]);
+  });
+});
+
 test.describe("changing the address @account-flows", () => {
   const NEW_EMAIL = "ada.new@example.com";
 
