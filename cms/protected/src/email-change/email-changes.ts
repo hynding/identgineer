@@ -82,7 +82,7 @@ const DIGITS = /^\p{N}+$/u;
 const isPlainAddress = (address: string): boolean => {
   if (Array.from(address).length > MAX_ADDRESS_CHARACTERS) return false;
   const at = address.indexOf("@");
-  if (at !== address.lastIndexOf("@")) return false;
+  if (at === -1 || at !== address.lastIndexOf("@")) return false;
   const local = address.slice(0, at);
   const labels = address.slice(at + 1).split(".");
   const last = labels[labels.length - 1] ?? "";
