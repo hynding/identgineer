@@ -1,0 +1,441 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Accounts;
+
+use App\Accounts\EmailChanges;
+use App\Models\EmailChange;
+use App\Models\User;
+use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Testing\TestResponse;
+use Symfony\Component\Mailer\SentMessage;
+use Symfony\Component\Mime\Email;
+use Tests\TestCase;
+
+/**
+ * A signed-in user changes their account's address: they ask with their password, the new address
+ * is sent a link, and the change happens only when the link is followed, within
+ * EmailChanges::LIFETIME_MINUTES. The old address is told when it is asked for and when it is
+ * done, and every session ends with the change. A link works once, and stops working when a newer
+ * change is asked for, when the password changes, when the account is deleted or when it is
+ * cancelled. Whether another account holds the new address is never in an answer: that address is
+ * sent a notice in place of the link. Nobody else reads, cancels or resends an account's change.
+ */
+final class EmailChangeTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const LINK = 'https://site.example/account/email/';
+
+    private const REFUSED_LINK = 'This link is not valid, or has expired';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(RolePermissionSeeder::class);
+        config(['account.email_change.url' => self::LINK]);
+    }
+
+    private function account(string $name, ?string $username = null): User
+    {
+        $user = User::factory()->create(['username' => $username ?? $name, 'email' => $name.'@example.com', 'provider' => 'local', 'confirmed' => true, 'blocked' => false]);
+        $user->assignRole('authenticated');
+
+        return $user;
+    }
+
+    private function signIn(string $identifier, string $password = 'password'): TestResponse
+    {
+        return $this->as(null)->postJson('/api/auth/local', ['identifier' => $identifier, 'password' => $password]);
+    }
+
+    private function token(string $name, ?string $username = null): string
+    {
+        $this->account($name, $username);
+
+        return (string) $this->signIn($name.'@example.com')->assertOk()->json('jwt');
+    }
+
+    /**
+     * The caller of the next request alone: the app's guards keep the user they resolved between
+     * this test's requests, as no server process would, so they are forgotten first.
+     */
+    private function as(?string $token): self
+    {
+        $this->app['auth']->forgetGuards();
+
+        return $token === null ? $this->withoutToken() : $this->withToken($token);
+    }
+
+    /** @param array<string, mixed>|null $body */
+    private function ask(?string $token, string $email, string $password = 'password', ?array $body = null): TestResponse
+    {
+        return $this->as($token)->postJson('/api/account/email-change', $body ?? ['password' => $password, 'email' => $email]);
+    }
+
+    private function resend(?string $token): TestResponse
+    {
+        return $this->as($token)->postJson('/api/account/email-change/resend');
+    }
+
+    private function confirm(mixed $code): TestResponse
+    {
+        return $this->as(null)->postJson('/api/account/email-change/confirm', ['token' => $code]);
+    }
+
+    /** @return list<array{to: string, subject: string, text: string}> every mail sent so far */
+    private function mails(): array
+    {
+        /** @var \Symfony\Component\Mailer\Transport\ArrayTransport $transport */
+        $transport = app('mailer')->getSymfonyTransport();
+
+        return array_values(array_map(function (SentMessage $sent): array {
+            $email = $sent->getOriginalMessage();
+            $this->assertInstanceOf(Email::class, $email);
+
+            return [
+                'to' => implode(',', array_map(fn ($address) => $address->getAddress(), $email->getTo())),
+                'subject' => (string) $email->getSubject(),
+                'text' => (string) $email->getTextBody(),
+                'html' => $email->getHtmlBody(),
+            ];
+        }, $transport->messages()->all()));
+    }
+
+    /** @return list<array{to: string, subject: string, text: string}> */
+    private function mailsTo(string $address): array
+    {
+        return array_values(array_filter($this->mails(), fn (array $mail) => $mail['to'] === $address));
+    }
+
+    /** The code in the newest link sent to $address. */
+    private function codeSentTo(string $address): string
+    {
+        $mails = $this->mailsTo($address);
+        $this->assertNotEmpty($mails, 'no mail to '.$address);
+        $text = end($mails)['text'];
+        $this->assertSame(1, preg_match('#'.preg_quote(self::LINK, '#').'\?code=([A-Za-z0-9_-]+)#', $text, $match), $text);
+
+        return $match[1];
+    }
+
+    private function refusedLink(TestResponse $response): void
+    {
+        $response->assertStatus(400)
+            ->assertJsonPath('error.name', 'ValidationError')
+            ->assertJsonPath('error.message', self::REFUSED_LINK)
+            ->assertHeader('Cache-Control', 'no-store, private');
+    }
+
+    public function test_a_change_waits_for_the_link_sent_to_the_new_address_and_the_old_address_is_told(): void
+    {
+        $token = $this->token('alice');
+        $before = now();
+
+        $answer = $this->ask($token, 'Alice.New@Example.com')->assertOk()
+            ->assertHeader('Cache-Control', 'no-store, private')
+            ->assertJsonPath('data.email', 'alice.new@example.com');
+        $this->assertSame(['email', 'expiresAt'], array_keys((array) $answer->json('data')));
+        $expires = \Carbon\CarbonImmutable::parse((string) $answer->json('data.expiresAt'));
+        $this->assertEqualsWithDelta($before->addMinutes(EmailChanges::LIFETIME_MINUTES)->getTimestamp(), $expires->getTimestamp(), 5);
+        $this->assertSame(30, EmailChanges::LIFETIME_MINUTES);
+
+        $this->assertSame('alice@example.com', User::query()->where('username', 'alice')->value('email'));
+        $code = $this->codeSentTo('alice.new@example.com');
+        $this->assertMatchesRegularExpression('/\A[A-Za-z0-9_-]{43}\z/', $code);
+        $this->assertStringContainsString('30 minutes', $this->mailsTo('alice.new@example.com')[0]['text']);
+
+        $old = $this->mailsTo('alice@example.com');
+        $this->assertCount(1, $old);
+        $this->assertStringContainsString('alice.new@example.com', $old[0]['text']);
+        $this->assertStringNotContainsString($code, $old[0]['text']);
+        $this->assertStringContainsString('change your password', $old[0]['text']);
+        // Plain text alone: nothing typed into a request is ever read as markup.
+        $this->assertNull($old[0]['html']);
+        $this->assertCount(2, $this->mails());
+
+        // Stored as its hash alone, which no answer gives out.
+        $row = EmailChange::query()->sole();
+        $this->assertSame(hash('sha256', $code), $row->token_hash);
+        $this->assertStringNotContainsString($code, (string) json_encode($row->getAttributes()));
+        $listed = $this->as($token)->getJson('/api/email-changes')->assertOk();
+        $this->assertSame('alice.new@example.com', $listed->json('data.0.newEmail'));
+        $this->assertNotNull($listed->json('data.0.expiresAt'));
+        $this->assertStringNotContainsString($row->token_hash, $listed->getContent());
+        $this->assertStringNotContainsString($row->password_fingerprint, $listed->getContent());
+        $this->assertStringNotContainsString('tokenHash', $listed->getContent());
+    }
+
+    public function test_following_the_link_changes_the_address_ends_every_session_and_tells_the_old_address(): void
+    {
+        $token = $this->token('alice');
+        $other = (string) $this->signIn('alice@example.com')->json('jwt');
+        $this->ask($token, 'alice.new@example.com')->assertOk();
+
+        $this->confirm($this->codeSentTo('alice.new@example.com'))->assertOk()
+            ->assertHeader('Cache-Control', 'no-store, private')
+            ->assertExactJson(['data' => ['email' => 'alice.new@example.com']]);
+
+        $this->assertSame('alice.new@example.com', User::query()->where('username', 'alice')->value('email'));
+        $this->assertSame(0, EmailChange::query()->count());
+        $this->as($token)->getJson('/api/users/me')->assertUnauthorized();
+        $this->as($other)->getJson('/api/users/me')->assertUnauthorized();
+        $this->signIn('alice@example.com')->assertStatus(400);
+        $this->signIn('alice.new@example.com')->assertOk();
+
+        $old = $this->mailsTo('alice@example.com');
+        $this->assertCount(2, $old);
+        $this->assertStringContainsString('alice.new@example.com', $old[1]['text']);
+        $this->assertStringContainsString('signed out', $old[1]['text']);
+    }
+
+    public function test_a_username_that_was_the_old_address_follows_the_address(): void
+    {
+        $token = $this->token('alice', 'alice@example.com');
+        $this->ask($token, 'alice.new@example.com')->assertOk();
+        $this->confirm($this->codeSentTo('alice.new@example.com'))->assertOk();
+
+        $this->assertSame(['alice.new@example.com'], User::query()->pluck('username')->all());
+        $this->signIn('alice@example.com')->assertStatus(400);
+    }
+
+    public function test_a_link_works_once(): void
+    {
+        $token = $this->token('alice');
+        $this->ask($token, 'alice.new@example.com')->assertOk();
+        $code = $this->codeSentTo('alice.new@example.com');
+
+        $this->confirm($code)->assertOk();
+        $this->refusedLink($this->confirm($code));
+    }
+
+    public function test_a_link_expires_after_its_lifetime_and_the_change_goes_with_it(): void
+    {
+        $token = $this->token('alice');
+        $this->ask($token, 'alice.new@example.com')->assertOk();
+        $code = $this->codeSentTo('alice.new@example.com');
+
+        $this->travel(EmailChanges::LIFETIME_MINUTES * 60 + 1)->seconds();
+
+        $this->refusedLink($this->confirm($code));
+        $this->assertSame(0, EmailChange::query()->count());
+        $this->assertSame('alice@example.com', User::query()->value('email'));
+    }
+
+    public function test_a_guessed_or_malformed_code_is_refused_as_an_expired_one_is(): void
+    {
+        $token = $this->token('alice');
+        $this->ask($token, 'alice.new@example.com')->assertOk();
+        $code = $this->codeSentTo('alice.new@example.com');
+
+        $guessed = substr($code, 0, -1).($code[42] === 'A' ? 'B' : 'A');
+        foreach ([$guessed, str_repeat('A', 43), 'x', '', str_repeat('A', 5000), 42, null, ['$ne' => 'x'], hash('sha256', $code)] as $wrong) {
+            $this->refusedLink($this->confirm($wrong));
+        }
+        $this->refusedLink($this->as(null)->postJson('/api/account/email-change/confirm', []));
+        $this->assertSame('alice@example.com', User::query()->value('email'));
+        $this->confirm($code)->assertOk();
+    }
+
+    public function test_a_newer_request_replaces_the_older_one(): void
+    {
+        $token = $this->token('alice');
+        $this->ask($token, 'first@example.com')->assertOk();
+        $first = $this->codeSentTo('first@example.com');
+        $this->ask($token, 'second@example.com')->assertOk();
+
+        $this->assertSame(1, EmailChange::query()->count());
+        $this->refusedLink($this->confirm($first));
+        $this->confirm($this->codeSentTo('second@example.com'))->assertOk()->assertJsonPath('data.email', 'second@example.com');
+    }
+
+    public function test_a_password_change_cancels_the_change(): void
+    {
+        $token = $this->token('alice');
+        $this->ask($token, 'alice.new@example.com')->assertOk();
+        $code = $this->codeSentTo('alice.new@example.com');
+
+        $this->as($token)->postJson('/api/auth/change-password', ['currentPassword' => 'password', 'password' => 'a new passphrase', 'passwordConfirmation' => 'a new passphrase'])->assertOk();
+
+        $this->refusedLink($this->confirm($code));
+        $this->assertSame('alice@example.com', User::query()->value('email'));
+    }
+
+    public function test_deleting_the_account_deletes_its_change(): void
+    {
+        $token = $this->token('alice');
+        $this->ask($token, 'alice.new@example.com')->assertOk();
+        $code = $this->codeSentTo('alice.new@example.com');
+
+        $this->as($token)->deleteJson('/api/users/me', ['password' => 'password'])->assertOk();
+
+        $this->assertSame(0, EmailChange::query()->count());
+        $this->refusedLink($this->confirm($code));
+        $this->assertSame(0, User::query()->count());
+    }
+
+    public function test_the_owner_cancels_the_change(): void
+    {
+        $token = $this->token('alice');
+        $this->ask($token, 'alice.new@example.com')->assertOk();
+        $code = $this->codeSentTo('alice.new@example.com');
+        $id = (string) $this->as($token)->getJson('/api/email-changes')->json('data.0.documentId');
+
+        $this->as($token)->deleteJson('/api/email-changes/'.$id)->assertNoContent();
+
+        $this->refusedLink($this->confirm($code));
+    }
+
+    public function test_a_wrong_password_is_refused_and_nothing_is_sent_or_kept(): void
+    {
+        $token = $this->token('alice');
+
+        foreach (['wrong password', ''] as $password) {
+            $this->ask($token, 'alice.new@example.com', $password)->assertStatus(400)
+                ->assertJsonPath('error.name', 'ValidationError')
+                ->assertJsonPath('error.message', 'The provided current password is invalid');
+        }
+        $this->ask($token, 'alice.new@example.com', body: ['email' => 'alice.new@example.com'])->assertStatus(400)
+            ->assertJsonPath('error.message', 'The provided current password is invalid');
+
+        $this->assertSame([], $this->mails());
+        $this->assertSame(0, EmailChange::query()->count());
+    }
+
+    public function test_the_current_address_and_a_malformed_one_are_refused_by_field(): void
+    {
+        $token = $this->token('alice');
+
+        foreach (['ALICE@example.com', 'not-an-address', 'a b@example.com', '@example.com', 'alice@example', 'alice@@example.com', str_repeat('a', 243).'@example.com', '', 42, null] as $email) {
+            $this->ask($token, 'x', body: ['password' => 'password', 'email' => $email])->assertStatus(400)
+                ->assertJsonPath('error.name', 'ValidationError')
+                ->assertJsonPath('error.details.errors.0.path', ['email']);
+        }
+        $this->ask($token, 'x', body: ['password' => 'wrong', 'email' => 'not-an-address'])->assertStatus(400)
+            ->assertJsonPath('error.details.errors.0.path', ['email']);
+
+        $this->assertSame([], $this->mails());
+        $this->assertSame(0, EmailChange::query()->count());
+    }
+
+    public function test_an_address_another_account_holds_gets_the_same_answer_and_a_notice_in_place_of_a_link(): void
+    {
+        $this->account('bob');
+        $token = $this->token('alice');
+
+        $taken = $this->ask($token, 'Bob@example.com')->assertOk()->assertJsonPath('data.email', 'bob@example.com');
+        $this->assertSame(['email', 'expiresAt'], array_keys((array) $taken->json('data')));
+        $this->as($token)->getJson('/api/email-changes')->assertOk()->assertJsonPath('data.0.newEmail', 'bob@example.com');
+        $this->resend($token)->assertOk()->assertJsonPath('data.email', 'bob@example.com');
+
+        $notices = $this->mailsTo('bob@example.com');
+        $this->assertCount(2, $notices);
+        foreach ($notices as $notice) {
+            $this->assertStringNotContainsString('code=', $notice['text']);
+            $this->assertStringContainsString('already', $notice['text']);
+        }
+        $this->assertCount(1, $this->mailsTo('alice@example.com'));
+        $this->assertSame(['alice@example.com', 'bob@example.com'], User::query()->orderBy('id')->pluck('email')->all());
+    }
+
+    public function test_an_address_taken_after_the_request_is_refused_when_the_link_is_followed(): void
+    {
+        $token = $this->token('alice');
+        $this->ask($token, 'alice.new@example.com')->assertOk();
+        $code = $this->codeSentTo('alice.new@example.com');
+        $this->account('alice.new');
+
+        $this->refusedLink($this->confirm($code));
+        $this->assertSame(['alice@example.com', 'alice.new@example.com'], User::query()->orderBy('id')->pluck('email')->all());
+    }
+
+    public function test_a_resend_sends_a_new_link_and_the_old_one_stops_working(): void
+    {
+        $token = $this->token('alice');
+        $this->ask($token, 'alice.new@example.com')->assertOk();
+        $first = $this->codeSentTo('alice.new@example.com');
+        $this->travel(20)->minutes();
+
+        $answer = $this->resend($token)->assertOk()->assertJsonPath('data.email', 'alice.new@example.com');
+        $this->assertEqualsWithDelta(now()->addMinutes(EmailChanges::LIFETIME_MINUTES)->getTimestamp(), \Carbon\CarbonImmutable::parse((string) $answer->json('data.expiresAt'))->getTimestamp(), 5);
+        $second = $this->codeSentTo('alice.new@example.com');
+
+        $this->assertNotSame($first, $second);
+        $this->assertCount(1, $this->mailsTo('alice@example.com'));
+        $this->refusedLink($this->confirm($first));
+        $this->confirm($second)->assertOk();
+    }
+
+    public function test_a_resend_with_no_change_waiting_finds_none(): void
+    {
+        $token = $this->token('alice');
+        $this->resend($token)->assertNotFound()->assertJsonPath('error.name', 'NotFoundError');
+
+        $this->ask($token, 'alice.new@example.com')->assertOk();
+        $this->travel(EmailChanges::LIFETIME_MINUTES + 1)->minutes();
+        $this->resend($token)->assertNotFound();
+
+        $this->ask($token, 'alice.new@example.com')->assertOk();
+        $this->as($token)->postJson('/api/auth/change-password', ['currentPassword' => 'password', 'password' => 'a new passphrase', 'passwordConfirmation' => 'a new passphrase'])->assertOk();
+        $fresh = (string) $this->signIn('alice@example.com', 'a new passphrase')->json('jwt');
+        $this->resend($fresh)->assertNotFound();
+        $this->assertCount(2, $this->mailsTo('alice.new@example.com'));
+    }
+
+    public function test_a_guest_and_another_account_neither_read_cancel_nor_resend_a_change(): void
+    {
+        $alice = $this->token('alice');
+        $this->ask($alice, 'alice.new@example.com')->assertOk();
+        $code = $this->codeSentTo('alice.new@example.com');
+        $id = (string) $this->as($alice)->getJson('/api/email-changes')->json('data.0.documentId');
+        $mallory = $this->token('mallory');
+
+        $this->ask(null, 'guest@example.com')->assertForbidden();
+        $this->resend(null)->assertForbidden();
+        $this->as(null)->getJson('/api/email-changes')->assertForbidden();
+        $this->as(null)->deleteJson('/api/email-changes/'.$id)->assertForbidden();
+
+        $this->assertSame([], $this->as($mallory)->getJson('/api/email-changes')->assertOk()->json('data'));
+        $this->as($mallory)->getJson('/api/email-changes/'.$id)->assertNotFound();
+        $this->as($mallory)->deleteJson('/api/email-changes/'.$id)->assertNoContent();
+        $this->resend($mallory)->assertNotFound();
+        $this->as($mallory)->putJson('/api/email-changes/'.$id, ['data' => ['newEmail' => 'mallory@example.com']])->assertStatus(405);
+        $this->as($mallory)->postJson('/api/email-changes', ['data' => ['newEmail' => 'mallory@example.com']])->assertStatus(405);
+
+        $this->assertCount(1, $this->mailsTo('alice.new@example.com'));
+        $this->confirm($code)->assertOk()->assertJsonPath('data.email', 'alice.new@example.com');
+        $this->assertSame('mallory@example.com', User::query()->where('username', 'mallory')->value('email'));
+    }
+
+    public function test_an_account_asks_at_most_its_hourly_number_of_times(): void
+    {
+        $token = $this->token('alice');
+        for ($i = 1; $i < EmailChanges::PER_HOUR; $i++) {
+            $this->ask($token, "new{$i}@example.com")->assertOk();
+        }
+        $this->resend($token)->assertOk();
+
+        $this->ask($token, 'one.more@example.com')->assertStatus(429)
+            ->assertJsonPath('error.name', 'RateLimitError')
+            ->assertHeader('Retry-After');
+        $this->resend($token)->assertStatus(429);
+        $this->assertSame(5, EmailChanges::PER_HOUR);
+        $this->assertCount(0, $this->mailsTo('one.more@example.com'));
+
+        $this->travel(61)->minutes();
+        $this->ask($token, 'one.more@example.com')->assertOk();
+    }
+
+    public function test_no_change_is_kept_or_sent_without_the_link_s_address(): void
+    {
+        config(['account.email_change.url' => null]);
+        $token = $this->token('alice');
+
+        $this->ask($token, 'alice.new@example.com')->assertStatus(503)->assertJsonPath('error.name', 'ServiceUnavailableError');
+
+        $this->assertSame([], $this->mails());
+        $this->assertSame(0, EmailChange::query()->count());
+    }
+}
