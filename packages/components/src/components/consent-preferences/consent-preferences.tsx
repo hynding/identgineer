@@ -187,9 +187,8 @@ export class IdgConsentPreferences {
 
   /** Closes the dialog when `modal`, dropping an unsaved edit; does nothing otherwise. */
   @Method()
-  close(): Promise<void> {
-    if (this.modal) this.isOpen = false;
-    return Promise.resolve();
+  async close(): Promise<void> {
+    if (this.modal) await this.closeDialog();
   }
 
   private bind(): void {
@@ -277,7 +276,15 @@ export class IdgConsentPreferences {
   // Closes the dialog of an action that succeeded, and has focus put back once it has closed.
   private closeAfterAction(): void {
     this.returnAfterClose = this.isOpen;
+    void this.closeDialog();
+  }
+
+  // `open()` opens the dialog through its method, at once, and this panel draws it open a frame
+  // later. Closed in between, the panel's render would find `open` false before and after, and leave
+  // the dialog open, so it is closed through its method too.
+  private async closeDialog(): Promise<void> {
     this.isOpen = false;
+    await this.dialog?.close();
   }
 
   private askToErase = (): void => {
