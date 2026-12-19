@@ -18,12 +18,14 @@ import { withoutComments } from "../scripts/strip-css-comments";
 import { CONTENT_TYPES } from "../scripts/static-server";
 import { BACKEND_META, TRACKING_KEY_META, siteBackendFrom } from "../src/account/backend";
 import { RESET_MARK_SCRIPT } from "../src/account/reset-mark";
+import { HERO_END_ID } from "../src/components/site-home/hero-end";
 import { styleAttributesWrittenIn } from "./markup-style-attributes";
 import { scriptsIn } from "./page-scripts";
 import { tableCardsCss } from "../src/content/table-cards";
 import { generatedRoutes } from "../src/reference/generated-routes";
 import { SAMPLE_PICTURES } from "../src/sandbox/catalogue";
 import { COMPARE_MARK_SCRIPT } from "../src/sandbox/compare-mark";
+import { HEADER_END_ID } from "../src/shell/first-paint";
 import {
   SANDBOX_FRAME_PAGE,
   isAccountPath,
@@ -189,6 +191,33 @@ describe.skipIf(!built)("the built site", () => {
   it.each(htmlFiles)("%s gives no two elements of one tree the same id", (file) => {
     expect(pages.get(file)?.duplicateIds).toEqual([]);
   });
+
+  // A browser holds the first paint until the element a render-blocking expect link names has been
+  // parsed, and looks for it in the document's own tree only: one that is missing, or drawn in a
+  // shadow root, holds the paint until the whole page has been parsed.
+  it.each(shellFiles)(
+    "%s holds its first paint for the header's end, and the home page for its hero's end too, which are in its own tree",
+    (file) => {
+      const elements = pages.get(file)?.elements ?? [];
+      const expected = elements
+        .filter(
+          (element) =>
+            element.localName === "link" &&
+            element.getAttribute("rel") === "expect" &&
+            element.getAttribute("blocking") === "render",
+        )
+        .map((link) => link.getAttribute("href"));
+      expect(expected).toEqual(
+        file === "index.html" ? [`#${HEADER_END_ID}`, `#${HERO_END_ID}`] : [`#${HEADER_END_ID}`],
+      );
+      const ownTree = new Set(
+        elements
+          .filter((element) => element.id !== "" && element.closest("template") === null)
+          .map((element) => `#${element.id}`),
+      );
+      expect(expected.filter((href) => href === null || !ownTree.has(href))).toEqual([]);
+    },
+  );
 
   // Every page holds one inline script, its import map, which runs nothing; two pages run one more,
   // which marks the root before the first paint: the sandbox's, when its address turns the compare
