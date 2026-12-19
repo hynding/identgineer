@@ -166,24 +166,36 @@ final class IngestDatabaseOutageTest extends TestCase
         // changed. camis answers a failure it does not list as the database being unavailable (here
         // a statement the database refuses) 400, which the ingestion route answers 503.
         $this->seed(RolePermissionSeeder::class);
-        // Only the answer is checked: on a route of camis' own, Laravel's default report logs the
-        // query with its bindings, which these handlers do not reach.
+        $before = strlen($this->logText());
         $this->failStatementsOnTable('pages', self::A_REFUSED_STATEMENT);
         $answer = $this->getJson('/api/pages?filters[slug][$eq]=a-secret-slug')->assertStatus(400)->assertJsonPath('error.name', 'ValidationError');
         $this->assertAFailedStatementCarried('select', 'pages', 'a-secret-slug');
         foreach (['select', 'pages', 'SQLSTATE', 'a-secret-slug'] as $detail) {
             $this->assertStringNotContainsString($detail, (string) $answer->getContent());
         }
+        $this->assertLoggedWithoutDetail(substr($this->logText(), $before));
+    }
+
+    /** DatabaseFailureReports' one line: the query's placeholders, not its values or the driver's message. */
+    private function assertLoggedWithoutDetail(string $log): void
+    {
+        $this->assertMatchesRegularExpression('/\A\[[^\]]+\] \w+\.ERROR: DatabaseFailureReports: QueryException on connection "[^"]+", SQLSTATE \w+ \(driver code [^)]+\): select [^\n]*pages[^\n]*\?[^\n]*\n\z/', $log);
+        $this->assertStringNotContainsString('a-secret-slug', $log);
+        foreach ($this->failedStatements as $error) {
+            $this->assertStringNotContainsString((string) $error->getPrevious()?->getMessage(), $log);
+        }
     }
 
     public function test_a_database_unavailable_on_another_api_route_is_camis_503(): void
     {
         $this->seed(RolePermissionSeeder::class);
+        $before = strlen($this->logText());
         $this->failStatementsOnTable('pages', self::A_MISSING_TABLE);
         $answer = $this->getJson('/api/pages?filters[slug][$eq]=a-secret-slug')->assertStatus(503)->assertJsonPath('error.name', 'ServiceUnavailableError');
         $this->assertAFailedStatementCarried('select', 'pages', 'a-secret-slug');
         foreach (['select', 'pages', 'SQLSTATE', 'a-secret-slug'] as $detail) {
             $this->assertStringNotContainsString($detail, (string) $answer->getContent());
         }
+        $this->assertLoggedWithoutDetail(substr($this->logText(), $before));
     }
 }
