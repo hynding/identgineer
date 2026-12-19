@@ -1229,7 +1229,10 @@ prerendered, so that the page costs the response headers of four files, as the i
    `tsconfig.json` maps `@identgineer/components` to its source, whose `src/components.d.ts` is
    committed. `tsconfig.build.json` drops the mapping, so Stencil reads the built collection. Both
    `src/components.d.ts` files are written again by every build, and CI fails if that changes them.
-2. **`scripts/prerender.ts`** first renames each chunk of the client build by a digest of the
+2. **`scripts/prerender.ts`** first takes out the chunk Stencil writes for global scripts, which
+   the site has none of: a function that does nothing, which every page fetched, and which the
+   entry now declares itself (`scripts/empty-chunks.ts`; a build that names it any other way is
+   refused). It renames each chunk of the client build by a digest of the
    bytes it is served with (`scripts/content-names.ts`, below under the headers), then writes the
    stylesheets and the head script, so that every page can give the integrity of each file it
    loads, and renders every page with the hydrate build's `renderToString`. The document it starts
