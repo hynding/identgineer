@@ -309,6 +309,30 @@ test.describe("the profile and signing out @account-flows", () => {
     expect(backend.identity.activeSessionCount(ADA.email)).toBe(0);
   });
 
+  test("deletes the account with its password, after saying what goes with it, and goes to sign in", async ({
+    page,
+    context,
+  }) => {
+    const backend = await fakeBackend(context);
+    backend.addUser();
+    await backend.signIn();
+    await openAccount(page, "/account/");
+    const form = page.locator("idg-profile").locator('form[part="delete"]');
+    await expect(form.locator('[part="delete-statement"]')).toContainText(
+      "your properties with their settings and ingest keys",
+    );
+    await form.getByLabel("Current password").fill("not the password");
+    await form.getByRole("button", { name: "Delete the account for good" }).click();
+    await expect(form).toContainText("The current password is not correct.");
+    expect(backend.identity.activeSessionCount(ADA.email)).toBe(1);
+    await form.getByLabel("Current password").fill(PASSWORD);
+    await form.getByRole("button", { name: "Delete the account for good" }).click();
+    await landsOn(page, "/account/sign-in/");
+    expect(backend.identity.activeSessionCount(ADA.email)).toBe(0);
+    await signInThroughForm(page, ADA);
+    await expect(page.locator("idg-sign-in")).toContainText("not correct");
+  });
+
   test("sends one sign-out, and no second lookup of the session, for clicks that come before the page has drawn the first", async ({
     page,
     context,
