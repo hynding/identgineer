@@ -3007,6 +3007,38 @@ site-account-link {
   outline-offset: var(--idg-focus-ring-offset);
 }
 
+/* Asking for the confirmation link again: closed under the sign-in form, as a native disclosure. */
+.account-resend > summary {
+  cursor: pointer;
+  color: var(--idg-color-link);
+}
+
+.account-resend > summary:focus-visible {
+  outline: calc(var(--idg-focus-ring-width) * var(--idg-focus-emphasis)) var(--idg-focus-ring-style)
+    var(--idg-color-focus-ring);
+  outline-offset: var(--idg-focus-ring-offset);
+}
+
+.account-resend > form {
+  display: grid;
+  gap: calc(var(--idg-space-s) * var(--idg-density-gap-scale));
+  justify-items: start;
+  margin-block-start: calc(var(--idg-space-s) * var(--idg-density-gap-scale));
+}
+
+.account-resend > form > idg-field,
+.account-resend > form > p {
+  justify-self: stretch;
+}
+
+.account-resend > form > p {
+  margin: 0;
+}
+
+.account-resend > form > p:empty {
+  display: none;
+}
+
 .account-waiting {
   margin: 0;
   color: var(--idg-color-text-muted);

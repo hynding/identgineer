@@ -18,6 +18,17 @@ import { SiteShell } from "../../shell/site-shell";
 
 type SignOutOutcome = NonNullable<AccessInput["signOut"]>;
 
+/** How asking for the confirmation link again went. */
+type ResendState = "idle" | "sending" | "sent" | "invalid" | "throttled" | "failed";
+
+/** What the request for the confirmation link again says, the same whether an account waits or not. */
+const RESEND_SAID: Readonly<Record<Exclude<ResendState, "idle" | "sending" | "invalid">, string>> =
+  {
+    sent: "If an account at this address waits for confirmation, a new link is on its way.",
+    throttled: "Too many requests from here. Wait a minute, then try again.",
+    failed: "The server could not be reached. Try again in a moment.",
+  };
+
 /** Where the confirmation of a new address is: not sent yet, under way, or how it ended. */
 type EmailOutcome =
   | { readonly kind: "ready" | "confirming" | "refused" | "failed" }
@@ -85,6 +96,7 @@ export class SiteAccountPage {
   @State() private passwordReset = false;
   @State() private registeredHere = false;
   @State() private emailOutcome: EmailOutcome = { kind: "ready" };
+  @State() private resend: ResendState = "idle";
 
   private backend: SiteBackend | undefined;
   private client: IdentityClient | undefined;
@@ -93,6 +105,7 @@ export class SiteAccountPage {
   private resetCode: ResetCode = { kind: "none" };
   private emailCode: LinkCode = { kind: "none" };
   private emailResult: HTMLElement | undefined;
+  private resendInput: HTMLIdgInputElement | undefined;
   private focusEmailResult = false;
   private redirected = false;
   /**
@@ -305,6 +318,59 @@ export class SiteAccountPage {
     );
   }
 
+  /**
+   * Asks for the email that confirms an account again. The answer says the same whether or not an
+   * account waits at the address, and the hint is shown to everyone, not after a refused sign-in.
+   */
+  private readonly resendConfirmation = async (event: Event): Promise<void> => {
+    event.preventDefault();
+    const client = this.client;
+    if (client === undefined || this.resend === "sending") return;
+    const email = (this.resendInput?.value ?? "").trim();
+    this.resend = "sending";
+    try {
+      await client.resendConfirmation({ email });
+      this.resend = "sent";
+    } catch (error) {
+      const code = error instanceof IdentityError ? error.code : undefined;
+      this.resend =
+        code === "validation" ? "invalid" : code === "throttled" ? "throttled" : "failed";
+      if (this.resend === "invalid") void this.resendInput?.setFocus();
+    }
+  };
+
+  private renderResend() {
+    const { resend } = this;
+    const said =
+      resend === "idle" || resend === "sending" || resend === "invalid" ? "" : RESEND_SAID[resend];
+    return (
+      <details class="account-resend">
+        <summary>Never got the email that confirms your account?</summary>
+        <form noValidate onSubmit={(event) => void this.resendConfirmation(event)}>
+          <idg-field
+            label="Email"
+            error={
+              resend === "invalid" ? "Enter an email address, such as name@example.com." : undefined
+            }
+          >
+            <idg-input
+              name="resendEmail"
+              type="email"
+              autocomplete="email"
+              autocapitalize="none"
+              spellcheck="false"
+              ref={(element) => (this.resendInput = element)}
+            />
+          </idg-field>
+          <idg-button type="submit" variant="secondary" loading={resend === "sending"}>
+            Send the link again
+          </idg-button>
+          <p role="status">{said}</p>
+        </form>
+      </details>
+    );
+  }
+
   private renderSignIn(client: IdentityClient | undefined) {
     return (
       <div class="account-form">
@@ -316,6 +382,7 @@ export class SiteAccountPage {
             Create an account
           </a>
         </idg-sign-in>
+        {this.renderResend()}
       </div>
     );
   }

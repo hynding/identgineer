@@ -61,6 +61,20 @@ const STATES: readonly State[] = [
     ready: "idg-sign-in idg-alert",
   },
   {
+    name: "asking for the confirmation link again",
+    path: "/account/sign-in/",
+    prepare: async (context) => {
+      await fakeBackend(context);
+    },
+    act: async (page) => {
+      const resend = page.locator(".account-resend");
+      await resend.getByText("Never got the email that confirms your account?").click();
+      await resend.getByLabel("Email").fill("nobody@example.com");
+      await resend.getByRole("button", { name: "Send the link again" }).click();
+    },
+    ready: ".account-resend p:not(:empty)",
+  },
+  {
     name: "registering, with errors",
     path: "/account/register/",
     prepare: async (context) => {
