@@ -104,6 +104,24 @@ body's values), nor the body or headers. A deadlock between two batches on MySQL
 such a failure. Every other database failure on the API keeps camis' answer (400). Any other
 unexpected error on the ingestion route answers 500, which the SDK also retries.
 
+**Every other failed query is logged without its values.** Laravel's default report logs an
+exception's message and those it wraps: a failed query's holds its SQL with the bindings written in,
+and the driver's own message, which quotes the refused value of a unique violation on MariaDB and
+PostgreSQL (SQLite names the column only). During an outage that would put addresses and password
+hashes from an insert into `laravel.log`. `app/Security/DatabaseFailureReports.php`, registered
+from `AppServiceProvider` after `IngestDatabaseFailures` (whose line stays the one on the ingestion
+route), logs any failure with a `QueryException` or a `PDOException` anywhere in its chain as
+`DatabaseFailureReports: <class>[ in <wrapping class>] on connection "<name>", SQLSTATE <state>
+(driver code <code>): <SQL with its placeholders>`, each quoted string literal written into the SQL
+shown as `'…'` and the rest of a statement after a quote left open dropped, and skips the default
+report; the answer is camis' as before. Requests, queued jobs and artisan commands report through
+the same handler; with an exception handler that is not Laravel's an app serving requests fails to
+boot. Not covered: artisan prints an uncaught exception's message on the terminal it runs in, a
+failed queued job's full exception text is kept in `failed_jobs`, and a value written into the SQL
+other than as a quoted string (a number, a dollar-quoted PostgreSQL string) stays. On Strapi a failed
+query's error, whose message knex writes with the SQL's values in, is logged as Strapi logs it; not
+changed here. camis could log this way itself (noted for camis).
+
 What is stored (`app/Ingest/IngestedEvent.php`, `src/ingest/normalise.ts`, held to the same
 `cms/tests/fixtures/ingest-normalise-vectors.json`):
 
