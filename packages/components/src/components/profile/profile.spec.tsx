@@ -41,12 +41,14 @@ const EVENTS = [
   "idgPasswordChanged",
   "idgSessionRevoked",
   "idgSignedOut",
+  "idgAccountDeleted",
   "idgInput",
   "idgChange",
 ];
 const NEW_PASSWORD = "a new and long password";
 const DETAILS = 'form[part="details"]';
 const PASSWORD_FORM = 'form[part="password"]';
+const DELETE_FORM = 'form[part="delete"]';
 
 async function mount(client?: unknown) {
   const rendered = await render(<idg-profile />);
@@ -270,6 +272,57 @@ describe("idg-profile password", () => {
     expect(fieldOf(root, "newPassword").error).toContain("too long");
     expect(fieldOf(root, "passwordConfirmation").error).toBe("The passwords do not match.");
     expect(api.requests).toHaveLength(before);
+  });
+});
+
+describe("idg-profile account deletion", () => {
+  it("says what deleting the account removes, before anything is asked", async () => {
+    const { client } = await signedIn();
+    const { root } = await mount(client);
+    expect(textOf(root, '[part="delete-statement"]')).toBe(
+      "Deleting the account removes, at once and for good: your profile, your brand kits, your properties with their settings and ingest keys, and every session and sign-in token. An avatar image you uploaded stays in the media library until an administrator removes it. While one of your properties holds events, the account cannot be deleted.",
+    );
+    expect(nativeInput(root, "accountPassword").getAttribute("autocomplete")).toBe(
+      "current-password",
+    );
+  });
+
+  it("deletes the account with its password, signs out and tells the page", async () => {
+    const { client } = await signedIn();
+    const { root, waitForChanges } = await mount(client);
+    fill(root, { accountPassword: PASSWORD });
+    submit(root, DELETE_FORM);
+    await settle(waitForChanges);
+    expect(client.getState()).toEqual({ status: "signed-out", reason: "user" });
+    expect(events.seen.map((event) => event.type)).toEqual(["idgAccountDeleted"]);
+    expect(JSON.stringify(events.seen)).not.toContain(PASSWORD);
+    expect(textOf(root, '[part="signed-out"]')).toBeTruthy();
+    await expect(client.signIn({ identifier: "ada", password: PASSWORD })).rejects.toMatchObject({
+      code: "invalid-credentials",
+    });
+  });
+
+  it("keeps the account for a wrong password, says so at the field and empties it", async () => {
+    const { client } = await signedIn();
+    const { root, waitForChanges } = await mount(client);
+    fill(root, { accountPassword: "not the password" });
+    submit(root, DELETE_FORM);
+    await settle(waitForChanges);
+    expect(textOf(root, `${DELETE_FORM} [part="error"]`)).toBe(
+      "The current password is not correct.",
+    );
+    expect(control(root, "accountPassword").value).toBe("");
+    expect(client.getState().status).toBe("signed-in");
+    expect(events.seen).toEqual([]);
+  });
+
+  it("asks for the password itself and sends nothing without it", async () => {
+    const { api, client } = await signedIn();
+    const { root, waitForChanges } = await mount(client);
+    submit(root, DELETE_FORM);
+    await settle(waitForChanges);
+    expect(fieldOf(root, "accountPassword").error).toBe("Enter your current password.");
+    expect(api.requests.filter((request) => request.method === "DELETE")).toEqual([]);
   });
 });
 
