@@ -21,7 +21,7 @@ const WRITES: Action[] = ["create", "update", "delete", "publish"];
 /** Site content anyone may read. */
 const SITE_CONTENT = ["Page", "NavigationItem"];
 /** Types holding one user's data, each row belonging to its `owner`. */
-const OWNED_DIRECTLY = ["Profile", "BrandKit", "Property"];
+const OWNED_DIRECTLY = ["Profile", "BrandKit", "Property", "EmailChange"];
 /** Types holding one user's data through their property: each row belongs to its property's owner. */
 const OWNED_THROUGH_PROPERTY = ["Event", "ConsentRecord"];
 const OWNED = [...OWNED_DIRECTLY, ...OWNED_THROUGH_PROPERTY];
@@ -246,9 +246,30 @@ describe("the authenticated role", () => {
     for (const action of WRITES) expect(allows(authenticated, contentType, action)).toBe(false);
   });
 
-  // The handler is the ownership check: it answers only for the caller's own property.
-  it("calls the property summary and the key's rotation and no other endpoint, and lists no services", () => {
-    expect(authenticated.endpoints ?? []).toEqual(["PropertySummary", "RotateIngestKey"]);
+  // An address change is the server's to write: its owner reads it and may cancel it, no more.
+  it("reads and cancels its own pending address change, but cannot create or change one", () => {
+    expect(allows(authenticated, "EmailChange", "read", mine)).toBe(true);
+    expect(allows(authenticated, "EmailChange", "delete", mine)).toBe(true);
+    expect(allows(authenticated, "EmailChange", "create", mine)).toBe(false);
+    expect(allows(authenticated, "EmailChange", "update", mine)).toBe(false);
+  });
+
+  // camis deletes with an account the rows a grant assigns to it (StrapiOwnedRows), so the pending
+  // change's grant names its owner although no grant creates one.
+  it("names the owner of a pending address change, so deleting the account deletes the change", () => {
+    const grants = authenticated.grants.filter((g) => g.contentType === "EmailChange");
+    expect(grants.map((g) => g.assign)).toEqual([{ owner: "user.id" }]);
+  });
+
+  // The handlers are the ownership check: each answers only for the caller's own property, or
+  // the caller's own address change.
+  it("calls the property summary, the key's rotation and an address change's request and resend, and lists no services", () => {
+    expect(authenticated.endpoints ?? []).toEqual([
+      "PropertySummary",
+      "RotateIngestKey",
+      "RequestEmailChange",
+      "ResendEmailChange",
+    ]);
     expect(authenticated.services ?? []).toEqual([]);
   });
 
