@@ -12,6 +12,7 @@ import {
   type HeadersFile,
 } from "../scripts/security-headers";
 import { namedByContent } from "../scripts/content-names";
+import { isEmptyChunk } from "../scripts/empty-chunks";
 import { HTACCESS_FILE, htaccess } from "../scripts/htaccess";
 import { SECURITY_TXT_FILE, securityTxt } from "../scripts/security-txt";
 import { withoutComments } from "../scripts/strip-css-comments";
@@ -559,6 +560,13 @@ describe.skipIf(!built)("the built site", () => {
       }
     }
     expect(problems).toEqual([]);
+  });
+
+  it("has no chunk in its client build that only exports a function doing nothing, which each page would fetch", () => {
+    const empty = filesIn(join(WWW, "build"))
+      .filter((file) => file.endsWith(".js") && isEmptyChunk(readFileSync(join(WWW, file), "utf8")))
+      .sort();
+    expect(empty).toEqual([]);
   });
 
   it("serves nothing that no page needs", () => {
