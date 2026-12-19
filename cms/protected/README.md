@@ -10,31 +10,32 @@ camis has one protected directory for all targets, so a PHP file placed here is 
 the Strapi project and a TypeScript file into the Laravel app. Both are inert in the other target.
 Keep each language under the path its own target expects:
 
-| What                               | strapi-php (Laravel) path                                    | Strapi path                                                               |
-| ---------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------- |
-| `IngestEvent` endpoint             | `app/Hooks/IngestEvent.php`                                  | `src/api/event/controllers/ingest-event.ts`                               |
-| Its parts (validation, rows)       | `app/Ingest/*.php`                                           | `src/ingest/*.ts`                                                         |
-| Its limits                         | `config/ingest.php`                                          | `src/ingest/settings.ts`                                                  |
-| `PropertySummary` endpoint         | `app/Hooks/PropertySummary.php`                              | `src/api/property/controllers/property-summary.ts`                        |
-| Its parts (range, SQL, figures)    | `app/Summary/*.php`                                          | `src/summary/*.ts`                                                        |
-| `IssueIngestKey` hook (Property)   | `app/Hooks/IssueIngestKey.php`                               | `src/hooks/issue-ingest-key.ts`                                           |
-| `RotateIngestKey` endpoint         | `app/Hooks/RotateIngestKey.php`                              | `src/api/property/controllers/rotate-ingest-key.ts`                       |
-| `LimitPropertiesPerOwner` (create) | `app/Hooks/LimitPropertiesPerOwner.php`                      | `src/middlewares/limit-properties-per-owner.ts`                           |
-| The key kept on a model save       | `app/Ingest/ServerOwnedIngestKey.php`                        | — (Strapi's Content Manager can still change it: `serverOwnedField`)      |
-| `PurgeExpiredEvents` schedule      | `app/Hooks/PurgeExpiredEvents.php`                           | `src/cron/purge-expired-events.ts`                                        |
-| `RequestEmailChange` endpoint      | `app/Hooks/RequestEmailChange.php`                           | `src/api/email-change/controllers/request-email-change.ts`                |
-| `ResendEmailChange` endpoint       | `app/Hooks/ResendEmailChange.php`                            | `src/api/email-change/controllers/resend-email-change.ts`                 |
-| `ConfirmEmailChange` endpoint      | `app/Hooks/ConfirmEmailChange.php`                           | `src/api/email-change/controllers/confirm-email-change.ts`                |
-| Their rules and mails              | `app/Accounts/EmailChange{s,Mail}.php`, `config/account.php` | `src/email-change/{email-changes,mail}.ts`                                |
-| Handler tests (PHPUnit)            | `tests/Feature/{Ingest,Summary,Accounts}/*.php`              | — (Vitest, `cms/tests/ingest-*.test.ts`, `cms/tests/summary-*.test.ts`)   |
-| Extra API routes (strapi-php only) | `routes/api-custom.php`                                      | —                                                                         |
-| Response headers, production check | `app/Security/*.php`, `config/security-txt.php`              | — (Strapi's own `strapi::security`; `cms/README.md`, "Backend hardening") |
-| Deploy commands and release header | `app/Deploy/*.php`, tests in `tests/Feature/Deploy/*.php`    | — (`docs/DEPLOY.md`)                                                      |
-| Apache rules (strapi-php only)     | `.htaccess`, `public/.htaccess`                              | — (inert)                                                                 |
-| Web routes (strapi-php only)       | `routes/web.php`: none, so the root answers 404              | —                                                                         |
-| Front controller (strapi-php only) | `public/index.php`: the headers before anything can fail     | —                                                                         |
-| App settings (strapi-php only)     | `config/app.php`: debug only in a development environment    | — (inert)                                                                 |
-| Live contract aid (strapi-php)     | `app/Testing/ProviderThatFailsToRegister.php`                | —                                                                         |
+| What                               | strapi-php (Laravel) path                                                    | Strapi path                                                               |
+| ---------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `IngestEvent` endpoint             | `app/Hooks/IngestEvent.php`                                                  | `src/api/event/controllers/ingest-event.ts`                               |
+| Its parts (validation, rows)       | `app/Ingest/*.php`                                                           | `src/ingest/*.ts`                                                         |
+| Its limits                         | `config/ingest.php`                                                          | `src/ingest/settings.ts`                                                  |
+| `PropertySummary` endpoint         | `app/Hooks/PropertySummary.php`                                              | `src/api/property/controllers/property-summary.ts`                        |
+| Its parts (range, SQL, figures)    | `app/Summary/*.php`                                                          | `src/summary/*.ts`                                                        |
+| `IssueIngestKey` hook (Property)   | `app/Hooks/IssueIngestKey.php`                                               | `src/hooks/issue-ingest-key.ts`                                           |
+| `RotateIngestKey` endpoint         | `app/Hooks/RotateIngestKey.php`                                              | `src/api/property/controllers/rotate-ingest-key.ts`                       |
+| `LimitPropertiesPerOwner` (create) | `app/Hooks/LimitPropertiesPerOwner.php`                                      | `src/middlewares/limit-properties-per-owner.ts`                           |
+| `RequireVisiblePropertyName`       | `app/Hooks/RequireVisiblePropertyName.php`, `app/Accounts/PropertyNames.php` | `src/middlewares/require-visible-property-name.ts`                        |
+| The key kept on a model save       | `app/Ingest/ServerOwnedIngestKey.php`                                        | — (Strapi's Content Manager can still change it: `serverOwnedField`)      |
+| `PurgeExpiredEvents` schedule      | `app/Hooks/PurgeExpiredEvents.php`                                           | `src/cron/purge-expired-events.ts`                                        |
+| `RequestEmailChange` endpoint      | `app/Hooks/RequestEmailChange.php`                                           | `src/api/email-change/controllers/request-email-change.ts`                |
+| `ResendEmailChange` endpoint       | `app/Hooks/ResendEmailChange.php`                                            | `src/api/email-change/controllers/resend-email-change.ts`                 |
+| `ConfirmEmailChange` endpoint      | `app/Hooks/ConfirmEmailChange.php`                                           | `src/api/email-change/controllers/confirm-email-change.ts`                |
+| Their rules and mails              | `app/Accounts/EmailChange{s,Mail}.php`, `config/account.php`                 | `src/email-change/{email-changes,mail}.ts`                                |
+| Handler tests (PHPUnit)            | `tests/Feature/{Ingest,Summary,Accounts}/*.php`                              | — (Vitest, `cms/tests/ingest-*.test.ts`, `cms/tests/summary-*.test.ts`)   |
+| Extra API routes (strapi-php only) | `routes/api-custom.php`                                                      | —                                                                         |
+| Response headers, production check | `app/Security/*.php`, `config/security-txt.php`                              | — (Strapi's own `strapi::security`; `cms/README.md`, "Backend hardening") |
+| Deploy commands and release header | `app/Deploy/*.php`, tests in `tests/Feature/Deploy/*.php`                    | — (`docs/DEPLOY.md`)                                                      |
+| Apache rules (strapi-php only)     | `.htaccess`, `public/.htaccess`                                              | — (inert)                                                                 |
+| Web routes (strapi-php only)       | `routes/web.php`: none, so the root answers 404                              | —                                                                         |
+| Front controller (strapi-php only) | `public/index.php`: the headers before anything can fail                     | —                                                                         |
+| App settings (strapi-php only)     | `config/app.php`: debug only in a development environment                    | — (inert)                                                                 |
+| Live contract aid (strapi-php)     | `app/Testing/ProviderThatFailsToRegister.php`                                | —                                                                         |
 
 Each hook, endpoint and route path above is seeded by camis as a stub the first time it builds,
 implementing a generated contract (`app/Hooks/Contracts/*.php`, `src/hooks/contracts/*.ts`). Copy a
@@ -178,6 +179,13 @@ held to `cms/tests/fixtures/property-summary-vectors.json`.
   on a shared cache store), in the process's memory on Strapi (two Strapi processes could each let
   one more through). A caller without a user is left to the route; a failed count is 503, logged as
   `LimitPropertiesPerOwner: the database failed (<error class>)`.
+- `RequireVisiblePropertyName` runs before them, around Property's create and update routes on both
+  targets: a name that holds no visible character (blanks, zero-width spaces and joiners, Hangul
+  fillers, variation selectors, tag characters) is answered 400 `ValidationError` "name must hold a
+  visible character" on the `name` path, and nothing is kept. The model's pattern says the same for
+  every character it can name; Strapi's patterns take no `u` flag, so the characters beyond U+FFFF
+  are left to the hook. `cms/tests/property-name-strapi.test.ts` runs both checks over
+  `@identgineer/tracking`'s `property-name-vectors.json`.
 - A change of address (`EmailChange`, owned by its account) is asked for with the new address and
   the current password (`RequestEmailChange`), and made only when the link mailed to the new
   address is opened (`ConfirmEmailChange`, public: the link's code is the credential). Both targets

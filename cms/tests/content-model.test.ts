@@ -204,7 +204,7 @@ describe("event ingestion", () => {
   });
 
   it("holds an account's properties to a limit around their create route alone", () => {
-    expect(ir.middlewares).toEqual([
+    expect((ir.middlewares ?? []).filter((m) => m.name === "LimitPropertiesPerOwner")).toEqual([
       { name: "LimitPropertiesPerOwner", contentType: "Property", actions: ["create"] },
     ]);
   });

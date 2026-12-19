@@ -70,6 +70,7 @@ describe("importing the package", () => {
       "MAX_PROPERTY_NAME_LENGTH",
       "createCmsDashboardSource",
       "createCmsPropertyManager",
+      "isVisiblePropertyName",
     ]);
     const bootstrap = await import("./consent-bootstrap.ts");
     expect(Object.keys(bootstrap)).toEqual(["consentAskingStatement"]);

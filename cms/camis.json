@@ -194,7 +194,7 @@
           "required": true,
           "minLength": 1,
           "maxLength": 80,
-          "pattern": "[^\\t\\n\\x0b\\f\\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]"
+          "pattern": "[^\\x00-\\x20\\x7f-\\xa0\u00ad\u034f\u061c\u115f\u1160\u1680\u17b4\u17b5\u180b-\u180f\u2000-\u200f\u2028-\u202f\u205f-\u206f\u2800\u3000\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff0-\ufffb]"
         },
         {
           "type": "string",
@@ -497,6 +497,11 @@
     }
   ],
   "middlewares": [
+    {
+      "name": "RequireVisiblePropertyName",
+      "contentType": "Property",
+      "actions": ["create", "update"]
+    },
     { "name": "LimitPropertiesPerOwner", "contentType": "Property", "actions": ["create"] }
   ],
   "endpoints": [

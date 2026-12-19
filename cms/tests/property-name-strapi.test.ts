@@ -29,7 +29,7 @@ const contextOf = (body: unknown): NameContext & { status?: number; body: unknow
 const run = async (body: unknown) => {
   const context = contextOf(body);
   let passed = false;
-  await requireVisiblePropertyName({}, { strapi: {} })(context, () => {
+  await requireVisiblePropertyName()(context, () => {
     passed = true;
     return Promise.resolve();
   });

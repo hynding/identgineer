@@ -220,7 +220,8 @@ visitor:
 - The site's properties page (`/account/properties/`) creates, renames and removes a user's
   properties through these grants, with `createCmsPropertyManager` of `@identgineer/tracking/dashboard`.
   An account holds at most 25 (`LimitPropertiesPerOwner` around the create route, 409); a name holds
-  1 to 80 characters, not blanks alone. Removing a property deletes its events and consent records
+  1 to 80 characters with at least one visible character, not blanks or invisible characters alone
+  (`RequireVisiblePropertyName` around create and update, 400 "name must hold a visible character"). Removing a property deletes its events and consent records
   with it; the page counts the events first (`GET /api/events`, filtered by the property, one row
   and its total). The account page deletes an account through camis' `DELETE /api/users/me`,
   which deletes the account's profile, brand kits, properties (with their events and consent

@@ -102,7 +102,8 @@ and the same rules (no cookies, no redirect, no cache, bounded answers):
 | `countEvents(id)`                  | `GET /api/events?filters[property][documentId][$eq]=<id>&pagination[pageSize]=1&fields[0]=name` | The events a removal would delete: the list's `meta.pagination.total`. The CMS lists the caller's events alone, so another account's property counts 0                           |
 | `revealIngestKey(id)`              | `GET /api/properties/<id>?fields[0]=ingestKey`                                                  | The only call besides a create that asks for the key                                                                                                                             |
 
-A name is trimmed and must hold 1 to `MAX_PROPERTY_NAME_LENGTH` (80) UTF-16 units, as Strapi counts;
+A name is trimmed and must hold 1 to `MAX_PROPERTY_NAME_LENGTH` (80) UTF-16 units, as Strapi counts,
+and at least one visible character (`isVisiblePropertyName`: blanks, joiners, fillers and tags alone are refused);
 a domain must match the model's pattern (`shop.example.com`, lower case, no scheme). Anything else is
 refused before sending. An account holds at most `MAX_PROPERTIES_PER_ACCOUNT` (25). It rejects only
 with `CmsPropertyError`, with the codes above and two of its own: `limit-reached` (409, the account

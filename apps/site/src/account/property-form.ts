@@ -1,4 +1,4 @@
-import { MAX_PROPERTY_NAME_LENGTH } from "@identgineer/tracking/dashboard";
+import { isVisiblePropertyName, MAX_PROPERTY_NAME_LENGTH } from "@identgineer/tracking/dashboard";
 
 // Property.domain's pattern and length in cms/camis.json, which the property manager checks too.
 const DOMAIN = /^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
@@ -15,7 +15,7 @@ export const PROPERTY_TEXT = {
 /** Why a name would be refused, or undefined. Counted in UTF-16 units, as Strapi counts. */
 export function nameError(name: string): string | undefined {
   const trimmed = name.trim();
-  if (trimmed === "") return PROPERTY_TEXT.nameMissing;
+  if (!isVisiblePropertyName(trimmed)) return PROPERTY_TEXT.nameMissing;
   return trimmed.length > MAX_PROPERTY_NAME_LENGTH ? PROPERTY_TEXT.nameTooLong : undefined;
 }
 

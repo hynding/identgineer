@@ -75,11 +75,50 @@ interface Call {
   readonly query?: readonly (readonly [string, string])[];
 }
 
+// What reads as nothing in a name: controls and white space up to U+00A0, then the
+// default-ignorable characters (zero-width spaces, direction marks, a soft hyphen, fillers,
+// variation selectors, tags), the other white space and the blank braille pattern. The CMS refuses
+// a name of these alone (RequireVisiblePropertyName, testing/property-name-vectors.json).
+const INVISIBLE: readonly (readonly [number, number])[] = [
+  [0x0000, 0x0020],
+  [0x007f, 0x00a0],
+  [0x00ad, 0x00ad],
+  [0x034f, 0x034f],
+  [0x061c, 0x061c],
+  [0x115f, 0x1160],
+  [0x1680, 0x1680],
+  [0x17b4, 0x17b5],
+  [0x180b, 0x180f],
+  [0x2000, 0x200f],
+  [0x2028, 0x202f],
+  [0x205f, 0x206f],
+  [0x2800, 0x2800],
+  [0x3000, 0x3000],
+  [0x3164, 0x3164],
+  [0xfe00, 0xfe0f],
+  [0xfeff, 0xfeff],
+  [0xffa0, 0xffa0],
+  [0xfff0, 0xfffb],
+  [0xe0000, 0xe0fff],
+];
+
+const isInvisible = (character: string): boolean => {
+  const point = character.codePointAt(0) ?? 0;
+  return INVISIBLE.some(([first, last]) => point >= first && point <= last);
+};
+
+/** Whether a property's name holds a character a reader sees, as the CMS requires. */
+export function isVisiblePropertyName(name: string): boolean {
+  // Code point by code point: a character beyond U+FFFF is one range lookup, not two halves.
+  for (const character of name) if (!isInvisible(character)) return true;
+  return false;
+}
+
 /** A trimmed name the model takes, or a refusal. */
 function checkName(name: unknown): string {
   if (typeof name !== "string") throw new Refusal("invalid-request");
   const trimmed = name.trim();
-  if (trimmed === "" || trimmed.length > MAX_PROPERTY_NAME_LENGTH) {
+  if (!isVisiblePropertyName(trimmed) || trimmed.length > MAX_PROPERTY_NAME_LENGTH) {
     throw new Refusal("invalid-request");
   }
   return trimmed;

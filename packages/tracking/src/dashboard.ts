@@ -6,6 +6,7 @@ export {
 } from "./cms-dashboard-source.ts";
 export {
   createCmsPropertyManager,
+  isVisiblePropertyName,
   MAX_PROPERTIES_PER_ACCOUNT,
   MAX_PROPERTY_NAME_LENGTH,
 } from "./cms-property-manager.ts";
