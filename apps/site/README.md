@@ -270,6 +270,15 @@ whose figure is clipped in its card, and the brand page and the choice-width pag
 as they did before the fallbacks were read; they are read with `calc-size()`, and fail the same way
 on main without it.
 
+A page's heading in its hero is never smaller with the text enlarged than at the browser's own
+size, from 320px up (`browser/text-size-floor.browser.ts`): a media query in rem tells a larger text
+from a narrow window, and the heading is held at the largest it is at 100% in any layout and UX mode
+there, breaking inside a word, hyphenated where the language allows, rather than leave the hero up
+to 450%. What it leaves: a window of 224 to 319px is not held between 100% and the size at which it
+is narrower than 14rem; just above 100% the heading of a layout with wider gutters grows to that
+cross-layout size (in the focus UX mode, 24.29px at 100%, 31.68px at 106%); and at 450% the hero's
+eyebrow and lede are wider than the hero, which they were before the heading was held.
+
 A browser without container style queries (Firefox) applies none of the eight arrangements, idg-layout's or
 the site's: whatever the layout, it gets the shell's own arrangement (the bar, then the hero, the
 content and the "On this page" list one under another, at the content's measure), with the menu
