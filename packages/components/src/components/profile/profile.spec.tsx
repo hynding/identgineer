@@ -489,7 +489,10 @@ describe("idg-profile address change", () => {
     const before = api.requests.length;
     const cases: [string, string][] = [
       ["", "Enter the new email address."],
-      ["not-an-address", "Enter an email address, such as name@example.com."],
+      [
+        "not-an-address",
+        "Enter an email address in ASCII, such as name@example.com, with an international domain in its xn-- form.",
+      ],
       ["ADA@example.com", "This is already your address."],
     ];
     for (const [address, message] of cases) {
