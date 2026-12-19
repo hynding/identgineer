@@ -71,23 +71,32 @@ const errorName = (error: unknown): string =>
 
 export const MAX_LOCAL_PART_CHARACTERS = 64;
 
-// RFC 5322's atext, and letters, marks and digits of any script (RFC 6531): a dot-atom local part
-// with no quotes, brackets, commas, controls or whitespace, so no mailer reads it as anything else.
-const ATOM = "[A-Za-z0-9!#$%&'*+/=?^_`{|}~\\-\\p{L}\\p{M}\\p{N}]+";
-const LOCAL_PART = new RegExp(String.raw`^${ATOM}(?:\.${ATOM})*$`, "u");
-// Letters and digits of any script with inner hyphens, at most 63 characters: no address literal.
-const LABEL = /^[\p{L}\p{N}](?:[\p{L}\p{M}\p{N}-]{0,61}[\p{L}\p{M}\p{N}])?$/u;
-const DIGITS = /^\p{N}+$/u;
+/** The refusal of a value that is not a plain ASCII address, naming the form to write one in. */
+export const ASCII_ADDRESS =
+  "email must be a valid email in ASCII, an international domain in its xn-- form";
+
+// ASCII alone, as registration on strapi-php takes it: a mailer sends such an address as it is,
+// where it folds a look-alike (fullwidth or mathematical letters, a Kelvin sign) to another address
+// under UTS-46, so an address in use is compared exactly as it is mailed.
+const PRINTABLE_ASCII = /^[\x21-\x7e]*$/;
+// RFC 5322's atext: a dot-atom local part with no quotes, brackets, commas, controls or whitespace,
+// so no mailer reads it as anything else.
+const ATOM = "[a-z0-9!#$%&'*+/=?^_`{|}~-]+";
+const LOCAL_PART = new RegExp(String.raw`^${ATOM}(?:\.${ATOM})*$`);
+// Letters and digits with inner hyphens, at most 63 characters (an xn-- label among them): no
+// address literal.
+const LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+const DIGITS = /^[0-9]+$/;
 
 const isPlainAddress = (address: string): boolean => {
-  if (Array.from(address).length > MAX_ADDRESS_CHARACTERS) return false;
+  if (address.length > MAX_ADDRESS_CHARACTERS) return false;
   const at = address.indexOf("@");
   if (at === -1 || at !== address.lastIndexOf("@")) return false;
   const local = address.slice(0, at);
   const labels = address.slice(at + 1).split(".");
   const last = labels[labels.length - 1] ?? "";
   return (
-    Array.from(local).length <= MAX_LOCAL_PART_CHARACTERS &&
+    local.length <= MAX_LOCAL_PART_CHARACTERS &&
     LOCAL_PART.test(local) &&
     labels.length >= 2 &&
     labels.every((label) => LABEL.test(label)) &&
@@ -96,12 +105,13 @@ const isPlainAddress = (address: string): boolean => {
 };
 
 /**
- * The address as kept and compared, in NFC and lower case, or undefined when the value is not a
- * plain addr-spec (cms/tests/fixtures/email-address-vectors.json, which strapi-php shares).
+ * The address as kept and compared, in lower case, or undefined when the value is not a plain
+ * ASCII addr-spec (cms/tests/fixtures/email-address-vectors.json, which strapi-php shares).
  */
 export const normalAddress = (value: unknown): string | undefined => {
-  if (typeof value !== "string") return undefined;
-  const address = value.normalize("NFC").toLowerCase().normalize("NFC");
+  // Checked before lower-casing, which maps some letters outside ASCII (a Kelvin sign) into it.
+  if (typeof value !== "string" || !PRINTABLE_ASCII.test(value)) return undefined;
+  const address = value.toLowerCase();
   return isPlainAddress(address) ? address : undefined;
 };
 
@@ -271,7 +281,7 @@ export const createEmailChanges = ({ strapi, linkUrl, now = Date.now }: EmailCha
     const body = (context.request.body ?? {}) as Row;
     // Refused before anything is kept, counted or sent.
     const address = normalAddress(body.email);
-    if (address === undefined) return fieldRefusal("email must be a valid email");
+    if (address === undefined) return fieldRefusal(ASCII_ADDRESS);
     // Counted from here: every request that checks the password or sends mail.
     const limited = countAttempt(String(userId));
     if (limited !== undefined) return limited;

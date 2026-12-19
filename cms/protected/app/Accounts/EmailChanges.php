@@ -16,7 +16,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use PDOException;
-use Normalizer;
 use Throwable;
 
 /**
@@ -55,18 +54,26 @@ final class EmailChanges
 
     public const MAX_LOCAL_PART_CHARACTERS = 64;
 
-    // RFC 5322's atext, and letters, marks and digits of any script (RFC 6531): a dot-atom local
-    // part with no quotes, brackets, commas, controls or whitespace, so no mailer reads it as
-    // anything else.
-    private const LOCAL_PART = '/\A[A-Za-z0-9!#$%&\'*+\/=?^_`{|}~\-\p{L}\p{M}\p{N}]+(?:\.[A-Za-z0-9!#$%&\'*+\/=?^_`{|}~\-\p{L}\p{M}\p{N}]+)*\z/u';
+    /** The refusal of a value that is not a plain ASCII address, naming the form to write one in. */
+    public const ASCII_ADDRESS = 'email must be a valid email in ASCII, an international domain in its xn-- form';
 
-    // Letters and digits of any script with inner hyphens, at most 63 characters: no address literal.
-    private const LABEL = '/\A[\p{L}\p{N}](?:[\p{L}\p{M}\p{N}-]{0,61}[\p{L}\p{M}\p{N}])?\z/u';
+    // ASCII alone, as registration takes it: a mailer sends such an address as it is, where it
+    // folds a look-alike (fullwidth or mathematical letters, a Kelvin sign) to another address under
+    // UTS-46, so an address in use is compared exactly as it is mailed.
+    private const PRINTABLE_ASCII = '/\A[\x21-\x7e]*\z/';
+
+    // RFC 5322's atext: a dot-atom local part with no quotes, brackets, commas, controls or
+    // whitespace, so no mailer reads it as anything else.
+    private const LOCAL_PART = '/\A[a-z0-9!#$%&\'*+\/=?^_`{|}~\-]+(?:\.[a-z0-9!#$%&\'*+\/=?^_`{|}~\-]+)*\z/';
+
+    // Letters and digits with inner hyphens, at most 63 characters (an xn-- label among them): no
+    // address literal.
+    private const LABEL = '/\A[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\z/';
 
     /** The hosts a plain http link may name: this machine. */
     private const LOOPBACK_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
 
-    private const DIGITS = '/\A\p{N}+\z/u';
+    private const DIGITS = '/\A[0-9]+\z/';
 
     public static function request(Request $request): JsonResponse
     {
@@ -78,7 +85,7 @@ final class EmailChanges
         // Refused before anything is kept, counted or sent.
         $email = self::normalAddress($body['email'] ?? null);
         if ($email === null) {
-            return self::fieldRefusal('email must be a valid email');
+            return self::fieldRefusal(self::ASCII_ADDRESS);
         }
         // Counted from here: every request that checks the password or sends mail.
         if (($limited = self::countAttempt($user)) !== null) {
@@ -251,23 +258,23 @@ final class EmailChanges
     }
 
     /**
-     * The address as kept and compared, in NFC and lower case, or null when the value is not a plain
+     * The address as kept and compared, in lower case, or null when the value is not a plain ASCII
      * addr-spec (cms/tests/fixtures/email-address-vectors.json, which Strapi's check shares).
      */
     public static function normalAddress(mixed $value): ?string
     {
-        if (! is_string($value) || ! mb_check_encoding($value, 'UTF-8')) {
+        // Checked before lower-casing, which maps some letters outside ASCII (a Kelvin sign) into it.
+        if (! is_string($value) || preg_match(self::PRINTABLE_ASCII, $value) !== 1) {
             return null;
         }
-        $composed = Normalizer::normalize($value, Normalizer::FORM_C);
-        $address = is_string($composed) ? Normalizer::normalize(mb_strtolower($composed), Normalizer::FORM_C) : false;
+        $address = strtolower($value);
 
-        return is_string($address) && self::isPlainAddress($address) ? $address : null;
+        return self::isPlainAddress($address) ? $address : null;
     }
 
     private static function isPlainAddress(string $address): bool
     {
-        if (mb_strlen($address) > self::MAX_ADDRESS_CHARACTERS || substr_count($address, '@') !== 1) {
+        if (strlen($address) > self::MAX_ADDRESS_CHARACTERS || substr_count($address, '@') !== 1) {
             return false;
         }
         [$local, $domain] = explode('@', $address);
@@ -278,7 +285,7 @@ final class EmailChanges
             }
         }
 
-        return mb_strlen($local) <= self::MAX_LOCAL_PART_CHARACTERS
+        return strlen($local) <= self::MAX_LOCAL_PART_CHARACTERS
             && preg_match(self::LOCAL_PART, $local) === 1
             && count($labels) >= 2
             && preg_match(self::DIGITS, (string) end($labels)) !== 1;

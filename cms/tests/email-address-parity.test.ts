@@ -108,6 +108,9 @@ const ADDRESS_PIECES = [
   "\u212a",
 ] as const;
 
+// Pieces that make an accepted address in any order.
+const PLAIN_PIECES = ["a", "x", "n", "l", "0", "9", "example", "com"] as const;
+
 const corpus = (): string[] => {
   const random = generator(SEED);
   const pick = (pieces: readonly string[]) => (): string =>
@@ -120,7 +123,7 @@ const corpus = (): string[] => {
   // reaches accepted addresses as well as refused ones.
   return Array.from({ length: CORPUS_SIZE }, (_, index) => {
     if (index % 2 === 0) return run(PIECES, 0, 12);
-    const pieces = index % 4 === 1 ? ADDRESS_PIECES : PIECES;
+    const pieces = [PLAIN_PIECES, ADDRESS_PIECES, PIECES][Math.floor(index / 2) % 3] ?? PIECES;
     return `${run(pieces, 1, 4)}@${run(pieces, 1, 3)}.${run(pieces, 1, 2)}`;
   });
 };
