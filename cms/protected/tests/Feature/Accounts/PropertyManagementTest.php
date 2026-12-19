@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace Tests\Feature\Accounts;
 
 use App\Hooks\LimitPropertiesPerOwner;
+use App\Models\ConsentRecord;
+use App\Models\Event;
 use App\Models\Property;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Sleep;
 use Illuminate\Testing\TestResponse;
@@ -81,6 +84,73 @@ final class PropertyManagementTest extends TestCase
 
         $this->as($token)->deleteJson('/api/properties/'.$id)->assertNoContent();
         $this->assertSame(0, Property::query()->count());
+    }
+
+    /** Two events and a consent record of the property with $documentId, as ingestion stores them. */
+    private function received(string $documentId): void
+    {
+        $property = Property::query()->where('document_id', $documentId)->sole();
+        foreach (['a', 'b'] as $index => $event) {
+            Event::query()->create([
+                'name' => 'page_view',
+                'dedupe_key' => hash('sha256', $documentId.$event),
+                'occurred_at' => Carbon::now()->subMinutes($index),
+                'property_id' => $property->getKey(),
+            ]);
+        }
+        ConsentRecord::query()->create([
+            'subject_id' => 'subject-'.$documentId,
+            'policy_version' => '1',
+            'recorded_at' => Carbon::now(),
+            'property_id' => $property->getKey(),
+        ]);
+    }
+
+    /** @return array{0: int, 1: int} the events and consent records of the property with $documentId */
+    private function heldBy(string $documentId): array
+    {
+        $property = Property::query()->where('document_id', $documentId)->first();
+        $id = $property?->getKey() ?? 0;
+
+        return [Event::query()->where('property_id', $id)->count(), ConsentRecord::query()->where('property_id', $id)->count()];
+    }
+
+    public function test_removing_a_property_removes_its_events_and_consent_records_and_no_others(): void
+    {
+        [$token, $id] = $this->owned();
+        $other = (string) $this->create($this->signIn('bob'), ['name' => 'Other'])->assertCreated()->json('data.documentId');
+        $this->received($id);
+        $this->received($other);
+
+        $this->as($token)->deleteJson('/api/properties/'.$id)->assertNoContent();
+
+        $this->assertSame([[$other], 2, 1], [Property::query()->pluck('document_id')->all(), Event::query()->count(), ConsentRecord::query()->count()]);
+        $this->assertSame([2, 1], $this->heldBy($other));
+    }
+
+    public function test_another_account_cannot_remove_a_property_with_its_events(): void
+    {
+        [, $id] = $this->owned();
+        $this->received($id);
+
+        $this->as($this->signIn('mallory'))->deleteJson('/api/properties/'.$id)->assertNoContent();
+        $this->as(null)->deleteJson('/api/properties/'.$id)->assertForbidden();
+
+        $this->assertSame([2, 1], $this->heldBy($id));
+    }
+
+    public function test_deleting_the_account_removes_its_properties_with_their_events_and_consent_records(): void
+    {
+        [$token, $id] = $this->owned();
+        $other = (string) $this->create($this->signIn('bob'), ['name' => 'Other'])->assertCreated()->json('data.documentId');
+        $this->received($id);
+        $this->received($other);
+
+        $this->as($token)->deleteJson('/api/users/me', ['password' => 'password'])->assertOk();
+
+        $this->assertSame([$other], Property::query()->pluck('document_id')->all());
+        $this->assertSame([2, 1], [Event::query()->count(), ConsentRecord::query()->count()]);
+        $this->assertSame([2, 1], $this->heldBy($other));
     }
 
     public function test_another_account_reads_renames_removes_and_reads_the_key_of_nothing(): void

@@ -18,10 +18,11 @@ import {
   type LiveBackend,
   type LiveServer,
 } from "./live-backend.ts";
+import { trackPageView } from "./track-page-view.ts";
 
 // The property manager of @identgineer/tracking/dashboard against strapi-php, sending with the
 // identity SDK's authorizedFetch as the properties page does. The owner creates, renames, reads
-// the key of and removes a property; another account and a guest do none of it, and the key
+// the key of and removes a property, events and all; another account and a guest do none of it, and the key
 // travels only in the answers to a create and to the deliberate read.
 
 const backend = liveBackend ?? ({} as LiveBackend);
@@ -95,6 +96,23 @@ describe.skipIf(liveBackend === undefined)(
       expect(await alice.manager.revealIngestKey(property.id)).toBe(ingestKey);
       await alice.manager.removeProperty(property.id);
       expect(await codeOf(alice.manager.revealIngestKey(property.id))).toBe("not-found");
+    });
+
+    it("removes a property with its events, counted first, and lets no one else remove them", async () => {
+      const { property, ingestKey } = await alice.manager.createProperty({
+        name: "Tracked",
+        domain: "tracked.alice.example",
+      });
+      expect(await trackPageView(main(), ingestKey, "tracked.alice.example")).toContain(202);
+      expect(await alice.manager.countEvents(property.id)).toBe(1);
+      // Another account counts none of them and removes nothing.
+      expect(await mallory.manager.countEvents(property.id)).toBe(0);
+      expect(await codeOf(mallory.manager.removeProperty(property.id))).toBe("not-found");
+      expect(await alice.manager.countEvents(property.id)).toBe(1);
+
+      await alice.manager.removeProperty(property.id);
+      expect(await codeOf(alice.manager.revealIngestKey(property.id))).toBe("not-found");
+      expect(await trackPageView(main(), ingestKey, "tracked.alice.example")).toContain(404);
     });
 
     it("gives the key only in the answers to a create and to the deliberate read", async () => {

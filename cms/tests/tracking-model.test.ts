@@ -109,6 +109,20 @@ describe("Property, what its key may send", () => {
   });
 });
 
+describe("A property's removal", () => {
+  it.each(["Event", "ConsentRecord"])(
+    "takes its %s rows with it, as the account's deletion takes its properties",
+    (contentType) => {
+      expect(fieldOf(contentType, "property")).toMatchObject({
+        type: "relation",
+        target: "Property",
+        required: true,
+        onDelete: "cascade",
+      });
+    },
+  );
+});
+
 describe("Property's name", () => {
   // What String.prototype.trim removes, which the property manager trims a name of.
   const BLANKS = [

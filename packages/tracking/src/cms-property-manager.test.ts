@@ -10,8 +10,9 @@ import {
 } from "./dashboard.ts";
 
 // The CMS property manager against a fake of the CMS's REST answers, which answer as camis' do on
-// both targets: a property of another account is 404 to read or update, and a delete of one is
-// 204 that deletes nothing. What it sends, what it accepts back, and how every refusal maps to a code.
+// both targets: a property of another account is 404 to read or update, a delete of one is 204
+// that deletes nothing, a delete of the caller's takes its events with it (cms/camis.json's
+// onDelete), and a list of events holds the caller's alone. What it sends, what it accepts back, and how every refusal maps to a code.
 
 const BASE = "https://cms.example.com/backend";
 const KEY = `pk_${"A1b2".repeat(10)}`;
@@ -91,10 +92,24 @@ const fakeCms = (rows: Row[] = []) => {
       rows.push(added);
       return json({ data: picked(added, url), meta: {} }, 201);
     }
+    if (method === "GET" && path === "/api/events") {
+      const of = url.searchParams.get("filters[property][documentId][$eq]");
+      const counted = rows.find(
+        (candidate) => candidate.documentId === of && candidate.owner === "me",
+      );
+      const total = counted?.events ?? 0;
+      const pageSize = Number(url.searchParams.get("pagination[pageSize]"));
+      return json({
+        data:
+          total === 0
+            ? []
+            : [{ id: 1, documentId: "event00000000000000000001", name: "page_view" }],
+        meta: { pagination: { page: 1, pageSize, pageCount: Math.ceil(total / pageSize), total } },
+      });
+    }
     if (id === undefined) return refusal(404, "NotFoundError", "Not Found");
     if (method === "DELETE") {
       if (row === undefined) return new Response(null, { status: 204 });
-      if (row.events > 0) return refusal(400, "ValidationError", "Validation failed");
       rows.splice(rows.indexOf(row), 1);
       return new Response(null, { status: 204 });
     }
@@ -287,13 +302,46 @@ describe("createCmsPropertyManager", () => {
     expect(request?.init.cache).toBe("no-store");
   });
 
-  it("removes the caller's property, and says when the CMS refuses to (it has events)", async () => {
+  it("removes the caller's property, events and all", async () => {
     const cms = fakeCms([mine(1), mine(2, 3)]);
     const manager = managerOver(cms.fetch);
-    await manager.removeProperty(mine(1).documentId);
-    expect(cms.rows.map((row) => row.documentId)).toEqual([mine(2).documentId]);
-    expect(await codeOf(manager.removeProperty(mine(2).documentId))).toBe("refused");
-    expect(cms.rows).toHaveLength(1);
+    await manager.removeProperty(mine(2).documentId);
+    expect(cms.rows.map((row) => row.documentId)).toEqual([mine(1).documentId]);
+  });
+
+  it("counts the events a removal would take with it, asking for one row and its total", async () => {
+    const cms = fakeCms([mine(1), mine(2, 1234), theirs]);
+    const manager = managerOver(cms.fetch);
+    expect(await manager.countEvents(mine(2).documentId)).toBe(1234);
+    expect(await manager.countEvents(mine(1).documentId)).toBe(0);
+    // The CMS lists the caller's events alone: another account's property counts none.
+    expect(await manager.countEvents(theirs.documentId)).toBe(0);
+    const request = cms.sent[0];
+    expect(request?.method).toBe("GET");
+    expect(request?.url.pathname).toBe("/backend/api/events");
+    expect([...(request?.url.searchParams.entries() ?? [])]).toEqual([
+      ["filters[property][documentId][$eq]", mine(2).documentId],
+      ["pagination[pageSize]", "1"],
+      ["fields[0]", "name"],
+    ]);
+    expect(request?.init.cache).toBe("no-store");
+    expect(await codeOf(manager.countEvents("../etc"))).toBe("invalid-request");
+    expect(cms.sent).toHaveLength(3);
+  });
+
+  it("refuses a count the CMS did not answer as a list's total", async () => {
+    const answers = [
+      json({ data: [], meta: {} }),
+      json({ data: [], meta: { pagination: { page: 1, pageSize: 1, pageCount: 1, total: -1 } } }),
+      json({ data: [], meta: { pagination: { page: 1, pageSize: 25, pageCount: 0, total: 0 } } }),
+      json({ data: [], meta: { pagination: { page: 1, pageSize: 1, pageCount: 2, total: 2.5 } } }),
+    ];
+    for (const answer of answers) {
+      const manager = managerOver(answering(() => answer));
+      expect(await codeOf(manager.countEvents(mine(1).documentId))).toBe("invalid-response");
+    }
+    const refused = managerOver(answering(() => refusal(403, "ForbiddenError", "Forbidden")));
+    expect(await codeOf(refused.countEvents(mine(1).documentId))).toBe("not-found");
   });
 
   it("refuses an id that names no property, sending nothing", async () => {
