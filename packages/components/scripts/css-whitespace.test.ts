@@ -139,6 +139,12 @@ describe("collapsing a stylesheet's whitespace", () => {
     );
   });
 
+  it("keeps the whitespace after a colon in an at-rule's prelude outside a parenthesis", () => {
+    expect(collapseCssWhitespace("@page wide : left { margin:  1in; }")).toBe(
+      "@page wide : left { margin:1in; }",
+    );
+  });
+
   it("collapses a component's private custom property, which only var() reads, and no script", () => {
     expect(
       collapseCssWhitespace(
