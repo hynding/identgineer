@@ -1366,17 +1366,24 @@ figcaption {
   line-height: var(--idg-font-line-height-tight);
 }
 
-/* The hero narrows as a larger text size grows its gutters and padding. A media query measures in
-   the browser's own text size, and no phone is below 14rem at normal size (320px is 20rem), so
-   below it the heading is never smaller than at the browser's own size on the narrowest phone in
-   any layout and UX mode (31.68px: 11cqi of the widest hero a 320px window leaves, 288px), so a
-   larger text never makes it smaller; past that a longer word breaks. */
-@media (max-width: 14rem) {
+/* The hero narrows as a larger text size grows its gutters and padding, which would make the heading
+   smaller as the text grows. A media query's rem is the browser's own text size, so a window of at
+   least 320px narrower than 20rem has its text above 100% (as has one narrower than 14rem, which no
+   phone is at 100%), and never at 100%. There the heading is never smaller than the largest it is
+   at 100% in this window in any layout and UX mode: step 5 at 100% (its rem as 16px), or 11% of
+   the widest hero any layout leaves, the window less 32px. Where that is wider than the hero, it
+   breaks inside a word, with a hyphen where the language has them, rather than leave the hero. */
+@media (min-width: 320px) and (max-width: 19.99rem), (max-width: 14rem) {
   .site-layout .page-hero h1 {
     font-size: max(
-      31.68px,
+      min(
+        clamp(39.808px, 34.768px + 1.575vw, 54.928px) * var(--idg-ux-type-scale),
+        0.11 * (100vw - 32px)
+      ),
       min(calc(var(--idg-font-size-step-5) * var(--idg-ux-type-scale)), 11cqi)
     );
+    max-inline-size: 100cqi;
+    hyphens: auto;
   }
 }
 
