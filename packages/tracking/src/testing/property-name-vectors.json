@@ -1,5 +1,5 @@
 {
-  "description": "Property names and whether each holds a visible character: what the site's form, the property manager, the CMS's API (RequireVisiblePropertyName on both targets) and the model's pattern refuse when it holds none. Not visible: white space, controls, and default-ignorable characters (zero-width spaces and joiners, direction marks and embeddings, the soft hyphen, variation selectors, Hangul fillers, tags) and the blank braille pattern. Characters outside the basic plane (tags and variation selectors from U+E0000) are beyond the model's pattern, which Strapi tests without the u flag: the API's check refuses them.",
+  "description": "Property names and whether each holds a visible character: what the site's form, the property manager, the CMS's API (RequireVisiblePropertyName on both targets) and every other write of a property (the model on strapi-php, a lifecycle on Strapi) refuse when it holds none. A name holds one when some character in it is none of these: white space and controls; the default-ignorable characters (zero-width spaces and joiners, direction marks and embeddings, the soft hyphen, variation selectors, Hangul fillers, tags, the shorthand format controls U+1BCA0 to U+1BCA3); the blank braille pattern; a mark (a combining accent, a spacing or an enclosing mark), which has no base character to sit on alone; any other format character; and the object replacement character U+FFFC, which stands for an object the text does not hold.",
   "names": [
     {
       "name": "Shop",
@@ -27,7 +27,7 @@
     },
     {
       "name": "́",
-      "visible": true
+      "visible": false
     },
     {
       "name": "‮Shop",
@@ -168,6 +168,66 @@
     {
       "name": " ​ ﻿ ",
       "visible": false
+    },
+    {
+      "name": "𛲠",
+      "visible": false
+    },
+    {
+      "name": "𛲡𛲣",
+      "visible": false
+    },
+    {
+      "name": "́̂",
+      "visible": false
+    },
+    {
+      "name": "ः",
+      "visible": false
+    },
+    {
+      "name": "⃝",
+      "visible": false
+    },
+    {
+      "name": "​́",
+      "visible": false
+    },
+    {
+      "name": "￼",
+      "visible": false
+    },
+    {
+      "name": " ￼́ ",
+      "visible": false
+    },
+    {
+      "name": "؀",
+      "visible": false
+    },
+    {
+      "name": "é",
+      "visible": true
+    },
+    {
+      "name": "́e",
+      "visible": true
+    },
+    {
+      "name": "￼x",
+      "visible": true
+    },
+    {
+      "name": "�",
+      "visible": true
+    },
+    {
+      "name": "कि",
+      "visible": true
+    },
+    {
+      "name": "𛲜",
+      "visible": true
     }
   ]
 }

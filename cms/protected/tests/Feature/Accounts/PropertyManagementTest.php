@@ -235,7 +235,7 @@ final class PropertyManagementTest extends TestCase
     public function test_a_name_with_no_visible_character_is_refused_in_words_on_create_and_rename(): void
     {
         [$token, $id] = $this->owned();
-        $invisible = ["\u{200b}", "\u{200b}\u{200c}\u{200d}", "\u{2060}\u{ad}", "\u{3164}", "\u{2800}", "\u{202e}", "\u{e0020}\u{e007f}", " \u{200b}\u{a0} "];
+        $invisible = ["\u{200b}", "\u{200b}\u{200c}\u{200d}", "\u{2060}\u{ad}", "\u{3164}", "\u{2800}", "\u{202e}", "\u{e0020}\u{e007f}", " \u{200b}\u{a0} ", "\u{1bca0}", "\u{301}\u{302}", "\u{20dd}", "\u{fffc}"];
         foreach ($invisible as $name) {
             foreach ([$this->create($token, ['name' => $name]), $this->as($token)->putJson('/api/properties/'.$id, ['data' => ['name' => $name]])] as $answer) {
                 $answer->assertStatus(400)
