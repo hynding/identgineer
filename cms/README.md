@@ -207,10 +207,10 @@ visitor:
 | `authenticated` | Profile        | create, read, update           | `record.ownerId == user.id`, owner = me | Manage their own profile; no delete                               |
 | `authenticated` | BrandKit       | create, read, update, delete   | `record.ownerId == user.id`, owner = me | Manage their own brand kits                                       |
 | `authenticated` | Property       | create, read, update, delete   | `record.ownerId == user.id`, owner = me | Manage the sites they track                                       |
-| `authenticated` | Event          | read                           | `record.ownerId == user.id`             | See analytics of their own properties; never write them           |
+| `authenticated` | Event          | read                           | `record.property.ownerId == user.id`    | See analytics of their own properties; never write them           |
 | `authenticated` | Property       | `PropertySummary` endpoint     | the handler checks the owner            | Figures of their own properties ([reads](#the-dashboards-reads))  |
 | `authenticated` | Property       | `RotateIngestKey` endpoint     | the handler checks the owner            | Replace their own property's ingest key                           |
-| `authenticated` | ConsentRecord  | read                           | `record.ownerId == user.id`             | Show consent evidence for their own properties; never write it    |
+| `authenticated` | ConsentRecord  | read                           | `record.property.ownerId == user.id`    | Show consent evidence for their own properties; never write it    |
 | `authenticated` | File           | create                         | —                                       | Upload an avatar; no listing, editing or deleting files           |
 | `super-admin`   | every type     | every action (publish on Page) | —                                       | camis' admin role, as Strapi's Super Admin; signs in to the admin |
 
@@ -613,7 +613,7 @@ commit the `camis.json` and `roles.json` it writes.
 
 ## Capability gaps
 
-`pnpm cms:generate` reports these today (camis `master`, Phases 94 and 95). Each is a camis
+`pnpm cms:generate` reports these today (camis `master` at d780cc4). Each is a camis
 limitation, not a choice made here.
 
 **What Strapi enforces now.** camis' generated Strapi project enforces grant conditions and
@@ -658,24 +658,47 @@ Limits that remain on Strapi, for this model:
   `locale` column the model no longer declares, so every stored locale is lost. Local Strapi was not booted to confirm
   this.
 
-**Reported by `pnpm cms:generate`.**
+**Reported by `pnpm cms:generate`.** None is of error severity; generation stops on one.
 
 - `conditionContext @ <type>.authenticated` (Profile, BrandKit, Property, Event, ConsentRecord)
-  and `@ BrandKit.public`: the admin-panel copy of the role cannot read `record.ownerId` or
-  `record.isPublic`, so in the admin panel its condition denies every entry; the content API
-  enforces it. Use the `super-admin` role in the admin.
-- `userRelationWrite @ <type>.super-admin` (the same five types): to let the role write a relation
-  to the user, camis also grants it `users-permissions.user.find`. That adds nothing here:
+  and `@ BrandKit.public`: the admin-panel copy of the role cannot read `record.ownerId`,
+  `record.property.ownerId` or `record.isPublic`, so in the admin panel its condition denies every
+  entry; the content API enforces it. Use the `super-admin` role in the admin.
+- `userRelationWrite @ <type>.super-admin` (Profile, BrandKit, Property): to let the role write a
+  relation to the user, camis also grants it `users-permissions.user.find`. That adds nothing here:
   `super-admin` already holds every action on users. The `authenticated` role is not reported and
   gets no `user.find`.
-- `draftPublish @ Page.slug` (strapi-php): a draft and its published version share the slug, so the
-  database does not enforce its uniqueness.
-- `remoteDataTransfer` (strapi-php): `strapi transfer` needs a WebSocket server; move data as an
-  archive instead (see `DEPLOY.md`).
+- `serverOwnedField @ Property.ingestKey` (Strapi): the content API refuses a client's key, but
+  Strapi's Content Manager still lets an editor change it. strapi-php's admin and API both refuse
+  it, and its `ServerOwnedIngestKey` model event refuses any other writer.
+- `jsonMaxBytes @ Event.properties` and `mediaMimeTypes @ Profile.avatar`, `@ Seo.shareImage`
+  (Strapi; Filament's form for the first): the bound or the MIME types hold on strapi-php's API,
+  not on Strapi's API or admin. No route but ingestion writes events; `CAMIS_UPLOAD_ALLOWED_TYPES`
+  keeps uploads to the same three types on strapi-php.
+- `uniqueIndex @ Page.slug` (Strapi) and `draftPublish @ Page.slug` (strapi-php): a draft and its
+  published version share the slug, so no database index enforces its uniqueness.
 - `endpointBodyLimit @ Event.IngestEvent` (Strapi): `strapi::body` refuses a `text/plain` body over
   57,344 bytes (its default text limit) with 413 before the endpoint's 65,536-byte cap applies, so
   on local Strapi a beacon between the two sizes is refused. The SDK's `maxPayloadBytes` default
   (32,768) is below both.
+- `accountExistence`, `securityHeaders`, `contentApiThrottle` (Strapi): local Strapi tells a caller
+  whether an account exists, sends no Permissions-Policy and keeps its own CSP, and does not throttle
+  the content API. strapi-php does all three; local Strapi is for development only.
+- `accountDeletionAdminDelete` (Strapi): an administrator's delete of a user leaves the user's rows
+  without an owner; only `DELETE /api/users/me` deletes them.
+- `remoteDataTransfer` (strapi-php): `strapi transfer` needs a WebSocket server; move data as an
+  archive instead (see `DEPLOY.md`).
+- Starting Strapi on an existing database fails while rows repeat a value of a unique field
+  (`username`, `Property.ingestKey`, `Event.dedupeKey`); fix such rows first.
+
+**Refused by camis: a property's events on removal.** An event and a consent record belong to a
+required property. Declaring what removing the property does with them (`"onDelete": "cascade"` or
+`"restrict"` on `Event.property` and `ConsentRecord.property`) is an error-severity gap on the
+Strapi target ("Strapi cannot apply: it keeps relations in link tables, so deleting the linked
+entry only unlinks it"), and `setNull` needs an optional relation, so the model declares none. On
+strapi-php the foreign key is then `restrict`: a property with events or consent records cannot be
+deleted (by its owner, or by camis' `DELETE /api/users/me` for its owner) until they are purged.
+On Strapi deleting it unlinks them, leaving rows no one can read.
 
 **Found while storing brand kits, fixed in camis.** Both need a camis that includes the fixes.
 
@@ -697,22 +720,15 @@ Limits that remain on Strapi, for this model:
   whole there. sqlite and pgsql have one text type. The
   column type is not the server's or the request's limit (MySQL's `max_allowed_packet`).
 
-**Not reported by camis but limiting this model.** Conditions cannot follow a relation (hence the
-denormalised `owner` on Event and ConsentRecord); an endpoint's guards cannot check `Origin`
-against a row or limit per key (hence the handler's own checks); the Strapi target generates no
-unique index, so `Event.dedupeKey` is unique only by the handler's per-process lock there (two
-Strapi processes could both store a repeat; strapi-php has the index); no read route has a throttle either, so
-public brand kits, which anyone may list page by page by design, can be enumerated as fast as the
-server answers (pages are capped at 25 rows by `CAMIS_REST_MAX_LIMIT`, which both targets read; a
-list asks for summaries without logos); JSON fields cannot be bounded; media
-fields cannot name MIME types (strapi-php's global `CAMIS_UPLOAD_ALLOWED_TYPES` is used instead,
-without SVG; brand logos are text for that reason among others); string lengths are counted as
-each target counts them (UTF-16 units on Strapi, code points on strapi-php), hence the doubled
-brand kit name and tagline limits; a field cannot be unique per owner; relations have no delete
-behaviour, so on strapi-php a property with events cannot be deleted until its events are purged;
-there is no read-only field (so `ingestKey` is kept server-owned by a route middleware, which the
-admin panel does not pass through, and on strapi-php by a model event too); and one
-`protected/` directory is mirrored into both targets.
+**Not reported by camis but limiting this model.** An endpoint's guards cannot check `Origin`
+against a row or limit per key (hence the handler's own checks); no read route has a throttle on
+Strapi, so public brand kits, which anyone may list page by page by design, can be enumerated as
+fast as the server answers (pages are capped at 25 rows by `CAMIS_REST_MAX_LIMIT`, which both
+targets read; a list asks for summaries without logos); brand logos are SVG text, not media, as
+`CAMIS_UPLOAD_ALLOWED_TYPES` leaves SVG out; string lengths are counted as each target counts them
+(UTF-16 units on Strapi, code points on strapi-php), hence the doubled brand kit name and tagline
+limits; a field cannot be unique per owner; and one `protected/` directory is mirrored into both
+targets.
 
 **Deployment recommendation (Feature 14).** Put a rate limit per client address on
 `GET /api/brand-kits` (and `GET /api/brand-kits/:id`) in the reverse proxy or the host's web server
