@@ -51,6 +51,32 @@ describe("returnFocus", () => {
     expect(focus).toHaveBeenCalled();
   });
 
+  // A page shell (idg-layout) draws the landmark in its own shadow tree, where a query of the
+  // document does not reach.
+  it("finds a landmark inside a shadow tree, however deep", () => {
+    const shell = document.createElement("div");
+    const inner = document.createElement("div");
+    document.body.append(shell);
+    shell.attachShadow({ mode: "open" }).append(inner);
+    const main = document.createElement("main");
+    inner.attachShadow({ mode: "open" }).append(main);
+    const focus = vi.spyOn(main, "focus").mockImplementation(() => undefined);
+    expect(returnFocus(undefined, document)).toBe("main");
+    expect(focus).toHaveBeenCalledTimes(1);
+  });
+
+  it("takes the page's own landmark before one in a shadow tree", () => {
+    const shell = document.createElement("div");
+    document.body.append(shell);
+    const inner = document.createElement("main");
+    shell.attachShadow({ mode: "open" }).append(inner);
+    const { main } = page({ main: true });
+    const focuses = [vi.spyOn(main, "focus"), vi.spyOn(inner, "focus")];
+    for (const spy of focuses) spy.mockImplementation(() => undefined);
+    returnFocus(undefined, document);
+    expect(focuses.map((spy) => spy.mock.calls.length)).toEqual([1, 0]);
+  });
+
   it("leaves focus on the body when there is neither", () => {
     page();
     expect(returnFocus(undefined, document)).toBe("body");

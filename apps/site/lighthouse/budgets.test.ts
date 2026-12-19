@@ -45,7 +45,7 @@ describe("the budgets", () => {
       totalBlockingTimeMs: 300,
       cumulativeLayoutShift: 0.02,
       javascriptBytes: 135_300,
-      cssBytes: 28_300,
+      cssBytes: 19_400,
       fontBytes: 0,
       imageBytes: 0,
       documentBytes: 43_900,
@@ -69,8 +69,8 @@ describe("the budgets", () => {
     });
     expect(budgetFor("/sandbox/")).toEqual({
       ...DEFAULT_BUDGET,
-      javascriptBytes: 168_200,
-      cssBytes: 40_000,
+      javascriptBytes: 168_100,
+      cssBytes: 30_800,
       documentBytes: 93_500,
     });
     expect(budgetFor("/sandbox/frame/")).toEqual(DEFAULT_BUDGET);
@@ -83,36 +83,52 @@ describe("the budgets", () => {
   const MEASURED: Readonly<
     Record<string, { javascriptBytes: number; cssBytes: number; documentBytes: number }>
   > = {
-    default: { javascriptBytes: 133_868, cssBytes: 27_986, documentBytes: 43_373 },
-    "/sandbox/": { javascriptBytes: 166_508, cssBytes: 39_521, documentBytes: 92_529 },
-    "/sandbox/brand/": { javascriptBytes: 166_983, cssBytes: 30_953, documentBytes: 35_952 },
-    "/sandbox/identity/": { javascriptBytes: 139_437, cssBytes: 29_576, documentBytes: 25_787 },
-    "/sandbox/tracking/": { javascriptBytes: 141_662, cssBytes: 29_784, documentBytes: 33_070 },
+    default: { javascriptBytes: 134_187, cssBytes: 19_205, documentBytes: 43_466 },
+    "/sandbox/": { javascriptBytes: 166_420, cssBytes: 30_494, documentBytes: 93_048 },
+    "/sandbox/brand/": { javascriptBytes: 168_027, cssBytes: 22_182, documentBytes: 36_259 },
+    "/sandbox/identity/": { javascriptBytes: 139_718, cssBytes: 20_799, documentBytes: 25_923 },
+    "/sandbox/tracking/": { javascriptBytes: 141_676, cssBytes: 21_007, documentBytes: 33_237 },
     "/components/idg-brand-editor/": {
-      javascriptBytes: 181_506,
-      cssBytes: 27_986,
-      documentBytes: 37_854,
+      javascriptBytes: 182_207,
+      cssBytes: 19_205,
+      documentBytes: 37_947,
     },
     "/components/idg-brand-export/": {
-      javascriptBytes: 181_506,
-      cssBytes: 27_986,
-      documentBytes: 30_264,
+      javascriptBytes: 182_207,
+      cssBytes: 19_205,
+      documentBytes: 32_111,
     },
     "/components/idg-brand-guidelines/": {
-      javascriptBytes: 154_689,
-      cssBytes: 27_986,
-      documentBytes: 30_065,
+      javascriptBytes: 155_645,
+      cssBytes: 19_205,
+      documentBytes: 30_210,
     },
     "/components/idg-brand-logo/": {
-      javascriptBytes: 154_689,
-      cssBytes: 27_986,
-      documentBytes: 28_325,
+      javascriptBytes: 155_645,
+      cssBytes: 19_205,
+      documentBytes: 28_515,
     },
     "/components/idg-brand-swatches/": {
-      javascriptBytes: 154_689,
-      cssBytes: 27_986,
-      documentBytes: 28_480,
+      javascriptBytes: 155_645,
+      cssBytes: 19_205,
+      documentBytes: 28_646,
     },
+  };
+
+  // The limits that stay where they were although 1% over what the page measures now is more: no
+  // limit is raised, so a change that costs bytes there must give as many back.
+  const HELD: Readonly<
+    Record<string, Partial<Record<"javascriptBytes" | "cssBytes" | "documentBytes", number>>>
+  > = {
+    default: { javascriptBytes: 135_300, documentBytes: 43_900 },
+    "/sandbox/": { documentBytes: 93_500 },
+    "/sandbox/brand/": { javascriptBytes: 168_700 },
+    "/sandbox/identity/": { javascriptBytes: 140_900 },
+    "/components/idg-brand-editor/": { javascriptBytes: 183_400 },
+    "/components/idg-brand-export/": { javascriptBytes: 183_400 },
+    "/components/idg-brand-guidelines/": { javascriptBytes: 156_300 },
+    "/components/idg-brand-logo/": { javascriptBytes: 156_300 },
+    "/components/idg-brand-swatches/": { javascriptBytes: 156_300 },
   };
 
   // The limits before the client build's chunks were named by their bytes, which naming them so
@@ -140,16 +156,17 @@ describe("the budgets", () => {
   );
 
   it.each(Object.entries(MEASURED))(
-    "hold %s to a little over the most it measured: about 1%, rounded up to the hundred",
+    "hold %s to a little over the most it measured: about 1%, rounded up to the hundred, or where it was if that is less",
     (page, measured) => {
       const budget = page === "default" ? DEFAULT_BUDGET : budgetFor(page);
       for (const limit of ["javascriptBytes", "cssBytes", "documentBytes"] as const) {
-        expect(budget[limit], `${page} ${limit}`).toBe(
-          Math.max(
-            Math.ceil((measured[limit] * 1.01) / 100) * 100,
-            page === "default" ? 0 : DEFAULT_BUDGET[limit],
-          ),
+        const formula = Math.max(
+          Math.ceil((measured[limit] * 1.01) / 100) * 100,
+          page === "default" ? 0 : DEFAULT_BUDGET[limit],
         );
+        const held = HELD[page]?.[limit];
+        if (held !== undefined) expect(held, `${page} ${limit} held`).toBeLessThan(formula);
+        expect(budget[limit], `${page} ${limit}`).toBe(held ?? formula);
       }
     },
   );

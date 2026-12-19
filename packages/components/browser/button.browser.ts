@@ -107,6 +107,64 @@ test.describe("idg-button keyboard", () => {
   });
 });
 
+test.describe("idg-button aria-disabled", () => {
+  test("is written when the state changes, not at every render", async ({ page }) => {
+    await open(page);
+    const changes = await page.locator("#blocked-loading").evaluate(async (host) => {
+      const button = host as HTMLElement & { variant: string; loading: boolean };
+      const control = host.shadowRoot?.querySelector("button");
+      if (!control) throw new Error("no control");
+      const written: (string | null)[] = [];
+      const observer = new MutationObserver((records) => {
+        written.push(...records.map(() => control.getAttribute("aria-disabled")));
+      });
+      observer.observe(control, { attributes: true, attributeFilter: ["aria-disabled"] });
+      const rendered = () => new Promise((resolve) => setTimeout(resolve, 50));
+      button.variant = "secondary";
+      await rendered();
+      button.variant = "primary";
+      await rendered();
+      button.loading = false;
+      await rendered();
+      observer.disconnect();
+      return written;
+    });
+    expect(changes).toEqual([null]);
+  });
+});
+
+test.describe("idg-button loading", () => {
+  test("keeps its size and its name, with or without content before the label", async ({
+    page,
+  }) => {
+    await open(page);
+    await page.evaluate(() => {
+      const icon = document.createElement("span");
+      icon.slot = "start";
+      icon.textContent = "+";
+      document.querySelector("#live-reset")?.append(icon);
+    });
+    for (const [id, label] of [
+      ["live-submit", /^Submit$/],
+      ["live-reset", /Reset$/],
+    ] as const) {
+      const host = page.locator(`#${id}`);
+      const control = host.locator("button");
+      const idle = await control.boundingBox();
+      await host.evaluate((element) => {
+        (element as HTMLElement & { loading: boolean }).loading = true;
+      });
+      await expect(control).toHaveAttribute("aria-busy", "true");
+      expect(await control.boundingBox(), id).toEqual(idle);
+      await expect(control).toHaveAccessibleName(label);
+      const spinner = await host.locator(".spinner").boundingBox();
+      if (!spinner || !idle) throw new Error(`${id}: no box`);
+      expect(spinner.x, id).toBeGreaterThanOrEqual(idle.x);
+      expect(spinner.x + spinner.width, id).toBeLessThanOrEqual(idle.x + idle.width);
+    }
+  });
+});
+
 test.describe("idg-button unsafe href", () => {
   test("renders an inert link that goes nowhere", async ({ page }) => {
     await open(page);

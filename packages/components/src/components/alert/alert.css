@@ -82,6 +82,20 @@
   background: color-mix(in srgb, currentcolor 14%, transparent);
 }
 
+/* Large text on a narrow screen (320px at 200%) leaves a column of a few words once a page's gutters
+   and the padding, which grow with the text, are taken out of the window. A media query measures in
+   the browser's own text size, and no phone is below 14rem at normal size (320px is 20rem), so below
+   it the UX mode no longer enlarges the text, and the padding and the gap take the 2xs
+   step, so that a word keeps its line. */
+@media (max-width: 14rem) {
+  .alert {
+    --idg-ux-type-scale: 1;
+
+    gap: var(--idg-space-2xs);
+    padding: var(--idg-space-2xs);
+  }
+}
+
 @media (forced-colors: active) {
   .alert {
     forced-color-adjust: none;

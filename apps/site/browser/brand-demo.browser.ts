@@ -172,6 +172,45 @@ test.describe("the brand demo", () => {
   );
 
   test(
+    "draws the saved kit's logo and mark in that kit's light scheme, on a surface of its own, in either scheme of the page",
+    TAG,
+    async ({ page }) => {
+      const logos = page.locator(".brand-logos");
+      const worn = () =>
+        logos.evaluate((element) => {
+          const style = getComputedStyle(element);
+          return {
+            accent: style.getPropertyValue("--idg-color-accent").trim(),
+            surface: style.getPropertyValue("--idg-color-surface").trim(),
+            scheme: style.colorScheme,
+            painted: style.backgroundColor !== "rgba(0, 0, 0, 0)",
+          };
+        });
+      for (const colorScheme of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme });
+        await openDemo(page);
+        const example = await worn();
+        expect(example, colorScheme).toEqual({
+          accent: HARBOUR_ACCENT,
+          // The region is in the light scheme until its look is changed.
+          surface: (await regionProperties(page))["--idg-color-surface"],
+          scheme: "light",
+          painted: true,
+        });
+        await saveWithPrimary(page, "#7c3aed");
+        const saved = await worn();
+        expect(saved.accent, colorScheme).toBe("#7c3aed");
+        expect(saved.scheme, colorScheme).toBe("light");
+        expect(saved.surface, colorScheme).toBe(
+          (await regionProperties(page))["--idg-color-surface"],
+        );
+        await page.getByRole("button", { name: "Start again", exact: true }).click();
+        await expect.poll(worn).toEqual(example);
+      }
+    },
+  );
+
+  test(
     "starts again with the preview's look as a new session has it: its four controls and the region's attributes",
     TAG,
     async ({ page }) => {

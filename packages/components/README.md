@@ -124,6 +124,15 @@ such a page vertical tabs stay beside their panel, and up to a window of about 6
 narrows to make room for the list (about 20 to 135px in the demo's designs: 19 to 54px at 320px,
 and about 40 to 135px from 400 to 560px, narrowest near 440px).
 
+Where the window is under 14rem (`@media (max-width: 14rem)`: 320px with the browser's text at
+200% is 10rem, and no phone is under 14rem at 100%), a card, an alert, `idg-brand-swatches` and
+`idg-brand-export` give up more, so that their words keep their lines: the UX mode no longer
+enlarges their text, their padding and gaps take their smallest steps, and a card's heading, a
+title of the swatches or the export and the export's buttons' labels are no larger than a share of
+the window less a few rem, as a wordmark of `idg-brand-logo` is, so that a word of up to ten
+capitals in a wide face fits (`browser/brand-whole-words.browser.ts`). A dialog does the same (see
+`idg-dialog`).
+
 A card's heading breaks a word wider than its room inside itself at any window width and any text
 size, not only up to 40rem, since a heading's words are the widest a card holds. That is one of two changes
 at 100% text to a component that fitted: a card whose heading's longest word is wider
@@ -191,7 +200,7 @@ without it as with it, and are read with it in the same file.
 
 Unknown `variant`, `size` and `type` values fall back to the defaults.
 
-- **Slots:** default (label), `start`, `end`. The `start` slot is replaced by the spinner while loading.
+- **Slots:** default (label), `start`, `end`.
 - **Parts:** `control` (the native `<button>` or `<a>`), `label`, `spinner`.
 - **Events:** the native `click` only. It is not delivered while `disabled`, `loading` or
   `unavailable`.
@@ -199,11 +208,25 @@ Unknown `variant`, `size` and `type` values fall back to the defaults.
   `form.reset()` on the owning form. A disabled, loading or unavailable button does nothing. Veto a submission on
   the form's `submit` event, not on the button's `click`.
 - **Loading:** sets `aria-busy="true"` and `aria-disabled="true"` and keeps the control focusable.
-  The spinner rotates only where `--idg-motion-enabled` is `1` and `prefers-reduced-motion` is not
+  The button keeps its size: the label and slots stay in place, unseen but still its name, and the
+  spinner is drawn over the middle. The spinner rotates only where `--idg-motion-enabled` is `1` and `prefers-reduced-motion` is not
   set, otherwise it pulses or stays still.
+- **Drawn on a server:** a button whose shadow root a server drew is not painted until the parser
+  has reached its label (light DOM after the shadow root), so on a slow connection it is never shown
+  at its padding's width and then widened (`browser/button-streamed.browser.ts`). An empty one shows
+  once it hydrates. Until then, unseen, it keeps only its minimum width, its padding's: in a row
+  that places its items from the end or the centre, those beside it move when the label arrives and
+  the button widens, as no rule can know the label's width before it is parsed. A page that streams
+  such a row can hold its first paint until the row is parsed, with
+  `<link rel="expect" href="#an-id-after-the-row" blocking="render">` in its head; only Chromium 124
+  and later hold the paint for it, and other browsers paint as the row arrives.
 - **Unavailable:** sets `aria-disabled="true"`, draws the control faded like a disabled one and keeps
   it focusable, with no spinner, so nothing changes size or place when it becomes available again:
   for an action that is not ready yet, such as the consent banner's before its consent object.
+- **Variant changes:** a button is drawn in its variant from its first frame, and a change of
+  `variant` (a framework that reuses one button element for another) is drawn at once: the control's
+  colour transition eases only hover and press, so no other look is shown on the way and the text's
+  contrast never dips (`browser/control-first-paint.browser.ts`).
 - **Link mode:** with `href` the control is an `<a>`. The url goes through `safeUrl`; anything else
   (`javascript:`, `data:`, control-character tricks, leading whitespace) is dropped and the control
   renders as an unavailable link with no `href`. A `target` other than `_self` always adds
@@ -749,7 +772,10 @@ description, which is why tooltips use the description properties above.
 | `alert`           | `alert`             | boolean; `alertdialog`, described by body | `false` |
 | `closeLabel`      | `close-label`       | the close button's name                   | `Close` |
 
-- **Methods:** `show()` (non-modal), `showModal()`, `close(returnValue?)`.
+- **Methods:** `show(opener?)` (non-modal), `showModal(opener?)`, `close(returnValue?)`. Focus goes
+  back to `opener` when the dialog closes, where it is given, else to what had focus as it opened:
+  pass the button that opened it, since Safari does not focus a button it clicks and would leave
+  nothing but the page's body to go back to.
 - **Events:** `idgOpen` (`{ modal }`), `idgClose` (`{ returnValue, reason }`, the reason one of
   `escape`, `backdrop`, `close-button`, `method`, `form`) and `idgCancel` (`{ reason }`), cancelable,
   before a user dismissal (`escape`, `backdrop`, `close-button`); `preventDefault()` keeps it open.
@@ -759,7 +785,14 @@ description, which is why tooltips use the description properties above.
 - **Modal.** `showModal()` puts the dialog in the top layer, makes the rest of the page inert and
   contains focus. The page behind does not scroll: a constructed stylesheet adopted by the document
   sets `overflow: hidden`, and `scrollbar-gutter: stable` only when there is a scrollbar, so the
-  layout does not shift. It is reference-counted across nested dialogs.
+  layout does not shift. It is reference-counted across nested dialogs. A browser measures `vw`
+  without the gutter only while it is kept, so on a page with a classic scrollbar whose type or
+  boxes are sized in `vw` (the tokens' fluid type steps), those would be a bar's width smaller while
+  a modal is open (about 0.4% at 1280px); no lock can both hide the bar and keep `vw`. Such a page
+  keeps them the same by reserving the gutter at all times, `:root { scrollbar-gutter: stable; }`,
+  and then nothing of it moves when a dialog opens; the cost is a bar's width taken from every page,
+  whether it scrolls or not (and Chromium keeps that gutter even with its scrollbars hidden, as in
+  headless tests, where a 320px window is then 305px wide).
 - **Focus.** On open, focus goes to an `[autofocus]` element of the dialog's own content, else the
   first focusable element in the flat tree (through shadow roots and slots), else the dialog. On
   close it returns to the element that had it, even inside another shadow root. If that element is
@@ -776,12 +809,23 @@ description, which is why tooltips use the description properties above.
 - **Nested dialogs** stack in the top layer; Escape closes the top one. Closing a dialog closes the
   dialogs open inside it first, innermost first, each reporting the reason `method`, so none is left
   in the top layer once its parent is hidden.
+- **Whole words.** The heading wraps between words and does not break inside one. Where the
+  longest word of the heading (or of the header slot) does not fit beside the close button, the
+  button moves to a row of its own above it; and the header is a size container (the dialog is
+  sized by the window, never by its content), so where the row is less than nine times the
+  heading's size (the widest a word of twelve letters is in capitals in a display face, or in the
+  fallback face of a system without it) the heading's type shrinks to a ninth of the row. At 320px
+  that is where "Privacy preferences" used to break; at ordinary widths the heading is the size and
+  in the place it was. The body wraps a word only where it does not fit
+  (`overflow-wrap: break-word`, which leaves what it holds as wide as its longest word), and
+  scrolls sideways for a word wider than itself.
 - **Large text on a narrow screen.** At 320px with the text at 200% the window is 10rem wide, and
   the dialog's gutter, padding and gap, which grow with the text, would leave a column of a few
   words. Where the window is under 14rem (`@media (max-width: 14rem)`, which counts in the browser's
   text size and which no phone reaches at 100%: 320px is 20rem) they take their smallest steps and
-  the heading takes the size of the text, so a word of it keeps its line beside the close button. At
-  100% text a dialog is the size it was in every window a phone has
+  the heading takes the size of the text (shrinking, as above, only for a word wider than a ninth of
+  the row), so a word of it keeps its line. At 100% text a dialog is the size it was in every window
+  a phone has
   (`browser/ordinary-size-intrinsic.browser.ts`). The body is `position: relative`, so that a control
   placed out of the flow inside it (the hidden input of a switch) stays inside the scrolling body: its
   containing block would be the dialog, whose overflow a focused control outside the box scrolls even
@@ -789,7 +833,8 @@ description, which is why tooltips use the description properties above.
 - **Looks.** The scrim is the theme's text colour at low opacity, then varies by design through
   style queries: translucent and blurred for glass, a hatch for hard-shadow designs, a checker for
   pixel, a pale frosted veil where a design has no surface border, a paper wash for editorial. The
-  dialog rises and scales in by the motion tokens.
+  dialog rises and fades in by the motion tokens. It does not scale, so its size measured as it
+  opens is the size it comes to rest at.
 
 ### `idg-popover`
 
@@ -1536,7 +1581,10 @@ The signed-in owner's page, in three sections: the profile (`displayName`, `bio`
 `idg-avatar` from `avatarSrc`), a password change (current, new and confirmation, with a read-only
 `username` idg-input laid out out of sight and out of the tab order, so a manager can tell the
 account, and the same said in visible text above the fields, part `password-account`: "Changing the
-password for {name}") and the sessions, each with "Sign out", plus "Sign out everywhere". Props
+password for {name}") and the sessions, each with "Sign out", plus "Sign out everywhere". Once a
+session is signed out, which the sessions' polite status says, its row goes and focus moves to the
+next session's "Sign out", else the previous one's, else the sessions heading, never to the page's
+body; while it is being signed out the buttons stay focusable (`unavailable`). Props
 `client`, `avatarSrc`, `headingLevel` (`heading-level`, 2 to 6, default 2, for the three section
 headings), `labels`, `clock`. Events `idgProfileSaved` (`{ profile }`), `idgPasswordChanged`,
 `idgSessionRevoked` (`{ id }`), `idgSignedOut` (`{ outcome, everywhere: true }`). Parts `details`,
@@ -1629,8 +1677,9 @@ respected and analytics are off. The choices are "Decline", "Accept analytics" (
 variant, size and look, in a row that shares its width equally or one to a line; Decline first in
 the DOM and the Tab order) and "Choose". No control closes it, and Escape or ignoring it means no
 consent. After a choice, focus goes back to the element that had it before the banner, else to
-the page's `<main>` (given `tabindex="-1"` only while it has focus), and a polite live region
-(part `status`) says "Analytics accepted." or "Analytics declined.".
+the page's `<main>` (or `role="main"`; the document's own, else the first inside a shadow tree, such
+as the one `idg-layout` draws; given `tabindex="-1"` only while it has focus), and a polite live
+region (part `status`) says "Analytics accepted." or "Analytics declined.".
 
 Its buttons never shrink below their longest word and padding (`min-inline-size: min-content`),
 whatever share of the row they are given: where two do not fit side by side the row breaks, and where
@@ -1721,9 +1770,13 @@ shown (part `decided`), formatted with `Intl.DateTimeFormat` in the language of 
 looked for through shadow roots.
 
 `modal` draws it in an `idg-dialog` (which holds and restores focus and closes on Escape,
-dropping an unsaved edit, which the live region says politely); `open()` (resolves `true`, or
-`false` without a consent object) and `close()` control the dialog. Not modal, `open()` moves
-focus to the heading and `close()` does nothing. A successful save or erase in a dialog closes it
+dropping an unsaved edit, which the live region says politely); `open(opener?)` (resolves `true`,
+or `false` without a consent object) and `close()` control the dialog. Focus goes back to `opener`
+when the dialog closes, where it is given (the banner's "Choose" gives its own button), else to what
+had focus as it opened, and where that is gone to the page's main landmark as the banner does. Not modal, `open()` moves
+focus to the heading and `close()` does nothing. In the dialog each action button is at least as
+wide as its longest word, so a narrow window with large text scrolls the dialog rather than
+breaking a word across lines. A successful save or erase in a dialog closes it
 and is said politely (part `status`). Props `consent`, `labels` (`ConsentPreferencesLabels`),
 `modal`, `heading-level`. Event `idgConsentChange` (`{ state }`, after a save or an erase made
 here). Parts `panel`, `heading`, `categories`, `necessary`, `analytics`, `signal`, `decided`,

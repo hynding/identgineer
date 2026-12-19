@@ -50,14 +50,14 @@ export class SiteSandboxSnippets {
   private readonly codes: Partial<Record<Framework, HTMLElement>> = {};
   private statusTimer: ReturnType<typeof setTimeout> | undefined;
 
-  // After the first render and not before it: a tab list that is given a different tab than the first
-  // as it is drawn keeps the first tab's `aria-selected` (issue 103, found when hydrating a prerendered
-  // panel), so the choice is made as a later change, which the tabs follow as they do a click.
-  componentDidLoad() {
+  componentWillLoad() {
     this.framework = readFrameworkPreference(
       pageStorage,
       this.tabs.map((tab) => tab.framework),
     );
+  }
+
+  componentDidLoad() {
     if (this.takeFocus) void this.focusOpenTab();
   }
 

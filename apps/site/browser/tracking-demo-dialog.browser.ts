@@ -85,8 +85,8 @@ async function expectFocusOn(
 
 // Focus goes into the dialog when it opens and comes back to what opened it when it closes, by
 // Escape, by Save and by a withdrawal and its confirmation, from both of the places that open it.
-// Where the opener has gone (the consent question is answered by saving), focus goes to the heading
-// of the section that held it, which the page names, and never to the body.
+// Where the opener has gone (the consent question is answered by saving), focus goes to the page's
+// main landmark, which the layout draws in its shadow tree, and never to the body.
 LAYOUTS.forEach((layout, layoutIndex) => {
   test(
     `the tracking demo's preferences with ${layout} take focus when they open and give it back to what opened them when they close`,
@@ -103,7 +103,7 @@ LAYOUTS.forEach((layout, layoutIndex) => {
       await expect(preferencesDialog(page)).toBeHidden();
       await expectFocusOn(page, choose, "after Escape from the question's button");
 
-      // Saving a choice answers the question, so its button is gone: focus goes to the section's heading.
+      // Saving a choice answers the question, so its button is gone: focus goes to the main landmark.
       await openFrom(page, choose);
       await click(page, demoPreferences(page).getByRole("switch"));
       await click(page, save(page));
@@ -111,7 +111,7 @@ LAYOUTS.forEach((layout, layoutIndex) => {
       await expect(consentButton(page, "Choose for the demo")).toHaveCount(0);
       await expectFocusOn(
         page,
-        page.locator("#tracking-consent"),
+        page.locator("idg-layout main"),
         "after Save, the opener being gone",
       );
 
@@ -454,8 +454,8 @@ LAYOUTS.forEach((layout, layoutIndex) => {
 });
 
 // A browser that does not focus a button when it is clicked (Safari's) must still get focus back on
-// the page's own button when the dialog it opened closes, so the page puts focus on the button
-// before it opens the dialog. The click here is the programmatic one, which moves no focus.
+// the page's own button when the dialog it opened closes, so the page names the button as the
+// opener. The click here is the programmatic one, which moves no focus.
 test(
   "the tracking demo's preferences give focus back to the page's own button after a click that does not focus it",
   TAG,
@@ -474,17 +474,6 @@ test(
     await expect(preferencesDialog(page)).toBeHidden();
     await expectFocusOn(page, choices, "after Escape, the click not having focused the button");
   },
-);
-
-/**
- * The pairs of design and UX mode in which the library's own heading breaks "choices" at 320px and
- * 100%, whatever the title says: in the focus mode its type is the largest, and its size and
- * hyphenation are the library's (issue 115 tracks them). With Inter that is pixel and brutalist; on a
- * machine without it, as CI is, the face it falls back to is wider and flat, glass and outline break
- * as well. Every other pair is held whole, which "Demo analytics choices" did not do in any design.
- */
-const LIBRARY_HEADING_BREAKS = new Set(
-  ["brutalist", "flat", "glass", "outline", "pixel"].map((design) => `${design}/focus`),
 );
 
 /** The words of the open dialog's title that sit on more than one line. */
@@ -521,7 +510,6 @@ DESIGNS.forEach((design, designIndex) => {
       const problems: string[] = [];
       await page.setViewportSize(NARROW);
       for (const ux of UX_MODES) {
-        if (LIBRARY_HEADING_BREAKS.has(`${design}/${ux}`)) continue;
         const layout = LAYOUTS[(designIndex + UX_MODES.indexOf(ux)) % LAYOUTS.length] ?? "top-bar";
         await openDemo(page, {
           frozen: false,

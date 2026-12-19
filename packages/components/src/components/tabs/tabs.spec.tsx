@@ -137,6 +137,49 @@ describe("idg-tabs selection state", () => {
     expect(panels(root).map((panel) => panel.selected)).toEqual([false, true]);
   });
 
+  // A page drawn on the server writes the tab's state on its host, and a page that chooses another
+  // tab as it hydrates (a saved preference) must not keep what the server wrote.
+  it("replaces the state a server wrote on the tabs when it selects another one as it is drawn", async () => {
+    const { root } = await render(
+      <idg-tabs value="billing">
+        <idg-tab value="overview" selected aria-selected="true" tabindex="0">
+          Overview
+        </idg-tab>
+        <idg-tab value="billing" aria-selected="false" tabindex="-1">
+          Billing
+        </idg-tab>
+        <idg-tab-panel value="overview" selected>
+          O
+        </idg-tab-panel>
+        <idg-tab-panel value="billing" hidden>
+          B
+        </idg-tab-panel>
+      </idg-tabs>,
+    );
+    const drawn = tabs(root).map((tab) => [
+      tab.getAttribute("aria-selected"),
+      tab.getAttribute("tabindex"),
+      tab.hasAttribute("selected"),
+    ]);
+    expect(drawn).toEqual([
+      ["false", "-1", false],
+      ["true", "0", true],
+    ]);
+    expect(panels(root).map((panel) => panel.hidden)).toEqual([true, false]);
+  });
+
+  it("replaces a disabled state a server wrote on a tab that is no longer disabled", async () => {
+    const { root } = await render(
+      <idg-tabs>
+        <idg-tab value="a" aria-disabled="true">
+          A
+        </idg-tab>
+        <idg-tab-panel value="a">A</idg-tab-panel>
+      </idg-tabs>,
+    );
+    expect(tabAt(root, 0).hasAttribute("aria-disabled")).toBe(false);
+  });
+
   it("falls back to the first enabled tab for a value that matches none, or a disabled one", async () => {
     for (const value of ["nothing", "settings"]) {
       const { root } = await render(

@@ -7,7 +7,7 @@ const HEADER =
   "   shadow root by the components package's scripts/button-look.ts. Do not edit. */\n";
 
 describe("idg-button's look for a native element", () => {
-  it("gives the host's rules and the control's to one element, and each size and variant a class of its own, in their order", () => {
+  it("gives the host's rules and the control's to one element, and each size and variant a class of its own, in their order, with their values minified as the build minifies the component's", () => {
     expect(
       buttonLook([
         {
@@ -81,12 +81,12 @@ describe("idg-button's look for a native element", () => {
     ).toBe(
       HEADER +
         [
-          ".idg-button-look{scroll-margin-block-start:var(--m, 0px)}",
+          ".idg-button-look{scroll-margin-block-start:var(--m,0px)}",
           ".idg-button-look{display:inline-flex}",
           ".idg-button-look[hidden]{display:none}",
-          ".idg-button-look{--_lift:calc(var(--lift) * var(--on));font-weight:600}",
+          ".idg-button-look{--_lift:calc(var(--lift)*var(--on));font-weight:600}",
           ".idg-button-look:focus-visible{outline-width:2px}",
-          ".idg-button-look{min-block-size:max( var(--a), calc(var(--b) * var(--_height-scale)) )}",
+          ".idg-button-look{min-block-size:max(var(--a),calc(var(--b)*var(--_height-scale)))}",
           ".idg-button-look-sm{--_height-scale:0.8}",
           ".idg-button-look-ghost{background:transparent}",
           '.idg-button-look-secondary:not(:disabled):not([aria-disabled="true"]):hover,.idg-button-look-ghost:not(:disabled):not([aria-disabled="true"]):hover{color:red}',
@@ -145,6 +145,30 @@ describe("idg-button's look for a native element", () => {
     ).toBe(
       `${HEADER}@media (forced-colors: active){.idg-button-look-primary{outline-style:none}}\n`,
     );
+  });
+
+  it("leaves out the control's position, which only makes it the spinner's containing block, and keeps it anywhere else", () => {
+    expect(
+      buttonLook([
+        {
+          file: "button.css",
+          css: [
+            ".control {",
+            "  position: relative;",
+            "  color: red;",
+            "}",
+            "",
+            ".control {",
+            "  position: relative;",
+            "}",
+            "",
+            ".variant-ghost {",
+            "  position: relative;",
+            "}",
+          ].join("\n"),
+        },
+      ]),
+    ).toBe(`${HEADER}.idg-button-look{color:red}\n.idg-button-look-ghost{position:relative}\n`);
   });
 
   it("keeps only the sizes and variants a page chooses, and the selectors of a list that name them", () => {
@@ -332,7 +356,7 @@ describe("idg-button's look for a native element", () => {
         },
       ]),
     ).toBe(
-      `${HEADER}.idg-button-look{--x:"a;b";background-image:url("a;b.png"), linear-gradient( red, blue );content:'two  spaces\\';  '}\n`,
+      `${HEADER}.idg-button-look{--x:"a;b";background-image:url("a;b.png"),linear-gradient(red,blue);content:'two  spaces\\';  '}\n`,
     );
   });
 

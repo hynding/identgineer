@@ -360,6 +360,7 @@ dist/collection/utils/format-date-time.js
 dist/collection/utils/format-number.js
 dist/collection/utils/grow-sizer.js
 dist/collection/utils/heading-level.js
+dist/collection/utils/host-attributes.js
 dist/collection/utils/implicit-submission.js
 dist/collection/utils/initials.js
 dist/collection/utils/language.js
@@ -415,6 +416,7 @@ dist/components/guide-entry.js
 dist/components/guide-labels.js
 dist/components/guide-swatches.js
 dist/components/heading-level.js
+dist/components/host-attributes.js
 dist/components/icon.js
 dist/components/identity-error.js
 dist/components/idg-accordion-item.d.ts
@@ -794,6 +796,7 @@ dist/types/utils/format-date-time.d.ts
 dist/types/utils/format-number.d.ts
 dist/types/utils/grow-sizer.d.ts
 dist/types/utils/heading-level.d.ts
+dist/types/utils/host-attributes.d.ts
 dist/types/utils/implicit-submission.d.ts
 dist/types/utils/initials.d.ts
 dist/types/utils/language.d.ts

@@ -674,7 +674,9 @@ export namespace Components {
      * `loading` adds `aria-busy`; an `unavailable` or loading button has `aria-disabled`.
      * @a11yKeyboard Tab focuses it; Enter and Space activate a button, and Enter follows a link.
      * `disabled` takes it out of the tab order; `unavailable` and `loading` keep it focusable and
-     * make a press do nothing. A submit or reset button acts on its form.
+     * make a press do nothing. A submit or reset button acts on its form. As its form's default
+     * button (its first submit button) it is what Enter in a single-line field of the form presses,
+     * and one that is disabled, busy or unavailable submits nothing.
      * @a11yName Named by its default slot. The spinner and a `shortcut` hint are hidden from assistive
      * technology, and `shortcut` is also given as `aria-keyshortcuts`. `accessible-description` is
      * read as its description, not part of its name.
@@ -972,7 +974,8 @@ export namespace Components {
      * closes it and returns focus to what opened it. Erase asks for a confirmation with its own two
      * buttons: focus goes to the one that keeps the choice, and keeping it returns focus to Erase,
      * in a modal as without one. A confirmed Erase returns focus to Erase when there is no modal; in a
-     * modal it closes the dialog, as Save does, and focus goes to what opened it, or to the page's
+     * modal it closes the dialog, as Save does, and focus goes to what opened it (the opener passed to
+     * `open()`, else what had focus as it opened), or to the page's
      * `main` landmark where that is no longer on the page (to the body where the page has no `main`).
      * @a11yName The switch is named "Analytics" and described by its explanation, and by the privacy
      * signal's note when one holds it off. Necessary storage is written as text, never as a control.
@@ -1005,8 +1008,9 @@ export namespace Components {
         "modal": boolean;
         /**
           * Opens the dialog when `modal`; otherwise moves focus to the panel's heading. Without a consent object there is nothing to choose, so it does nothing and says `false`.
+          * @param opener - The element that opened the dialog, which focus goes back to when it closes; by default what has focus as it opens. A browser that does not focus a button it clicks (Safari) leaves focus on the page's body, which is no place to give it back to.
          */
-        "open": () => Promise<boolean>;
+        "open": (opener?: HTMLElement) => Promise<boolean>;
     }
     /**
      * A block at least as tall as `min-height` that centres its content, with optional regions pinned
@@ -1042,7 +1046,8 @@ export namespace Components {
      * scroll is not locked. With `alert` it is an `alertdialog` described by its body.
      * @a11yKeyboard Focus moves in when it opens (to the first `autofocus` element, else the first
      * focusable element, else the dialog). When it closes, a modal dialog returns focus to what
-     * opened it; a non-modal one only if focus was inside it. Where the opener is gone, focus goes to
+     * opened it (the opener passed to `showModal()` or `show()`, else what had focus as it opened); a
+     * non-modal one only if focus was inside it. Where the opener is gone, focus goes to
      * the first focusable element of the nearest part of the page still there. Escape and the close
      * button dismiss it when `dismissible` (Escape does nothing otherwise); a click on the backdrop
      * dismisses a modal one when `close-on-backdrop` is also set. `idgCancel` can prevent any of
@@ -1093,13 +1098,15 @@ export namespace Components {
          */
         "open": boolean;
         /**
-          * Opens the dialog without a modal: the page stays usable and focus is not contained.
+          * Opens the dialog without a modal: the page stays usable and focus is not contained. Focus goes back to `opener` when it closes, where given, else to what had focus as it opened.
+          * @param opener - The element that opened the dialog. A browser that does not focus a button it clicks (Safari) leaves focus on the page's body, which is no place to give it back to.
          */
-        "show": () => Promise<void>;
+        "show": (opener?: HTMLElement) => Promise<void>;
         /**
-          * Opens the dialog as a modal: the rest of the page is inert until it closes.
+          * Opens the dialog as a modal: the rest of the page is inert until it closes. Focus goes back to `opener` when it closes, where given, else to what had focus as it opened.
+          * @param opener - The element that opened the dialog. A browser that does not focus a button it clicks (Safari) leaves focus on the page's body, which is no place to give it back to.
          */
-        "showModal": () => Promise<void>;
+        "showModal": (opener?: HTMLElement) => Promise<void>;
         /**
           * Width: `sm`, `md`, `lg`, or `full` for the whole viewport less a margin.
           * @default "md"
@@ -1801,8 +1808,10 @@ export namespace Components {
      * @a11yKeyboard Native controls in document order: Tab moves and Enter submits a form, and in
      * either form a field left empty or refused takes focus (the first one in error). Every session
      * but the current device's has a button to sign it out, named with the device's name for a screen
-     * reader, and there is one to sign out everywhere. While signed out nothing here takes focus, and
-     * while the client does not know yet a skeleton stands in.
+     * reader, and there is one to sign out everywhere. Once a session is signed out its row goes, and
+     * focus moves to the next session's button, else the previous one's, else the sessions heading.
+     * While signed out nothing here takes focus, and while the client does not know yet a skeleton
+     * stands in.
      * @a11yName Each field has a visible label and its error tied to it; the current device is marked
      * with a badge in text. A saved form, a failed attempt and a signed-out session are announced
      * through an alert or a polite status.
@@ -3410,7 +3419,9 @@ declare global {
      * `loading` adds `aria-busy`; an `unavailable` or loading button has `aria-disabled`.
      * @a11yKeyboard Tab focuses it; Enter and Space activate a button, and Enter follows a link.
      * `disabled` takes it out of the tab order; `unavailable` and `loading` keep it focusable and
-     * make a press do nothing. A submit or reset button acts on its form.
+     * make a press do nothing. A submit or reset button acts on its form. As its form's default
+     * button (its first submit button) it is what Enter in a single-line field of the form presses,
+     * and one that is disabled, busy or unavailable submits nothing.
      * @a11yName Named by its default slot. The spinner and a `shortcut` hint are hidden from assistive
      * technology, and `shortcut` is also given as `aria-keyshortcuts`. `accessible-description` is
      * read as its description, not part of its name.
@@ -3562,7 +3573,8 @@ declare global {
      * closes it and returns focus to what opened it. Erase asks for a confirmation with its own two
      * buttons: focus goes to the one that keeps the choice, and keeping it returns focus to Erase,
      * in a modal as without one. A confirmed Erase returns focus to Erase when there is no modal; in a
-     * modal it closes the dialog, as Save does, and focus goes to what opened it, or to the page's
+     * modal it closes the dialog, as Save does, and focus goes to what opened it (the opener passed to
+     * `open()`, else what had focus as it opened), or to the page's
      * `main` landmark where that is no longer on the page (to the body where the page has no `main`).
      * @a11yName The switch is named "Analytics" and described by its explanation, and by the privacy
      * signal's note when one holds it off. Necessary storage is written as text, never as a control.
@@ -3618,7 +3630,8 @@ declare global {
      * scroll is not locked. With `alert` it is an `alertdialog` described by its body.
      * @a11yKeyboard Focus moves in when it opens (to the first `autofocus` element, else the first
      * focusable element, else the dialog). When it closes, a modal dialog returns focus to what
-     * opened it; a non-modal one only if focus was inside it. Where the opener is gone, focus goes to
+     * opened it (the opener passed to `showModal()` or `show()`, else what had focus as it opened); a
+     * non-modal one only if focus was inside it. Where the opener is gone, focus goes to
      * the first focusable element of the nearest part of the page still there. Escape and the close
      * button dismiss it when `dismissible` (Escape does nothing otherwise); a click on the backdrop
      * dismisses a modal one when `close-on-backdrop` is also set. `idgCancel` can prevent any of
@@ -4067,8 +4080,10 @@ declare global {
      * @a11yKeyboard Native controls in document order: Tab moves and Enter submits a form, and in
      * either form a field left empty or refused takes focus (the first one in error). Every session
      * but the current device's has a button to sign it out, named with the device's name for a screen
-     * reader, and there is one to sign out everywhere. While signed out nothing here takes focus, and
-     * while the client does not know yet a skeleton stands in.
+     * reader, and there is one to sign out everywhere. Once a session is signed out its row goes, and
+     * focus moves to the next session's button, else the previous one's, else the sessions heading.
+     * While signed out nothing here takes focus, and while the client does not know yet a skeleton
+     * stands in.
      * @a11yName Each field has a visible label and its error tied to it; the current device is marked
      * with a badge in text. A saved form, a failed attempt and a signed-out session are announced
      * through an alert or a polite status.
@@ -5412,7 +5427,9 @@ declare namespace LocalJSX {
      * `loading` adds `aria-busy`; an `unavailable` or loading button has `aria-disabled`.
      * @a11yKeyboard Tab focuses it; Enter and Space activate a button, and Enter follows a link.
      * `disabled` takes it out of the tab order; `unavailable` and `loading` keep it focusable and
-     * make a press do nothing. A submit or reset button acts on its form.
+     * make a press do nothing. A submit or reset button acts on its form. As its form's default
+     * button (its first submit button) it is what Enter in a single-line field of the form presses,
+     * and one that is disabled, busy or unavailable submits nothing.
      * @a11yName Named by its default slot. The spinner and a `shortcut` hint are hidden from assistive
      * technology, and `shortcut` is also given as `aria-keyshortcuts`. `accessible-description` is
      * read as its description, not part of its name.
@@ -5722,7 +5739,8 @@ declare namespace LocalJSX {
      * closes it and returns focus to what opened it. Erase asks for a confirmation with its own two
      * buttons: focus goes to the one that keeps the choice, and keeping it returns focus to Erase,
      * in a modal as without one. A confirmed Erase returns focus to Erase when there is no modal; in a
-     * modal it closes the dialog, as Save does, and focus goes to what opened it, or to the page's
+     * modal it closes the dialog, as Save does, and focus goes to what opened it (the opener passed to
+     * `open()`, else what had focus as it opened), or to the page's
      * `main` landmark where that is no longer on the page (to the body where the page has no `main`).
      * @a11yName The switch is named "Analytics" and described by its explanation, and by the privacy
      * signal's note when one holds it off. Necessary storage is written as text, never as a control.
@@ -5788,7 +5806,8 @@ declare namespace LocalJSX {
      * scroll is not locked. With `alert` it is an `alertdialog` described by its body.
      * @a11yKeyboard Focus moves in when it opens (to the first `autofocus` element, else the first
      * focusable element, else the dialog). When it closes, a modal dialog returns focus to what
-     * opened it; a non-modal one only if focus was inside it. Where the opener is gone, focus goes to
+     * opened it (the opener passed to `showModal()` or `show()`, else what had focus as it opened); a
+     * non-modal one only if focus was inside it. Where the opener is gone, focus goes to
      * the first focusable element of the nearest part of the page still there. Escape and the close
      * button dismiss it when `dismissible` (Escape does nothing otherwise); a click on the backdrop
      * dismisses a modal one when `close-on-backdrop` is also set. `idgCancel` can prevent any of
@@ -6559,8 +6578,10 @@ declare namespace LocalJSX {
      * @a11yKeyboard Native controls in document order: Tab moves and Enter submits a form, and in
      * either form a field left empty or refused takes focus (the first one in error). Every session
      * but the current device's has a button to sign it out, named with the device's name for a screen
-     * reader, and there is one to sign out everywhere. While signed out nothing here takes focus, and
-     * while the client does not know yet a skeleton stands in.
+     * reader, and there is one to sign out everywhere. Once a session is signed out its row goes, and
+     * focus moves to the next session's button, else the previous one's, else the sessions heading.
+     * While signed out nothing here takes focus, and while the client does not know yet a skeleton
+     * stands in.
      * @a11yName Each field has a visible label and its error tied to it; the current device is marked
      * with a badge in text. A saved form, a failed attempt and a signed-out session are announced
      * through an alert or a polite status.
@@ -8492,7 +8513,9 @@ declare module "@stencil/core" {
              * `loading` adds `aria-busy`; an `unavailable` or loading button has `aria-disabled`.
              * @a11yKeyboard Tab focuses it; Enter and Space activate a button, and Enter follows a link.
              * `disabled` takes it out of the tab order; `unavailable` and `loading` keep it focusable and
-             * make a press do nothing. A submit or reset button acts on its form.
+             * make a press do nothing. A submit or reset button acts on its form. As its form's default
+             * button (its first submit button) it is what Enter in a single-line field of the form presses,
+             * and one that is disabled, busy or unavailable submits nothing.
              * @a11yName Named by its default slot. The spinner and a `shortcut` hint are hidden from assistive
              * technology, and `shortcut` is also given as `aria-keyshortcuts`. `accessible-description` is
              * read as its description, not part of its name.
@@ -8593,7 +8616,8 @@ declare module "@stencil/core" {
              * closes it and returns focus to what opened it. Erase asks for a confirmation with its own two
              * buttons: focus goes to the one that keeps the choice, and keeping it returns focus to Erase,
              * in a modal as without one. A confirmed Erase returns focus to Erase when there is no modal; in a
-             * modal it closes the dialog, as Save does, and focus goes to what opened it, or to the page's
+             * modal it closes the dialog, as Save does, and focus goes to what opened it (the opener passed to
+             * `open()`, else what had focus as it opened), or to the page's
              * `main` landmark where that is no longer on the page (to the body where the page has no `main`).
              * @a11yName The switch is named "Analytics" and described by its explanation, and by the privacy
              * signal's note when one holds it off. Necessary storage is written as text, never as a control.
@@ -8626,7 +8650,8 @@ declare module "@stencil/core" {
              * scroll is not locked. With `alert` it is an `alertdialog` described by its body.
              * @a11yKeyboard Focus moves in when it opens (to the first `autofocus` element, else the first
              * focusable element, else the dialog). When it closes, a modal dialog returns focus to what
-             * opened it; a non-modal one only if focus was inside it. Where the opener is gone, focus goes to
+             * opened it (the opener passed to `showModal()` or `show()`, else what had focus as it opened); a
+             * non-modal one only if focus was inside it. Where the opener is gone, focus goes to
              * the first focusable element of the nearest part of the page still there. Escape and the close
              * button dismiss it when `dismissible` (Escape does nothing otherwise); a click on the backdrop
              * dismisses a modal one when `close-on-backdrop` is also set. `idgCancel` can prevent any of
@@ -8898,8 +8923,10 @@ declare module "@stencil/core" {
              * @a11yKeyboard Native controls in document order: Tab moves and Enter submits a form, and in
              * either form a field left empty or refused takes focus (the first one in error). Every session
              * but the current device's has a button to sign it out, named with the device's name for a screen
-             * reader, and there is one to sign out everywhere. While signed out nothing here takes focus, and
-             * while the client does not know yet a skeleton stands in.
+             * reader, and there is one to sign out everywhere. Once a session is signed out its row goes, and
+             * focus moves to the next session's button, else the previous one's, else the sessions heading.
+             * While signed out nothing here takes focus, and while the client does not know yet a skeleton
+             * stands in.
              * @a11yName Each field has a visible label and its error tied to it; the current device is marked
              * with a badge in text. A saved form, a failed attempt and a signed-out session are announced
              * through an alert or a polite status.
