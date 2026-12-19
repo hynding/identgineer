@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { describe, expect, it } from "vitest";
 import {
   refuseTokensFromBeforeCredentialChanges,
@@ -11,9 +12,11 @@ import emailExtension from "../protected/src/extensions/email/strapi-server";
 // Strapi's users-permissions tokens are stateless: one issued before a password change, a reset or
 // a change of address would work until it expires. cms/protected keeps, in Strapi's core store, the
 // second an account's credentials last changed and refuses, as an invalid token, every token issued
-// in or before it, as strapi-php ends every session then (cms/protected/README.md). The token the
-// change itself answers with is taken at once, with no wait: in legacy-support it is issued for the
-// second after, in refresh mode its session is the only one left. Against an in-memory Strapi.
+// in or before it, as strapi-php ends every session then (cms/protected/README.md); in refresh mode
+// it also ends the account's sessions, wherever the change was made. The token the change itself
+// answers with is taken at once, with no wait: in legacy-support the request that made the change
+// issues it for the second after, in refresh mode its session is the only one left. Against an
+// in-memory Strapi.
 
 const USER = "plugin::users-permissions.user";
 const JWT = "plugin::users-permissions.jwt";
@@ -34,6 +37,10 @@ const fakeStrapi = (mode: "legacy-support" | "refresh" = "legacy-support") => {
   let clock = NOON + 250;
   const sessions = new Set<string>();
   const sessionChecks: string[] = [];
+  // Each account's password as it was written when its sessions were ended.
+  const invalidated: [string, unknown][] = [];
+  // Strapi runs every request in an async context whose store is the request's Koa context.
+  const requests = new AsyncLocalStorage<object>();
   const users = new Map<number, Row>();
   const reads: Row[] = [];
   const stored = new Map<string, unknown>();
@@ -73,8 +80,14 @@ const fakeStrapi = (mode: "legacy-support" | "refresh" = "legacy-support") => {
           sessionChecks.push(sessionId);
           return Promise.resolve(sessions.has(sessionId));
         },
+        invalidateRefreshToken(userId) {
+          invalidated.push([userId, users.get(Number(userId))?.password]);
+          sessions.clear();
+          return Promise.resolve();
+        },
       };
     },
+    requestContext: { get: () => requests.getStore() },
     db: {
       lifecycles: {
         subscribe(given) {
@@ -129,11 +142,18 @@ const fakeStrapi = (mode: "legacy-support" | "refresh" = "legacy-support") => {
 
   const time: CredentialClock = { now: () => clock };
 
-  /** An update as Strapi's query engine runs it: the lifecycles around the write. */
+  /** An update as Strapi's query engine runs it: the lifecycles around the write, sharing a state. */
   const update = async (id: number, data: Row): Promise<void> => {
-    const event = { model: { uid: USER }, params: { where: { id }, data: { ...data } }, state: {} };
-    await subscriber?.beforeUpdate?.(event);
-    Object.assign(users.get(id) ?? {}, event.params.data);
+    const params = { where: { id }, data: { ...data } };
+    const state: Row = {};
+    await subscriber?.beforeUpdate?.({ params, state });
+    const row = users.get(id);
+    Object.assign(row ?? {}, params.data);
+    await subscriber?.afterUpdate?.({
+      params,
+      state,
+      result: row === undefined ? null : { ...row },
+    });
   };
 
   /** A delete as Strapi's query engine runs it: the row gone, then its lifecycle. */
@@ -157,10 +177,13 @@ const fakeStrapi = (mode: "legacy-support" | "refresh" = "legacy-support") => {
     storeReads,
     sessions,
     sessionChecks,
+    invalidated,
     update,
     remove,
     ask,
     issue: (id: number) => jwt.issue({ id }) as string,
+    /** Runs `work` as one request: what it does shares that request's context. */
+    request: <T>(work: () => T): T => requests.run({}, work),
     later: (milliseconds: number) => {
       clock += milliseconds;
     },
@@ -193,30 +216,58 @@ describe("tokens from before an account's last change of credentials, on Strapi"
   it("answers a password change at once, and takes the token it answers with, issued for the second after", async () => {
     const fake = setUp();
     const before = fake.time.now();
-    await fake.update(1, { password: "new" });
+    const fresh = await fake.request(async () => {
+      await fake.update(1, { password: "new" });
+      return fake.issue(1);
+    });
     expect(fake.time.now()).toBe(before);
     expect(fake.stored.get("1")).toBe(second(NOON));
-    const fresh = fake.issue(1);
     expect(
       JSON.parse(Buffer.from(fresh.split(".")[1] ?? "", "base64url").toString()),
     ).toMatchObject({ id: 1, iat: second(NOON) + 1 });
     await expect(fake.ask(fresh)).resolves.toMatchObject({ id: 1 });
-    // Another account's token, issued in that second, keeps its own issue time.
-    expect(fake.issue(2)).toBe(tokenOf({ id: 2, iat: second(NOON) }));
-    // A second later the issue time is the clock's again.
+  });
+
+  it("issues for the second after only the tokens of the request that made the change", async () => {
+    const fake = setUp();
+    const change = { done: false };
+    const [own, others] = await fake.request(async () => {
+      await fake.update(1, { password: "new" });
+      change.done = true;
+      // Another account's token, issued in that request and second, keeps its own issue time.
+      return [fake.issue(1), fake.issue(2)];
+    });
+    expect(change.done).toBe(true);
+    expect(own).toBe(tokenOf({ id: 1, iat: second(NOON) + 1 }));
+    expect(others).toBe(tokenOf({ id: 2, iat: second(NOON) }));
+    // A sign-in in that second, its password checked before the write, is issued at its own time
+    // and refused, from another request or from none.
+    const signIn = fake.request(() => fake.issue(1));
+    expect(signIn).toBe(tokenOf({ id: 1, iat: second(NOON) }));
+    expect(fake.issue(1)).toBe(signIn);
+    await expect(fake.ask(signIn)).rejects.toThrow("Invalid token.");
+    await expect(fake.ask(own)).resolves.toMatchObject({ id: 1 });
+    // A second later the change's own request issues at the clock's time again.
     fake.later(1000);
-    expect(fake.issue(1)).toBe(tokenOf({ id: 1, iat: second(NOON) + 1 }));
+    await fake.request(async () => {
+      await fake.update(2, { password: "new" });
+      fake.later(1000);
+      expect(fake.issue(2)).toBe(tokenOf({ id: 2, iat: second(NOON) + 2 }));
+    });
   });
 
   it("refuses the token a change answered with once a second change follows in its second", async () => {
     const fake = setUp();
-    await fake.update(1, { password: "new" });
-    const first = fake.issue(1);
-    await fake.update(1, { resetPasswordToken: null, password: "newer" });
+    const changeAndIssue = (data: Row) =>
+      fake.request(async () => {
+        await fake.update(1, data);
+        return fake.issue(1);
+      });
+    const first = await changeAndIssue({ password: "new" });
+    const later = await changeAndIssue({ resetPasswordToken: null, password: "newer" });
     // The first change's token was issued for the second after it: the stamp moves past it.
     expect(fake.stored.get("1")).toBe(second(NOON) + 1);
     await expect(fake.ask(first)).rejects.toThrow("Invalid token.");
-    const later = fake.issue(1);
     expect(later).toBe(tokenOf({ id: 1, iat: second(NOON) + 2 }));
     await expect(fake.ask(later)).resolves.toMatchObject({ id: 1 });
   });
@@ -231,9 +282,12 @@ describe("tokens from before an account's last change of credentials, on Strapi"
   it("stamps a reset, which writes the password with its code cleared, as a change", async () => {
     const fake = setUp();
     const earlier = fake.issue(1);
-    await fake.update(1, { resetPasswordToken: null, password: "new" });
+    const fresh = await fake.request(async () => {
+      await fake.update(1, { resetPasswordToken: null, password: "new" });
+      return fake.issue(1);
+    });
     await expect(fake.ask(earlier)).rejects.toThrow("Invalid token.");
-    await expect(fake.ask(fake.issue(1))).resolves.toMatchObject({ id: 1 });
+    await expect(fake.ask(fresh)).resolves.toMatchObject({ id: 1 });
   });
 
   it("stamps a change of address, not a save of the same address in another case, nor other writes", async () => {
@@ -291,6 +345,31 @@ describe("tokens from before an account's last change of credentials, on Strapi"
     await fake.update(2, { password: "new" });
     await fake.remove(1);
     expect([...fake.stored.keys()]).toEqual(["2"]);
+    // An account made again with its id, in that second, is issued tokens at their own time.
+    fake.account(1);
+    const token = fake.issue(1);
+    expect(token).toBe(tokenOf({ id: 1, iat: second(NOON) }));
+    await expect(fake.ask(token)).resolves.toMatchObject({ id: 1 });
+  });
+
+  it("ends the account's sessions in refresh mode once a change of credentials is written, wherever it is made", async () => {
+    const fake = setUp("refresh");
+    // As the Content Manager writes: no controller of users-permissions around it.
+    await fake.update(1, { password: "set-by-an-administrator" });
+    await fake.update(2, { email: "moved@example.com" });
+    expect(fake.invalidated).toEqual([
+      ["1", "set-by-an-administrator"],
+      ["2", "hashed"],
+    ]);
+    await fake.update(1, { email: "USER1@example.com", blocked: false });
+    await fake.update(1, { password: null });
+    expect(fake.invalidated).toHaveLength(2);
+  });
+
+  it("leaves sessions to Strapi in legacy-support, which has none", async () => {
+    const fake = setUp();
+    await fake.update(1, { password: "new" });
+    expect(fake.invalidated).toEqual([]);
   });
 
   it("refuses a token without an issue time once the account's credentials have changed", async () => {
