@@ -343,6 +343,53 @@
         { "type": "dateTime", "name": "withdrawnAt" }
       ],
       "options": { "timestamps": true, "apiActions": ["list", "read"] }
+    },
+    {
+      "name": "EmailChange",
+      "kind": "collection",
+      "names": {
+        "display": "Email change",
+        "plural": "Email changes",
+        "collection": "email-changes"
+      },
+      "description": "An account's change of address, waiting for its confirmation from the new address. The server alone writes it; its owner reads and cancels it.",
+      "fields": [
+        {
+          "type": "relation",
+          "name": "owner",
+          "relationKind": "manyToOne",
+          "target": "User",
+          "required": true
+        },
+        {
+          "type": "email",
+          "name": "newEmail",
+          "required": true,
+          "maxLength": 254,
+          "writable": false
+        },
+        {
+          "type": "string",
+          "name": "tokenHash",
+          "required": true,
+          "private": true,
+          "writable": false,
+          "unique": true,
+          "minLength": 64,
+          "maxLength": 64
+        },
+        {
+          "type": "string",
+          "name": "passwordFingerprint",
+          "required": true,
+          "private": true,
+          "writable": false,
+          "minLength": 64,
+          "maxLength": 64
+        },
+        { "type": "dateTime", "name": "expiresAt", "required": true, "writable": false }
+      ],
+      "options": { "timestamps": true, "apiActions": ["list", "read", "delete"] }
     }
   ],
   "components": [
@@ -468,6 +515,32 @@
       "method": "POST",
       "path": "/properties/:id/ingest-key",
       "throttle": { "perMinute": 10 }
+    },
+    {
+      "name": "RequestEmailChange",
+      "contentType": "EmailChange",
+      "method": "POST",
+      "path": "/account/email-change",
+      "throttle": { "perMinute": 6 },
+      "maxBodyBytes": 8192,
+      "accepts": ["application/json"]
+    },
+    {
+      "name": "ResendEmailChange",
+      "contentType": "EmailChange",
+      "method": "POST",
+      "path": "/account/email-change/resend",
+      "throttle": { "perMinute": 6 }
+    },
+    {
+      "name": "ConfirmEmailChange",
+      "contentType": "EmailChange",
+      "method": "POST",
+      "path": "/account/email-change/confirm",
+      "public": true,
+      "throttle": { "perMinute": 10 },
+      "maxBodyBytes": 4096,
+      "accepts": ["application/json"]
     }
   ],
   "schedules": [{ "name": "PurgeExpiredEvents", "cron": "17 3 * * *" }]
