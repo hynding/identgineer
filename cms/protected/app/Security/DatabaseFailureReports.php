@@ -17,8 +17,8 @@ use Throwable;
  * its SQL with the bindings written in, and the driver's own message, which quotes the refused
  * value on MariaDB and PostgreSQL. During an outage that would put addresses and password hashes
  * from an insert into laravel.log. A failure with a query or driver error anywhere in its chain is
- * logged here instead, by the connection, the SQL with its placeholders (string literals written
- * into it left out) and the error codes, and the default report is skipped; the answer is camis'
+ * logged here instead, by the connection, the SQL with its placeholders (withheld when it may hold
+ * literals: statementOf) and the error codes, and the default report is skipped; the answer is camis'
  * as before. Registered from AppServiceProvider after IngestDatabaseFailures, whose narrower line
  * stays the one logged on the ingestion route. Requests, queued jobs and artisan commands report
  * through the same handler; an exception handler that is not Laravel's has no such hook, so an app
@@ -26,6 +26,9 @@ use Throwable;
  */
 final class DatabaseFailureReports
 {
+    /** The longest statement logged; a query builder's runs far shorter. */
+    private const LONGEST = 4000;
+
     public static function register(ExceptionHandler $handler, bool $servesRequests): void
     {
         if (! $handler instanceof Handler) {
@@ -52,7 +55,7 @@ final class DatabaseFailureReports
         $driverError = null;
         for ($link = $error; $link !== null; $link = $link->getPrevious()) {
             if ($link instanceof QueryException) {
-                return self::kindOf($link, $error).' on connection "'.$link->getConnectionName().'", '.self::codesOf($link->errorInfo, $link->getCode()).': '.self::withoutLiterals($link->getSql());
+                return self::kindOf($link, $error).' on connection "'.$link->getConnectionName().'", '.self::codesOf($link->errorInfo, $link->getCode()).': '.self::statementOf($link->getSql(), $link->getConnectionName());
             }
             $driverError ??= $link instanceof PDOException ? $link : null;
         }
@@ -75,15 +78,39 @@ final class DatabaseFailureReports
     }
 
     /**
-     * The SQL with each quoted string literal shown as '…': the query builder binds values, but
-     * hand-written SQL may hold them. A quote left open hides the rest of the statement.
+     * The SQL as the query builder writes it, values bound to placeholders, in full; otherwise its
+     * first keyword and length alone. No masking of literals reads every dialect reliably (a MySQL
+     * string in double quotes, an apostrophe in a comment, a PostgreSQL literal ending in a
+     * backslash), so a statement that could hold one is withheld: one holding an apostrophe, a
+     * dollar sign (PostgreSQL's dollar quoting), a comment marker, a double quote on MySQL and
+     * MariaDB (a string there) or, elsewhere, a double-quoted token not shaped as a name (SQLite
+     * takes one it finds no column for as a string), or longer than the cap.
      */
-    private static function withoutLiterals(string $sql): string
+    private static function statementOf(string $sql, ?string $connection): string
     {
-        $masked = (string) preg_replace("/'(?:[^'\\\\]|\\\\.|'')*'/s", "\0", $sql);
-        $open = strpos($masked, "'");
-        $kept = $open === false ? $masked : substr($masked, 0, $open)."\0";
+        $withheld = static fn (string $reason): string => '[statement withheld: '.$reason.'] '
+            .(preg_match('/\A\s*([A-Za-z]+)/', $sql, $keyword) === 1 ? strtolower($keyword[1]) : 'unknown')
+            .', '.strlen($sql).' characters';
+        if (strlen($sql) > self::LONGEST) {
+            return $withheld('longer than '.self::LONGEST.' characters');
+        }
 
-        return str_replace("\0", "'…'", $kept);
+        return self::mayHoldLiterals($sql, $connection) ? $withheld('holds a quote, a dollar sign or a comment') : $sql;
+    }
+
+    private static function mayHoldLiterals(string $sql, ?string $connection): bool
+    {
+        foreach (["'", '$', '--', '/*', '#'] as $marker) {
+            if (str_contains($sql, $marker)) {
+                return true;
+            }
+        }
+        $driver = config('database.connections.'.$connection.'.driver');
+        if (in_array($driver, ['mysql', 'mariadb'], true)) {
+            return str_contains($sql, '"');
+        }
+
+        // What remains once each name in double quotes is taken out must hold no double quote.
+        return str_contains((string) preg_replace('/"[A-Za-z_][A-Za-z0-9_]*"/', '', $sql), '"');
     }
 }
