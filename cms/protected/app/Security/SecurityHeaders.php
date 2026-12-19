@@ -8,6 +8,7 @@ use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
+use WeakMap;
 
 /**
  * The response headers of every answer strapi-php sends: the API's, camis' refusals, Laravel's own
@@ -73,9 +74,12 @@ final class SecurityHeaders
         }
     }
 
-    /** The event dispatchers listened on, so that a second call for one adds nothing. */
-    /** @var array<int, true> */
-    private static array $listening = [];
+    /**
+     * The event dispatchers listened on, so that a second call for one adds nothing.
+     *
+     * @var WeakMap<Dispatcher, true>|null
+     */
+    private static ?WeakMap $listening = null;
 
     /**
      * Listens for every answer of the app: from public/index.php as soon as the app exists, before
@@ -85,11 +89,13 @@ final class SecurityHeaders
      */
     public static function listen(Dispatcher $events): void
     {
-        $id = spl_object_id($events);
-        if (isset(self::$listening[$id])) {
+        // Held weakly, by the dispatcher itself: an object id is given again once its object is
+        // freed, so a new app's dispatcher could pass for one already listened to.
+        self::$listening ??= new WeakMap;
+        if (isset(self::$listening[$events])) {
             return;
         }
-        self::$listening[$id] = true;
+        self::$listening[$events] = true;
         $events->listen(RequestHandled::class, self::class);
     }
 
