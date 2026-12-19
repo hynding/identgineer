@@ -4,12 +4,8 @@ declare(strict_types=1);
 
 // strapi-php's check of a property's name over every scalar code point alone, with plain PHP, for
 // invisible-name-table.test.ts: the code points it refuses, as inclusive ranges.
-foreach (['InvisibleNameTable', 'PropertyNames'] as $class) {
-    $path = __DIR__.'/../protected/app/Accounts/'.$class.'.php';
-    if (is_file($path)) {
-        require $path;
-    }
-}
+require __DIR__.'/../protected/app/Accounts/InvisibleNameTable.php';
+require __DIR__.'/../protected/app/Accounts/PropertyNames.php';
 
 use App\Accounts\PropertyNames;
 

@@ -212,6 +212,15 @@ held to `cms/tests/fixtures/property-summary-vectors.json`.
   event; on Strapi, a write past its query engine (knex or SQL). The admin forms
   take any other name of 1 to 80 characters, in any script: the model declares no pattern on the
   name, as strapi-php's Filament form tests a pattern without the `u` flag, byte by byte.
+  Both back ends check one table of code points (`src/middlewares/invisible-name-table.ts` and
+  `app/Accounts/InvisibleNameTable.php`), written by `cms/scripts/invisible-name-table.ts` from
+  Unicode 17.0.0 (the pinned `@unicode/unicode-17.0.0` devDependency) and the hand-listed ranges,
+  not from each runtime's `\p{M}` and `\p{Cf}`, whose Unicode versions differ (PHP's PCRE 10.42 has
+  Unicode 15, Node 22 Unicode 17: 142 code points apart); `cms/tests/invisible-name-table.test.ts`
+  fails while the checked-in tables differ from the script's output, and runs both checks over
+  every scalar code point. The client's check (`@identgineer/tracking`'s `isVisiblePropertyName`)
+  uses the browser's own `\p{M}` and `\p{Cf}` and is advisory: a browser of another Unicode version
+  may send a name the server answers 400, or hold back one it would take.
   `cms/tests/property-name-strapi.test.ts` runs both checks over `@identgineer/tracking`'s
   `property-name-vectors.json`; `PropertyAdminNameTest` saves names through the Filament form.
 - A change of address (`EmailChange`, owned by its account) is asked for with the new address and

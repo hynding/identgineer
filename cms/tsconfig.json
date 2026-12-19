@@ -1,5 +1,5 @@
 {
   "extends": "../tsconfig.base.json",
   "compilerOptions": { "types": ["node"], "allowImportingTsExtensions": true },
-  "include": ["tests", "protected", "vitest.apache.config.ts"]
+  "include": ["tests", "protected", "scripts", "vitest.apache.config.ts"]
 }

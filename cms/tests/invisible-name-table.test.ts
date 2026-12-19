@@ -34,7 +34,7 @@ const rangesWhere = (invisible: (point: number) => boolean): Range[] => {
   for (let point = 0; point <= LAST; point += 1) {
     if (isSurrogate(point) || !invisible(point)) continue;
     const last = ranges.at(-1);
-    if (last !== undefined && last[1] === point - 1) last[1] = point;
+    if (last?.[1] === point - 1) last[1] = point;
     else ranges.push([point, point]);
   }
   return ranges;

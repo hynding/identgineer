@@ -8,51 +8,32 @@
 // app/Hooks/RequireVisiblePropertyName.php with app/Accounts/PropertyNames.php, held to the same
 // vectors (packages/tracking/src/testing/property-name-vectors.json).
 
+import { INVISIBLE_NAME_RANGES } from "./invisible-name-table";
+
 /** The refusal of a name with no visible character. */
 export const INVISIBLE_NAME = "name must hold a visible character";
 
-// What reads as nothing: controls and white space up to U+00A0, then the default-ignorable
-// characters, the other white space, the blank braille pattern and the object replacement
-// character, as code point ranges.
-const INVISIBLE: readonly (readonly [number, number])[] = [
-  [0x0000, 0x0020],
-  [0x007f, 0x00a0],
-  [0x00ad, 0x00ad],
-  [0x034f, 0x034f],
-  [0x061c, 0x061c],
-  [0x115f, 0x1160],
-  [0x1680, 0x1680],
-  [0x17b4, 0x17b5],
-  [0x180b, 0x180f],
-  [0x2000, 0x200f],
-  [0x2028, 0x202f],
-  [0x205f, 0x206f],
-  [0x2800, 0x2800],
-  [0x3000, 0x3000],
-  [0x3164, 0x3164],
-  [0xfe00, 0xfe0f],
-  [0xfeff, 0xfeff],
-  [0xffa0, 0xffa0],
-  [0xfff0, 0xfffc],
-  [0x1bca0, 0x1bca3],
-  [0xe0000, 0xe0fff],
-];
-
-// A mark has no base character to sit on alone, and a format character shows nothing itself.
-const MARK_OR_FORMAT = /^[\p{M}\p{Cf}]$/u;
-
-const isInvisible = (character: string): boolean => {
-  const point = character.codePointAt(0) ?? 0;
-  return (
-    INVISIBLE.some(([first, last]) => point >= first && point <= last) ||
-    MARK_OR_FORMAT.test(character)
-  );
+/**
+ * Whether a code point is in the table both back ends share, generated from one pinned Unicode
+ * version (cms/scripts/invisible-name-table.ts): a binary search over its ordered ranges.
+ */
+const isInvisible = (point: number): boolean => {
+  let low = 0;
+  let high = INVISIBLE_NAME_RANGES.length - 1;
+  while (low <= high) {
+    const middle = (low + high) >> 1;
+    const [first, last] = INVISIBLE_NAME_RANGES[middle] ?? [0, -1];
+    if (point < first) high = middle - 1;
+    else if (point > last) low = middle + 1;
+    else return true;
+  }
+  return false;
 };
 
 /** Whether a name holds a character a reader sees. */
 export function isVisiblePropertyName(name: string): boolean {
   // Code point by code point: a character beyond U+FFFF is one range lookup, not two halves.
-  for (const character of name) if (!isInvisible(character)) return true;
+  for (const character of name) if (!isInvisible(character.codePointAt(0) ?? 0)) return true;
   return false;
 }
 

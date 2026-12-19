@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 // strapi-php's check of a property's name over a list of names, with plain PHP, for
 // property-name-strapi.test.ts to compare with Strapi's.
+require __DIR__.'/../protected/app/Accounts/InvisibleNameTable.php';
 require __DIR__.'/../protected/app/Accounts/PropertyNames.php';
 
 use App\Accounts\PropertyNames;
