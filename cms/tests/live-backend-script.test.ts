@@ -254,7 +254,7 @@ describe("cms/scripts/live-backend.js", () => {
   );
 
   it(
-    "runs the ingestion, summary, security and deploy PHPUnit tests in the app with the shared vector files",
+    "runs the ingestion, summary, security, deploy and account PHPUnit tests in the app with the shared vector files",
     { timeout: 30_000 },
     () => {
       const setup = fake();
@@ -272,6 +272,7 @@ describe("cms/scripts/live-backend.js", () => {
         "tests/Feature/Summary",
         "tests/Feature/Security",
         "tests/Feature/Deploy",
+        "tests/Feature/Accounts",
       ]);
       expect(phpunit?.cwd).toBe(join(setup.live, "strapi-php"));
       for (const name of [

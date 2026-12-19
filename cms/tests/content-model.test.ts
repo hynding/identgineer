@@ -158,6 +158,11 @@ describe("event ingestion", () => {
     ]);
   });
 
+  it("names a property with 1 to 80 characters, so an empty name is refused as a long one is", () => {
+    const name = fieldOf("Property", "name");
+    expect([name.required, name.minLength, name.maxLength]).toEqual([true, 1, 80]);
+  });
+
   it("scopes ingestion by a unique, prefixed public key of 32 or more random characters", () => {
     const key = fieldOf("Property", "ingestKey");
     expect(key.unique).toBe(true);
@@ -181,7 +186,12 @@ describe("event ingestion", () => {
     );
     // The server alone writes it: a body naming it is refused, and the admin form shows it disabled.
     expect(fieldOf("Property", "ingestKey").writable).toBe(false);
-    expect(ir.middlewares ?? []).toEqual([]);
+  });
+
+  it("holds an account's properties to a limit around their create route alone", () => {
+    expect(ir.middlewares).toEqual([
+      { name: "LimitPropertiesPerOwner", contentType: "Property", actions: ["create"] },
+    ]);
   });
 
   it("allows only https origins on a property", () => {
