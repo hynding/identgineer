@@ -7,6 +7,11 @@ import {
   MAX_TRACKING_BATCH_BYTES,
   PROPERTY_KEY_PATTERN,
 } from "../../packages/tracking/src/wire-format.ts";
+import {
+  MAX_PROPERTIES_PER_ACCOUNT,
+  MAX_PROPERTY_NAME_LENGTH,
+} from "../../packages/tracking/src/dashboard.ts";
+import { MAX_PROPERTIES_PER_OWNER } from "../protected/src/middlewares/limit-properties-per-owner.ts";
 import { contentTypeNamed, loadIr, type Field } from "./model";
 
 // The CMS stores what @identgineer/tracking sends. These checks fail when the model drifts from the
@@ -132,5 +137,12 @@ describe("Event.properties", () => {
 
   it("is bounded in bytes by the wire format's largest properties", () => {
     expect(fieldOf("Event", "properties").maxBytes).toBe(LARGEST);
+  });
+});
+
+describe("the property manager of @identgineer/tracking/dashboard", () => {
+  it("checks a name against the model's length, and knows the account's limit", () => {
+    expect(fieldOf("Property", "name").maxLength).toBe(MAX_PROPERTY_NAME_LENGTH);
+    expect(MAX_PROPERTIES_PER_OWNER).toBe(MAX_PROPERTIES_PER_ACCOUNT);
   });
 });
