@@ -1,4 +1,4 @@
-import { HEADER_END_ID } from "../shell/first-paint.ts";
+import { HEADER_END_ID, HERO_END_ID } from "../shell/first-paint.ts";
 import type { Block, HeadingBlock } from "./content-page.ts";
 
 /**
@@ -15,6 +15,7 @@ export const RESERVED_IDS: ReadonlySet<string> = new Set([
   "appearance",
   "main",
   HEADER_END_ID,
+  HERO_END_ID,
 ]);
 
 /**

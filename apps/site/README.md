@@ -1303,6 +1303,13 @@ connection that stalls before the marker leaves the window blank as long as it s
 stalls on a stylesheet does. The marker is about 17 to 19 KB into each page as gzip transfers it
 (68 to 85 KB of HTML), and 46 KB into the sandbox's, after its catalogue.
 
+The home page's first paint also waits for its hero's actions: its head names a second element,
+`#hero-end`, which the hero draws right after them. Each action is a button whose icon comes before
+its label, and a button painted with its icon alone is narrow, then widens and may move to the next
+row as its label arrives (issue 149; the button's own rule keeps one that has nothing in it yet
+unseen, and `browser/parse-steps.browser.ts` holds the page before the icon and before the label).
+The hero is the first of the page's content, so the paint waits for little more than its text.
+
 What comes after the marker is laid out where it will stay. The home page's hero has its columns
 before its showcase arrives (at most two, so its text keeps the one it has beside the showcase), and
 a hero still arriving starts where it will once whole rather than centred on what has come (the
