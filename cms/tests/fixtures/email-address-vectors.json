@@ -1,0 +1,101 @@
+{
+  "description": "Addresses an account's address may change to, as both targets' EmailChanges check them (one @, something before it, a dot inside the part after it, no whitespace, at most 254 characters) and as the identity client checks them before sending.",
+  "addresses": [
+    {
+      "address": "alice@example.com",
+      "valid": true
+    },
+    {
+      "address": "Alice.New+tag@Example.co.uk",
+      "valid": true
+    },
+    {
+      "address": "a@b.cd",
+      "valid": true
+    },
+    {
+      "address": "élodie@exemple.fr",
+      "valid": true
+    },
+    {
+      "address": "not-an-address",
+      "valid": false
+    },
+    {
+      "address": "@example.com",
+      "valid": false
+    },
+    {
+      "address": "alice@example",
+      "valid": false
+    },
+    {
+      "address": "alice@.com",
+      "valid": false
+    },
+    {
+      "address": "alice@example.",
+      "valid": false
+    },
+    {
+      "address": "alice@@example.com",
+      "valid": false
+    },
+    {
+      "address": "al@ice@example.com",
+      "valid": false
+    },
+    {
+      "address": "a b@example.com",
+      "valid": false
+    },
+    {
+      "address": "alice@example.com ",
+      "valid": false
+    },
+    {
+      "address": "alice@exa\tmple.com",
+      "valid": false
+    },
+    {
+      "address": "alice@exa mple.com",
+      "valid": false
+    },
+    {
+      "address": "alice@exa mple.com",
+      "valid": false
+    },
+    {
+      "address": "alice@exa﻿mple.com",
+      "valid": false
+    },
+    {
+      "address": "alice\r\nBcc: mallory@example.com",
+      "valid": false
+    },
+    {
+      "address": "",
+      "valid": false
+    },
+    {
+      "address": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx@example.com",
+      "valid": true
+    },
+    {
+      "address": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx@example.com",
+      "valid": false
+    },
+    {
+      "address": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé@example.com",
+      "valid": true
+    },
+    {
+      "address": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀@example.com",
+      "valid": true
+    },
+    {
+      "address": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀@example.com",
+      "valid": false
+    }
+  ]
+}
