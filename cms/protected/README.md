@@ -10,26 +10,27 @@ camis has one protected directory for all targets, so a PHP file placed here is 
 the Strapi project and a TypeScript file into the Laravel app. Both are inert in the other target.
 Keep each language under the path its own target expects:
 
-| What                               | strapi-php (Laravel) path                                   | Strapi path                                                               |
-| ---------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `IngestEvent` endpoint             | `app/Hooks/IngestEvent.php`                                 | `src/api/event/controllers/ingest-event.ts`                               |
-| Its parts (validation, rows)       | `app/Ingest/*.php`                                          | `src/ingest/*.ts`                                                         |
-| Its limits                         | `config/ingest.php`                                         | `src/ingest/settings.ts`                                                  |
-| `PropertySummary` endpoint         | `app/Hooks/PropertySummary.php`                             | `src/api/property/controllers/property-summary.ts`                        |
-| Its parts (range, SQL, figures)    | `app/Summary/*.php`                                         | `src/summary/*.ts`                                                        |
-| `IssueIngestKey` hook (Property)   | `app/Hooks/IssueIngestKey.php`                              | `src/hooks/issue-ingest-key.ts`                                           |
-| `RotateIngestKey` endpoint         | `app/Hooks/RotateIngestKey.php`                             | `src/api/property/controllers/rotate-ingest-key.ts`                       |
-| The key kept on a model save       | `app/Ingest/ServerOwnedIngestKey.php`                       | — (Strapi's Content Manager can still change it: `serverOwnedField`)      |
-| `PurgeExpiredEvents` schedule      | `app/Hooks/PurgeExpiredEvents.php`                          | `src/cron/purge-expired-events.ts`                                        |
-| Handler tests (PHPUnit)            | `tests/Feature/Ingest/*.php`, `tests/Feature/Summary/*.php` | — (Vitest, `cms/tests/ingest-*.test.ts`, `cms/tests/summary-*.test.ts`)   |
-| Extra API routes (strapi-php only) | `routes/api-custom.php`                                     | —                                                                         |
-| Response headers, production check | `app/Security/*.php`, `config/security-txt.php`             | — (Strapi's own `strapi::security`; `cms/README.md`, "Backend hardening") |
-| Deploy commands and release header | `app/Deploy/*.php`, tests in `tests/Feature/Deploy/*.php`   | — (`docs/DEPLOY.md`)                                                      |
-| Apache rules (strapi-php only)     | `.htaccess`, `public/.htaccess`                             | — (inert)                                                                 |
-| Web routes (strapi-php only)       | `routes/web.php`: none, so the root answers 404             | —                                                                         |
-| Front controller (strapi-php only) | `public/index.php`: the headers before anything can fail    | —                                                                         |
-| App settings (strapi-php only)     | `config/app.php`: debug only in a development environment   | — (inert)                                                                 |
-| Live contract aid (strapi-php)     | `app/Testing/ProviderThatFailsToRegister.php`               | —                                                                         |
+| What                               | strapi-php (Laravel) path                                 | Strapi path                                                               |
+| ---------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `IngestEvent` endpoint             | `app/Hooks/IngestEvent.php`                               | `src/api/event/controllers/ingest-event.ts`                               |
+| Its parts (validation, rows)       | `app/Ingest/*.php`                                        | `src/ingest/*.ts`                                                         |
+| Its limits                         | `config/ingest.php`                                       | `src/ingest/settings.ts`                                                  |
+| `PropertySummary` endpoint         | `app/Hooks/PropertySummary.php`                           | `src/api/property/controllers/property-summary.ts`                        |
+| Its parts (range, SQL, figures)    | `app/Summary/*.php`                                       | `src/summary/*.ts`                                                        |
+| `IssueIngestKey` hook (Property)   | `app/Hooks/IssueIngestKey.php`                            | `src/hooks/issue-ingest-key.ts`                                           |
+| `RotateIngestKey` endpoint         | `app/Hooks/RotateIngestKey.php`                           | `src/api/property/controllers/rotate-ingest-key.ts`                       |
+| `LimitPropertiesPerOwner` (create) | `app/Hooks/LimitPropertiesPerOwner.php`                   | `src/middlewares/limit-properties-per-owner.ts`                           |
+| The key kept on a model save       | `app/Ingest/ServerOwnedIngestKey.php`                     | — (Strapi's Content Manager can still change it: `serverOwnedField`)      |
+| `PurgeExpiredEvents` schedule      | `app/Hooks/PurgeExpiredEvents.php`                        | `src/cron/purge-expired-events.ts`                                        |
+| Handler tests (PHPUnit)            | `tests/Feature/{Ingest,Summary,Accounts}/*.php`           | — (Vitest, `cms/tests/ingest-*.test.ts`, `cms/tests/summary-*.test.ts`)   |
+| Extra API routes (strapi-php only) | `routes/api-custom.php`                                   | —                                                                         |
+| Response headers, production check | `app/Security/*.php`, `config/security-txt.php`           | — (Strapi's own `strapi::security`; `cms/README.md`, "Backend hardening") |
+| Deploy commands and release header | `app/Deploy/*.php`, tests in `tests/Feature/Deploy/*.php` | — (`docs/DEPLOY.md`)                                                      |
+| Apache rules (strapi-php only)     | `.htaccess`, `public/.htaccess`                           | — (inert)                                                                 |
+| Web routes (strapi-php only)       | `routes/web.php`: none, so the root answers 404           | —                                                                         |
+| Front controller (strapi-php only) | `public/index.php`: the headers before anything can fail  | —                                                                         |
+| App settings (strapi-php only)     | `config/app.php`: debug only in a development environment | — (inert)                                                                 |
+| Live contract aid (strapi-php)     | `app/Testing/ProviderThatFailsToRegister.php`             | —                                                                         |
 
 Each hook, endpoint and route path above is seeded by camis as a stub the first time it builds,
 implementing a generated contract (`app/Hooks/Contracts/*.php`, `src/hooks/contracts/*.ts`). Copy a
@@ -166,6 +167,13 @@ held to `cms/tests/fixtures/property-summary-vectors.json`.
   On strapi-php, `ServerOwnedIngestKey` (registered by `AppServiceProvider`) also keeps the stored
   key on every other model save (the MCP tools, code added later); the rotation writes with the
   query builder, which no model event sees.
+- `LimitPropertiesPerOwner` runs around Property's create route on both targets: an account that
+  owns 25 properties (`MAX`, the content API's page size, so one page lists them all) is answered
+  409 `ConflictError` "An account holds at most 25 properties" and nothing is created. One owner's
+  creates are counted one at a time: under a cache lock on strapi-php (shared by every PHP process
+  on a shared cache store), in the process's memory on Strapi (two Strapi processes could each let
+  one more through). A caller without a user is left to the route; a failed count is 503, logged as
+  `LimitPropertiesPerOwner: the database failed (<error class>)`.
 - `PurgeExpiredEvents` (daily) deletes, for each property, the events older than its
   `retentionDays`. It deletes in bulk, so no per-entry webhook or lifecycle runs. A property whose
   `retentionDays` is below 1 or not a whole number (only a row written past the model's 1 to 400)

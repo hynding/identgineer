@@ -188,7 +188,7 @@
           "target": "User",
           "required": true
         },
-        { "type": "string", "name": "name", "required": true, "maxLength": 80 },
+        { "type": "string", "name": "name", "required": true, "minLength": 1, "maxLength": 80 },
         {
           "type": "string",
           "name": "domain",
@@ -439,6 +439,9 @@
       "input": [{ "name": "ingestKey", "type": "string" }],
       "output": [{ "name": "ingestKey", "type": "string" }]
     }
+  ],
+  "middlewares": [
+    { "name": "LimitPropertiesPerOwner", "contentType": "Property", "actions": ["create"] }
   ],
   "endpoints": [
     {

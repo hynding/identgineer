@@ -119,9 +119,9 @@ final class PropertyManagementTest extends TestCase
             'remove' => $this->as(null)->deleteJson('/api/properties/'.$id),
             'create' => $this->create(null),
         ];
-        // camis' answers: no grant is 403, but an update of a row the caller cannot see is 404 first.
+        // A guest holds no grant on Property: every action is 403 before any row is looked at.
         $this->assertSame(
-            ['list' => 403, 'read' => 403, 'key' => 403, 'rename' => 404, 'remove' => 403, 'create' => 403],
+            ['list' => 403, 'read' => 403, 'key' => 403, 'rename' => 403, 'remove' => 403, 'create' => 403],
             array_map(fn (TestResponse $answer) => $answer->status(), $answers),
         );
         foreach ($answers as $action => $answer) {

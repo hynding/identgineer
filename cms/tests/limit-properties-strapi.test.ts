@@ -33,10 +33,12 @@ const strapiOver = (store: Store): LimitStrapiLike => ({
   log: { error: (message) => store.errors.push(message) },
 });
 
-const contextOf = (user: unknown): LimitContext & { headers: Record<string, string> } => {
+type User = { readonly id?: unknown } | null | undefined;
+
+const contextOf = (user: User): LimitContext & { headers: Record<string, string> } => {
   const headers: Record<string, string> = {};
   return {
-    state: { user: user as LimitContext["state"]["user"] },
+    state: user === undefined ? {} : { user },
     status: 404,
     body: undefined,
     headers,
@@ -56,11 +58,11 @@ const newStore = (owners: number[] = []): Store => ({
 /** The middleware, whose next stores a property for the caller as the create route would. */
 const around = (store: Store) => {
   const middleware = limitPropertiesPerOwner({}, { strapi: strapiOver(store) });
-  return async (user: unknown) => {
+  return async (user: { readonly id: number }) => {
     const context = contextOf(user);
     const next = vi.fn(async () => {
       await Promise.resolve();
-      store.owners.push((user as { id: number }).id);
+      store.owners.push(user.id);
       context.status = 201;
     });
     await middleware(context, next);
@@ -123,8 +125,9 @@ describe("LimitPropertiesPerOwner (Strapi)", () => {
   it("leaves a caller without a user (an API token) to the route's own checks", async () => {
     const store = newStore();
     const middleware = limitPropertiesPerOwner({}, { strapi: strapiOver(store) });
-    for (const user of [undefined, null, {}, { id: "1" }, { id: 1.5 }]) {
-      const next = vi.fn(async () => undefined);
+    const users: readonly User[] = [undefined, null, {}, { id: "1" }, { id: 1.5 }];
+    for (const user of users) {
+      const next = vi.fn(() => Promise.resolve());
       await middleware(contextOf(user), next);
       expect(next).toHaveBeenCalledOnce();
     }

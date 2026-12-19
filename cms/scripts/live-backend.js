@@ -8,7 +8,7 @@
 //
 // The command gets IDENTITY_LIVE_BACKEND, the path of a JSON file describing the servers. Before
 // booting them it runs the app's PHPUnit tests of the protected ingestion, summary and security code
-// (tests/Feature/Ingest, tests/Feature/Summary, tests/Feature/Security), and of the deploy's commands
+// (tests/Feature/Ingest, tests/Feature/Summary, tests/Feature/Security, tests/Feature/Accounts), and of the deploy's commands
 // (tests/Feature/Deploy),
 // with the vector files they share with the TypeScript tests. It stops first if camis' manifest lists
 // a file of cms/protected as one camis writes on every build. Each server logs its requests to
@@ -547,17 +547,18 @@ const prepareDatabase = async (env) => {
 };
 
 /**
- * The app's PHPUnit tests of the protected ingestion, summary, security and deploy code, reading the vector files the
+ * The app's PHPUnit tests of the protected ingestion, summary, security, deploy and account code, reading the vector files the
  * TypeScript tests read, so both targets' handlers answer alike. phpunit.xml sets the testing environment (an
  * in-memory sqlite, the array cache); the rest comes from the .env written above.
  */
 const runPhpTests = async () => {
-  step("running the ingestion, summary, security and deploy PHPUnit tests");
+  step("running the ingestion, summary, security, deploy and account PHPUnit tests");
   const suites = [
     "tests/Feature/Ingest",
     "tests/Feature/Summary",
     "tests/Feature/Security",
     "tests/Feature/Deploy",
+    "tests/Feature/Accounts",
   ];
   await run("php", ["vendor/bin/phpunit", "--colors=never", ...suites], {
     cwd: APP_DIR,
