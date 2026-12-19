@@ -90,6 +90,123 @@ test.describe("the properties page @account-data", () => {
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(await code.innerText());
   });
 
+  test("creates a property, shows its key once in a snippet that is complete, and lists it", async ({
+    page,
+    context,
+  }) => {
+    const backend = await signedIn(context);
+    await openAccount(page, "/account/properties/");
+    const form = page.locator("form.property-create");
+    await form.getByLabel("Name").fill("  Shop  ");
+    await form.getByLabel("Domain").fill("shop.example.com");
+    await form.getByRole("button", { name: "Create the property" }).click();
+    const created = page.locator(".property-created");
+    const [stored] = backend.properties();
+    expect(stored?.name).toBe("Shop");
+    const key = stored?.ingestKey ?? "no key";
+    await expect(created.locator("code")).toContainText(`writeKey: "${key}"`);
+    await expect(created.locator("code")).not.toContainText("YOUR_PROPERTY_INGEST_KEY");
+    await expect(created.getByRole("heading", { name: "Shop is ready" })).toBeFocused();
+    await expect(page.locator(".property-name")).toHaveText(["Shop"]);
+    await created.getByRole("button", { name: "Done, hide the key" }).click();
+    await expect(page.locator("body")).not.toContainText(key);
+    await expect(page.locator(".property-name").first()).toBeVisible();
+    await page.reload();
+    await expect(page.locator(".property-name")).toHaveText(["Shop"]);
+    await expect(page.locator("body")).not.toContainText(key);
+    // The list never asked for a key: only the create's answer held it.
+    expect(backend.requests.filter((request) => request.search.includes("ingestKey"))).toEqual([
+      { method: "POST", path: "/api/properties", search: expect.any(String) },
+    ]);
+  });
+
+  test("refuses an empty name and a domain that is no host, saying why at each field, sending nothing", async ({
+    page,
+    context,
+  }) => {
+    const backend = await signedIn(context);
+    await openAccount(page, "/account/properties/");
+    const form = page.locator("form.property-create");
+    await form.getByLabel("Domain").fill("https://Shop.example.com/");
+    await form.getByRole("button", { name: "Create the property" }).click();
+    await expect(form.locator("idg-field").nth(0).locator("[role='alert']")).toHaveText(
+      "Give the property a name.",
+    );
+    await expect(form.locator("idg-field").nth(1).locator("[role='alert']")).toHaveText(
+      "Write the site's host name alone, in lower case, such as shop.example.com.",
+    );
+    await expect(form.getByLabel("Name")).toBeFocused();
+    expect(backend.requests.filter((request) => request.method === "POST")).toEqual([]);
+  });
+
+  test("renames a property, shows its key on purpose, and removes it once asked to confirm", async ({
+    page,
+    context,
+  }) => {
+    const backend = await signedIn(context);
+    backend.addProperty({
+      name: "Shop",
+      domain: "shop.example.com",
+      ingestKey: "pk_shopkey0123456789012345678901234567",
+    });
+    backend.addProperty({ name: "Blog", domain: "blog.example.com" });
+    await openAccount(page, "/account/properties/");
+    const shop = page.locator(".property").nth(0);
+    await shop.getByRole("button", { name: "Rename Shop" }).click();
+    const name = shop.getByLabel("New name");
+    await expect(name).toBeFocused();
+    await name.fill("Store");
+    await shop.getByRole("button", { name: "Save the name" }).click();
+    await expect(shop.locator(".property-name")).toHaveText("Store");
+    await expect(shop.getByRole("button", { name: "Rename Store" })).toBeFocused();
+    expect(backend.properties()[0]?.name).toBe("Store");
+
+    await expect(page.locator("body")).not.toContainText("pk_shopkey");
+    await shop.getByRole("button", { name: "Show the key of Store" }).click();
+    await expect(shop.locator("code")).toContainText(
+      'writeKey: "pk_shopkey0123456789012345678901234567"',
+    );
+    await shop.getByRole("button", { name: "Hide the key" }).click();
+    await expect(page.locator("body")).not.toContainText("pk_shopkey");
+
+    await shop.getByRole("button", { name: "Remove Store" }).click();
+    const confirm = shop.locator(".property-remove");
+    await expect(confirm).toContainText("Remove Store?");
+    await expect(confirm.getByRole("button", { name: "Keep it" })).toBeFocused();
+    await confirm.getByRole("button", { name: "Keep it" }).click();
+    expect(backend.properties()).toHaveLength(2);
+    await shop.getByRole("button", { name: "Remove Store" }).click();
+    await shop.getByRole("button", { name: "Remove the property" }).click();
+    await expect(page.locator(".property-name")).toHaveText(["Blog"]);
+    await expect(page.locator(".properties [role='status']").first()).toHaveText("Removed Store.");
+    expect(backend.properties().map((property) => property.name)).toEqual(["Blog"]);
+  });
+
+  test("says why a create or a remove was refused, in its own words", async ({ page, context }) => {
+    const backend = await signedIn(context);
+    const shop = backend.addProperty({ name: "Shop", domain: "shop.example.com" });
+    backend.addEvents(shop, 1);
+    await openAccount(page, "/account/properties/");
+    const form = page.locator("form.property-create");
+    backend.respond("POST", /^\/api\/properties$/, {
+      status: 409,
+      body: { data: null, error: { status: 409, name: "ConflictError", message: MARKUP } },
+    });
+    await form.getByLabel("Name").fill("One more");
+    await form.getByLabel("Domain").fill("more.example.com");
+    await form.getByRole("button", { name: "Create the property" }).click();
+    await expect(form.locator("idg-alert")).toContainText(
+      "Your account holds 25 properties, as many as it may. Remove one to make room.",
+    );
+    await page.getByRole("button", { name: "Remove Shop" }).click();
+    await page.getByRole("button", { name: "Remove the property" }).click();
+    await expect(page.locator(".property idg-alert")).toContainText(
+      "Shop has received events, and a property with events cannot be removed yet.",
+    );
+    await expectInert(page);
+    expect(backend.properties()).toHaveLength(1);
+  });
+
   for (const [what, answer] of [
     [
       "a server error",
