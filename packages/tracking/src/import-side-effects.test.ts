@@ -63,9 +63,13 @@ describe("importing the package", () => {
     const dashboard = await import("./dashboard.ts");
     expect(Object.keys(dashboard).sort()).toEqual([
       "CmsDashboardError",
+      "CmsPropertyError",
       "MAX_DASHBOARD_PAGE_SIZE",
       "MAX_DASHBOARD_PROPERTIES",
+      "MAX_PROPERTIES_PER_ACCOUNT",
+      "MAX_PROPERTY_NAME_LENGTH",
       "createCmsDashboardSource",
+      "createCmsPropertyManager",
     ]);
     const bootstrap = await import("./consent-bootstrap.ts");
     expect(Object.keys(bootstrap)).toEqual(["consentAskingStatement"]);

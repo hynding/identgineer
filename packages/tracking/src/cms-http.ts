@@ -1,4 +1,4 @@
-import type { CmsDashboardErrorCode } from "./cms-dashboard-error.ts";
+import type { CmsPropertyErrorCode } from "./cms-property-error.ts";
 import { hasOnlyKeys, isPlainObject, own } from "./cms-dashboard-records.ts";
 
 // What the CMS clients of this package share: the base URL's rules, and reading an answer whole,
@@ -6,11 +6,11 @@ import { hasOnlyKeys, isPlainObject, own } from "./cms-dashboard-records.ts";
 
 const DEVELOPMENT_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
-/** Thrown inside a call; the method wraps it into a `CmsDashboardError` that names the call. */
+/** Thrown inside a call; the method wraps it into the client's error, which names the call. */
 export class Refusal extends Error {
-  readonly code: CmsDashboardErrorCode;
+  readonly code: CmsPropertyErrorCode;
 
-  constructor(code: CmsDashboardErrorCode) {
+  constructor(code: CmsPropertyErrorCode) {
     super(code);
     this.code = code;
   }

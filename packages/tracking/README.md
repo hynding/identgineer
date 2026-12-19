@@ -88,6 +88,27 @@ list is followed by `GET /api/properties/<id>`, and a 404 there answers `not-fou
 is never the answer for someone else's property. The CMS side is in `cms/README.md`, "The
 dashboard's reads".
 
+### Managing properties: `createCmsPropertyManager`
+
+The same entry point creates, renames and removes the signed-in user's properties, and reads a
+property's ingest key on purpose, through the CMS's content API with the same `baseUrl` and `fetch`
+and the same rules (no cookies, no redirect, no cache, bounded answers):
+
+| Method                             | Request                                                                                       | Notes                                                                                                                                     |
+| ---------------------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `createProperty({ name, domain })` | `POST /api/properties` with the name, domain and `https://<domain>` as its one allowed origin | Answers `{ property, ingestKey }`: the key is shown once, here. Never sends an owner or a key (the CMS sets the owner and issues the key) |
+| `renameProperty(id, name)`         | `PUT /api/properties/<id>`, asking back name and domain only                                  | The answer never holds the key                                                                                                            |
+| `removeProperty(id)`               | `GET /api/properties/<id>`, then `DELETE`                                                     | The CMS answers a delete of another account's property 204 and deletes nothing, so the property is looked at first                        |
+| `revealIngestKey(id)`              | `GET /api/properties/<id>?fields[0]=ingestKey`                                                | The only call besides a create that asks for the key                                                                                      |
+
+A name is trimmed and must hold 1 to `MAX_PROPERTY_NAME_LENGTH` (80) UTF-16 units, as Strapi counts;
+a domain must match the model's pattern (`shop.example.com`, lower case, no scheme). Anything else is
+refused before sending. An account holds at most `MAX_PROPERTIES_PER_ACCOUNT` (25). It rejects only
+with `CmsPropertyError`, with the codes above and two of its own: `limit-reached` (409, the account
+holds 25) and `refused` (400, a change the CMS refused, among them removing a property that holds
+events: `cms/README.md`, "Capability gaps"). A property of another account answers `not-found`,
+as a missing one does.
+
 ## What is collected, and what never is
 
 | Collected                                                                                        | Never collected                                                                        |

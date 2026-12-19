@@ -171,7 +171,8 @@ export function createCmsDashboardSource(options: CmsDashboardSourceOptions): Cm
         // Anything else can only come from what the given fetch answered (a getter that throws).
         throw new CmsDashboardError(
           method,
-          error instanceof Refusal ? error.code : "invalid-response",
+          // The source raises only the dashboard's codes; the two of a write are the manager's.
+          error instanceof Refusal ? (error.code as CmsDashboardErrorCode) : "invalid-response",
         );
       }
     };
