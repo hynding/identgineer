@@ -212,7 +212,7 @@ visitor:
 | `authenticated` | Property       | `RotateIngestKey` endpoint                          | the handler checks the owner            | Replace their own property's ingest key                                  |
 | `authenticated` | ConsentRecord  | read                                                | `record.property.ownerId == user.id`    | Show consent evidence for their own properties; never write it           |
 | `authenticated` | EmailChange    | read, delete                                        | `record.ownerId == user.id`, owner = me | See and cancel their own change of address; never write it               |
-| `authenticated` | User           | `RequestEmailChange`, `ResendEmailChange` endpoints | the handler uses the caller             | Ask for a change of their own address ([protected](protected/README.md)) |
+| `authenticated` | EmailChange    | `RequestEmailChange`, `ResendEmailChange` endpoints | the handler uses the caller             | Ask for a change of their own address ([protected](protected/README.md)) |
 | `authenticated` | File           | create                                              | —                                       | Upload an avatar; no listing, editing or deleting files                  |
 | `super-admin`   | every type     | every action (publish on Page)                      | —                                       | camis' admin role, as Strapi's Super Admin; signs in to the admin        |
 
