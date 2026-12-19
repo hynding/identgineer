@@ -46,6 +46,7 @@ describe("the empty chunks of a client build", () => {
   it("keeps a chunk whose function does something, or that exports anything else", () => {
     expect(isEmptyChunk("const o=()=>{};export{o as g}")).toBe(true);
     expect(isEmptyChunk("const o=()=>{a()};export{o as g}")).toBe(false);
+    expect(isEmptyChunk("const o=()=>{};export{o as g};realCode()")).toBe(false);
     expect(isEmptyChunk("const o=()=>{};export{o as g,p as q}")).toBe(false);
     expect(isEmptyChunk("const o=()=>{},p=1;export{o as g}")).toBe(false);
     expect(isEmptyChunk('import"./p-SIDEEFFE.js";const o=()=>{};export{o as g}')).toBe(false);
