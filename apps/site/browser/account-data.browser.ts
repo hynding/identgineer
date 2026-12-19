@@ -347,6 +347,17 @@ test.describe("the profile against a hostile backend @account-data", () => {
       ).toHaveCount(0);
       await expectInert(page);
       expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0);
+      // A session's note is a label of any length, as a translation may make it: one word as long
+      // as any still breaks within the row (the note's min-inline-size: 0 in idg-profile's CSS).
+      const spill = await sessions.nth(2).evaluate((session) => {
+        const note = session.querySelector(":scope > .note");
+        if (note === null) return "no note";
+        note.textContent = "N".repeat(400);
+        const row = session.getBoundingClientRect();
+        return note.getBoundingClientRect().right - row.right;
+      });
+      expect(spill).toBeLessThanOrEqual(0.5);
+      expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0);
     });
   }
 

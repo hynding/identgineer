@@ -59,6 +59,8 @@ export interface ChangePasswordInput {
   readonly passwordConfirmation: string;
 }
 
+const WRONG_CURRENT_PASSWORD = "The provided current password is invalid";
+
 export interface DeleteAccountInput {
   /** The account's current password: a copied token alone deletes nothing. */
   readonly password: string;
@@ -263,7 +265,11 @@ export const deleteAccount =
         path: "/api/users/me",
         body: { password: input.password },
       });
-      if (isRefusedSecret(response)) {
+      // camis' words for a wrong password; any other refusal (its delete failing) is not one.
+      if (
+        isRefusedSecret(response) &&
+        readErrorEnvelope(response.body)?.message === WRONG_CURRENT_PASSWORD
+      ) {
         context.throttle.signInFailed();
         throw new IdentityError("invalid-credentials");
       }
