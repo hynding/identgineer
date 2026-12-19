@@ -201,12 +201,15 @@ held to `cms/tests/fixtures/property-summary-vectors.json`.
   targets: a name that holds no visible character (blanks, zero-width spaces and joiners, Hangul
   fillers, variation selectors, tag characters, combining and other marks with no base character,
   format characters, the object replacement character U+FFFC) is answered 400 `ValidationError` "name must hold a
-  visible character" on the `name` path, and nothing is kept. Every other write is refused the same
-  way: on strapi-php by the model (`PropertyNames::register`, from `AppServiceProvider`), which the
-  admin panel's form, the MCP tools and code added later save through, its error shown under the
-  form's `data.name`; on Strapi by a lifecycle on Property (`refuseInvisiblePropertyNames`, set up
-  from the email plugin's extension), which the Content Manager writes through (Strapi logs each refusal there as an error, as it logs
-  any error that is not its own class). The admin forms
+  visible character" on the `name` path, and nothing is kept. The writes past the routes are refused
+  the same way: on strapi-php by the model (`PropertyNames::register`, from `AppServiceProvider`),
+  which the admin panel's form, the MCP tools and code added later save through, its error shown
+  under the form's `data.name`; on Strapi by a lifecycle on Property (`refuseInvisiblePropertyNames`,
+  set up from the email plugin's extension) on a create, an update, `createMany` and `updateMany`,
+  which the Content Manager writes through (Strapi logs each refusal there as an error, as it logs
+  any error that is not its own class). Not refused: on strapi-php, a write with the query builder
+  or SQL and `php artisan strapi:import`, which inserts with the query builder and fires no model
+  event; on Strapi, a write past its query engine (knex or SQL). The admin forms
   take any other name of 1 to 80 characters, in any script: the model declares no pattern on the
   name, as strapi-php's Filament form tests a pattern without the `u` flag, byte by byte.
   `cms/tests/property-name-strapi.test.ts` runs both checks over `@identgineer/tracking`'s
