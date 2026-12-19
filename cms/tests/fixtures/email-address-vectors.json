@@ -220,6 +220,26 @@
     {
       "address": "llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll@ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
       "normal": null
+    },
+    {
+      "address": "example.com",
+      "normal": null
+    },
+    {
+      "address": "a.b.c",
+      "normal": null
+    },
+    {
+      "address": "@",
+      "normal": null
+    },
+    {
+      "address": "a@",
+      "normal": null
+    },
+    {
+      "address": "@b.com",
+      "normal": null
     }
   ]
 }
