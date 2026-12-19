@@ -1,4 +1,5 @@
 import { createIdentityClient, type Clock, type IdentityClient } from "@identgineer/identity";
+import type { ProfileClient } from "@identgineer/components";
 import type { MockBackend } from "../mock-backend/index.ts";
 
 /** The start of every channel name a demo client uses, which no account page's client has. */
@@ -34,3 +35,21 @@ export const createDemoClient = (
     onOnline: null,
     ...(clock === undefined ? {} : { clock }),
   });
+
+/**
+ * What the demo's profile is given: the client's own methods, but for the account's deletion and
+ * the change of its address, which the mock has no routes for, so the profile offers neither. It
+ * is made once with the client, so the profile is not bound again on every render.
+ */
+export const demoProfileClient = (client: IdentityClient): ProfileClient => ({
+  getState: client.getState,
+  subscribe: client.subscribe,
+  restore: client.restore,
+  retryAfterSeconds: client.retryAfterSeconds,
+  signOut: client.signOut,
+  getProfile: client.getProfile,
+  saveProfile: client.saveProfile,
+  changePassword: client.changePassword,
+  listSessions: client.listSessions,
+  revokeSession: client.revokeSession,
+});

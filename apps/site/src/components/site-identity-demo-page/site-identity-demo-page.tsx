@@ -2,7 +2,8 @@ import { Build, Component, Prop, State, h } from "@stencil/core";
 import type { IdentityClient, IdentityState } from "@identgineer/identity";
 import { restoreSession } from "../../account/session";
 import { splitAfter, timeOf } from "../../sandbox/mock-common/text-breaks";
-import { createDemoClient } from "../../sandbox/identity-demo/demo-client";
+import type { ProfileClient } from "@identgineer/components";
+import { createDemoClient, demoProfileClient } from "../../sandbox/identity-demo/demo-client";
 import { mailStates, nextChange } from "../../sandbox/identity-demo/mail-state";
 import {
   ACCOUNTS_PER_PAGE,
@@ -95,6 +96,7 @@ export class SiteIdentityDemoPage {
 
   private backend: MockBackend | undefined;
   private client: IdentityClient | undefined;
+  private profileClient: ProfileClient | undefined;
   private stopListening: (() => void) | undefined;
   private unsubscribe: (() => void) | undefined;
   private expiry: ReturnType<typeof setTimeout> | undefined;
@@ -122,6 +124,7 @@ export class SiteIdentityDemoPage {
     if (backend === undefined) return;
     const client = createDemoClient(backend);
     this.client = client;
+    this.profileClient = demoProfileClient(client);
     this.identity = client.getState();
     this.unsubscribe = client.subscribe((state) => {
       // Whoever signs out next finds the first form again, not the one that signed them in.
@@ -140,6 +143,7 @@ export class SiteIdentityDemoPage {
     this.unsubscribe = undefined;
     this.client?.dispose();
     this.client = undefined;
+    this.profileClient = undefined;
     this.restored = false;
   }
 
@@ -347,7 +351,7 @@ export class SiteIdentityDemoPage {
   private renderSessionParts(client: IdentityClient) {
     return [
       <div class="demo-signed-in">
-        <idg-profile client={client} key={this.profileRun} heading-level={3} />
+        <idg-profile client={this.profileClient} key={this.profileRun} heading-level={3} />
         <div class="demo-device">
           <idg-button
             variant="secondary"
