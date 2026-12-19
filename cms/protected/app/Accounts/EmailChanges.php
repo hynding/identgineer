@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Support\StrapiUsers;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -133,6 +134,11 @@ final class EmailChanges
         $hash = hash('sha256', $code);
         try {
             $done = DB::transaction(fn () => self::apply($hash));
+        } catch (UniqueConstraintViolationException) {
+            // Another confirmation took the address (or the username it moves to) between this
+            // one's check and its write; the transaction is undone, and the link is refused as one
+            // to a taken address is.
+            $done = null;
         } catch (QueryException|PDOException $error) {
             return self::unavailable('the database failed ('.class_basename($error).')');
         }

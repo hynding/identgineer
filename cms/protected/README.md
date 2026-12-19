@@ -200,6 +200,10 @@ held to `cms/tests/fixtures/property-summary-vectors.json`.
     `legacy-support`, the mode the generated project runs in, as camis writes no `jwtManagement`
     into its `config/plugins.ts`. Nothing under `protected/` can refuse an older token on every
     route (`docs/SECURITY-MODEL.md`);
+  - two confirmations of one address make it one account's: on strapi-php the users table's unique
+    address refuses the second write, answered as a link to a taken address; Strapi keeps no unique
+    index on users' addresses, so its confirmations of one address run one at a time, in each
+    process (several Strapi processes could each write it once);
   - each account asks or resends at most 5 times an hour (a cache count on strapi-php, the process's
     memory on Strapi), on top of camis' per-address throttle of each endpoint;
   - `IDG_EMAIL_CHANGE_URL` (`config/account.php`) is the site's `/account/email/`, the link the code

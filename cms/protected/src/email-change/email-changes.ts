@@ -348,12 +348,33 @@ export const createEmailChanges = ({ strapi, linkUrl, now = Date.now }: EmailCha
     return [oldAddress, newAddress];
   };
 
+  // Strapi keeps no unique index on users' addresses, so the confirmations of one address are made
+  // one at a time, each checking whether another account holds it after the one before has written.
+  // In this process only (cms/protected/README.md).
+  const confirming = new Map<string, Promise<unknown>>();
+  const oneAtATime = async <T>(key: string, work: () => Promise<T>): Promise<T> => {
+    const before = confirming.get(key) ?? Promise.resolve();
+    const turn = before.catch(() => undefined).then(work);
+    confirming.set(key, turn);
+    try {
+      return await turn;
+    } finally {
+      if (confirming.get(key) === turn) confirming.delete(key);
+    }
+  };
+
   const confirm = async (context: EmailChangeContext): Promise<Answer> => {
     const code = ((context.request.body ?? {}) as Row).token;
     if (typeof code !== "string" || !CODE.test(code)) return REFUSED;
+    const hash = sha256(code);
     let done: [string, string] | undefined;
     try {
-      done = await strapi.db.transaction(() => apply(sha256(code)));
+      const change = await strapi.db.query(CHANGE).findOne({ where: { tokenHash: hash } });
+      if (change === null) return REFUSED;
+      // Keyed by the address's hash, so the map holds no address.
+      done = await oneAtATime(sha256(String(change.newEmail)), () =>
+        strapi.db.transaction(() => apply(hash)),
+      );
     } catch (error) {
       return unavailable(`the database failed (${errorName(error)})`);
     }
