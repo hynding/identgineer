@@ -14,6 +14,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use PDOException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
@@ -119,16 +120,75 @@ final class DatabaseFailureReportsTest extends TestCase
         $this->assertNothingOf($error);
     }
 
-    public function test_string_literals_written_into_the_sql_are_left_out(): void
+    /** A failed statement on a connection, as the driver would answer it. */
+    private static function failedOn(string $connection, string $sql): QueryException
     {
         $driverError = new PDOException('SQLSTATE[HY000]: General error: 1 no such column');
         $driverError->errorInfo = ['HY000', 1, 'no such column'];
-        $error = new QueryException('sqlite', "select * from users where email = '".self::ADDRESS."' and name = 'it''s' and id = ?", [7], $driverError);
-        report($error);
-        $this->assertMatchesRegularExpression(sprintf(self::ONE_LINE, 'QueryException on connection "sqlite", SQLSTATE HY000 \(driver code 1\): select \* from users where email = \'…\' and name = \'…\' and id = \?'), $this->logged());
-        $unterminated = new QueryException('sqlite', "select * from users where email = '".self::ADDRESS, [], $driverError);
-        report($unterminated);
-        $this->assertStringNotContainsString(self::ADDRESS, $this->logged());
+
+        return new QueryException($connection, $sql, [], $driverError);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function connections(): array
+    {
+        return ['sqlite' => ['sqlite'], 'mysql' => ['mysql'], 'mariadb' => ['mariadb'], 'pgsql' => ['pgsql']];
+    }
+
+    /**
+     * Hand-written SQL may hold values in literals, which no masking reads reliably (a MySQL string
+     * in double quotes, an apostrophe in a comment, a PostgreSQL literal ending in a backslash), so
+     * a statement holding a quote, a dollar sign or a comment marker, or longer than the cap, is
+     * withheld: its first keyword and length are logged, never an empty line.
+     */
+    #[DataProvider('connections')]
+    public function test_a_statement_that_may_hold_literals_is_withheld(string $connection): void
+    {
+        $statements = [
+            'select * from users where email = "'.self::ADDRESS.'"',
+            "select * from users -- it's here\n where email = ".self::ADDRESS,
+            "select * from users /* it's */ where email = ".self::ADDRESS,
+            "select 'C:\\' as path, '".self::ADDRESS."' as email",
+            'select $$'.self::ADDRESS.'$$',
+            'select $tag$'.self::ADDRESS.'$tag$',
+            'select "carol" from users where "x" = ? # '.self::ADDRESS,
+        ];
+        foreach ($statements as $sql) {
+            $this->logLength = strlen($this->logText());
+            report(self::failedOn($connection, $sql));
+            $this->assertMatchesRegularExpression(sprintf(self::ONE_LINE, 'QueryException on connection "'.$connection.'", SQLSTATE HY000 \(driver code 1\): \[statement withheld: holds a quote, a dollar sign or a comment\] select, '.strlen($sql).' characters'), $this->logged(), $sql);
+            $this->assertStringNotContainsString(self::ADDRESS, $this->logged());
+        }
+    }
+
+    #[DataProvider('connections')]
+    public function test_a_statement_beyond_the_cap_is_withheld_not_logged_empty(string $connection): void
+    {
+        $sql = 'select '.str_repeat('id, ', 50_000).'id from users where email = ?';
+        $this->assertSame(200_036, strlen($sql));
+        report(self::failedOn($connection, $sql));
+        $this->assertMatchesRegularExpression(sprintf(self::ONE_LINE, 'QueryException on connection "'.$connection.'", SQLSTATE HY000 \(driver code 1\): \[statement withheld: longer than 4000 characters\] select, 200036 characters'), $this->logged());
+    }
+
+    #[DataProvider('connections')]
+    public function test_a_query_builder_statement_is_logged_in_full(string $connection): void
+    {
+        $sql = DB::connection($connection)->table('users')->where('email', self::ADDRESS)->whereIn('id', [1, 2])->orderBy('created_at')->limit(5)->toSql();
+        // The grammar's own identifier quoting: backticks on MySQL and MariaDB, double quotes elsewhere.
+        $this->assertStringContainsString(in_array($connection, ['mysql', 'mariadb'], true) ? '`users`' : '"users"', $sql);
+        report(self::failedOn($connection, $sql));
+        $this->assertMatchesRegularExpression(sprintf(self::ONE_LINE, 'QueryException on connection "'.$connection.'", SQLSTATE HY000 \(driver code 1\): '.preg_quote($sql, '/')), $this->logged());
+    }
+
+    public function test_a_double_quoted_value_that_is_not_shaped_as_a_name_is_withheld_on_sqlite_and_postgresql(): void
+    {
+        // SQLite takes a double-quoted string it finds no column for as a literal.
+        foreach (['sqlite', 'pgsql'] as $connection) {
+            $this->logLength = strlen($this->logText());
+            report(self::failedOn($connection, 'select * from "users" where "email" = "'.self::ADDRESS.'"'));
+            $this->assertStringContainsString('[statement withheld: holds a quote, a dollar sign or a comment] select', $this->logged());
+            $this->assertStringNotContainsString(self::ADDRESS, $this->logged());
+        }
     }
 
     public function test_other_exceptions_keep_laravels_report(): void
