@@ -50,6 +50,24 @@ export interface ProfileLabels extends FeedbackLabels, NewPasswordLabels {
   /** Shown after signing out everywhere could not reach the server. */
   readonly serverUnreachable: string;
   readonly signedOut: string;
+  readonly emailHeading: string;
+  /** `{email}` is the account's address. */
+  readonly emailCurrent: string;
+  /** What asking for a change does, under the form. */
+  readonly emailNote: string;
+  readonly newEmail: string;
+  readonly newEmailRequired: string;
+  readonly newEmailInvalid: string;
+  readonly newEmailUnchanged: string;
+  readonly requestEmailChange: string;
+  /** `{email}` is the new address, `{current}` the account's, `{time}` when the link stops working. */
+  readonly emailPending: string;
+  readonly resendEmailChange: string;
+  readonly cancelEmailChange: string;
+  readonly emailResent: string;
+  readonly emailChangeCancelled: string;
+  /** The change waiting could not be read. */
+  readonly emailUnavailable: string;
   readonly deleteHeading: string;
   /** Exactly what deleting the account removes, and what it leaves. */
   readonly deleteStatement: string;
@@ -94,6 +112,22 @@ export const PROFILE_LABELS: ProfileLabels = {
   errorCurrentPassword: "The current password is not correct.",
   changePassword: "Change password",
   passwordChanged: "Password changed. Your other sessions were signed out.",
+  emailHeading: "Email address",
+  emailCurrent: "Your account's address is {email}.",
+  emailNote:
+    "A link goes to the new address, and your current address is told. Once the link is opened, the new address is the account's, every session signs out, and you sign in with the new address.",
+  newEmail: "New email address",
+  newEmailRequired: "Enter the new email address.",
+  newEmailInvalid: "Enter an email address, such as name@example.com.",
+  newEmailUnchanged: "This is already your address.",
+  requestEmailChange: "Send a confirmation link",
+  emailPending:
+    "A link was sent to {email}. Open it before {time} to make that the account's address; until then it stays {current}.",
+  resendEmailChange: "Send the link again",
+  cancelEmailChange: "Cancel the change",
+  emailResent: "A new link was sent. The earlier one no longer works.",
+  emailChangeCancelled: "The change was cancelled.",
+  emailUnavailable: "The address change could not be read.",
   deleteHeading: "Delete the account",
   deleteStatement:
     "Deleting the account removes, at once and for good: your profile, your brand kits, your properties with their settings and ingest keys, and every session and sign-in token. An avatar image you uploaded stays in the media library until an administrator removes it. While one of your properties holds events, the account cannot be deleted.",

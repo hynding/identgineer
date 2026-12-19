@@ -12,6 +12,7 @@ import { systemTimers, type CountdownClock } from "../../identity/throttle-count
 import { headingLevel } from "../../utils/heading-level";
 import { DeleteSection } from "./profile-delete";
 import { DetailsSection } from "./profile-details";
+import { EmailSection } from "./profile-email";
 import { PROFILE_LABELS, type ProfileLabels } from "./profile-labels";
 import { PasswordSection } from "./profile-password";
 import type { SectionHost } from "./profile-section";
@@ -23,7 +24,8 @@ const MIN_HEADING_LEVEL = 2;
 
 /**
  * The signed-in owner's account, for the identity client it is given in `client`: their `Profile`
- * (display name, about, language, time zone and email preference), a password change, and the
+ * (display name, about, language, time zone and email preference), a password change, a change of
+ * the account's address (when the client offers one), and the
  * sessions of the account with a button to sign each other one out and one to sign out everywhere.
  * Avatars are not uploaded here; the page can show the one it has with `avatar-src`.
  *
@@ -33,14 +35,23 @@ const MIN_HEADING_LEVEL = 2;
  * @part password-account - Above the password fields: whose password the change is for.
  * @part password-saved - The confirmation of a changed password.
  * @part byte-count - How many of the new password's 72 bytes are used.
+ * @part email - The form asking to change the account's address.
+ * @part email-current - The account's address, above that form.
+ * @part email-note - Below the fields: the link and what confirming it does.
+ * @part email-waiting - A change waiting for its link to be opened, with "send again" and "cancel".
+ * @part email-pending - The address the link went to, and when it stops working.
+ * @part email-resend - The button that sends the link again.
+ * @part email-cancel - The button that cancels the change.
+ * @part email-sent - The confirmation that a link was sent again or the change cancelled.
  * @part sessions - The sessions and "Sign out everywhere".
  * @part session - One session.
  * @part error - The summary of a failed attempt, in each form (`role="alert"`).
  * @part throttle - The countdown while attempts are refused.
  * @part outcome - Signing out everywhere could not reach the server, or failed.
  * @part signed-out - The note shown while nobody is signed in.
- * @a11yRole Three `section` landmarks, each named by its heading (level 2 or deeper, from
- *   `heading-level`): details, password and sessions. The details and password parts are native
+ * @a11yRole A `section` landmark for each part, named by its heading (level 2 or deeper, from
+ *   `heading-level`): details, password, address (when offered), sessions and deletion (when
+ *   offered). The details and password parts are native
  *   forms named by their headings; a signed-out visitor sees a note instead.
  * @a11yKeyboard Native controls in document order: Tab moves and Enter submits a form, and in
  *   either form a field left empty or refused takes focus (the first one in error). Every session
@@ -119,6 +130,7 @@ export class IdgProfile {
     // The server ended every other session.
     void this.sessions.fetch();
   });
+  private readonly email = new EmailSection(this.sectionHost);
   private readonly sessions = new SessionsSection(this.sectionHost, {
     revoked: (detail) => this.idgSessionRevoked.emit(detail),
     signedOut: (detail) => this.idgSignedOut.emit(detail),
@@ -144,6 +156,7 @@ export class IdgProfile {
   componentDidRender(): void {
     this.details.afterRender();
     this.password.afterRender();
+    this.email.afterRender();
     this.deletion.afterRender();
   }
 
@@ -172,6 +185,7 @@ export class IdgProfile {
     this.userId = userId;
     if (userId === undefined) return;
     void this.details.fetch();
+    void this.email.fetch();
     void this.sessions.fetch();
   }
 
@@ -179,6 +193,7 @@ export class IdgProfile {
     this.userId = undefined;
     this.details.reset();
     this.password.reset();
+    this.email.reset();
     this.sessions.reset();
     this.deletion.reset();
   }
@@ -207,6 +222,14 @@ export class IdgProfile {
         </Heading>
         {this.password.render(user, labels)}
       </section>,
+      this.email.offered() ? (
+        <section class="section" aria-labelledby="email-heading">
+          <Heading class="heading" id="email-heading">
+            {labels.emailHeading}
+          </Heading>
+          {this.email.render(user, labels, this.locale())}
+        </section>
+      ) : null,
       <section class="section" aria-labelledby="sessions-heading">
         <Heading class="heading" id="sessions-heading">
           {labels.sessionsHeading}

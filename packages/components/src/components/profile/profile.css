@@ -71,3 +71,17 @@
 .revoke {
   margin-inline-start: auto;
 }
+
+/* "Send the link again" and "Cancel the change": side by side where they fit, one under the other
+   where they do not, each no wider than the profile. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--idg-space-xs) * var(--idg-density-gap-scale));
+  min-inline-size: 0;
+}
+
+.actions > idg-button {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { h } from "@stencil/vitest";
 import { renderControl as render } from "../../testing/form-internals";
 import {
@@ -329,7 +329,38 @@ describe("idg-profile account deletion", () => {
 });
 
 describe("idg-profile address change", () => {
-  const shadowFocus = (root: HTMLElement) => shadowOf(root).activeElement;
+  // The test document keeps no focus of its own, so where focus went is what was last focused: a
+  // plain element through `focus()`, a control through its `setFocus()` method.
+  const focusOf = (root: HTMLElement) => {
+    const focused: Element[] = [];
+    const owner = (element: Element | null | undefined, name: string): object => {
+      let prototype: object | null = element ? Object.getPrototypeOf(element) : null;
+      while (prototype !== null && !Object.hasOwn(prototype, name)) {
+        prototype = Object.getPrototypeOf(prototype) as object | null;
+      }
+      if (prototype === null) throw new Error(`nothing here has ${name}`);
+      return prototype;
+    };
+    const record = function (this: Element) {
+      focused.push(this);
+    };
+    vi.spyOn(
+      owner(shadowOf(root).querySelector("p"), "focus") as HTMLElement,
+      "focus",
+    ).mockImplementation(record);
+    const input = owner(shadowOf(root).querySelector("idg-input"), "setFocus") as {
+      setFocus: () => Promise<void>;
+    };
+    vi.spyOn(input, "setFocus").mockImplementation(function (this: Element) {
+      record.call(this);
+      return Promise.resolve();
+    });
+    return () => focused.at(-1);
+  };
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
 
   it("shows the account's address and asks for a new one with the current password", async () => {
     const { client } = await signedIn();
@@ -348,13 +379,14 @@ describe("idg-profile address change", () => {
   it("asks for the change, then says where the link went and until when, with focus there", async () => {
     const { api, client } = await signedIn();
     const { root, waitForChanges } = await mount(client);
+    const focused = focusOf(root);
     fill(root, { newEmail: NEW_EMAIL, emailPassword: PASSWORD });
     submit(root, EMAIL_FORM);
     await settle(waitForChanges);
     const pending = shadowOf(root).querySelector('[part="email-pending"]');
     expect(pending?.textContent).toContain(NEW_EMAIL);
     expect(pending?.textContent).toContain("ada@example.com");
-    expect(shadowFocus(root)).toBe(pending);
+    expect(focused()).toBe(pending);
     expect(shadowOf(root).querySelector(EMAIL_FORM)).toBeNull();
     expect(api.emailChangeCode(NEW_EMAIL)).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect((await client.currentUser()).email).toBe("ada@example.com");
@@ -385,12 +417,13 @@ describe("idg-profile address change", () => {
     const { client } = await signedIn();
     await client.requestEmailChange({ email: NEW_EMAIL, password: PASSWORD });
     const { root, waitForChanges } = await mount(client);
+    const focused = focusOf(root);
     button(root, '[part="email-cancel"]').click();
     await settle(waitForChanges);
     expect(await client.pendingEmailChange()).toBeNull();
     expect(textOf(root, '[part="email-sent"]')).toBe("The change was cancelled.");
     expect(shadowOf(root).querySelector(EMAIL_FORM)).not.toBeNull();
-    expect(shadowFocus(root)).toBe(control(root, "newEmail"));
+    expect(focused()).toBe(control(root, "newEmail"));
   });
 
   it("refuses a wrong password at the summary and empties it", async () => {
@@ -409,6 +442,7 @@ describe("idg-profile address change", () => {
   it("checks the address and the password itself, sending nothing", async () => {
     const { api, client } = await signedIn();
     const { root, waitForChanges } = await mount(client);
+    const focused = focusOf(root);
     const before = api.requests.length;
     const cases: [string, string][] = [
       ["", "Enter the new email address."],
@@ -425,14 +459,13 @@ describe("idg-profile address change", () => {
     submit(root, EMAIL_FORM);
     await waitForChanges();
     expect(fieldOf(root, "emailPassword").error).toBe("Enter your current password.");
-    expect(shadowFocus(root)).toBe(control(root, "emailPassword"));
+    expect(focused()).toBe(control(root, "emailPassword"));
     expect(api.requests).toHaveLength(before);
   });
 
   it("offers no address change to a client without one", async () => {
     const { client } = await signedIn();
-    const { requestEmailChange: _request, ...withoutChange } = client;
-    const { root, waitForChanges } = await mount({ ...withoutChange });
+    const { root, waitForChanges } = await mount({ ...client, requestEmailChange: undefined });
     await settle(waitForChanges);
     expect(shadowOf(root).querySelector('[part="email-current"]')).toBeNull();
     expect(shadowOf(root).querySelectorAll("h2.heading")).toHaveLength(4);
