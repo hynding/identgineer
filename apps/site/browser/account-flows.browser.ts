@@ -17,6 +17,20 @@ import { watchPage } from "./watch-page";
 // signed-in and signed-out pages do with a visitor who should not be on them.
 
 test.use({ baseURL: BACKEND_SITE });
+
+/** Holds the site's script chunk that holds `text` until the returned function is called. */
+async function holdChunkWith(page: Page, text: string): Promise<() => void> {
+  let release = (): void => undefined;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(/\/build\/[^/]+\.js$/, async (route) => {
+    const response = await route.fetch();
+    if ((await response.text()).includes(text)) await gate;
+    await route.fulfill({ response });
+  });
+  return release;
+}
 test.describe.configure({ timeout: 60_000 });
 
 const NEW_PASSWORD = "a brand new passphrase";
@@ -469,11 +483,19 @@ test.describe("the profile and signing out @account-flows", () => {
     const backend = await fakeBackend(context);
     backend.addUser();
     await backend.signIn();
+    // The identity client's operations the account page alone uses come in a chunk of their own,
+    // fetched on first use: held here, the profile's look-up of a pending change of address is sent
+    // after the page has drawn, as a slow network sends it.
+    const releaseChunk = await holdChunkWith(page, "/api/email-changes?fields");
     await openAccount(page, "/account/");
     await expect(page.locator("idg-profile")).toBeVisible();
     const release = backend.identity.holdNext("POST", "/api/auth/logout");
     const sent = () => backend.requests.map((request) => `${request.method} ${request.path}`);
     const before = sent().length;
+    // Its answer comes only once the sign-out has begun.
+    const answer = backend.identity.holdNext("GET", "/api/email-changes");
+    releaseChunk();
+    await expect.poll(() => sent().slice(before)).toEqual(["GET /api/email-changes"]);
     let left: number | undefined;
     page.on("framenavigated", (frame) => {
       if (frame === page.mainFrame() && left === undefined) left = sent().length;
@@ -483,9 +505,42 @@ test.describe("the profile and signing out @account-flows", () => {
       for (let click = 0; click < 3; click += 1) button?.click();
     });
     await expect.poll(() => sent().filter((request) => request.endsWith("/logout")).length).toBe(1);
+    answer();
+    await expect(page.locator("idg-profile").locator("idg-alert")).toHaveCount(0);
     release();
     await landsOn(page, "/account/sign-in/");
     expect(sent().slice(before, left)).toEqual(["POST /api/auth/logout", "POST /api/auth/refresh"]);
+  });
+
+  test("sends no look-up of a pending change whose code comes only once the sign-out has begun, and shows nothing of it", async ({
+    page,
+    context,
+  }) => {
+    const backend = await fakeBackend(context);
+    backend.addUser();
+    await backend.signIn();
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    const releaseChunk = await holdChunkWith(page, "/api/email-changes?fields");
+    await openAccount(page, "/account/");
+    await expect(page.locator("idg-profile")).toBeVisible();
+    const release = backend.identity.holdNext("POST", "/api/auth/logout");
+    const sent = () => backend.requests.map((request) => `${request.method} ${request.path}`);
+    const before = sent().length;
+    let left: number | undefined;
+    page.on("framenavigated", (frame) => {
+      if (frame === page.mainFrame() && left === undefined) left = sent().length;
+    });
+    await page.locator(".account-card").getByRole("button", { name: "Sign out" }).click();
+    await expect.poll(() => sent().slice(before)).toEqual(["POST /api/auth/logout"]);
+    releaseChunk();
+    await expect(page.locator("idg-profile").locator("idg-alert")).toHaveCount(0);
+    release();
+    await landsOn(page, "/account/sign-in/");
+    await expect(page.locator("idg-sign-in")).toBeVisible();
+    expect(sent().filter((request) => request.includes("email-changes"))).toEqual([]);
+    expect(sent().slice(before, left)).toEqual(["POST /api/auth/logout", "POST /api/auth/refresh"]);
+    expect(errors).toEqual([]);
   });
 
   test("says when the server could not be told, and that the session may stay active there", async ({
