@@ -107,6 +107,7 @@ test.describe("the properties page @account-data", () => {
     });
     await form.getByRole("button", { name: "Create the property" }).click();
     const created = page.locator(".property-created");
+    await expect(created.getByRole("heading", { name: "Shop is ready" })).toBeVisible();
     const [stored] = backend.properties();
     expect(stored?.name).toBe("Shop");
     const key = stored?.ingestKey ?? "no key";
