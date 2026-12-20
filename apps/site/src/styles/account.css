@@ -1,0 +1,88 @@
+/* The account's pages' stylesheet, linked by them alone (scripts/prerender.ts) after the site's:
+   the forms only they draw. Every size is a token, as in site.css. */
+
+/* Asking for the confirmation link again: closed under the sign-in form, as a native disclosure. */
+.account-resend > summary {
+  cursor: pointer;
+  color: var(--idg-color-link);
+}
+
+.account-resend > summary:focus-visible {
+  outline: calc(var(--idg-focus-ring-width) * var(--idg-focus-emphasis)) var(--idg-focus-ring-style)
+    var(--idg-color-focus-ring);
+  outline-offset: var(--idg-focus-ring-offset);
+}
+
+.account-resend > form {
+  display: grid;
+  gap: calc(var(--idg-space-s) * var(--idg-density-gap-scale));
+  justify-items: start;
+  margin-block-start: calc(var(--idg-space-s) * var(--idg-density-gap-scale));
+}
+
+.account-resend > form > idg-field,
+.account-resend > form > p {
+  justify-self: stretch;
+}
+
+.account-resend > form > p {
+  margin: 0;
+}
+
+.account-resend > form > p:empty {
+  display: none;
+}
+
+/* Only in a window narrow against the text (no wider than thirty times the page's text size) is
+   the room a property's card has the most its host may take (site.css), and a label longer than
+   that breaks anywhere inside it. */
+@media (width <= 30rem) {
+  .site-layout .property-host {
+    inline-size: max-content;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Adding a property, and the snippet with the key of the one just added. */
+.property-create,
+.property-created {
+  display: grid;
+  gap: calc(var(--idg-space-s) * var(--idg-density-gap-scale));
+  justify-items: start;
+  min-inline-size: 0;
+  max-inline-size: var(--idg-size-2xl);
+}
+
+.property-create > idg-field,
+.property-create > idg-alert,
+.property-created > figure {
+  justify-self: stretch;
+  min-inline-size: 0;
+}
+
+.property-created h2,
+.property-created p {
+  margin: 0;
+}
+
+/* A property's own actions: renaming, its key, and the confirmation of its removal. */
+.property-rename-form,
+.property-key,
+.property-remove {
+  display: grid;
+  gap: var(--idg-space-xs);
+  justify-self: stretch;
+  justify-items: start;
+  min-inline-size: 0;
+}
+
+.property-rename-form > idg-field,
+.property-key > figure,
+.property-failure {
+  justify-self: stretch;
+  min-inline-size: 0;
+}
+
+.property-remove p {
+  margin: 0;
+}

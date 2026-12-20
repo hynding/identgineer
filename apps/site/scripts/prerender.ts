@@ -107,6 +107,8 @@ const TRACKING_DEMO_STYLESHEET = "/assets/tracking-demo.css";
  * the example kit's theme as the brand package emits it, in one file, for the same reason.
  */
 const BRAND_DEMO_STYLESHEET = "/assets/brand-demo.css";
+/** The account's pages' stylesheet, which no other page loads: the forms only they draw. */
+const ACCOUNT_STYLESHEET = "/assets/account.css";
 /** The preview frame's stylesheets: the tokens and its own, nothing of the site's pages. */
 const FRAME_STYLESHEETS = [TOKENS, "/assets/sandbox-frame.css"];
 
@@ -137,7 +139,8 @@ function checkedScript(src: string): CheckedScript {
 
 /**
  * The files a page loads, each with the integrity of its bytes; the head script is that of a build
- * that tracks itself or not, and the sandbox's page and each demo's add their own stylesheet.
+ * that tracks itself or not, and the account's pages, the sandbox's page and each demo's add their
+ * own stylesheet.
  */
 function documentAssets(
   options: HeadScriptOptions,
@@ -151,6 +154,7 @@ function documentAssets(
       TOKENS,
       "/assets/site.css",
       "/assets/table-cards.css",
+      ...(page.component === "site-account-page" ? [ACCOUNT_STYLESHEET] : []),
       ...(page.component === "site-sandbox-page" ? [SANDBOX_STYLESHEET] : []),
       ...(page.component === "site-identity-demo-page" ? [DEMO_STYLESHEET] : []),
       ...(page.component === "site-tracking-demo-page" ? [TRACKING_DEMO_STYLESHEET] : []),
@@ -291,6 +295,10 @@ function writeAssets(backend: SiteBackend | undefined): void {
     const source = readFileSync(join(SITE, "src/styles", sheet), "utf8");
     write(`assets/${sheet}`, strippedStylesheet(source));
   }
+  write(
+    ACCOUNT_STYLESHEET.slice(1),
+    strippedStylesheet(readFileSync(join(SITE, "src/styles/account.css"), "utf8")),
+  );
   write(SANDBOX_STYLESHEET.slice(1), sandboxStylesheet());
   write(
     INSPECTOR_STYLESHEET.slice(1),
