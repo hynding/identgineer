@@ -16,7 +16,13 @@ interface FixtureClient {
   requestEmailChange(input: { email: string; password: string }): Promise<unknown>;
 }
 
+interface FixtureApi {
+  readonly requests: readonly { readonly method: string; readonly path: string }[];
+  holdNext(method: string, path: string): () => void;
+}
+
 interface Fixture {
+  readonly api: FixtureApi;
   readonly client: FixtureClient;
   readonly makeClient: () => FixtureClient;
   readonly password: string;
@@ -34,8 +40,20 @@ async function signedIn(page: Page, waiting: string | undefined): Promise<void> 
     const credentials = { identifier: "ada", password: fixture.password };
     if (email !== undefined) {
       const other = fixture.makeClient();
+      // The change is answered only once the page's own client has looked for one, as a slow
+      // server answers it, should that client look before it signs in.
+      const answer = fixture.api.holdNext("POST", "/api/account/email-change");
       await other.signIn(credentials);
-      await other.requestEmailChange({ email, password: fixture.password });
+      const asked = other.requestEmailChange({ email, password: fixture.password });
+      const lookedUp = () =>
+        fixture.api.requests.some(
+          (request) => request.method === "GET" && request.path === "/api/email-changes",
+        );
+      for (let wait = 0; wait < 100 && !lookedUp(); wait += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      answer();
+      await asked;
     }
     await fixture.client.signIn(credentials);
   }, waiting);
