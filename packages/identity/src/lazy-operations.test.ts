@@ -94,6 +94,8 @@ describe("a client whose operations cannot be fetched", () => {
       () => client.resendEmailChange(),
       () => client.cancelEmailChange(),
       () => client.confirmEmailChange({ code: "code" }),
+      // Input is checked by the code that could not be fetched, so even this is `network`.
+      () => client.deleteAccount({ password: "" }),
     ];
     for (const call of calls) {
       const failure: unknown = await call().catch((error: unknown) => error);
@@ -101,5 +103,25 @@ describe("a client whose operations cannot be fetched", () => {
       expect(failure).toMatchObject({ name: "IdentityError", code: "network" });
     }
     expect(client.getState().status).toBe("signed-in");
+  });
+
+  it("checks the input and takes the deletion's turn only once the code is loaded", async () => {
+    vi.resetModules();
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.doMock("./lazy-operations.ts", async (original) => {
+      await held;
+      return original();
+    });
+    const { setup, PASSWORD } = await import("./test-harness.ts");
+    const { api, client, signIn } = await Promise.resolve(setup());
+    await signIn();
+    const deletion = client.deleteAccount({ password: PASSWORD }).catch((error: unknown) => error);
+    await client.signOut();
+    release();
+    expect(await deletion).toMatchObject({ name: "IdentityError", code: "unauthorized" });
+    expect(api.requests.filter((request) => request.method === "DELETE")).toEqual([]);
   });
 });

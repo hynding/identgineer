@@ -95,7 +95,11 @@ first time one is called, so a bundler puts them in a chunk of their own that a 
 calls them does not fetch. The methods are on every client all the same. Serve that chunk with the
 rest of your bundle and allow it wherever your policy names your scripts (a `script-src` of
 `'self'` does); if it cannot be fetched the call rejects with `network`, and the next call tries
-again.
+again. Everything those methods do runs once their code is loaded: their input is checked then, so
+while the chunk cannot be fetched even invalid input rejects with `network`, not `validation`, and
+`deleteAccount` takes its turn against a sign-out or a refresh (see "Concurrency") only then, so a
+sign-out started while its code loads goes first and the deletion then rejects with
+`unauthorized`.
 
 ### Concurrency
 
