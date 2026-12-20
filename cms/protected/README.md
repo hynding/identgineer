@@ -118,8 +118,12 @@ apostrophe, dollar sign (PostgreSQL's dollar quoting), comment marker (`--`, `/*
 quote on MySQL and MariaDB (a string there) or, on SQLite and PostgreSQL, double-quoted token not
 shaped as a name (SQLite takes one it finds no column for as a string), and at most 4000
 characters. Any other is logged as `[statement withheld: <reason>] <first keyword>, <length>
-characters`, as no masking of literals reads every dialect reliably. The stack trace and the
-driver's message are dropped from the log too: an operator finds the call site from the SQL, the
+characters`, as no masking of literals reads every dialect reliably. A query the builder writes
+with a JSON path (`where('data->key', …)`), whose path every dialect's grammar writes in
+apostrophes, is therefore always withheld, its keyword and length logged alone. On SQLite a
+double-quoted token shaped as a name is logged as written even where SQLite reads it as a string,
+as it cannot be told from a name without the schema. The stack trace and the driver's message are
+dropped from the log too: an operator finds the call site from the SQL, the
 SQLSTATE and the driver code. Requests, queued jobs and artisan commands report through the same
 handler; with an exception handler that is not Laravel's an app serving requests fails to boot.
 Not covered: artisan prints an uncaught exception's message on the terminal it runs in, a failed
