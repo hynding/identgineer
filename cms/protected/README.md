@@ -253,7 +253,9 @@ held to `cms/tests/fixtures/property-summary-vectors.json`.
   - the code is 32 random bytes in base64url; only its SHA-256 is stored, looked up by it and
     compared again with `hash_equals` / `timingSafeEqual`; it works once, for 30 minutes, and only
     the latest one: a new request or a resend replaces the change, a password change voids it (the
-    change keeps a SHA-256 of the password hash it was asked under), and the account's deletion
+    change keeps the account's password stamp from when it was asked: on Strapi a random value the
+    users' lifecycle renews before every password write, a change, a reset or an admin edit, kept
+    in the core store; on strapi-php the SHA-256 of the password hash), and the account's deletion
     deletes it (an owned row);
   - an address held by another account is answered as any other, and the change is stored, but
     that address is sent a notice and no code, and the confirmation refuses it;

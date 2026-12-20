@@ -21,6 +21,13 @@
 // request reads the account's stamp once from the core store; a request without a token, or with
 // one users-permissions refuses, reads nothing.
 
+import {
+  forgetPasswordStamp,
+  PASSWORD_STAMPS,
+  type PasswordStampStore,
+  renewPasswordStamp,
+} from "./password-stamp";
+
 const USER = "plugin::users-permissions.user";
 const JWT = "plugin::users-permissions.jwt";
 const STORE = { type: "plugin", name: "credential-changes" } as const;
@@ -81,6 +88,7 @@ export interface CredentialStrapiLike {
     query(uid: string): { findOne(params: Row): Promise<Row | null> };
   };
   store(params: typeof STORE): CredentialStore;
+  store(params: typeof PASSWORD_STAMPS): PasswordStampStore;
   get(name: "services"): {
     extend(uid: string, extend: (service: CredentialJwtService) => CredentialJwtService): unknown;
   };
@@ -135,13 +143,19 @@ const sessionIsOpen = async (strapi: CredentialStrapiLike, claims: Row): Promise
   );
 };
 
+/** Whether an update writes a password: users-permissions hashes a non-empty one before writing. */
+const passwordWrittenBy = (event: CredentialEvent): boolean => {
+  const password = event.params.data?.password;
+  return typeof password === "string" && password !== "";
+};
+
 /** The account an update changes the credentials of, its password or its address, if any. */
 const credentialsChangedBy = async (
   strapi: CredentialStrapiLike,
   event: CredentialEvent,
 ): Promise<string | undefined> => {
   const data = event.params.data ?? {};
-  const password = typeof data.password === "string" && data.password !== "";
+  const password = passwordWrittenBy(event);
   if (!password && typeof data.email !== "string") return undefined;
   const current = await strapi.db
     .query(USER)
@@ -196,6 +210,7 @@ export const refuseTokensFromBeforeCredentialChanges = (
     async beforeUpdate(event) {
       const account = await credentialsChangedBy(strapi, event);
       if (account === undefined) return;
+      if (passwordWrittenBy(event)) await renewPasswordStamp(strapi, account);
       const second = await stampOf(account);
       await store().set({ key: account, value: second });
       remember(account, second);
@@ -212,6 +227,7 @@ export const refuseTokensFromBeforeCredentialChanges = (
       const account = idOf(event.result);
       if (account === undefined) return;
       await store().delete({ key: account });
+      await forgetPasswordStamp(strapi, account);
     },
   });
 

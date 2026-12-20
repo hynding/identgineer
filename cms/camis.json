@@ -388,7 +388,7 @@
         },
         {
           "type": "string",
-          "name": "passwordFingerprint",
+          "name": "passwordStamp",
           "required": true,
           "private": true,
           "writable": false,

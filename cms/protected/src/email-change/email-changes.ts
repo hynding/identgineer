@@ -1,4 +1,6 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+
+import { passwordStampOf, type PasswordStampStrapiLike } from "../credential-change/password-stamp";
 import { askedMail, changedMail, linkMail, takenMail, type Mail } from "./mail";
 
 // An account's change of address on Strapi, behind the RequestEmailChange, ResendEmailChange and
@@ -28,7 +30,7 @@ interface Query {
 }
 
 /** The parts of Strapi 5 an address change uses. Restated, as Strapi is not installed here. */
-export interface EmailChangeStrapiLike {
+export interface EmailChangeStrapiLike extends PasswordStampStrapiLike {
   db: { query(uid: string): Query; transaction<T>(work: () => Promise<T>): Promise<T> };
   documents(uid: string): { create(params: { data: Row }): Promise<Row> };
   plugin(name: "users-permissions"): {
@@ -204,8 +206,12 @@ export const createEmailChanges = ({ strapi, linkUrl, now = Date.now }: EmailCha
   const userRow = (id: unknown): Promise<Row | null> =>
     strapi.db.query(USER).findOne({ where: { id } });
 
-  const fingerprint = (user: Row): string =>
-    sha256(typeof user.password === "string" ? user.password : "");
+  // The account's password stamp, read with the account: a change asked for holds the stamp of
+  // the password it was asked with, and stops being valid once the password changes.
+  const userAndStampOf = async (id: unknown): Promise<[Row, string] | null> => {
+    const user = await userRow(id);
+    return user === null ? null : [user, await passwordStampOf(strapi, String(user.id))];
+  };
 
   const passwordMatches = async (user: Row, password: unknown): Promise<boolean> =>
     typeof password === "string" &&
@@ -227,9 +233,8 @@ export const createEmailChanges = ({ strapi, linkUrl, now = Date.now }: EmailCha
       select: ["id"],
     })) !== null;
 
-  const stillValid = (change: Row, user: Row): boolean =>
-    Date.parse(String(change.expiresAt)) > now() &&
-    sameSecret(String(change.passwordFingerprint), fingerprint(user));
+  const stillValid = (change: Row, stamp: string): boolean =>
+    Date.parse(String(change.expiresAt)) > now() && sameSecret(String(change.passwordStamp), stamp);
 
   const send = async ({ to, subject, text }: Mail): Promise<void> => {
     await strapi.plugin("email").service("email").send({ to, subject, text });
@@ -237,6 +242,7 @@ export const createEmailChanges = ({ strapi, linkUrl, now = Date.now }: EmailCha
 
   const issue = async (
     user: Row,
+    stamp: string,
     email: string,
     link: string,
     notifyOldAddress: boolean,
@@ -255,7 +261,7 @@ export const createEmailChanges = ({ strapi, linkUrl, now = Date.now }: EmailCha
             owner: user.id,
             newEmail: email,
             tokenHash: sha256(code),
-            passwordFingerprint: fingerprint(user),
+            passwordStamp: stamp,
             expiresAt,
           },
         });
@@ -285,15 +291,16 @@ export const createEmailChanges = ({ strapi, linkUrl, now = Date.now }: EmailCha
     // Counted from here: every request that checks the password or sends mail.
     const limited = countAttempt(String(userId));
     if (limited !== undefined) return limited;
-    let user: Row | null;
+    let found: [Row, string] | null;
     try {
-      user = await userRow(userId);
+      found = await userAndStampOf(userId);
     } catch (error) {
       return unavailable(`the database failed (${errorName(error)})`);
     }
-    if (user === null || !(await passwordMatches(user, body.password))) {
+    if (found === null || !(await passwordMatches(found[0], body.password))) {
       return refusal(400, "ValidationError", WRONG_PASSWORD);
     }
+    const [user, stamp] = found;
     const current = String(user.email);
     if (address === (normalAddress(current) ?? lower(current))) {
       return fieldRefusal("email is the account's address already");
@@ -304,7 +311,7 @@ export const createEmailChanges = ({ strapi, linkUrl, now = Date.now }: EmailCha
         "IDG_EMAIL_CHANGE_URL is not an https address (or http on this machine) without a query or fragment",
       );
     }
-    return issue(user, address, link, true);
+    return issue(user, stamp, address, link, true);
   };
 
   const resend = async (context: EmailChangeContext): Promise<Answer> => {
@@ -318,18 +325,19 @@ export const createEmailChanges = ({ strapi, linkUrl, now = Date.now }: EmailCha
         "IDG_EMAIL_CHANGE_URL is not an https address (or http on this machine) without a query or fragment",
       );
     }
-    let user: Row | null;
+    let found: [Row, string] | null;
     let change: Row | null;
     try {
-      user = await userRow(userId);
+      found = await userAndStampOf(userId);
       change = await strapi.db.query(CHANGE).findOne({ where: { owner: userId } });
     } catch (error) {
       return unavailable(`the database failed (${errorName(error)})`);
     }
-    if (user === null || change === null || !stillValid(change, user)) {
+    if (found === null || change === null || !stillValid(change, found[1])) {
       return refusal(404, "NotFoundError", "No change of address is waiting");
     }
-    return issue(user, String(change.newEmail), link, false);
+    const [user, stamp] = found;
+    return issue(user, stamp, String(change.newEmail), link, false);
   };
 
   /** The old and new address once changed, or undefined for a refused code. */
@@ -339,12 +347,17 @@ export const createEmailChanges = ({ strapi, linkUrl, now = Date.now }: EmailCha
     // The lookup is by the hash, which no caller chooses; this compares it as a secret anyway.
     if (change === null || !sameSecret(String(change.tokenHash), hash)) return undefined;
     const ownerId = (change.owner as Row | null | undefined)?.id;
-    const user = ownerId === undefined ? null : await userRow(ownerId);
+    const found = ownerId === undefined ? null : await userAndStampOf(ownerId);
     const newAddress = String(change.newEmail);
-    if (user === null || !stillValid(change, user) || (await heldByAnother(newAddress, user.id))) {
+    if (
+      found === null ||
+      !stillValid(change, found[1]) ||
+      (await heldByAnother(newAddress, found[0].id))
+    ) {
       await changes.deleteMany({ where: { id: change.id } });
       return undefined;
     }
+    const [user] = found;
     // Single use: of two requests with one code, one deletes the change and the other finds none.
     if ((await changes.deleteMany({ where: { id: change.id, tokenHash: hash } })).count !== 1) {
       return undefined;

@@ -205,7 +205,7 @@ final class EmailChanges
                     'owner_id' => $user->getKey(),
                     'new_email' => $email,
                     'token_hash' => hash('sha256', $code),
-                    'password_fingerprint' => self::fingerprint($user),
+                    'password_stamp' => self::passwordStamp($user),
                     'expires_at' => $expires,
                 ])->save();
 
@@ -237,11 +237,14 @@ final class EmailChanges
     private static function stillValid(EmailChange $change, User $user): bool
     {
         return CarbonImmutable::parse($change->expires_at)->isFuture()
-            && hash_equals((string) $change->password_fingerprint, self::fingerprint($user));
+            && hash_equals((string) $change->password_stamp, self::passwordStamp($user));
     }
 
-    /** The SHA-256 of the password's hash, which changes with the password and gives out neither. */
-    private static function fingerprint(User $user): string
+    /**
+     * The account's password stamp: the SHA-256 of the password's hash, which changes with the
+     * password and gives out neither. Strapi keeps a random stamp renewed with each password instead.
+     */
+    private static function passwordStamp(User $user): string
     {
         return hash('sha256', (string) $user->getAuthPassword());
     }
