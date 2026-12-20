@@ -1,6 +1,10 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 
-import { passwordStampOf, type PasswordStampStrapiLike } from "../credential-change/password-stamp";
+import {
+  type PasswordStamp,
+  passwordStampOf,
+  type PasswordStampStrapiLike,
+} from "../credential-change/password-stamp";
 import { askedMail, changedMail, linkMail, takenMail, type Mail } from "./mail";
 
 // An account's change of address on Strapi, behind the RequestEmailChange, ResendEmailChange and
@@ -206,11 +210,13 @@ export const createEmailChanges = ({ strapi, linkUrl, now = Date.now }: EmailCha
   const userRow = (id: unknown): Promise<Row | null> =>
     strapi.db.query(USER).findOne({ where: { id } });
 
-  // The account's password stamp, read with the account: a change asked for holds the stamp of
-  // the password it was asked with, and stops being valid once the password changes.
-  const userAndStampOf = async (id: unknown): Promise<[Row, string] | null> => {
+  // The account and its password stamp: a change asked for holds the stamp of the password it was
+  // asked with, and stops being valid once the password changes. The stamp is read first, so a
+  // stamp from after a password's write never comes with the hash from before it.
+  const userAndStampOf = async (id: unknown): Promise<[Row, PasswordStamp] | null> => {
+    const stamp = await passwordStampOf(strapi, String(id));
     const user = await userRow(id);
-    return user === null ? null : [user, (await passwordStampOf(strapi, String(user.id))).value];
+    return user === null ? null : [user, stamp];
   };
 
   const passwordMatches = async (user: Row, password: unknown): Promise<boolean> =>
@@ -233,8 +239,11 @@ export const createEmailChanges = ({ strapi, linkUrl, now = Date.now }: EmailCha
       select: ["id"],
     })) !== null;
 
-  const stillValid = (change: Row, stamp: string): boolean =>
-    Date.parse(String(change.expiresAt)) > now() && sameSecret(String(change.passwordStamp), stamp);
+  // Never while a password is being written.
+  const stillValid = (change: Row, stamp: PasswordStamp): boolean =>
+    Date.parse(String(change.expiresAt)) > now() &&
+    stamp.settled &&
+    sameSecret(String(change.passwordStamp), stamp.value);
 
   const send = async ({ to, subject, text }: Mail): Promise<void> => {
     await strapi.plugin("email").service("email").send({ to, subject, text });
@@ -242,7 +251,7 @@ export const createEmailChanges = ({ strapi, linkUrl, now = Date.now }: EmailCha
 
   const issue = async (
     user: Row,
-    stamp: string,
+    stamp: PasswordStamp,
     email: string,
     link: string,
     notifyOldAddress: boolean,
@@ -261,7 +270,7 @@ export const createEmailChanges = ({ strapi, linkUrl, now = Date.now }: EmailCha
             owner: user.id,
             newEmail: email,
             tokenHash: sha256(code),
-            passwordStamp: stamp,
+            passwordStamp: stamp.value,
             expiresAt,
           },
         });
@@ -291,7 +300,7 @@ export const createEmailChanges = ({ strapi, linkUrl, now = Date.now }: EmailCha
     // Counted from here: every request that checks the password or sends mail.
     const limited = countAttempt(String(userId));
     if (limited !== undefined) return limited;
-    let found: [Row, string] | null;
+    let found: [Row, PasswordStamp] | null;
     try {
       found = await userAndStampOf(userId);
     } catch (error) {
@@ -325,7 +334,7 @@ export const createEmailChanges = ({ strapi, linkUrl, now = Date.now }: EmailCha
         "IDG_EMAIL_CHANGE_URL is not an https address (or http on this machine) without a query or fragment",
       );
     }
-    let found: [Row, string] | null;
+    let found: [Row, PasswordStamp] | null;
     let change: Row | null;
     try {
       found = await userAndStampOf(userId);

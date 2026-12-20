@@ -26,6 +26,7 @@ import {
   PASSWORD_STAMPS,
   type PasswordStampStore,
   renewPasswordStamp,
+  unsettlePasswordStamp,
 } from "./password-stamp";
 
 const USER = "plugin::users-permissions.user";
@@ -210,7 +211,10 @@ export const refuseTokensFromBeforeCredentialChanges = (
     async beforeUpdate(event) {
       const account = await credentialsChangedBy(strapi, event);
       if (account === undefined) return;
-      if (passwordWrittenBy(event)) await renewPasswordStamp(strapi, account);
+      if (passwordWrittenBy(event)) {
+        await unsettlePasswordStamp(strapi, account);
+        event.state.passwordWrittenFor = account;
+      }
       const second = await stampOf(account);
       await store().set({ key: account, value: second });
       remember(account, second);
@@ -219,6 +223,8 @@ export const refuseTokensFromBeforeCredentialChanges = (
     // Ended after the write, so no session opens between the two; users-permissions opens the
     // change's own session after this.
     async afterUpdate(event) {
+      const written = event.state.passwordWrittenFor;
+      if (typeof written === "string") await renewPasswordStamp(strapi, written);
       const account = event.state.changedCredentialsOf;
       if (typeof account !== "string" || !isRefreshMode(strapi)) return;
       await strapi.sessionManager?.("users-permissions").invalidateRefreshToken(account);
