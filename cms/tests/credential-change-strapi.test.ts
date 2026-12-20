@@ -51,6 +51,9 @@ const fakeStrapi = (mode: "legacy-support" | "refresh" = "legacy-support") => {
   const storeReads: string[] = [];
   // The password stamps, kept in a namespace of their own (password-stamp.ts).
   const stamps = new Map<string, unknown>();
+  // Set, the next settled stamp's write fails, as a database that drops out after the password's.
+  let failSettledStamp = false;
+  const errors: string[] = [];
   let subscriber: CredentialSubscriber | undefined;
   let jwt: CredentialJwtService = {
     getToken(context) {
@@ -94,6 +97,7 @@ const fakeStrapi = (mode: "legacy-support" | "refresh" = "legacy-support") => {
       };
     },
     requestContext: { get: () => requests.getStore() },
+    log: { error: (message: string) => void errors.push(message) },
     db: {
       lifecycles: {
         subscribe(given) {
@@ -123,7 +127,15 @@ const fakeStrapi = (mode: "legacy-support" | "refresh" = "legacy-support") => {
       if (params.name === "password-stamps") {
         return {
           get: ({ key }) => Promise.resolve(stamps.get(key) ?? null),
-          set: ({ key, value }) => Promise.resolve(void stamps.set(key, value)),
+          set: ({ key, value }) => {
+            if (failSettledStamp && (value as { settled?: unknown }).settled === true) {
+              failSettledStamp = false;
+              return Promise.reject(
+                new TypeError("SQLITE_BUSY: update strapi_core_store_settings"),
+              );
+            }
+            return Promise.resolve(void stamps.set(key, value));
+          },
           delete: ({ key }) => Promise.resolve(void stamps.delete(key)),
         };
       }
@@ -189,6 +201,10 @@ const fakeStrapi = (mode: "legacy-support" | "refresh" = "legacy-support") => {
     stored,
     storeReads,
     stamps,
+    errors,
+    failSettledStamp: () => {
+      failSettledStamp = true;
+    },
     sessions,
     sessionChecks,
     invalidated,
@@ -455,6 +471,18 @@ describe("an account's password stamp, on Strapi", () => {
     expect(await settledOf(fake, 1)).toBe(false);
     await fake.update(1, { password: "newer" });
     expect(await settledOf(fake, 1)).toBe(true);
+  });
+
+  it("logs a settled stamp it could not write, naming the account alone, and fails the update as before", async () => {
+    const fake = setUp();
+    fake.failSettledStamp();
+    await expect(fake.update(1, { password: "new" })).rejects.toThrow(TypeError);
+    expect(fake.users.get(1)?.password).toBe("new");
+    expect(await settledOf(fake, 1)).toBe(false);
+    expect(fake.errors).toEqual([
+      "The password stamp of account 1 could not be renewed after its password was written " +
+        "(TypeError): its changes of address cannot be confirmed until its password is written again",
+    ]);
   });
 
   it("stays through a change of address and every other write", async () => {

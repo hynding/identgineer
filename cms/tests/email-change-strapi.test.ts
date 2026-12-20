@@ -61,6 +61,7 @@ const fakeStrapi = () => {
   const mails: { to: string; subject: string; text: string }[] = [];
   const invalidated: string[] = [];
   const logs: string[] = [];
+  const warnings: string[] = [];
   // Each account's password stamp, which the users' lifecycle renews (password-stamp.ts).
   const stamps = new Map<string, unknown>();
   let failing: "database" | "mail" | undefined;
@@ -166,7 +167,10 @@ const fakeStrapi = () => {
           invalidated.push(`${origin}:${userId}`);
         }),
     }),
-    log: { error: (message: string) => logs.push(message) },
+    log: {
+      error: (message: string) => logs.push(message),
+      warn: (message: string) => warnings.push(message),
+    },
     store: (params) => {
       expect(params).toEqual(PASSWORD_STAMPS);
       return {
@@ -218,6 +222,7 @@ const fakeStrapi = () => {
     mails,
     invalidated,
     logs,
+    warnings,
     account,
     now: () => clock,
     advance: (ms: number) => {
@@ -487,6 +492,36 @@ describe("an account's change of address on Strapi", () => {
     // The old password matches the row read, so the change is asked for; it holds the stamp of
     // before the password change, read before the account.
     expect((await ask(alice.id, "alice.new@example.com", "password")).status).toBe(200);
+    expectRefusedLink(await confirm(codeSentTo(fake, "alice.new@example.com")));
+    expect(alice.email).toBe("alice@example.com");
+  });
+
+  it("warns, naming the account alone, of each request, resend or link that meets a password write under way, and answers as before", async () => {
+    const { fake, ask, resend, confirm } = setUp();
+    const alice = fake.account("alice");
+    await fake.startPasswordWrite(alice);
+    expect((await ask(alice.id, "alice.new@example.com")).status).toBe(200);
+    const code = codeSentTo(fake, "alice.new@example.com");
+    expect((await resend(alice.id)).status).toBe(404);
+    expectRefusedLink(await confirm(code));
+    const warning =
+      `The password stamp of account ${String(alice.id)} is unsettled, as a write of its password ` +
+      "is under way or did not finish: its changes of address cannot be confirmed until its password is written again";
+    expect(fake.warnings).toEqual([warning, warning, warning]);
+    expect(fake.logs).toEqual([]);
+  });
+
+  it("takes a stamp stored in any other shape for a write under way", async () => {
+    const { fake, ask, resend, confirm } = setUp();
+    const alice = fake.account("alice");
+    // A plain value, as an earlier build kept it.
+    fake.stamps.set(String(alice.id), "a".repeat(64));
+    expect(await passwordStampOf(fake.strapi, String(alice.id))).toEqual({
+      value: INITIAL_PASSWORD_STAMP,
+      settled: false,
+    });
+    expect((await ask(alice.id, "alice.new@example.com")).status).toBe(200);
+    expect((await resend(alice.id)).status).toBe(404);
     expectRefusedLink(await confirm(codeSentTo(fake, "alice.new@example.com")));
     expect(alice.email).toBe("alice@example.com");
   });
