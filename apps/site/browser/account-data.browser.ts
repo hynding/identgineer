@@ -99,6 +99,12 @@ test.describe("the properties page @account-data", () => {
     const form = page.locator("form.property-create");
     await form.getByLabel("Name").fill("  Shop  ");
     await form.getByLabel("Domain").fill("shop.example.com");
+    // The request reaches the server a moment after the click, as over any network.
+    await page.route(/\/api\/properties(\?.*)?$/, async (route) => {
+      if (route.request().method() === "POST")
+        await new Promise((resolve) => setTimeout(resolve, 200));
+      await route.fallback();
+    });
     await form.getByRole("button", { name: "Create the property" }).click();
     const created = page.locator(".property-created");
     const [stored] = backend.properties();
