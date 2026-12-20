@@ -509,7 +509,13 @@ test.describe("the profile and signing out @account-flows", () => {
     await expect(page.locator("idg-profile").locator("idg-alert")).toHaveCount(0);
     release();
     await landsOn(page, "/account/sign-in/");
-    expect(sent().slice(before, left)).toEqual(["POST /api/auth/logout", "POST /api/auth/refresh"]);
+    // The look-up the page asked for as it drew may be sent after it has drawn, and so before the
+    // sign-out, never after it; from the first click on, one sign-out and one look-up of the session.
+    expect(sent().slice(before, left)).toEqual([
+      "GET /api/email-changes",
+      "POST /api/auth/logout",
+      "POST /api/auth/refresh",
+    ]);
   });
 
   test("sends no look-up of a pending change whose code comes only once the sign-out has begun, and shows nothing of it", async ({
