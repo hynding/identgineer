@@ -1,5 +1,6 @@
 import { systemClock, type Clock } from "../clock.ts";
 import { AUTH_ROUTES } from "./fake-auth-routes.ts";
+import { EMAIL_CHANGE_ROUTES } from "./fake-email-change-routes.ts";
 import {
   forbidden,
   notFound,
@@ -44,7 +45,12 @@ export type FakeOverride =
 const ACCESS_LIFETIME_SECONDS = 600;
 const LEGACY_LIFETIME_SECONDS = 2_592_000;
 
-const ROUTES: readonly FakeRoute[] = [...AUTH_ROUTES, ...SESSION_ROUTES, ...PROFILE_ROUTES];
+const ROUTES: readonly FakeRoute[] = [
+  ...AUTH_ROUTES,
+  ...SESSION_ROUTES,
+  ...PROFILE_ROUTES,
+  ...EMAIL_CHANGE_ROUTES,
+];
 
 /** The groups counted per account named, by the body field that names it. */
 const IDENTIFIED: Partial<Record<ThrottleGroup, string>> = {
@@ -394,6 +400,9 @@ export const createFakeIdentityApi = (options: FakeIdentityApiOptions = {}) => {
     },
     /** Makes every issued access token invalid, as their expiry would. */
     expireAccessTokens: store.expireAccessTokens,
+    /** The code of the link last mailed to `email` for a change of address, if one was. */
+    emailChangeCode: (email: string): string | undefined =>
+      store.findUser((user) => user.emailChange?.email === email.toLowerCase())?.emailChange?.code,
     activeSessionCount: (email: string): number => {
       const user = store.findUser((candidate) => candidate.email === email.toLowerCase());
       return user === undefined ? 0 : store.activeSessions(user.id).length;

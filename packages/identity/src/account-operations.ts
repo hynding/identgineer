@@ -59,6 +59,13 @@ export interface ChangePasswordInput {
   readonly passwordConfirmation: string;
 }
 
+export const WRONG_CURRENT_PASSWORD = "The provided current password is invalid";
+
+export interface DeleteAccountInput {
+  /** The account's current password: a copied token alone deletes nothing. */
+  readonly password: string;
+}
+
 const CHECK_EMAIL: RegisterResult = Object.freeze({ outcome: "check-email" });
 const ACCEPTED: RequestAccepted = Object.freeze({ outcome: "accepted" });
 const REGISTER_FIELDS = ["username", "email", "password"] as const;
@@ -78,7 +85,7 @@ const isNeutralRegistration = (body: unknown): boolean =>
   !Object.hasOwn(body, "user");
 
 /** A validation error without field errors is the backend refusing a code or a password. */
-const isRefusedSecret = (response: ApiResponse): boolean =>
+export const isRefusedSecret = (response: ApiResponse): boolean =>
   response.status === 400 &&
   errorName(response) === "ValidationError" &&
   fieldsOf(response).length === 0;

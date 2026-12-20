@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Security;
 
+use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
+use WeakMap;
 
 /**
  * The response headers of every answer strapi-php sends: the API's, camis' refusals, Laravel's own
@@ -34,10 +36,12 @@ use Symfony\Component\HttpFoundation\Response;
  *   (docs/GOING-LIVE.md). Any other answer loads nothing and is framed by nothing.
  * - Cache-Control: no-store, unless the app marked the answer public (a versioned asset): an answer
  *   with a token, an account or an owner's rows is never kept by a browser or a proxy.
- * - CORS headers only for the origin they name: Laravel's CORS answers its one listed origin to any
- *   caller, which no browser lets read but every probe sees. An answer whose CORS depends on the
- *   caller's origin says Vary: Origin, so no cache hands one origin's answer to another.
  * - No X-Powered-By, which names PHP's version.
+ *
+ * camis' own CamisSecurityHeaders (from CamisBootstrap) sets most of these where an answer lacks
+ * them, and CORS for its listed origin alone with Vary: Origin; this sets them over any value an
+ * inner layer chose, and adds HSTS without CAMIS_HSTS_MAX_AGE, CORP and no-store, which camis does
+ * not send.
  */
 final class SecurityHeaders
 {
@@ -54,15 +58,6 @@ final class SecurityHeaders
 
     public const PAGE_POLICY = "base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'";
 
-    private const CORS_HEADERS = [
-        'Access-Control-Allow-Origin',
-        'Access-Control-Allow-Credentials',
-        'Access-Control-Allow-Methods',
-        'Access-Control-Allow-Headers',
-        'Access-Control-Expose-Headers',
-        'Access-Control-Max-Age',
-    ];
-
     /**
      * What public/index.php sends before Laravel exists: every answer's headers, the data policy
      * and Cache-Control: no-store, so that an answer made before the protected provider registers
@@ -77,6 +72,31 @@ final class SecurityHeaders
         foreach ([...self::EVERY_ANSWER, 'Content-Security-Policy' => self::DATA_POLICY, 'Cache-Control' => 'no-store'] as $name => $value) {
             header("{$name}: {$value}");
         }
+    }
+
+    /**
+     * The event dispatchers listened on, so that a second call for one adds nothing.
+     *
+     * @var WeakMap<Dispatcher, true>|null
+     */
+    private static ?WeakMap $listening = null;
+
+    /**
+     * Listens for every answer of the app: from public/index.php as soon as the app exists, before
+     * any provider registers (so a provider that fails to register, ahead of the protected one,
+     * gets them too, after camis' own CamisBootstrap listener), and from the protected
+     * AppServiceProvider for an app not served through it (the tests).
+     */
+    public static function listen(Dispatcher $events): void
+    {
+        // Held weakly, by the dispatcher itself: an object id is given again once its object is
+        // freed, so a new app's dispatcher could pass for one already listened to.
+        self::$listening ??= new WeakMap;
+        if (isset(self::$listening[$events])) {
+            return;
+        }
+        self::$listening[$events] = true;
+        $events->listen(RequestHandled::class, self::class);
     }
 
     public function handle(RequestHandled $event): void
@@ -101,7 +121,6 @@ final class SecurityHeaders
         if (! $response->headers->hasCacheControlDirective('public')) {
             $response->headers->set('Cache-Control', 'no-store');
         }
-        self::keepCorsToItsOrigin($request, $response);
         if ($response->headers->get('Access-Control-Allow-Origin') === '*') {
             $response->headers->set('Cross-Origin-Resource-Policy', 'cross-origin');
         }
@@ -112,27 +131,5 @@ final class SecurityHeaders
     private static function isPage(Response $response): bool
     {
         return str_starts_with(strtolower((string) $response->headers->get('Content-Type')), 'text/html');
-    }
-
-    /**
-     * A wildcard answers every origin alike and is kept; a named origin only for that origin, and
-     * the answer varies by the caller's origin either way.
-     */
-    private static function keepCorsToItsOrigin(Request $request, Response $response): void
-    {
-        $allowed = $response->headers->get('Access-Control-Allow-Origin');
-        if ($allowed === null || $allowed === '*') {
-            return;
-        }
-        $varies = array_map('trim', explode(',', strtolower(implode(',', $response->headers->all('Vary')))));
-        if (! in_array('origin', $varies, true)) {
-            $response->headers->set('Vary', 'Origin', false);
-        }
-        if ($allowed === $request->headers->get('Origin')) {
-            return;
-        }
-        foreach (self::CORS_HEADERS as $name) {
-            $response->headers->remove($name);
-        }
     }
 }

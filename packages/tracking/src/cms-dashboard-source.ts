@@ -4,8 +4,17 @@ import {
   type CmsDashboardMethod,
 } from "./cms-dashboard-error.ts";
 import {
+  codeOf,
+  discard,
+  envelope,
+  invalidResponse,
+  isResponseLike,
+  parseBaseUrl,
+  readJson,
+  Refusal,
+} from "./cms-http.ts";
+import {
   DOCUMENT_ID,
-  hasOnlyKeys,
   isPlainObject,
   own,
   readEvent,
@@ -26,7 +35,7 @@ import type {
   CmsTrackedProperty,
 } from "./cms-dashboard-types.ts";
 
-/** The CMS's page cap (`CAMIS_REST_MAX_LIMIT` on strapi-php, `config/api.ts` on Strapi). */
+/** The CMS's page cap (`CAMIS_REST_MAX_LIMIT`, on both targets). */
 export const MAX_DASHBOARD_PAGE_SIZE = 25;
 /** The most properties `listProperties` follows pages for: the components' own limit. */
 export const MAX_DASHBOARD_PROPERTIES = 200;
@@ -36,7 +45,6 @@ const MAX_PROPERTY_PAGES = Math.ceil(MAX_DASHBOARD_PROPERTIES / MAX_DASHBOARD_PA
 const RANGES: readonly CmsStatRange[] = ["24h", "7d", "30d"];
 const SORT_FIELDS = { time: "occurredAt", name: "name" } as const;
 const EVENT_FIELDS = ["name", "occurredAt", "path", "properties"];
-const DEVELOPMENT_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 // The largest answers read: a page of 25 properties, a page of 25 events at the model's limits
 // (paths of 2048 characters and 32 properties of 1024 code points, every character escaped), a
@@ -44,122 +52,6 @@ const DEVELOPMENT_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 const MAX_PROPERTY_PAGE_BYTES = 64 * 1024;
 const MAX_EVENT_PAGE_BYTES = 8 * 1024 * 1024;
 const MAX_SUMMARY_BYTES = 16 * 1024;
-
-/** Thrown inside a call; the method wraps it into a `CmsDashboardError` that names the call. */
-class Refusal extends Error {
-  readonly code: CmsDashboardErrorCode;
-
-  constructor(code: CmsDashboardErrorCode) {
-    super(code);
-    this.code = code;
-  }
-}
-
-const invalidResponse = (): Refusal => new Refusal("invalid-response");
-
-// The same rules as the identity SDK's base URL, restated because this package may not depend on
-// that one.
-function parseBaseUrl(value: unknown): URL {
-  if (typeof value !== "string") throw new TypeError("baseUrl must be an absolute URL");
-  let url: URL;
-  try {
-    url = new URL(value);
-  } catch {
-    throw new TypeError("baseUrl must be an absolute URL");
-  }
-  const local = url.protocol === "http:" && DEVELOPMENT_HOSTS.has(url.hostname);
-  if (url.protocol !== "https:" && !local) {
-    throw new TypeError("baseUrl must use https: (http: is allowed for localhost only)");
-  }
-  if (url.username !== "" || url.password !== "" || url.search !== "" || url.hash !== "") {
-    throw new TypeError("baseUrl must not carry credentials, a query or a fragment");
-  }
-  return url;
-}
-
-function codeOf(error: unknown): unknown {
-  try {
-    return typeof error === "object" && error !== null
-      ? (error as { code?: unknown }).code
-      : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-/** Whether a fetch answered something with a numeric status and headers to read. */
-function isResponseLike(value: unknown): value is Response {
-  try {
-    if (typeof value !== "object" || value === null) return false;
-    const { status, headers } = value as { status?: unknown; headers?: unknown };
-    return (
-      Number.isInteger(status) &&
-      typeof headers === "object" &&
-      headers !== null &&
-      typeof (headers as { get?: unknown }).get === "function"
-    );
-  } catch {
-    return false;
-  }
-}
-
-/** Drops a body that is not read; whatever cancelling throws or rejects with is dropped too. */
-function discard(response: Response): void {
-  try {
-    Promise.resolve(response.body?.cancel()).catch(() => undefined);
-  } catch {
-    // The body is being let go of either way.
-  }
-}
-
-/**
- * At most `maxBytes` of the body, cancelled as soon as it is longer; refused unless it is declared
- * as JSON, is UTF-8 and parses. `JSON.parse` makes a `__proto__` key an own property like any
- * other, so parsing pollutes nothing.
- */
-const readJson = async (response: Response, maxBytes: number): Promise<unknown> => {
-  const type = response.headers.get("Content-Type")?.split(";")[0]?.trim().toLowerCase();
-  const declared = Number(response.headers.get("Content-Length") ?? "0");
-  if (type !== "application/json" || declared > maxBytes) {
-    discard(response);
-    throw invalidResponse();
-  }
-  const body = response.body;
-  if (body === null) throw invalidResponse();
-  const reader = body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  try {
-    for (;;) {
-      const chunk = await reader.read();
-      if (chunk.done) break;
-      if (!(chunk.value instanceof Uint8Array)) throw invalidResponse();
-      total += chunk.value.byteLength;
-      if (total > maxBytes) throw invalidResponse();
-      chunks.push(chunk.value);
-    }
-  } catch (error) {
-    Promise.resolve(reader.cancel()).catch(() => undefined);
-    throw error instanceof Refusal ? error : new Refusal("unavailable");
-  }
-  const bytes = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  try {
-    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)) as unknown;
-  } catch {
-    throw invalidResponse();
-  }
-};
-
-/** The envelope `{ data, meta? }` of every CMS answer, with nothing else beside it. */
-function envelope(body: unknown): { data: unknown; meta: unknown } {
-  if (!isPlainObject(body) || !hasOnlyKeys(body, ["data", "meta"])) throw invalidResponse();
-  return { data: own(body, "data"), meta: own(body, "meta") };
-}
 
 /**
  * What a refused answer means. 403 and 404 are one answer for a property, so a stranger's id and a
@@ -279,7 +171,8 @@ export function createCmsDashboardSource(options: CmsDashboardSourceOptions): Cm
         // Anything else can only come from what the given fetch answered (a getter that throws).
         throw new CmsDashboardError(
           method,
-          error instanceof Refusal ? error.code : "invalid-response",
+          // The source raises only the dashboard's codes; the two of a write are the manager's.
+          error instanceof Refusal ? (error.code as CmsDashboardErrorCode) : "invalid-response",
         );
       }
     };

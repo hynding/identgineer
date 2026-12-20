@@ -333,7 +333,11 @@ describe.skipIf(liveBackend === undefined)(
         const early = await rejection(
           tab.signIn({ identifier: account.email, password: account.password }),
         );
-        expect(early.code).toBe("email-not-confirmed");
+        // With accounts hidden, the right password of an account still to be confirmed answers as
+        // a wrong one does, so a sign-in tells no one whether the account exists.
+        expect(early.code).toBe(
+          name === "disclosing" ? "email-not-confirmed" : "invalid-credentials",
+        );
         await tab.confirmEmail({
           confirmation: await linkParameter(backend, account.email, "confirmation"),
         });

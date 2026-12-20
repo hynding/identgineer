@@ -90,11 +90,11 @@ printed.
   `allowedEvents` (repeatable: an event `name` and the
   `propertyKeys` kept for it), `allowedQueryParams` (repeatable: the query parameter names a stored
   path keeps), `ingestKey` (public, unique, `pk_…`), `retentionDays` (1–400, default 180), `active`.
-- **Event** — `property`, `owner` (copied from the property, see below), `name` (the tracking wire
+- **Event** — `property` (its owner's: grants read `record.property.ownerId`), `name` (the tracking wire
   format's `[a-z][a-z0-9_]{0,63}`), `dedupeKey` (unique and private, see [Event ingestion](#event-ingestion)),
   `occurredAt`, `sessionId` (optional), `path` (optional), `referrerHost`, `properties` (JSON),
   `viewportClass` (`xs`–`xl`), `country` (two letters, optional). Read-only content API.
-- **ConsentRecord** — append-only: `property`, `owner`, `subjectId`, `categories` (component:
+- **ConsentRecord** — append-only: `property` (as Event's), `subjectId`, `categories` (component:
   `necessary`, `analytics`, `marketing`, `personalisation`), `policyVersion`, `recordedAt`,
   `withdrawnAt`. A withdrawal is a new record. Read-only content API.
 
@@ -179,7 +179,10 @@ visitor:
   coordinates; `viewportClass` is a size bucket, not a resolution.
 - `properties` is flat and bounded by the wire format (32 values, strings of at most 1024 code
   points), and keeps only the keys the property's `allowedEvents` lists for the event (enforced by
-  the ingestion handler; camis cannot bound JSON).
+  the ingestion handler). The field's `maxBytes` (198,850, the JSON of the largest properties the
+  wire format allows, `tests/tracking-model.test.ts`) bounds it on strapi-php's API too; Strapi's
+  API and both admin forms take a longer value (camis' `jsonMaxBytes` gap), and no route but
+  ingestion writes events.
 - The visitor's `user` id that the tracking SDK may send is never stored.
 - Events older than the property's `retentionDays` are deleted by the `PurgeExpiredEvents` daily
   schedule.
@@ -188,33 +191,46 @@ visitor:
 
 - `allowedOrigins` and consent `categories` are components rather than JSON, so each value is
   validated (`https://` origins, booleans per category).
-- Event and ConsentRecord carry a denormalised `owner`. camis conditions cannot follow a relation
-  (`record.property.ownerId`), so the owner of the event's property is copied onto the event when
-  it is ingested, and the read grant checks `record.ownerId`.
 - The logo and mark are sanitised SVG text, not images in the media library (see
   [Brand kits](#brand-kits)).
 - Profile has no delete action: a profile goes with its account.
 
 ## Roles
 
-| Role            | Content type   | Actions                        | Condition / assign                      | Why                                                               |
-| --------------- | -------------- | ------------------------------ | --------------------------------------- | ----------------------------------------------------------------- |
-| `public`        | Page           | read                           | —                                       | The site is public content                                        |
-| `public`        | NavigationItem | read                           | —                                       | The site's menus                                                  |
-| `public`        | BrandKit       | read                           | `record.isPublic == true`               | Show kits their owners made public                                |
-| `authenticated` | Page           | read                           | —                                       | Signed-in callers do not inherit the public role on Strapi        |
-| `authenticated` | NavigationItem | read                           | —                                       | As above                                                          |
-| `authenticated` | Profile        | create, read, update           | `record.ownerId == user.id`, owner = me | Manage their own profile; no delete                               |
-| `authenticated` | BrandKit       | create, read, update, delete   | `record.ownerId == user.id`, owner = me | Manage their own brand kits                                       |
-| `authenticated` | Property       | create, read, update, delete   | `record.ownerId == user.id`, owner = me | Manage the sites they track                                       |
-| `authenticated` | Event          | read                           | `record.ownerId == user.id`             | See analytics of their own properties; never write them           |
-| `authenticated` | Property       | `PropertySummary` endpoint     | the handler checks the owner            | Figures of their own properties ([reads](#the-dashboards-reads))  |
-| `authenticated` | Property       | `RotateIngestKey` endpoint     | the handler checks the owner            | Replace their own property's ingest key                           |
-| `authenticated` | ConsentRecord  | read                           | `record.ownerId == user.id`             | Show consent evidence for their own properties; never write it    |
-| `authenticated` | File           | create                         | —                                       | Upload an avatar; no listing, editing or deleting files           |
-| `super-admin`   | every type     | every action (publish on Page) | —                                       | camis' admin role, as Strapi's Super Admin; signs in to the admin |
+| Role            | Content type   | Actions                                             | Condition / assign                      | Why                                                                      |
+| --------------- | -------------- | --------------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------ |
+| `public`        | Page           | read                                                | —                                       | The site is public content                                               |
+| `public`        | NavigationItem | read                                                | —                                       | The site's menus                                                         |
+| `public`        | BrandKit       | read                                                | `record.isPublic == true`               | Show kits their owners made public                                       |
+| `authenticated` | Page           | read                                                | —                                       | Signed-in callers do not inherit the public role on Strapi               |
+| `authenticated` | NavigationItem | read                                                | —                                       | As above                                                                 |
+| `authenticated` | Profile        | create, read, update                                | `record.ownerId == user.id`, owner = me | Manage their own profile; no delete                                      |
+| `authenticated` | BrandKit       | create, read, update, delete                        | `record.ownerId == user.id`, owner = me | Manage their own brand kits                                              |
+| `authenticated` | Property       | create, read, update, delete                        | `record.ownerId == user.id`, owner = me | Manage the sites they track                                              |
+| `authenticated` | Event          | read                                                | `record.property.ownerId == user.id`    | See analytics of their own properties; never write them                  |
+| `authenticated` | Property       | `PropertySummary` endpoint                          | the handler checks the owner            | Figures of their own properties ([reads](#the-dashboards-reads))         |
+| `authenticated` | Property       | `RotateIngestKey` endpoint                          | the handler checks the owner            | Replace their own property's ingest key                                  |
+| `authenticated` | ConsentRecord  | read                                                | `record.property.ownerId == user.id`    | Show consent evidence for their own properties; never write it           |
+| `authenticated` | EmailChange    | read, delete                                        | `record.ownerId == user.id`, owner = me | See and cancel their own change of address; never write it               |
+| `authenticated` | EmailChange    | `RequestEmailChange`, `ResendEmailChange` endpoints | the handler uses the caller             | Ask for a change of their own address ([protected](protected/README.md)) |
+| `authenticated` | File           | create                                              | —                                       | Upload an avatar; no listing, editing or deleting files                  |
+| `super-admin`   | every type     | every action (publish on Page)                      | —                                       | camis' admin role, as Strapi's Super Admin; signs in to the admin        |
 
 - New registrations get `authenticated` (`defaultRole`).
+- The site's properties page (`/account/properties/`) creates, renames and removes a user's
+  properties through these grants, with `createCmsPropertyManager` of `@identgineer/tracking/dashboard`.
+  An account holds at most 25 (`LimitPropertiesPerOwner` around the create route, 409); a name holds
+  1 to 80 characters with at least one visible character, not blanks or invisible characters alone
+  (`RequireVisiblePropertyName` around create and update, 400 "name must hold a visible character";
+  the model refuses it from the admin panel too). Removing a property deletes its events and consent records
+  with it; the page counts the events first (`GET /api/events`, filtered by the property, one row
+  and its total). The account page deletes an account through camis' `DELETE /api/users/me`,
+  which deletes the account's profile, brand kits, properties (with their events and consent
+  records) and any change of address waiting, then its sessions and tokens, in one transaction.
+- The account's address changes only from the link mailed to the new address: the profile asks
+  (`RequestEmailChange`, with the current password), the site's `/account/email/` confirms
+  (`ConfirmEmailChange`, public, the link's code the credential). users-permissions has no such
+  route on either target, so the rules live in `protected/` (its README says how).
 - `public` holds no grant on User, Profile, Property, Event, ConsentRecord or File, and no
   endpoint. Its one conditioned grant reads brand kits marked public. Tracking reaches the CMS only
   through the ingestion endpoint, which is public by declaration in `camis.json`, not by a grant.
@@ -224,8 +240,9 @@ visitor:
   (strapi-php answers `400 Invalid key owner`, as the user type is not readable), so
   `GET /api/brand-kits` would mix the caller's kits with every public kit of other users, with
   nothing in an answer to tell them apart. A kit of someone else is not found (404) for a
-  signed-in user; a public one cannot be changed or deleted by anyone but its owner (403 for the
-  public role). The owner grant is not widened: widening it to public kits would let anyone change
+  signed-in user's read or change, and their delete answers 204 and deletes nothing, as a delete of
+  a kit that is gone does; a public one cannot be changed or deleted by anyone but its owner (403
+  for the public role). The owner grant is not widened: widening it to public kits would let anyone change
   them.
 - No role but `super-admin` reads User or File, so a populate of a kit's `owner` shows nothing
   about the owner to anyone else.
@@ -267,22 +284,22 @@ What is configuration:
 
 What is hand-written, in `protected/` on both targets ([protected/README.md](protected/README.md)
 has the files and the full rules): the handler, the `IssueIngestKey` hook, the `RotateIngestKey`
-endpoint, the `DropClientIngestKey` route middleware and the `PurgeExpiredEvents` schedule (by each property's
+endpoint and the `PurgeExpiredEvents` schedule (by each property's
 `retentionDays`).
 
 **The key is the server's.** A client creates a property without `ingestKey` (`POST
 /api/properties`, as the dashboard will); `IssueIngestKey` gives it `pk_` and 40 secure random
-characters, and the answer carries it. `DropClientIngestKey` takes `ingestKey` out of every create
-and update body (and query string) on both targets before validation, so no client can choose,
-change, clear or probe a key (a unique check on a client's value would tell whether that key is
-taken). The model's pattern requires 32 to 61 random characters after `pk_`. An owner replaces a
+characters, and the answer carries it. The field is `writable: false` in `camis.json`: a create or
+update body naming `ingestKey` is refused with 400 `Invalid key ingestKey` on strapi-php (and by Strapi's
+content API), so no client can choose, change, clear or probe a key
+(a unique check on a client's value would tell whether that key is taken). The model's pattern requires 32 to 61 random characters after `pk_`. An owner replaces a
 key with `POST /api/properties/:id/ingest-key` (`RotateIngestKey`, throttled to 10 a minute per
 address): the server chooses the new key and answers it (`{ data: { propertyId, ingestKey } }`,
 `Cache-Control: no-store`), the old one finds nothing from then on, the body is never read, and
-another user's property answers 404 as a missing one does. On strapi-php a model save keeps the
-stored key whatever it was given (`protected/app/Ingest/ServerOwnedIngestKey.php`), so the admin
-panel's form cannot change it either; Strapi's admin panel still can, until camis has a field the
-server owns.
+another user's property answers 404 as a missing one does. strapi-php's admin panel shows the field
+disabled (Strapi's Content Manager still lets an editor change it: camis' `serverOwnedField`
+gap), and every other model save there keeps the stored key whatever it was given
+(`protected/app/Ingest/ServerOwnedIngestKey.php`).
 
 The handler accepts what `@identgineer/tracking` sends, both transports:
 
@@ -359,6 +376,13 @@ Local Strapi is never booted by any script here.
 repeatable components, so the strapi-php migrations were renumbered: the allowed origins'
 migration is now `000010`, not `000008`. A database migrated before this change has stale
 migration names; recreate it (nothing was ingested before this change).
+
+Event and ConsentRecord later lost their `owner` (their grants read the property's owner through
+the relation): a database migrated before that keeps a required `owner_id` column on both tables,
+and every ingested event would fail there. Recreate it, or drop both columns with their foreign keys
+before the first ingestion (`camis:schema-sync`, which the Content-Type Builder runs, drops a column
+the model no longer declares; or by hand, `$table->dropConstrainedForeignId('owner_id')` in a
+migration of your own under `protected/database/migrations`).
 
 ## The dashboard's reads
 
@@ -439,9 +463,8 @@ refused with 400, on both targets; ingestion still writes and checks it.
 - `listProperties` stops after 200 properties; the rest are not shown.
 - `populate=property` on `GET /api/events` shows the caller's own property in full, its
   `ingestKey` included, which is the caller's to see; never anyone else's.
-- An event keeps the `owner` it was stored with. A property moved to another owner (only the admin
-  panel can do that) leaves its earlier events readable by the earlier owner and out of the new
-  owner's lists, while the summary counts them for the new owner.
+- An event belongs to whoever owns its property now: a property moved to another owner (only the
+  admin panel can do that) takes its events with it, in the lists as in the summary.
 - The SQL was run on sqlite, MariaDB 10.11 and PostgreSQL 16 (strapi-php's, with native and emulated
   prepares), and Strapi's on sqlite through Strapi 5.48 itself, once, by hand. Strapi's MySQL form
   was run on MariaDB 10.11 through PDO, on tables shaped as Strapi's, with every vector (sessions
@@ -454,17 +477,17 @@ refused with 400, on both targets; ingestion still writes and checks it.
 strapi-php, the deployed target, answers every request as `docs/GOING-LIVE.md` ("The backend")
 describes, and these hold it there:
 
-| What                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Where                                                                                                                                                                                            | Held by                                                                                                             |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
-| The response headers on every answer Laravel sends (HSTS, `nosniff`, `Referrer-Policy`, `X-Frame-Options`, CORP, `Permissions-Policy`, a policy per kind, `no-store`); CORS only for a listed origin, with `Vary: Origin`; CORP `cross-origin` on an answer for every origin (the ingestion endpoint's, for beacons)                                                                                                                                                                                                        | `protected/app/Security/SecurityHeaders.php`, run on every answer by the `AppServiceProvider`                                                                                                    | `protected/tests/Feature/Security`, `protected/tests/Feature/Ingest`, `tests/live`                                  |
-| The same headers, without `X-Powered-By` or PHP's own error display, on an answer PHP sends before Laravel can (a provider that fails to register, a missing `vendor/`, the prerendered maintenance page)                                                                                                                                                                                                                                                                                                                   | `protected/public/index.php` (Laravel's front controller, which camis does not write)                                                                                                            | `tests/front-controller.test.ts` (plain PHP, in CI), `tests/live`                                                   |
-| Debug on only in `local`, `development` and `testing`, from the moment the configuration is read                                                                                                                                                                                                                                                                                                                                                                                                                            | `protected/config/app.php` (Laravel's, which camis does not write)                                                                                                                               | `tests/live` (a provider that fails to register, debug asked for)                                                   |
-| Production (every other environment) refuses to serve with debug asked for, a missing or placeholder key, salt, secret or credential of a service in use (AWS's keys may both be absent, for the host's role), mail that reaches no one, uploads of any type or of one a browser runs, or a weak session cookie; the log says so once an hour                                                                                                                                                                               | `protected/app/Security/DeploymentCheck.php`, `DeploymentGuard.php`, `RefuseUnsafeDeployment.php`                                                                                                | `tests/deployment-check.test.ts` (plain PHP, in CI), `protected/tests/Feature/Security`, `tests/live`               |
-| The admin session cookie `Secure`, `HttpOnly`, `SameSite=Strict`                                                                                                                                                                                                                                                                                                                                                                                                                                                            | `.env.example`                                                                                                                                                                                   | `tests/deployment-env.test.ts`, `tests/live` (the real `Set-Cookie`)                                                |
-| From `public/`, only the kinds of file the app ships, and from `uploads/` and `storage/` only PNG, JPEG and WebP, each as its type; no script but `index.php`, by the path or by the file it finds (a path after a script's name); no folder listing or redirect; nothing outside `public/`; each header only where the answer lacks it, once                                                                                                                                                                               | `protected/public/.htaccess`, `protected/.htaccess`                                                                                                                                              | `tests/htaccess.apache.test.ts` (Ubuntu's Apache, scripts run as CGI and inside Apache too; the site-apache CI job) |
-| `/.well-known/security.txt` on the API host, the site's contact and expiry                                                                                                                                                                                                                                                                                                                                                                                                                                                  | `protected/app/Security/SecurityTxt.php`, `protected/config/security-txt.php`                                                                                                                    | `tests/security-txt.test.ts`, `protected/tests/Feature/Security`, `tests/live`                                      |
-| Nothing a server could send as other than it is (a dot-file such as `.htaccess`, `web.config`, a name a host or browser runs such as `s.html`, `s.php.png`, `s.svg`, an image under another name, or a name of an image it is not) stored where the web server serves: an upload request carrying one refused, by any route, and every write to a local disk under `public/` or `storage/app/public` (a data import's included) skipped and logged; anything else (an encrypted export, a CSV) left to the app's type rules | `protected/app/Security/UploadNames.php` (the rule), `RefuseMisnamedUploads.php` (global middleware) and `GuardedPublicDisk.php` (the local driver), both registered by the `AppServiceProvider` | `protected/tests/Feature/Security`, `tests/live`                                                                    |
-| No framework page at the host's root                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | `protected/routes/web.php` (in place of Laravel's welcome page)                                                                                                                                  | `protected/tests/Feature/Security`, `tests/live`                                                                    |
+| What                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Where                                                                                                                                                                                            | Held by                                                                                                             |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| The response headers on every answer Laravel sends (HSTS, `nosniff`, `Referrer-Policy`, `X-Frame-Options`, CORP, `Permissions-Policy`, a policy per kind, `no-store`); CORS only for a listed origin, with `Vary: Origin`; CORP `cross-origin` on an answer for every origin (the ingestion endpoint's, for beacons)                                                                                                                                                                                                                            | `protected/app/Security/SecurityHeaders.php`, run on every answer by the `AppServiceProvider`                                                                                                    | `protected/tests/Feature/Security`, `protected/tests/Feature/Ingest`, `tests/live`                                  |
+| The same headers, without `X-Powered-By` or PHP's own error display, on an answer PHP sends before Laravel can (a provider that fails to register, a missing `vendor/`, the prerendered maintenance page)                                                                                                                                                                                                                                                                                                                                       | `protected/public/index.php` (Laravel's front controller, which camis does not write)                                                                                                            | `tests/front-controller.test.ts` (plain PHP, in CI), `tests/live`                                                   |
+| Debug on only in `local`, `development` and `testing`, from the moment the configuration is read                                                                                                                                                                                                                                                                                                                                                                                                                                                | `protected/config/app.php` (Laravel's, which camis does not write)                                                                                                                               | `tests/live` (a provider that fails to register, debug asked for)                                                   |
+| Production (every other environment) refuses to serve with debug asked for, a missing or placeholder key, salt, secret or credential of a service in use (AWS's keys may both be absent, for the host's role), mail that reaches no one, uploads of any type or of one a browser runs, or a weak session cookie; the log says so once an hour                                                                                                                                                                                                   | `protected/app/Security/DeploymentCheck.php`, `DeploymentGuard.php`, `RefuseUnsafeDeployment.php`                                                                                                | `tests/deployment-check.test.ts` (plain PHP, in CI), `protected/tests/Feature/Security`, `tests/live`               |
+| The admin session cookie `Secure`, `HttpOnly`, `SameSite=Strict`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | `.env.example`                                                                                                                                                                                   | `tests/deployment-env.test.ts`, `tests/live` (the real `Set-Cookie`)                                                |
+| From `public/`, only the kinds of file the app ships, and from `uploads/` and `storage/` only PNG, JPEG and WebP, each as its type; no script but `index.php`, by the path or by the file it finds (a path after a script's name); no folder listing or redirect; no handler for a file Apache serves, and no map or send-as-is file; nothing outside `public/`; each header only where the answer lacks it, once. Replaces camis' own `public/.htaccess`, which serves more kinds of upload, pinned by its sha256 in `scripts/live-backend.js` | `protected/public/.htaccess`, `protected/.htaccess`                                                                                                                                              | `tests/htaccess.apache.test.ts` (Ubuntu's Apache, scripts run as CGI and inside Apache too; the site-apache CI job) |
+| `/.well-known/security.txt` on the API host, the site's contact and expiry                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | `protected/app/Security/SecurityTxt.php`, `protected/config/security-txt.php`                                                                                                                    | `tests/security-txt.test.ts`, `protected/tests/Feature/Security`, `tests/live`                                      |
+| Nothing a server could send as other than it is (a dot-file such as `.htaccess`, `web.config`, a name a host or browser runs such as `s.html`, `s.php.png`, `s.svg`, an image under another name, or a name of an image it is not) stored where the web server serves: an upload request carrying one refused, by any route, and every write to a local disk under `public/` or `storage/app/public` (a data import's included) skipped and logged; anything else (an encrypted export, a CSV) left to the app's type rules                     | `protected/app/Security/UploadNames.php` (the rule), `RefuseMisnamedUploads.php` (global middleware) and `GuardedPublicDisk.php` (the local driver), both registered by the `AppServiceProvider` | `protected/tests/Feature/Security`, `tests/live`                                                                    |
+| No framework page at the host's root                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | `protected/routes/web.php` (in place of Laravel's welcome page)                                                                                                                                  | `protected/tests/Feature/Security`, `tests/live`                                                                    |
 
 `protected/public/.htaccess`, `protected/public/index.php` and `protected/config/app.php` replace
 Laravel's own (camis writes none of them), so they keep Laravel 12's lines but for the changes their
@@ -606,7 +629,7 @@ commit the `camis.json` and `roles.json` it writes.
 
 ## Capability gaps
 
-`pnpm cms:generate` reports these today (camis `master`, Phases 94 and 95). Each is a camis
+`pnpm cms:generate` reports these today (camis `master` at c338be3). Each is a camis
 limitation, not a choice made here.
 
 **What Strapi enforces now.** camis' generated Strapi project enforces grant conditions and
@@ -651,24 +674,62 @@ Limits that remain on Strapi, for this model:
   `locale` column the model no longer declares, so every stored locale is lost. Local Strapi was not booted to confirm
   this.
 
-**Reported by `pnpm cms:generate`.**
+**Reported by `pnpm cms:generate`.** None is of error severity; generation stops on one.
 
 - `conditionContext @ <type>.authenticated` (Profile, BrandKit, Property, Event, ConsentRecord)
-  and `@ BrandKit.public`: the admin-panel copy of the role cannot read `record.ownerId` or
-  `record.isPublic`, so in the admin panel its condition denies every entry; the content API
-  enforces it. Use the `super-admin` role in the admin.
-- `userRelationWrite @ <type>.super-admin` (the same five types): to let the role write a relation
-  to the user, camis also grants it `users-permissions.user.find`. That adds nothing here:
+  and `@ BrandKit.public`: the admin-panel copy of the role cannot read `record.ownerId`,
+  `record.property.ownerId` or `record.isPublic`, so in the admin panel its condition denies every
+  entry; the content API enforces it. Use the `super-admin` role in the admin.
+- `userRelationWrite @ <type>.super-admin` (Profile, BrandKit, Property): to let the role write a
+  relation to the user, camis also grants it `users-permissions.user.find`. That adds nothing here:
   `super-admin` already holds every action on users. The `authenticated` role is not reported and
   gets no `user.find`.
-- `draftPublish @ Page.slug` (strapi-php): a draft and its published version share the slug, so the
-  database does not enforce its uniqueness.
-- `remoteDataTransfer` (strapi-php): `strapi transfer` needs a WebSocket server; move data as an
-  archive instead (see `DEPLOY.md`).
+- `serverOwnedField @ Property.ingestKey` (Strapi): the content API refuses a client's key, but
+  Strapi's Content Manager still lets an editor change it. strapi-php's admin and API both refuse
+  it, and its `ServerOwnedIngestKey` model event refuses any other writer.
+- `jsonMaxBytes @ Event.properties` and `mediaMimeTypes @ Profile.avatar`, `@ Seo.shareImage`
+  (Strapi; Filament's form for the first): the bound or the MIME types hold on strapi-php's API,
+  not on Strapi's API or admin. No route but ingestion writes events; `CAMIS_UPLOAD_ALLOWED_TYPES`
+  keeps uploads to the same three types on strapi-php.
+- `uniqueIndex @ Page.slug` (Strapi) and `draftPublish @ Page.slug` (strapi-php): a draft and its
+  published version share the slug, so no database index enforces its uniqueness.
 - `endpointBodyLimit @ Event.IngestEvent` (Strapi): `strapi::body` refuses a `text/plain` body over
   57,344 bytes (its default text limit) with 413 before the endpoint's 65,536-byte cap applies, so
   on local Strapi a beacon between the two sizes is refused. The SDK's `maxPayloadBytes` default
   (32,768) is below both.
+- `accountExistence`, `securityHeaders`, `contentApiThrottle` (Strapi): local Strapi tells a caller
+  whether an account exists, sends no Permissions-Policy and keeps its own CSP, and does not throttle
+  the content API. strapi-php does all three; local Strapi is for development only.
+- `accountDeletionAdminDelete` (Strapi): an administrator's delete of a user leaves the user's rows
+  without an owner; only `DELETE /api/users/me` deletes them.
+- `remoteDataTransfer` (strapi-php): `strapi transfer` needs a WebSocket server; move data as an
+  archive instead (see `DEPLOY.md`).
+- Starting Strapi on an existing database fails while rows repeat a value of a unique field
+  (`username`, `Property.ingestKey`, `Event.dedupeKey`, `EmailChange.tokenHash`); fix such rows
+  first.
+
+**A property's removal takes its events and consent records.** `Event.property` and
+`ConsentRecord.property` state `"onDelete": "cascade"`: removing a property deletes its events and
+consent records in the same transaction, whoever may read them, and so does camis' `DELETE
+/api/users/me`, which deletes the account's properties (with its profile, brand kits and change of
+address, the rows it owns). Another account's delete of a property removes nothing. On strapi-php
+the foreign keys state the cascade and the Property model applies it; on Strapi camis' generated
+`src/on-delete/` applies it to every delete through the document service, users-permissions' user
+service and i18n's delete of a locale (the generated `DEPLOY.md`, "A relation's onDelete").
+Reported as warnings:
+
+- `onDelete @ Event.property`, `@ ConsentRecord.property` (Strapi): a delete that bypasses the
+  document service (a query engine call such as `strapi.db.query(uid).delete()`, a data transfer
+  import, SQL, or Strapi's own removal of a type's other locales or drafts on the boot after it
+  stops keeping them) only unlinks the events and consent records, leaving rows no one can read.
+  Nothing here deletes properties that way; `PurgeExpiredEvents` deletes events, not properties.
+- The two foreign keys (strapi-php): a database migrated by an earlier build keeps the
+  `restrict` constraint it was made with. No such database exists yet (nothing is deployed); one
+  that does needs the migration `camis build` prints (`docs/GOING-LIVE.md`).
+- The owner relation of a property stays without `onDelete`: on strapi-php a relation to the
+  built-in user that restricts or cascades is a camis error. Account deletion removes the
+  properties as owned rows instead, which cascades into their events and consent records. An
+  administrator's delete of a user on Strapi leaves them (`accountDeletionAdminDelete`, above).
 
 **Found while storing brand kits, fixed in camis.** Both need a camis that includes the fixes.
 
@@ -690,23 +751,15 @@ Limits that remain on Strapi, for this model:
   whole there. sqlite and pgsql have one text type. The
   column type is not the server's or the request's limit (MySQL's `max_allowed_packet`).
 
-**Not reported by camis but limiting this model.** Conditions cannot follow a relation (hence the
-denormalised `owner` on Event and ConsentRecord); an endpoint's guards cannot check `Origin`
-against a row or limit per key (hence the handler's own checks); the Strapi target generates no
-unique index, so `Event.dedupeKey` is unique only by the handler's per-process lock there (two
-Strapi processes could both store a repeat; strapi-php has the index); no read route has a throttle either, so
-public brand kits, which anyone may list page by page by design, can be enumerated as fast as the
-server answers (pages are capped at 25 rows, `CAMIS_REST_MAX_LIMIT` for strapi-php and
-`protected/config/api.ts` for Strapi, whose generated `maxLimit` reads no variable; a list asks for
-summaries without logos); JSON fields cannot be bounded; media
-fields cannot name MIME types (strapi-php's global `CAMIS_UPLOAD_ALLOWED_TYPES` is used instead,
-without SVG; brand logos are text for that reason among others); string lengths are counted as
-each target counts them (UTF-16 units on Strapi, code points on strapi-php), hence the doubled
-brand kit name and tagline limits; a field cannot be unique per owner; relations have no delete
-behaviour, so on strapi-php a property with events cannot be deleted until its events are purged;
-there is no read-only field (so `ingestKey` is kept server-owned by a route middleware, which the
-admin panel does not pass through, and on strapi-php by a model event too); and one
-`protected/` directory is mirrored into both targets.
+**Not reported by camis but limiting this model.** An endpoint's guards cannot check `Origin`
+against a row or limit per key (hence the handler's own checks); no read route has a throttle on
+Strapi, so public brand kits, which anyone may list page by page by design, can be enumerated as
+fast as the server answers (pages are capped at 25 rows by `CAMIS_REST_MAX_LIMIT`, which both
+targets read; a list asks for summaries without logos); brand logos are SVG text, not media, as
+`CAMIS_UPLOAD_ALLOWED_TYPES` leaves SVG out; string lengths are counted as each target counts them
+(UTF-16 units on Strapi, code points on strapi-php), hence the doubled brand kit name and tagline
+limits; a field cannot be unique per owner; and one `protected/` directory is mirrored into both
+targets.
 
 **Deployment recommendation (Feature 14).** Put a rate limit per client address on
 `GET /api/brand-kits` (and `GET /api/brand-kits/:id`) in the reverse proxy or the host's web server

@@ -11,11 +11,11 @@ use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Feature\Ingest\SharedVectors;
+use Tests\Feature\FailingStatements;
 use Tests\TestCase;
 
 /**
@@ -26,6 +26,7 @@ use Tests\TestCase;
  */
 final class PropertySummaryEndpointTest extends TestCase
 {
+    use FailingStatements;
     use RefreshDatabase;
 
     private const NOW = '2026-03-10T14:25:00.000Z';
@@ -84,7 +85,6 @@ final class PropertySummaryEndpointTest extends TestCase
             'occurred_at' => Carbon::parse($occurredAt),
             'session_id' => $sessionId,
             'property_id' => $property->getKey(),
-            'owner_id' => $property->owner_id,
         ]);
     }
 
@@ -246,11 +246,15 @@ final class PropertySummaryEndpointTest extends TestCase
     public function test_answers_503_when_the_count_fails_and_logs_the_class_alone(): void
     {
         Log::spy();
-        Schema::drop('events');
+        $this->failStatementsOnTable('events', self::A_MISSING_TABLE);
 
-        $this->summary($this->mine->document_id, '?range=7d', $this->me)->assertStatus(503);
+        $answer = $this->summary($this->mine->document_id, '?range=7d', $this->me)->assertStatus(503);
 
+        $this->assertAFailedStatementCarried('SELECT', 'events', 'property_id');
         Log::shouldHaveReceived('error')->once()->with('PropertySummary: the database failed at the count (QueryException); answered 503');
+        foreach (['select', 'events', 'property_id', 'SQLSTATE'] as $detail) {
+            $this->assertStringNotContainsStringIgnoringCase($detail, (string) $answer->getContent());
+        }
     }
 
     public function test_answers_the_shared_vectors(): void

@@ -41,6 +41,8 @@ const WWW = fileURLToPath(new URL("../www", import.meta.url));
 const SANDBOX_PAGE = "sandbox/index.html";
 /** The reset page, which marks its root before the first paint when its address holds a code. */
 const RESET_PAGE = "account/reset/index.html";
+/** The page a change of address's link opens, whose address holds a code and which marks nothing. */
+const EMAIL_PAGE = "account/email/index.html";
 /** The pages with an inline script of their own, and the script each runs. */
 const MARKS: ReadonlyMap<string, string> = new Map([
   [SANDBOX_PAGE, COMPARE_MARK_SCRIPT],
@@ -703,10 +705,10 @@ describe.skipIf(!built)("the built site", () => {
     expect(headersFile.files["build/site.esm.js"]?.["Cache-Control"]).toBeUndefined();
   });
 
-  it("keeps each account page, and only those, out of search, out of the sitemap and out of every cache, and the reset page's address out of referrers", () => {
+  it("keeps each account page, and only those, out of search, out of the sitemap and out of every cache, and the addresses of the reset page and the address confirmation out of referrers", () => {
     const accountPages = prerenderedPages(GENERATED).filter((page) => page.view !== undefined);
     const accountFiles = accountPages.map((page) => page.file);
-    expect(accountFiles).toHaveLength(6);
+    expect(accountFiles).toHaveLength(7);
     // Every file with a cache rule of its own: the account pages, never stored, and the chunks of
     // the client build, kept for a year (checked above); nothing else.
     const cacheRules = Object.fromEntries(
@@ -743,7 +745,13 @@ describe.skipIf(!built)("the built site", () => {
           page.file,
           page.view === "reset"
             ? resetHeaders
-            : { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" },
+            : page.view === "email"
+              ? {
+                  "Cache-Control": "no-store",
+                  "X-Robots-Tag": "noindex",
+                  "Referrer-Policy": "no-referrer",
+                }
+              : { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" },
         ]),
       ),
     );
@@ -754,7 +762,9 @@ describe.skipIf(!built)("the built site", () => {
           (element) => element.localName === "meta" && element.getAttribute("name") === "referrer",
         )
         .map((element) => element.getAttribute("content"));
-      expect(referrer, file).toEqual(file === "account/reset/index.html" ? ["no-referrer"] : []);
+      expect(referrer, file).toEqual(
+        file === RESET_PAGE || file === EMAIL_PAGE ? ["no-referrer"] : [],
+      );
     }
     for (const file of accountFiles) {
       const robots = pages

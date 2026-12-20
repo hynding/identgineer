@@ -12,6 +12,20 @@ export interface FakeUser {
   readonly createdAt: string;
   resetCode?: string;
   confirmationCode?: string;
+  /** The change of address waiting for its link (`EmailChange`), at most one. */
+  emailChange?: FakeEmailChange;
+  /** When this account asked for, or resent, a change of address (its hourly bound). */
+  emailChangeAttempts?: number[];
+}
+
+export interface FakeEmailChange {
+  readonly documentId: string;
+  readonly email: string;
+  /** The code the link carries; none when another account holds the address, which gets a notice. */
+  readonly code: string | undefined;
+  readonly expiresAt: number;
+  /** The password it was asked with: a change of password ends it. */
+  readonly password: string | null;
 }
 
 /** A session's recorded device name, and its sign-in time (now when not given). */
@@ -134,6 +148,7 @@ export const createFakeStore = (options: FakeStoreOptions) => {
     profiles,
     next,
     stamp,
+    now: clock.now,
     addUser: (values: Omit<FakeUser, "id" | "documentId" | "createdAt">): FakeUser => {
       const id = next();
       const user: FakeUser = { ...values, id, documentId: `user${String(id)}`, createdAt: stamp() };

@@ -33,7 +33,12 @@
     {
       "name": "authenticated",
       "description": "Every signed-in user (the default role on registration). Manages only what it owns.",
-      "endpoints": ["PropertySummary", "RotateIngestKey"],
+      "endpoints": [
+        "PropertySummary",
+        "RotateIngestKey",
+        "RequestEmailChange",
+        "ResendEmailChange"
+      ],
       "grants": [
         {
           "contentType": "Page",
@@ -104,7 +109,7 @@
             "kind": "eq",
             "left": {
               "kind": "var",
-              "name": "record.ownerId"
+              "name": "record.property.ownerId"
             },
             "right": {
               "kind": "var",
@@ -119,7 +124,7 @@
             "kind": "eq",
             "left": {
               "kind": "var",
-              "name": "record.ownerId"
+              "name": "record.property.ownerId"
             },
             "right": {
               "kind": "var",
@@ -130,6 +135,24 @@
         {
           "contentType": "File",
           "actions": ["create"]
+        },
+        {
+          "contentType": "EmailChange",
+          "actions": ["read", "delete"],
+          "condition": {
+            "kind": "eq",
+            "left": {
+              "kind": "var",
+              "name": "record.ownerId"
+            },
+            "right": {
+              "kind": "var",
+              "name": "user.id"
+            }
+          },
+          "assign": {
+            "owner": "user.id"
+          }
         }
       ]
     },
@@ -172,6 +195,10 @@
         },
         {
           "contentType": "ConsentRecord",
+          "actions": ["create", "read", "update", "delete"]
+        },
+        {
+          "contentType": "EmailChange",
           "actions": ["create", "read", "update", "delete"]
         }
       ]

@@ -283,4 +283,23 @@ describe("a run that did not measure the page asked for", () => {
       refuseFailedRun(makeReport({ url: URL_ASKED }), URL_ASKED);
     }).not.toThrow();
   });
+
+  it("is let through when the page took the code out of its own address, and only the code", () => {
+    const asked = `${URL_ASKED}?code=${"Q".repeat(43)}`;
+    expect(() => {
+      refuseFailedRun(makeReport({ url: URL_ASKED }), asked);
+    }).not.toThrow();
+    for (const ended of [
+      "http://127.0.0.1:4000/other/",
+      `${URL_ASKED}?code=another`,
+      "http://127.0.0.1:4001/page/",
+    ]) {
+      expect(() => {
+        refuseFailedRun(makeReport({ url: ended }), asked);
+      }, ended).toThrow("so nothing of it was measured");
+    }
+    expect(() => {
+      refuseFailedRun(makeReport({ url: URL_ASKED }), `${URL_ASKED}?idg-layout=bento`);
+    }).toThrow("so nothing of it was measured");
+  });
 });

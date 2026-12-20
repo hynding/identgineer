@@ -83,7 +83,13 @@
           "required": true
         },
         { "type": "string", "name": "displayName", "required": true, "maxLength": 80 },
-        { "type": "media", "name": "avatar", "multiple": false, "allowedTypes": ["image"] },
+        {
+          "type": "media",
+          "name": "avatar",
+          "multiple": false,
+          "allowedTypes": ["image"],
+          "mimeTypes": ["image/png", "image/jpeg", "image/webp"]
+        },
         { "type": "text", "name": "bio", "maxLength": 500 },
         {
           "type": "string",
@@ -182,7 +188,13 @@
           "target": "User",
           "required": true
         },
-        { "type": "string", "name": "name", "required": true, "maxLength": 80 },
+        {
+          "type": "string",
+          "name": "name",
+          "required": true,
+          "minLength": 1,
+          "maxLength": 80
+        },
         {
           "type": "string",
           "name": "domain",
@@ -212,6 +224,7 @@
           "type": "string",
           "name": "ingestKey",
           "unique": true,
+          "writable": false,
           "minLength": 35,
           "maxLength": 64,
           "pattern": "^pk_[A-Za-z0-9]{32,61}$"
@@ -239,14 +252,8 @@
           "name": "property",
           "relationKind": "manyToOne",
           "target": "Property",
-          "required": true
-        },
-        {
-          "type": "relation",
-          "name": "owner",
-          "relationKind": "manyToOne",
-          "target": "User",
-          "required": true
+          "required": true,
+          "onDelete": "cascade"
         },
         {
           "type": "string",
@@ -285,7 +292,7 @@
           "maxLength": 253,
           "pattern": "^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$"
         },
-        { "type": "json", "name": "properties" },
+        { "type": "json", "name": "properties", "maxBytes": 198850 },
         {
           "type": "enumeration",
           "name": "viewportClass",
@@ -316,14 +323,8 @@
           "name": "property",
           "relationKind": "manyToOne",
           "target": "Property",
-          "required": true
-        },
-        {
-          "type": "relation",
-          "name": "owner",
-          "relationKind": "manyToOne",
-          "target": "User",
-          "required": true
+          "required": true,
+          "onDelete": "cascade"
         },
         {
           "type": "string",
@@ -350,6 +351,53 @@
         { "type": "dateTime", "name": "withdrawnAt" }
       ],
       "options": { "timestamps": true, "apiActions": ["list", "read"] }
+    },
+    {
+      "name": "EmailChange",
+      "kind": "collection",
+      "names": {
+        "display": "Email change",
+        "plural": "EmailChanges",
+        "collection": "email_changes"
+      },
+      "description": "An account's change of address, waiting for its confirmation from the new address. The server alone writes it; its owner reads and cancels it.",
+      "fields": [
+        {
+          "type": "relation",
+          "name": "owner",
+          "relationKind": "manyToOne",
+          "target": "User",
+          "required": true
+        },
+        {
+          "type": "email",
+          "name": "newEmail",
+          "required": true,
+          "maxLength": 254,
+          "writable": false
+        },
+        {
+          "type": "string",
+          "name": "tokenHash",
+          "required": true,
+          "private": true,
+          "writable": false,
+          "unique": true,
+          "minLength": 64,
+          "maxLength": 64
+        },
+        {
+          "type": "string",
+          "name": "passwordStamp",
+          "required": true,
+          "private": true,
+          "writable": false,
+          "minLength": 64,
+          "maxLength": 64
+        },
+        { "type": "dateTime", "name": "expiresAt", "required": true, "writable": false }
+      ],
+      "options": { "timestamps": true, "apiActions": ["list", "read", "delete"] }
     }
   ],
   "components": [
@@ -359,7 +407,13 @@
       "fields": [
         { "type": "string", "name": "metaTitle", "maxLength": 60 },
         { "type": "text", "name": "metaDescription", "maxLength": 160 },
-        { "type": "media", "name": "shareImage", "multiple": false, "allowedTypes": ["image"] },
+        {
+          "type": "media",
+          "name": "shareImage",
+          "multiple": false,
+          "allowedTypes": ["image"],
+          "mimeTypes": ["image/png", "image/jpeg", "image/webp"]
+        },
         { "type": "boolean", "name": "noIndex", "default": false }
       ]
     },
@@ -442,7 +496,12 @@
     }
   ],
   "middlewares": [
-    { "name": "DropClientIngestKey", "contentType": "Property", "actions": ["create", "update"] }
+    {
+      "name": "RequireVisiblePropertyName",
+      "contentType": "Property",
+      "actions": ["create", "update"]
+    },
+    { "name": "LimitPropertiesPerOwner", "contentType": "Property", "actions": ["create"] }
   ],
   "endpoints": [
     {
@@ -469,6 +528,32 @@
       "method": "POST",
       "path": "/properties/:id/ingest-key",
       "throttle": { "perMinute": 10 }
+    },
+    {
+      "name": "RequestEmailChange",
+      "contentType": "EmailChange",
+      "method": "POST",
+      "path": "/account/email-change",
+      "throttle": { "perMinute": 6 },
+      "maxBodyBytes": 8192,
+      "accepts": ["application/json"]
+    },
+    {
+      "name": "ResendEmailChange",
+      "contentType": "EmailChange",
+      "method": "POST",
+      "path": "/account/email-change/resend",
+      "throttle": { "perMinute": 6 }
+    },
+    {
+      "name": "ConfirmEmailChange",
+      "contentType": "EmailChange",
+      "method": "POST",
+      "path": "/account/email-change/confirm",
+      "public": true,
+      "throttle": { "perMinute": 10 },
+      "maxBodyBytes": 4096,
+      "accepts": ["application/json"]
     }
   ],
   "schedules": [{ "name": "PurgeExpiredEvents", "cron": "17 3 * * *" }]

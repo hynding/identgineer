@@ -67,14 +67,22 @@ describe("signIn", () => {
     ).rejects.toMatchObject({ code: "invalid-credentials" });
   });
 
-  it("says the email is not confirmed only after correct credentials", async () => {
-    const { api, client } = setup({ emailConfirmation: true });
+  it("says the email is not confirmed only after correct credentials, where accounts are shown", async () => {
+    const { api, client } = setup({ emailConfirmation: true, hideAccountExistence: false });
     api.addUser({ username: "cy", email: "cy@example.com", password: PASSWORD, confirmed: false });
     await expect(
       client.signIn({ identifier: "cy@example.com", password: PASSWORD }),
     ).rejects.toMatchObject({ code: "email-not-confirmed" });
     await expect(
       client.signIn({ identifier: "cy@example.com", password: "wrong" }),
+    ).rejects.toMatchObject({ code: "invalid-credentials" });
+  });
+
+  it("says nothing of an account still to be confirmed where accounts are hidden", async () => {
+    const { api, client } = setup({ emailConfirmation: true });
+    api.addUser({ username: "cy", email: "cy@example.com", password: PASSWORD, confirmed: false });
+    await expect(
+      client.signIn({ identifier: "cy@example.com", password: PASSWORD }),
     ).rejects.toMatchObject({ code: "invalid-credentials" });
   });
 

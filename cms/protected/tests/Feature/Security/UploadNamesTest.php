@@ -138,6 +138,26 @@ final class UploadNamesTest extends TestCase
     }
 
     /** A tar archive's first block: a member's name, and the ustar mark where tar keeps it. */
+    /**
+     * 512 bytes as an encrypted export reads: no signature of any type. Fixed, as random bytes
+     * sometimes begin with one; the first test below holds them to that.
+     */
+    private static function ciphertext(): string
+    {
+        $bytes = '';
+        for ($block = 0; $block < 8; $block++) {
+            $bytes .= hash('sha512', 'encrypted export '.$block, true);
+        }
+
+        return $bytes;
+    }
+
+    public function test_the_stand_in_for_encrypted_bytes_has_no_type_of_its_own(): void
+    {
+        $this->assertSame(512, strlen(self::ciphertext()));
+        $this->assertSame('application/octet-stream', (new \finfo(FILEINFO_MIME_TYPE))->buffer(self::ciphertext()));
+    }
+
     private static function tar(): string
     {
         $block = str_pad('export.json', 257, "\0").'ustar'."\0".'00';
@@ -167,7 +187,7 @@ final class UploadNamesTest extends TestCase
     public function test_a_file_no_browser_or_host_runs_and_no_image_passes_on(string $name, string $kind): void
     {
         $bytes = match ($kind) {
-            'random' => random_bytes(512),
+            'random' => self::ciphertext(),
             'gzip' => (string) gzencode(self::tar()),
             'tar' => self::tar(),
             default => $kind,
@@ -268,7 +288,7 @@ final class UploadNamesTest extends TestCase
         Storage::fake('tmp-for-tests');
         $url = app(GenerateSignedUploadUrl::class)->forLocal();
 
-        $export = $this->post($url, ['files' => [$this->upload(random_bytes(512), 'export.tar.gz.enc', 'application/octet-stream')]]);
+        $export = $this->post($url, ['files' => [$this->upload(self::ciphertext(), 'export.tar.gz.enc', 'application/octet-stream')]]);
         $page = $this->post($url, ['files' => [$this->upload((string) base64_decode(self::PNG, true), 's.html', 'image/png')]], ['Accept' => 'application/json']);
 
         $export->assertOk();

@@ -16,8 +16,8 @@ import { EVENT_NAME_PATTERN, MAX_PATH_LENGTH, PROPERTY_KEY_PATTERN } from "./wir
 export const DOCUMENT_ID = /^[A-Za-z0-9_-]{1,128}$/;
 
 // Property.domain's pattern in cms/camis.json.
-const DOMAIN = /^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
-const MAX_DOMAIN_LENGTH = 253;
+export const DOMAIN = /^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+export const MAX_DOMAIN_LENGTH = 253;
 /** Property.name holds 80 characters; Strapi counts UTF-16 units, strapi-php code points. */
 const MAX_NAME_LENGTH = 160;
 /** The wire format's 32 properties a batch event may carry, with room to spare. */

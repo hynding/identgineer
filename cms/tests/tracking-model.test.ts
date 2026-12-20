@@ -2,16 +2,22 @@ import { describe, expect, it } from "vitest";
 import {
   EVENT_NAME_PATTERN,
   MAX_PATH_LENGTH,
+  MAX_PROPERTIES_PER_EVENT,
+  MAX_WIRE_STRING_LENGTH,
   MAX_TRACKING_BATCH_BYTES,
   PROPERTY_KEY_PATTERN,
 } from "../../packages/tracking/src/wire-format.ts";
+import {
+  MAX_PROPERTIES_PER_ACCOUNT,
+  MAX_PROPERTY_NAME_LENGTH,
+} from "../../packages/tracking/src/dashboard.ts";
+import { MAX_PROPERTIES_PER_OWNER } from "../protected/src/middlewares/limit-properties-per-owner.ts";
 import { contentTypeNamed, loadIr, type Field } from "./model";
 
 // The CMS stores what @identgineer/tracking sends. These checks fail when the model drifts from the
 // SDK's wire format: a value the SDK sends that the CMS would refuse to store.
 
 const ir = loadIr();
-
 const fieldIn = (fields: readonly Field[], owner: string, name: string): Field => {
   const field = fields.find((f) => f.name === name);
   if (field === undefined) throw new Error(`${owner} has no "${name}" field`);
@@ -102,6 +108,38 @@ describe("Property, what its key may send", () => {
   });
 });
 
+describe("A property's removal", () => {
+  it.each(["Event", "ConsentRecord"])(
+    "takes its %s rows with it, as the account's deletion takes its properties",
+    (contentType) => {
+      expect(fieldOf(contentType, "property")).toMatchObject({
+        type: "relation",
+        target: "Property",
+        required: true,
+        onDelete: "cascade",
+      });
+    },
+  );
+});
+
+describe("Property's name", () => {
+  it("declares no pattern on a name, which the admin form would test byte by byte", () => {
+    // strapi-php's Filament form tests a field's pattern without the u flag, so a pattern naming
+    // characters beyond ASCII would refuse every name in another script there. A name's visible
+    // character is checked by RequireVisiblePropertyName and, for every other write, by the model.
+    expect(fieldOf("Property", "name").pattern).toBeUndefined();
+    expect(fieldOf("Property", "name")).toMatchObject({ required: true, maxLength: 80 });
+  });
+
+  it("checks a name for a visible character on its create and update routes, answering in words", () => {
+    expect(ir.middlewares).toContainEqual({
+      name: "RequireVisiblePropertyName",
+      contentType: "Property",
+      actions: ["create", "update"],
+    });
+  });
+});
+
 describe("IngestEvent's declared guards", () => {
   it("refuses a body larger than the SDK may send", () => {
     expect(ingestEvent().maxBodyBytes).toBe(MAX_TRACKING_BATCH_BYTES);
@@ -118,5 +156,24 @@ describe("IngestEvent's declared guards", () => {
   it("throttles each client address", () => {
     const perMinute = ingestEvent().throttle?.perMinute ?? 0;
     expect(Number.isInteger(perMinute) && perMinute > 0).toBe(true);
+  });
+});
+
+describe("Event.properties", () => {
+  // The most bytes the JSON of the SDK's largest properties can take, as JavaScript writes it: each
+  // property a quoted key of 64 characters, a colon and a comma, and a quoted string whose every
+  // code point JSON.stringify can write as an escape of six bytes (a control character, a lone
+  // surrogate); no number, boolean or null is longer than such a string.
+  const LARGEST = 2 + MAX_PROPERTIES_PER_EVENT * (2 + 64 + 2 + 2 + MAX_WIRE_STRING_LENGTH * 6);
+
+  it("is bounded in bytes by the wire format's largest properties", () => {
+    expect(fieldOf("Event", "properties").maxBytes).toBe(LARGEST);
+  });
+});
+
+describe("the property manager of @identgineer/tracking/dashboard", () => {
+  it("checks a name against the model's length, and knows the account's limit", () => {
+    expect(fieldOf("Property", "name").maxLength).toBe(MAX_PROPERTY_NAME_LENGTH);
+    expect(MAX_PROPERTIES_PER_OWNER).toBe(MAX_PROPERTIES_PER_ACCOUNT);
   });
 });

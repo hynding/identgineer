@@ -63,9 +63,14 @@ describe("importing the package", () => {
     const dashboard = await import("./dashboard.ts");
     expect(Object.keys(dashboard).sort()).toEqual([
       "CmsDashboardError",
+      "CmsPropertyError",
       "MAX_DASHBOARD_PAGE_SIZE",
       "MAX_DASHBOARD_PROPERTIES",
+      "MAX_PROPERTIES_PER_ACCOUNT",
+      "MAX_PROPERTY_NAME_LENGTH",
       "createCmsDashboardSource",
+      "createCmsPropertyManager",
+      "isVisiblePropertyName",
     ]);
     const bootstrap = await import("./consent-bootstrap.ts");
     expect(Object.keys(bootstrap)).toEqual(["consentAskingStatement"]);
@@ -94,6 +99,14 @@ describe("importing the package", () => {
     visit("index.ts");
     expect(reached.size).toBeGreaterThan(10);
     expect([...reached].filter((file) => file.includes("dashboard"))).toEqual([]);
+  });
+
+  it("checks a property's name from a module that imports nothing", async () => {
+    // The account's property form reaches this check from every page that loads the account; an
+    // import here would pull its module, and the wire format behind it, out of the shared chunk.
+    const { readFileSync } = await import("node:fs");
+    const source = readFileSync(new URL("./property-name.ts", import.meta.url), "utf8");
+    expect(source).not.toMatch(/^\s*(import|export)\b[^;]*\bfrom\b/m);
   });
 
   it("keeps the wire format free of any browser API", async () => {

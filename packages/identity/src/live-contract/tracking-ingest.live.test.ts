@@ -269,26 +269,35 @@ describe.skipIf(liveBackend === undefined)(
     it("never lets a client choose or change a key, so no one can claim or probe one", async () => {
       const alice = await register(main(), "ingest-key-alice");
       const mallory = await register(main(), "ingest-key-mallory");
-      // Both send one value on create: both succeed, and neither gets it.
-      const hers = await createProperty(main(), mallory, { ingestKey: CHOSEN_KEY });
-      const aliceFirst = await createProperty(main(), alice, { ingestKey: CHOSEN_KEY });
-      for (const property of [hers, aliceFirst]) {
-        expect(property.ingestKey).toMatch(STRONG_KEY);
-        expect(property.ingestKey).not.toBe(CHOSEN_KEY);
-      }
-      // An update cannot set her key to the chosen value, to Alice's key, or clear it.
+      const hers = await createProperty(main(), mallory);
+      const aliceFirst = await createProperty(main(), alice);
+      expect(hers.ingestKey).toMatch(STRONG_KEY);
+      // A create or an update naming a key is refused by the key's name alone, whatever its value:
+      // a chosen one, Alice's own (so its answer tells nothing of who holds it), or none.
+      const refusals = new Set<string>();
       for (const ingestKey of [CHOSEN_KEY, aliceFirst.ingestKey, null]) {
-        const answer = await api(main(), "PUT", `/api/properties/${hers.documentId}`, {
+        const created = await api(main(), "POST", "/api/properties", {
+          jwt: mallory.jwt,
+          body: { data: { name: "Mine", domain: "mine.example", ingestKey } },
+        });
+        const updated = await api(main(), "PUT", `/api/properties/${hers.documentId}`, {
           jwt: mallory.jwt,
           body: { data: { name: "Mine", ingestKey } },
         });
-        expect(answer.status, answer.text).toBe(200);
-        expect((answer.body as { data: CreatedProperty }).data.ingestKey).toBe(hers.ingestKey);
+        for (const answer of [created, updated]) {
+          expect(answer.status, answer.text).toBe(400);
+          refusals.add(answer.text);
+        }
       }
-      // So creating with any value still succeeds for Alice: nothing anyone sent is taken.
-      const aliceSecond = await createProperty(main(), alice, { ingestKey: hers.ingestKey });
-      expect(aliceSecond.ingestKey).not.toBe(hers.ingestKey);
-      expect(aliceSecond.ingestKey).toMatch(STRONG_KEY);
+      expect([...refusals]).toHaveLength(1);
+      expect([...refusals][0]).toContain("Invalid key ingestKey");
+      const read = await api(main(), "GET", `/api/properties/${hers.documentId}`, {
+        jwt: mallory.jwt,
+      });
+      expect((read.body as { data: CreatedProperty }).data).toMatchObject({
+        name: "Shop",
+        ingestKey: hers.ingestKey,
+      });
     });
 
     it("takes the tracker's fetch through a browser's preflight and stores what the model keeps", async () => {

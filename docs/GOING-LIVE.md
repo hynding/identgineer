@@ -85,17 +85,18 @@ until it is (below).
 
 ### Its placeholders
 
-| Setting                                                                                       | Value now                               | Before going live                                                                                                                                                                                                              |
-| --------------------------------------------------------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `APP_KEY`                                                                                     | empty                                   | `php artisan key:generate` once, then keep it: a new key signs the admin out and, while the salts below are unset, stops every API token verifying.                                                                            |
-| `APP_URL`                                                                                     | `https://cms.example.com`               | The API's own `https://` origin. The refresh cookie is taken from it, the admin's redirects and `security.txt`'s `Canonical` name it.                                                                                          |
-| `DB_PASSWORD`                                                                                 | `replace-me`                            | The host's database account (`DB_HOST`, `DB_DATABASE`, `DB_USERNAME` with it); left empty only for sqlite or a socket.                                                                                                         |
-| `API_TOKEN_SALT`, `TRANSFER_TOKEN_SALT`                                                       | `replace-with-random-salt`              | At least 16 random characters each, set once and kept: a new salt stops every API or transfer token verifying.                                                                                                                 |
-| `ADMIN_JWT_SECRET`                                                                            | `replace-with-at-least-32-random-bytes` | At least 32 random characters; it signs the admin API's access tokens.                                                                                                                                                         |
-| `MAIL_HOST`, `MAIL_USERNAME`, `MAIL_PASSWORD`                                                 | `replace-with-the-smtp-…`               | The host's SMTP server and account (`MAIL_PORT` 587 unless the host says otherwise). Account mail (confirmation, recovery) leaves through it.                                                                                  |
-| `MAIL_FROM_ADDRESS`                                                                           | `identity@example.com`                  | An address on the real domain that the SMTP account may send as.                                                                                                                                                               |
-| `CAMIS_CORS_ORIGIN`, `CAMIS_EMAIL_RESET_PASSWORD_URL`, `CAMIS_EMAIL_CONFIRMATION_REDIRECTION` | `https://identgineer.example.com…`      | The site's real origin, and its reset and signed-in pages. The example names `identgineer.example.com`, a placeholder like the site's own `identgineer.example`; both become the real address.                                 |
-| The API host's `security.txt`                                                                 | the site's contact and expiry           | `protected/config/security-txt.php` holds the site's `PLACEHOLDER_SECURITY_CONTACT` and `SECURITY_TXT_EXPIRES`; `cms/tests/security-txt.test.ts` fails until it says what the site's says, so replace and renew both together. |
+| Setting                                                                                       | Value now                                        | Before going live                                                                                                                                                                                                                                                                                                                        |
+| --------------------------------------------------------------------------------------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `APP_KEY`                                                                                     | empty                                            | `php artisan key:generate` once, then keep it: a new key signs the admin out and, while the salts below are unset, stops every API token verifying.                                                                                                                                                                                      |
+| `APP_URL`                                                                                     | `https://cms.example.com`                        | The API's own `https://` origin. The refresh cookie is taken from it, the admin's redirects and `security.txt`'s `Canonical` name it.                                                                                                                                                                                                    |
+| `DB_PASSWORD`                                                                                 | `replace-me`                                     | The host's database account (`DB_HOST`, `DB_DATABASE`, `DB_USERNAME` with it); left empty only for sqlite or a socket.                                                                                                                                                                                                                   |
+| `API_TOKEN_SALT`, `TRANSFER_TOKEN_SALT`                                                       | `replace-with-random-salt`                       | At least 16 random characters each, set once and kept: a new salt stops every API or transfer token verifying.                                                                                                                                                                                                                           |
+| `ADMIN_JWT_SECRET`                                                                            | `replace-with-at-least-32-random-bytes`          | At least 32 random characters; it signs the admin API's access tokens.                                                                                                                                                                                                                                                                   |
+| `MAIL_HOST`, `MAIL_USERNAME`, `MAIL_PASSWORD`                                                 | `replace-with-the-smtp-…`                        | The host's SMTP server and account (`MAIL_PORT` 587 unless the host says otherwise). Account mail (confirmation, recovery) leaves through it.                                                                                                                                                                                            |
+| `MAIL_FROM_ADDRESS`                                                                           | `identity@example.com`                           | An address on the real domain that the SMTP account may send as.                                                                                                                                                                                                                                                                         |
+| `CAMIS_CORS_ORIGIN`, `CAMIS_EMAIL_RESET_PASSWORD_URL`, `CAMIS_EMAIL_CONFIRMATION_REDIRECTION` | `https://identgineer.example.com…`               | The site's real origin, and its reset and signed-in pages. The example names `identgineer.example.com`, a placeholder like the site's own `identgineer.example`; both become the real address.                                                                                                                                           |
+| `IDG_EMAIL_CHANGE_URL`                                                                        | `https://identgineer.example.com/account/email/` | The site's real `/account/email/` page: a change of address mails the new address this with `?code=`. Unset, or not an `https://` address without a query or fragment (plain `http://` only to `localhost`, `127.0.0.1` or `[::1]`), every change is refused (503, logged); strapi-php's production check refuses a set one that is not. |
+| The API host's `security.txt`                                                                 | the site's contact and expiry                    | `protected/config/security-txt.php` holds the site's `PLACEHOLDER_SECURITY_CONTACT` and `SECURITY_TXT_EXPIRES`; `cms/tests/security-txt.test.ts` fails until it says what the site's says, so replace and renew both together.                                                                                                           |
 
 ### What production refuses to serve with
 
@@ -137,6 +138,38 @@ but on every request where PHP runs as CGI, a process each. The refusals:
 A placeholder is a value that is empty, begins with `replace-`, or is `secret`, `password`,
 `changeme`, `null` or `example`. Artisan still runs, so the settings can be fixed and checked with
 `php artisan config:show`. After changing `.env`, run `php artisan config:cache` again.
+
+### The account's mail
+
+Every account mail leaves through the mailer above (`MAIL_*`), and production refuses every
+request while it reaches no one ([below](#what-production-refuses-to-serve-with)). Users-permissions'
+own mails (confirmation, password reset) use Strapi's templates; a change of address sends three of
+its own, in plain text from
+`MAIL_FROM_ADDRESS`: the link to the new address (or, where another account holds it, a notice
+with no link), a notice to the current address when the change is asked for, and one when it is
+made. Before going live:
+
+1. Set `MAIL_MAILER`, the `MAIL_*` credentials and `MAIL_FROM_ADDRESS` (the table above).
+2. Set `IDG_EMAIL_CHANGE_URL` to the site's real `/account/email/` page.
+3. Reword the three mails for the service, if their words are not the service's own: the PHP texts
+   are in `cms/protected/app/Accounts/EmailChangeMail.php` and the Strapi ones in
+   `cms/protected/src/email-change/mail.ts`. Change both together:
+   `cms/tests/email-change-strapi.test.ts` fails while they differ, and checks the phrases a reader
+   needs (the minutes a link lasts, that the current address is told, how to undo it).
+4. Send a change of address to a mailbox you read and open the link, as the last step of the
+   checks in [the host](#the-host): the confirmation signs every session out.
+
+### What goes with a property or an account
+
+Removing a property deletes its events and consent records with it, and deleting an account
+deletes its properties, so theirs too (`onDelete: cascade` on `Event.property` and
+`ConsentRecord.property`, `cms/README.md`). The foreign keys of a new database state the cascade.
+A database migrated before it keeps the `restrict` keys it was made with, which refuse both: had
+one been deployed, it would need the migration `camis build` prints for each relation, under
+`cms/protected/database/migrations`, dropping `events.property_id`'s and
+`consent_records.property_id`'s foreign keys and adding them again with `cascadeOnDelete()`. None
+is deployed yet, so none is added. A row deleted with SQL or past the app (a script, a database
+console) takes them through the foreign keys alone, which is the same here.
 
 ### What the host must provide
 
@@ -294,3 +327,11 @@ Local Strapi (`cms/generated/strapi`) is for development and is not deployed. It
 Strapi's `strapi::security` defaults, which camis generates in `config/middlewares.ts`: the
 headers above, the admin's policy, `Cache-Control: no-store` and the CORS refusal are not held there
 (`cms/README.md`, "Backend hardening").
+
+It applies a property's cascade to every delete through Strapi's document service (camis'
+generated `DEPLOY.md`, "A relation's onDelete"). A delete past it, a query engine call, a data
+transfer import (`strapi import`, `strapi transfer`) or SQL, only unlinks the property's events and
+consent records: delete them first. The project enables transfer tokens (`TRANSFER_TOKEN_SALT`),
+and while a remote transfer runs the check on a locale's delete is off for the whole process, so
+issue no transfer token on local Strapi unless a transfer needs one, revoke it after, and delete no
+locale while a transfer runs.

@@ -125,6 +125,25 @@ export interface ProfileClient extends StateSource, RestoreSource, ThrottleSourc
   }) => Promise<void>;
   readonly listSessions: () => Promise<readonly SessionView[]>;
   readonly revokeSession: (id: string) => Promise<void>;
+  /** Deletes the account; without it the profile offers no deletion. */
+  readonly deleteAccount?: (input: { readonly password: string }) => Promise<void>;
+  /**
+   * The change of address, all four or none: without them the profile offers no change. Each
+   * resolves the change waiting for its link (`null`: none is).
+   */
+  readonly requestEmailChange?: (input: {
+    readonly email: string;
+    readonly password: string;
+  }) => Promise<PendingEmailChangeView>;
+  readonly pendingEmailChange?: () => Promise<PendingEmailChangeView | null>;
+  readonly resendEmailChange?: () => Promise<PendingEmailChangeView | null>;
+  readonly cancelEmailChange?: () => Promise<void>;
+}
+
+/** A change of address waiting for its link, until `expiresAt` (ISO 8601). */
+export interface PendingEmailChangeView {
+  readonly email: string;
+  readonly expiresAt: string;
 }
 
 export interface SessionGuardClient extends StateSource, RestoreSource {}

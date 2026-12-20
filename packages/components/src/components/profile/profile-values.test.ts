@@ -58,6 +58,15 @@ describe("formatTime", () => {
     },
   );
 
+  it("draws a time in year 0, 1 BC, with its era, so it is not taken for year 1 AD", () => {
+    const zero = formatTime("0000-06-15T12:00:00.000Z", "en-GB");
+    const one = formatTime("0001-06-15T12:00:00.000Z", "en-GB");
+    expect(zero).toMatch(/\bBC\b/);
+    expect(zero).not.toBe(one);
+    expect(one).not.toMatch(/\bBC\b/);
+    expect(formatTime("0000-03-01T00:00Z", "en-GB")).toMatch(/\bBC\b/);
+  });
+
   it.each(["0023-02-29T00:00Z", "0099-02-30T00:00Z"])(
     "draws nothing for %s, a first-century date that does not exist",
     (value) => {

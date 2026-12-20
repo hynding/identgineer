@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Tests\Feature\Security;
 
 use Database\Seeders\RolePermissionSeeder;
+use App\Security\SecurityHeaders;
+use Illuminate\Events\Dispatcher;
 use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
@@ -110,6 +112,20 @@ final class ResponseHeadersTest extends TestCase
      * A provider that fails while the app boots (a cache store that is not defined, say) is answered
      * by the exception handler outside every middleware; Laravel still announces the answer.
      */
+    public function test_every_new_event_dispatcher_is_listened_to_once_even_where_an_old_one_was_freed(): void
+    {
+        // A dispatcher freed and a new one made: PHP may give the new one the old one's object id,
+        // which must not pass for "already listening".
+        for ($round = 0; $round < 20; $round++) {
+            $events = new Dispatcher;
+            SecurityHeaders::listen($events);
+            SecurityHeaders::listen($events);
+            $this->assertCount(1, $events->getListeners(RequestHandled::class), 'round '.$round);
+            unset($events);
+            gc_collect_cycles();
+        }
+    }
+
     public function test_an_answer_made_outside_the_middleware_gets_the_headers_too(): void
     {
         $request = Request::create('/api/pages');

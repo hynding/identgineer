@@ -377,9 +377,9 @@ describe.skipIf(backend === undefined)(
     );
 
     // Before the protected provider registers, as a package's may fail: debug is already off
-    // (protected/config/app.php) and the headers are the front controller's
-    // (protected/public/index.php), no-store among them, beside the Cache-Control Laravel gives an
-    // answer, as no layer of the app has run.
+    // (protected/config/app.php, and camis' CamisBootstrap) and the headers are the protected
+    // SecurityHeaders', which the front controller (protected/public/index.php) listens with as soon
+    // as the app exists: an error page's, as for an app that fails while it boots, with no-store.
     it.each(["/up", "/api/pages", "/admin/login"])(
       "an app whose provider fails to register, debug on, answers %s with a bare 500 and the headers",
       async (path) => {
@@ -403,7 +403,7 @@ describe.skipIf(backend === undefined)(
             ?.split(",")
             .map((directive) => directive.trim()),
         ).toContain("no-store");
-        expect(answer.headers.get("content-security-policy")).toBe(POLICIES.data);
+        expect(answer.headers.get("content-security-policy")).toBe(POLICIES.page);
         expectNothingInternal(answer);
         expect(answer.body).not.toContain("failed while registering");
       },

@@ -168,17 +168,14 @@ final class IngestEvent implements IngestEventEndpoint
     {
         $nowMs = (int) floor(microtime(true) * 1000);
         $propertyId = (int) $property->getKey();
-        DB::transaction(static function () use ($batch, $property, $propertyId, $policy, $nowMs): void {
+        DB::transaction(static function () use ($batch, $propertyId, $policy, $nowMs): void {
             foreach ($batch['events'] as $event) {
                 $row = IngestedEvent::row($event, $propertyId, $batch['sentAt'], $nowMs, $policy);
                 if ($row === null) {
                     continue;
                 }
                 try {
-                    DB::transaction(static fn (): Event => Event::query()->create($row + [
-                        'property_id' => $propertyId,
-                        'owner_id' => $property->owner_id,
-                    ]));
+                    DB::transaction(static fn (): Event => Event::query()->create($row + ['property_id' => $propertyId]));
                 } catch (UniqueConstraintViolationException) {
                     // Stored already: a repeat of an event is accepted and skipped.
                 }

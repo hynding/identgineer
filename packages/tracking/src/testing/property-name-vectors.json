@@ -1,0 +1,233 @@
+{
+  "description": "Property names and whether each holds a visible character: what the site's form, the property manager, the CMS's API (RequireVisiblePropertyName on both targets) and every other write of a property (the model on strapi-php, a lifecycle on Strapi) refuse when it holds none. A name holds one when some character in it is none of these: white space and controls; the default-ignorable characters (zero-width spaces and joiners, direction marks and embeddings, the soft hyphen, variation selectors, Hangul fillers, tags, the shorthand format controls U+1BCA0 to U+1BCA3); the blank braille pattern; a mark (a combining accent, a spacing or an enclosing mark), which has no base character to sit on alone; any other format character; and the object replacement character U+FFFC, which stands for an object the text does not hold.",
+  "names": [
+    {
+      "name": "Shop",
+      "visible": true
+    },
+    {
+      "name": " Shop ",
+      "visible": true
+    },
+    {
+      "name": " é",
+      "visible": true
+    },
+    {
+      "name": "店",
+      "visible": true
+    },
+    {
+      "name": "😀",
+      "visible": true
+    },
+    {
+      "name": "a​",
+      "visible": true
+    },
+    {
+      "name": "́",
+      "visible": false
+    },
+    {
+      "name": "‮Shop",
+      "visible": true
+    },
+    {
+      "name": "⠀a",
+      "visible": true
+    },
+    {
+      "name": "x󠀠",
+      "visible": true
+    },
+    {
+      "name": "Ünïcödé shop",
+      "visible": true
+    },
+    {
+      "name": "",
+      "visible": false
+    },
+    {
+      "name": " ",
+      "visible": false
+    },
+    {
+      "name": "\t\n\r\f\u000b",
+      "visible": false
+    },
+    {
+      "name": " ",
+      "visible": false
+    },
+    {
+      "name": "　",
+      "visible": false
+    },
+    {
+      "name": "  ",
+      "visible": false
+    },
+    {
+      "name": "  ",
+      "visible": false
+    },
+    {
+      "name": "﻿",
+      "visible": false
+    },
+    {
+      "name": "​",
+      "visible": false
+    },
+    {
+      "name": "​‌‍",
+      "visible": false
+    },
+    {
+      "name": "‎‏",
+      "visible": false
+    },
+    {
+      "name": "⁠",
+      "visible": false
+    },
+    {
+      "name": "­",
+      "visible": false
+    },
+    {
+      "name": "͏",
+      "visible": false
+    },
+    {
+      "name": "؜",
+      "visible": false
+    },
+    {
+      "name": "ᅟᅠ",
+      "visible": false
+    },
+    {
+      "name": "឴",
+      "visible": false
+    },
+    {
+      "name": "ㅤ",
+      "visible": false
+    },
+    {
+      "name": "ﾠ",
+      "visible": false
+    },
+    {
+      "name": "᠎",
+      "visible": false
+    },
+    {
+      "name": "️",
+      "visible": false
+    },
+    {
+      "name": "⠀",
+      "visible": false
+    },
+    {
+      "name": "‮",
+      "visible": false
+    },
+    {
+      "name": "⁦⁩",
+      "visible": false
+    },
+    {
+      "name": "\u0000",
+      "visible": false
+    },
+    {
+      "name": "",
+      "visible": false
+    },
+    {
+      "name": "",
+      "visible": false
+    },
+    {
+      "name": "￹",
+      "visible": false
+    },
+    {
+      "name": "󠀠󠁿",
+      "visible": false
+    },
+    {
+      "name": "󠄀",
+      "visible": false
+    },
+    {
+      "name": " ​ ﻿ ",
+      "visible": false
+    },
+    {
+      "name": "𛲠",
+      "visible": false
+    },
+    {
+      "name": "𛲡𛲣",
+      "visible": false
+    },
+    {
+      "name": "́̂",
+      "visible": false
+    },
+    {
+      "name": "ः",
+      "visible": false
+    },
+    {
+      "name": "⃝",
+      "visible": false
+    },
+    {
+      "name": "​́",
+      "visible": false
+    },
+    {
+      "name": "￼",
+      "visible": false
+    },
+    {
+      "name": " ￼́ ",
+      "visible": false
+    },
+    {
+      "name": "؀",
+      "visible": false
+    },
+    {
+      "name": "é",
+      "visible": true
+    },
+    {
+      "name": "́e",
+      "visible": true
+    },
+    {
+      "name": "￼x",
+      "visible": true
+    },
+    {
+      "name": "�",
+      "visible": true
+    },
+    {
+      "name": "कि",
+      "visible": true
+    },
+    {
+      "name": "𛲜",
+      "visible": true
+    }
+  ]
+}

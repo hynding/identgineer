@@ -91,7 +91,8 @@ scripting, and no highlighter.
 | `/account/sign-in/`    | Signing in, with links to the reset and to registering                                                      | signed-out |
 | `/account/register/`   | Creating an account                                                                                         | signed-out |
 | `/account/reset/`      | Asking for a reset link, or, with the link's `?code=`, setting a new password                               | anyone     |
-| `/account/`            | The profile: who is signed in, the profile, the password, the devices, signing out                          | signed-in  |
+| `/account/email/`      | With the link's `?code=`, confirming the account's new address                                              | anyone     |
+| `/account/`            | The profile: who is signed in, the profile, the password, the address, the devices, signing out, deletion   | signed-in  |
 | `/account/properties/` | The visitor's tracked properties, each with a link to its dashboard, and the snippet that adds the tracker  | signed-in  |
 | `/dashboard/`          | One property's visitors, page views and events over 24 hours, 7 or 30 days, and its events a page at a time | signed-in  |
 
@@ -133,19 +134,30 @@ and, for the pages that are a form, the form itself are prerendered; the browser
   same, and the footer does not move (`browser/account-stability.browser.ts`, with a code and with
   one that is not, and a unit test holds that the script and the page read every query alike).
   Without scripting the page asks for a link, as before.
+- The confirmation of a new address (`/account/email/`) takes its link's `?code=` out of the address
+  as the page starts (`src/account/email-code.ts`), as the reset does, and sends no referrer. It has
+  no mark: its prerendered page is drawn as for a link with a code, the case a visitor opens, so
+  only a link without one changes what is drawn. It confirms when the button is pressed, not on
+  load, as some mail filters open links and run their scripts; the outcome takes focus. A confirmed
+  change ends every session of the account, this tab's too, and the page says to sign in with the
+  new address.
 - A registration and a password reset sign in from an answer whose refresh token came in the body,
   which the identity package keeps in memory only: that session ends with the page. The page stays,
   says the visitor is signed in on this page only, and links to signing in, which keeps the session
   on every page.
 
 Every name and domain the backend sends is drawn as text, isolated in `<bdi>`. The properties page
-lists what the dashboard source returns, a name and a domain: the site has no client to create,
-rename or remove a property (the tracking package has none, and the CMS's admin does it) and never
-reads a property's ingest key, so the snippet names the CMS's ingestion endpoint and a placeholder
-for the key the CMS shows. The dashboard keeps the property and range in the address
-(`?property=&range=`), drops an answer for a choice the visitor has moved on from, and says each
-failure in its own words, never the server's. Deleting the account and changing its address are not
-offered: the identity package has neither.
+lists what the dashboard source returns, a name and a domain, and creates, renames and removes the
+visitor's properties with the tracking package's `createCmsPropertyManager`. It shows a property's
+ingest key in a complete snippet when the property is created or when the visitor asks for it, and
+drops it from the page once they are done. A removal asks to be confirmed, and the confirmation
+counts the property's events as it opens and says, in a status a screen reader announces, how many
+go with it, with the consent its visitors gave; when they cannot be counted it says they go however
+many there are, and the removal works either way. The dashboard keeps the property and range in the
+address (`?property=&range=`), drops an answer for a choice the visitor has moved on from, and says
+each failure in its own words, never the server's. The account page (`idg-profile`) also changes
+the account's address, which `/account/email/` confirms from the mailed link, and deletes the
+account, its properties and their events with it.
 
 Without a backend each account page says this build has none and links to Getting started; without
 JavaScript it says it needs it. The account pages ask not to be indexed (`noindex` in the page and
@@ -1820,37 +1832,49 @@ notes name. `/sandbox/` is as before, plus a link.
 `lighthouse/budgets.ts` is the one place of the budgets. The default is the limit of every page; a
 page that needs more is named in `PAGE_BUDGETS` with its reason, and may not be given a lower score.
 
-| Measurement              | Budget        | Most any page measured                                                                                                                                                                                                                      |
-| ------------------------ | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Performance              | 95            | 98 at the lowest median (the home page), 95 in the lowest single run; the brand demo's medians are 100 (see its section)                                                                                                                    |
-| Accessibility            | 95            | 100 in every run                                                                                                                                                                                                                            |
-| Best practices           | 95            | 96 in every run of the pages with a backend (the CMS's 401) and of the 404 pages (their 404)                                                                                                                                                |
-| SEO                      | 95            | 100 in every run, the noindex pages without `is-crawlable` (below)                                                                                                                                                                          |
-| Largest contentful paint | 2.5 s         | 1356 ms at the slowest median but the sandbox's 1653 ms; a single run up to 3.5 s                                                                                                                                                           |
-| Total blocking time      | 300 ms        | 165 ms at the slowest median (the home page in the bento layout); 256 ms in a run; the brand demo's medians are 50 to 76 ms                                                                                                                 |
-| Cumulative layout shift  | 0.02          | 0 in every median; 0.048 in the worst run                                                                                                                                                                                                   |
-| JavaScript               | 135,300 bytes | 134,187 (`/components/idg-profile/`; the home page 133,698); each its own budget (below): the sandbox 166,420, the brand demo 168,027, the identity demo 139,718, the tracking demo 141,676, the brand components' pages 155,645 to 182,207 |
-| CSS                      | 19,400 bytes  | 19,205 (every page of the shell); each its own budget (below): the sandbox 30,494, the brand demo 22,182, the identity demo 20,799, the tracking demo 21,007                                                                                |
-| Documents                | 43,900 bytes  | 43,466 (`/variations/`; the home page 43,056); its own budget (below): the sandbox 93,048, its frame's document with its own                                                                                                                |
-| Fonts, images            | 0             | 0                                                                                                                                                                                                                                           |
-| Requests                 | 55            | 49 (the home page in a layout; the brand demo 46)                                                                                                                                                                                           |
+| Measurement              | Budget        | Most any page measured                                                                                                                                                                                                                               |
+| ------------------------ | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Performance              | 95            | 98 at the lowest median (the home page), 95 in the lowest single run; the brand demo's medians are 100 (see its section)                                                                                                                             |
+| Accessibility            | 95            | 100 in every run                                                                                                                                                                                                                                     |
+| Best practices           | 95            | 96 in every run of the pages with a backend (the CMS's 401) and of the 404 pages (their 404)                                                                                                                                                         |
+| SEO                      | 95            | 100 in every run, the noindex pages without `is-crawlable` (below)                                                                                                                                                                                   |
+| Largest contentful paint | 2.5 s         | 1356 ms at the slowest median but the sandbox's 1653 ms; a single run up to 3.5 s                                                                                                                                                                    |
+| Total blocking time      | 300 ms        | 165 ms at the slowest median (the home page in the bento layout); 256 ms in a run; the brand demo's medians are 50 to 76 ms                                                                                                                          |
+| Cumulative layout shift  | 0.02          | 0 in every median; 0.048 in the worst run                                                                                                                                                                                                            |
+| JavaScript               | 135,200 bytes | 133,778 (the home page, in every layout); each its own budget (below): the sandbox 166,798, the brand demo 168,359, the identity demo 143,545, the tracking demo 142,078, the profile's page 135,420, the brand components' pages 155,974 to 182,536 |
+| CSS                      | 19,400 bytes  | 19,199 (every page of the shell); each its own budget (below): the sandbox 30,488, the brand demo 22,176, the identity demo 20,793, the tracking demo 21,001, the account's pages 20,132                                                             |
+| Documents                | 43,900 bytes  | 43,699 (`/variations/`; the home page 43,282); its own budget (below): the sandbox 93,612, its frame's document with its own                                                                                                                         |
+| Fonts, images            | 0             | 0                                                                                                                                                                                                                                                    |
+| Requests                 | 55            | 49 (the home page in a layout; the brand demo 46)                                                                                                                                                                                                    |
 
 The byte budgets are a little over the most any page measured: about 1%, rounded up to the
-hundred, from all 103 pages measured with `node lighthouse/run.ts` in full Chromium, five runs each
+hundred, from all 104 pages measured with `node lighthouse/run.ts` in full Chromium, five runs each
 (the bytes are the same in every run), and a test holds each limit to its measurement
-(`lighthouse/budgets.test.ts`). No limit is raised: where 1% over the measurement is more than the
-limit was (the default's JavaScript and document, the sandbox's document, and the JavaScript of the
-brand, identity and brand component pages), the limit stays where it was. A page over the default has its own limits in `PAGE_BUDGETS`:
+(`lighthouse/budgets.test.ts`). No limit is raised but for a page that gained a feature it shows,
+by that formula, with the reason in its entry; the test's `RAISED_FOR` lists each such limit with
+its old and new value, and fails on any other that rose. The change of address and the account's
+deletion in `idg-profile` (issue 89) raised the identity
+demo's JavaScript from 140,900 to 145,000 and the sandbox's document, whose catalogue describes the
+profile's new parts, from 93,500 to 94,600, and gave the profile's own page a JavaScript limit of
+136,800 over the default's. The account's own forms (issue 89: asking for the confirmation link
+again, and adding, renaming and removing a property with its key) have their rules in
+`assets/account.css`, which only the account's pages link, after the shell's three: each of those
+pages has a style limit of its own, 20,400, and every other page keeps the default's 19,400. The
+default's JavaScript came down to its formula, 135,200, and the brand demo's style to 22,400. Where
+1% over the measurement is more than the limit was (the default's document, and the JavaScript of
+the sandbox, the brand and tracking demos and the brand component pages), the limit stays where it was. A page over the default has its own limits in `PAGE_BUDGETS`:
 
-| Page                                                             | JavaScript (measured) | CSS (measured)  | Documents (measured) |
-| ---------------------------------------------------------------- | --------------------- | --------------- | -------------------- |
-| the default                                                      | 135,300 (134,187)     | 19,400 (19,205) | 43,900 (43,466)      |
-| `/sandbox/`                                                      | 168,100 (166,420)     | 30,800 (30,494) | 93,500 (93,048)      |
-| `/sandbox/brand/`                                                | 168,700 (168,027)     | 22,500 (22,182) | the default          |
-| `/sandbox/identity/`                                             | 140,900 (139,718)     | 21,100 (20,799) | the default          |
-| `/sandbox/tracking/`                                             | 143,100 (141,676)     | 21,300 (21,007) | the default          |
-| `/components/idg-brand-editor/`, `/components/idg-brand-export/` | 183,400 (182,207)     | the default     | the default          |
-| `/components/idg-brand-guidelines/`, `-logo/`, `-swatches/`      | 156,300 (155,645)     | the default     | the default          |
+| Page                                                                                                                                                 | JavaScript (measured) | CSS (measured)  | Documents (measured) |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- | --------------- | -------------------- |
+| the default                                                                                                                                          | 135,200 (133,778)     | 19,400 (19,199) | 43,900 (43,699)      |
+| `/sandbox/`                                                                                                                                          | 168,100 (166,798)     | 30,800 (30,488) | 94,600 (93,612)      |
+| `/sandbox/brand/`                                                                                                                                    | 168,700 (168,359)     | 22,400 (22,176) | the default          |
+| `/sandbox/identity/`                                                                                                                                 | 145,000 (143,545)     | 21,100 (20,793) | the default          |
+| `/sandbox/tracking/`                                                                                                                                 | 143,100 (142,078)     | 21,300 (21,001) | the default          |
+| `/components/idg-brand-editor/`, `/components/idg-brand-export/`                                                                                     | 183,400 (182,536)     | the default     | the default          |
+| `/components/idg-brand-guidelines/`, `-logo/`, `-swatches/`                                                                                          | 156,300 (155,974)     | the default     | the default          |
+| `/components/idg-profile/`                                                                                                                           | 136,800 (135,420)     | the default     | the default          |
+| the account's pages (`/account/sign-in/`, `register/`, `reset/`, `email/`, `/account/`, `properties/`, `/dashboard/`, and sign-in without a backend) | the default           | 20,400 (20,132) | the default          |
 
 The site's stylesheet and the preview frame's are now served without their comments, as the
 sandbox page's own one was (below; `checks/built-site.test.ts` holds each to its source less its

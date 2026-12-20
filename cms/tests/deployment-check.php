@@ -8,6 +8,7 @@ declare(strict_types=1);
 // deployment-check.test.ts. Usage: php deployment-check.php <cases.json>
 
 require __DIR__.'/../protected/app/Security/DeploymentCheck.php';
+require __DIR__.'/../protected/app/Accounts/EmailChanges.php';
 
 use App\Security\DeploymentCheck;
 

@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { contentTypeNamed, loadIr, type Field } from "./model";
+import { contentTypeNamed, loadIr, readCmsText, type Field } from "./model";
 
 const ir = loadIr();
-const OWNED = ["Profile", "BrandKit", "Property", "Event", "ConsentRecord"];
+const OWNED = ["Profile", "BrandKit", "Property"];
+/** Types that belong to a property, and so to its owner, through the relation alone. */
+const OF_A_PROPERTY = ["Event", "ConsentRecord"];
 const INGESTED = ["Event", "ConsentRecord"];
 
 /** Field names that would hold identifying data the tracking model must never keep. */
@@ -39,12 +41,37 @@ describe("camis.json", () => {
     expect(owner.required).toBe(true);
   });
 
+  it.each(OF_A_PROPERTY)(
+    "gives %s a required property and no owner of its own, which a grant reads through the property",
+    (contentType) => {
+      const property = fieldOf(contentType, "property");
+      expect([property.type, property.target, property.relationKind, property.required]).toEqual([
+        "relation",
+        "Property",
+        "manyToOne",
+        true,
+      ]);
+      expect(contentTypeNamed(ir, contentType).fields.map((f) => f.name)).not.toContain("owner");
+    },
+  );
+
   it("keeps one profile per user", () => {
     expect(fieldOf("Profile", "owner").relationKind).toBe("oneToOne");
   });
 
   it.each(["Page", "NavigationItem"])("serves %s read-only through its content API", (name) => {
     expect(contentTypeNamed(ir, name).options?.apiActions).toEqual(["list", "read"]);
+  });
+
+  // camis makes Strapi's pluralName (the API's path) the plural's kebab case and keeps the
+  // collection as the table's name: a space in either is a schema Strapi refuses to start with.
+  it.each(
+    ir.contentTypes
+      .filter((ct) => ct.builtin === undefined)
+      .map((ct) => [ct.name, (ct as { names?: { plural?: string; collection?: string } }).names]),
+  )("names %s's plural and collection as Strapi takes them", (_name, names) => {
+    expect(names?.plural).toMatch(/^[A-Z][A-Za-z]*$/);
+    expect(names?.collection).toMatch(/^[a-z][a-z0-9_]*$/);
   });
 
   it("opens no content API action to the public by type option", () => {
@@ -127,9 +154,13 @@ describe("event ingestion", () => {
     expect(endpoint).toMatchObject({ method: "POST", path: "/ingest/events", public: true });
   });
 
-  // The SDK keeps consent in the browser and sends no record, so nothing writes ConsentRecord.
-  it("has no public endpoint other than event ingestion", () => {
-    expect(endpoints.filter((e) => e.public === true).map((e) => e.name)).toEqual(["IngestEvent"]);
+  // The SDK keeps consent in the browser and sends no record, so nothing writes ConsentRecord. The
+  // one other public endpoint takes an emailed token, which is its credential.
+  it("has no public endpoint other than event ingestion and an address change's confirmation", () => {
+    expect(endpoints.filter((e) => e.public === true).map((e) => e.name)).toEqual([
+      "IngestEvent",
+      "ConfirmEmailChange",
+    ]);
   });
 
   it("has no endpoint that writes consent records", () => {
@@ -142,6 +173,11 @@ describe("event ingestion", () => {
     ]);
   });
 
+  it("names a property with 1 to 80 characters, so an empty name is refused as a long one is", () => {
+    const name = fieldOf("Property", "name");
+    expect([name.required, name.minLength, name.maxLength]).toEqual([true, 1, 80]);
+  });
+
   it("scopes ingestion by a unique, prefixed public key of 32 or more random characters", () => {
     const key = fieldOf("Property", "ingestKey");
     expect(key.unique).toBe(true);
@@ -152,7 +188,7 @@ describe("event ingestion", () => {
     expect(key.minLength).toBe(35);
   });
 
-  it("owns the ingest key on the server: a client need not send it, and what it sends is dropped", () => {
+  it("owns the ingest key on the server: a client need not send it, and may not", () => {
     // Not required, so a create without one passes validation; the beforeCreate hook issues it.
     expect(fieldOf("Property", "ingestKey").required).not.toBe(true);
     expect(ir.hooks).toContainEqual(
@@ -163,12 +199,14 @@ describe("event ingestion", () => {
         output: [{ name: "ingestKey", type: "string" }],
       }),
     );
-    // A key sent on a create or an update is taken out of the body before the controller reads it.
-    expect(ir.middlewares).toContainEqual({
-      name: "DropClientIngestKey",
-      contentType: "Property",
-      actions: ["create", "update"],
-    });
+    // The server alone writes it: a body naming it is refused, and the admin form shows it disabled.
+    expect(fieldOf("Property", "ingestKey").writable).toBe(false);
+  });
+
+  it("holds an account's properties to a limit around their create route alone", () => {
+    expect((ir.middlewares ?? []).filter((m) => m.name === "LimitPropertiesPerOwner")).toEqual([
+      { name: "LimitPropertiesPerOwner", contentType: "Property", actions: ["create"] },
+    ]);
   });
 
   it("allows only https origins on a property", () => {
@@ -279,8 +317,108 @@ describe("the ingest key's rotation", () => {
   });
 });
 
+describe("an account's change of address", () => {
+  const endpoint = (name: string) => {
+    const found = (ir.endpoints ?? []).find((e) => e.name === name);
+    if (found === undefined) throw new Error(`camis.json has no ${name} endpoint`);
+    return found;
+  };
+
+  it("keeps each pending change as an EmailChange its account owns, read and cancelled through its content API alone", () => {
+    const owner = fieldOf("EmailChange", "owner");
+    expect([owner.type, owner.target, owner.relationKind, owner.required]).toEqual([
+      "relation",
+      "User",
+      "manyToOne",
+      true,
+    ]);
+    expect(contentTypeNamed(ir, "EmailChange").options?.apiActions).toEqual([
+      "list",
+      "read",
+      "delete",
+    ]);
+  });
+
+  it("lets the server alone write a change: its address, its token's hash, the stamp of the password it was asked with and its expiry", () => {
+    for (const name of ["newEmail", "tokenHash", "passwordStamp", "expiresAt"]) {
+      expect(
+        [fieldOf("EmailChange", name).writable, fieldOf("EmailChange", name).required],
+        name,
+      ).toEqual([false, true]);
+    }
+    expect(fieldOf("EmailChange", "newEmail").type).toBe("email");
+    expect(fieldOf("EmailChange", "expiresAt").type).toBe("dateTime");
+  });
+
+  // 64 hex characters each: the token's SHA-256 (the token itself is only ever in the mail), and a
+  // stamp that changes with the account's password and tells nothing of it.
+  it("keeps the token's hash and the password's stamp out of every answer, and each hash unique", () => {
+    for (const name of ["tokenHash", "passwordStamp"]) {
+      const field = fieldOf("EmailChange", name);
+      expect([field.private, field.minLength, field.maxLength], name).toEqual([true, 64, 64]);
+    }
+    expect(fieldOf("EmailChange", "tokenHash").unique).toBe(true);
+  });
+
+  it("starts and resends a change at POST /account/email-change and /account/email-change/resend, for signed-in callers only", () => {
+    expect(endpoint("RequestEmailChange")).toMatchObject({
+      contentType: "EmailChange",
+      method: "POST",
+      path: "/account/email-change",
+      accepts: ["application/json"],
+    });
+    expect(endpoint("ResendEmailChange")).toMatchObject({
+      contentType: "EmailChange",
+      method: "POST",
+      path: "/account/email-change/resend",
+    });
+    expect(endpoint("RequestEmailChange").public).not.toBe(true);
+    expect(endpoint("ResendEmailChange").public).not.toBe(true);
+    // A resend reads no body: it sends the pending change's address again, whatever is asked.
+    expect(endpoint("ResendEmailChange").accepts).toBeUndefined();
+  });
+
+  it("confirms a change at a public POST /account/email-change/confirm, whose credential is the emailed token", () => {
+    expect(endpoint("ConfirmEmailChange")).toMatchObject({
+      contentType: "EmailChange",
+      method: "POST",
+      path: "/account/email-change/confirm",
+      public: true,
+      accepts: ["application/json"],
+    });
+  });
+
+  it.each(["RequestEmailChange", "ResendEmailChange", "ConfirmEmailChange"])(
+    "throttles %s per client address to at most 10 a minute, bounds its body and answers no other origin",
+    (name) => {
+      const perMinute = endpoint(name).throttle?.perMinute ?? 0;
+      expect(Number.isInteger(perMinute) && perMinute > 0 && perMinute <= 10).toBe(true);
+      expect(endpoint(name).crossOrigin).toBeUndefined();
+      if (endpoint(name).accepts !== undefined) {
+        expect(endpoint(name).maxBodyBytes ?? Infinity).toBeLessThanOrEqual(8192);
+      }
+    },
+  );
+});
+
 describe("media", () => {
-  it("Profile.avatar accepts images only", () => {
+  // The types CAMIS_UPLOAD_ALLOWED_TYPES lets in (.env.example) and protected/public/.htaccess serves.
+  const IMAGES = ["image/png", "image/jpeg", "image/webp"];
+
+  it("Profile.avatar links images only, of the types uploads take", () => {
     expect(fieldOf("Profile", "avatar").allowedTypes).toEqual(["image"]);
+    expect(fieldOf("Profile", "avatar").mimeTypes).toEqual(IMAGES);
+  });
+
+  it("an SEO share image links images only, of the types uploads take", () => {
+    const shareImage = ir.components
+      .find((c) => c.name === "Seo")
+      ?.fields.find((f) => f.name === "shareImage");
+    expect(shareImage?.mimeTypes).toEqual(IMAGES);
+  });
+
+  it("names the types uploads take in .env.example", () => {
+    const allowed = /^CAMIS_UPLOAD_ALLOWED_TYPES=(.*)$/m.exec(readCmsText(".env.example"))?.[1];
+    expect(allowed?.split(",")).toEqual(IMAGES);
   });
 });

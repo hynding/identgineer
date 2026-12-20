@@ -21,6 +21,10 @@ export class IdgProfile implements OnChanges {
   });
   /** The element, typed as itself. */
   readonly element: HTMLIdgProfileElement = this.#wrapper.element;
+  /** The element's `idgAccountDeleted`, which Angular listens for on the element. */
+  readonly idgAccountDeleted: OutputEmitterRef<
+    ElementEvent<JSX.IdgProfile, "onIdgAccountDeleted">
+  > = output();
   /** The element's `idgPasswordChanged`, which Angular listens for on the element. */
   readonly idgPasswordChanged: OutputEmitterRef<
     ElementEvent<JSX.IdgProfile, "onIdgPasswordChanged">

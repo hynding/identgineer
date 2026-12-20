@@ -37,12 +37,19 @@ export const NO_BACKEND = "no-backend:";
  * measured at the page it sends them to: a redirect is not a page load Lighthouse can score, the
  * first page's whole load (the app, the session check) comes before the first paint of the second,
  * which would be the first paint of the page, 2.5 s later (performance 93, in the README). The
- * redirect itself is checked by the browser suites.
+ * redirect itself is checked by the browser suites. The address confirmation is opened only from
+ * the link a change of address mails, which holds a code, so it is measured with one: without, the
+ * page replaces the confirmation it drew from the first paint with a warning
+ * (`browser/account-flows.browser.ts` holds that case).
  */
 function backendAddress(page: string): string {
   const route = accountRoutes().find((account) => account.path === page);
+  if (route?.view === "email") return `${route.path}?code=${MEASURED_EMAIL_CODE}`;
   return route?.access === "signed-in" ? signInHref(route.path) : page;
 }
+
+/** A code of the shape a change of address's link holds, which no backend issued. */
+const MEASURED_EMAIL_CODE = "Q".repeat(43);
 
 /** A page to measure, by the address it is asked for. */
 export interface Target {

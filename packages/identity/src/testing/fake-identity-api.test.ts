@@ -436,8 +436,42 @@ describe("the fake's hidden account existence, as camis' CAMIS_AUTH_HIDE_ACCOUNT
     expect(api.findUser("mal@example.com")?.confirmationCode).toBeUndefined();
   });
 
+  it("answers a sign-in to an account still to be confirmed as a wrong password, with its right one", async () => {
+    const { api, post } = fakeApi({ emailConfirmation: true });
+    api.addUser({
+      username: "dan",
+      email: "dan@example.com",
+      password: PASSWORD,
+      confirmed: false,
+    });
+    const right = await post("/api/auth/local", {
+      body: { identifier: "dan@example.com", password: PASSWORD },
+    });
+    const wrong = await post("/api/auth/local", {
+      body: { identifier: "dan@example.com", password: "not the password" },
+    });
+    expect([right.status, right.body]).toEqual([wrong.status, wrong.body]);
+    expect(right.body.error).toMatchObject({
+      name: "ValidationError",
+      message: "Invalid identifier or password",
+    });
+  });
+
   it("answers as Strapi does with the setting off", async () => {
-    const { post } = fakeApi({ emailConfirmation: true, hideAccountExistence: false });
+    const { api, post } = fakeApi({ emailConfirmation: true, hideAccountExistence: false });
+    api.addUser({
+      username: "dan",
+      email: "dan@example.com",
+      password: PASSWORD,
+      confirmed: false,
+    });
+    const early = await post("/api/auth/local", {
+      body: { identifier: "dan@example.com", password: PASSWORD },
+    });
+    expect(early.body.error).toMatchObject({
+      name: "ApplicationError",
+      message: "Your account email is not confirmed",
+    });
     const created = await registerAs(post, "carol", "carol@example.com");
     expect(created.body).toMatchObject({ user: { email: "carol@example.com" } });
     expect((await registerAs(post, "ada", "ada2@example.com")).body.error).toMatchObject({

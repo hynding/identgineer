@@ -48,6 +48,10 @@ export interface Field {
   relationKind?: string;
   target?: string;
   allowedTypes?: string[];
+  mimeTypes?: string[];
+  maxBytes?: number;
+  writable?: boolean | "create";
+  onDelete?: "restrict" | "cascade" | "setNull";
   private?: boolean;
   names?: { api?: string };
   inverse?: string;
@@ -142,6 +146,16 @@ export const contentTypeNamed = (ir: IrDocument, name: string): ContentType => {
 export const OWNER_CONDITION: Expression = {
   kind: "eq",
   left: { kind: "var", name: "record.ownerId" },
+  right: { kind: "var", name: "user.id" },
+};
+
+/**
+ * The ownership condition of the types that belong to a property (Event, ConsentRecord): the
+ * property's owner is the caller, `record.property.ownerId == user.id`, one hop through the relation.
+ */
+export const PROPERTY_OWNER_CONDITION: Expression = {
+  kind: "eq",
+  left: { kind: "var", name: "record.property.ownerId" },
   right: { kind: "var", name: "user.id" },
 };
 

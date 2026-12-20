@@ -44,7 +44,7 @@ describe("the budgets", () => {
       largestContentfulPaintMs: 2_500,
       totalBlockingTimeMs: 300,
       cumulativeLayoutShift: 0.02,
-      javascriptBytes: 135_300,
+      javascriptBytes: 135_200,
       cssBytes: 19_400,
       fontBytes: 0,
       imageBytes: 0,
@@ -71,7 +71,7 @@ describe("the budgets", () => {
       ...DEFAULT_BUDGET,
       javascriptBytes: 168_100,
       cssBytes: 30_800,
-      documentBytes: 93_500,
+      documentBytes: 94_600,
     });
     expect(budgetFor("/sandbox/frame/")).toEqual(DEFAULT_BUDGET);
     expect(budgetFor("/")).toEqual(DEFAULT_BUDGET);
@@ -83,47 +83,94 @@ describe("the budgets", () => {
   const MEASURED: Readonly<
     Record<string, { javascriptBytes: number; cssBytes: number; documentBytes: number }>
   > = {
-    default: { javascriptBytes: 134_187, cssBytes: 19_205, documentBytes: 43_466 },
-    "/sandbox/": { javascriptBytes: 166_420, cssBytes: 30_494, documentBytes: 93_048 },
-    "/sandbox/brand/": { javascriptBytes: 168_027, cssBytes: 22_182, documentBytes: 36_259 },
-    "/sandbox/identity/": { javascriptBytes: 139_718, cssBytes: 20_799, documentBytes: 25_923 },
-    "/sandbox/tracking/": { javascriptBytes: 141_676, cssBytes: 21_007, documentBytes: 33_237 },
+    default: { javascriptBytes: 133_778, cssBytes: 19_199, documentBytes: 43_699 },
+    "/sandbox/": { javascriptBytes: 166_798, cssBytes: 30_488, documentBytes: 93_612 },
+    "/sandbox/brand/": { javascriptBytes: 168_359, cssBytes: 22_176, documentBytes: 36_468 },
+    "/sandbox/identity/": { javascriptBytes: 143_545, cssBytes: 20_793, documentBytes: 26_147 },
+    "/sandbox/tracking/": { javascriptBytes: 142_078, cssBytes: 21_001, documentBytes: 33_435 },
     "/components/idg-brand-editor/": {
-      javascriptBytes: 182_207,
-      cssBytes: 19_205,
-      documentBytes: 37_947,
+      javascriptBytes: 182_536,
+      cssBytes: 19_199,
+      documentBytes: 38_138,
     },
     "/components/idg-brand-export/": {
-      javascriptBytes: 182_207,
-      cssBytes: 19_205,
-      documentBytes: 32_111,
+      javascriptBytes: 182_536,
+      cssBytes: 19_199,
+      documentBytes: 32_316,
     },
     "/components/idg-brand-guidelines/": {
-      javascriptBytes: 155_645,
-      cssBytes: 19_205,
-      documentBytes: 30_210,
+      javascriptBytes: 155_974,
+      cssBytes: 19_199,
+      documentBytes: 30_440,
     },
     "/components/idg-brand-logo/": {
-      javascriptBytes: 155_645,
-      cssBytes: 19_205,
-      documentBytes: 28_515,
+      javascriptBytes: 155_974,
+      cssBytes: 19_199,
+      documentBytes: 28_757,
     },
     "/components/idg-brand-swatches/": {
-      javascriptBytes: 155_645,
-      cssBytes: 19_205,
-      documentBytes: 28_646,
+      javascriptBytes: 155_974,
+      cssBytes: 19_199,
+      documentBytes: 28_893,
+    },
+    "/components/idg-profile/": {
+      javascriptBytes: 135_420,
+      cssBytes: 19_199,
+      documentBytes: 33_552,
+    },
+    "/account/sign-in/": {
+      javascriptBytes: 129_619,
+      cssBytes: 20_132,
+      documentBytes: 26_688,
+    },
+    "/account/register/": {
+      javascriptBytes: 129_393,
+      cssBytes: 20_132,
+      documentBytes: 27_430,
+    },
+    "/account/reset/": {
+      javascriptBytes: 131_665,
+      cssBytes: 20_132,
+      documentBytes: 28_530,
+    },
+    "/account/email/": {
+      javascriptBytes: 119_437,
+      cssBytes: 20_132,
+      documentBytes: 24_031,
+    },
+    "/account/": {
+      javascriptBytes: 129_619,
+      cssBytes: 20_132,
+      documentBytes: 26_688,
+    },
+    "/account/properties/": {
+      javascriptBytes: 129_619,
+      cssBytes: 20_132,
+      documentBytes: 26_688,
+    },
+    "/dashboard/": {
+      javascriptBytes: 129_619,
+      cssBytes: 20_132,
+      documentBytes: 26_688,
+    },
+    "no-backend:/account/sign-in/": {
+      javascriptBytes: 121_441,
+      cssBytes: 20_132,
+      documentBytes: 22_941,
     },
   };
 
   // The limits that stay where they were although 1% over what the page measures now is more: no
-  // limit is raised, so a change that costs bytes there must give as many back.
+  // limit is raised, so a change that costs bytes there must give as many back. The only limits
+  // that left this map are those RAISED_FOR names, each for a feature its page shows, and those
+  // the formula now meets or brings down. The default's style is not held.
   const HELD: Readonly<
     Record<string, Partial<Record<"javascriptBytes" | "cssBytes" | "documentBytes", number>>>
   > = {
-    default: { javascriptBytes: 135_300, documentBytes: 43_900 },
-    "/sandbox/": { documentBytes: 93_500 },
+    default: { documentBytes: 43_900 },
+    "/sandbox/": { javascriptBytes: 168_100 },
     "/sandbox/brand/": { javascriptBytes: 168_700 },
-    "/sandbox/identity/": { javascriptBytes: 140_900 },
+    "/sandbox/tracking/": { javascriptBytes: 143_100 },
     "/components/idg-brand-editor/": { javascriptBytes: 183_400 },
     "/components/idg-brand-export/": { javascriptBytes: 183_400 },
     "/components/idg-brand-guidelines/": { javascriptBytes: 156_300 },
@@ -132,12 +179,13 @@ describe("the budgets", () => {
   };
 
   // The limits before the client build's chunks were named by their bytes, which naming them so
-  // was not to raise (issue 143): each page's JavaScript and style may cost no more than then.
+  // was not to raise (issue 143): each page's JavaScript and style may cost no more than then. The
+  // identity demo's JavaScript moved with its own limit, raised for a feature it shows (RAISED_FOR).
   const BEFORE: Readonly<Record<string, { javascriptBytes: number; cssBytes: number }>> = {
     default: { javascriptBytes: 135_300, cssBytes: 28_300 },
     "/sandbox/": { javascriptBytes: 168_300, cssBytes: 40_000 },
     "/sandbox/brand/": { javascriptBytes: 168_700, cssBytes: 31_300 },
-    "/sandbox/identity/": { javascriptBytes: 140_900, cssBytes: 29_900 },
+    "/sandbox/identity/": { javascriptBytes: 145_000, cssBytes: 29_900 },
     "/sandbox/tracking/": { javascriptBytes: 143_100, cssBytes: 30_100 },
     "/components/idg-brand-editor/": { javascriptBytes: 183_400, cssBytes: 28_300 },
     "/components/idg-brand-export/": { javascriptBytes: 183_400, cssBytes: 28_300 },
@@ -145,6 +193,142 @@ describe("the budgets", () => {
     "/components/idg-brand-logo/": { javascriptBytes: 156_300, cssBytes: 28_300 },
     "/components/idg-brand-swatches/": { javascriptBytes: 156_300, cssBytes: 28_300 },
   };
+
+  type Limit = "javascriptBytes" | "cssBytes" | "documentBytes";
+  const LIMITS: readonly Limit[] = ["javascriptBytes", "cssBytes", "documentBytes"];
+
+  // Every byte limit as it was before issue 89's change of address and account deletion: the
+  // default's, then those each page names for itself (it has the default's of the rest).
+  const PREVIOUS: Readonly<Record<string, Partial<Record<Limit, number>>>> = {
+    default: { javascriptBytes: 135_300, cssBytes: 19_400, documentBytes: 43_900 },
+    "/sandbox/": { javascriptBytes: 168_100, cssBytes: 30_800, documentBytes: 93_500 },
+    "/sandbox/brand/": { javascriptBytes: 168_700, cssBytes: 22_500 },
+    "/sandbox/identity/": { javascriptBytes: 140_900, cssBytes: 21_100 },
+    "/sandbox/tracking/": { javascriptBytes: 143_100, cssBytes: 21_300 },
+    "/components/idg-brand-editor/": { javascriptBytes: 183_400 },
+    "/components/idg-brand-export/": { javascriptBytes: 183_400 },
+    "/components/idg-brand-guidelines/": { javascriptBytes: 156_300 },
+    "/components/idg-brand-logo/": { javascriptBytes: 156_300 },
+    "/components/idg-brand-swatches/": { javascriptBytes: 156_300 },
+  };
+
+  // The account's own forms, the feature of issue 89 its pages show, whose rules only they load.
+  const ACCOUNT_FORMS = "the account's own forms (issue 89)";
+
+  // The only limits above where they were (PREVIOUS): each moved by the formula, to 1% over what
+  // its page measures, rounded up to the hundred, for a feature the page shows, with its reason. A
+  // page's reason is in its PAGE_BUDGETS entry.
+  const RAISED_FOR: Readonly<
+    Record<string, { page: string; limit: Limit; old: number; new: number; reason: string }>
+  > = {
+    "/account/sign-in/ cssBytes": {
+      page: "/account/sign-in/",
+      limit: "cssBytes",
+      old: 19_400,
+      new: 20_400,
+      reason: ACCOUNT_FORMS,
+    },
+    "/account/register/ cssBytes": {
+      page: "/account/register/",
+      limit: "cssBytes",
+      old: 19_400,
+      new: 20_400,
+      reason: ACCOUNT_FORMS,
+    },
+    "/account/reset/ cssBytes": {
+      page: "/account/reset/",
+      limit: "cssBytes",
+      old: 19_400,
+      new: 20_400,
+      reason: ACCOUNT_FORMS,
+    },
+    "/account/email/ cssBytes": {
+      page: "/account/email/",
+      limit: "cssBytes",
+      old: 19_400,
+      new: 20_400,
+      reason: ACCOUNT_FORMS,
+    },
+    "/account/ cssBytes": {
+      page: "/account/",
+      limit: "cssBytes",
+      old: 19_400,
+      new: 20_400,
+      reason: ACCOUNT_FORMS,
+    },
+    "/account/properties/ cssBytes": {
+      page: "/account/properties/",
+      limit: "cssBytes",
+      old: 19_400,
+      new: 20_400,
+      reason: ACCOUNT_FORMS,
+    },
+    "/dashboard/ cssBytes": {
+      page: "/dashboard/",
+      limit: "cssBytes",
+      old: 19_400,
+      new: 20_400,
+      reason: ACCOUNT_FORMS,
+    },
+    "no-backend:/account/sign-in/ cssBytes": {
+      page: "no-backend:/account/sign-in/",
+      limit: "cssBytes",
+      old: 19_400,
+      new: 20_400,
+      reason: ACCOUNT_FORMS,
+    },
+    "/sandbox/identity/ javascriptBytes": {
+      page: "/sandbox/identity/",
+      limit: "javascriptBytes",
+      old: 140_900,
+      new: 145_000,
+      reason: "change of address and account deletion in idg-profile (issue 89)",
+    },
+    "/sandbox/ documentBytes": {
+      page: "/sandbox/",
+      limit: "documentBytes",
+      old: 93_500,
+      new: 94_600,
+      reason: "change of address and account deletion in idg-profile (issue 89)",
+    },
+    "/components/idg-profile/ javascriptBytes": {
+      page: "/components/idg-profile/",
+      limit: "javascriptBytes",
+      old: 135_300,
+      new: 136_800,
+      reason: "change of address and account deletion in idg-profile (issue 89)",
+    },
+  };
+
+  it("raise no limit but those RAISED_FOR names, each by the formula, for a feature its page shows", () => {
+    const raised: string[] = [];
+    const pages = new Set(["default", ...Object.keys(PREVIOUS), ...Object.keys(PAGE_BUDGETS)]);
+    for (const page of pages) {
+      // A limit a page does not name is the default's, which the default's own entry answers for.
+      const named: Partial<Record<Limit, number>> =
+        page === "default" ? DEFAULT_BUDGET : (PAGE_BUDGETS[page]?.limits ?? {});
+      for (const limit of LIMITS) {
+        const now = named[limit];
+        if (now === undefined) continue;
+        const before = PREVIOUS[page]?.[limit] ?? PREVIOUS.default?.[limit] ?? 0;
+        if (now <= before) continue;
+        const key = `${page} ${limit}`;
+        raised.push(key);
+        const record = RAISED_FOR[key];
+        expect(record, `${key} rose from ${String(before)} with no reason recorded`).toBeDefined();
+        expect(record).toMatchObject({ page, limit, old: before, new: now });
+        const measured = MEASURED[page]?.[limit] ?? 0;
+        expect(now, `${key} is not 1% over ${String(measured)}`).toBe(
+          Math.ceil((measured * 1.01) / 100) * 100,
+        );
+        if (page !== "default") {
+          expect(PAGE_BUDGETS[page]?.reason, key).toContain(record?.reason ?? "?");
+          expect(PAGE_BUDGETS[page]?.reason, key).toContain(measured.toLocaleString("en-US"));
+        }
+      }
+    }
+    expect(raised.sort()).toEqual(Object.keys(RAISED_FOR).sort());
+  });
 
   it.each(Object.entries(BEFORE))(
     "allow %s no more JavaScript or style than before the chunks were named by their bytes",

@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { afterAll, describe, expect, it } from "vitest";
 import { fake, NODE, removeFakes, runFake } from "./fake-php";
 import { MAX_BRAND_KIT_PAGE_SIZE } from "../../packages/brand/src/index.ts";
@@ -27,6 +28,19 @@ const strapiPhpSection = (): Map<string, Setting> => {
     } else explained = false;
   }
   return settings;
+};
+
+/** The Strapi section of .env.example: each KEY=value. */
+const strapiSection = (): Map<string, string> => {
+  const text = readCmsText(".env.example");
+  const lines = text
+    .slice(text.indexOf("# strapi (local"), text.indexOf("# strapi-php"))
+    .split("\n");
+  return new Map(
+    lines
+      .filter((line) => /^[A-Z_]+=/.test(line))
+      .map((line) => [line.split("=")[0] ?? "", line.slice(line.indexOf("=") + 1)]),
+  );
 };
 
 const list = (value: string | undefined): string[] =>
@@ -141,12 +155,17 @@ describe(".env.example, strapi-php's deployment settings for the identity SDK", 
     expect(cap).toBeGreaterThanOrEqual(MAX_BRAND_KIT_PAGE_SIZE);
   });
 
-  it("caps Strapi's REST pages as strapi-php's, in the protected config/api.ts", () => {
-    const config = readCmsText("protected/config/api.ts");
-    expect(/maxLimit:\s*(\d+)/.exec(config)?.[1]).toBe(settings.get("CAMIS_REST_MAX_LIMIT")?.value);
-    expect(Number(/defaultLimit:\s*(\d+)/.exec(config)?.[1])).toBeLessThanOrEqual(
-      Number(settings.get("CAMIS_REST_MAX_LIMIT")?.value),
-    );
+  it("caps Strapi's REST pages as strapi-php's, through the variables camis reads on both", () => {
+    const strapi = strapiSection();
+    const cap = settings.get("CAMIS_REST_MAX_LIMIT")?.value;
+    expect(strapi.get("CAMIS_REST_MAX_LIMIT")).toBe(cap);
+    for (const page of [
+      strapi.get("CAMIS_REST_DEFAULT_LIMIT"),
+      settings.get("CAMIS_REST_DEFAULT_LIMIT")?.value,
+    ]) {
+      expect(positive(page)).toBeLessThanOrEqual(Number(cap));
+    }
+    expect(existsSync(new URL("../protected/config/api.ts", import.meta.url))).toBe(false);
   });
 
   it("bounds account mail per recipient to a positive number an hour", () => {
@@ -165,12 +184,13 @@ describe(".env.example, strapi-php's deployment settings for the identity SDK", 
     expect(idle).toBeLessThanOrEqual(absolute);
   });
 
-  it.each(["CAMIS_EMAIL_RESET_PASSWORD_URL", "CAMIS_EMAIL_CONFIRMATION_REDIRECTION"])(
-    "points %s at the site over https",
-    (key) => {
-      expect(settings.get(key)?.value).toMatch(/^https:\/\/identgineer\.example\.com\//);
-    },
-  );
+  it.each([
+    "CAMIS_EMAIL_RESET_PASSWORD_URL",
+    "CAMIS_EMAIL_CONFIRMATION_REDIRECTION",
+    "IDG_EMAIL_CHANGE_URL",
+  ])("points %s at the site over https", (key) => {
+    expect(settings.get(key)?.value).toMatch(/^https:\/\/identgineer\.example\.com\//);
+  });
 
   // config/sanctum.php in the generated app has 'expiration' => null and reads no variable.
   it("does not set SANCTUM_TOKEN_EXPIRATION, which strapi-php does not read", () => {

@@ -3129,13 +3129,17 @@ site-account-link {
   overflow-wrap: anywhere;
 }
 
+/* A host is up to 253 characters, set in mono. It breaks where it has to, between its labels first
+   (the view puts a <wbr> after each dot), then after a hyphen, and counts each label whole where
+   what holds it sizes itself by its content, so its card is as wide as its longest label where
+   there is room (account.css lets a label break anywhere in a narrow window). */
 .site-layout .property-host {
   margin: 0;
   max-inline-size: 100%;
   color: var(--idg-color-text-muted);
   font-family: var(--idg-font-family-mono);
   font-size: calc(var(--idg-font-size-step-neg1) * var(--idg-ux-type-scale));
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .property-snippet {
@@ -3147,11 +3151,6 @@ site-account-link {
 
 .property-snippet p {
   margin: 0;
-}
-
-.property-note {
-  color: var(--idg-color-text-muted);
-  font-size: calc(var(--idg-font-size-step-neg1) * var(--idg-ux-type-scale));
 }
 
 /* The dashboard: the property and range, the three figures and the events. */

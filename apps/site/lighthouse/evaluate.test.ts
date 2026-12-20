@@ -221,6 +221,18 @@ describe("a page that was measured wrongly", () => {
     },
   );
 
+  it("is let through when the page took the code it was asked with out of its address", () => {
+    const outcome = checkPage({
+      page: "/page/",
+      expectedUrl: `${ORIGIN}/page/?code=${"Q".repeat(43)}`,
+      origins: [ORIGIN],
+      runs: five(),
+      budget: BUDGET,
+      excludedAudits: [],
+    });
+    expect(outcome.violations).toEqual([]);
+  });
+
   it.each(Array.from({ length: RUNS }, (_, index) => index))(
     "is refused for a request to another host in any one run (run index %d), and that is never measured again",
     (index) => {

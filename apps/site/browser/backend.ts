@@ -11,10 +11,14 @@ export const ADA = { username: "ada", email: "ada@example.com", password: PASSWO
 /** A property of the fake CMS, owned by the account whose address it names. */
 export interface FakeProperty {
   readonly documentId: string;
-  readonly name: string;
+  name: string;
   readonly domain: string;
   readonly owner: string;
+  readonly ingestKey: string;
 }
+
+/** The most properties the fake lets one account hold, as the CMS's LimitPropertiesPerOwner. */
+const MAX_PROPERTIES = 25;
 
 export interface FakeEvent {
   readonly documentId: string;
@@ -152,14 +156,72 @@ export async function fakeBackend(context: BrowserContext) {
     };
   };
 
+  /** The fields a request asked for (`fields[n]`), with the ids, as the content API answers them. */
+  const fieldsOf = (property: FakeProperty, query: URLSearchParams): Record<string, unknown> => {
+    const asked = [...query.entries()]
+      .filter(([key]) => key.startsWith("fields["))
+      .map(([, value]) => value);
+    const all: Record<string, unknown> = {
+      name: property.name,
+      domain: property.domain,
+      ingestKey: property.ingestKey,
+    };
+    return {
+      documentId: property.documentId,
+      ...Object.fromEntries(
+        Object.entries(all).filter(([key]) => asked.length === 0 || asked.includes(key)),
+      ),
+    };
+  };
+
+  const newKey = (): string => `pk_fake${String(next++).padStart(36, "0")}`;
+
+  /** A create, rename or remove of the caller's property, as the CMS answers it. */
+  const write = (method: string, url: URL, email: string, body: string | undefined): FakeAnswer => {
+    const data = (JSON.parse(body ?? "{}") as { data?: Record<string, unknown> }).data ?? {};
+    if ("owner" in data || "ingestKey" in data) {
+      return json(400, { data: null, error: { status: 400, name: "ValidationError" } });
+    }
+    if (method === "POST" && url.pathname === "/api/properties") {
+      if (properties.filter((property) => property.owner === email).length >= MAX_PROPERTIES) {
+        return json(409, { data: null, error: { status: 409, name: "ConflictError" } });
+      }
+      const property: FakeProperty = {
+        documentId: `prop${String(next++).padStart(4, "0")}`,
+        name: String(data.name),
+        domain: String(data.domain),
+        owner: email,
+        ingestKey: newKey(),
+      };
+      properties.push(property);
+      return json(201, { data: fieldsOf(property, url.searchParams), meta: {} });
+    }
+    const id = /^\/api\/properties\/([^/]+)$/.exec(url.pathname)?.[1] ?? "";
+    const found = own(email, id);
+    if (method === "DELETE") {
+      // Another account's property: 204, and nothing goes, as camis answers.
+      if (found === undefined) return { status: 204 };
+      // Its events go with it (cms/camis.json's onDelete).
+      for (let index = events.length - 1; index >= 0; index -= 1) {
+        if (events[index]?.property === id) events.splice(index, 1);
+      }
+      properties.splice(properties.indexOf(found), 1);
+      return { status: 204 };
+    }
+    if (method !== "PUT" || found === undefined) return notFound();
+    found.name = String(data.name);
+    return json(200, { data: fieldsOf(found, url.searchParams), meta: {} });
+  };
+
   const dashboard = async (
     method: string,
     url: URL,
     authorization: string | undefined,
+    body: string | undefined,
   ): Promise<FakeAnswer> => {
-    if (method !== "GET") return notFound();
     const email = await owner(authorization);
     if (email === undefined) return unauthorized();
+    if (method !== "GET") return write(method, url, email, body);
     const query = url.searchParams;
     if (url.pathname === "/api/properties") {
       const rows = properties
@@ -170,9 +232,7 @@ export async function fakeBackend(context: BrowserContext) {
     const property = /^\/api\/properties\/([^/]+)$/.exec(url.pathname);
     if (property !== null) {
       const found = own(email, property[1] ?? "");
-      return found === undefined
-        ? notFound()
-        : json(200, { data: { documentId: found.documentId, name: found.name } });
+      return found === undefined ? notFound() : json(200, { data: fieldsOf(found, query) });
     }
     const summary = /^\/api\/properties\/([^/]+)\/summary$/.exec(url.pathname);
     if (summary !== null) {
@@ -274,7 +334,7 @@ export async function fakeBackend(context: BrowserContext) {
       return;
     }
     if (/^\/api\/(properties|events)(\/|$)/.test(url.pathname)) {
-      await fulfil(route, await dashboard(method, url, headers.authorization));
+      await fulfil(route, await dashboard(method, url, headers.authorization, body));
       return;
     }
     const response = await identity.fetch(url.href, {
@@ -313,11 +373,47 @@ export async function fakeBackend(context: BrowserContext) {
       if (response.status !== 200)
         throw new Error(`signing in answered ${String(response.status)}`);
     },
-    addProperty: (property: Omit<FakeProperty, "documentId" | "owner"> & { owner?: string }) => {
+    /**
+     * Asks for a change of the account's address, as the profile does, from a session of its own,
+     * and gives the code of the link the new address is sent.
+     */
+    askEmailChange: async (email: string, user = ADA): Promise<string> => {
+      const signedIn = await identity.fetch(`${BACKEND_ORIGIN}/api/auth/local`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Requested-With": "identgineer" },
+        body: JSON.stringify({ identifier: user.email, password: user.password }),
+      });
+      const { jwt } = (await signedIn.json()) as { jwt: string };
+      const asked = await identity.fetch(`${BACKEND_ORIGIN}/api/account/email-change`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Requested-With": "identgineer",
+          Authorization: `Bearer ${jwt}`,
+        },
+        body: JSON.stringify({ email, password: user.password }),
+      });
+      if (asked.status !== 200) {
+        throw new Error(`asking for a change of address answered ${String(asked.status)}`);
+      }
+      return identity.emailChangeCode(email) ?? "";
+    },
+    addProperty: (
+      property: Omit<FakeProperty, "documentId" | "owner" | "ingestKey"> & {
+        owner?: string;
+        ingestKey?: string;
+      },
+    ) => {
       const documentId = `prop${String(next++).padStart(4, "0")}`;
-      properties.push({ owner: ADA.email, ...property, documentId });
+      properties.push({ owner: ADA.email, ingestKey: newKey(), ...property, documentId });
       return documentId;
     },
+    /** The account's properties as the fake holds them, keys included. */
+    properties: (email: string = ADA.email): readonly FakeProperty[] =>
+      properties.filter((property) => property.owner === email),
+    /** The events the fake holds for a property. */
+    eventsOf: (property: string): readonly FakeEvent[] =>
+      events.filter((event) => event.property === property),
     /** Adds `count` events to a property, a minute apart and newest first by their number. */
     addEvents: (property: string, count: number, make?: (index: number) => Partial<FakeEvent>) => {
       for (let index = 0; index < count; index += 1) {

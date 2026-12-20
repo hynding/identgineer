@@ -28,19 +28,15 @@ const strings = (list: Record<string, unknown>[], field: string): string[] =>
 
 export interface StrapiProperty extends IngestProperty {
   readonly documentId: string;
-  readonly ownerDocumentId: string;
 }
 
 const propertyOf = (row: Record<string, unknown> | null): StrapiProperty | undefined => {
   if (row === null || typeof row.id !== "number" || typeof row.documentId !== "string") {
     return undefined;
   }
-  const owner = row.owner as Record<string, unknown> | null | undefined;
-  if (typeof owner?.documentId !== "string") return undefined;
   return {
     id: row.id,
     documentId: row.documentId,
-    ownerDocumentId: owner.documentId,
     allowedOrigins: new Set(strings(rows(row.allowedOrigins), "origin")),
     allowedEvents: new Map(
       rows(row.allowedEvents).flatMap((allowed) =>
@@ -62,7 +58,6 @@ export const findActivePropertyIn =
         filters: { ingestKey: { $eq: writeKey }, active: { $eq: true } },
         fields: ["id", "documentId"],
         populate: {
-          owner: { fields: ["documentId"] },
           allowedOrigins: true,
           allowedEvents: { populate: { propertyKeys: true } },
           allowedQueryParams: true,
@@ -91,7 +86,6 @@ export const storeEventIn = (strapi: StrapiLike) => {
           ...row,
           occurredAt: row.occurredAt.toISOString(),
           property: property.documentId,
-          owner: property.ownerDocumentId,
         },
       });
     } catch (error) {

@@ -23,7 +23,7 @@ function input(path: string, given: Partial<AccessInput> = {}): AccessInput {
 }
 
 describe("what an account page shows", () => {
-  it.each([...SIGNED_IN_PAGES, ...SIGNED_OUT_PAGES, "/account/reset/"])(
+  it.each([...SIGNED_IN_PAGES, ...SIGNED_OUT_PAGES, "/account/reset/", "/account/email/"])(
     "%s says the build has no backend when it has none, whoever is signed in",
     (path) => {
       for (const status of ["unknown", "signed-in", "signed-out"] as const) {
@@ -79,15 +79,16 @@ describe("what an account page shows", () => {
     },
   );
 
-  it("shows the password reset to anyone at once, as the link in an email opens it", () => {
-    for (const status of ["unknown", "signed-in", "signed-out"] as const) {
-      for (const unreachable of [false, true]) {
-        expect(accessOf(input("/account/reset/", { status, unreachable }))).toEqual({
-          kind: "show",
-        });
+  it.each(["/account/reset/", "/account/email/"])(
+    "shows %s to anyone at once, as the link in an email opens it",
+    (path) => {
+      for (const status of ["unknown", "signed-in", "signed-out"] as const) {
+        for (const unreachable of [false, true]) {
+          expect(accessOf(input(path, { status, unreachable }))).toEqual({ kind: "show" });
+        }
       }
-    }
-  });
+    },
+  );
 
   it("leaves a known state alone when an earlier restore could not reach the server", () => {
     expect(accessOf(input("/dashboard/", { status: "signed-in", unreachable: true }))).toEqual({

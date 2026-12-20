@@ -93,6 +93,22 @@ describe.skipIf(!hasPhp)(
       expect(named(problems)).toEqual(["APP_DEBUG"]);
     });
 
+    it("refuses a change of address's link over plain http to another machine, and takes none", () => {
+      const problems = check(
+        { ...sound(), "account.email_change.url": "http://site.example/account/email/" },
+        { ...sound(), "account.email_change.url": "https://site.example/account/email/?x" },
+        { ...sound(), "account.email_change.url": "https://site.example/account/email/" },
+        { ...sound(), "account.email_change.url": "http://127.0.0.1:5173/account/email/" },
+      );
+      expect(problems.map(named)).toEqual([
+        ["IDG_EMAIL_CHANGE_URL"],
+        ["IDG_EMAIL_CHANGE_URL"],
+        [],
+        [],
+      ]);
+      expect(problems[0]?.[0]).not.toContain("site.example");
+    });
+
     it("refuses debug in production", () => {
       const [problems = []] = check({ ...sound(), "app.debug": true });
       expect(named(problems)).toEqual(["APP_DEBUG"]);

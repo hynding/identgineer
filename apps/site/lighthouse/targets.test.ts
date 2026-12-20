@@ -62,26 +62,28 @@ describe("the pages measured", () => {
 
   it("measure a page of the account that is for a signed-in visitor at the page a signed-out visitor is sent to, as a redirect cannot be scored: the first page's whole load comes before the first paint of the second", () => {
     const measured = (page: string) => all.find((target) => target.id === page)?.path;
-    expect(accountRoutes()).toHaveLength(6);
-    for (const route of accountRoutes()) {
+    expect(accountRoutes()).toHaveLength(7);
+    for (const route of accountRoutes().filter((each) => each.view !== "email")) {
       expect(measured(route.path), route.path).toBe(
         route.access === "signed-in" ? signInHref(route.path) : route.path,
       );
     }
     expect(measured("/dashboard/")).toBe("/account/sign-in/?next=%2Fdashboard%2F");
+    // The address confirmation is opened only from the link a change mails, which holds a code.
+    expect(measured("/account/email/")).toMatch(/^\/account\/email\/\?code=[A-Za-z0-9_-]{43}$/);
     expect(measured("/")).toBe("/");
   });
 
   it("are each named by the address they are asked for, but for those, and none twice, nor a file name twice", () => {
-    const signedIn = new Set<string>(
+    const measuredElsewhere = new Set<string>(
       accountRoutes()
-        .filter((route) => route.access === "signed-in")
+        .filter((route) => route.access === "signed-in" || route.view === "email")
         .map((route) => route.path),
     );
     expect(new Set(all.map((target) => target.id)).size).toBe(all.length);
     expect(
       deployed
-        .filter((target) => !signedIn.has(target.id))
+        .filter((target) => !measuredElsewhere.has(target.id))
         .every((target) => target.id === target.path),
     ).toBe(true);
     expect(new Set(all.map((target) => slugOf(target))).size).toBe(all.length);

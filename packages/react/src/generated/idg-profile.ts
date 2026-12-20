@@ -12,6 +12,7 @@ export const IdgProfile: WrapperComponent<HTMLIdgProfileElement, IdgProfileProps
     define: defineCustomElement,
     properties: ["avatarSrc", "client", "clock", "headingLevel", "labels"],
     events: {
+      onIdgAccountDeleted: "idgAccountDeleted",
       onIdgPasswordChanged: "idgPasswordChanged",
       onIdgProfileSaved: "idgProfileSaved",
       onIdgSessionRevoked: "idgSessionRevoked",

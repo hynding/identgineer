@@ -61,6 +61,20 @@ const STATES: readonly State[] = [
     ready: "idg-sign-in idg-alert",
   },
   {
+    name: "asking for the confirmation link again",
+    path: "/account/sign-in/",
+    prepare: async (context) => {
+      await fakeBackend(context);
+    },
+    act: async (page) => {
+      const resend = page.locator(".account-resend");
+      await resend.getByText("Never got the email that confirms your account?").click();
+      await resend.getByLabel("Email").fill("nobody@example.com");
+      await resend.getByRole("button", { name: "Send the link again" }).click();
+    },
+    ready: ".account-resend p:not(:empty)",
+  },
+  {
     name: "registering, with errors",
     path: "/account/register/",
     prepare: async (context) => {
@@ -89,6 +103,33 @@ const STATES: readonly State[] = [
     ready: 'idg-password-reset[mode="complete"]',
   },
   {
+    name: "confirming a new address",
+    path: `/account/email/?code=${"Q".repeat(43)}`,
+    prepare: async (context) => {
+      await fakeBackend(context);
+    },
+    ready: ".account-email",
+  },
+  {
+    name: "a confirmation refused",
+    path: `/account/email/?code=${"Q".repeat(43)}`,
+    prepare: async (context) => {
+      await fakeBackend(context);
+    },
+    act: async (page) => {
+      await page.getByRole("button", { name: "Confirm the new address" }).click();
+    },
+    ready: ".account-email-result",
+  },
+  {
+    name: "a link that is not a confirmation link",
+    path: "/account/email/?code=%3Cb%3E",
+    prepare: async (context) => {
+      await fakeBackend(context);
+    },
+    ready: ".account-email-result",
+  },
+  {
     name: "the server out of reach",
     path: "/account/",
     prepare: async (context) => {
@@ -104,6 +145,27 @@ const STATES: readonly State[] = [
       await signedIn(context);
     },
     ready: "idg-profile",
+  },
+  {
+    name: "the profile's change of address, with errors",
+    path: "/account/",
+    prepare: async (context) => {
+      await signedIn(context);
+    },
+    act: async (page) => {
+      const form = page.locator("idg-profile").locator('form[part="email"]');
+      await form.getByRole("button", { name: "Send a confirmation link" }).click();
+    },
+    ready: 'idg-profile form[part="email"] .error-text',
+  },
+  {
+    name: "the profile with a change of address waiting",
+    path: "/account/",
+    prepare: async (context) => {
+      const backend = await signedIn(context);
+      await backend.askEmailChange("ada.new@example.com");
+    },
+    ready: 'idg-profile [part="email-pending"]',
   },
   {
     name: "no properties",
@@ -128,6 +190,17 @@ const STATES: readonly State[] = [
       await withData(context);
     },
     ready: "idg-event-table tbody tr",
+  },
+  {
+    name: "confirming a property's removal, its events counted",
+    path: "/account/properties/",
+    prepare: async (context) => {
+      await withData(context);
+    },
+    act: async (page) => {
+      await page.getByRole("button", { name: "Remove Shop" }).click();
+    },
+    ready: ".property-remove-count:has-text('30 events')",
   },
   {
     name: "the dashboard's figures refused",

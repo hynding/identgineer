@@ -1,0 +1,273 @@
+{
+  "description": "Addresses an account's address may change to, and what both targets' EmailChanges store for each (null: refused before anything is stored or counted). Accepted: ASCII alone, as registration on strapi-php takes it and as a mailer sends it unchanged (an international domain in its xn-- form; no look-alike a mailer would fold to another address), a dot-atom local part of at most 64 characters (letters, digits and RFC 5322's atext symbols, no quotes, brackets, commas, controls or whitespace), at least two dot-separated labels of letters, digits and inner hyphens, at most 63 characters each, a last label that is not all digits, no address literal, no trailing dot, at most 254 characters in all; stored lower-cased.",
+  "addresses": [
+    {
+      "address": "alice@example.com",
+      "normal": "alice@example.com"
+    },
+    {
+      "address": "Alice.New+tag@Example.co.uk",
+      "normal": "alice.new+tag@example.co.uk"
+    },
+    {
+      "address": "a@b.cd",
+      "normal": "a@b.cd"
+    },
+    {
+      "address": "o'brien@example.com",
+      "normal": "o'brien@example.com"
+    },
+    {
+      "address": "x{y}~|#$%&*/=?^_`!@example.com",
+      "normal": "x{y}~|#$%&*/=?^_`!@example.com"
+    },
+    {
+      "address": "élodie@exemple.fr",
+      "normal": null
+    },
+    {
+      "address": "élodie@exémple.fr",
+      "normal": null
+    },
+    {
+      "address": "ÉLODIE@EXÄMPLE.FR",
+      "normal": null
+    },
+    {
+      "address": "a@xn--exmple-cua.fr",
+      "normal": "a@xn--exmple-cua.fr"
+    },
+    {
+      "address": "a@sub-domain.example-1.com",
+      "normal": "a@sub-domain.example-1.com"
+    },
+    {
+      "address": "a@example.c0m",
+      "normal": "a@example.c0m"
+    },
+    {
+      "address": "llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll@example.com",
+      "normal": "llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll@example.com"
+    },
+    {
+      "address": "llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll@ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "normal": "llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll@ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    },
+    {
+      "address": "a@ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.com",
+      "normal": "a@ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.com"
+    },
+    {
+      "address": "not-an-address",
+      "normal": null
+    },
+    {
+      "address": "@example.com",
+      "normal": null
+    },
+    {
+      "address": "alice@example",
+      "normal": null
+    },
+    {
+      "address": "alice@.com",
+      "normal": null
+    },
+    {
+      "address": "alice@example.",
+      "normal": null
+    },
+    {
+      "address": "alice@@example.com",
+      "normal": null
+    },
+    {
+      "address": "al@ice@example.com",
+      "normal": null
+    },
+    {
+      "address": "a b@example.com",
+      "normal": null
+    },
+    {
+      "address": "alice@example.com ",
+      "normal": null
+    },
+    {
+      "address": "alice@exa\tmple.com",
+      "normal": null
+    },
+    {
+      "address": "alice@exa mple.com",
+      "normal": null
+    },
+    {
+      "address": "alice@exa mple.com",
+      "normal": null
+    },
+    {
+      "address": "alice@exa﻿mple.com",
+      "normal": null
+    },
+    {
+      "address": "alice\r\nBcc: mallory@example.com",
+      "normal": null
+    },
+    {
+      "address": "",
+      "normal": null
+    },
+    {
+      "address": "<victim@example.com>",
+      "normal": null
+    },
+    {
+      "address": "victim@example.com.",
+      "normal": null
+    },
+    {
+      "address": "x,victim@example.com",
+      "normal": null
+    },
+    {
+      "address": "\"victim@example.com\"",
+      "normal": null
+    },
+    {
+      "address": "a\u0000b@example.com",
+      "normal": null
+    },
+    {
+      "address": "\"victim\"@example.com",
+      "normal": null
+    },
+    {
+      "address": "victim@[127.0.0.1]",
+      "normal": null
+    },
+    {
+      "address": "a@1.2.3.4",
+      "normal": null
+    },
+    {
+      "address": "a@example.123",
+      "normal": null
+    },
+    {
+      "address": "a..b@example.com",
+      "normal": null
+    },
+    {
+      "address": ".a@example.com",
+      "normal": null
+    },
+    {
+      "address": "a.@example.com",
+      "normal": null
+    },
+    {
+      "address": "a@-ex.com",
+      "normal": null
+    },
+    {
+      "address": "a@ex-.com",
+      "normal": null
+    },
+    {
+      "address": "a@ex_ample.com",
+      "normal": null
+    },
+    {
+      "address": "a@example..com",
+      "normal": null
+    },
+    {
+      "address": "ab@example.com",
+      "normal": null
+    },
+    {
+      "address": "a(comment)@example.com",
+      "normal": null
+    },
+    {
+      "address": "a\\b@example.com",
+      "normal": null
+    },
+    {
+      "address": "a;b@example.com",
+      "normal": null
+    },
+    {
+      "address": "a:b@example.com",
+      "normal": null
+    },
+    {
+      "address": "a@exämple​.fr",
+      "normal": null
+    },
+    {
+      "address": "victim@example.com\u0000",
+      "normal": null
+    },
+    {
+      "address": "lllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll@example.com",
+      "normal": null
+    },
+    {
+      "address": "a@dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.com",
+      "normal": null
+    },
+    {
+      "address": "llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll@ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "normal": null
+    },
+    {
+      "address": "example.com",
+      "normal": null
+    },
+    {
+      "address": "a.b.c",
+      "normal": null
+    },
+    {
+      "address": "@",
+      "normal": null
+    },
+    {
+      "address": "a@",
+      "normal": null
+    },
+    {
+      "address": "@b.com",
+      "normal": null
+    },
+    {
+      "address": "user@ｅｘａｍｐｌｅ.com",
+      "normal": null
+    },
+    {
+      "address": "user@𝐞𝐱𝐚𝐦𝐩𝐥𝐞.com",
+      "normal": null
+    },
+    {
+      "address": "user@xn--exmple-cua.com",
+      "normal": "user@xn--exmple-cua.com"
+    },
+    {
+      "address": "user@exämple.com",
+      "normal": null
+    },
+    {
+      "address": "Kate@example.com",
+      "normal": null
+    },
+    {
+      "address": "İnci@example.com",
+      "normal": null
+    },
+    {
+      "address": "User@XN--Exmple-CUA.com",
+      "normal": "user@xn--exmple-cua.com"
+    }
+  ]
+}

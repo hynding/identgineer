@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Accounts\PropertyNames;
 use App\Deploy\BackupDatabaseCommand;
 use App\Deploy\DeploymentCheckCommand;
 use App\Deploy\MigrationsPendingCommand;
 use App\Deploy\ReleaseHeader;
 use App\Ingest\IngestDatabaseFailures;
 use App\Ingest\ServerOwnedIngestKey;
+use App\Security\DatabaseFailureReports;
 use App\Security\DeploymentGuard;
 use App\Security\GuardedPublicDisk;
 use App\Security\RefuseMisnamedUploads;
@@ -36,7 +38,7 @@ class AppServiceProvider extends ServiceProvider
         // As early as a provider can: debug goes off in production before anything else may fail.
         DeploymentGuard::boot($this->app);
         // Registered before any provider boots, so an answer to a failure while they boot has them.
-        Event::listen(RequestHandled::class, SecurityHeaders::class);
+        SecurityHeaders::listen($this->app['events']);
         // The health route names the release that answered, for the deploy's health check.
         Event::listen(RequestHandled::class, ReleaseHeader::class);
         // Before any disk is built: whatever writes to a folder the web server serves is checked.
@@ -46,7 +48,11 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         ServerOwnedIngestKey::register();
-        IngestDatabaseFailures::register($this->app->make(ExceptionHandler::class), servesRequests: ! $this->app->runningInConsole());
+        PropertyNames::register();
+        $handler = $this->app->make(ExceptionHandler::class);
+        IngestDatabaseFailures::register($handler, servesRequests: ! $this->app->runningInConsole());
+        // After the ingestion route's narrower line, which the first callback to answer keeps.
+        DatabaseFailureReports::register($handler, servesRequests: ! $this->app->runningInConsole());
         $kernel = $this->app->make(Kernel::class);
         if ($kernel instanceof HttpKernel) {
             // First of the global middleware: nothing else runs for a refused request.

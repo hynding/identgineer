@@ -14,8 +14,8 @@ import {
   SCRIPT,
 } from "./fake-php";
 
-/** The sha256 of the config/api.ts camis writes for Strapi today, as its manifest gives it. */
-const CAMIS_STRAPI_API = "727ec48fe06420e82e2215bbcc39ad09cbf66374286fef746ec2af298cf73c7d";
+/** The sha256 of the public/.htaccess camis writes for strapi-php today, as its manifest gives it. */
+const CAMIS_HTACCESS = "83ed81b783c8d54a460bb3831c2ab9d3ef0688674ac03dc6bdf213b3d1ebcb0c";
 
 const run = (camisDir: string | undefined) => {
   const env: NodeJS.ProcessEnv = { ...process.env, CAMIS_DIR: camisDir };
@@ -254,7 +254,24 @@ describe("cms/scripts/live-backend.js", () => {
   );
 
   it(
-    "runs the ingestion, summary, security and deploy PHPUnit tests in the app with the shared vector files",
+    "links every server's address changes to the site's page, and relaxes their rates for the run's many requests",
+    { timeout: 30_000 },
+    () => {
+      const setup = fake();
+      expect(runFake(setup, [NODE, "-e", ""]).status).toBe(0);
+      for (const server of booted(setup.records("server.jsonl"))) {
+        expect([
+          server.env.IDG_EMAIL_CHANGE_URL,
+          server.env.CAMIS_ENDPOINT_REQUEST_EMAIL_CHANGE_THROTTLE_PER_MINUTE,
+          server.env.CAMIS_ENDPOINT_RESEND_EMAIL_CHANGE_THROTTLE_PER_MINUTE,
+          server.env.CAMIS_ENDPOINT_CONFIRM_EMAIL_CHANGE_THROTTLE_PER_MINUTE,
+        ]).toEqual(["http://127.0.0.1:5173/account/email/", "1000", "1000", "1000"]);
+      }
+    },
+  );
+
+  it(
+    "runs the ingestion, summary, security, deploy and account PHPUnit tests in the app with the shared vector files",
     { timeout: 30_000 },
     () => {
       const setup = fake();
@@ -272,6 +289,7 @@ describe("cms/scripts/live-backend.js", () => {
         "tests/Feature/Summary",
         "tests/Feature/Security",
         "tests/Feature/Deploy",
+        "tests/Feature/Accounts",
       ]);
       expect(phpunit?.cwd).toBe(join(setup.live, "strapi-php"));
       for (const name of [
@@ -329,11 +347,11 @@ describe("cms/scripts/live-backend.js", () => {
   );
 
   it(
-    "takes the protected config/api.ts over the one camis generates for Strapi, which it replaces on purpose, while camis' file is the one it was written against",
+    "takes the protected public/.htaccess over the one camis generates, which it replaces on purpose, while camis' file is the one it was written against",
     { timeout: 30_000 },
     () => {
       const setup = fake({
-        strapiManifest: [{ path: "config/api.ts", mode: "overwrite", sha256: CAMIS_STRAPI_API }],
+        manifest: [{ path: "public/.htaccess", mode: "overwrite", sha256: CAMIS_HTACCESS }],
       });
       const result = runFake(setup, [NODE, "-e", ""]);
       expect(result.stderr).toBe("");
@@ -342,17 +360,17 @@ describe("cms/scripts/live-backend.js", () => {
   );
 
   it(
-    "stops before the PHPUnit tests when camis' config/api.ts for Strapi changes, so the protected one is read again",
+    "stops before the PHPUnit tests when camis' public/.htaccess changes, so the protected one is read again",
     { timeout: 30_000 },
     () => {
       const changed = "0".repeat(64);
       const setup = fake({
-        strapiManifest: [{ path: "config/api.ts", mode: "overwrite", sha256: changed }],
+        manifest: [{ path: "public/.htaccess", mode: "overwrite", sha256: changed }],
       });
       const result = runFake(setup, [NODE, "-e", ""]);
       expect(result.status).toBe(1);
       expect(result.stderr).toContain(
-        `camis' config/api.ts for Strapi has changed (sha256 ${changed}, not ${CAMIS_STRAPI_API})`,
+        `camis' public/.htaccess has changed (sha256 ${changed}, not ${CAMIS_HTACCESS})`,
       );
       expect(setup.records("phpunit.jsonl")).toEqual([]);
     },

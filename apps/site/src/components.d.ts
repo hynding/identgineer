@@ -8,6 +8,7 @@ import { HTMLStencilElement, JSXBase } from "@stencil/core/internal";
 import { BrandTheme } from "@identgineer/brand";
 import { DashboardSource } from "@identgineer/components";
 import { SiteBackend } from "./account/backend";
+import { CmsPropertyManager } from "@identgineer/tracking/dashboard";
 import { VariationState } from "@identgineer/variations";
 import { ComparedLook } from "./components/site-sandbox-inspector/site-sandbox-inspector";
 import { Catalogue, CatalogueEntry } from "./sandbox/catalogue";
@@ -16,6 +17,7 @@ import { FrameworkTab } from "./sandbox/snippets/frameworks";
 export { BrandTheme } from "@identgineer/brand";
 export { DashboardSource } from "@identgineer/components";
 export { SiteBackend } from "./account/backend";
+export { CmsPropertyManager } from "@identgineer/tracking/dashboard";
 export { VariationState } from "@identgineer/variations";
 export { ComparedLook } from "./components/site-sandbox-inspector/site-sandbox-inspector";
 export { Catalogue, CatalogueEntry } from "./sandbox/catalogue";
@@ -143,10 +145,13 @@ export namespace Components {
      * The signed-in visitor's properties, as the dashboard's source lists them (a name and a domain,
      * never the ingest key), each with a link to its dashboard, and the snippet that adds the tracker to
      * a site. Every name and domain is text from the backend and is drawn as text, isolated in `<bdi>`.
-     * Creating, renaming and removing a property is the CMS's: the site has no client for it.
+     * With a manager the visitor also creates, renames and removes their properties, and sees a
+     * property's ingest key in a complete snippet when it is created or when they ask for it, never
+     * otherwise; the key is dropped from the page as soon as they are done with it.
      */
     interface SitePropertiesView {
         "backend"?: SiteBackend;
+        "manager"?: CmsPropertyManager;
         "source"?: DashboardSource;
     }
     /**
@@ -416,7 +421,9 @@ declare global {
      * The signed-in visitor's properties, as the dashboard's source lists them (a name and a domain,
      * never the ingest key), each with a link to its dashboard, and the snippet that adds the tracker to
      * a site. Every name and domain is text from the backend and is drawn as text, isolated in `<bdi>`.
-     * Creating, renaming and removing a property is the CMS's: the site has no client for it.
+     * With a manager the visitor also creates, renames and removes their properties, and sees a
+     * property's ingest key in a complete snippet when it is created or when they ask for it, never
+     * otherwise; the key is dropped from the page as soon as they are done with it.
      */
     interface HTMLSitePropertiesViewElement extends Components.SitePropertiesView, HTMLStencilElement {
     }
@@ -682,10 +689,13 @@ declare namespace LocalJSX {
      * The signed-in visitor's properties, as the dashboard's source lists them (a name and a domain,
      * never the ingest key), each with a link to its dashboard, and the snippet that adds the tracker to
      * a site. Every name and domain is text from the backend and is drawn as text, isolated in `<bdi>`.
-     * Creating, renaming and removing a property is the CMS's: the site has no client for it.
+     * With a manager the visitor also creates, renames and removes their properties, and sees a
+     * property's ingest key in a complete snippet when it is created or when they ask for it, never
+     * otherwise; the key is dropped from the page as soon as they are done with it.
      */
     interface SitePropertiesView {
         "backend"?: SiteBackend;
+        "manager"?: CmsPropertyManager;
         "source"?: DashboardSource;
     }
     /**
@@ -977,7 +987,9 @@ declare module "@stencil/core" {
              * The signed-in visitor's properties, as the dashboard's source lists them (a name and a domain,
              * never the ingest key), each with a link to its dashboard, and the snippet that adds the tracker to
              * a site. Every name and domain is text from the backend and is drawn as text, isolated in `<bdi>`.
-             * Creating, renaming and removing a property is the CMS's: the site has no client for it.
+             * With a manager the visitor also creates, renames and removes their properties, and sees a
+             * property's ingest key in a complete snippet when it is created or when they ask for it, never
+             * otherwise; the key is dropped from the page as soon as they are done with it.
              */
             "site-properties-view": LocalJSX.IntrinsicElements["site-properties-view"] & JSXBase.HTMLAttributes<HTMLSitePropertiesViewElement>;
             /**

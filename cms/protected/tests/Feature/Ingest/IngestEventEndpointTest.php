@@ -15,10 +15,10 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Feature\FailingStatements;
 use Tests\TestCase;
 
 /**
@@ -27,6 +27,7 @@ use Tests\TestCase;
  */
 final class IngestEventEndpointTest extends TestCase
 {
+    use FailingStatements;
     use RefreshDatabase;
 
     private const ORIGIN = 'https://shop.example.com';
@@ -45,7 +46,7 @@ final class IngestEventEndpointTest extends TestCase
         // Each test its own marker, looked for in the database and the log afterwards.
         $this->userAgent = 'IngestProbe/'.Str::random(24);
         config(['camis-endpoints.IngestEvent.throttle_per_minute' => 1000, 'ingest.key_rate_per_minute' => 1000]);
-        // A decoy first, so the property's owner is not user 1 and a stored owner id must be its own.
+        // A decoy first, so the property's owner is not user 1.
         User::factory()->create();
         $this->property = $this->property();
     }
@@ -131,7 +132,7 @@ final class IngestEventEndpointTest extends TestCase
         $this->assertAccepted($this->ingest(self::batch()));
         $event = Event::query()->sole();
         $this->assertSame($this->property->getKey(), (int) $event->property_id);
-        $this->assertSame($this->property->owner_id, (int) $event->owner_id);
+        $this->assertArrayNotHasKey('owner_id', $event->getAttributes());
         $this->assertSame('signup_completed', $event->name);
         $this->assertSame(IngestedEvent::dedupeKey((int) $this->property->getKey(), self::EVENT_ID), $event->dedupe_key);
         $this->assertSame('SSSSSSSSSSSSSSSSSSSSSS', $event->session_id);
@@ -169,7 +170,6 @@ final class IngestEventEndpointTest extends TestCase
             'dedupe_key' => IngestedEvent::dedupeKey((int) $this->property->getKey(), self::EVENT_ID),
             'occurred_at' => Carbon::now(),
             'property_id' => $this->property->getKey(),
-            'owner_id' => $this->property->owner_id,
         ]);
         $queries = [];
         DB::listen(static function ($query) use (&$queries): void {
@@ -411,7 +411,6 @@ final class IngestEventEndpointTest extends TestCase
             'dedupe_key' => IngestedEvent::dedupeKey((int) $property->getKey(), $id),
             'occurred_at' => $at,
             'property_id' => $property->getKey(),
-            'owner_id' => $property->owner_id,
         ];
         Event::query()->create($row($short, 'old', Carbon::now()->subDays(2)));
         Event::query()->create($row($short, 'new', Carbon::now()->subHours(2)));
@@ -423,13 +422,6 @@ final class IngestEventEndpointTest extends TestCase
             $short->getKey().':'.IngestedEvent::dedupeKey((int) $short->getKey(), 'new'),
             $this->property->getKey().':'.IngestedEvent::dedupeKey((int) $this->property->getKey(), 'old'),
         ], $kept);
-    }
-
-    public function test_the_owner_stored_is_the_propertys_own_not_the_first_user(): void
-    {
-        $this->assertAccepted($this->ingest(self::batch()));
-        $this->assertNotSame(1, (int) $this->property->owner_id);
-        $this->assertSame((int) $this->property->owner_id, (int) Event::query()->sole()->owner_id);
     }
 
     /** @return iterable<string, array{string}> */
@@ -522,24 +514,28 @@ final class IngestEventEndpointTest extends TestCase
     public function test_a_database_failure_in_the_lookup_answers_503_and_logs_no_key_or_query(): void
     {
         $before = strlen($this->logText());
-        Schema::rename('properties', 'properties_gone');
-        $this->ingest(self::batch())->assertStatus(503)->assertJsonPath('error.name', 'ServiceUnavailableError');
+        $this->failStatementsOnTable('properties', self::A_MISSING_TABLE);
+        $answer = $this->ingest(self::batch())->assertStatus(503)->assertJsonPath('error.name', 'ServiceUnavailableError');
+        $this->assertAFailedStatementCarried('select', 'properties', (string) $this->property->ingest_key);
         $log = substr($this->logText(), $before);
         $this->assertStringContainsString('IngestEvent', $log);
         foreach ([$this->property->ingest_key, 'select', 'properties', self::ORIGIN, $this->userAgent, self::ADDRESS] as $secret) {
             $this->assertStringNotContainsString($secret, $log);
+            $this->assertStringNotContainsString($secret, (string) $answer->getContent());
         }
     }
 
     public function test_a_database_failure_in_the_store_answers_503_and_logs_no_key_or_value(): void
     {
         $before = strlen($this->logText());
-        Schema::rename('events', 'events_gone');
-        $this->ingest(self::batch(['events' => [self::event(['user' => 'visitor_42', 'properties' => ['plan' => 'secret-plan']])]]))->assertStatus(503);
+        $this->failStatementsOnTable('events', self::A_MISSING_TABLE);
+        $answer = $this->ingest(self::batch(['events' => [self::event(['user' => 'visitor_42', 'properties' => ['plan' => 'secret-plan']])]]))->assertStatus(503);
+        $this->assertAFailedStatementCarried('insert', 'events', '{"plan":"secret-plan"}');
         $log = substr($this->logText(), $before);
         $this->assertStringContainsString('IngestEvent', $log);
         foreach ([$this->property->ingest_key, 'insert', 'secret-plan', 'visitor_42', self::EVENT_ID] as $secret) {
             $this->assertStringNotContainsString($secret, $log);
+            $this->assertStringNotContainsString($secret, (string) $answer->getContent());
         }
     }
 
@@ -552,7 +548,6 @@ final class IngestEventEndpointTest extends TestCase
                 'dedupe_key' => IngestedEvent::dedupeKey((int) $property->getKey(), 'old'),
                 'occurred_at' => Carbon::now()->subDays(30),
                 'property_id' => $property->getKey(),
-                'owner_id' => $property->owner_id,
             ]);
         }
         (new PurgeExpiredEvents)->run();

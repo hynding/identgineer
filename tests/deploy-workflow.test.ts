@@ -260,9 +260,9 @@ describe("the deploy workflow (deploy.yml)", () => {
     it("build the backend as the live contract does, test it, and pack the tested app", () => {
       const block = jobBlock(DEPLOY, "build-backend");
       expect(block).toMatch(
-        /uses: actions\/checkout@[0-9a-f]{40} # \S+\n\s+with:\n\s+repository: hynding\/camis\n\s+ref: ae48c4f5a9bfbeafb38f0b723779771aa313f84a\n\s+path: camis\n\s+persist-credentials: false\n/,
+        /uses: actions\/checkout@[0-9a-f]{40} # \S+\n\s+with:\n\s+repository: hynding\/camis\n\s+ref: c338be3ef1917fc47432af5d78b38246d83f312b\n\s+path: camis\n\s+persist-credentials: false\n/,
       );
-      expect(CI).toContain("ref: ae48c4f5a9bfbeafb38f0b723779771aa313f84a");
+      expect(CI).toContain("ref: c338be3ef1917fc47432af5d78b38246d83f312b");
       const pack = runStep("build-backend", "node cms/scripts/live-backend.js -- ");
       expect(stepRun(pack ?? "")).toBe(
         'node cms/scripts/live-backend.js -- node scripts/deploy/run.ts package-backend cms/generated/live/strapi-php "$RUNNER_TEMP/release/backend"',

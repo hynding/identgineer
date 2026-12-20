@@ -7,6 +7,7 @@ import {
   signInThroughForm,
   storedText,
 } from "./account-page";
+import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { hydrated } from "./pages";
 import { watchPage } from "./watch-page";
@@ -16,6 +17,20 @@ import { watchPage } from "./watch-page";
 // signed-in and signed-out pages do with a visitor who should not be on them.
 
 test.use({ baseURL: BACKEND_SITE });
+
+/** Holds the site's script chunk that holds `text` until the returned function is called. */
+async function holdChunkWith(page: Page, text: string): Promise<() => void> {
+  let release = (): void => undefined;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(/\/build\/[^/]+\.js$/, async (route) => {
+    const response = await route.fetch();
+    if ((await response.text()).includes(text)) await gate;
+    await route.fulfill({ response });
+  });
+  return release;
+}
 test.describe.configure({ timeout: 60_000 });
 
 const NEW_PASSWORD = "a brand new passphrase";
@@ -295,6 +310,134 @@ test.describe("resetting a password @account-flows", () => {
   }
 });
 
+test.describe("asking for the confirmation link again @account-flows", () => {
+  test("is offered to everyone who signs in, and says the same whether an account waits at the address or not", async ({
+    page,
+    context,
+  }) => {
+    const backend = await fakeBackend(context);
+    backend.identity.addUser({ ...ADA, confirmed: false });
+    const said: string[] = [];
+    for (const email of [ADA.email, "nobody@example.com"]) {
+      await openAccount(page, "/account/sign-in/");
+      const resend = page.locator(".account-resend");
+      await resend.getByText("Never got the email that confirms your account?").click();
+      await resend.getByLabel("Email").fill(email);
+      await resend.getByRole("button", { name: "Send the link again" }).click();
+      const status = resend.getByRole("status");
+      await expect(status).toHaveText(
+        "If an account at this address waits for confirmation, a new link is on its way.",
+      );
+      said.push(await resend.innerText());
+    }
+    expect(said[0]).toBe(said[1]);
+    expect(backend.identity.findUser(ADA.email)?.confirmationCode).toMatch(/^confirm\d+$/);
+  });
+
+  test("asks for an address that is one, and sends nothing without it", async ({
+    page,
+    context,
+  }) => {
+    const backend = await fakeBackend(context);
+    const before = backend.identity.requests.length;
+    await openAccount(page, "/account/sign-in/");
+    const resend = page.locator(".account-resend");
+    await resend.getByText("Never got the email that confirms your account?").click();
+    await resend.getByLabel("Email").fill("not an address");
+    await resend.getByRole("button", { name: "Send the link again" }).click();
+    await expect(resend).toContainText("Enter an email address, such as name@example.com.");
+    await expect(resend.getByLabel("Email")).toBeFocused();
+    expect(
+      backend.identity.requests
+        .slice(before)
+        .filter((request) => request.path.includes("confirmation")),
+    ).toEqual([]);
+  });
+});
+
+test.describe("changing the address @account-flows", () => {
+  const NEW_EMAIL = "ada.new@example.com";
+
+  /** Asks for the change from the profile, signed in, and gives the code the link carries. */
+  async function askForChange(page: Page, backend: Awaited<ReturnType<typeof fakeBackend>>) {
+    backend.addUser();
+    await backend.signIn();
+    await openAccount(page, "/account/");
+    const form = page.locator("idg-profile").locator('form[part="email"]');
+    await form.getByLabel("New email address").fill(NEW_EMAIL);
+    await form.getByLabel("Current password").fill(PASSWORD);
+    await form.getByRole("button", { name: "Send a confirmation link" }).click();
+    await expect(page.locator("idg-profile").locator('[part="email-pending"]')).toContainText(
+      NEW_EMAIL,
+    );
+    expect(backend.identity.findUser(ADA.email)).toBeDefined();
+    return backend.identity.emailChangeCode(NEW_EMAIL) ?? "";
+  }
+
+  test("asks from the profile, confirms from the link with the code taken out of the address, and the new address signs in", async ({
+    page,
+    context,
+  }) => {
+    const backend = await fakeBackend(context);
+    const code = await askForChange(page, backend);
+    expect(code).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    await openAccount(page, `/account/email/?code=${code}`);
+    expect(new URL(page.url()).search).toBe("");
+    expect(await page.evaluate(() => location.href)).not.toContain(code);
+    expect(backend.identity.findUser(ADA.email)).toBeDefined();
+    await page.getByRole("button", { name: "Confirm the new address" }).click();
+    const result = page.locator(".account-email-result");
+    await expect(result).toContainText(`The account's address is now ${NEW_EMAIL}.`);
+    await expect(result).toBeFocused();
+    expect(backend.identity.findUser(NEW_EMAIL)).toBeDefined();
+    expect(backend.identity.activeSessionCount(NEW_EMAIL)).toBe(0);
+    await expectAccountLink(page, "Sign in", "/account/sign-in/");
+    await result.getByRole("link", { name: "Sign in" }).click();
+    await landsOn(page, "/account/sign-in/");
+    await signInThroughForm(page, { email: NEW_EMAIL, password: PASSWORD });
+    await landsOn(page, "/account/");
+  });
+
+  test("refuses a link used already, and changes nothing more", async ({ page, context }) => {
+    const backend = await fakeBackend(context);
+    const code = await askForChange(page, backend);
+    for (const said of [
+      `The account's address is now ${NEW_EMAIL}.`,
+      "This link is not valid, or has expired",
+    ]) {
+      await openAccount(page, `/account/email/?code=${code}`);
+      await page.getByRole("button", { name: "Confirm the new address" }).click();
+      await expect(page.locator(".account-email-result")).toContainText(said);
+    }
+    await expect(page.locator(".account-email-result").getByRole("link")).toHaveAttribute(
+      "href",
+      "/account/",
+    );
+  });
+
+  for (const search of ["", "?code=%3Cb%3Ex%3C%2Fb%3E", "?code=a&code=b", "?code=short"]) {
+    test(`says a link with "${search}" is not a confirmation link, sends nothing, and writes none of it in the page`, async ({
+      page,
+      context,
+    }) => {
+      const backend = await fakeBackend(context);
+      const before = backend.identity.requests.length;
+      await openAccount(page, `/account/email/${search}`);
+      expect(new URL(page.url()).search).toBe("");
+      await expect(page.locator(".account-email-result")).toContainText(
+        "This link is not a link to confirm an address",
+      );
+      await expect(page.getByRole("button", { name: "Confirm the new address" })).toHaveCount(0);
+      expect(await page.locator("b").count()).toBe(0);
+      expect(
+        backend.identity.requests
+          .slice(before)
+          .filter((request) => request.path.includes("email-change")),
+      ).toEqual([]);
+    });
+  }
+});
+
 test.describe("the profile and signing out @account-flows", () => {
   test("signs out here and on the server, and goes to sign in", async ({ page, context }) => {
     const backend = await fakeBackend(context);
@@ -309,7 +452,7 @@ test.describe("the profile and signing out @account-flows", () => {
     expect(backend.identity.activeSessionCount(ADA.email)).toBe(0);
   });
 
-  test("sends one sign-out, and no second lookup of the session, for clicks that come before the page has drawn the first", async ({
+  test("deletes the account with its password, after saying what goes with it, and goes to sign in", async ({
     page,
     context,
   }) => {
@@ -317,10 +460,42 @@ test.describe("the profile and signing out @account-flows", () => {
     backend.addUser();
     await backend.signIn();
     await openAccount(page, "/account/");
+    const form = page.locator("idg-profile").locator('form[part="delete"]');
+    await expect(form.locator('[part="delete-statement"]')).toContainText(
+      "your properties with their settings, ingest keys, events and the consent their visitors gave",
+    );
+    await form.getByLabel("Current password").fill("not the password");
+    await form.getByRole("button", { name: "Delete the account for good" }).click();
+    await expect(form).toContainText("The current password is not correct.");
+    expect(backend.identity.activeSessionCount(ADA.email)).toBe(1);
+    await form.getByLabel("Current password").fill(PASSWORD);
+    await form.getByRole("button", { name: "Delete the account for good" }).click();
+    await landsOn(page, "/account/sign-in/");
+    expect(backend.identity.activeSessionCount(ADA.email)).toBe(0);
+    await signInThroughForm(page, ADA);
+    await expect(page.locator("idg-sign-in")).toContainText("not correct");
+  });
+
+  test("sends one sign-out, and no second lookup of the session, for clicks that come before the page has drawn the first", async ({
+    page,
+    context,
+  }) => {
+    const backend = await fakeBackend(context);
+    backend.addUser();
+    await backend.signIn();
+    // The identity client's operations the account page alone uses come in a chunk of their own,
+    // fetched on first use: held here, the profile's look-up of a pending change of address is sent
+    // after the page has drawn, as a slow network sends it.
+    const releaseChunk = await holdChunkWith(page, "/api/email-changes?fields");
+    await openAccount(page, "/account/");
     await expect(page.locator("idg-profile")).toBeVisible();
     const release = backend.identity.holdNext("POST", "/api/auth/logout");
     const sent = () => backend.requests.map((request) => `${request.method} ${request.path}`);
     const before = sent().length;
+    // Its answer comes only once the sign-out has begun.
+    const answer = backend.identity.holdNext("GET", "/api/email-changes");
+    releaseChunk();
+    await expect.poll(() => sent().slice(before)).toEqual(["GET /api/email-changes"]);
     let left: number | undefined;
     page.on("framenavigated", (frame) => {
       if (frame === page.mainFrame() && left === undefined) left = sent().length;
@@ -330,9 +505,48 @@ test.describe("the profile and signing out @account-flows", () => {
       for (let click = 0; click < 3; click += 1) button?.click();
     });
     await expect.poll(() => sent().filter((request) => request.endsWith("/logout")).length).toBe(1);
+    answer();
+    await expect(page.locator("idg-profile").locator("idg-alert")).toHaveCount(0);
     release();
     await landsOn(page, "/account/sign-in/");
+    // The look-up the page asked for as it drew may be sent after it has drawn, and so before the
+    // sign-out, never after it; from the first click on, one sign-out and one look-up of the session.
+    expect(sent().slice(before, left)).toEqual([
+      "GET /api/email-changes",
+      "POST /api/auth/logout",
+      "POST /api/auth/refresh",
+    ]);
+  });
+
+  test("sends no look-up of a pending change whose code comes only once the sign-out has begun, and shows nothing of it", async ({
+    page,
+    context,
+  }) => {
+    const backend = await fakeBackend(context);
+    backend.addUser();
+    await backend.signIn();
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    const releaseChunk = await holdChunkWith(page, "/api/email-changes?fields");
+    await openAccount(page, "/account/");
+    await expect(page.locator("idg-profile")).toBeVisible();
+    const release = backend.identity.holdNext("POST", "/api/auth/logout");
+    const sent = () => backend.requests.map((request) => `${request.method} ${request.path}`);
+    const before = sent().length;
+    let left: number | undefined;
+    page.on("framenavigated", (frame) => {
+      if (frame === page.mainFrame() && left === undefined) left = sent().length;
+    });
+    await page.locator(".account-card").getByRole("button", { name: "Sign out" }).click();
+    await expect.poll(() => sent().slice(before)).toEqual(["POST /api/auth/logout"]);
+    releaseChunk();
+    await expect(page.locator("idg-profile").locator("idg-alert")).toHaveCount(0);
+    release();
+    await landsOn(page, "/account/sign-in/");
+    await expect(page.locator("idg-sign-in")).toBeVisible();
+    expect(sent().filter((request) => request.includes("email-changes"))).toEqual([]);
     expect(sent().slice(before, left)).toEqual(["POST /api/auth/logout", "POST /api/auth/refresh"]);
+    expect(errors).toEqual([]);
   });
 
   test("says when the server could not be told, and that the session may stay active there", async ({

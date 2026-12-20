@@ -156,7 +156,7 @@ describe("the navigation", () => {
 });
 
 describe("the account's pages", () => {
-  it("are sign-in, registration, the password reset, the profile, the properties and the dashboard, each drawn in the browser for its visitor", () => {
+  it("are sign-in, registration, the password reset, the confirmation of a new address, the profile, the properties and the dashboard, each drawn in the browser for its visitor", () => {
     expect(
       accountRoutes().map(({ path, component, view, access }) => ({
         path,
@@ -178,6 +178,7 @@ describe("the account's pages", () => {
         access: "signed-out",
       },
       { path: "/account/reset/", component: "site-account-page", view: "reset", access: "anyone" },
+      { path: "/account/email/", component: "site-account-page", view: "email", access: "anyone" },
       { path: "/account/", component: "site-account-page", view: "profile", access: "signed-in" },
       {
         path: "/account/properties/",

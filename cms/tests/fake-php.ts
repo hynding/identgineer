@@ -150,7 +150,7 @@ export const fake = (
     buildMode?: "hang";
     scaffoldMode?: "hang";
     /** The files camis' manifest for strapi-php lists after a build. */
-    manifest?: readonly { path: string; mode: "overwrite" | "seed" }[];
+    manifest?: readonly { path: string; mode: "overwrite" | "seed"; sha256?: string }[];
     /** The files camis' manifest for Strapi lists after a build. */
     strapiManifest?: readonly { path: string; mode: "overwrite" | "seed"; sha256?: string }[];
   } = {},
