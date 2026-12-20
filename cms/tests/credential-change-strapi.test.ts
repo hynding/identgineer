@@ -7,6 +7,10 @@ import {
   type CredentialStrapiLike,
   type CredentialSubscriber,
 } from "../protected/src/credential-change/credential-change";
+import {
+  INITIAL_PASSWORD_STAMP,
+  passwordStampOf,
+} from "../protected/src/credential-change/password-stamp";
 import emailExtension from "../protected/src/extensions/email/strapi-server";
 
 // Strapi's users-permissions tokens are stateless: one issued before a password change, a reset or
@@ -45,6 +49,8 @@ const fakeStrapi = (mode: "legacy-support" | "refresh" = "legacy-support") => {
   const reads: Row[] = [];
   const stored = new Map<string, unknown>();
   const storeReads: string[] = [];
+  // The password stamps, kept in a namespace of their own (password-stamp.ts).
+  const stamps = new Map<string, unknown>();
   let subscriber: CredentialSubscriber | undefined;
   let jwt: CredentialJwtService = {
     getToken(context) {
@@ -114,6 +120,13 @@ const fakeStrapi = (mode: "legacy-support" | "refresh" = "legacy-support") => {
       },
     },
     store(params) {
+      if (params.name === "password-stamps") {
+        return {
+          get: ({ key }) => Promise.resolve(stamps.get(key) ?? null),
+          set: ({ key, value }) => Promise.resolve(void stamps.set(key, value)),
+          delete: ({ key }) => Promise.resolve(void stamps.delete(key)),
+        };
+      }
       expect(params).toEqual({ type: "plugin", name: "credential-changes" });
       return {
         get({ key }) {
@@ -175,6 +188,7 @@ const fakeStrapi = (mode: "legacy-support" | "refresh" = "legacy-support") => {
     reads,
     stored,
     storeReads,
+    stamps,
     sessions,
     sessionChecks,
     invalidated,
@@ -376,6 +390,66 @@ describe("tokens from before an account's last change of credentials, on Strapi"
     const fake = setUp();
     await fake.update(1, { password: "new" });
     await expect(fake.ask(tokenOf({ id: 1 }))).rejects.toThrow("Invalid token.");
+  });
+});
+
+// A pending change of address is valid only while the account's password is the one it was asked
+// with (email-changes.ts). The change keeps the account's password stamp, a random value renewed
+// whenever the password is written, so that nothing computed from the password's hash is kept or
+// compared.
+describe("an account's password stamp, on Strapi", () => {
+  const stampOf = (fake: ReturnType<typeof setUp>, id: number) =>
+    passwordStampOf(fake.strapi, String(id));
+
+  it("is the initial stamp until the password is first written, and nothing is stored to read it", async () => {
+    const fake = setUp();
+    expect(await stampOf(fake, 1)).toBe(INITIAL_PASSWORD_STAMP);
+    expect(INITIAL_PASSWORD_STAMP).toMatch(/^0{64}$/);
+    expect(fake.stamps.size).toBe(0);
+  });
+
+  it("is renewed, at random, by every write of the password wherever it is made: a change, a reset, an administrator's", async () => {
+    const fake = setUp();
+    const seen = new Set<string>([await stampOf(fake, 1)]);
+    for (const data of [
+      { password: "changed" },
+      { resetPasswordToken: null, password: "reset" },
+      { password: "set-by-an-administrator", blocked: false },
+      { password: "changed" },
+    ]) {
+      await fake.update(1, data);
+      const stamp = await stampOf(fake, 1);
+      expect(stamp).toMatch(/^[0-9a-f]{64}$/);
+      expect(seen.has(stamp), JSON.stringify(data)).toBe(false);
+      seen.add(stamp);
+    }
+    expect(await stampOf(fake, 2)).toBe(INITIAL_PASSWORD_STAMP);
+  });
+
+  it("is renewed before the password is written, so a write that fails ends a pending change too", async () => {
+    const fake = setUp();
+    const params = { where: { id: 1 }, data: { password: "new" } };
+    await fake.subscriber()?.beforeUpdate?.({ params, state: {} });
+    expect(await stampOf(fake, 1)).not.toBe(INITIAL_PASSWORD_STAMP);
+  });
+
+  it("stays through a change of address and every other write", async () => {
+    const fake = setUp();
+    await fake.update(1, { password: "new" });
+    const stamp = await stampOf(fake, 1);
+    await fake.update(1, { email: "moved@example.com", confirmed: true });
+    await fake.update(1, { resetPasswordToken: "abc", username: "one" });
+    await fake.update(1, { password: null });
+    expect(await stampOf(fake, 1)).toBe(stamp);
+  });
+
+  it("is forgotten with the account", async () => {
+    const fake = setUp();
+    await fake.update(1, { password: "new" });
+    await fake.update(2, { password: "new" });
+    await fake.remove(1);
+    expect([...fake.stamps.keys()]).toEqual(["2"]);
+    expect(await stampOf(fake, 1)).toBe(INITIAL_PASSWORD_STAMP);
   });
 });
 

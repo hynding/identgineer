@@ -18,6 +18,11 @@ import {
   type EmailChangeStrapiLike,
 } from "../protected/src/email-change/email-changes";
 import { askedMail, changedMail, linkMail, takenMail } from "../protected/src/email-change/mail";
+import {
+  INITIAL_PASSWORD_STAMP,
+  PASSWORD_STAMPS,
+  renewPasswordStamp,
+} from "../protected/src/credential-change/password-stamp";
 
 // The Strapi handlers of an account's change of address, against an in-memory Strapi: the same
 // rules and answers as strapi-php's (protected/tests/Feature/Accounts/EmailChangeTest.php), which
@@ -54,6 +59,8 @@ const fakeStrapi = () => {
   const mails: { to: string; subject: string; text: string }[] = [];
   const invalidated: string[] = [];
   const logs: string[] = [];
+  // Each account's password stamp, which the users' lifecycle renews (password-stamp.ts).
+  const stamps = new Map<string, unknown>();
   let failing: "database" | "mail" | undefined;
 
   const matches = (row: Row, where: Row): boolean =>
@@ -149,6 +156,14 @@ const fakeStrapi = () => {
         }),
     }),
     log: { error: (message: string) => logs.push(message) },
+    store: (params) => {
+      expect(params).toEqual(PASSWORD_STAMPS);
+      return {
+        get: ({ key }) => settled(() => stamps.get(key) ?? null),
+        set: ({ key, value }) => settled(() => void stamps.set(key, value)),
+        delete: ({ key }) => settled(() => void stamps.delete(key)),
+      };
+    },
   };
 
   const account = (name: string, username = name): Account => {
@@ -163,9 +178,17 @@ const fakeStrapi = () => {
     return user;
   };
 
+  /** A new password written as Strapi writes one: its stamp renewed by the users' lifecycle. */
+  const changePassword = async (user: Account, password: string): Promise<void> => {
+    await renewPasswordStamp(strapi, String(user.id));
+    user.password = hashOf(password);
+  };
+
   return {
     strapi,
     users,
+    stamps,
+    changePassword,
     changes,
     mails,
     invalidated,
@@ -275,9 +298,22 @@ describe("an account's change of address on Strapi", () => {
       owner: alice.id,
       newEmail: "alice.new@example.com",
       tokenHash: sha256(code),
-      passwordFingerprint: sha256(hashOf("password")),
+      passwordStamp: INITIAL_PASSWORD_STAMP,
     });
     expect(JSON.stringify(fake.changes)).not.toContain(code);
+  });
+
+  it("keeps the account's password stamp in the change, and nothing of the password's hash", async () => {
+    const { fake, ask } = setUp();
+    const alice = fake.account("alice");
+    await fake.changePassword(alice, "a new passphrase");
+    const stamp = fake.stamps.get(String(alice.id));
+    expect(stamp).toMatch(/^[0-9a-f]{64}$/);
+    await ask(alice.id, "alice.new@example.com", "a new passphrase");
+    expect(fake.changes[0]?.passwordStamp).toBe(stamp);
+    expect(JSON.stringify(fake.changes)).not.toContain(alice.password);
+    // Asking reads the stamp; it writes none.
+    expect([...fake.stamps.values()]).toEqual([stamp]);
   });
 
   it("changes the address when the link is followed, ends every session and tells the old address", async () => {
@@ -390,7 +426,7 @@ describe("an account's change of address on Strapi", () => {
     const { fake, ask, confirm } = setUp();
     const alice = fake.account("alice");
     await ask(alice.id, "alice.new@example.com");
-    alice.password = hashOf("a new passphrase");
+    await fake.changePassword(alice, "a new passphrase");
     expectRefusedLink(await confirm(codeSentTo(fake, "alice.new@example.com")));
     expect(alice.email).toBe("alice@example.com");
   });
@@ -596,7 +632,7 @@ describe("an account's change of address on Strapi", () => {
     fake.advance((LIFETIME_MINUTES + 1) * MINUTE);
     await notFound();
     await ask(alice.id, "alice.new@example.com");
-    alice.password = hashOf("a new passphrase");
+    await fake.changePassword(alice, "a new passphrase");
     await notFound();
     expect(fake.mailsTo("alice.new@example.com")).toHaveLength(2);
   });

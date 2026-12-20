@@ -339,8 +339,8 @@ describe("an account's change of address", () => {
     ]);
   });
 
-  it("lets the server alone write a change: its address, its token's hash, the password it was asked with and its expiry", () => {
-    for (const name of ["newEmail", "tokenHash", "passwordFingerprint", "expiresAt"]) {
+  it("lets the server alone write a change: its address, its token's hash, the stamp of the password it was asked with and its expiry", () => {
+    for (const name of ["newEmail", "tokenHash", "passwordStamp", "expiresAt"]) {
       expect(
         [fieldOf("EmailChange", name).writable, fieldOf("EmailChange", name).required],
         name,
@@ -350,9 +350,10 @@ describe("an account's change of address", () => {
     expect(fieldOf("EmailChange", "expiresAt").type).toBe("dateTime");
   });
 
-  // A SHA-256 in hex: the token itself is only ever in the mail.
-  it("keeps the token's hash and the password's fingerprint out of every answer, and each hash unique", () => {
-    for (const name of ["tokenHash", "passwordFingerprint"]) {
+  // 64 hex characters each: the token's SHA-256 (the token itself is only ever in the mail), and a
+  // stamp that changes with the account's password and tells nothing of it.
+  it("keeps the token's hash and the password's stamp out of every answer, and each hash unique", () => {
+    for (const name of ["tokenHash", "passwordStamp"]) {
       const field = fieldOf("EmailChange", name);
       expect([field.private, field.minLength, field.maxLength], name).toEqual([true, 64, 64]);
     }

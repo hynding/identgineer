@@ -164,7 +164,7 @@ final class EmailChangeTest extends TestCase
         $this->assertSame('alice.new@example.com', $listed->json('data.0.newEmail'));
         $this->assertNotNull($listed->json('data.0.expiresAt'));
         $this->assertStringNotContainsString($row->token_hash, $listed->getContent());
-        $this->assertStringNotContainsString($row->password_fingerprint, $listed->getContent());
+        $this->assertStringNotContainsString($row->password_stamp, $listed->getContent());
         $this->assertStringNotContainsString('tokenHash', $listed->getContent());
     }
 
