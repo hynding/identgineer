@@ -24,13 +24,13 @@ export const DEFAULT_BUDGET: Budget = {
   largestContentfulPaintMs: 2_500,
   totalBlockingTimeMs: 300,
   cumulativeLayoutShift: 0.02,
-  // The most of any page without limits of its own: 133,778 (/, in every layout) and 19,386.
+  // The most of any page without limits of its own: 133,778 (/, in every layout) and 19,199.
   javascriptBytes: 135_200,
-  cssBytes: 19_600,
+  cssBytes: 19_400,
   // The site names the fonts of the visitor's machine and loads no file, and draws no image.
   fontBytes: 0,
   imageBytes: 0,
-  // The page's HTML: 43,696 at the most (/variations/), its import map and its policy among it.
+  // The page's HTML: 43,699 at the most (/variations/), its import map and its policy among it.
   documentBytes: 43_900,
   requestCount: 55,
 };
@@ -55,9 +55,31 @@ const BRAND_CHUNKS =
   "The page's examples run the brand components, whose code is loaded for them: ";
 
 /** The style every page of the shell loads: the tokens, the site's and the table cards'. */
-const SHELL_STYLE = "19,386 bytes";
+const SHELL_STYLE = "19,199 bytes";
+
+/**
+ * The account's pages load one stylesheet of their own besides the tokens, the site's and the table
+ * cards' (assets/account.css): the rules of the forms only they draw, which every other page would
+ * load from the site's own.
+ */
+const ACCOUNT_STYLE: PageBudget = {
+  reason:
+    "The page draws the account's own forms (issue 89): asking for the confirmation link again, " +
+    "and adding, renaming and removing a property with its key. Their rules are a stylesheet only " +
+    `the account's pages load (assets/account.css): 20,132 bytes of style in every run, over the ` +
+    `${SHELL_STYLE} of every page of the shell.`,
+  limits: { cssBytes: 20_400 },
+};
 
 export const PAGE_BUDGETS: Readonly<Record<string, PageBudget>> = {
+  "/account/sign-in/": ACCOUNT_STYLE,
+  "/account/register/": ACCOUNT_STYLE,
+  "/account/reset/": ACCOUNT_STYLE,
+  "/account/email/": ACCOUNT_STYLE,
+  "/account/": ACCOUNT_STYLE,
+  "/account/properties/": ACCOUNT_STYLE,
+  "/dashboard/": ACCOUNT_STYLE,
+  [`${NO_BACKEND}/account/sign-in/`]: ACCOUNT_STYLE,
   "/sandbox/identity/": {
     reason:
       "The page runs the identity demo, whose flows and requests load the identity client: " +
@@ -65,7 +87,7 @@ export const PAGE_BUDGETS: Readonly<Record<string, PageBudget>> = {
       "its own; its limit was raised by the formula for the change of address and account " +
       "deletion in idg-profile (issue 89), which the demo's profile shows. It loads a stylesheet " +
       "of its own besides the tokens, the site's and the table cards' (assets/demo.css, 5,617 " +
-      `bytes, 1,156 as gzip): 20,980 bytes of style, over the ${SHELL_STYLE} ` +
+      `bytes, 1,156 as gzip): 20,793 bytes of style, over the ${SHELL_STYLE} ` +
       "of every other page. The table cards' file is linked by every page of the shell " +
       "(checks/built-site.test.ts), and a rule added to the site's own stylesheet would be loaded " +
       "by every page, so the page keeps its own.",
@@ -77,7 +99,7 @@ export const PAGE_BUDGETS: Readonly<Record<string, PageBudget>> = {
       "142,078 bytes of JavaScript in every run. It loads one stylesheet of its own besides the " +
       "tokens, the site's and the table cards' (assets/tracking-demo.css, 7,326 bytes: the " +
       "identity demo's rules, 5,617, then the page's own, in one file built when the page is " +
-      `prerendered): 21,188 bytes of style, over the ${SHELL_STYLE} of every other page. The shared ` +
+      `prerendered): 21,001 bytes of style, over the ${SHELL_STYLE} of every other page. The shared ` +
       "rules are not in the site's own stylesheet, which every page loads.",
     limits: { javascriptBytes: 143_100, cssBytes: 21_300 },
   },
@@ -90,13 +112,13 @@ export const PAGE_BUDGETS: Readonly<Record<string, PageBudget>> = {
       "stylesheet of its own besides the tokens, the site's and the table cards' " +
       "(assets/brand-demo.css, 13,163 bytes: the demo pages' shared rules, the page's own and the " +
       "example kit's theme as the brand package emits it, in one file built when the page is " +
-      "prerendered): 22,363 bytes of style in every run.",
-    limits: { javascriptBytes: 168_700, cssBytes: 22_500 },
+      "prerendered): 22,176 bytes of style in every run.",
+    limits: { javascriptBytes: 168_700, cssBytes: 22_400 },
   },
   "/sandbox/": {
     reason:
-      `${SANDBOX_FRAME_LOAD}166,798 bytes of JavaScript and 30,675 of style in every run, ` +
-      "the frame's included, and its document with the page's: 93,611 bytes, the page holding " +
+      `${SANDBOX_FRAME_LOAD}166,798 bytes of JavaScript and 30,488 of style in every run, ` +
+      "the frame's included, and its document with the page's: 93,612 bytes, the page holding " +
       "the catalogue of every component the sandbox previews and the frame a catalogue of its own. " +
       "Its document's limit was raised by the formula for the change of address and account " +
       "deletion in idg-profile (issue 89), whose parts, events and keyboard the catalogue describes.",
