@@ -18,13 +18,12 @@ interface FixtureClient {
 
 interface FixtureApi {
   readonly requests: readonly { readonly method: string; readonly path: string }[];
-  holdNext(method: string, path: string): () => void;
 }
 
 interface Fixture {
   readonly api: FixtureApi;
   readonly client: FixtureClient;
-  readonly makeClient: () => FixtureClient;
+  readonly makeClient: (channelName?: string) => FixtureClient;
   readonly password: string;
 }
 
@@ -35,28 +34,26 @@ interface Fixture {
 async function signedIn(page: Page, waiting: string | undefined): Promise<void> {
   await page.goto("/fixtures/identity.html");
   await expect(page.locator("html[data-identity-ready]")).toHaveCount(1);
-  await page.evaluate(async (email) => {
+  const lookedUpBefore = await page.evaluate(async (email) => {
     const fixture = (window as unknown as { identityFixture: Fixture }).identityFixture;
     const credentials = { identifier: "ada", password: fixture.password };
+    const lookups = () =>
+      fixture.api.requests.filter(
+        (request) => request.method === "GET" && request.path === "/api/email-changes",
+      ).length;
     if (email !== undefined) {
-      const other = fixture.makeClient();
-      // The change is answered only once the page's own client has looked for one, as a slow
-      // server answers it, should that client look before it signs in.
-      const answer = fixture.api.holdNext("POST", "/api/account/email-change");
+      // Another device, not another tab: a tab's sign-in signs the page's client in too, and its
+      // profile would look for a change before this one is asked for, and not look again.
+      const other = fixture.makeClient("identity-fixture-other-device");
       await other.signIn(credentials);
-      const asked = other.requestEmailChange({ email, password: fixture.password });
-      const lookedUp = () =>
-        fixture.api.requests.some(
-          (request) => request.method === "GET" && request.path === "/api/email-changes",
-        );
-      for (let wait = 0; wait < 100 && !lookedUp(); wait += 1) {
-        await new Promise((resolve) => setTimeout(resolve, 20));
-      }
-      answer();
-      await asked;
+      await other.requestEmailChange({ email, password: fixture.password });
     }
+    const before = lookups();
     await fixture.client.signIn(credentials);
+    return before;
   }, waiting);
+  // The profile looks for the change only once it is drawn, after the change was asked for.
+  expect(lookedUpBefore).toBe(0);
   const profile = page.locator("#profile");
   await expect(
     profile.locator(waiting === undefined ? 'form[part="email"]' : '[part="email-pending"]'),

@@ -42,9 +42,12 @@ const releaseRestore = params.has("hold-restore")
   ? api.holdNext("POST", "/api/auth/refresh")
   : () => undefined;
 
-/** A client on the fake; a second one on the same channel stands in for another tab. */
-const makeClient = () =>
-  createIdentityClient({ baseUrl: api.baseUrl, fetch: api.fetch, channelName: "identity-fixture" });
+/**
+ * A client on the fake; a second one on the same channel stands in for another tab, one on a
+ * channel of its own for another device, whose sign-in the page's client does not hear of.
+ */
+const makeClient = (channelName = "identity-fixture") =>
+  createIdentityClient({ baseUrl: api.baseUrl, fetch: api.fetch, channelName });
 
 const client = makeClient();
 const events = [];
