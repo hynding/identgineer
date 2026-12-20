@@ -84,6 +84,7 @@ export interface CredentialStrapiLike {
   sessionManager?(origin: string): CredentialSessions;
   /** The async context Strapi runs each request in; its store is the request's Koa context. */
   readonly requestContext?: { get(): unknown };
+  readonly log: { error(message: string): void };
   readonly db: {
     readonly lifecycles: { subscribe(subscriber: CredentialSubscriber): unknown };
     query(uid: string): { findOne(params: Row): Promise<Row | null> };
@@ -205,6 +206,21 @@ export const refuseTokensFromBeforeCredentialChanges = (
     changesOf.set(request, changes);
   };
 
+  // Thrown on as before, so the update fails as it would have; the stamp stays unsettled.
+  const renewAfterWrite = async (account: string): Promise<void> => {
+    try {
+      await renewPasswordStamp(strapi, account);
+    } catch (error) {
+      const name = error instanceof Error ? error.name : typeof error;
+      strapi.log.error(
+        `The password stamp of account ${account} could not be renewed after its password was ` +
+          `written (${name}): its changes of address cannot be confirmed until its password is ` +
+          "written again",
+      );
+      throw error;
+    }
+  };
+
   strapi.db.lifecycles.subscribe({
     models: [USER],
     // Kept before the write: should keeping it fail, the credentials do not change either.
@@ -224,7 +240,7 @@ export const refuseTokensFromBeforeCredentialChanges = (
     // change's own session after this.
     async afterUpdate(event) {
       const written = event.state.passwordWrittenFor;
-      if (typeof written === "string") await renewPasswordStamp(strapi, written);
+      if (typeof written === "string") await renewAfterWrite(written);
       const account = event.state.changedCredentialsOf;
       if (typeof account !== "string" || !isRefreshMode(strapi)) return;
       await strapi.sessionManager?.("users-permissions").invalidateRefreshToken(account);

@@ -93,6 +93,7 @@ const fakeStrapi = () => {
   const subscribers: NameSubscriber[] = [];
   const strapi = {
     config: { get: (_key: string, fallback: string) => fallback },
+    log: { error: () => undefined },
     db: {
       lifecycles: { subscribe: (subscriber: NameSubscriber) => subscribers.push(subscriber) },
       query: () => ({ findOne: () => Promise.resolve(null) }),

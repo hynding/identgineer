@@ -258,7 +258,12 @@ held to `cms/tests/fixtures/property-summary-vectors.json`.
     password write through the query engine (a change, a reset or an admin edit), unsettled before
     the write, so no change is confirmed during it, and settled after it, so none asked for during
     it stays valid; on strapi-php the SHA-256 of the password hash), and the account's deletion
-    deletes it (an owned row);
+    deletes it (an owned row). On Strapi a password write that fails after its stamp is
+    unsettled, or a settled stamp that cannot be written after it, leaves the stamp unsettled:
+    every change of address of that account is refused at its link and resend (a request still
+    answers 200 and mails a link) until the account's password is written again, by a change or
+    a reset; each request, resend or link that meets it logs a warning naming the account's id
+    alone, and the stamp that could not be written an error;
   - an address held by another account is answered as any other, and the change is stored, but
     that address is sent a notice and no code, and the confirmation refuses it;
   - the current address is told when a change is asked for and when it is made; a confirmed change

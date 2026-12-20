@@ -46,7 +46,7 @@ export interface EmailChangeStrapiLike extends PasswordStampStrapiLike {
     };
   };
   sessionManager?(origin: string): { invalidateRefreshToken(userId: string): Promise<void> };
-  readonly log: { error(message: string): void };
+  readonly log: { error(message: string): void; warn(message: string): void };
 }
 
 export interface EmailChangeContext {
@@ -216,7 +216,16 @@ export const createEmailChanges = ({ strapi, linkUrl, now = Date.now }: EmailCha
   const userAndStampOf = async (id: unknown): Promise<[Row, PasswordStamp] | null> => {
     const stamp = await passwordStampOf(strapi, String(id));
     const user = await userRow(id);
-    return user === null ? null : [user, stamp];
+    if (user === null) return null;
+    // Answered as any other: only the operator is told why no change can be confirmed.
+    if (!stamp.settled) {
+      strapi.log.warn(
+        `The password stamp of account ${String(user.id)} is unsettled, as a write of its password ` +
+          "is under way or did not finish: its changes of address cannot be confirmed until its " +
+          "password is written again",
+      );
+    }
+    return [user, stamp];
   };
 
   const passwordMatches = async (user: Row, password: unknown): Promise<boolean> =>
