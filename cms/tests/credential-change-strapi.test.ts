@@ -398,13 +398,16 @@ describe("tokens from before an account's last change of credentials, on Strapi"
 // whenever the password is written, so that nothing computed from the password's hash is kept or
 // compared.
 describe("an account's password stamp, on Strapi", () => {
-  const stampOf = (fake: ReturnType<typeof setUp>, id: number) =>
-    passwordStampOf(fake.strapi, String(id));
+  const stampOf = async (fake: ReturnType<typeof setUp>, id: number) =>
+    (await passwordStampOf(fake.strapi, String(id))).value;
+  const settledOf = async (fake: ReturnType<typeof setUp>, id: number) =>
+    (await passwordStampOf(fake.strapi, String(id))).settled;
 
   it("is the initial stamp until the password is first written, and nothing is stored to read it", async () => {
     const fake = setUp();
     expect(await stampOf(fake, 1)).toBe(INITIAL_PASSWORD_STAMP);
     expect(INITIAL_PASSWORD_STAMP).toMatch(/^0{64}$/);
+    expect(await settledOf(fake, 1)).toBe(true);
     expect(fake.stamps.size).toBe(0);
   });
 
@@ -421,16 +424,37 @@ describe("an account's password stamp, on Strapi", () => {
       const stamp = await stampOf(fake, 1);
       expect(stamp).toMatch(/^[0-9a-f]{64}$/);
       expect(seen.has(stamp), JSON.stringify(data)).toBe(false);
+      expect(await settledOf(fake, 1)).toBe(true);
       seen.add(stamp);
     }
     expect(await stampOf(fake, 2)).toBe(INITIAL_PASSWORD_STAMP);
   });
 
-  it("is renewed before the password is written, so a write that fails ends a pending change too", async () => {
+  it("is unsettled before the password is written, and renewed, settled, once it is", async () => {
     const fake = setUp();
     const params = { where: { id: 1 }, data: { password: "new" } };
+    const state = {};
+    await fake.subscriber()?.beforeUpdate?.({ params, state });
+    const writing = await stampOf(fake, 1);
+    expect(writing).not.toBe(INITIAL_PASSWORD_STAMP);
+    expect(await settledOf(fake, 1)).toBe(false);
+    await fake.subscriber()?.afterUpdate?.({ params, state, result: { id: 1 } });
+    expect(await stampOf(fake, 1)).toMatch(/^[0-9a-f]{64}$/);
+    expect(await stampOf(fake, 1)).not.toBe(writing);
+    expect(await settledOf(fake, 1)).toBe(true);
+  });
+
+  it("stays unsettled when the write fails, so no change asked for meanwhile is ever confirmed", async () => {
+    const fake = setUp();
+    await fake.update(1, { password: "new" });
+    const params = { where: { id: 1 }, data: { password: "newer" } };
+    // The query engine runs no afterUpdate for a write that throws.
     await fake.subscriber()?.beforeUpdate?.({ params, state: {} });
-    expect(await stampOf(fake, 1)).not.toBe(INITIAL_PASSWORD_STAMP);
+    expect(await settledOf(fake, 1)).toBe(false);
+    await fake.update(1, { email: "moved@example.com" });
+    expect(await settledOf(fake, 1)).toBe(false);
+    await fake.update(1, { password: "newer" });
+    expect(await settledOf(fake, 1)).toBe(true);
   });
 
   it("stays through a change of address and every other write", async () => {

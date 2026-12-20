@@ -25,14 +25,28 @@ export interface PasswordStampStrapiLike {
   store(params: typeof PASSWORD_STAMPS): PasswordStampStore;
 }
 
+/** An account's password stamp, and whether no write of its password is under way. */
+export interface PasswordStamp {
+  readonly value: string;
+  readonly settled: boolean;
+}
+
 /** The account's stamp. Only read: nothing is stored for an account until its password is written. */
 export const passwordStampOf = async (
   strapi: PasswordStampStrapiLike,
   account: string,
-): Promise<string> => {
+): Promise<PasswordStamp> => {
   const stamp = await strapi.store(PASSWORD_STAMPS).get({ key: account });
-  return typeof stamp === "string" && STAMP.test(stamp) ? stamp : INITIAL_PASSWORD_STAMP;
+  return {
+    value: typeof stamp === "string" && STAMP.test(stamp) ? stamp : INITIAL_PASSWORD_STAMP,
+    settled: true,
+  };
 };
+
+export const unsettlePasswordStamp = (
+  strapi: PasswordStampStrapiLike,
+  account: string,
+): Promise<void> => renewPasswordStamp(strapi, account);
 
 export const renewPasswordStamp = async (
   strapi: PasswordStampStrapiLike,

@@ -21,7 +21,9 @@ import { askedMail, changedMail, linkMail, takenMail } from "../protected/src/em
 import {
   INITIAL_PASSWORD_STAMP,
   PASSWORD_STAMPS,
+  passwordStampOf,
   renewPasswordStamp,
+  unsettlePasswordStamp,
 } from "../protected/src/credential-change/password-stamp";
 
 // The Strapi handlers of an account's change of address, against an in-memory Strapi: the same
@@ -62,6 +64,8 @@ const fakeStrapi = () => {
   // Each account's password stamp, which the users' lifecycle renews (password-stamp.ts).
   const stamps = new Map<string, unknown>();
   let failing: "database" | "mail" | undefined;
+  // Run once, as the next look-up of an account by its id is answered, after the row is read.
+  let afterNextAccountRead: (() => Promise<void>) | undefined;
 
   const matches = (row: Row, where: Row): boolean =>
     Object.entries(where).every(([key, condition]) => {
@@ -92,8 +96,8 @@ const fakeStrapi = () => {
   const query = (uid: string) => {
     const rows = (): Row[] => (uid === USER ? ([...users.values()] as unknown as Row[]) : changes);
     return {
-      findOne: ({ where, populate }: { where: Row; populate?: string[] }) =>
-        settled(() => {
+      findOne: async ({ where, populate }: { where: Row; populate?: string[] }) => {
+        const found = await settled(() => {
           guard();
           const row = rows().find((r) => matches(r, where));
           if (row === undefined) return null;
@@ -101,7 +105,14 @@ const fakeStrapi = () => {
             return { ...row, owner: users.get(row.owner as number) ?? null };
           }
           return { ...row };
-        }),
+        });
+        const after = afterNextAccountRead;
+        if (uid === USER && "id" in where && after !== undefined) {
+          afterNextAccountRead = undefined;
+          await after();
+        }
+        return found;
+      },
       deleteMany: ({ where }: { where: Row }) =>
         settled(() => {
           guard();
@@ -178,10 +189,19 @@ const fakeStrapi = () => {
     return user;
   };
 
-  /** A new password written as Strapi writes one: its stamp renewed by the users' lifecycle. */
-  const changePassword = async (user: Account, password: string): Promise<void> => {
-    await renewPasswordStamp(strapi, String(user.id));
+  /**
+   * A new password written as Strapi writes one, in its three steps: the stamp unsettled by the
+   * users' lifecycle before the write, the write, and the stamp renewed and settled after it.
+   */
+  const startPasswordWrite = (user: Account): Promise<void> =>
+    unsettlePasswordStamp(strapi, String(user.id));
+  const finishPasswordWrite = async (user: Account, password: string): Promise<void> => {
     user.password = hashOf(password);
+    await renewPasswordStamp(strapi, String(user.id));
+  };
+  const changePassword = async (user: Account, password: string): Promise<void> => {
+    await startPasswordWrite(user);
+    await finishPasswordWrite(user, password);
   };
 
   return {
@@ -189,6 +209,11 @@ const fakeStrapi = () => {
     users,
     stamps,
     changePassword,
+    startPasswordWrite,
+    finishPasswordWrite,
+    afterNextAccountRead: (work: () => Promise<void>) => {
+      afterNextAccountRead = work;
+    },
     changes,
     mails,
     invalidated,
@@ -307,13 +332,14 @@ describe("an account's change of address on Strapi", () => {
     const { fake, ask } = setUp();
     const alice = fake.account("alice");
     await fake.changePassword(alice, "a new passphrase");
-    const stamp = fake.stamps.get(String(alice.id));
+    const stamp = (await passwordStampOf(fake.strapi, String(alice.id))).value;
     expect(stamp).toMatch(/^[0-9a-f]{64}$/);
     await ask(alice.id, "alice.new@example.com", "a new passphrase");
     expect(fake.changes[0]?.passwordStamp).toBe(stamp);
     expect(JSON.stringify(fake.changes)).not.toContain(alice.password);
     // Asking reads the stamp; it writes none.
-    expect([...fake.stamps.values()]).toEqual([stamp]);
+    expect((await passwordStampOf(fake.strapi, String(alice.id))).value).toBe(stamp);
+    expect(fake.stamps.size).toBe(1);
   });
 
   it("changes the address when the link is followed, ends every session and tells the old address", async () => {
@@ -427,6 +453,40 @@ describe("an account's change of address on Strapi", () => {
     const alice = fake.account("alice");
     await ask(alice.id, "alice.new@example.com");
     await fake.changePassword(alice, "a new passphrase");
+    expectRefusedLink(await confirm(codeSentTo(fake, "alice.new@example.com")));
+    expect(alice.email).toBe("alice@example.com");
+  });
+
+  it("refuses a change asked for with the old password while the new one is being written", async () => {
+    const { fake, ask, resend, confirm } = setUp();
+    const alice = fake.account("alice");
+    await fake.startPasswordWrite(alice);
+    expect((await ask(alice.id, "alice.new@example.com")).status).toBe(200);
+    const code = codeSentTo(fake, "alice.new@example.com");
+    await fake.finishPasswordWrite(alice, "a new passphrase");
+    expect((await resend(alice.id)).status).toBe(404);
+    expectRefusedLink(await confirm(code));
+    expect(alice.email).toBe("alice@example.com");
+  });
+
+  it("refuses a link followed while the password is being written, whether or not the write ends", async () => {
+    const { fake, ask, resend, confirm } = setUp();
+    const alice = fake.account("alice");
+    await fake.startPasswordWrite(alice);
+    await ask(alice.id, "alice.new@example.com");
+    expect((await resend(alice.id)).status).toBe(404);
+    expectRefusedLink(await confirm(codeSentTo(fake, "alice.new@example.com")));
+    expect(alice.email).toBe("alice@example.com");
+  });
+
+  it("refuses a change whose account was read before a password change that ended before its stamp was read", async () => {
+    const { fake, ask, confirm } = setUp();
+    const alice = fake.account("alice");
+    // The whole change runs between the request's read of the account and anything after it.
+    fake.afterNextAccountRead(() => fake.changePassword(alice, "a new passphrase"));
+    // The old password matches the row read, so the change is asked for; it holds the stamp of
+    // before the password change, read before the account.
+    expect((await ask(alice.id, "alice.new@example.com", "password")).status).toBe(200);
     expectRefusedLink(await confirm(codeSentTo(fake, "alice.new@example.com")));
     expect(alice.email).toBe("alice@example.com");
   });

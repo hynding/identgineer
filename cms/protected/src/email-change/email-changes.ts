@@ -210,7 +210,7 @@ export const createEmailChanges = ({ strapi, linkUrl, now = Date.now }: EmailCha
   // the password it was asked with, and stops being valid once the password changes.
   const userAndStampOf = async (id: unknown): Promise<[Row, string] | null> => {
     const user = await userRow(id);
-    return user === null ? null : [user, await passwordStampOf(strapi, String(user.id))];
+    return user === null ? null : [user, (await passwordStampOf(strapi, String(user.id))).value];
   };
 
   const passwordMatches = async (user: Row, password: unknown): Promise<boolean> =>
