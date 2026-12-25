@@ -176,13 +176,13 @@ final class IngestDatabaseOutageTest extends TestCase
         $this->assertLoggedWithoutDetail(substr($this->logText(), $before));
     }
 
-    /** DatabaseFailureReports' one line: the query's placeholders, not its values or the driver's message. */
+    /** The query's placeholders (App\Support\CamisFailedQueries), not its values or the driver's message. */
     private function assertLoggedWithoutDetail(string $log): void
     {
-        $this->assertMatchesRegularExpression('/\A\[[^\]]+\] \w+\.ERROR: DatabaseFailureReports: QueryException on connection "[^"]+", SQLSTATE \w+ \(driver code [^)]+\): select [^\n]*pages[^\n]*\?[^\n]*\n\z/', $log);
+        $this->assertMatchesRegularExpression('/\A\[[^\]]+\] \w+\.ERROR: SQLSTATE\[\w+\][^\n]* \(Connection: \w+, SQL: select [^\n]*pages[^\n]*\?/', $log);
         $this->assertStringNotContainsString('a-secret-slug', $log);
-        foreach ($this->failedStatements as $error) {
-            $this->assertStringNotContainsString((string) $error->getPrevious()?->getMessage(), $log);
+        foreach ($this->failedStatements as [, $driverMessage]) {
+            $this->assertStringNotContainsString($driverMessage, $log);
         }
     }
 

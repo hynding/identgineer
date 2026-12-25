@@ -12,8 +12,8 @@ import {
 
 // The tokens an account's change of credentials leaves working, against strapi-php, by bearer
 // token alone: none issued before a password change, a reset or a change of address, and the one
-// a password change or a reset answers with. Strapi's protected check answers alike
-// (cms/tests/credential-change-strapi.test.ts).
+// a password change or a reset answers with. cms/tests/strapi holds the
+// generated Strapi project to the same.
 
 const backend = liveBackend ?? ({} as LiveBackend);
 const main = (): LiveServer => backend.servers.main;

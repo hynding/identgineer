@@ -1,16 +1,16 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 
-import {
-  type PasswordStamp,
-  passwordStampOf,
-  type PasswordStampStrapiLike,
-} from "../credential-change/password-stamp";
 import { askedMail, changedMail, linkMail, takenMail, type Mail } from "./mail";
 
 // An account's change of address on Strapi, behind the RequestEmailChange, ResendEmailChange and
 // ConfirmEmailChange controllers: the same rules and answers as strapi-php's
 // App\Accounts\EmailChanges, which describes them. The code leaves a request only in the link
 // mailed to an address no account holds; the row keeps its SHA-256.
+//
+// camis gives an account a random stamp with every change of its password or address, whoever makes
+// it (src/accounts/sessions.ts of the generated project), and a change keeps one of the stamp it was
+// asked for under. The address is written through users-permissions' user service, which camis wraps
+// to end every session of the account and take back a reset code mailed to the old address.
 
 export const LIFETIME_MINUTES = 30;
 export const PER_HOUR = 5;
@@ -20,6 +20,10 @@ export const REFUSED_LINK = "This link is not valid, or has expired";
 
 const CHANGE = "api::email-change.email-change";
 const USER = "plugin::users-permissions.user";
+// camis' table of the stamps, one row an account whose password or address has changed.
+const ACCOUNT_STAMP = "camis::account-stamp";
+/** What a change keeps for an account that has no stamp. */
+export const NO_STAMP = "0".repeat(64);
 // 32 random bytes in base64url, without padding.
 const CODE = /^[A-Za-z0-9_-]{43}$/;
 const MAX_CHECKED_PASSWORD_BYTES = 4096;
@@ -30,23 +34,36 @@ type Row = Record<string, unknown>;
 interface Query {
   findOne(params: { where: Row; select?: string[]; populate?: string[] }): Promise<Row | null>;
   deleteMany(params: { where: Row }): Promise<{ count: number }>;
-  update(params: { where: Row; data: Row }): Promise<Row | null>;
+}
+
+/** The query builder's locking read of an account's row. */
+interface LockingRead {
+  select(columns: string[]): LockingRead;
+  where(where: Row): LockingRead;
+  forUpdate(): LockingRead;
+  execute(): Promise<unknown>;
 }
 
 /** The parts of Strapi 5 an address change uses. Restated, as Strapi is not installed here. */
-export interface EmailChangeStrapiLike extends PasswordStampStrapiLike {
-  db: { query(uid: string): Query; transaction<T>(work: () => Promise<T>): Promise<T> };
+export interface EmailChangeStrapiLike {
+  db: {
+    query(uid: string): Query;
+    queryBuilder(uid: string): LockingRead;
+    transaction<T>(work: () => Promise<T>): Promise<T>;
+  };
   documents(uid: string): { create(params: { data: Row }): Promise<Row> };
   plugin(name: "users-permissions"): {
-    service(name: "user"): { validatePassword(password: string, hash: string): Promise<boolean> };
+    service(name: "user"): {
+      validatePassword(password: string, hash: string): Promise<boolean>;
+      edit(id: unknown, data: Row): Promise<unknown>;
+    };
   };
   plugin(name: "email"): {
     service(name: "email"): {
       send(mail: { to: string; subject: string; text: string }): Promise<unknown>;
     };
   };
-  sessionManager?(origin: string): { invalidateRefreshToken(userId: string): Promise<void> };
-  readonly log: { error(message: string): void; warn(message: string): void };
+  readonly log: { error(message: string): void };
 }
 
 export interface EmailChangeContext {
@@ -210,22 +227,12 @@ export const createEmailChanges = ({ strapi, linkUrl, now = Date.now }: EmailCha
   const userRow = (id: unknown): Promise<Row | null> =>
     strapi.db.query(USER).findOne({ where: { id } });
 
-  // The account and its password stamp: a change asked for holds the stamp of the password it was
-  // asked with, and stops being valid once the password changes. The stamp is read first, so a
-  // stamp from after a password's write never comes with the hash from before it.
-  const userAndStampOf = async (id: unknown): Promise<[Row, PasswordStamp] | null> => {
-    const stamp = await passwordStampOf(strapi, String(id));
+  // The account and a digest of its stamp, which is read first, so the stamp from after a change
+  // never comes with the row from before it.
+  const userAndStampOf = async (id: unknown): Promise<[Row, string] | null> => {
+    const row = await strapi.db.query(ACCOUNT_STAMP).findOne({ where: { account: id } });
     const user = await userRow(id);
-    if (user === null) return null;
-    // Answered as any other: only the operator is told why no change can be confirmed.
-    if (!stamp.settled) {
-      strapi.log.warn(
-        `The password stamp of account ${String(user.id)} is unsettled, as a write of its password ` +
-          "is under way or did not finish: its changes of address cannot be confirmed until its " +
-          "password is written again",
-      );
-    }
-    return [user, stamp];
+    return user === null ? null : [user, row === null ? NO_STAMP : sha256(String(row.stamp))];
   };
 
   const passwordMatches = async (user: Row, password: unknown): Promise<boolean> =>
@@ -248,11 +255,8 @@ export const createEmailChanges = ({ strapi, linkUrl, now = Date.now }: EmailCha
       select: ["id"],
     })) !== null;
 
-  // Never while a password is being written.
-  const stillValid = (change: Row, stamp: PasswordStamp): boolean =>
-    Date.parse(String(change.expiresAt)) > now() &&
-    stamp.settled &&
-    sameSecret(String(change.passwordStamp), stamp.value);
+  const stillValid = (change: Row, stamp: string): boolean =>
+    Date.parse(String(change.expiresAt)) > now() && sameSecret(String(change.passwordStamp), stamp);
 
   const send = async ({ to, subject, text }: Mail): Promise<void> => {
     await strapi.plugin("email").service("email").send({ to, subject, text });
@@ -260,7 +264,7 @@ export const createEmailChanges = ({ strapi, linkUrl, now = Date.now }: EmailCha
 
   const issue = async (
     user: Row,
-    stamp: PasswordStamp,
+    stamp: string,
     email: string,
     link: string,
     notifyOldAddress: boolean,
@@ -279,7 +283,7 @@ export const createEmailChanges = ({ strapi, linkUrl, now = Date.now }: EmailCha
             owner: user.id,
             newEmail: email,
             tokenHash: sha256(code),
-            passwordStamp: stamp.value,
+            passwordStamp: stamp,
             expiresAt,
           },
         });
@@ -309,7 +313,7 @@ export const createEmailChanges = ({ strapi, linkUrl, now = Date.now }: EmailCha
     // Counted from here: every request that checks the password or sends mail.
     const limited = countAttempt(String(userId));
     if (limited !== undefined) return limited;
-    let found: [Row, PasswordStamp] | null;
+    let found: [Row, string] | null;
     try {
       found = await userAndStampOf(userId);
     } catch (error) {
@@ -343,7 +347,7 @@ export const createEmailChanges = ({ strapi, linkUrl, now = Date.now }: EmailCha
         "IDG_EMAIL_CHANGE_URL is not an https address (or http on this machine) without a query or fragment",
       );
     }
-    let found: [Row, PasswordStamp] | null;
+    let found: [Row, string] | null;
     let change: Row | null;
     try {
       found = await userAndStampOf(userId);
@@ -359,13 +363,16 @@ export const createEmailChanges = ({ strapi, linkUrl, now = Date.now }: EmailCha
   };
 
   /** The old and new address once changed, or undefined for a refused code. */
-  const apply = async (hash: string): Promise<[string, string] | undefined> => {
+  const apply = async (hash: string, ownerId: unknown): Promise<[string, string] | undefined> => {
+    // The account's row until the transaction ends, as whatever changes or deletes the account
+    // takes it. First of all: what MySQL reads in a transaction is as it was at its first read.
+    // SQLite has no row locks: it runs one transaction at a time.
+    await strapi.db.queryBuilder(USER).select(["id"]).where({ id: ownerId }).forUpdate().execute();
     const changes = strapi.db.query(CHANGE);
-    const change = await changes.findOne({ where: { tokenHash: hash }, populate: ["owner"] });
+    const change = await changes.findOne({ where: { tokenHash: hash } });
     // The lookup is by the hash, which no caller chooses; this compares it as a secret anyway.
     if (change === null || !sameSecret(String(change.tokenHash), hash)) return undefined;
-    const ownerId = (change.owner as Row | null | undefined)?.id;
-    const found = ownerId === undefined ? null : await userAndStampOf(ownerId);
+    const found = await userAndStampOf(ownerId);
     const newAddress = String(change.newEmail);
     if (
       found === null ||
@@ -384,10 +391,7 @@ export const createEmailChanges = ({ strapi, linkUrl, now = Date.now }: EmailCha
     const data: Row = { email: newAddress, confirmed: true };
     // A username that is the old address would still sign in as it.
     if (lower(String(user.username)) === lower(oldAddress)) data.username = newAddress;
-    // The new address ends every access token issued before it (credential-change.ts), and every
-    // refresh token here.
-    await strapi.db.query(USER).update({ where: { id: user.id }, data });
-    await strapi.sessionManager?.("users-permissions").invalidateRefreshToken(String(user.id));
+    await strapi.plugin("users-permissions").service("user").edit(user.id, data);
     return [oldAddress, newAddress];
   };
 
@@ -412,11 +416,15 @@ export const createEmailChanges = ({ strapi, linkUrl, now = Date.now }: EmailCha
     const hash = sha256(code);
     let done: [string, string] | undefined;
     try {
-      const change = await strapi.db.query(CHANGE).findOne({ where: { tokenHash: hash } });
+      const change = await strapi.db
+        .query(CHANGE)
+        .findOne({ where: { tokenHash: hash }, populate: ["owner"] });
       if (change === null) return REFUSED;
+      // null once the account is gone, which no row has as its id.
+      const ownerId = (change.owner as Row | null | undefined)?.id ?? null;
       // Keyed by the address's hash, so the map holds no address.
       done = await oneAtATime(sha256(String(change.newEmail)), () =>
-        strapi.db.transaction(() => apply(hash)),
+        strapi.db.transaction(() => apply(hash, ownerId)),
       );
     } catch (error) {
       return unavailable(`the database failed (${errorName(error)})`);

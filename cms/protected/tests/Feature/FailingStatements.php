@@ -24,7 +24,7 @@ trait FailingStatements
     /** A statement the database refuses, not listed as the database being unavailable: 400. */
     protected const A_REFUSED_STATEMENT = 'refused statement';
 
-    /** @var list<QueryException> */
+    /** @var list<array{string, string}> each error's message and the driver's, before a report takes the values out */
     private array $failedStatements = [];
 
     protected function failStatementsOnTable(string $table, string $failure): void
@@ -39,7 +39,7 @@ trait FailingStatements
                 return;
             }
             $error = new QueryException($connection->getName(), $query, $connection->prepareBindings($bindings), self::databaseError($connection, $failing));
-            $this->failedStatements[] = $error;
+            $this->failedStatements[] = [$error->getMessage(), (string) $error->getPrevious()?->getMessage()];
 
             throw $error;
         });
@@ -52,7 +52,7 @@ trait FailingStatements
     protected function assertAFailedStatementCarried(string ...$values): void
     {
         $this->assertNotEmpty($this->failedStatements, 'no statement on the table ran');
-        $messages = implode("\n", array_map(static fn (QueryException $error): string => $error->getMessage(), $this->failedStatements));
+        $messages = implode("\n", array_column($this->failedStatements, 0));
         foreach ($values as $value) {
             $this->assertStringContainsString($value, $messages);
         }

@@ -6,6 +6,8 @@ namespace App\Accounts;
 
 use App\Models\EmailChange;
 use App\Models\User;
+use App\Support\CamisAccountAddresses;
+use App\Support\StrapiAccountCredentials;
 use App\Support\StrapiUsers;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
@@ -24,11 +26,12 @@ use Throwable;
  *
  * A change is asked for with the account's password and a new address. The new address is sent a
  * link holding a random code, and the old address is told; the change is kept as an EmailChange
- * holding the code's SHA-256 alone, the SHA-256 of the account's password hash as it was, and an
- * expiry LIFETIME_MINUTES away. Following the link (ConfirmEmailChange) changes the address, ends
- * every session and token of the account and tells the old address again. The code works once,
- * and not once a newer change is asked for (each request replaces the account's change), the
- * password has changed (its hash no longer matches), the account or the change is deleted, or the
+ * holding the code's SHA-256 alone, a stamp of the account's password and address as they were, and
+ * an expiry LIFETIME_MINUTES away. Following the link (ConfirmEmailChange) changes the address and
+ * tells the old one again; camis then ends every session and token of the account and takes back a
+ * reset code mailed to the old address (StrapiAccountCredentials), as after every such change. The
+ * code works once, and not once a newer change is asked for (each request replaces the account's
+ * change), the password or the address has changed, the account or the change is deleted, or the
  * change has expired. Every refusal of a code is the same answer.
  *
  * Whether another account holds the new address is in no answer: the change is kept and answered
@@ -42,9 +45,6 @@ final class EmailChanges
 
     public const PER_HOUR = 5;
 
-    /** RFC 5321's longest address, which the model's newEmail holds. */
-    public const MAX_ADDRESS_CHARACTERS = 254;
-
     public const WRONG_PASSWORD = 'The provided current password is invalid';
 
     public const REFUSED_LINK = 'This link is not valid, or has expired';
@@ -52,28 +52,11 @@ final class EmailChanges
     // 32 random bytes in base64url, without padding.
     private const CODE = '/\A[A-Za-z0-9_-]{43}\z/';
 
-    public const MAX_LOCAL_PART_CHARACTERS = 64;
-
     /** The refusal of a value that is not a plain ASCII address, naming the form to write one in. */
     public const ASCII_ADDRESS = 'email must be a valid email in ASCII, an international domain in its xn-- form';
 
-    // ASCII alone, as registration takes it: a mailer sends such an address as it is, where it
-    // folds a look-alike (fullwidth or mathematical letters, a Kelvin sign) to another address under
-    // UTS-46, so an address in use is compared exactly as it is mailed.
-    private const PRINTABLE_ASCII = '/\A[\x21-\x7e]*\z/';
-
-    // RFC 5322's atext: a dot-atom local part with no quotes, brackets, commas, controls or
-    // whitespace, so no mailer reads it as anything else.
-    private const LOCAL_PART = '/\A[a-z0-9!#$%&\'*+\/=?^_`{|}~\-]+(?:\.[a-z0-9!#$%&\'*+\/=?^_`{|}~\-]+)*\z/';
-
-    // Letters and digits with inner hyphens, at most 63 characters (an xn-- label among them): no
-    // address literal.
-    private const LABEL = '/\A[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\z/';
-
     /** The hosts a plain http link may name: this machine. */
     private const LOOPBACK_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
-
-    private const DIGITS = '/\A[0-9]+\z/';
 
     public static function request(Request $request): JsonResponse
     {
@@ -83,7 +66,7 @@ final class EmailChanges
         }
         $body = $request->json()->all();
         // Refused before anything is kept, counted or sent.
-        $email = self::normalAddress($body['email'] ?? null);
+        $email = CamisAccountAddresses::stored($body['email'] ?? null);
         if ($email === null) {
             return self::fieldRefusal(self::ASCII_ADDRESS);
         }
@@ -96,7 +79,7 @@ final class EmailChanges
             return self::refusal(400, 'ValidationError', self::WRONG_PASSWORD);
         }
         $current = (string) $user->email;
-        if ($email === (self::normalAddress($current) ?? mb_strtolower($current))) {
+        if ($email === (CamisAccountAddresses::stored($current) ?? mb_strtolower($current))) {
             return self::fieldRefusal('email is the account\'s address already');
         }
         $link = self::linkBase();
@@ -162,12 +145,17 @@ final class EmailChanges
     /** @return array{0: string, 1: string}|null the old and new address, or null for a refused code */
     private static function apply(string $hash): ?array
     {
+        // The account's row first, as camis takes it for whatever changes or deletes an account.
+        $ownerId = EmailChange::query()->where('token_hash', $hash)->value('owner_id');
+        if ($ownerId === null || ! StrapiAccountCredentials::lock($ownerId)) {
+            return null;
+        }
         $change = EmailChange::query()->where('token_hash', $hash)->lockForUpdate()->first();
         // The lookup is by the hash, which no caller chooses; this compares it as a secret anyway.
         if ($change === null || ! hash_equals((string) $change->token_hash, $hash)) {
             return null;
         }
-        $user = User::query()->whereKey($change->owner_id)->lockForUpdate()->first();
+        $user = User::query()->whereKey($ownerId)->lockForUpdate()->first();
         $newAddress = (string) $change->new_email;
         if ($user === null || ! self::stillValid($change, $user) || self::heldByAnother($newAddress, $user)) {
             EmailChange::query()->whereKey($change->getKey())->delete();
@@ -185,8 +173,7 @@ final class EmailChanges
         if (mb_strtolower((string) $user->username) === mb_strtolower($oldAddress)) {
             $changes['username'] = $newAddress;
         }
-        // The new address ends every session and token of the account (CredentialChanges).
-        $user->forceFill($changes)->save();
+        StrapiAccountCredentials::save($user, $changes);
 
         return [$oldAddress, $newAddress];
     }
@@ -198,6 +185,8 @@ final class EmailChanges
         try {
             $taken = self::heldByAnother($email, $user);
             $change = DB::transaction(function () use ($user, $email, $code, $expires): EmailChange {
+                // The account's row first, as confirming a change takes it.
+                StrapiAccountCredentials::lock($user->getKey());
                 // One change at a time: a newer one replaces the account's older one and its code.
                 EmailChange::query()->where('owner_id', $user->getKey())->delete();
                 $change = new EmailChange;
@@ -205,7 +194,7 @@ final class EmailChanges
                     'owner_id' => $user->getKey(),
                     'new_email' => $email,
                     'token_hash' => hash('sha256', $code),
-                    'password_stamp' => self::passwordStamp($user),
+                    'password_stamp' => self::credentialStamp($user),
                     'expires_at' => $expires,
                 ])->save();
 
@@ -233,20 +222,20 @@ final class EmailChanges
         return self::answer(['email' => $email, 'expiresAt' => $expires->toIso8601ZuluString('millisecond')]);
     }
 
-    /** Not expired, and asked for with the password the account still has. */
+    /** Not expired, and asked for by the account with the password and address it still has. */
     private static function stillValid(EmailChange $change, User $user): bool
     {
         return CarbonImmutable::parse($change->expires_at)->isFuture()
-            && hash_equals((string) $change->password_stamp, self::passwordStamp($user));
+            && hash_equals((string) $change->password_stamp, self::credentialStamp($user));
     }
 
     /**
-     * The account's password stamp: the SHA-256 of the password's hash, which changes with the
-     * password and gives out neither. Strapi keeps a random stamp renewed with each password instead.
+     * The SHA-256 of the password's hash and the address, which changes with either and gives out
+     * neither. Strapi keeps one of the random stamp camis gives the account with each such change.
      */
-    private static function passwordStamp(User $user): string
+    private static function credentialStamp(User $user): string
     {
-        return hash('sha256', (string) $user->getAuthPassword());
+        return hash('sha256', $user->getAuthPassword().'|'.mb_strtolower((string) $user->email));
     }
 
     /** An address another account has as its address or username: either signs in as it. */
@@ -258,40 +247,6 @@ final class EmailChanges
             ->where(fn ($query) => $query->whereRaw('lower(email) = ?', [$address])->orWhereRaw('lower(username) = ?', [$address]))
             ->whereKeyNot($user->getKey())
             ->exists();
-    }
-
-    /**
-     * The address as kept and compared, in lower case, or null when the value is not a plain ASCII
-     * addr-spec (cms/tests/fixtures/email-address-vectors.json, which Strapi's check shares).
-     */
-    public static function normalAddress(mixed $value): ?string
-    {
-        // Checked before lower-casing, which maps some letters outside ASCII (a Kelvin sign) into it.
-        if (! is_string($value) || preg_match(self::PRINTABLE_ASCII, $value) !== 1) {
-            return null;
-        }
-        $address = strtolower($value);
-
-        return self::isPlainAddress($address) ? $address : null;
-    }
-
-    private static function isPlainAddress(string $address): bool
-    {
-        if (strlen($address) > self::MAX_ADDRESS_CHARACTERS || substr_count($address, '@') !== 1) {
-            return false;
-        }
-        [$local, $domain] = explode('@', $address);
-        $labels = explode('.', $domain);
-        foreach ($labels as $label) {
-            if (preg_match(self::LABEL, $label) !== 1) {
-                return false;
-            }
-        }
-
-        return strlen($local) <= self::MAX_LOCAL_PART_CHARACTERS
-            && preg_match(self::LOCAL_PART, $local) === 1
-            && count($labels) >= 2
-            && preg_match(self::DIGITS, (string) end($labels)) !== 1;
     }
 
     /** The confirming page's address, or null when it is not one to link to. */

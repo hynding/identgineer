@@ -21,6 +21,7 @@ CMS. `generated/` is git-ignored and rebuilt from the files below; never edit it
 | `.env.example`            | Placeholder environment for both targets                                     |
 | `tests/`                  | Vitest checks of the security properties of the files above                  |
 | `scripts/camis.js`        | Runs a local camis checkout against this directory                           |
+| `scripts/live-strapi.js`  | Generates, installs and compiles Strapi for the tests of `tests/strapi`      |
 | `scripts/live-backend.js` | Generates and boots strapi-php for the identity SDK's live contract test     |
 
 ## Content model
@@ -297,8 +298,8 @@ key with `POST /api/properties/:id/ingest-key` (`RotateIngestKey`, throttled to 
 address): the server chooses the new key and answers it (`{ data: { propertyId, ingestKey } }`,
 `Cache-Control: no-store`), the old one finds nothing from then on, the body is never read, and
 another user's property answers 404 as a missing one does. strapi-php's admin panel shows the field
-disabled (Strapi's Content Manager still lets an editor change it: camis' `serverOwnedField`
-gap), and every other model save there keeps the stored key whatever it was given
+disabled, Strapi's Content Manager refuses a value for it (what is left there: camis'
+`serverOwnedField` gap, below), and every other model save there keeps the stored key whatever it was given
 (`protected/app/Ingest/ServerOwnedIngestKey.php`).
 
 The handler accepts what `@identgineer/tracking` sends, both transports:
@@ -613,6 +614,12 @@ scaffolding it removes the VCS checkouts Composer leaves in
 gigabytes. It is not part of `pnpm test`, which has no camis checkout; CI runs it in the
 `contract (live)` job, with camis checked out at a pinned commit.
 
+`pnpm contract:strapi` (with `CAMIS_DIR`, as above) does the same for Strapi: `scripts/live-strapi.js`
+generates it into `generated/live-strapi/strapi`, installs it with npm once and compiles it, and
+`tests/strapi` boots it in the test's own process on a new SQLite database, once for each way it
+issues tokens, to check what a change of an account's password or address ends. CI runs it in the
+`contract (Strapi)` job, on the same camis commit.
+
 Running the generated projects needs each target's own tooling, which this repository does not
 install:
 
@@ -629,7 +636,7 @@ commit the `camis.json` and `roles.json` it writes.
 
 ## Capability gaps
 
-`pnpm cms:generate` reports these today (camis `master` at c338be3). Each is a camis
+`pnpm cms:generate` reports these today (camis at a9045a1). Each is a camis
 limitation, not a choice made here.
 
 **What Strapi enforces now.** camis' generated Strapi project enforces grant conditions and
@@ -676,17 +683,19 @@ Limits that remain on Strapi, for this model:
 
 **Reported by `pnpm cms:generate`.** None is of error severity; generation stops on one.
 
-- `conditionContext @ <type>.authenticated` (Profile, BrandKit, Property, Event, ConsentRecord)
-  and `@ BrandKit.public`: the admin-panel copy of the role cannot read `record.ownerId`,
+- `conditionContext @ <type>.authenticated` (Profile, BrandKit, Property, Event, ConsentRecord,
+  EmailChange) and `@ BrandKit.public`: the admin-panel copy of the role cannot read `record.ownerId`,
   `record.property.ownerId` or `record.isPublic`, so in the admin panel its condition denies every
   entry; the content API enforces it. Use the `super-admin` role in the admin.
-- `userRelationWrite @ <type>.super-admin` (Profile, BrandKit, Property): to let the role write a
+- `userRelationWrite @ <type>.super-admin` (Profile, BrandKit, Property, EmailChange): to let the role write a
   relation to the user, camis also grants it `users-permissions.user.find`. That adds nothing here:
   `super-admin` already holds every action on users. The `authenticated` role is not reported and
   gets no `user.find`.
-- `serverOwnedField @ Property.ingestKey` (Strapi): the content API refuses a client's key, but
-  Strapi's Content Manager still lets an editor change it. strapi-php's admin and API both refuse
-  it, and its `ServerOwnedIngestKey` model event refuses any other writer.
+- `serverOwnedField @ Property.ingestKey` and `@ EmailChange.<newEmail, tokenHash, passwordStamp,
+expiresAt>` (Strapi): the content API and the Content Manager refuse a value for a field the
+  server alone writes, but restoring a version from the content history (a paid feature) and a data
+  transfer still write one. strapi-php's admin and API refuse it, and its `ServerOwnedIngestKey`
+  model event refuses any other writer of the key.
 - `jsonMaxBytes @ Event.properties` and `mediaMimeTypes @ Profile.avatar`, `@ Seo.shareImage`
   (Strapi; Filament's form for the first): the bound or the MIME types hold on strapi-php's API,
   not on Strapi's API or admin. No route but ingestion writes events; `CAMIS_UPLOAD_ALLOWED_TYPES`

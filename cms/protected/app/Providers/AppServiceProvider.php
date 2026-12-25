@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
-use App\Accounts\CredentialChanges;
 use App\Accounts\PropertyNames;
 use App\Deploy\BackupDatabaseCommand;
 use App\Deploy\DeploymentCheckCommand;
@@ -12,7 +11,6 @@ use App\Deploy\MigrationsPendingCommand;
 use App\Deploy\ReleaseHeader;
 use App\Ingest\IngestDatabaseFailures;
 use App\Ingest\ServerOwnedIngestKey;
-use App\Security\DatabaseFailureReports;
 use App\Security\DeploymentGuard;
 use App\Security\GuardedPublicDisk;
 use App\Security\RefuseMisnamedUploads;
@@ -50,11 +48,8 @@ class AppServiceProvider extends ServiceProvider
     {
         ServerOwnedIngestKey::register();
         PropertyNames::register();
-        CredentialChanges::register();
         $handler = $this->app->make(ExceptionHandler::class);
         IngestDatabaseFailures::register($handler, servesRequests: ! $this->app->runningInConsole());
-        // After the ingestion route's narrower line, which the first callback to answer keeps.
-        DatabaseFailureReports::register($handler, servesRequests: ! $this->app->runningInConsole());
         $kernel = $this->app->make(Kernel::class);
         if ($kernel instanceof HttpKernel) {
             // First of the global middleware: nothing else runs for a refused request.

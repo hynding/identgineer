@@ -11,6 +11,7 @@ import {
   normalAddress,
   LIFETIME_MINUTES,
   linkBase,
+  NO_STAMP,
   PER_HOUR,
   REFUSED_LINK,
   WRONG_PASSWORD,
@@ -18,23 +19,18 @@ import {
   type EmailChangeStrapiLike,
 } from "../protected/src/email-change/email-changes";
 import { askedMail, changedMail, linkMail, takenMail } from "../protected/src/email-change/mail";
-import {
-  INITIAL_PASSWORD_STAMP,
-  PASSWORD_STAMPS,
-  passwordStampOf,
-  renewPasswordStamp,
-  unsettlePasswordStamp,
-} from "../protected/src/credential-change/password-stamp";
 
 // The Strapi handlers of an account's change of address, against an in-memory Strapi: the same
 // rules and answers as strapi-php's (protected/tests/Feature/Accounts/EmailChangeTest.php), which
-// pnpm contract:live runs; the address check and the mails' words are held to strapi-php's below.
+// pnpm contract:live runs; the mails' words are held to strapi-php's below, and the whole flow runs on a
+// real Strapi in pnpm contract:strapi (cms/tests/strapi/accounts.strapi.test.ts).
 
 const file = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 const VECTORS = file("./fixtures/email-address-vectors.json");
 const LINK = "https://site.example/account/email/";
 const CHANGE = "api::email-change.email-change";
 const USER = "plugin::users-permissions.user";
+const ACCOUNT_STAMP = "camis::account-stamp";
 const MINUTE = 60_000;
 const ASCII_ADDRESS =
   "email must be a valid email in ASCII, an international domain in its xn-- form";
@@ -46,24 +42,26 @@ interface Account {
   email: string;
   username: string;
   password: string;
+  resetPasswordToken: string | null;
   confirmed: boolean;
 }
 
 const sha256 = (text: string): string => createHash("sha256").update(text).digest("hex");
 const hashOf = (password: string): string => `hashed:${password}`;
 
-/** An in-memory Strapi with the queries the handlers make, and what they sent and ended. */
+/** An in-memory Strapi with the queries the handlers make, what they sent, and how they wrote an account. */
 const fakeStrapi = () => {
   let clock = Date.parse("2026-12-19T10:00:00.000Z");
   let nextId = 1;
   const users = new Map<number, Account>();
   const changes: Row[] = [];
   const mails: { to: string; subject: string; text: string }[] = [];
-  const invalidated: string[] = [];
+  // The accounts written through the user service, which camis has end their sessions.
+  const edited: number[] = [];
+  const locked: unknown[] = [];
   const logs: string[] = [];
-  const warnings: string[] = [];
-  // Each account's password stamp, which the users' lifecycle renews (password-stamp.ts).
-  const stamps = new Map<string, unknown>();
+  // camis' stamps: a row an account whose password or address has changed.
+  const stamps = new Map<number, string>();
   let failing: "database" | "mail" | undefined;
   // Run once, as the next look-up of an account by its id is answered, after the row is read.
   let afterNextAccountRead: (() => Promise<void>) | undefined;
@@ -95,7 +93,11 @@ const fakeStrapi = () => {
   };
 
   const query = (uid: string) => {
-    const rows = (): Row[] => (uid === USER ? ([...users.values()] as unknown as Row[]) : changes);
+    const rows = (): Row[] => {
+      if (uid === USER) return [...users.values()] as unknown as Row[];
+      if (uid === ACCOUNT_STAMP) return [...stamps].map(([account, stamp]) => ({ account, stamp }));
+      return changes;
+    };
     return {
       findOne: async ({ where, populate }: { where: Row; populate?: string[] }) => {
         const found = await settled(() => {
@@ -121,15 +123,13 @@ const fakeStrapi = () => {
           for (const row of doomed) changes.splice(changes.indexOf(row), 1);
           return { count: doomed.length };
         }),
-      update: ({ where, data }: { where: Row; data: Row }) =>
-        settled(() => {
-          guard();
-          const user = [...users.values()].find((u) => matches(u as unknown as Row, where));
-          if (user === undefined) return null;
-          Object.assign(user, data);
-          return { ...user };
-        }),
     };
+  };
+
+  /** A write of an account as camis makes one: a new credential renews its stamp and drops codes. */
+  const write = (user: Account, data: Partial<Account>): void => {
+    Object.assign(user, { resetPasswordToken: null }, data);
+    stamps.set(user.id, `stamp-${String(nextId++)}`);
   };
 
   const plugin = (name: string) => ({
@@ -138,6 +138,14 @@ const fakeStrapi = () => {
         ? {
             validatePassword: (password: string, hash: string) =>
               settled(() => hashOf(password) === hash),
+            edit: (id: number, data: Partial<Account>) =>
+              settled(() => {
+                guard();
+                const user = users.get(id);
+                if (user === undefined) throw new Error(`no account ${String(id)}`);
+                write(user, data);
+                edited.push(id);
+              }),
           }
         : {
             send: (mail: { to: string; subject: string; text: string }) =>
@@ -148,8 +156,22 @@ const fakeStrapi = () => {
           },
   });
 
+  const lockingRead = (uid: string) => {
+    let id: unknown;
+    const read = {
+      select: () => read,
+      where: (where: Row) => {
+        id = where.id;
+        return read;
+      },
+      forUpdate: () => read,
+      execute: () => settled(() => void locked.push([uid, id])),
+    };
+    return read;
+  };
+
   const strapi: EmailChangeStrapiLike = {
-    db: { query, transaction: (work) => work() },
+    db: { query, queryBuilder: lockingRead, transaction: (work) => work() },
     documents: (uid: string) => ({
       create: ({ data }: { data: Row }) =>
         settled(() => {
@@ -161,24 +183,7 @@ const fakeStrapi = () => {
         }),
     }),
     plugin: plugin as unknown as EmailChangeStrapiLike["plugin"],
-    sessionManager: (origin: string) => ({
-      invalidateRefreshToken: (userId: string) =>
-        settled(() => {
-          invalidated.push(`${origin}:${userId}`);
-        }),
-    }),
-    log: {
-      error: (message: string) => logs.push(message),
-      warn: (message: string) => warnings.push(message),
-    },
-    store: (params) => {
-      expect(params).toEqual(PASSWORD_STAMPS);
-      return {
-        get: ({ key }) => settled(() => stamps.get(key) ?? null),
-        set: ({ key, value }) => settled(() => void stamps.set(key, value)),
-        delete: ({ key }) => settled(() => void stamps.delete(key)),
-      };
-    },
+    log: { error: (message: string) => logs.push(message) },
   };
 
   const account = (name: string, username = name): Account => {
@@ -187,42 +192,36 @@ const fakeStrapi = () => {
       email: `${name}@example.com`,
       username,
       password: hashOf("password"),
+      resetPasswordToken: null,
       confirmed: true,
     };
     users.set(user.id, user);
     return user;
   };
 
-  /**
-   * A new password written as Strapi writes one, in its three steps: the stamp unsettled by the
-   * users' lifecycle before the write, the write, and the stamp renewed and settled after it.
-   */
-  const startPasswordWrite = (user: Account): Promise<void> =>
-    unsettlePasswordStamp(strapi, String(user.id));
-  const finishPasswordWrite = async (user: Account, password: string): Promise<void> => {
-    user.password = hashOf(password);
-    await renewPasswordStamp(strapi, String(user.id));
-  };
-  const changePassword = async (user: Account, password: string): Promise<void> => {
-    await startPasswordWrite(user);
-    await finishPasswordWrite(user, password);
-  };
+  const changePassword = (user: Account, password: string): Promise<void> =>
+    settled(() => {
+      write(user, { password: hashOf(password) });
+    });
+  const changeAddress = (user: Account, email: string): Promise<void> =>
+    settled(() => {
+      write(user, { email });
+    });
 
   return {
     strapi,
     users,
     stamps,
     changePassword,
-    startPasswordWrite,
-    finishPasswordWrite,
+    changeAddress,
     afterNextAccountRead: (work: () => Promise<void>) => {
       afterNextAccountRead = work;
     },
     changes,
     mails,
-    invalidated,
+    edited,
+    locked,
     logs,
-    warnings,
     account,
     now: () => clock,
     advance: (ms: number) => {
@@ -328,26 +327,23 @@ describe("an account's change of address on Strapi", () => {
       owner: alice.id,
       newEmail: "alice.new@example.com",
       tokenHash: sha256(code),
-      passwordStamp: INITIAL_PASSWORD_STAMP,
+      passwordStamp: NO_STAMP,
     });
     expect(JSON.stringify(fake.changes)).not.toContain(code);
   });
 
-  it("keeps the account's password stamp in the change, and nothing of the password's hash", async () => {
+  it("keeps a digest of the account's stamp in the change, and nothing of the password's hash", async () => {
     const { fake, ask } = setUp();
     const alice = fake.account("alice");
     await fake.changePassword(alice, "a new passphrase");
-    const stamp = (await passwordStampOf(fake.strapi, String(alice.id))).value;
-    expect(stamp).toMatch(/^[0-9a-f]{64}$/);
+    const stamp = fake.stamps.get(alice.id) ?? "";
     await ask(alice.id, "alice.new@example.com", "a new passphrase");
-    expect(fake.changes[0]?.passwordStamp).toBe(stamp);
+    expect(fake.changes[0]?.passwordStamp).toBe(sha256(stamp));
     expect(JSON.stringify(fake.changes)).not.toContain(alice.password);
-    // Asking reads the stamp; it writes none.
-    expect((await passwordStampOf(fake.strapi, String(alice.id))).value).toBe(stamp);
-    expect(fake.stamps.size).toBe(1);
+    expect(JSON.stringify(fake.changes)).not.toContain(stamp);
   });
 
-  it("changes the address when the link is followed, ends every session and tells the old address", async () => {
+  it("changes the address when the link is followed, through the service that ends every session, and tells the old address", async () => {
     const { fake, ask, confirm } = setUp();
     const alice = fake.account("alice");
     await ask(alice.id, "alice.new@example.com");
@@ -361,7 +357,9 @@ describe("an account's change of address on Strapi", () => {
     expect(alice.email).toBe("alice.new@example.com");
     expect(alice.username).toBe("alice");
     expect(fake.changes).toEqual([]);
-    expect(fake.invalidated).toEqual([`users-permissions:${String(alice.id)}`]);
+    // Its row held first, as camis' own changes hold it.
+    expect(fake.locked).toEqual([[USER, alice.id]]);
+    expect(fake.edited).toEqual([alice.id]);
     expect(fake.mailsTo("alice@example.com").at(-1)).toEqual(
       changedMail("alice@example.com", "alice.new@example.com"),
     );
@@ -462,23 +460,12 @@ describe("an account's change of address on Strapi", () => {
     expect(alice.email).toBe("alice@example.com");
   });
 
-  it("refuses a change asked for with the old password while the new one is being written", async () => {
+  it("refuses a link once the address has changed by another way, back to what it was too", async () => {
     const { fake, ask, resend, confirm } = setUp();
     const alice = fake.account("alice");
-    await fake.startPasswordWrite(alice);
-    expect((await ask(alice.id, "alice.new@example.com")).status).toBe(200);
-    const code = codeSentTo(fake, "alice.new@example.com");
-    await fake.finishPasswordWrite(alice, "a new passphrase");
-    expect((await resend(alice.id)).status).toBe(404);
-    expectRefusedLink(await confirm(code));
-    expect(alice.email).toBe("alice@example.com");
-  });
-
-  it("refuses a link followed while the password is being written, whether or not the write ends", async () => {
-    const { fake, ask, resend, confirm } = setUp();
-    const alice = fake.account("alice");
-    await fake.startPasswordWrite(alice);
     await ask(alice.id, "alice.new@example.com");
+    await fake.changeAddress(alice, "alice@elsewhere.example");
+    await fake.changeAddress(alice, "alice@example.com");
     expect((await resend(alice.id)).status).toBe(404);
     expectRefusedLink(await confirm(codeSentTo(fake, "alice.new@example.com")));
     expect(alice.email).toBe("alice@example.com");
@@ -492,36 +479,6 @@ describe("an account's change of address on Strapi", () => {
     // The old password matches the row read, so the change is asked for; it holds the stamp of
     // before the password change, read before the account.
     expect((await ask(alice.id, "alice.new@example.com", "password")).status).toBe(200);
-    expectRefusedLink(await confirm(codeSentTo(fake, "alice.new@example.com")));
-    expect(alice.email).toBe("alice@example.com");
-  });
-
-  it("warns, naming the account alone, of each request, resend or link that meets a password write under way, and answers as before", async () => {
-    const { fake, ask, resend, confirm } = setUp();
-    const alice = fake.account("alice");
-    await fake.startPasswordWrite(alice);
-    expect((await ask(alice.id, "alice.new@example.com")).status).toBe(200);
-    const code = codeSentTo(fake, "alice.new@example.com");
-    expect((await resend(alice.id)).status).toBe(404);
-    expectRefusedLink(await confirm(code));
-    const warning =
-      `The password stamp of account ${String(alice.id)} is unsettled, as a write of its password ` +
-      "is under way or did not finish: its changes of address cannot be confirmed until its password is written again";
-    expect(fake.warnings).toEqual([warning, warning, warning]);
-    expect(fake.logs).toEqual([]);
-  });
-
-  it("takes a stamp stored in any other shape for a write under way", async () => {
-    const { fake, ask, resend, confirm } = setUp();
-    const alice = fake.account("alice");
-    // A plain value, as an earlier build kept it.
-    fake.stamps.set(String(alice.id), "a".repeat(64));
-    expect(await passwordStampOf(fake.strapi, String(alice.id))).toEqual({
-      value: INITIAL_PASSWORD_STAMP,
-      settled: false,
-    });
-    expect((await ask(alice.id, "alice.new@example.com")).status).toBe(200);
-    expect((await resend(alice.id)).status).toBe(404);
     expectRefusedLink(await confirm(codeSentTo(fake, "alice.new@example.com")));
     expect(alice.email).toBe("alice@example.com");
   });
@@ -842,7 +799,7 @@ const php = spawnSync("php", ["-r", "echo PHP_VERSION;"], { encoding: "utf8" });
 const hasPhp = php.status === 0;
 const required = process.env.CI !== undefined && process.env.CI !== "";
 
-describe("the address check and the mails, on both targets", () => {
+describe("the address check, and the mails on both targets", () => {
   const vectors = JSON.parse(readFileSync(VECTORS, "utf8")) as {
     addresses: { address: string; normal: string | null }[];
   };
@@ -858,15 +815,14 @@ describe("the address check and the mails, on both targets", () => {
     expect(hasPhp).toBe(true);
   });
 
-  it.skipIf(!hasPhp)("strapi-php checks addresses, and words its mails, as Strapi does", () => {
-    const result = spawnSync("php", [file("./email-change-php.php"), VECTORS], {
+  it.skipIf(!hasPhp)("strapi-php words its mails as Strapi does", () => {
+    const result = spawnSync("php", [file("./email-change-php.php")], {
       encoding: "utf8",
     });
     if (result.status !== 0) throw new Error(`php failed: ${result.stderr}${result.stdout}`);
     const answers = JSON.parse(result.stdout) as Record<string, unknown>;
     const pair = (mail: { subject: string; text: string }) => [mail.subject, mail.text];
     expect(answers).toEqual({
-      addresses: vectors.addresses.map((v) => v.normal),
       lifetimeMinutes: LIFETIME_MINUTES,
       perHour: PER_HOUR,
       link: pair(linkMail("x", "https://site.example/account/email/?code=CODE", 30)),

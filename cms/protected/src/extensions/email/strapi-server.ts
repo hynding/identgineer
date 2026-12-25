@@ -2,16 +2,16 @@
 // email plugin, so this one is where the project's own boot code goes without replacing a file
 // camis writes. Every project loads the email plugin (users-permissions sends through it).
 import {
-  refuseTokensFromBeforeCredentialChanges,
-  type CredentialStrapiLike,
-} from "../../credential-change/credential-change";
-import {
   refuseInvisiblePropertyNames,
   type NameStrapiLike,
 } from "../../middlewares/require-visible-property-name";
+import {
+  replaceOldAccountStamps,
+  type AccountStampsStrapiLike,
+} from "../../upgrades/account-stamps";
 
 interface EmailPlugin {
-  bootstrap?: (deps: { strapi: CredentialStrapiLike & NameStrapiLike }) => unknown;
+  bootstrap?: (deps: { strapi: AccountStampsStrapiLike & NameStrapiLike }) => unknown;
 }
 
 export default (plugin: EmailPlugin): EmailPlugin => {
@@ -19,7 +19,7 @@ export default (plugin: EmailPlugin): EmailPlugin => {
   plugin.bootstrap = async (deps) => {
     await bootstrap?.(deps);
     // Before Strapi serves a request: its plugins bootstrap ahead of the server's start.
-    refuseTokensFromBeforeCredentialChanges(deps.strapi);
+    await replaceOldAccountStamps(deps.strapi);
     refuseInvisiblePropertyNames(deps.strapi);
   };
   return plugin;
