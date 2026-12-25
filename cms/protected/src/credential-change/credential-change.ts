@@ -23,9 +23,10 @@
 //
 // The request that makes a change holds the generation renewed after it, so the token it answers
 // with works at once. A password change is refused when the credentials have changed since it
-// checked the current password: users-permissions' own writes are each in a transaction here. Set up from the email plugin's extension
-// (src/extensions/email/strapi-server.ts), as camis writes src/index.ts and users-permissions' own
-// extension. Held to every order of steps by cms/tests/credential-change-interleavings.test.ts.
+// checked the current password: users-permissions' own writes are each in a transaction here. Set
+// up from the email plugin's extension (src/extensions/email/strapi-server.ts), as camis writes
+// src/index.ts and users-permissions' own extension. Held to every order of steps by
+// cms/tests/credential-change-interleavings.test.ts.
 //
 // An authenticated request costs one query more: the account's generation, or its session. A
 // request without a token, or with one users-permissions refuses, reads nothing.

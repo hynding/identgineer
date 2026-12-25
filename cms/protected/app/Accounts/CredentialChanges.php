@@ -29,8 +29,8 @@ use Laravel\Sanctum\Sanctum;
  *
  * A password is written only over the one it was read with: neither a password change nor a hash
  * brought to the configured cost (StrapiHashes), each checked with the old password, undoes a
- * change made meanwhile. It is written with the end of the sessions, in one transaction. Held to every point between two queries by
- * tests/Feature/Accounts/CredentialChangeTest.php.
+ * change made meanwhile. It is written with the end of the sessions, in one transaction. Held to
+ * every point between two queries by tests/Feature/Accounts/CredentialChangeTest.php.
  */
 final class CredentialChanges
 {
