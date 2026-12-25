@@ -60,9 +60,10 @@ const MIN_HEADING_LEVEL = 2;
  *   each form a field left empty or refused takes focus (the first one in error). A change of
  *   address asked for moves focus to the note that says where the link went; cancelling it, back
  *   to the new address's field; so does one made or cancelled in another tab, if focus was on what
- *   it replaced. Every session but the current device's has a button to sign it out, named with the device's name for a screen
- *   reader, and there is one to sign out everywhere. Once a session is signed out its row goes, and
- *   focus moves to the next session's button, else the previous one's, else the sessions heading.
+ *   it replaced. Every session but the current device's has a button to sign it out, named with the
+ *   device's name for a screen reader, and there is one to sign out everywhere. Once a session is
+ *   signed out its row goes, and focus moves to the next session's button, else the previous
+ *   one's, else the sessions heading.
  *   While signed out nothing here takes focus, and while the client does not know yet a skeleton
  *   stands in.
  * @a11yName Each field has a visible label and its error tied to it; the current device is marked

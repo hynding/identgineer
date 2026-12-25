@@ -401,6 +401,7 @@ test.describe("changing the address @account-flows", () => {
   test("shows it in the account's other tab at once, which is signed out once it is confirmed", async ({
     page,
     context,
+    baseURL,
   }) => {
     const backend = await fakeBackend(context);
     backend.addUser();
@@ -408,6 +409,7 @@ test.describe("changing the address @account-flows", () => {
     await openAccount(page, "/account/");
     await expect(page.locator("idg-profile").locator('[part="email-current"]')).toBeVisible();
     const other = await context.newPage();
+    const otherProblems = await watchPage(other, baseURL ?? "http://invalid");
     await openAccount(other, "/account/");
     const form = other.locator("idg-profile").locator('form[part="email"]');
     await form.getByLabel("New email address").fill(NEW_EMAIL);
@@ -426,6 +428,8 @@ test.describe("changing the address @account-flows", () => {
     await expect(page).toHaveURL((url) => url.pathname === "/account/sign-in/", {
       timeout: 10_000,
     });
+    await other.close();
+    expect(otherProblems).toEqual([]);
   });
 
   test("refuses a link used already, and changes nothing more", async ({ page, context }) => {
