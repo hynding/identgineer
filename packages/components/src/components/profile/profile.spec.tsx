@@ -544,9 +544,12 @@ describe("idg-profile looks up the waiting change of address again", () => {
     const listeners = new Set<() => void>();
     const client = {
       ...setup.client,
-      subscribeEmailChange: (listener: () => void) => {
-        listeners.add(listener);
-        return () => listeners.delete(listener);
+      pendingEmailChange: (watch?: { onChange: () => void; signal: AbortSignal }) => {
+        if (watch !== undefined) {
+          listeners.add(watch.onChange);
+          watch.signal.addEventListener("abort", () => listeners.delete(watch.onChange));
+        }
+        return setup.client.pendingEmailChange();
       },
       ...over,
     };
@@ -680,9 +683,10 @@ describe("idg-profile looks up the waiting change of address again", () => {
 
   it("and shows a look that succeeds after the first one failed", async () => {
     const failing = vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValue(null);
-    const { root, done, told } = await opened({ pendingEmailChange: failing });
+    const { root, done } = await opened({ pendingEmailChange: failing });
+    const watch = failing.mock.calls[0]?.[0] as { onChange: () => void };
     expect(shadowOf(root).querySelector(`${EMAIL_FORM} idg-alert`)).not.toBeNull();
-    told();
+    watch.onChange();
     await done();
     expect(failing).toHaveBeenCalledTimes(2);
     expect(shadowOf(root).querySelector(`${EMAIL_FORM} idg-alert`)).toBeNull();
