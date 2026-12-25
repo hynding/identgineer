@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Accounts\CredentialChanges;
 use App\Accounts\PropertyNames;
 use App\Deploy\BackupDatabaseCommand;
 use App\Deploy\DeploymentCheckCommand;
@@ -49,6 +50,7 @@ class AppServiceProvider extends ServiceProvider
     {
         ServerOwnedIngestKey::register();
         PropertyNames::register();
+        CredentialChanges::register();
         $handler = $this->app->make(ExceptionHandler::class);
         IngestDatabaseFailures::register($handler, servesRequests: ! $this->app->runningInConsole());
         // After the ingestion route's narrower line, which the first callback to answer keeps.

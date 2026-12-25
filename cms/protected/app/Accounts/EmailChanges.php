@@ -140,7 +140,8 @@ final class EmailChanges
         }
         $hash = hash('sha256', $code);
         try {
-            $done = DB::transaction(fn () => self::apply($hash));
+            // Again when the database undoes it for a deadlock, as with a refresh of the account's.
+            $done = DB::transaction(fn () => self::apply($hash), 3);
         } catch (UniqueConstraintViolationException) {
             // Another confirmation took the address (or the username it moves to) between this
             // one's check and its write; the transaction is undone, and the link is refused as one
@@ -184,9 +185,8 @@ final class EmailChanges
         if (mb_strtolower((string) $user->username) === mb_strtolower($oldAddress)) {
             $changes['username'] = $newAddress;
         }
+        // The new address ends every session and token of the account (CredentialChanges).
         $user->forceFill($changes)->save();
-        DB::table('strapi_sessions')->where('user_id', $user->getKey())->delete();
-        $user->tokens()->delete();
 
         return [$oldAddress, $newAddress];
     }
