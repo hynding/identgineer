@@ -91,7 +91,7 @@ anything, and `providerSignInUrl` throws it.
 | `dispose()`                                                           | none                                                       | stops timers and the cross-tab channel; see below                                                                                                        |
 
 The five methods of a change of address call the routes that camis generates for it
-(`accounts.emailChange`, [`cms/README.md`](../../cms/README.md#a-change-of-address)). An application
+(`accounts.emailChange`, `cms/README.md` "A change of address"). An application
 built when this repository had these routes written by hand needs no change: they answer the same.
 At most three mails an hour go to one new address; a request over that resolves as any other, and
 the link mailed last stays good.
