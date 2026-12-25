@@ -160,7 +160,7 @@ const list: FakeRoute = {
     const change = user.emailChange;
     // One that expired is listed until the next ask; a new password takes it away.
     const data =
-      change === undefined || change.password !== user.password
+      change?.password !== user.password
         ? []
         : [
             {
