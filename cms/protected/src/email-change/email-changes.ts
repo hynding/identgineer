@@ -49,7 +49,10 @@ export interface EmailChangeStrapiLike {
   db: {
     query(uid: string): Query;
     queryBuilder(uid: string): LockingRead;
-    transaction<T>(work: () => Promise<T>): Promise<T>;
+    transaction<T>(
+      work: (scope: { trx: { raw(sql: string): PromiseLike<unknown> } }) => Promise<T>,
+    ): Promise<T>;
+    readonly dialect: { readonly client: string };
   };
   documents(uid: string): { create(params: { data: Row }): Promise<Row> };
   plugin(name: "users-permissions"): {
@@ -424,7 +427,14 @@ export const createEmailChanges = ({ strapi, linkUrl, now = Date.now }: EmailCha
       const ownerId = (change.owner as Row | null | undefined)?.id ?? null;
       // Keyed by the address's hash, so the map holds no address.
       done = await oneAtATime(sha256(String(change.newEmail)), () =>
-        strapi.db.transaction(() => apply(hash, ownerId)),
+        strapi.db.transaction(async ({ trx }) => {
+          // At a default of repeatable read PostgreSQL would refuse a link that waited for another
+          // change of the account, so it runs at the level camis' own
+          // transactions do.
+          if (strapi.db.dialect.client === "postgres")
+            await trx.raw("SET TRANSACTION ISOLATION LEVEL READ COMMITTED");
+          return apply(hash, ownerId);
+        }),
       );
     } catch (error) {
       return unavailable(`the database failed (${errorName(error)})`);
