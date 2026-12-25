@@ -9,10 +9,11 @@ import { askedMail, changedMail, linkMail, takenMail, type Mail } from "./mail";
 // mailed to an address no account holds; the row keeps its SHA-256.
 //
 // camis gives an account a random stamp with every change of its password or address, whoever makes
-// it (src/accounts/sessions.ts of the generated project), and a change keeps a digest of the account's
-// id and of the stamp it was asked for under. The id, as an account whose credentials have never
-// changed has no stamp: without it such a change moved to another account would be as good there. The address is written through users-permissions' user service, which camis wraps
-// to end every session of the account and take back a reset code mailed to the old address.
+// it (src/accounts/sessions.ts of the generated project), and a change keeps a digest of the
+// account's id and of the stamp it was asked for under. The id, as an account whose credentials have
+// never changed has no stamp: without it such a change moved to another account would be as good
+// there. The address is written through users-permissions' user service, which camis wraps to end
+// every session of the account and take back a reset code mailed to the old address.
 
 export const LIFETIME_MINUTES = 30;
 export const PER_HOUR = 5;

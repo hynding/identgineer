@@ -235,12 +235,25 @@ held to `cms/tests/fixtures/property-summary-vectors.json`.
     compared again with `hash_equals` / `timingSafeEqual`; it works once, for 30 minutes, and only
     the latest one: a new request or a resend replaces the change, any other change of the password
     or the address voids it, whoever makes it, and the account's deletion deletes it (an owned
-    row). The change keeps a stamp of the account's credentials from when it was asked for
-    (`passwordStamp`): on Strapi the SHA-256 of the random stamp camis gives an account with every
-    such change (`camis_account_stamps`; 64 zeros for an account that has none), read before the
-    account; on strapi-php the SHA-256 of the password's hash and the address;
+    row). The change keeps a stamp of the account and its credentials from when it was asked for
+    (`passwordStamp`): on Strapi the SHA-256 of the account's id and the random stamp camis gives an
+    account with every such change (`camis_account_stamps`; nothing for an account that has none),
+    read before the account; on strapi-php the SHA-256 of the account's id, the password's hash and
+    the address. With the id in it, a change moved to another account is refused;
+  - only the server writes a change. On Strapi a role may hold rights on changes and none on
+    accounts (Strapi's own Editor does), and could otherwise give the change of an account of its
+    own to someone else's; so the document service, by which the Content Manager and Strapi's MCP
+    tools write, refuses to create, update or clone one with a 400 (`guardEmailChanges`). On
+    strapi-php the admin panel is for super administrators, and the id in the stamp refuses a moved
+    change;
+  - asking and confirming lock the account's row before they touch the change, the order in which an
+    account is deleted, so the two never deadlock: a request beside its account's deletion is 403
+    and a link is refused. No change is left without an account: strapi-php deletes an account's
+    with it, and on Strapi each deletion of an account deletes the changes it leaves ownerless;
   - an address held by another account is answered as any other, and the change is stored, but
-    that address is sent a notice and no code, and the confirmation refuses it;
+    that address is sent a notice and no code, and the confirmation refuses it. An address that is
+    only another account's username counts as held. The accounts that hold it are counted, not
+    looked up: a look-up would stop at the first match and answer sooner for a taken address;
   - the current address is told when a change is asked for and when it is made; a confirmed change
     sets the address (and the username, where it was the old address) and marks it confirmed. It is
     written holding the account's row, through what camis guards on each target (Strapi's user
@@ -281,7 +294,7 @@ held to `cms/tests/fixtures/property-summary-vectors.json`.
     generation: a token from before such a change would be taken there until it expires.
   - Strapi, refresh mode: nobody is signed out. A session is a row, and an old change deleted its.
   - A change of address waiting for its link (30 minutes at most) is refused and has to be asked for
-    again. On Strapi one of an account whose password and address had never changed stays good.
+    again, on both targets: its stamp is not made as before.
 
 - `PurgeExpiredEvents` (daily) deletes, for each property, the events older than its
   `retentionDays`. It deletes in bulk, so no per-entry webhook or lifecycle runs. A property whose

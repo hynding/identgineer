@@ -695,7 +695,9 @@ Limits that remain on Strapi, for this model:
 - `serverOwnedField @ Property.ingestKey` and `@ EmailChange.<newEmail, tokenHash, passwordStamp,
 expiresAt>` (Strapi): the content API and the Content Manager refuse a value for a field the
   server alone writes, but restoring a version from the content history (a paid feature) and a data
-  transfer still write one. strapi-php's admin and API refuse it, and its `ServerOwnedIngestKey`
+  transfer still write one. An `EmailChange` whole is the server's here: the document service
+  refuses every other writer, a restored version too, which leaves the data transfer
+  (`protected/README.md`). strapi-php's admin and API refuse it, and its `ServerOwnedIngestKey`
   model event refuses any other writer of the key.
 - `jsonMaxBytes @ Event.properties` and `mediaMimeTypes @ Profile.avatar`, `@ Seo.shareImage`
   (Strapi; Filament's form for the first): the bound or the MIME types hold on strapi-php's API,
