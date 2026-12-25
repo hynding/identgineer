@@ -22,7 +22,7 @@ import { askedMail, changedMail, linkMail, takenMail } from "../protected/src/em
 // The Strapi handlers of an account's change of address, against an in-memory Strapi: the same
 // rules and answers as strapi-php's (protected/tests/Feature/Accounts/EmailChangeTest.php), which
 // pnpm contract:live runs; the mails' words are held to strapi-php's below, and the whole flow runs on a
-// real Strapi in pnpm contract:strapi (cms/tests/strapi/accounts.strapi.test.ts).
+// real Strapi in pnpm contract:strapi (cms/tests/strapi/accounts.ts).
 
 const file = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 const VECTORS = file("./fixtures/email-address-vectors.json");
@@ -58,6 +58,9 @@ const fakeStrapi = () => {
   // The accounts written through the user service, which camis has end their sessions.
   const edited: number[] = [];
   const locked: unknown[] = [];
+  // What each transaction asks the database, in order: whatever is asked outside one is not here.
+  const transactions: string[][] = [];
+  let transaction: string[] | undefined;
   const dialect = { client: "sqlite" };
   const logs: string[] = [];
   // camis' stamps: a row an account whose password or address has changed.
@@ -93,6 +96,8 @@ const fakeStrapi = () => {
     }
   };
 
+  const asked = (what: string) => transaction?.push(what);
+
   const query = (uid: string) => {
     const rows = (): Row[] => {
       if (uid === USER) return [...users.values()] as unknown as Row[];
@@ -104,6 +109,7 @@ const fakeStrapi = () => {
         if (uid === USER && "$or" in where) throw new Error("a look-up that stops at the first");
         const found = await settled(() => {
           guard();
+          asked(`read ${uid}`);
           const row = rows().find((r) => matches(r, where));
           if (row === undefined) return null;
           if (uid === CHANGE && populate?.includes("owner")) {
@@ -123,11 +129,13 @@ const fakeStrapi = () => {
       count: ({ where }: { where: Row }) =>
         settled(() => {
           guard();
+          asked(`count ${uid}`);
           return rows().filter((r) => matches(r, where)).length;
         }),
       deleteMany: ({ where }: { where: Row }) =>
         settled(() => {
           guard();
+          asked(`delete ${uid}`);
           const doomed = rows().filter((r) => matches(r, where));
           for (const row of doomed) changes.splice(changes.indexOf(row), 1);
           return { count: doomed.length };
@@ -150,6 +158,7 @@ const fakeStrapi = () => {
             edit: (id: number, data: Partial<Account>) =>
               settled(() => {
                 guard();
+                asked(`write ${USER}`);
                 const user = users.get(id);
                 if (user === undefined) throw new Error(`no account ${String(id)}`);
                 write(user, data);
@@ -167,16 +176,21 @@ const fakeStrapi = () => {
 
   const lockingRead = (uid: string) => {
     let id: unknown;
+    let locks = false;
     const read = {
       select: () => read,
       where: (where: Row) => {
         id = where.id;
         return read;
       },
-      forUpdate: () => read,
+      forUpdate: () => {
+        locks = true;
+        return read;
+      },
       execute: () =>
         settled(() => {
-          locked.push([uid, id]);
+          asked(`${locks ? "lock" : "read"} ${uid}`);
+          if (locks) locked.push([uid, id]);
           beforeNextLock?.();
           beforeNextLock = undefined;
           return users.has(id as number) ? [{ id }] : [];
@@ -190,12 +204,20 @@ const fakeStrapi = () => {
       dialect,
       query,
       queryBuilder: lockingRead,
-      transaction: (work) => work({ trx: { raw: (sql) => settled(() => void locked.push(sql)) } }),
+      transaction: async (work) => {
+        transactions.push((transaction = []));
+        try {
+          return await work({ trx: { raw: (sql) => settled(() => void locked.push(sql)) } });
+        } finally {
+          transaction = undefined;
+        }
+      },
     },
     documents: (uid: string) => ({
       create: ({ data }: { data: Row }) =>
         settled(() => {
           guard();
+          asked(`create ${uid}`);
           expect(uid).toBe(CHANGE);
           const row = { id: nextId++, documentId: `doc${String(nextId)}`, ...data };
           changes.push(row);
@@ -244,6 +266,7 @@ const fakeStrapi = () => {
     mails,
     edited,
     locked,
+    transactions,
     dialect,
     logs,
     account,
@@ -390,6 +413,19 @@ describe("an account's change of address on Strapi", () => {
     expect(fake.mailsTo("alice@example.com").at(-1)).toEqual(
       changedMail("alice@example.com", "alice.new@example.com"),
     );
+  });
+
+  it("takes the account's row before anything else its transactions ask", async () => {
+    const { fake, ask, resend, confirm } = setUp();
+    const alice = fake.account("alice");
+    await ask(alice.id, "alice.new@example.com");
+    await resend(alice.id);
+    expect((await confirm(codeSentTo(fake, "alice.new@example.com"))).status).toBe(200);
+    expect(fake.transactions).toHaveLength(3);
+    for (const [first, ...rest] of fake.transactions) {
+      expect(first).toBe(`lock ${USER}`);
+      expect(rest).toContain(`delete ${CHANGE}`);
+    }
   });
 
   it("reads what is committed once it holds the account's row, whatever PostgreSQL's default is", async () => {

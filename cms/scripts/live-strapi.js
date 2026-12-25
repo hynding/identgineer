@@ -1,7 +1,7 @@
 // Generates the Strapi backend from this directory with a local camis checkout (CAMIS_DIR, as in
 // camis.js), installs it with npm and compiles it as `strapi build` would, without the admin panel,
 // then runs a command with IDENTITY_LIVE_STRAPI naming its folder: the live tests boot it in their
-// own process (cms/tests/live/strapi-accounts.live.test.ts). Everything it writes lives in
+// own process (cms/tests/strapi). Everything it writes lives in
 // cms/generated/live-strapi (git-ignored). npm resolves what the generated package.json names, with
 // no lock file; installed once, it is kept for the next run.
 //

@@ -165,6 +165,9 @@ export const describeAccounts = (mode: Mode): void => {
       },
     );
 
+    // The suite's SQLite compares any value with a number, where PostgreSQL refuses one that is none
+    // and would answer 500: here the answer is held to the 401 and the log to nothing of the token,
+    // which is not proof that no such value reaches a query.
     it("refuses a forged refresh token whatever account it names, and logs nothing of it", async () => {
       const written: string[] = [];
       const output = [process.stdout, process.stderr].map((stream) => {
@@ -336,6 +339,57 @@ export const describeAccounts = (mode: Mode): void => {
           },
         );
         expect(points).toBeGreaterThan(3);
+      },
+    );
+
+    it.each([
+      [
+        "an administrator deletes",
+        ([account]: readonly Account[]): Promise<Answer> =>
+          backend.call(
+            "DELETE",
+            `/content-manager/collection-types/${USER}/${String(account?.documentId)}`,
+            { token: administrator },
+          ),
+        1,
+      ],
+      [
+        "an administrator deletes with another",
+        (accounts: readonly Account[]): Promise<Answer> =>
+          backend.call("POST", `/content-manager/collection-types/${USER}/actions/bulkDelete`, {
+            body: { documentIds: accounts.map(({ documentId }) => documentId) },
+            token: administrator,
+          }),
+        2,
+      ],
+      [
+        "the query engine deletes in bulk",
+        async (accounts: readonly Account[]): Promise<Answer> => {
+          await backend.strapi.db
+            .query(USER)
+            .deleteMany({ where: { id: { $in: accounts.map(({ id }) => id) } } });
+          return { status: 200, body: {} };
+        },
+        2,
+      ],
+    ])(
+      "an account %s takes its waiting change of address along, and no other's",
+      async (_, remove, deleted) => {
+        const accounts = [await register(), await register(), await register()];
+        const addresses = accounts.map(({ name }) => `${name}@new.example`);
+        for (const account of accounts) await askForAddress(account, `${account.name}@new.example`);
+        // By the address: a change left ownerless is no account's.
+        const waiting = async () =>
+          (
+            await backend.strapi.db
+              .query(CHANGE)
+              .findMany({ where: { newEmail: { $in: addresses } } })
+          )
+            .map(({ newEmail }) => newEmail)
+            .sort();
+        expect(await waiting()).toEqual([...addresses].sort());
+        expect((await remove(accounts.slice(0, deleted))).status).toBe(200);
+        expect(await waiting()).toEqual(addresses.slice(deleted).sort());
       },
     );
 
