@@ -186,7 +186,7 @@ visitor:
   ingestion writes events.
 - The visitor's `user` id that the tracking SDK may send is never stored.
 - Events older than the property's `retentionDays` are deleted by the `PurgeExpiredEvents` daily
-  schedule.
+  schedule, which also deletes the changes of address past their time.
 
 ### Deviations from the brief
 
@@ -287,6 +287,9 @@ projects to (`protected/tests/Feature/Accounts/EmailChangeTest.php` and
 - at most `CAMIS_ACCOUNT_MAIL_PER_HOUR` mails an hour to one new address, whoever asks: one over it is
   skipped and answered as sent, and the link mailed last stays good. Strapi bounds nothing while the
   variable is unset;
+- two writes of one account that the database undoes for a deadlock say so: strapi-php answers a link
+  at once with 400 `ApplicationError` "try again", Strapi tries several times first. The link stays
+  good, and the client packages take the answer for a failure, not for a refused link;
 - a mail server that fails is 503 and keeps nothing. A mailbox of the old address that refuses its
   notice stops nothing, and is logged: a change must be possible for whoever lost that mailbox;
 - the server alone writes a change: an administrator reads and deletes one, and is refused (403) all

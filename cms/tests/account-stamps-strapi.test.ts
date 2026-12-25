@@ -73,6 +73,32 @@ describe("the generations this project kept before camis' stamps, on Strapi", ()
     expect(fake.kept()).toEqual(others);
   });
 
+  it("are left to another Strapi that boots at once and gives the stamp first", async () => {
+    const fake = fakeStrapi([changed(7)]);
+    const { query } = fake.strapi.db;
+    let refusals = 0;
+    fake.strapi.db.query = (uid) => ({
+      ...query(uid),
+      create: async () => {
+        // The other's transaction has ended: its stamp is there, and the old rows are gone.
+        refusals += 1;
+        await query(STAMP).create({ data: { account: 7, stamp: "the other's" } });
+        await query(STORE).deleteMany({ where: { key: { $startsWith: "plugin_" } } });
+        throw new Error("duplicate key value violates unique constraint");
+      },
+    });
+    await replaceOldAccountStamps(fake.strapi);
+    expect(refusals).toBe(1);
+    expect(fake.stamps()).toEqual([{ account: 7, stamp: "the other's" }]);
+    expect(fake.kept()).toEqual([]);
+  });
+
+  it("stop the boot when they cannot be replaced: an old token would be taken again", async () => {
+    const fake = fakeStrapi([changed(7)]);
+    fake.strapi.db.transaction = () => Promise.reject(new Error("no such table"));
+    await expect(replaceOldAccountStamps(fake.strapi)).rejects.toThrow("no such table");
+  });
+
   it("are replaced as the email plugin boots, after its own bootstrap", async () => {
     const fake = fakeStrapi([changed(7)]);
     let found: unknown;

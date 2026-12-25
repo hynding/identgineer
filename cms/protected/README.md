@@ -214,8 +214,9 @@ held to `cms/tests/fixtures/property-summary-vectors.json`.
 - A change of address (`EmailChange`) is camis' own (`accounts.emailChange` in `camis.json`): its
   routes, its type and table, its rules, and the grants of each role on it are generated, and
   nothing here adds to them. [`cms/README.md`](../README.md#a-change-of-address) says what this
-  project relies on and which tests hold it. What is left here is the production check, which
-  refuses to serve while `CAMIS_EMAIL_CHANGE_URL` is set to a page camis would not link to
+  project relies on and which tests hold it. What is left here is the daily purge
+  (`PurgeExpiredEvents`, below), the production check, which refuses to serve while
+  `CAMIS_EMAIL_CHANGE_URL` is set to a page camis would not link to
   (`app/Security/DeploymentCheck.php`), and the migration that takes over a database from before
   ([Upgrading](#upgrading)).
 - No session outlives a change of its account's password or address, whoever makes it, and no
@@ -229,8 +230,10 @@ held to `cms/tests/fixtures/property-summary-vectors.json`.
   for each way it issues tokens). What is left: a password or an address written past the `User` model or Strapi's
   query engine (SQL, a data transfer import) ends nothing.
 
-- `PurgeExpiredEvents` (daily) deletes, for each property, the events older than its
-  `retentionDays`. It deletes in bulk, so no per-entry webhook or lifecycle runs. A property whose
+- `PurgeExpiredEvents` (daily) deletes the changes of address past their 30 minutes. camis deletes
+  them only as any account asks for one, so on a quiet service their addresses would stay in clear:
+  here a day at most, where the schedule runs every day. It then deletes, for each property, the
+  events older than its `retentionDays`. It deletes in bulk, so no per-entry webhook or lifecycle runs. A property whose
   `retentionDays` is below 1 or not a whole number (only a row written past the model's 1 to 400)
   keeps every event, on both targets.
 
@@ -277,7 +280,8 @@ Held by `tests/Feature/Accounts/EmailChangeUpgradeTest.php` and `cms/tests/strap
   account in the core store (`plugin_credential-changes_<id>`), which camis does not read, and
   camis takes a token without a stamp while the account has none; so at boot, before a request is
   served, each of those accounts gets a camis stamp and the old rows are deleted
-  (`src/upgrades/account-stamps.ts`; it does nothing at later boots). Without it a token from
+  (`src/upgrades/account-stamps.ts`; it does nothing at later boots, and of several processes that boot
+  at once one does it). Without it a token from
   before that change would be taken again. Going back to the old version afterwards, it finds no
   generation: a token from before such a change would be taken there until it expires.
 - Strapi, refresh mode: nobody is signed out. A session is a row, and an old change deleted its.

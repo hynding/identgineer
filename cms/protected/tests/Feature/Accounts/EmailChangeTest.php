@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Accounts;
 
+use App\Hooks\PurgeExpiredEvents;
 use App\Models\EmailChange;
 use App\Models\User;
 use App\Support\StrapiAccounts;
 use App\Support\StrapiError;
+use Closure;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Events\TransactionBeginning;
@@ -17,6 +19,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Testing\TestResponse;
 use PDO;
+use PDOException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Mailer\Exception\TransportException;
 use Symfony\Component\Mailer\SentMessage;
@@ -403,7 +406,13 @@ final class EmailChangeTest extends TestCase
         });
     }
 
-    public function test_asking_and_confirming_read_what_is_committed_whatever_postgresql_s_default_is(): void
+    /**
+     * Runs $work on a new database of its own, outside the transaction each test is in: only there is
+     * a transaction of the app the outermost one, whose isolation it sets and which it runs again.
+     *
+     * @param  Closure(NamedPostgres): void  $work
+     */
+    private function onADatabaseOfItsOwn(Closure $work): void
     {
         $suites = DB::getDefaultConnection();
         config(['database.connections.named' => ['driver' => 'named', 'name' => 'named', 'foreign_key_constraints' => true]]);
@@ -412,35 +421,94 @@ final class EmailChangeTest extends TestCase
         try {
             $this->artisan('migrate', ['--database' => 'named'])->assertSuccessful();
             $this->seed(RolePermissionSeeder::class);
-            $token = $this->token('alice');
-
             $connection = DB::connection();
             $this->assertInstanceOf(NamedPostgres::class, $connection);
-            $connection->named = true;
-            /** @var list<list<string>> $transactions */
-            $transactions = [];
-            Event::listen(function (TransactionBeginning $began) use (&$transactions): void {
-                if ($began->connection->transactionLevel() === 1) {
-                    $transactions[] = [];
-                }
-            });
-            DB::listen(function (QueryExecuted $query) use (&$transactions, $connection): void {
-                if ($connection->transactionLevel() > 0) {
-                    $transactions[array_key_last($transactions)][] = $query->sql;
-                }
-            });
-            $this->ask($token, 'alice.new@example.com')->assertOk();
-            $this->confirm($this->codeSentTo('alice.new@example.com'))->assertOk();
-
-            // At a default of repeatable read, one that waited for the account's row would be refused.
-            $ours = array_values(array_filter($transactions, static fn (array $sent) => str_contains(implode(';', $sent), 'email_changes')));
-            $this->assertCount(2, $ours);
-            foreach ($ours as $sent) {
-                $this->assertSame('SET TRANSACTION ISOLATION LEVEL READ COMMITTED', $sent[0]);
-            }
+            $work($connection);
         } finally {
             DB::setDefaultConnection($suites);
         }
+    }
+
+    /**
+     * What alice's request for a change, and then her link, each send in their transaction.
+     *
+     * @return array{list<string>, list<string>}
+     */
+    private function transactionsOfAChange(string $token): array
+    {
+        $outside = DB::transactionLevel();
+        /** @var list<list<string>> $transactions */
+        $transactions = [];
+        Event::listen(function (TransactionBeginning $began) use (&$transactions, $outside): void {
+            if ($began->connection->transactionLevel() === $outside + 1) {
+                $transactions[] = [];
+            }
+        });
+        DB::listen(function (QueryExecuted $query) use (&$transactions, $outside): void {
+            if (DB::transactionLevel() > $outside && $transactions !== []) {
+                $transactions[array_key_last($transactions)][] = $query->sql;
+            }
+        });
+        $this->ask($token, 'alice.new@example.com')->assertOk();
+        $this->confirm($this->codeSentTo('alice.new@example.com'))->assertOk();
+        $ours = array_values(array_filter($transactions, static fn (array $sent) => str_contains(implode(';', $sent), 'email_changes')));
+        $this->assertCount(2, $ours);
+
+        return $ours;
+    }
+
+    public function test_asking_and_confirming_read_what_is_committed_whatever_postgresql_s_default_is(): void
+    {
+        $this->onADatabaseOfItsOwn(function (NamedPostgres $connection): void {
+            $token = $this->token('alice');
+            $connection->named = true;
+            // At a default of repeatable read, one that waited for the account's row would be refused.
+            foreach ($this->transactionsOfAChange($token) as $sent) {
+                $this->assertSame('SET TRANSACTION ISOLATION LEVEL READ COMMITTED', $sent[0]);
+            }
+        });
+    }
+
+    public function test_asking_and_confirming_take_the_account_s_row_before_anything_of_the_change(): void
+    {
+        [$asked, $confirmed] = $this->transactionsOfAChange($this->token('alice'));
+        foreach ([$asked, $confirmed] as $sent) {
+            // MySQL's lock, and the write by which camis takes it on the others.
+            $this->assertMatchesRegularExpression('/^(select .+ from `users` .+ for update|update "users" set "id" = \\? where "id" = \\?)$/', $sent[0]);
+        }
+    }
+
+    public function test_a_link_whose_transaction_the_database_undoes_for_a_deadlock_says_to_try_again_and_stays_good(): void
+    {
+        $this->onADatabaseOfItsOwn(function (NamedPostgres $connection): void {
+            $deadlock = true;
+            $connection->beforeExecuting(function (string $sql) use (&$deadlock): void {
+                if ($deadlock && preg_match('/^update "users" set "email"/', $sql) === 1) {
+                    $deadlock = false;
+                    throw new PDOException('SQLSTATE[40001]: Serialization failure: 1213 Deadlock found when trying to get lock; try restarting transaction');
+                }
+            });
+            $this->ask($this->token('alice'), 'alice.new@example.com')->assertOk();
+            $code = $this->codeSentTo('alice.new@example.com');
+            // Not the ValidationError of a code that is no good, which the identity client takes for one.
+            $this->confirm($code)->assertStatus(400)->assertJsonPath('error.name', 'ApplicationError');
+            $this->assertFalse($deadlock);
+            $this->assertSame(['alice@example.com'], User::query()->pluck('email')->all());
+            $this->confirm($code)->assertOk();
+            $this->assertSame(['alice.new@example.com'], User::query()->pluck('email')->all());
+        });
+    }
+
+    public function test_the_daily_purge_takes_the_changes_past_their_time_and_no_other(): void
+    {
+        $this->ask($this->token('alice'), 'alice.new@example.com')->assertOk();
+        $this->travel(31)->minutes();
+        $this->ask($this->token('bob'), 'bob.new@example.com')->assertOk();
+
+        (new PurgeExpiredEvents)->run();
+
+        $this->assertSame(['bob.new@example.com'], EmailChange::query()->pluck('new_email')->all());
+        $this->confirm($this->codeSentTo('bob.new@example.com'))->assertOk();
     }
 
     public function test_the_look_for_an_address_in_use_reads_every_account_whether_it_finds_one_or_not(): void

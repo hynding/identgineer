@@ -32,10 +32,11 @@ describe("IssueIngestKey on Strapi", () => {
 });
 
 describe("PurgeExpiredEvents on Strapi", () => {
-  it("deletes each property's events older than its retentionDays", async () => {
+  it("deletes each property's events older than its retentionDays, and the changes of address past their time", async () => {
     const now = Date.parse("2026-03-10T12:00:00.000Z");
     vi.useFakeTimers({ now });
     const deletes: Record<string, unknown>[] = [];
+    const changes: Record<string, unknown>[] = [];
     const strapi: QueryEngineLike = {
       db: {
         query: (uid) => ({
@@ -47,8 +48,11 @@ describe("PurgeExpiredEvents on Strapi", () => {
             ]);
           },
           deleteMany: (params) => {
-            expect(uid).toBe("api::event.event");
-            deletes.push(params);
+            if (uid === "api::email-change.email-change") changes.push(params);
+            else {
+              expect(uid).toBe("api::event.event");
+              deletes.push(params);
+            }
             return Promise.resolve({ count: 1 });
           },
         }),
@@ -59,6 +63,7 @@ describe("PurgeExpiredEvents on Strapi", () => {
     } finally {
       vi.useRealTimers();
     }
+    expect(changes).toEqual([{ where: { expiresAt: { $lte: new Date(now).toISOString() } } }]);
     expect(deletes).toHaveLength(2);
     const cutoffs = deletes.map((params) => {
       const where = params.where as { property: { id: number }; occurredAt: { $lt: string } };
