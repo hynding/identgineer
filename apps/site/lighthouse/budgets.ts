@@ -83,7 +83,8 @@ export const PAGE_BUDGETS: Readonly<Record<string, PageBudget>> = {
   "/sandbox/identity/": {
     reason:
       "The page runs the identity demo, whose flows and requests load the identity client: " +
-      "143,545 bytes of JavaScript in every run, over the 133,778 of any page without limits of " +
+      "143,545 bytes of JavaScript in every run when its limit was set, 144,104 since the profile " +
+      "looks the change of address up again, over the 133,778 of any page without limits of " +
       "its own; its limit was raised by the formula for the change of address and account " +
       "deletion in idg-profile (issue 89), which the demo's profile shows. It loads a stylesheet " +
       "of its own besides the tokens, the site's and the table cards' (assets/demo.css, 5,617 " +
@@ -118,7 +119,7 @@ export const PAGE_BUDGETS: Readonly<Record<string, PageBudget>> = {
   "/sandbox/": {
     reason:
       `${SANDBOX_FRAME_LOAD}166,798 bytes of JavaScript and 30,488 of style in every run, ` +
-      "the frame's included, and its document with the page's: 93,612 bytes, the page holding " +
+      "the frame's included, and its document with the page's: 93,654 bytes, the page holding " +
       "the catalogue of every component the sandbox previews and the frame a catalogue of its own. " +
       "Its document's limit was raised by the formula for the change of address and account " +
       "deletion in idg-profile (issue 89), whose parts, events and keyboard the catalogue describes.",
@@ -147,7 +148,8 @@ export const PAGE_BUDGETS: Readonly<Record<string, PageBudget>> = {
   "/components/idg-profile/": {
     reason:
       "The page's example draws the profile, whose code is loaded for it: 135,420 bytes of " +
-      "JavaScript in every run, over the 133,778 of any page without limits of its own. Its limit " +
+      "JavaScript in every run when its limit was set, 135,979 since it looks the change of " +
+      "address up again, over the 133,778 of any page without limits of its own. Its limit " +
       "was raised by the formula for the change of address and account deletion in idg-profile " +
       "(issue 89), the parts of the profile the page documents.",
     limits: { javascriptBytes: 136_800 },

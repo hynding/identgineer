@@ -74,7 +74,7 @@ anything, and `providerSignInUrl` throws it.
 | `changePassword({ currentPassword, password, passwordConfirmation })` | `POST /api/auth/change-password`                           | nothing; the session continues on new tokens                                                                                                             |
 | `deleteAccount({ password })`                                         | `DELETE /api/users/me` (camis)                             | nothing; the account, its own content (its properties' events and consent records too), sessions and tokens are gone, and the tab is signed out (`user`) |
 | `requestEmailChange({ email, password })`                             | `POST /api/account/email-change`                           | `{ email, expiresAt }`: the change waits for the link mailed to `email` (the same answer if it is taken)                                                 |
-| `pendingEmailChange()`                                                | `GET /api/email-changes`                                   | the change waiting, or `null`                                                                                                                            |
+| `pendingEmailChange(watch?)`                                          | `GET /api/email-changes`                                   | the change waiting, or `null`; `watch.onChange` is called when another tab changes it (see "Cross-tab" below)                                            |
 | `resendEmailChange()`                                                 | `POST /api/account/email-change/resend`                    | the change with a new link (the earlier stops working), or `null` if none waits                                                                          |
 | `cancelEmailChange()`                                                 | `DELETE /api/email-changes/{documentId}`                   | nothing; no change waits                                                                                                                                 |
 | `confirmEmailChange({ code })`                                        | `POST /api/account/email-change/confirm` (no token)        | `{ email }`; every session of the account is ended, so a signed-in tab is signed out                                                                     |
@@ -270,7 +270,11 @@ other tabs drop their tokens and announce `reason: "other-tab"`. A sign-in posts
 `{ type: "signed-in" }`: a signed-out tab then runs `restore()` and picks the session up from the
 cookie, and a signed-in tab holding no refresh token of its own refreshes from the cookie at once,
 which signs it out with `user-changed` if the other tab signed in as someone else. No token or user
-is sent, and any other message is ignored.
+is sent, and any other message is ignored. A change of address asked for, sent again, cancelled or
+confirmed posts an empty notice on a channel of its own, named after the CMS's address
+(`identgineer-email-change <address>`, whatever `channelName` is);
+`pendingEmailChange({ onChange, signal })` calls `onChange` for each notice of another tab until
+`signal` aborts, and asks nothing again by itself.
 
 **Sign-out.** `signOut` is the strongest operation. At once it signs out locally and cancels every
 sign-in, restore and re-check asked for before it, so none of them can leave the tab signed in.

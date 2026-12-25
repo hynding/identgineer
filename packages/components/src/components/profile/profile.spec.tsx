@@ -518,6 +518,240 @@ describe("idg-profile address change", () => {
   });
 });
 
+describe("idg-profile looks up the waiting change of address again", () => {
+  const LATER = 5_000;
+  let hidden = false;
+
+  beforeEach(() => {
+    hidden = false;
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden });
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(document, "hidden");
+  });
+
+  const show = (visible: boolean) => {
+    hidden = !visible;
+    document.dispatchEvent(new Event("visibilitychange"));
+  };
+
+  /** Signed in with the profile drawn, `told` standing for another tab's notice. */
+  async function opened(over: Record<string, unknown> = {}) {
+    const setup = await signedIn();
+    const other = setup.makeClient();
+    await other.signIn({ identifier: "ada", password: PASSWORD });
+    const listeners = new Set<() => void>();
+    const client = {
+      ...setup.client,
+      pendingEmailChange: (watch?: { onChange: () => void; signal: AbortSignal }) => {
+        if (watch !== undefined) {
+          listeners.add(watch.onChange);
+          watch.signal.addEventListener("abort", () => listeners.delete(watch.onChange));
+        }
+        return setup.client.pendingEmailChange();
+      },
+      ...over,
+    };
+    const rendered = await render(<idg-profile />);
+    const root = rendered.root as ProfileElement;
+    root.clock = setup.clock;
+    root.client = client;
+    const done = () => settle(rendered.waitForChanges);
+    await done();
+    const looks = () =>
+      setup.api.requests.filter(
+        (request) => request.method === "GET" && request.path.startsWith("/api/email-changes"),
+      ).length;
+    const told = () => {
+      for (const listener of listeners) listener();
+    };
+    return { ...setup, other, client, root, done, looks, told, listeners };
+  }
+
+  it("when the tab becomes visible, and not when it is hidden", async () => {
+    const { other, root, done, looks, clock } = await opened();
+    expect(looks()).toBe(1);
+    clock.advance(LATER);
+    await other.requestEmailChange({ email: NEW_EMAIL, password: PASSWORD });
+    show(false);
+    await done();
+    expect(looks()).toBe(1);
+    show(true);
+    await done();
+    expect(looks()).toBe(2);
+    expect(textOf(root, '[part="email-pending"]')).toContain(NEW_EMAIL);
+  });
+
+  it("when another tab says it changed: a change asked for, then one cancelled", async () => {
+    const { other, root, done, told } = await opened();
+    await other.requestEmailChange({ email: NEW_EMAIL, password: PASSWORD });
+    told();
+    await done();
+    expect(textOf(root, '[part="email-pending"]')).toContain(NEW_EMAIL);
+    await other.cancelEmailChange();
+    told();
+    await done();
+    expect(shadowOf(root).querySelector('[part="email-pending"]')).toBeNull();
+    expect(shadowOf(root).querySelector(EMAIL_FORM)).not.toBeNull();
+  });
+
+  it("at most once in five seconds however often the tab is shown, the last time included", async () => {
+    const { done, looks, clock } = await opened();
+    for (let turn = 0; turn < 20; turn += 1) {
+      show(false);
+      show(true);
+    }
+    await done();
+    expect(looks()).toBe(1);
+    clock.advance(LATER);
+    await done();
+    expect(looks()).toBe(2);
+    clock.advance(10 * LATER);
+    await done();
+    expect(looks()).toBe(2);
+    show(false);
+    show(true);
+    show(false);
+    show(true);
+    await done();
+    expect(looks()).toBe(3);
+    // The look owed for the second showing waits for the tab to be seen again.
+    show(false);
+    clock.advance(LATER);
+    await done();
+    expect(looks()).toBe(3);
+  });
+
+  it("once a hidden tab told of a change is seen, at once, for however many notices", async () => {
+    const { done, looks, told } = await opened();
+    show(false);
+    told();
+    told();
+    told();
+    await done();
+    expect(looks()).toBe(1);
+    show(true);
+    await done();
+    expect(looks()).toBe(2);
+  });
+
+  it("one look at a time: notices during a look ask for one more", async () => {
+    const { api, done, looks, told } = await opened();
+    const release = api.holdNext("GET", "/api/email-changes");
+    told();
+    await done();
+    told();
+    told();
+    await done();
+    expect(looks()).toBe(2);
+    release();
+    await done();
+    expect(looks()).toBe(3);
+  });
+
+  it("without drawing anything while it looks, nor when the answer is the same", async () => {
+    const { api, client, root, done, told, looks } = await opened();
+    await client.requestEmailChange({ email: NEW_EMAIL, password: PASSWORD });
+    told();
+    await done();
+    const before = shadowOf(root).querySelector('[part="email-waiting"]');
+    expect(before).not.toBeNull();
+    const markup = shadowOf(root).innerHTML;
+    const release = api.holdNext("GET", "/api/email-changes");
+    told();
+    await done();
+    expect(shadowOf(root).innerHTML).toBe(markup);
+    release();
+    await done();
+    expect(looks()).toBe(3);
+    expect(shadowOf(root).innerHTML).toBe(markup);
+    expect(shadowOf(root).querySelector('[part="email-waiting"]')).toBe(before);
+  });
+
+  it("and keeps what is shown when the look fails", async () => {
+    const { api, client, root, done, told } = await opened();
+    await client.requestEmailChange({ email: NEW_EMAIL, password: PASSWORD });
+    told();
+    await done();
+    api.respondNext("GET", "/api/email-changes", "network-error");
+    told();
+    await done();
+    expect(textOf(root, '[part="email-pending"]')).toContain(NEW_EMAIL);
+    expect(shadowOf(root).querySelector("idg-alert")).toBeNull();
+  });
+
+  it("and shows a look that succeeds after the first one failed", async () => {
+    const failing = vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValue(null);
+    const { root, done } = await opened({ pendingEmailChange: failing });
+    const watch = failing.mock.calls[0]?.[0] as { onChange: () => void };
+    expect(shadowOf(root).querySelector(`${EMAIL_FORM} idg-alert`)).not.toBeNull();
+    watch.onChange();
+    await done();
+    expect(failing).toHaveBeenCalledTimes(2);
+    expect(shadowOf(root).querySelector(`${EMAIL_FORM} idg-alert`)).toBeNull();
+  });
+
+  it("and leaves the form with an address or a password typed in it as it is", async () => {
+    const { other, root, done, told } = await opened();
+    fill(root, { newEmail: "another@example.com" });
+    await other.requestEmailChange({ email: NEW_EMAIL, password: PASSWORD });
+    told();
+    await done();
+    expect(control(root, "newEmail").value).toBe("another@example.com");
+    expect(shadowOf(root).querySelector('[part="email-pending"]')).toBeNull();
+    fill(root, { newEmail: "" });
+    told();
+    await done();
+    expect(textOf(root, '[part="email-pending"]')).toContain(NEW_EMAIL);
+  });
+
+  it("after a request of its own under way, whose answer is the one that counts", async () => {
+    const { api, root, done, told, looks } = await opened();
+    const release = api.holdNext("POST", "/api/account/email-change");
+    fill(root, { newEmail: NEW_EMAIL, emailPassword: PASSWORD });
+    submit(root, EMAIL_FORM);
+    await done();
+    told();
+    await done();
+    expect(looks()).toBe(1);
+    release();
+    await done();
+    expect(looks()).toBe(2);
+    expect(textOf(root, '[part="email-pending"]')).toContain(NEW_EMAIL);
+  });
+
+  it("never once signed out, taken out of the page, or left without its client", async () => {
+    for (const end of ["sign-out", "removed", "no client"] as const) {
+      const { client, root, done, looks, told, listeners, clock } = await opened();
+      show(true);
+      if (end === "sign-out") await client.signOut();
+      else if (end === "removed") removeHost(root);
+      else root.client = undefined;
+      await done();
+      const before = looks();
+      expect(listeners.size, end).toBe(0);
+      clock.advance(LATER);
+      show(false);
+      show(true);
+      told();
+      clock.advance(LATER);
+      await done();
+      expect(looks(), end).toBe(before);
+    }
+  });
+
+  it("never for a client that offers no change of address", async () => {
+    const { done, looks, listeners, clock } = await opened({ requestEmailChange: undefined });
+    const before = looks();
+    expect(listeners.size).toBe(0);
+    clock.advance(LATER);
+    show(true);
+    await done();
+    expect(looks()).toBe(before);
+  });
+});
+
 describe("idg-profile sessions", () => {
   it("lists the sessions, this one marked, and signs another out", async () => {
     const { client, makeClient } = await signedIn();

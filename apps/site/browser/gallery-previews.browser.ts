@@ -1,5 +1,6 @@
 import { REGISTRY, type VariationAxis } from "@identgineer/variations";
 import type { Page } from "@playwright/test";
+import { drawnScreenshot } from "@identgineer/components/browser/drawn-screenshot";
 import { COMBINATIONS } from "../src/gallery/gallery-records";
 import { countsLine } from "../src/gallery/gallery-counts";
 import { expect, test } from "./fixtures";
@@ -303,7 +304,7 @@ test.describe("the gallery's previews", () => {
     }
     const frames = new Set<string>();
     for (let index = 0; index < COMBINATIONS.length; index += 1) {
-      frames.add((await previews.nth(index).screenshot()).toString("base64"));
+      frames.add((await drawnScreenshot(previews.nth(index))).toString("base64"));
     }
     expect(frames.size).toBe(COMBINATIONS.length);
   });

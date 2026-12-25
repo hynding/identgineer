@@ -10,32 +10,33 @@ camis has one protected directory for all targets, so a PHP file placed here is 
 the Strapi project and a TypeScript file into the Laravel app. Both are inert in the other target.
 Keep each language under the path its own target expects:
 
-| What                               | strapi-php (Laravel) path                                                    | Strapi path                                                               |
-| ---------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `IngestEvent` endpoint             | `app/Hooks/IngestEvent.php`                                                  | `src/api/event/controllers/ingest-event.ts`                               |
-| Its parts (validation, rows)       | `app/Ingest/*.php`                                                           | `src/ingest/*.ts`                                                         |
-| Its limits                         | `config/ingest.php`                                                          | `src/ingest/settings.ts`                                                  |
-| `PropertySummary` endpoint         | `app/Hooks/PropertySummary.php`                                              | `src/api/property/controllers/property-summary.ts`                        |
-| Its parts (range, SQL, figures)    | `app/Summary/*.php`                                                          | `src/summary/*.ts`                                                        |
-| `IssueIngestKey` hook (Property)   | `app/Hooks/IssueIngestKey.php`                                               | `src/hooks/issue-ingest-key.ts`                                           |
-| `RotateIngestKey` endpoint         | `app/Hooks/RotateIngestKey.php`                                              | `src/api/property/controllers/rotate-ingest-key.ts`                       |
-| `LimitPropertiesPerOwner` (create) | `app/Hooks/LimitPropertiesPerOwner.php`                                      | `src/middlewares/limit-properties-per-owner.ts`                           |
-| `RequireVisiblePropertyName`       | `app/Hooks/RequireVisiblePropertyName.php`, `app/Accounts/PropertyNames.php` | `src/middlewares/require-visible-property-name.ts`                        |
-| The key kept on a model save       | `app/Ingest/ServerOwnedIngestKey.php`                                        | — (Strapi's Content Manager can still change it: `serverOwnedField`)      |
-| `PurgeExpiredEvents` schedule      | `app/Hooks/PurgeExpiredEvents.php`                                           | `src/cron/purge-expired-events.ts`                                        |
-| `RequestEmailChange` endpoint      | `app/Hooks/RequestEmailChange.php`                                           | `src/api/email-change/controllers/request-email-change.ts`                |
-| `ResendEmailChange` endpoint       | `app/Hooks/ResendEmailChange.php`                                            | `src/api/email-change/controllers/resend-email-change.ts`                 |
-| `ConfirmEmailChange` endpoint      | `app/Hooks/ConfirmEmailChange.php`                                           | `src/api/email-change/controllers/confirm-email-change.ts`                |
-| Their rules and mails              | `app/Accounts/EmailChange{s,Mail}.php`, `config/account.php`                 | `src/email-change/{email-changes,mail}.ts`                                |
-| Handler tests (PHPUnit)            | `tests/Feature/{Ingest,Summary,Accounts}/*.php`                              | — (Vitest, `cms/tests/ingest-*.test.ts`, `cms/tests/summary-*.test.ts`)   |
-| Extra API routes (strapi-php only) | `routes/api-custom.php`                                                      | —                                                                         |
-| Response headers, production check | `app/Security/*.php`, `config/security-txt.php`                              | — (Strapi's own `strapi::security`; `cms/README.md`, "Backend hardening") |
-| Deploy commands and release header | `app/Deploy/*.php`, tests in `tests/Feature/Deploy/*.php`                    | — (`docs/DEPLOY.md`)                                                      |
-| Apache rules (strapi-php only)     | `.htaccess`, `public/.htaccess`                                              | — (inert)                                                                 |
-| Web routes (strapi-php only)       | `routes/web.php`: none, so the root answers 404                              | —                                                                         |
-| Front controller (strapi-php only) | `public/index.php`: the headers before anything can fail                     | —                                                                         |
-| App settings (strapi-php only)     | `config/app.php`: debug only in a development environment                    | — (inert)                                                                 |
-| Live contract aid (strapi-php)     | `app/Testing/ProviderThatFailsToRegister.php`                                | —                                                                         |
+| What                                   | strapi-php (Laravel) path                                                    | Strapi path                                                               |
+| -------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `IngestEvent` endpoint                 | `app/Hooks/IngestEvent.php`                                                  | `src/api/event/controllers/ingest-event.ts`                               |
+| Its parts (validation, rows)           | `app/Ingest/*.php`                                                           | `src/ingest/*.ts`                                                         |
+| Its limits                             | `config/ingest.php`                                                          | `src/ingest/settings.ts`                                                  |
+| `PropertySummary` endpoint             | `app/Hooks/PropertySummary.php`                                              | `src/api/property/controllers/property-summary.ts`                        |
+| Its parts (range, SQL, figures)        | `app/Summary/*.php`                                                          | `src/summary/*.ts`                                                        |
+| `IssueIngestKey` hook (Property)       | `app/Hooks/IssueIngestKey.php`                                               | `src/hooks/issue-ingest-key.ts`                                           |
+| `RotateIngestKey` endpoint             | `app/Hooks/RotateIngestKey.php`                                              | `src/api/property/controllers/rotate-ingest-key.ts`                       |
+| `LimitPropertiesPerOwner` (create)     | `app/Hooks/LimitPropertiesPerOwner.php`                                      | `src/middlewares/limit-properties-per-owner.ts`                           |
+| `RequireVisiblePropertyName`           | `app/Hooks/RequireVisiblePropertyName.php`, `app/Accounts/PropertyNames.php` | `src/middlewares/require-visible-property-name.ts`                        |
+| The key kept on a model save           | `app/Ingest/ServerOwnedIngestKey.php`                                        | — (camis' own guard in the API and the Content Manager)                   |
+| `PurgeExpiredEvents` schedule          | `app/Hooks/PurgeExpiredEvents.php`                                           | `src/cron/purge-expired-events.ts`                                        |
+| `RequestEmailChange` endpoint          | `app/Hooks/RequestEmailChange.php`                                           | `src/api/email-change/controllers/request-email-change.ts`                |
+| `ResendEmailChange` endpoint           | `app/Hooks/ResendEmailChange.php`                                            | `src/api/email-change/controllers/resend-email-change.ts`                 |
+| `ConfirmEmailChange` endpoint          | `app/Hooks/ConfirmEmailChange.php`                                           | `src/api/email-change/controllers/confirm-email-change.ts`                |
+| Their rules and mails                  | `app/Accounts/EmailChange{s,Mail}.php`, `config/account.php`                 | `src/email-change/{email-changes,mail}.ts`                                |
+| Accounts from before camis' own stamps | — (nothing to take over)                                                     | `src/upgrades/account-stamps.ts`, run from `src/extensions/email/`        |
+| Handler tests (PHPUnit)                | `tests/Feature/{Ingest,Summary,Accounts}/*.php`                              | — (Vitest, `cms/tests/ingest-*.test.ts`, `cms/tests/summary-*.test.ts`)   |
+| Extra API routes (strapi-php only)     | `routes/api-custom.php`                                                      | —                                                                         |
+| Response headers, production check     | `app/Security/*.php`, `config/security-txt.php`                              | — (Strapi's own `strapi::security`; `cms/README.md`, "Backend hardening") |
+| Deploy commands and release header     | `app/Deploy/*.php`, tests in `tests/Feature/Deploy/*.php`                    | — (`docs/DEPLOY.md`)                                                      |
+| Apache rules (strapi-php only)         | `.htaccess`, `public/.htaccess`                                              | — (inert)                                                                 |
+| Web routes (strapi-php only)           | `routes/web.php`: none, so the root answers 404                              | —                                                                         |
+| Front controller (strapi-php only)     | `public/index.php`: the headers before anything can fail                     | —                                                                         |
+| App settings (strapi-php only)         | `config/app.php`: debug only in a development environment                    | — (inert)                                                                 |
+| Live contract aid (strapi-php)         | `app/Testing/ProviderThatFailsToRegister.php`                                | —                                                                         |
 
 Each hook, endpoint and route path above is seeded by camis as a stub the first time it builds,
 implementing a generated contract (`app/Hooks/Contracts/*.php`, `src/hooks/contracts/*.ts`). Copy a
@@ -104,35 +105,13 @@ body's values), nor the body or headers. A deadlock between two batches on MySQL
 such a failure. Every other database failure on the API keeps camis' answer (400). Any other
 unexpected error on the ingestion route answers 500, which the SDK also retries.
 
-**Every other failed query is logged without its values.** Laravel's default report logs an
-exception's message and those it wraps: a failed query's holds its SQL with the bindings written in,
-and the driver's own message, which quotes the refused value of a unique violation on MariaDB and
-PostgreSQL (SQLite names the column only). During an outage that would put addresses and password
-hashes from an insert into `laravel.log`. `app/Security/DatabaseFailureReports.php`, registered
-from `AppServiceProvider` after `IngestDatabaseFailures` (whose line stays the one on the ingestion
-route), logs any failure with a `QueryException` or a `PDOException` anywhere in its chain as
-`DatabaseFailureReports: <class>[ in <wrapping class>] on connection "<name>", SQLSTATE <state>
-(driver code <code>): <SQL with its placeholders>`, and skips the default report; the answer is
-camis' as before. A statement is logged in full only as the query builder writes it: with no
-apostrophe, dollar sign (PostgreSQL's dollar quoting), comment marker (`--`, `/*`, `#`), double
-quote on MySQL and MariaDB (a string there) or, on SQLite and PostgreSQL, double-quoted token not
-shaped as a name (SQLite takes one it finds no column for as a string), and at most 4000
-characters. Any other is logged as `[statement withheld: <reason>] <first keyword>, <length>
-characters`, as no masking of literals reads every dialect reliably. A query the builder writes
-with a JSON path (`where('data->key', …)`), whose path every dialect's grammar writes in
-apostrophes, is therefore always withheld, its keyword and length logged alone. On SQLite a
-double-quoted token shaped as a name is logged as written even where SQLite reads it as a string,
-as it cannot be told from a name without the schema. The stack trace and the driver's message are
-dropped from the log too: an operator finds the call site from the SQL, the
-SQLSTATE and the driver code. Requests, queued jobs and artisan commands report through the same
-handler; with an exception handler that is not Laravel's an app serving requests fails to boot.
-Not covered: artisan prints an uncaught exception's message on the terminal it runs in, a failed
-queued job's full exception text is kept in `failed_jobs`, and a number written into hand-written
-SQL is logged as written. An error tracker wired into `bootstrap/app.php` registers its report callback before this one
-and receives the whole exception, message and bindings included: one added later must be
-configured to scrub them before it sends anything. On Strapi a failed
-query's error, whose message knex writes with the SQL's values in, is logged as Strapi logs it; not
-changed here. camis could log this way itself (noted for camis).
+**Every other failed query is logged without its values**, on both targets, by camis: the error
+itself is changed before anything reads it (`app/Support/CamisFailedQueries.php`,
+`src/database/failed-queries.ts` of the generated projects), so the log, an error tracker and an
+answer that repeats its message get the statement with its placeholders and the driver's code
+alone. Not covered: a failed queued job's exception is kept whole in `failed_jobs`.
+`tests/Feature/Security/FailedQueryValuesTest.php` holds this app to it, and `IngestDatabaseFailures`
+keeps its own line on the ingestion route.
 
 What is stored (`app/Ingest/IngestedEvent.php`, `src/ingest/normalise.ts`, held to the same
 `cms/tests/fixtures/ingest-normalise-vectors.json`):
@@ -196,9 +175,9 @@ held to `cms/tests/fixtures/property-summary-vectors.json`.
   Strapi), so another user's property and a missing one are both 404 and neither changes. A
   database failure is 503, logged as `RotateIngestKey: the database failed (<error class>)`.
 - `ingestKey` is `writable: false` in `camis.json`: camis' content API refuses a body naming it
-  (400 `Invalid key ingestKey`) on both targets and strapi-php's admin panel shows it disabled, so a
-  key is never set, changed, cleared or probed through either content API (Strapi's Content
-  Manager still lets an editor change it, camis' `serverOwnedField` gap).
+  (400 `Invalid key ingestKey`) on both targets, strapi-php's admin panel shows it disabled and
+  Strapi's Content Manager refuses a value for it, so a key is never set, changed, cleared or probed
+  through any of them (what is left on Strapi: camis' `serverOwnedField` gap, `cms/README.md`).
   On strapi-php, `ServerOwnedIngestKey` (registered by `AppServiceProvider`) also keeps the stored
   key on every other model save (the MCP tools, code added later); the rotation writes with the
   query builder, which no model event sees.
@@ -239,11 +218,13 @@ held to `cms/tests/fixtures/property-summary-vectors.json`.
   the current password (`RequestEmailChange`), and made only when the link mailed to the new
   address is opened (`ConfirmEmailChange`, public: the link's code is the credential). Both targets
   answer alike, held to each other by `cms/tests/email-change-strapi.test.ts` (the Strapi handler,
-  and `app/Accounts`' address checks and mails through plain PHP on
-  `cms/tests/fixtures/email-address-vectors.json`, and a generated corpus in
-  `cms/tests/email-address-parity.test.ts`) and `tests/Feature/Accounts/EmailChangeTest.php`:
-  - the new address is taken in ASCII alone, as registration on strapi-php takes one, and stored in
-    lower case: an international domain is entered in its `xn--` form, and a local part outside
+  and `app/Accounts`' mails through plain PHP), `tests/Feature/Accounts/EmailChangeTest.php` and
+  `cms/tests/strapi` (the generated Strapi project itself):
+  - the new address is taken in ASCII alone, by the rule camis holds registration, the admin panel
+    and the API to on both targets, and stored in lower case (strapi-php asks camis' own check;
+    Strapi has a copy, as nothing here may import a generated file, held to camis' two by
+    `cms/tests/live/email-address-parity.live.test.ts` and `cms/tests/strapi` over
+    `cms/tests/fixtures/email-address-vectors.json` and a generated corpus): an international domain is entered in its `xn--` form, and a local part outside
     ASCII is refused. A mailer folds look-alikes (fullwidth or mathematical letters, a Kelvin sign)
     to plain letters under UTS-46, so accepting them would let a taken address through under
     another spelling and mail its owner a link; in ASCII the address compared with every account's
@@ -252,23 +233,34 @@ held to `cms/tests/fixtures/property-summary-vectors.json`.
     stored or counted;
   - the code is 32 random bytes in base64url; only its SHA-256 is stored, looked up by it and
     compared again with `hash_equals` / `timingSafeEqual`; it works once, for 30 minutes, and only
-    the latest one: a new request or a resend replaces the change, a password change voids it (the
-    change keeps the account's password stamp from when it was asked, read before the account: on
-    Strapi a random value in the core store, which the users' lifecycle renews around every
-    password write through the query engine (a change, a reset or an admin edit), unsettled before
-    the write, so no change is confirmed during it, and settled after it, so none asked for during
-    it stays valid; on strapi-php the SHA-256 of the password hash), and the account's deletion
-    deletes it (an owned row). On Strapi a password write that fails after its stamp is
-    unsettled, or a settled stamp that cannot be written after it, leaves the stamp unsettled:
-    every change of address of that account is refused at its link and resend (a request still
-    answers 200 and mails a link) until the account's password is written again, by a change or
-    a reset; each request, resend or link that meets it logs a warning naming the account's id
-    alone, and the stamp that could not be written an error;
+    the latest one: a new request or a resend replaces the change, any other change of the password
+    or the address voids it, whoever makes it, and the account's deletion deletes it (an owned
+    row). The change keeps a stamp of the account and its credentials from when it was asked for
+    (`passwordStamp`): on Strapi the SHA-256 of the account's id and the random stamp camis gives an
+    account with every such change (`camis_account_stamps`; nothing for an account that has none),
+    read before the account; on strapi-php the SHA-256 of the account's id, the password's hash and
+    the address. With the id in it, a change moved to another account is refused;
+  - only the server writes a change. On Strapi a role may hold rights on changes and none on
+    accounts (Strapi's own Editor does), and could otherwise give the change of an account of its
+    own to someone else's; so the document service, by which the Content Manager and Strapi's MCP
+    tools write, refuses to create, update or clone one with a 400 (`guardEmailChanges`). On
+    strapi-php the admin panel is for super administrators, and the id in the stamp refuses a moved
+    change;
+  - asking and confirming lock the account's row before they touch the change, the order in which an
+    account is deleted, so the two never deadlock: a request beside its account's deletion is 403
+    and a link is refused. Both read what is committed whatever PostgreSQL's default isolation is,
+    so neither is refused for having waited. No change is left without an account: strapi-php
+    deletes an account's with it, and on Strapi each deletion of an account deletes the changes it
+    leaves ownerless;
   - an address held by another account is answered as any other, and the change is stored, but
-    that address is sent a notice and no code, and the confirmation refuses it;
+    that address is sent a notice and no code, and the confirmation refuses it. An address that is
+    only another account's username counts as held. The accounts that hold it are counted, not
+    looked up: a look-up would stop at the first match and answer sooner for a taken address;
   - the current address is told when a change is asked for and when it is made; a confirmed change
-    sets the address (and the username, where it was the old address) and marks it confirmed, and
-    ends every session and token of the account at once, on both targets (below);
+    sets the address (and the username, where it was the old address) and marks it confirmed. It is
+    written holding the account's row, through what camis guards on each target (Strapi's user
+    service, `StrapiAccountCredentials` on strapi-php), so it ends every session and token of the
+    account and takes back a password reset code mailed to the old address (below);
   - two confirmations of one address make it one account's: on strapi-php the users table's unique
     address refuses the second write, answered as a link to a taken address; Strapi keeps no unique
     index on users' addresses, so its confirmations of one address run one at a time, in each
@@ -280,48 +272,36 @@ held to `cms/tests/fixtures/property-summary-vectors.json`.
     `127.0.0.1` or `[::1]`, for local development; strapi-php's production check refuses any other
     on both counts), a request is 503 and
     logged as `EmailChanges: <reason>`, never with an address or a code.
-- A change of an account's credentials ends every token issued before it, on both targets, as a
-  password change, a password reset and a confirmed change of address do. strapi-php keeps each
-  session on the server and ends them all (a password change or a reset answers with a new one for
-  the session that made it). Strapi's users-permissions tokens are stateless, so
-  `src/credential-change/credential-change.ts`, set up at boot from `src/extensions/email/strapi-server.ts`
-  (camis writes `src/index.ts` and users-permissions' extension, and nothing for the email plugin),
-  keeps the second an account's password or address last changed in Strapi's core store
-  (`plugin_credential-changes_<id>`, which no API reads or writes) from a database lifecycle of the
-  user, so a change made in the admin panel counts too, and refuses, with the answer an invalid
-  token gets (401 "Missing or invalid credentials"), any token whose `iat` is in or before that
-  second, in `legacy-support` and in refresh mode alike. In refresh mode the same lifecycle also
-  ends every session of the account (`invalidateRefreshToken`) once the change is written, wherever
-  it was made, so no refresh token from before it can be exchanged; users-permissions' password
-  change and reset end them again and then open the session they answer with, and the
-  confirmation of an address change ends them again too. A change answers at once, with no wait
-  inside its transaction. Which tokens survive a change made in second S:
-  - `legacy-support`: the token the password change or the reset answers with, which the request
-    that made the change (each Strapi request runs in its own async context) issues for S+1; a
-    further change within S is stamped S+1, so that token is refused in turn. Every other token
-    issued in S, by any request or process, keeps its own `iat` and is refused, a sign-in with the
-    new password just after the change included: its holder signs in again.
-  - refresh mode: the tokens of the session the password change or the reset opens; an access
-    token of S is taken only while its session is open (one more query, for a token of that second
-    alone).
-  - Both modes, and strapi-php in both: a sign-in whose check of the old password finished before
-    the change was written and whose token is issued after it (the window is the time the sign-in
-    takes to check the password's hash) is taken, if issued after S in `legacy-support`, in any
-    second in refresh mode (its session opens after the others were ended), and on strapi-php
-    (its token is created after the change deleted the others). On Strapi 5.48, of 36 sign-ins
-    with the old password sent alongside 12 changes, 5 got a token in each mode: `legacy-support`
-    refused all 5 (each issued in S), refresh mode took one. This race is accepted for now, and
-    closing it is tracked as a follow-up.
+- No session outlives a change of its account's password or address, whoever makes it, and no
+  sign-in, refresh, edit or second change beside one does either. camis generates this on both
+  targets (`src/accounts/sessions.ts`, `app/Support/StrapiAccountCredentials.php`; camis'
+  `docs/PLAN.md`, Phase 117, has the orders of the steps); nothing here adds to it but the change of
+  address above, which goes through it. This project's tests hold the generated apps to it with that
+  change on top, another request answered in full at every point where one asks for the database:
+  `tests/Feature/Accounts/CredentialChangeTest.php` and `EmailChangeTest.php` (strapi-php,
+  run by `pnpm contract:live`) and `cms/tests/strapi` (Strapi, run by `pnpm contract:strapi`, once
+  for each way it issues tokens). What is left: a password or an address written past the `User` model or Strapi's
+  query engine (SQL, a data transfer import) ends nothing.
 
-  Issue times are whole seconds of each process's clock: Strapi processes whose clocks differ may
-  take a token issued just before a change (a clock ahead) or refuse one issued just after it (a
-  clock behind), so keep them in step (NTP). Every request with a token Strapi has verified reads
-  the stamp from the core store (one query); a request without a token, or with one Strapi refuses,
-  reads nothing; admin and API tokens are not users-permissions tokens and are not touched. Tested
-  in `cms/tests/credential-change-strapi.test.ts`, and on strapi-php by
-  `packages/identity/src/live-contract/credential-change.live.test.ts`.
+  **At the first deploy of this version**, from one where this directory kept that protection
+  itself:
+  - strapi-php: nobody is signed out. Its tokens and sessions are rows, as before.
+  - Strapi, `legacy-support`: an account whose password or address changed under the old version is
+    signed out once, everyone else stays signed in. The old version kept a generation of each such
+    account in the core store (`plugin_credential-changes_<id>`), which camis does not read, and
+    camis takes a token without a stamp while the account has none; so at boot, before a request is
+    served, each of those accounts gets a camis stamp and the old rows are deleted
+    (`src/upgrades/account-stamps.ts`; it does nothing at later boots, and of several processes that
+    boot at once one does it). Without it a token from
+    before that change would be taken again. Going back to the old version afterwards, it finds no
+    generation: a token from before such a change would be taken there until it expires.
+  - Strapi, refresh mode: nobody is signed out. A session is a row, and an old change deleted its.
+  - A change of address waiting for its link (30 minutes at most) is refused and has to be asked for
+    again, on both targets: its stamp is not made as before.
 
-- `PurgeExpiredEvents` (daily) deletes, for each property, the events older than its
+- `PurgeExpiredEvents` (daily) deletes the changes of address past their 30 minutes, whose new
+  address would otherwise stay in clear until the account asks again or goes: it stays until the first
+  run after that time, a day at most where the schedule runs every day. It then deletes, for each property, the events older than its
   `retentionDays`. It deletes in bulk, so no per-entry webhook or lifecycle runs. A property whose
   `retentionDays` is below 1 or not a whole number (only a row written past the model's 1 to 400)
   keeps every event, on both targets.
@@ -332,7 +312,8 @@ held to `cms/tests/fixtures/property-summary-vectors.json`.
   (`.camis/manifest.json`) lists a file of this directory as one it writes on every build: the copy
   here would replace camis' own unnoticed. `app/Providers/AppServiceProvider.php` is Laravel's own
   today; the stubs camis seeds once (`app/Hooks/*.php`) are meant to be replaced.
-- PHPUnit (`tests/Feature/Ingest`, `tests/Feature/Summary`, `tests/Feature/Security`) runs in the live app on every
+- PHPUnit (`tests/Feature/Ingest`, `tests/Feature/Summary`, `tests/Feature/Security`,
+  `tests/Feature/Accounts`) runs in the live app on every
   `pnpm contract:live` (`scripts/live-backend.js`), with the three shared vector files passed by
   `TRACKING_BATCH_VECTORS`, `INGEST_NORMALISE_VECTORS` and `PROPERTY_SUMMARY_VECTORS`.
 - Vitest (`cms/tests/ingest-*.test.ts`) tests the Strapi side against a fake document service, and

@@ -92,7 +92,21 @@ export default defineConfig({
             "**/node_modules/**",
             "cms/tests/**/*.apache.test.ts",
             "cms/tests/**/*.live.test.ts",
+            "cms/tests/**/*.strapi.test.ts",
           ],
+        },
+      },
+      {
+        test: {
+          // The generated Strapi project itself, booted in the test's process
+          // (pnpm contract:strapi). Skipped unless IDENTITY_LIVE_STRAPI names the folder
+          // cms/scripts/live-strapi.js compiles it in.
+          name: "cms-strapi",
+          include: ["cms/tests/**/*.strapi.test.ts"],
+          // Strapi's boot, then a bcrypt check for every sign-in at every point of a request.
+          testTimeout: 60_000,
+          hookTimeout: 120_000,
+          pool: "forks",
         },
       },
       {

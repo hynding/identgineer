@@ -2,14 +2,15 @@
 
 declare(strict_types=1);
 
-// strapi-php's address check over a list of values, with plain PHP, for email-address-parity.test.ts
-// to compare with Strapi's answer for each.
-require __DIR__.'/../protected/app/Accounts/EmailChanges.php';
+// The address check camis generates for strapi-php over a list of values, with plain PHP, for
+// live/email-address-parity.live.test.ts to compare with Strapi's answer for each. The first
+// argument is the generated app's folder, the second a JSON file of the values.
+require $argv[1].'/app/Support/CamisAccountAddresses.php';
 
-use App\Accounts\EmailChanges;
+use App\Support\CamisAccountAddresses;
 
-$values = json_decode((string) file_get_contents($argv[1]), true, flags: JSON_THROW_ON_ERROR);
+$values = json_decode((string) file_get_contents($argv[2]), true, flags: JSON_THROW_ON_ERROR);
 echo json_encode(
-    array_map(fn (string $value) => EmailChanges::normalAddress($value), $values),
+    array_map(fn (string $value) => CamisAccountAddresses::stored($value), $values),
     JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
 );

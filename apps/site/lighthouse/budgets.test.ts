@@ -84,7 +84,7 @@ describe("the budgets", () => {
     Record<string, { javascriptBytes: number; cssBytes: number; documentBytes: number }>
   > = {
     default: { javascriptBytes: 133_778, cssBytes: 19_199, documentBytes: 43_699 },
-    "/sandbox/": { javascriptBytes: 166_798, cssBytes: 30_488, documentBytes: 93_612 },
+    "/sandbox/": { javascriptBytes: 166_798, cssBytes: 30_488, documentBytes: 93_654 },
     "/sandbox/brand/": { javascriptBytes: 168_359, cssBytes: 22_176, documentBytes: 36_468 },
     "/sandbox/identity/": { javascriptBytes: 143_545, cssBytes: 20_793, documentBytes: 26_147 },
     "/sandbox/tracking/": { javascriptBytes: 142_078, cssBytes: 21_001, documentBytes: 33_435 },

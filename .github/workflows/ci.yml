@@ -362,7 +362,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: hynding/camis
-          ref: c338be3ef1917fc47432af5d78b38246d83f312b
+          ref: 1bf867265b8e2d4766ee99f6a019dbed96d1f855
           path: camis
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -376,6 +376,38 @@ jobs:
         env:
           CAMIS_DIR: ${{ github.workspace }}/camis
       - run: php --version && composer show --direct --working-dir=cms/generated/live/strapi-php
+        if: always()
+
+  contract-strapi:
+    # What a change of an account's password or address ends, on the generated Strapi project itself
+    # (pnpm contract:strapi, cms/scripts/live-strapi.js): camis, at the commit contract-live names,
+    # generates it from cms/, npm installs it with no lock file, and the tests boot it in their own
+    # process on SQLite, once for each way it issues tokens. The last step logs the versions the run
+    # tested, whatever its result.
+    name: contract (Strapi)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: hynding/camis
+          ref: 1bf867265b8e2d4766ee99f6a019dbed96d1f855
+          path: camis
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --dir camis install --frozen-lockfile
+      - run: pnpm contract:strapi
+        env:
+          CAMIS_DIR: ${{ github.workspace }}/camis
+      - run: npm ls --depth=0 --prefix cms/generated/live-strapi/strapi
         if: always()
 
   lighthouse:

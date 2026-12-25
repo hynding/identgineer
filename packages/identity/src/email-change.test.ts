@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { PASSWORD, rejection, settle, setup } from "./test-harness.ts";
 
 const NEW = "ada.new@example.com";
@@ -244,5 +244,123 @@ describe("confirmEmailChange", () => {
     expect(
       await rejection(second.client.confirmEmailChange({ code: second.code() ?? "" })),
     ).toMatchObject({ code: "invalid-credentials" });
+  });
+});
+
+describe("pendingEmailChange, told of another tab's change", () => {
+  /** Ada in two tabs, each asked to say when the other changes it, and all that was posted. */
+  const twoTabs = async () => {
+    const context = setup();
+    await context.signIn();
+    const other = context.makeClient({ sharedChannel: true });
+    await other.restore();
+    const told = vi.fn();
+    const own = vi.fn();
+    const stop = new AbortController();
+    onTestFinished(() => {
+      stop.abort();
+    });
+    expect(await other.pendingEmailChange({ onChange: told, signal: stop.signal })).toBeNull();
+    await context.client.pendingEmailChange({ onChange: own, signal: stop.signal });
+    return { ...context, other, told, own, stop };
+  };
+
+  it("is told of a change asked for, sent again, cancelled and confirmed, and not of its own", async () => {
+    const { api, client, told, own } = await twoTabs();
+    await client.requestEmailChange({ email: NEW, password: PASSWORD });
+    await settle();
+    expect(told).toHaveBeenCalledTimes(1);
+    await client.resendEmailChange();
+    await settle();
+    expect(told).toHaveBeenCalledTimes(2);
+    await client.cancelEmailChange();
+    await settle();
+    expect(told).toHaveBeenCalledTimes(3);
+    await client.requestEmailChange({ email: NEW, password: PASSWORD });
+    await client.confirmEmailChange({ code: api.emailChangeCode(NEW) ?? "" });
+    await settle();
+    expect(told).toHaveBeenCalledTimes(5);
+    expect(told.mock.calls.every((call) => call.length === 0)).toBe(true);
+    expect(own).not.toHaveBeenCalled();
+  });
+
+  it("is told by a tab that asked to be told of nothing, signed out, as the page of the link is", async () => {
+    const { api, client, makeClient, told } = await twoTabs();
+    await client.requestEmailChange({ email: NEW, password: PASSWORD });
+    await settle();
+    await makeClient().confirmEmailChange({ code: api.emailChangeCode(NEW) ?? "" });
+    await settle();
+    expect(told).toHaveBeenCalledTimes(2);
+  });
+
+  it("hears nothing of the change in the notice, which goes only to pages of the same CMS", async () => {
+    const { api, client } = await twoTabs();
+    const posted: unknown[] = [];
+    const spies = [api.baseUrl, "https://cms.elsewhere.example"].map((base) => {
+      const spy = new BroadcastChannel(`identgineer-email-change ${new URL(base).href}`);
+      spy.onmessage = (event: MessageEvent) => posted.push([base, event.data]);
+      return spy;
+    });
+    await client.requestEmailChange({ email: NEW, password: PASSWORD });
+    await settle();
+    for (const spy of spies) spy.close();
+    expect(posted).toEqual([[api.baseUrl, null]]);
+  });
+
+  it("is told nothing when nothing changed: a look, a refusal, and a resend or a cancel with none waiting", async () => {
+    const { client, told } = await twoTabs();
+    await client.pendingEmailChange();
+    await rejection(client.requestEmailChange({ email: NEW, password: "not the password" }));
+    await client.resendEmailChange();
+    await client.cancelEmailChange();
+    await rejection(client.confirmEmailChange({ code: "A".repeat(43) }));
+    await settle();
+    expect(told).not.toHaveBeenCalled();
+  });
+
+  it("asks the server nothing by itself, and is told no more once stopped or disposed", async () => {
+    const { api, client, other, told, stop } = await twoTabs();
+    const second = new AbortController();
+    const late = vi.fn();
+    await other.pendingEmailChange({ onChange: late, signal: second.signal });
+    stop.abort();
+    await client.requestEmailChange({ email: NEW, password: PASSWORD });
+    const sent = api.requests.length;
+    await settle();
+    expect(told).not.toHaveBeenCalled();
+    expect(late).toHaveBeenCalledTimes(1);
+    expect(api.requests).toHaveLength(sent);
+    other.dispose();
+    await client.cancelEmailChange();
+    await settle();
+    expect(late).toHaveBeenCalledTimes(1);
+    second.abort();
+  });
+
+  it("is told even when its own look failed, and never with a signal aborted before", async () => {
+    const { api, client, other } = await twoTabs();
+    const stop = new AbortController();
+    const told = vi.fn();
+    const never = vi.fn();
+    api.respondNext("GET", "/api/email-changes", "network-error");
+    await rejection(other.pendingEmailChange({ onChange: told, signal: stop.signal }));
+    await other.pendingEmailChange({ onChange: never, signal: AbortSignal.abort() });
+    await client.requestEmailChange({ email: NEW, password: PASSWORD });
+    await settle();
+    expect(told).toHaveBeenCalledTimes(1);
+    expect(never).not.toHaveBeenCalled();
+    stop.abort();
+  });
+
+  it("looks as ever where BroadcastChannel is missing", async () => {
+    vi.stubGlobal("BroadcastChannel", undefined);
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    const { client, signIn } = setup();
+    await signIn();
+    const pending = await client.requestEmailChange({ email: NEW, password: PASSWORD });
+    const look = { onChange: vi.fn(), signal: new AbortController().signal };
+    expect(await client.pendingEmailChange(look)).toEqual(pending);
   });
 });

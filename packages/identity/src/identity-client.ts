@@ -1,3 +1,4 @@
+import type { EmailChangeWatch } from "./email-change-notices.ts";
 import {
   changePassword,
   confirmEmail,
@@ -82,8 +83,12 @@ export interface IdentityClient {
    * current one is told. Resolves the same whether or not another account holds the address.
    */
   readonly requestEmailChange: (input: EmailChangeInput) => Promise<PendingEmailChange>;
-  /** The change waiting for its link, or null. */
-  readonly pendingEmailChange: () => Promise<PendingEmailChange | null>;
+  /**
+   * The change waiting for its link, or null. With `watch`, `watch.onChange` is called, with
+   * nothing, each time another tab on this CMS asks for a change, sends its link again, cancels or
+   * confirms it, until `watch.signal` aborts; the client asks nothing again by itself.
+   */
+  readonly pendingEmailChange: (watch?: EmailChangeWatch) => Promise<PendingEmailChange | null>;
   /** Mails a new link for the change waiting, or resolves null when none is. */
   readonly resendEmailChange: () => Promise<PendingEmailChange | null>;
   readonly cancelEmailChange: () => Promise<void>;

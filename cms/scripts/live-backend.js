@@ -354,7 +354,8 @@ const PANEL_ENTRY = /^([ \t]*)\\?App\\Providers\\Filament\\AdminPanelProvider::c
 
 /**
  * Adds camis' auth provider to an app scaffolded before the scaffold registered it (the admin
- * panel's sign-in; nothing the SDK uses), after the panel's entry, as a fresh scaffold has it, so
+ * panel's sign-in, and the end of an account's sessions after a save of its password or address,
+ * without which the app's tests below fail), after the panel's entry, as a fresh scaffold has it, so
  * the build stops warning. Once there, or without the panel's entry, the file is left alone.
  */
 const registerAuthProvider = () => {

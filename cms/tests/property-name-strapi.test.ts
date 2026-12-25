@@ -91,19 +91,21 @@ const PROPERTY = "api::property.property";
 /** Strapi enough for the extension's bootstrap, keeping every lifecycle subscriber. */
 const fakeStrapi = () => {
   const subscribers: NameSubscriber[] = [];
+  const none = () => Promise.resolve([]);
   const strapi = {
-    config: { get: (_key: string, fallback: string) => fallback },
-    log: { error: () => undefined },
+    documents: { use: () => undefined },
     db: {
-      lifecycles: { subscribe: (subscriber: NameSubscriber) => subscribers.push(subscriber) },
-      query: () => ({ findOne: () => Promise.resolve(null) }),
+      lifecycles: {
+        subscribe: (subscriber: object) => subscribers.push(subscriber as NameSubscriber),
+      },
+      query: () => ({
+        findMany: none,
+        findOne: () => Promise.resolve(null),
+        create: none,
+        deleteMany: none,
+      }),
+      transaction: <T>(work: () => Promise<T>) => work(),
     },
-    store: () => ({
-      get: () => Promise.resolve(null),
-      set: () => Promise.resolve(null),
-      delete: () => Promise.resolve(null),
-    }),
-    get: () => ({ extend: () => undefined }),
   };
   return { strapi, subscribers };
 };

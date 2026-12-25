@@ -13,6 +13,7 @@ import { FormFeedback } from "../../identity/form-feedback";
 import { readIdentityError } from "../../identity/identity-error";
 import type { IdentityUserView, PendingEmailChangeView } from "../../identity/identity-types";
 import { templateParts } from "../../identity/labels";
+import { LookAgain } from "./look-again";
 import type { ProfileLabels } from "./profile-labels";
 import type { LoadState, SectionHost } from "./profile-section";
 import { formatTime } from "./profile-values";
@@ -29,7 +30,9 @@ const filled = (template: string, values: Readonly<Record<string, string>>) =>
 /**
  * Changing the account's address: the new address and the current password ask for a link to the
  * new address; until it is opened the change waits, and can be sent again or cancelled. The
- * password is read from its input when the form is sent and emptied after every attempt.
+ * password is read from its input when the form is sent and emptied after every attempt. The change
+ * may be sent again, cancelled or confirmed in another tab or on another device, so it is looked up
+ * again when the tab is seen again and when another tab says it changed (`LookAgain`).
  */
 export class EmailSection {
   readonly feedback: FormFeedback;
@@ -40,6 +43,13 @@ export class EmailSection {
   private readonly attempts = new Attempts();
   private readonly controls: Partial<Record<Field, ValueControl>> = {};
   private note: HTMLElement | undefined;
+  private form: HTMLElement | undefined;
+  private actions: HTMLElement | undefined;
+  private looking = false;
+  private readonly again = new LookAgain({
+    look: () => this.lookAgain(),
+    busy: () => this.pending || this.looking || this.load === "loading",
+  });
   private done:
     { readonly key: number; readonly text: string; readonly ended?: boolean } | undefined;
   private focus: "invalid" | "waiting" | "newEmail" | undefined;
@@ -58,9 +68,10 @@ export class EmailSection {
     if (client?.pendingEmailChange === undefined) return;
     const attempt = this.attempts.start();
     this.load = "loading";
+    const watch = this.offered() ? this.again.start(this.host.timers()) : undefined;
     this.host.changed();
     try {
-      const waiting = await client.pendingEmailChange();
+      const waiting = await client.pendingEmailChange(watch);
       if (!this.attempts.isCurrent(attempt)) return;
       this.waiting = waiting;
       this.load = "ready";
@@ -69,10 +80,56 @@ export class EmailSection {
       this.load = "failed";
     } finally {
       this.host.changed();
+      this.again.settled();
     }
   }
 
+  /**
+   * Looks up the change again without a sign of it: nothing is drawn unless the answer differs, and
+   * a look that fails, or that an action of the visitor overtakes, changes nothing.
+   */
+  private async lookAgain(): Promise<void> {
+    const client = this.host.client();
+    if (client?.pendingEmailChange === undefined) return;
+    const attempt = this.attempts.start();
+    this.looking = true;
+    try {
+      const waiting = await client.pendingEmailChange();
+      if (this.attempts.isCurrent(attempt)) this.show(waiting);
+    } catch {
+      // What is shown stands: the next look may tell.
+    } finally {
+      this.looking = false;
+      this.again.settled();
+    }
+  }
+
+  private show(waiting: PendingEmailChangeView | null): void {
+    const shown = this.waiting;
+    const same = shown?.email === waiting?.email && shown?.expiresAt === waiting?.expiresAt;
+    if (same && this.load === "ready") return;
+    if ((shown === null) !== (waiting === null)) {
+      // An address or a password being typed is not taken away: sent, it replaces that change.
+      if (Object.values(this.controls).some((control) => rawValue(control) !== "")) return;
+      // Focus goes with the form or the note it is on, so it is moved to what takes their place.
+      if (this.focused()) this.focus = waiting === null ? "newEmail" : "waiting";
+      this.done = undefined;
+      this.feedback.clear();
+    }
+    this.waiting = waiting;
+    this.load = "ready";
+    this.host.changed();
+  }
+
+  /** Whether focus is on what the section draws, which a change that comes or goes replaces. */
+  private focused(): boolean {
+    const drawn = this.waiting === null ? this.form : this.actions;
+    const root = drawn?.getRootNode() as Partial<ShadowRoot> | undefined;
+    return drawn?.contains(root?.activeElement ?? null) === true;
+  }
+
   reset(): void {
+    this.again.stop();
     this.attempts.cancel();
     this.pending = false;
     this.waiting = null;
@@ -151,6 +208,7 @@ export class EmailSection {
     } finally {
       if (this.attempts.isCurrent(attempt)) this.pending = false;
       this.host.changed();
+      this.again.settled();
     }
   }
 
@@ -187,6 +245,7 @@ export class EmailSection {
     } finally {
       if (this.attempts.isCurrent(attempt)) this.pending = false;
       this.host.changed();
+      this.again.settled();
     }
   }
 
@@ -224,7 +283,7 @@ export class EmailSection {
     locale: string | undefined,
   ) {
     return (
-      <div class="form" part="email-waiting">
+      <div class="form" part="email-waiting" ref={(element) => (this.actions = element)}>
         {this.renderSummary(labels)}
         <p class="note" part="email-pending" tabindex="-1" ref={(element) => (this.note = element)}>
           {filled(labels.emailPending, {
@@ -267,7 +326,10 @@ export class EmailSection {
         noValidate
         aria-labelledby="email-heading"
         onSubmit={this.handleSubmit}
-        ref={containInnerEvents}
+        ref={(element) => {
+          this.form = element;
+          containInnerEvents(element);
+        }}
       >
         {this.renderSummary(labels)}
         {this.load === "failed" ? (

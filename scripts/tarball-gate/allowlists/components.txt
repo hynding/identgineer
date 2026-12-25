@@ -213,6 +213,7 @@ dist/collection/components/password-reset/password-reset-options.js
 dist/collection/components/password-reset/password-reset.js
 dist/collection/components/popover/popover.css
 dist/collection/components/popover/popover.js
+dist/collection/components/profile/look-again.js
 dist/collection/components/profile/profile-delete.js
 dist/collection/components/profile/profile-details.js
 dist/collection/components/profile/profile-email.js
@@ -688,6 +689,7 @@ dist/types/components/password-reset/password-reset-labels.d.ts
 dist/types/components/password-reset/password-reset-options.d.ts
 dist/types/components/password-reset/password-reset.d.ts
 dist/types/components/popover/popover.d.ts
+dist/types/components/profile/look-again.d.ts
 dist/types/components/profile/profile-delete.d.ts
 dist/types/components/profile/profile-details.d.ts
 dist/types/components/profile/profile-email.d.ts

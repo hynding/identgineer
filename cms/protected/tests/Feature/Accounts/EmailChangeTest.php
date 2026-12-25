@@ -5,11 +5,21 @@ declare(strict_types=1);
 namespace Tests\Feature\Accounts;
 
 use App\Accounts\EmailChanges;
+use App\Hooks\PurgeExpiredEvents;
 use App\Models\EmailChange;
 use App\Models\User;
+use App\Support\StrapiAccounts;
+use Closure;
 use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Testing\TestResponse;
+use PDO;
+use PDOException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Mailer\SentMessage;
 use Symfony\Component\Mime\Email;
 use Tests\TestCase;
@@ -19,15 +29,19 @@ use Tests\TestCase;
  * is sent a link, and the change happens only when the link is followed, within
  * EmailChanges::LIFETIME_MINUTES. The old address is told when it is asked for and when it is
  * done, and every session ends with the change. A link works once, and stops working when a newer
- * change is asked for, when the password changes, when the account is deleted or when it is
+ * change is asked for, when the password or the address changes, when the account is deleted or when it is
  * cancelled. Whether another account holds the new address is never in an answer: that address is
  * sent a notice in place of the link. Nobody else reads, cancels or resends an account's change.
  */
 final class EmailChangeTest extends TestCase
 {
+    use AnsweredBeside;
     use RefreshDatabase;
 
     private const LINK = 'https://site.example/account/email/';
+
+    /** The reset code last given to the account. */
+    private string $lastReset = '';
 
     private const REFUSED_LINK = 'This link is not valid, or has expired';
 
@@ -266,6 +280,70 @@ final class EmailChangeTest extends TestCase
         $this->assertSame('alice@example.com', User::query()->value('email'));
     }
 
+    /** @return iterable<string, array{array<string, string>}> */
+    public static function changes(): iterable
+    {
+        yield 'a password' => [['password' => 'a new passphrase']];
+        yield 'an address' => [['email' => 'given@example.com']];
+    }
+
+    #[DataProvider('changes')]
+    public function test_an_administrator_s_change_of_the_password_or_address_cancels_the_change(array $change): void
+    {
+        $token = $this->token('alice');
+        $this->ask($token, 'alice.new@example.com')->assertOk();
+        $code = $this->codeSentTo('alice.new@example.com');
+
+        User::query()->sole()->forceFill($change)->save();
+
+        $this->refusedLink($this->confirm($code));
+        $this->assertSame($change['email'] ?? 'alice@example.com', User::query()->value('email'));
+    }
+
+    #[DataProvider('changes')]
+    public function test_a_link_followed_beside_a_change_of_the_password_or_address_never_applies_after_it(array $change): void
+    {
+        $this->watchPoints();
+        $this->atEveryPoint(function (string $name, int $at) use ($change): void {
+            $this->travel(61)->seconds(); // past camis' throttle of the client address, ten a minute
+            $token = $this->token($name);
+            $this->ask($token, $name.'.new@example.com')->assertOk();
+            $code = $this->codeSentTo($name.'.new@example.com');
+            $given = isset($change['email']) ? ['email' => $name.'.given@example.com'] : $change;
+            $first = null;
+            $answer = $this->answeredBeside(function () use ($name, $given, &$first): void {
+                $user = User::query()->where('username', $name)->sole();
+                $first = $user->email;
+                $user->forceFill($given)->save();
+            }, $at, fn () => $this->confirm($code));
+            // The link is followed before the other change, or refused.
+            $this->assertSame($answer->status() === 200 ? $name.'.new@example.com' : $name.'@example.com', $first, "changed at point {$at}");
+            $this->assertSame($given['email'] ?? $first, User::query()->where('username', $name)->value('email'), "changed at point {$at}");
+        });
+    }
+
+    public function test_a_reset_code_mailed_to_the_old_address_ends_with_the_change_whoever_makes_it(): void
+    {
+        $token = $this->token('alice');
+        $reset = function (): void {
+            $code = bin2hex(random_bytes(64));
+            User::query()->sole()->forceFill(['reset_password_token' => $code])->save();
+            $this->travel(61)->seconds();
+            $this->lastReset = $code;
+        };
+        $use = fn (): TestResponse => $this->as(null)->postJson('/api/auth/reset-password', ['code' => $this->lastReset, 'password' => 'a new passphrase', 'passwordConfirmation' => 'a new passphrase']);
+
+        $this->ask($token, 'alice.new@example.com')->assertOk();
+        $reset();
+        $this->confirm($this->codeSentTo('alice.new@example.com'))->assertOk();
+        $use()->assertStatus(400)->assertJsonPath('error.message', 'Incorrect code provided');
+
+        $reset();
+        User::query()->sole()->forceFill(['email' => 'given@example.com'])->save();
+        $use()->assertStatus(400)->assertJsonPath('error.message', 'Incorrect code provided');
+        $this->signIn('given@example.com')->assertOk();
+    }
+
     public function test_deleting_the_account_deletes_its_change(): void
     {
         $token = $this->token('alice');
@@ -277,6 +355,162 @@ final class EmailChangeTest extends TestCase
         $this->assertSame(0, EmailChange::query()->count());
         $this->refusedLink($this->confirm($code));
         $this->assertSame(0, User::query()->count());
+    }
+
+    public function test_a_change_moved_to_another_account_is_refused(): void
+    {
+        $this->ask($this->token('mallory'), 'mallory.new@example.com')->assertOk();
+        $victim = $this->account('victim');
+        EmailChange::query()->update(['owner_id' => $victim->getKey()]);
+
+        $this->refusedLink($this->confirm($this->codeSentTo('mallory.new@example.com')));
+
+        $this->assertSame('victim@example.com', $victim->refresh()->email);
+    }
+
+    public function test_an_account_deleted_beside_its_request_leaves_no_change(): void
+    {
+        $this->watchPoints();
+        $this->atEveryPoint(function (string $name, int $at): void {
+            $token = $this->token($name);
+            $user = User::query()->where('username', $name)->firstOrFail();
+
+            $answer = $this->answeredBeside(
+                static fn () => StrapiAccounts::delete($user),
+                $at,
+                fn () => $this->ask($token, $name.'.new@example.com'),
+            );
+
+            $this->assertLessThan(500, $answer->getStatusCode(), 'at point '.$at);
+            $this->assertSame(0, EmailChange::query()->count(), 'at point '.$at);
+            $this->assertFalse(User::query()->where('username', $name)->exists(), 'at point '.$at);
+        });
+    }
+
+    /**
+     * Runs $work on a new database of its own, outside the transaction each test is in: only there is
+     * a transaction of the app the outermost one, whose isolation it sets and which it runs again.
+     *
+     * @param  Closure(NamedPostgres): void  $work
+     */
+    private function onADatabaseOfItsOwn(Closure $work): void
+    {
+        $suites = DB::getDefaultConnection();
+        config(['database.connections.named' => ['driver' => 'named', 'name' => 'named', 'foreign_key_constraints' => true]]);
+        DB::extend('named', static fn (array $config): NamedPostgres => new NamedPostgres(new PDO('sqlite::memory:'), ':memory:', '', $config));
+        DB::setDefaultConnection('named');
+        try {
+            $this->artisan('migrate', ['--database' => 'named'])->assertSuccessful();
+            $this->seed(RolePermissionSeeder::class);
+            $connection = DB::connection();
+            $this->assertInstanceOf(NamedPostgres::class, $connection);
+            $work($connection);
+        } finally {
+            DB::setDefaultConnection($suites);
+        }
+    }
+
+    /**
+     * What alice's request for a change, and then her link, each send in their transaction.
+     *
+     * @return array{list<string>, list<string>}
+     */
+    private function transactionsOfAChange(string $token): array
+    {
+        $outside = DB::transactionLevel();
+        /** @var list<list<string>> $transactions */
+        $transactions = [];
+        Event::listen(function (TransactionBeginning $began) use (&$transactions, $outside): void {
+            if ($began->connection->transactionLevel() === $outside + 1) {
+                $transactions[] = [];
+            }
+        });
+        DB::listen(function (QueryExecuted $query) use (&$transactions, $outside): void {
+            if (DB::transactionLevel() > $outside && $transactions !== []) {
+                $transactions[array_key_last($transactions)][] = $query->sql;
+            }
+        });
+        $this->ask($token, 'alice.new@example.com')->assertOk();
+        $this->confirm($this->codeSentTo('alice.new@example.com'))->assertOk();
+        $ours = array_values(array_filter($transactions, static fn (array $sent) => str_contains(implode(';', $sent), 'email_changes')));
+        $this->assertCount(2, $ours);
+
+        return $ours;
+    }
+
+    public function test_asking_and_confirming_read_what_is_committed_whatever_postgresql_s_default_is(): void
+    {
+        $this->onADatabaseOfItsOwn(function (NamedPostgres $connection): void {
+            $token = $this->token('alice');
+            $connection->named = true;
+            // At a default of repeatable read, one that waited for the account's row would be refused.
+            foreach ($this->transactionsOfAChange($token) as $sent) {
+                $this->assertSame('SET TRANSACTION ISOLATION LEVEL READ COMMITTED', $sent[0]);
+            }
+        });
+    }
+
+    public function test_asking_and_confirming_take_the_account_s_row_before_anything_of_the_change(): void
+    {
+        [$asked, $confirmed] = $this->transactionsOfAChange($this->token('alice'));
+        // Whose link it is, read with no lock, names the row to take.
+        $this->assertMatchesRegularExpression('/^select .owner_id. from .email_changes. (?!.*for update)/', array_shift($confirmed) ?? '');
+        foreach ([$asked, $confirmed] as $sent) {
+            // MySQL's lock, and the write by which camis takes it on the others.
+            $this->assertMatchesRegularExpression('/^(select .+ from `users` .+ for update|update "users" set "id" = \\? where "id" = \\?)$/', $sent[0]);
+        }
+    }
+
+    public function test_a_link_whose_transaction_the_database_undoes_for_a_deadlock_is_tried_three_times(): void
+    {
+        $this->onADatabaseOfItsOwn(function (NamedPostgres $connection): void {
+            $left = 0;
+            $connection->beforeExecuting(function (string $sql) use (&$left): void {
+                if ($left > 0 && preg_match('/^update "users" set "email"/', $sql) === 1) {
+                    $left--;
+                    throw new PDOException('SQLSTATE[40001]: Serialization failure: 1213 Deadlock found when trying to get lock; try restarting transaction');
+                }
+            });
+            foreach (['alice' => [2, 200], 'bob' => [3, 503]] as $name => [$deadlocks, $status]) {
+                $this->ask($this->token($name), $name.'.new@example.com')->assertOk();
+                $left = $deadlocks;
+                $this->confirm($this->codeSentTo($name.'.new@example.com'))->assertStatus($status);
+                $this->assertSame(0, $left);
+            }
+            $this->assertSame(['alice.new@example.com', 'bob@example.com'], User::query()->orderBy('id')->pluck('email')->all());
+        });
+    }
+
+    public function test_the_daily_purge_takes_the_changes_past_their_time_and_no_other(): void
+    {
+        $this->ask($this->token('alice'), 'alice.new@example.com')->assertOk();
+        $this->travel(EmailChanges::LIFETIME_MINUTES + 1)->minutes();
+        $this->ask($this->token('bob'), 'bob.new@example.com')->assertOk();
+
+        (new PurgeExpiredEvents)->run();
+
+        $this->assertSame(['bob.new@example.com'], EmailChange::query()->pluck('new_email')->all());
+        $this->confirm($this->codeSentTo('bob.new@example.com'))->assertOk();
+    }
+
+    public function test_the_look_for_an_address_in_use_reads_every_account_whether_it_finds_one_or_not(): void
+    {
+        $this->account('bob');
+        $token = $this->token('alice');
+        $looks = [];
+        DB::listen(function (QueryExecuted $query) use (&$looks): void {
+            if (str_contains($query->sql, 'lower(username)')) {
+                $looks[] = $query->sql;
+            }
+        });
+        $this->ask($token, 'bob@example.com')->assertOk();
+        $this->ask($token, 'free@example.com')->assertOk();
+
+        $this->assertCount(2, $looks);
+        foreach ($looks as $sql) {
+            // One that stops at the first match tells by its time whether there is one.
+            $this->assertDoesNotMatchRegularExpression('/\\b(limit|exists)\\b/i', $sql);
+        }
     }
 
     public function test_the_owner_cancels_the_change(): void

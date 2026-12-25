@@ -70,7 +70,8 @@ a generator and helpers the browser suites share, and nothing a user should impo
 - `@identgineer/components/bundles`: the list of lazy bundles, read by the site's tests and build.
 - `@identgineer/components/stencil-workspace-sources`: the rollup plugin the site's Stencil build
   shares with this package's.
-- `@identgineer/components/browser/without-calc-size` and
+- `@identgineer/components/browser/drawn-screenshot`,
+  `@identgineer/components/browser/without-calc-size` and
   `@identgineer/components/browser/without-style-queries`: browser-suite helpers.
 
 `tests/package-manifests.test.ts` lists them too: a workspace entry that is not published has to be

@@ -1841,9 +1841,9 @@ page that needs more is named in `PAGE_BUDGETS` with its reason, and may not be 
 | Largest contentful paint | 2.5 s         | 1356 ms at the slowest median but the sandbox's 1653 ms; a single run up to 3.5 s                                                                                                                                                                    |
 | Total blocking time      | 300 ms        | 165 ms at the slowest median (the home page in the bento layout); 256 ms in a run; the brand demo's medians are 50 to 76 ms                                                                                                                          |
 | Cumulative layout shift  | 0.02          | 0 in every median; 0.048 in the worst run                                                                                                                                                                                                            |
-| JavaScript               | 135,200 bytes | 133,778 (the home page, in every layout); each its own budget (below): the sandbox 166,798, the brand demo 168,359, the identity demo 143,545, the tracking demo 142,078, the profile's page 135,420, the brand components' pages 155,974 to 182,536 |
+| JavaScript               | 135,200 bytes | 133,778 (the home page, in every layout); each its own budget (below): the sandbox 166,798, the brand demo 168,359, the identity demo 144,104, the tracking demo 142,078, the profile's page 135,979, the brand components' pages 155,974 to 182,536 |
 | CSS                      | 19,400 bytes  | 19,199 (every page of the shell); each its own budget (below): the sandbox 30,488, the brand demo 22,176, the identity demo 20,793, the tracking demo 21,001, the account's pages 20,132                                                             |
-| Documents                | 43,900 bytes  | 43,699 (`/variations/`; the home page 43,282); its own budget (below): the sandbox 93,612, its frame's document with its own                                                                                                                         |
+| Documents                | 43,900 bytes  | 43,699 (`/variations/`; the home page 43,282); its own budget (below): the sandbox 93,654, its frame's document with its own                                                                                                                         |
 | Fonts, images            | 0             | 0                                                                                                                                                                                                                                                    |
 | Requests                 | 55            | 49 (the home page in a layout; the brand demo 46)                                                                                                                                                                                                    |
 
@@ -1853,21 +1853,23 @@ hundred, from all 104 pages measured with `node lighthouse/run.ts` in full Chrom
 (`lighthouse/budgets.test.ts`). No limit is raised but for a page that gained a feature it shows,
 by that formula, with the reason in its entry; the test's `RAISED_FOR` lists each such limit with
 its old and new value, and fails on any other that rose. The change of address and the account's
-deletion in `idg-profile` (issue 89) raised the identity
-demo's JavaScript from 140,900 to 145,000 and the sandbox's document, whose catalogue describes the
-profile's new parts, from 93,500 to 94,600, and gave the profile's own page a JavaScript limit of
-136,800 over the default's. The account's own forms (issue 89: asking for the confirmation link
-again, and adding, renaming and removing a property with its key) have their rules in
-`assets/account.css`, which only the account's pages link, after the shell's three: each of those
-pages has a style limit of its own, 20,400, and every other page keeps the default's 19,400. The
-default's JavaScript came down to its formula, 135,200, and the brand demo's style to 22,400. Where
-1% over the measurement is more than the limit was (the default's document, and the JavaScript of
-the sandbox, the brand and tracking demos and the brand component pages), the limit stays where it was. A page over the default has its own limits in `PAGE_BUDGETS`:
+deletion in `idg-profile` (issue 89) raised the identity demo's JavaScript from 140,900 to 145,000
+and the sandbox's document, whose catalogue describes the profile's new parts, from 93,500 to
+94,600, and gave the profile's own page a JavaScript limit of 136,800 over the default's; the
+profile's second look at that change (issue 164) then cost each of those two pages 559 bytes,
+144,104 and 135,979, within the limits as they were. The account's own forms (issue 89: asking for
+the confirmation link again, and adding, renaming and removing a property with its key) have their
+rules in `assets/account.css`, which only the account's pages link, after the shell's three: each of
+those pages has a style limit of its own, 20,400, and every other page keeps the default's 19,400.
+The default's JavaScript came down to its formula, 135,200, and the brand demo's style to 22,400.
+Where 1% over the measurement is more than the limit was (the default's document, and the JavaScript
+of the sandbox, the brand and tracking demos and the brand component pages), the limit stays where
+it was. A page over the default has its own limits in `PAGE_BUDGETS`:
 
 | Page                                                                                                                                                 | JavaScript (measured) | CSS (measured)  | Documents (measured) |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- | --------------- | -------------------- |
 | the default                                                                                                                                          | 135,200 (133,778)     | 19,400 (19,199) | 43,900 (43,699)      |
-| `/sandbox/`                                                                                                                                          | 168,100 (166,798)     | 30,800 (30,488) | 94,600 (93,612)      |
+| `/sandbox/`                                                                                                                                          | 168,100 (166,798)     | 30,800 (30,488) | 94,600 (93,654)      |
 | `/sandbox/brand/`                                                                                                                                    | 168,700 (168,359)     | 22,400 (22,176) | the default          |
 | `/sandbox/identity/`                                                                                                                                 | 145,000 (143,545)     | 21,100 (20,793) | the default          |
 | `/sandbox/tracking/`                                                                                                                                 | 143,100 (142,078)     | 21,300 (21,001) | the default          |

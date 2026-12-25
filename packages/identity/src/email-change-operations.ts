@@ -1,4 +1,9 @@
 import type { ClientContext } from "./client-context.ts";
+import {
+  announceEmailChange,
+  watchEmailChange,
+  type EmailChangeWatch,
+} from "./email-change-notices.ts";
 import { IdentityError } from "./identity-error.ts";
 import { errorName, failureOf } from "./map-error.ts";
 import {
@@ -97,12 +102,18 @@ export const requestEmailChange =
       throw new IdentityError("invalid-credentials");
     }
     if (!response.ok) throw failureOf(response, context.clock.now(), ["email"]);
+    announceEmailChange(context);
     return answeredChange(response);
   };
 
-/** The change waiting for its link, or null when none is (or it has expired). */
+/**
+ * The change waiting for its link, or null when none is (or it has expired). With a `watch`, it
+ * also tells of each change another tab makes to it from now on, whether this look succeeds or not.
+ */
 export const pendingEmailChange =
-  (context: ClientContext) => async (): Promise<PendingEmailChange | null> => {
+  (context: ClientContext) =>
+  async (watch?: EmailChangeWatch): Promise<PendingEmailChange | null> => {
+    if (watch !== undefined) watchEmailChange(context, watch);
     const response = await context.authorizedRequest({
       method: "GET",
       path: "/api/email-changes?fields[0]=newEmail&fields[1]=expiresAt",
@@ -125,6 +136,7 @@ export const resendEmailChange =
     const response = await context.authorizedRequest({ method: "POST", path: `${PATH}/resend` });
     if (response.status === 404) return null;
     if (!response.ok) throw failureOf(response, context.clock.now());
+    announceEmailChange(context);
     return answeredChange(response);
   };
 
@@ -146,6 +158,7 @@ export const cancelEmailChange = (context: ClientContext) => async (): Promise<v
     if (!response.ok && response.status !== 404) {
       throw failureOf(response, context.clock.now());
     }
+    announceEmailChange(context);
   }
 };
 
@@ -171,6 +184,7 @@ export const confirmEmailChange =
       throw new IdentityError("invalid-credentials");
     }
     if (!response.ok) throw failureOf(response, context.clock.now());
+    announceEmailChange(context);
     const data = dataOf(response) as { email?: unknown } | null | undefined;
     if (typeof data?.email !== "string") throw new IdentityError("unknown");
     // A tab signed in as the account finds its session ended, and is signed out by it.

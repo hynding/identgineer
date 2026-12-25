@@ -23,6 +23,8 @@ dist/credential-operations.d.ts
 dist/credential-operations.js
 dist/cross-tab.d.ts
 dist/cross-tab.js
+dist/email-change-notices.d.ts
+dist/email-change-notices.js
 dist/email-change-operations.d.ts
 dist/email-change-operations.js
 dist/identifiers.d.ts

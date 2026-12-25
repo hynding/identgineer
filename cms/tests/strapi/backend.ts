@@ -1,0 +1,240 @@
+import { AsyncLocalStorage } from "node:async_hooks";
+import { randomBytes } from "node:crypto";
+import { existsSync, mkdirSync, rmSync } from "node:fs";
+import { createRequire } from "node:module";
+import type { AddressInfo } from "node:net";
+import { join } from "node:path";
+
+// The generated Strapi project (cms/scripts/live-strapi.js), run in this process on a new SQLite
+// database and asked over HTTP: its own controllers, services and session manager. In this process,
+// so a test can hold one request still at each point where it asks for the database and have another
+// answered there, send mail nowhere, and stand in for a sign-in provider's own server.
+
+export type Row = Record<string, unknown>;
+
+export interface Answer {
+  readonly status: number;
+  readonly body: Row;
+}
+
+interface Query {
+  findOne(params: { where: Row }): Promise<Row | null>;
+  findMany(params?: { where: Row }): Promise<Row[]>;
+  create(params: { data: Row }): Promise<Row>;
+  update(params: { where: Row; data: Row }): Promise<Row | null>;
+  deleteMany(params: { where: Row }): Promise<unknown>;
+}
+
+interface Service {
+  issue(payload: Row): string;
+  send(mail: Mail): Promise<void>;
+  run: (options: { query: { access_token: string } }) => Promise<Row>;
+}
+
+interface Strapi {
+  load(): Promise<unknown>;
+  destroy(): Promise<void>;
+  server: {
+    mount(): unknown;
+    listen(port: number, host: string, listening: () => void): unknown;
+    httpServer: { address(): AddressInfo | string | null };
+  };
+  config: { set(key: string, value: unknown): unknown };
+  store(params: { type: string; name: string }): {
+    get(params: { key: string }): Promise<Row>;
+    set(params: { key: string; value: Row }): Promise<void>;
+  };
+  plugin(name: string): { service(name: string): Service; provider: unknown };
+  log: { add(transport: unknown): unknown };
+  db: {
+    query(uid: string): Query;
+    transaction<T>(work: () => Promise<T>): Promise<T>;
+    connection: { client: { acquireConnection(): Promise<unknown> } };
+  };
+}
+
+export interface Mail {
+  readonly to: string;
+  readonly subject: string;
+  readonly text: string;
+}
+
+export const APP = process.env.IDENTITY_LIVE_STRAPI ?? "";
+export const live = APP !== "";
+export const PASSWORD = "the first passphrase";
+export const NEW_PASSWORD = "the owner's new passphrase";
+export const USER = "plugin::users-permissions.user";
+const PERMISSION = "plugin::users-permissions.permission";
+const ROLE = "plugin::users-permissions.role";
+
+/** A module of the compiled project. */
+export const compiled = (path: string): Record<string, unknown> =>
+  createRequire(join(APP, "package.json"))(join(APP, "dist", path)) as Record<string, unknown>;
+
+export type Mode = "legacy-support" | "refresh";
+
+export const startBackend = async (mode: Mode) => {
+  const database = join(".tmp", `accounts-${mode}.db`);
+  mkdirSync(join(APP, ".tmp"), { recursive: true });
+  mkdirSync(join(APP, "public", "uploads"), { recursive: true });
+  for (const ending of ["", "-journal", "-wal", "-shm"]) {
+    if (existsSync(join(APP, database + ending))) rmSync(join(APP, database + ending));
+  }
+  const secret = () => randomBytes(24).toString("hex");
+  Object.assign(process.env, {
+    NODE_ENV: "production",
+    APP_KEYS: secret(),
+    ADMIN_JWT_SECRET: secret(),
+    API_TOKEN_SALT: secret(),
+    TRANSFER_TOKEN_SALT: secret(),
+    JWT_SECRET: secret(),
+    CAMIS_JWT_MANAGEMENT: mode,
+    DATABASE_CLIENT: "sqlite",
+    DATABASE_FILENAME: database,
+    IDG_EMAIL_CHANGE_URL: "https://site.example/account/email/",
+    CRON_ENABLED: "false",
+    // The endpoints' rates per caller address, which every request here shares.
+    CAMIS_ENDPOINT_REQUEST_EMAIL_CHANGE_THROTTLE_PER_MINUTE: "10000",
+    CAMIS_ENDPOINT_CONFIRM_EMAIL_CHANGE_THROTTLE_PER_MINUTE: "10000",
+    STRAPI_TELEMETRY_DISABLED: "true",
+    STRAPI_DISABLE_UPDATE_NOTIFICATION: "true",
+  });
+  const { createStrapi } = createRequire(join(APP, "package.json"))("@strapi/strapi") as {
+    createStrapi: (options: {
+      appDir: string;
+      distDir: string;
+      serveAdminPanel: boolean;
+    }) => Strapi;
+  };
+  const strapi = createStrapi({
+    appDir: APP,
+    distDir: join(APP, "dist"),
+    serveAdminPanel: false,
+  });
+  await strapi.load();
+  strapi.server.mount();
+  await new Promise<void>((listening) => {
+    strapi.server.listen(0, "127.0.0.1", listening);
+  });
+  const address = strapi.server.httpServer.address() as AddressInfo;
+  const base = `http://127.0.0.1:${String(address.port)}`;
+
+  // Its limit per caller address would refuse this file's own sign-ins.
+  strapi.config.set("plugin::users-permissions.ratelimit", { enabled: false });
+
+  const mails: Mail[] = [];
+  strapi.plugin("email").service("email").send = (mail) => {
+    mails.push(mail);
+    return Promise.resolve();
+  };
+
+  const settings = strapi.store({ type: "plugin", name: "users-permissions" });
+  const grant = await settings.get({ key: "grant" });
+  await settings.set({
+    key: "grant",
+    value: { ...grant, google: { ...(grant.google as Row), enabled: true } },
+  });
+
+  // Each account edits its own row, as a project may allow: camis' Strapi target leaves it off.
+  const role = await strapi.db.query(ROLE).findOne({ where: { type: "authenticated" } });
+  await strapi.db.query(PERMISSION).create({
+    data: { action: `${USER}.update`, role: role?.id },
+  });
+
+  // Every query outside a transaction, and every transaction, begins by taking a connection: where a
+  // request runs `beside` work, it is answered in full at the one the test names.
+  const holding = new AsyncLocalStorage<{
+    left: number;
+    work: (() => Promise<void>) | undefined;
+  }>();
+  const beside = new Map<string, { left: number; work: (() => Promise<void>) | undefined }>();
+  const { client } = strapi.db.connection;
+  const acquire = client.acquireConnection.bind(client);
+  client.acquireConnection = async () => {
+    const held = holding.getStore();
+    if (held?.work !== undefined && held.left-- === 0) {
+      const { work } = held;
+      held.work = undefined;
+      await holding.exit(work);
+    }
+    return acquire();
+  };
+  const server = strapi.server.httpServer as unknown as {
+    emit(event: string, ...values: unknown[]): boolean;
+  };
+  const emit = server.emit.bind(server);
+  server.emit = (event, ...values) => {
+    const id = (values[0] as { headers?: Record<string, string> } | undefined)?.headers?.[
+      "x-test-beside"
+    ];
+    const held = event === "request" && id !== undefined ? beside.get(id) : undefined;
+    return held === undefined
+      ? holding.exit(() => emit(event, ...values))
+      : holding.run(held, () => emit(event, ...values));
+  };
+
+  const call = async (
+    method: string,
+    path: string,
+    { body, token, headers = {} }: { body?: unknown; token?: string; headers?: Row } = {},
+  ): Promise<Answer> => {
+    const response = await fetch(`${base}${path}`, {
+      method,
+      headers: {
+        "content-type": "application/json",
+        ...(token === undefined ? {} : { authorization: `Bearer ${token}` }),
+        ...(headers as Record<string, string>),
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    const text = await response.text();
+    return { status: response.status, body: (text === "" ? {} : JSON.parse(text)) as Row };
+  };
+
+  /**
+   * Runs `request`, which sends the headers it is given, once for each point where it asks for the
+   * database, `work` answered in full there; `check` sees each round. Answers how many there were.
+   */
+  const atEveryPoint = async <T>(
+    prepare: () => Promise<T>,
+    request: (subject: T, headers: Row) => Promise<Answer>,
+    work: (subject: T) => Promise<Answer>,
+    check: (round: { subject: T; answer: Answer; other: Answer; point: number }) => Promise<void>,
+  ): Promise<number> => {
+    for (let point = 0; ; point += 1) {
+      const subject = await prepare();
+      const id = randomBytes(8).toString("hex");
+      let other: Answer | undefined;
+      beside.set(id, {
+        left: point,
+        work: async () => {
+          other = await work(subject);
+        },
+      });
+      const answer = await request(subject, { "x-test-beside": id });
+      beside.delete(id);
+      if (other === undefined) return point;
+      await check({ subject, answer, other, point });
+    }
+  };
+
+  return {
+    strapi,
+    base,
+    mails,
+    call,
+    atEveryPoint,
+    stop: async () => {
+      // Strapi drops every listener of its process as it stops, the test runner's among them.
+      const kept = process
+        .eventNames()
+        .map((event) => [event, process.listeners(event as "exit")] as const);
+      await strapi.destroy();
+      for (const [event, listeners] of kept) {
+        for (const listener of listeners) process.on(event as "exit", listener);
+      }
+    },
+  };
+};
+
+export type Backend = Awaited<ReturnType<typeof startBackend>>;
