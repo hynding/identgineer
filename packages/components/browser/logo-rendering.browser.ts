@@ -9,6 +9,7 @@ import {
 } from "@identgineer/brand";
 import { test as base, type Page } from "@playwright/test";
 import { LOGO_CONTENT_SECURITY_POLICY as LOGO_POLICY } from "./content-security-policy";
+import { drawnScreenshot } from "./drawn-screenshot";
 import { expect, test } from "./fixtures";
 import { BROWSER_PORT } from "./port";
 
@@ -901,26 +902,11 @@ async function rasterise(page: Page, logo: Logo, size: number): Promise<number> 
 }
 
 /**
- * Waits until the empty page of a timed drawing has been drawn, so that the drawing alone is timed.
- * A screenshot copies the frame Chromium last drew of the page, and fails ("Unable to capture
- * screenshot") when there is none yet: a page just resized or made large for the test may not have
- * been drawn by the time it has loaded on a loaded runner. Two animation frames in, it has been:
- * the second begins only once the frame of the first has been taken by the compositor. The
- * screenshot that follows then waits for a frame of the empty page; a corner of it is enough, and
- * spares a loaded runner encoding a page of 4000 pixels square that shows nothing.
+ * Draws the empty page of a timed drawing first, so that the drawing alone is timed. A corner of it
+ * is enough, and spares a loaded runner encoding a page of 4000 pixels square that shows nothing.
  */
-async function emptyPageDrawn(page: Page): Promise<void> {
-  await page.evaluate(
-    () =>
-      new Promise<void>((resolve) => {
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => {
-            resolve();
-          });
-        });
-      }),
-  );
-  await page.screenshot({ clip: { x: 0, y: 0, width: 1, height: 1 } });
+async function drawEmptyPage(page: Page): Promise<void> {
+  await drawnScreenshot(page, { clip: { x: 0, y: 0, width: 1, height: 1 } });
 }
 
 /**
@@ -948,7 +934,7 @@ async function showImage(page: Page, logo: Logo, size: number): Promise<number> 
   }, logo.dataUrl ?? "");
   // An image that failed to load would draw nothing, and so be timed as fast.
   expect(loaded, `${logo.name} loads as an image`).toBeGreaterThan(0);
-  await emptyPageDrawn(page);
+  await drawEmptyPage(page);
   const started = Date.now();
   await page.evaluate((size) => {
     const image = (window as unknown as { pendingLogo: HTMLImageElement }).pendingLogo;
@@ -956,7 +942,7 @@ async function showImage(page: Page, logo: Logo, size: number): Promise<number> 
     image.style.height = `${String(size)}px`;
     document.body.append(image);
   }, size);
-  await page.screenshot(TIMED_CAPTURE);
+  await drawnScreenshot(page, TIMED_CAPTURE);
   return Date.now() - started;
 }
 
@@ -970,14 +956,14 @@ async function drawInline(page: Page, logo: Logo): Promise<number> {
   await page.setContent(
     `<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><style>body{margin:0}div{width:${String(SIZE)}px;height:${String(SIZE)}px}svg{width:100%;height:100%}</style><div></div>`,
   );
-  await emptyPageDrawn(page);
+  await drawEmptyPage(page);
   const started = Date.now();
   await page.evaluate((svg) => {
     const box = document.querySelector("div");
     if (box === null) throw new Error("no box");
     box.innerHTML = svg;
   }, logo.svg ?? "");
-  await page.screenshot(TIMED_CAPTURE);
+  await drawnScreenshot(page, TIMED_CAPTURE);
   return Date.now() - started;
 }
 
@@ -996,7 +982,7 @@ test.describe("a logo far wider than tall", () => {
   async function darkPixels(page: Page, html: string): Promise<number> {
     await page.setViewportSize({ width: 700, height: 700 });
     await page.setContent(`<!doctype html><body style="margin:0;background:#fff">${html}</body>`);
-    const shot = await page.screenshot({ clip: { x: 0, y: 0, width: 600, height: 600 } });
+    const shot = await drawnScreenshot(page, { clip: { x: 0, y: 0, width: 600, height: 600 } });
     return page.evaluate(async (png) => {
       const image = new Image();
       image.src = `data:image/png;base64,${png}`;
@@ -1048,7 +1034,7 @@ test.describe("the costliest logos the sanitiser accepts", () => {
       const started = Date.now();
       await render(page, [logo], LOGO_POLICY);
       // A screenshot waits for the frame that paints both, so the drawing itself is timed.
-      await page.screenshot(TIMED_CAPTURE);
+      await drawnScreenshot(page, TIMED_CAPTURE);
       expect(Date.now() - started, logo.name).toBeLessThan(RENDER_BUDGET_MS);
       expect(await report(page)).toEqual({ violations: [], broken: [] });
     });

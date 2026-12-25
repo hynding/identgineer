@@ -33,6 +33,7 @@ const WORKSPACE_ONLY_ENTRIES: Partial<Record<ShippedPackageDirectory, readonly s
     "./css-whitespace",
     "./bundles",
     "./stencil-workspace-sources",
+    "./browser/drawn-screenshot",
     "./browser/without-calc-size",
     "./browser/without-style-queries",
   ],

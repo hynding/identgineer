@@ -1,6 +1,7 @@
 import { sanitiseSvgLogo } from "@identgineer/brand";
 // The base test, not the strict fixture: Chromium logs each value it rejects, as it should here.
 import { expect, test, type Page } from "@playwright/test";
+import { drawnScreenshot } from "./drawn-screenshot";
 import { seeded } from "./seeded";
 
 // The sanitiser keeps a value only in a form it has checked Chromium reads the same way, and
@@ -582,7 +583,6 @@ async function differences(page: Page, cases: readonly Case[]): Promise<Differen
           }
         }
         await Promise.all(loads);
-        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       },
       {
         batch: batch.map(({ original, output }) => ({
@@ -592,7 +592,7 @@ async function differences(page: Page, cases: readonly Case[]): Promise<Differen
         cell: CELL,
       },
     );
-    const shot = (await page.screenshot({ fullPage: true })).toString("base64");
+    const shot = (await drawnScreenshot(page, { fullPage: true })).toString("base64");
     const counts = await page.evaluate(
       async ({ shot, rows, cell }) => {
         const image = new Image();

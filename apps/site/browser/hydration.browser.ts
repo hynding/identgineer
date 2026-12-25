@@ -1,4 +1,5 @@
 import type { Browser, Page } from "@playwright/test";
+import { drawnScreenshot } from "@identgineer/components/browser/drawn-screenshot";
 import { expect, test } from "./fixtures";
 import { LAYOUTS, PAGES, hydrated } from "./pages";
 import { withClientBuild, withoutClientBuild } from "./without-client-build";
@@ -32,11 +33,11 @@ async function screens(page: Page): Promise<[Buffer, Buffer]> {
   await page.evaluate(() => {
     window.scrollTo(0, 0);
   });
-  const first = await page.screenshot({ animations: "disabled", mask });
+  const first = await drawnScreenshot(page, { animations: "disabled", mask });
   await page.evaluate((y) => {
     window.scrollTo(0, y);
   }, SCROLLED);
-  const scrolled = await page.screenshot({ animations: "disabled", mask });
+  const scrolled = await drawnScreenshot(page, { animations: "disabled", mask });
   return [first, scrolled];
 }
 
