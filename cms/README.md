@@ -198,24 +198,23 @@ visitor:
 
 ## Roles
 
-| Role            | Content type   | Actions                                             | Condition / assign                      | Why                                                                      |
-| --------------- | -------------- | --------------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------ |
-| `public`        | Page           | read                                                | —                                       | The site is public content                                               |
-| `public`        | NavigationItem | read                                                | —                                       | The site's menus                                                         |
-| `public`        | BrandKit       | read                                                | `record.isPublic == true`               | Show kits their owners made public                                       |
-| `authenticated` | Page           | read                                                | —                                       | Signed-in callers do not inherit the public role on Strapi               |
-| `authenticated` | NavigationItem | read                                                | —                                       | As above                                                                 |
-| `authenticated` | Profile        | create, read, update                                | `record.ownerId == user.id`, owner = me | Manage their own profile; no delete                                      |
-| `authenticated` | BrandKit       | create, read, update, delete                        | `record.ownerId == user.id`, owner = me | Manage their own brand kits                                              |
-| `authenticated` | Property       | create, read, update, delete                        | `record.ownerId == user.id`, owner = me | Manage the sites they track                                              |
-| `authenticated` | Event          | read                                                | `record.property.ownerId == user.id`    | See analytics of their own properties; never write them                  |
-| `authenticated` | Property       | `PropertySummary` endpoint                          | the handler checks the owner            | Figures of their own properties ([reads](#the-dashboards-reads))         |
-| `authenticated` | Property       | `RotateIngestKey` endpoint                          | the handler checks the owner            | Replace their own property's ingest key                                  |
-| `authenticated` | ConsentRecord  | read                                                | `record.property.ownerId == user.id`    | Show consent evidence for their own properties; never write it           |
-| `authenticated` | EmailChange    | read, delete                                        | `record.ownerId == user.id`, owner = me | See and cancel their own change of address; never write it               |
-| `authenticated` | EmailChange    | `RequestEmailChange`, `ResendEmailChange` endpoints | the handler uses the caller             | Ask for a change of their own address ([protected](protected/README.md)) |
-| `authenticated` | File           | create                                              | —                                       | Upload an avatar; no listing, editing or deleting files                  |
-| `super-admin`   | every type     | every action (publish on Page)                      | —                                       | camis' admin role, as Strapi's Super Admin; signs in to the admin        |
+| Role            | Content type   | Actions                                                        | Condition / assign                                       | Why                                                                                         |
+| --------------- | -------------- | -------------------------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `public`        | Page           | read                                                           | —                                                        | The site is public content                                                                  |
+| `public`        | NavigationItem | read                                                           | —                                                        | The site's menus                                                                            |
+| `public`        | BrandKit       | read                                                           | `record.isPublic == true`                                | Show kits their owners made public                                                          |
+| `authenticated` | Page           | read                                                           | —                                                        | Signed-in callers do not inherit the public role on Strapi                                  |
+| `authenticated` | NavigationItem | read                                                           | —                                                        | As above                                                                                    |
+| `authenticated` | Profile        | create, read, update                                           | `record.ownerId == user.id`, owner = me                  | Manage their own profile; no delete                                                         |
+| `authenticated` | BrandKit       | create, read, update, delete                                   | `record.ownerId == user.id`, owner = me                  | Manage their own brand kits                                                                 |
+| `authenticated` | Property       | create, read, update, delete                                   | `record.ownerId == user.id`, owner = me                  | Manage the sites they track                                                                 |
+| `authenticated` | Event          | read                                                           | `record.property.ownerId == user.id`                     | See analytics of their own properties; never write them                                     |
+| `authenticated` | Property       | `PropertySummary` endpoint                                     | the handler checks the owner                             | Figures of their own properties ([reads](#the-dashboards-reads))                            |
+| `authenticated` | Property       | `RotateIngestKey` endpoint                                     | the handler checks the owner                             | Replace their own property's ingest key                                                     |
+| `authenticated` | ConsentRecord  | read                                                           | `record.property.ownerId == user.id`                     | Show consent evidence for their own properties; never write it                              |
+| `authenticated` | EmailChange    | read, delete; ask and resend                                   | its owner's alone; granted by camis, not in `roles.json` | See, cancel and ask for their own [change of address](#a-change-of-address); never write it |
+| `authenticated` | File           | create                                                         | —                                                        | Upload an avatar; no listing, editing or deleting files                                     |
+| `super-admin`   | every type     | every action (publish on Page); on EmailChange read and delete | —                                                        | camis' admin role, as Strapi's Super Admin; signs in to the admin                           |
 
 - New registrations get `authenticated` (`defaultRole`).
 - The site's properties page (`/account/properties/`) creates, renames and removes a user's
@@ -229,9 +228,8 @@ visitor:
   which deletes the account's profile, brand kits, properties (with their events and consent
   records) and any change of address waiting, then its sessions and tokens, in one transaction.
 - The account's address changes only from the link mailed to the new address: the profile asks
-  (`RequestEmailChange`, with the current password), the site's `/account/email/` confirms
-  (`ConfirmEmailChange`, public, the link's code the credential). users-permissions has no such
-  route on either target, so the rules live in `protected/` (its README says how).
+  (with the current password), the site's `/account/email/` confirms (a public route, the link's
+  code the credential). camis generates it ([below](#a-change-of-address)).
 - `public` holds no grant on User, Profile, Property, Event, ConsentRecord or File, and no
   endpoint. Its one conditioned grant reads brand kits marked public. Tracking reaches the CMS only
   through the ingestion endpoint, which is public by declaration in `camis.json`, not by a grant.
@@ -252,6 +250,52 @@ visitor:
 - Every grant above is enforced as written on both targets: strapi-php, and Strapi's generated
   content API controllers (REST only; custom API tokens are refused there). See
   [Capability gaps](#capability-gaps).
+
+## A change of address
+
+`accounts.emailChange` in `camis.json` has camis generate an account's change of address on both
+targets, with the same routes, answers and rules: the type `EmailChange` and its table, five routes,
+the grants of each role, and what ends a waiting change. `roles.json` and the content types name
+none of it, and camis refuses a document that does. This project gives it its mails' words; the link
+is good for camis' 30 minutes. The generated `DEPLOY.md` ("Changes of address") has its settings.
+
+| Route                                    | Who                          | Answers                                                                                               |
+| ---------------------------------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `POST /api/account/email-change`         | the account, by its password | `{ data: { email, expiresAt } }`; the link is mailed to the new address, a notice to the old one      |
+| `POST /api/account/email-change/resend`  | the account                  | the same, with a new link; 404 when no change waits                                                   |
+| `POST /api/account/email-change/confirm` | whoever has the link's code  | `{ data: { email } }`; the address is changed, every session of the account ends, the old one is told |
+| `GET /api/email-changes`                 | the account                  | its change that waits, as `newEmail` and `expiresAt`                                                  |
+| `DELETE /api/email-changes/{documentId}` | the account                  | cancels it                                                                                            |
+
+What the client packages, `idg-profile` and the site rely on, and the tests hold the generated
+projects to (`protected/tests/Feature/Accounts/EmailChangeTest.php` and
+`packages/identity/src/live-contract/email-change.live.test.ts` on strapi-php,
+`tests/strapi/email-change.strapi.test.ts` and `tests/strapi/accounts.ts` on Strapi):
+
+- an address in ASCII alone, in lower case, an international domain in its `xn--` form: a mailer
+  folds look-alikes to plain letters, so a taken address could be asked for under another spelling.
+  `tests/live/email-address-parity.live.test.ts` holds the two targets' checks to each other and to
+  `tests/fixtures/email-address-vectors.json`;
+- an address another account signs in by, as its address or its username, is answered as any other,
+  and mailed a notice in place of the link; every account is read whether one is found or not;
+- the code is kept as its SHA-256, works once, and stops working when a newer change is asked for,
+  its link is sent again, the change is cancelled, the account's password or address changes by any
+  way, or the account is deleted. A wrong, used or late code is one answer, 400;
+- a wrong password is 400 "The provided current password is invalid", which the identity client
+  reads, and is counted: five asks and resends an hour for an account
+  (`CAMIS_EMAIL_CHANGE_PER_HOUR`), then 429 with `Retry-After`;
+- at most `CAMIS_ACCOUNT_MAIL_PER_HOUR` mails an hour to one new address, whoever asks: one over it is
+  skipped and answered as sent, and the link mailed last stays good. Strapi bounds nothing while the
+  variable is unset;
+- a mail server that fails is 503 and keeps nothing. A mailbox of the old address that refuses its
+  notice stops nothing, and is logged: a change must be possible for whoever lost that mailbox;
+- the server alone writes a change: an administrator reads and deletes one, and is refused (403) all
+  else.
+
+`CAMIS_EMAIL_CHANGE_URL` is the site's `/account/email/`. strapi-php's production check refuses to
+serve while it is set to a page camis would not link to (plain http but to this machine, a query, a
+fragment, credentials). A database or an environment from before camis had this:
+[`protected/README.md`](protected/README.md#upgrading).
 
 ## Event ingestion
 
@@ -493,9 +537,8 @@ describes, and these hold it there:
 `protected/public/.htaccess`, `protected/public/index.php` and `protected/config/app.php` replace
 Laravel's own (camis writes none of them), so they keep Laravel 12's lines but for the changes their
 comments name; a fresh scaffold gets them from `camis build`, as every protected file, and a Laravel
-upgrade that changes the originals must be carried over by hand. A protected file deleted here stays in an app built
-before; delete it there by hand (`app/Summary/SummaryNoStore.php`, whose `no-store` every answer now
-gets, is one).
+upgrade that changes the originals must be carried over by hand. A protected file deleted here is taken out of an app
+built before by its next `camis build`, unless it was changed there, which the build says.
 
 **Local Strapi.** `protected/` cannot add a global middleware to Strapi without replacing camis'
 generated `config/middlewares.ts`, nor configure `strapi::security`, which that file lists with
@@ -618,7 +661,8 @@ gigabytes. It is not part of `pnpm test`, which has no camis checkout; CI runs i
 `pnpm contract:strapi` (with `CAMIS_DIR`, as above) does the same for Strapi: `scripts/live-strapi.js`
 generates it into `generated/live-strapi/strapi`, installs it with npm once and compiles it, and
 `tests/strapi` boots it in the test's own process on a new SQLite database, once for each way it
-issues tokens, to check what a change of an account's password or address ends. CI runs it in the
+issues tokens, to check what a change of an account's password or address ends, and once more each
+for the rules of a [change of address](#a-change-of-address) and for its upgrade. CI runs it in the
 `contract (Strapi)` job, on the same camis commit.
 
 Running the generated projects needs each target's own tooling, which this repository does not
@@ -637,7 +681,7 @@ commit the `camis.json` and `roles.json` it writes.
 
 ## Capability gaps
 
-`pnpm cms:generate` reports these today (camis at 1bf8672). Each is a camis
+`pnpm cms:generate` reports these today (camis at 15c2d8d). Each is a camis
 limitation, not a choice made here.
 
 **What Strapi enforces now.** camis' generated Strapi project enforces grant conditions and
@@ -688,16 +732,15 @@ Limits that remain on Strapi, for this model:
   EmailChange) and `@ BrandKit.public`: the admin-panel copy of the role cannot read `record.ownerId`,
   `record.property.ownerId` or `record.isPublic`, so in the admin panel its condition denies every
   entry; the content API enforces it. Use the `super-admin` role in the admin.
-- `userRelationWrite @ <type>.super-admin` (Profile, BrandKit, Property, EmailChange): to let the role write a
+- `userRelationWrite @ <type>.super-admin` (Profile, BrandKit, Property): to let the role write a
   relation to the user, camis also grants it `users-permissions.user.find`. That adds nothing here:
   `super-admin` already holds every action on users. The `authenticated` role is not reported and
   gets no `user.find`.
-- `serverOwnedField @ Property.ingestKey` and `@ EmailChange.<newEmail, tokenHash, passwordStamp,
+- `serverOwnedField @ Property.ingestKey` and `@ EmailChange.<newEmail, tokenHash, accountStamp,
 expiresAt>` (Strapi): the content API and the Content Manager refuse a value for a field the
   server alone writes, but restoring a version from the content history (a paid feature) and a data
   transfer still write one. An `EmailChange` whole is the server's here: the document service
-  refuses every other writer, a restored version too, which leaves the data transfer
-  (`protected/README.md`). strapi-php's admin and API refuse it, and its `ServerOwnedIngestKey`
+  refuses every other writer, a restored version too, which leaves the data transfer. strapi-php's admin and API refuse it, and its `ServerOwnedIngestKey`
   model event refuses any other writer of the key.
 - `jsonMaxBytes @ Event.properties` and `mediaMimeTypes @ Profile.avatar`, `@ Seo.shareImage`
   (Strapi; Filament's form for the first): the bound or the MIME types hold on strapi-php's API,

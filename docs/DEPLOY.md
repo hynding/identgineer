@@ -343,7 +343,9 @@ rollback goes forward again), or, for one target, to the release id given in "re
 only; it does not undo a migration. The previous release then runs on the migrated database, so
 write migrations the release before can still run on (add a column or a table first, remove the old
 one in a later release); when one cannot, restore the database too
-([Restoring the database](#restoring-the-database)).
+([Restoring the database](#restoring-the-database)). One migration breaks this rule, on purpose: after a
+rollback past `2026_12_25_000000_replace_email_changes_table` a new change of address is answered 503,
+and all else works (`cms/protected/README.md`, "Upgrading").
 
 ### A failed health check
 

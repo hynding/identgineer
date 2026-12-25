@@ -95,7 +95,7 @@ until it is (below).
 | `MAIL_HOST`, `MAIL_USERNAME`, `MAIL_PASSWORD`                                                 | `replace-with-the-smtp-…`                        | The host's SMTP server and account (`MAIL_PORT` 587 unless the host says otherwise). Account mail (confirmation, recovery) leaves through it.                                                                                                                                                                                            |
 | `MAIL_FROM_ADDRESS`                                                                           | `identity@example.com`                           | An address on the real domain that the SMTP account may send as.                                                                                                                                                                                                                                                                         |
 | `CAMIS_CORS_ORIGIN`, `CAMIS_EMAIL_RESET_PASSWORD_URL`, `CAMIS_EMAIL_CONFIRMATION_REDIRECTION` | `https://identgineer.example.com…`               | The site's real origin, and its reset and signed-in pages. The example names `identgineer.example.com`, a placeholder like the site's own `identgineer.example`; both become the real address.                                                                                                                                           |
-| `IDG_EMAIL_CHANGE_URL`                                                                        | `https://identgineer.example.com/account/email/` | The site's real `/account/email/` page: a change of address mails the new address this with `?code=`. Unset, or not an `https://` address without a query or fragment (plain `http://` only to `localhost`, `127.0.0.1` or `[::1]`), every change is refused (503, logged); strapi-php's production check refuses a set one that is not. |
+| `CAMIS_EMAIL_CHANGE_URL`                                                                      | `https://identgineer.example.com/account/email/` | The site's real `/account/email/` page: a change of address mails the new address this with `?code=`. Unset, or not an `https://` address without a query or fragment (plain `http://` only to `localhost`, `127.0.0.1` or `[::1]`), every change is refused (503, logged); strapi-php's production check refuses a set one that is not. |
 | The API host's `security.txt`                                                                 | the site's contact and expiry                    | `protected/config/security-txt.php` holds the site's `PLACEHOLDER_SECURITY_CONTACT` and `SECURITY_TXT_EXPIRES`; `cms/tests/security-txt.test.ts` fails until it says what the site's says, so replace and renew both together.                                                                                                           |
 
 ### What production refuses to serve with
@@ -150,12 +150,11 @@ with no link), a notice to the current address when the change is asked for, and
 made. Before going live:
 
 1. Set `MAIL_MAILER`, the `MAIL_*` credentials and `MAIL_FROM_ADDRESS` (the table above).
-2. Set `IDG_EMAIL_CHANGE_URL` to the site's real `/account/email/` page.
-3. Reword the three mails for the service, if their words are not the service's own: the PHP texts
-   are in `cms/protected/app/Accounts/EmailChangeMail.php` and the Strapi ones in
-   `cms/protected/src/email-change/mail.ts`. Change both together:
-   `cms/tests/email-change-strapi.test.ts` fails while they differ, and checks the phrases a reader
-   needs (the minutes a link lasts, that the current address is told, how to undo it).
+2. Set `CAMIS_EMAIL_CHANGE_URL` to the site's real `/account/email/` page.
+3. Reword the mails for the service, if their words are not the service's own: they are in
+   `cms/camis.json` (`accounts.emailChange.mails`), for both back ends. `cms/tests/content-model.test.ts`
+   checks what a reader needs of them (the minutes a link lasts, the new address in the notices to the
+   current one, how to undo it).
 4. Send a change of address to a mailbox you read and open the link, as the last step of the
    checks in [the host](#the-host): the confirmation signs every session out.
 
