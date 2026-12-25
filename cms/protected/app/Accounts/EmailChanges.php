@@ -184,9 +184,11 @@ final class EmailChanges
         $expires = CarbonImmutable::now()->addMinutes(self::LIFETIME_MINUTES);
         try {
             $taken = self::heldByAnother($email, $user);
-            $change = DB::transaction(function () use ($user, $email, $code, $expires): EmailChange {
-                // The account's row first, as confirming a change takes it.
-                StrapiAccountCredentials::lock($user->getKey());
+            $change = DB::transaction(function () use ($user, $email, $code, $expires): ?EmailChange {
+                // The account's row first, as confirming a change and deleting the account take it.
+                if (! StrapiAccountCredentials::lock($user->getKey())) {
+                    return null;
+                }
                 // One change at a time: a newer one replaces the account's older one and its code.
                 EmailChange::query()->where('owner_id', $user->getKey())->delete();
                 $change = new EmailChange;
@@ -202,6 +204,10 @@ final class EmailChanges
             });
         } catch (QueryException|PDOException $error) {
             return self::unavailable('the database failed ('.class_basename($error).')');
+        }
+        if ($change === null) {
+            // The account was deleted meanwhile.
+            return self::refusal(403, 'ForbiddenError', 'Forbidden');
         }
         try {
             // The code leaves this request only in the link, and only to an address no one holds.
@@ -230,15 +236,19 @@ final class EmailChanges
     }
 
     /**
-     * The SHA-256 of the password's hash and the address, which changes with either and gives out
-     * neither. Strapi keeps one of the random stamp camis gives the account with each such change.
+     * The SHA-256 of the account's id, its password's hash and its address, which changes with
+     * either and gives out neither, and is no other account's. Strapi keeps one of the id and the
+     * random stamp camis gives the account with each such change.
      */
     private static function credentialStamp(User $user): string
     {
-        return hash('sha256', $user->getAuthPassword().'|'.mb_strtolower((string) $user->email));
+        return hash('sha256', $user->getKey().'|'.$user->getAuthPassword().'|'.mb_strtolower((string) $user->email));
     }
 
-    /** An address another account has as its address or username: either signs in as it. */
+    /**
+     * An address another account has as its address or username: either signs in as it. Counted, not
+     * looked up: a look-up stops at the first match, and tells by its time whether there is one.
+     */
     private static function heldByAnother(string $email, User $user): bool
     {
         $address = mb_strtolower($email);
@@ -246,7 +256,7 @@ final class EmailChanges
         return User::query()
             ->where(fn ($query) => $query->whereRaw('lower(email) = ?', [$address])->orWhereRaw('lower(username) = ?', [$address]))
             ->whereKeyNot($user->getKey())
-            ->exists();
+            ->count() > 0;
     }
 
     /** The confirming page's address, or null when it is not one to link to. */

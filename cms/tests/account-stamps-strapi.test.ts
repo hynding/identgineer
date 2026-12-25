@@ -21,6 +21,7 @@ const fakeStrapi = (keys: string[], stamps: Row[] = []) => {
     );
   let transactions = 0;
   const strapi = {
+    documents: { use: () => undefined },
     db: {
       lifecycles: { subscribe: () => undefined },
       query: (uid: string) => {

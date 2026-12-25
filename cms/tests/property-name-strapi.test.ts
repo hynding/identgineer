@@ -93,8 +93,11 @@ const fakeStrapi = () => {
   const subscribers: NameSubscriber[] = [];
   const none = () => Promise.resolve([]);
   const strapi = {
+    documents: { use: () => undefined },
     db: {
-      lifecycles: { subscribe: (subscriber: NameSubscriber) => subscribers.push(subscriber) },
+      lifecycles: {
+        subscribe: (subscriber: object) => subscribers.push(subscriber as NameSubscriber),
+      },
       query: () => ({
         findMany: none,
         findOne: () => Promise.resolve(null),
