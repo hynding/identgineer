@@ -76,6 +76,33 @@ describe("PurgeExpiredEvents on Strapi", () => {
     expect(cutoffs[1]?.[1]).toBe(180 * day);
   });
 
+  it.each([
+    { failing: ["api::email-change.email-change"], deleted: ["api::event.event"] },
+    { failing: ["api::event.event"], deleted: ["api::email-change.email-change"] },
+    { failing: ["api::email-change.email-change", "api::event.event"], deleted: [] },
+  ])(
+    "reports a part that fails, and lets it stop no other: $failing",
+    async ({ failing, deleted }) => {
+      const deletes: string[] = [];
+      const strapi: QueryEngineLike = {
+        db: {
+          query: (uid) => ({
+            findMany: () => Promise.resolve([{ id: 1, retentionDays: 1 }]),
+            deleteMany: () => {
+              if (failing.includes(uid)) return Promise.reject(new Error(`no ${uid}`));
+              deletes.push(uid);
+              return Promise.resolve({ count: 1 });
+            },
+          }),
+        },
+      };
+      const error: unknown = await purgeTask({ strapi }).catch((thrown: unknown) => thrown);
+      expect(error).toBeInstanceOf(Error);
+      for (const uid of failing) expect((error as Error).message).toContain(`no ${uid}`);
+      expect(deletes).toEqual(deleted);
+    },
+  );
+
   it("deletes nothing of a property whose retentionDays is below 1 or not a whole number", async () => {
     const deleted: number[] = [];
     await purgeExpiredEvents({
