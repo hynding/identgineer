@@ -248,8 +248,10 @@ held to `cms/tests/fixtures/property-summary-vectors.json`.
     change;
   - asking and confirming lock the account's row before they touch the change, the order in which an
     account is deleted, so the two never deadlock: a request beside its account's deletion is 403
-    and a link is refused. No change is left without an account: strapi-php deletes an account's
-    with it, and on Strapi each deletion of an account deletes the changes it leaves ownerless;
+    and a link is refused. Both read what is committed whatever PostgreSQL's default isolation is,
+    so neither is refused for having waited. No change is left without an account: strapi-php
+    deletes an account's with it, and on Strapi each deletion of an account deletes the changes it
+    leaves ownerless;
   - an address held by another account is answered as any other, and the change is stored, but
     that address is sent a notice and no code, and the confirmation refuses it. An address that is
     only another account's username counts as held. The accounts that hold it are counted, not

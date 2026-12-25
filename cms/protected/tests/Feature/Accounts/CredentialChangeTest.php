@@ -6,7 +6,6 @@ namespace Tests\Feature\Accounts;
 
 use App\Models\User;
 use App\Support\StrapiProviders;
-use Closure;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
