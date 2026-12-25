@@ -87,6 +87,7 @@ anything, and `providerSignInUrl` throws it.
 | `restore()`                                                           | `POST /api/auth/refresh`, then `GET /api/users/me`         | the state                                                                                                                                                |
 | `authorizedFetch(input, init?)`                                       | any path or `URL` under `baseUrl`                          | the `Response`                                                                                                                                           |
 | `getState()`, `subscribe(listener)`                                   | none                                                       | the state; an unsubscribe function                                                                                                                       |
+| `subscribeEmailChange(listener)`                                      | none                                                       | an unsubscribe function; the listener is called when another tab changed the waiting change of address                                                   |
 | `retryAfterSeconds()`                                                 | none                                                       | seconds until credential requests are accepted again                                                                                                     |
 | `dispose()`                                                           | none                                                       | stops timers and the cross-tab channel; see below                                                                                                        |
 
@@ -269,8 +270,11 @@ minutes; a successful sign-in resets it.
 other tabs drop their tokens and announce `reason: "other-tab"`. A sign-in posts
 `{ type: "signed-in" }`: a signed-out tab then runs `restore()` and picks the session up from the
 cookie, and a signed-in tab holding no refresh token of its own refreshes from the cookie at once,
-which signs it out with `user-changed` if the other tab signed in as someone else. No token or user
-is sent, and any other message is ignored.
+which signs it out with `user-changed` if the other tab signed in as someone else. A change of
+address asked for, sent again, cancelled or confirmed posts `{ type: "email-change" }`, and the
+other tabs call the listeners given to `subscribeEmailChange(listener)`, which may then ask
+`pendingEmailChange()` again; the client asks nothing by itself. No token, user or address is sent,
+and any other message is ignored.
 
 **Sign-out.** `signOut` is the strongest operation. At once it signs out locally and cancels every
 sign-in, restore and re-check asked for before it, so none of them can leave the tab signed in.

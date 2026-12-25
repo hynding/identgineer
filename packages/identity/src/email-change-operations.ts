@@ -97,6 +97,7 @@ export const requestEmailChange =
       throw new IdentityError("invalid-credentials");
     }
     if (!response.ok) throw failureOf(response, context.clock.now(), ["email"]);
+    context.crossTab.announce("email-change");
     return answeredChange(response);
   };
 
@@ -125,6 +126,7 @@ export const resendEmailChange =
     const response = await context.authorizedRequest({ method: "POST", path: `${PATH}/resend` });
     if (response.status === 404) return null;
     if (!response.ok) throw failureOf(response, context.clock.now());
+    context.crossTab.announce("email-change");
     return answeredChange(response);
   };
 
@@ -146,6 +148,7 @@ export const cancelEmailChange = (context: ClientContext) => async (): Promise<v
     if (!response.ok && response.status !== 404) {
       throw failureOf(response, context.clock.now());
     }
+    context.crossTab.announce("email-change");
   }
 };
 
@@ -171,6 +174,7 @@ export const confirmEmailChange =
       throw new IdentityError("invalid-credentials");
     }
     if (!response.ok) throw failureOf(response, context.clock.now());
+    context.crossTab.announce("email-change");
     const data = dataOf(response) as { email?: unknown } | null | undefined;
     if (typeof data?.email !== "string") throw new IdentityError("unknown");
     // A tab signed in as the account finds its session ended, and is signed out by it.
