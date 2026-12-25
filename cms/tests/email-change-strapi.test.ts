@@ -59,6 +59,7 @@ const fakeStrapi = () => {
   // The accounts written through the user service, which camis has end their sessions.
   const edited: number[] = [];
   const locked: unknown[] = [];
+  const dialect = { client: "sqlite" };
   const logs: string[] = [];
   // camis' stamps: a row an account whose password or address has changed.
   const stamps = new Map<number, string>();
@@ -171,7 +172,12 @@ const fakeStrapi = () => {
   };
 
   const strapi: EmailChangeStrapiLike = {
-    db: { query, queryBuilder: lockingRead, transaction: (work) => work() },
+    db: {
+      dialect,
+      query,
+      queryBuilder: lockingRead,
+      transaction: (work) => work({ trx: { raw: (sql) => settled(() => void locked.push(sql)) } }),
+    },
     documents: (uid: string) => ({
       create: ({ data }: { data: Row }) =>
         settled(() => {
@@ -221,6 +227,7 @@ const fakeStrapi = () => {
     mails,
     edited,
     locked,
+    dialect,
     logs,
     account,
     now: () => clock,
@@ -363,6 +370,18 @@ describe("an account's change of address on Strapi", () => {
     expect(fake.mailsTo("alice@example.com").at(-1)).toEqual(
       changedMail("alice@example.com", "alice.new@example.com"),
     );
+  });
+
+  it("reads what is committed once it holds the account's row, whatever PostgreSQL's default is", async () => {
+    const { fake, ask, confirm } = setUp();
+    fake.dialect.client = "postgres";
+    const alice = fake.account("alice");
+    await ask(alice.id, "alice.new@example.com");
+    expect((await confirm(codeSentTo(fake, "alice.new@example.com"))).status).toBe(200);
+    expect(fake.locked).toEqual([
+      "SET TRANSACTION ISOLATION LEVEL READ COMMITTED",
+      [USER, alice.id],
+    ]);
   });
 
   it("moves a username that was the old address with the address", async () => {
