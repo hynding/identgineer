@@ -189,10 +189,23 @@ describe("the site-apache job", () => {
 // The SDK and the CMS's hardening against a running strapi-php backend (pnpm contract:live): camis,
 // public and not on npm, generates the backend onto a Laravel app Composer scaffolds, the app's
 // PHPUnit tests run, then the live tests. camis is pinned to a commit, so a change there cannot turn
-// this job red by itself.
-describe("the contract-live job", () => {
-  const steps = commands("contract-live");
-  const block = jobBlock("contract-live");
+// this job red by itself. The contract-strapi job does the same for the generated Strapi project
+// (pnpm contract:strapi).
+describe.each([
+  {
+    job: "contract-live",
+    live: "pnpm contract:live",
+    // The runner's PHP is whatever its image has.
+    versions: "php --version && composer show --direct --working-dir=cms/generated/live/strapi-php",
+  },
+  {
+    job: "contract-strapi",
+    live: "pnpm contract:strapi",
+    versions: "npm ls --depth=0 --prefix cms/generated/live-strapi/strapi",
+  },
+])("the $job job", ({ job, live, versions }) => {
+  const steps = commands(job);
+  const block = jobBlock(job);
   const at = (command: string): number => steps.indexOf(command);
   const CAMIS_CHECKOUT =
     /uses: actions\/checkout@[0-9a-f]{40} # \S+\n\s+with:\n\s+repository: hynding\/camis\n\s+ref: [0-9a-f]{40}\n\s+path: (\S+)\n\s+persist-credentials: false\n/;
@@ -203,7 +216,6 @@ describe("the contract-live job", () => {
     expect(path).toBeDefined();
     const install = "pnpm install --frozen-lockfile";
     const camis = `pnpm --dir ${String(path)} install --frozen-lockfile`;
-    const live = "pnpm contract:live";
     expect([at(install), at(camis), at(live)].every((index) => index >= 0)).toBe(true);
     expect(at(install)).toBeLessThan(at(live));
     expect(at(camis)).toBeLessThan(at(live));
@@ -214,12 +226,10 @@ describe("the contract-live job", () => {
     expect(block).toMatch(/^ {4}timeout-minutes: \d+\n/m);
   });
 
-  // The runner's PHP is whatever its image has, and Composer resolves Laravel and Filament as the
-  // run scaffolds the app, with no lock file kept: the log says what the run tested, pass or fail.
-  it("logs the PHP and the Composer packages (Laravel and Filament among them) it ran, after the live contract and whatever its result", () => {
-    const versions =
-      "php --version && composer show --direct --working-dir=cms/generated/live/strapi-php";
-    expect(at(versions)).toBeGreaterThan(at("pnpm contract:live"));
+  // Composer and npm resolve Laravel, Filament and Strapi's own packages as the run installs them,
+  // with no lock file kept: the log says what the run tested, pass or fail.
+  it("logs the versions it ran, after the live contract and whatever its result", () => {
+    expect(at(versions)).toBeGreaterThan(at(live));
     expect(block).toContain(`- run: ${versions}\n        if: always()\n`);
   });
 
@@ -232,6 +242,14 @@ describe("the contract-live job", () => {
     expect(block).not.toMatch(/secrets\./);
     expect(block).not.toMatch(/permissions:/);
   });
+});
+
+it("checks both of the back ends one camis commit generates", () => {
+  const pinned = ["contract-live", "contract-strapi"].map(
+    (job) => /repository: hynding\/camis\n\s+ref: ([0-9a-f]{40})\n/.exec(jobBlock(job))?.[1],
+  );
+  expect(pinned[0]).toBeDefined();
+  expect(pinned[1]).toBe(pinned[0]);
 });
 
 describe("the Apache install", () => {

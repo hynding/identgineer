@@ -19,6 +19,7 @@
     "cms:generate": "node cms/scripts/camis.js generate --config camis.config.json",
     "cms:build": "node cms/scripts/camis.js build --config camis.config.json",
     "contract:live": "node cms/scripts/live-backend.js -- vitest run --project identity-live --project cms-live --no-file-parallelism",
+    "contract:strapi": "node cms/scripts/live-strapi.js -- vitest run --project cms-strapi",
     "tarball-gate": "node scripts/tarball-gate/run.ts",
     "deploy:plan": "node scripts/deploy/run.ts plan"
   },
