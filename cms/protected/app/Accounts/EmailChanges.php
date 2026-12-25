@@ -10,6 +10,7 @@ use App\Support\CamisAccountAddresses;
 use App\Support\StrapiAccountCredentials;
 use App\Support\StrapiUsers;
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
@@ -123,8 +124,7 @@ final class EmailChanges
         }
         $hash = hash('sha256', $code);
         try {
-            // Again when the database undoes it for a deadlock, as with a refresh of the account's.
-            $done = DB::transaction(fn () => self::apply($hash), 3);
+            $done = self::transaction(fn () => self::apply($hash));
         } catch (UniqueConstraintViolationException) {
             // Another confirmation took the address (or the username it moves to) between this
             // one's check and its write; the transaction is undone, and the link is refused as one
@@ -140,6 +140,29 @@ final class EmailChanges
         self::sendQuietly($oldAddress, ...EmailChangeMail::changed($newAddress));
 
         return self::answer(['email' => $newAddress]);
+    }
+
+    /**
+     * Runs $work in a transaction that reads what is committed as it goes, as camis' own of an
+     * account do: at a default of repeatable read PostgreSQL would refuse one that waited for
+     * another change of the account. Again when the database undoes it for a deadlock, as with a
+     * refresh of the account's.
+     *
+     * @template T
+     *
+     * @param  Closure(): T  $work
+     * @return T
+     */
+    private static function transaction(Closure $work): mixed
+    {
+        return DB::transaction(static function () use ($work): mixed {
+            $connection = DB::connection();
+            if ($connection->getDriverName() === 'pgsql' && $connection->transactionLevel() === 1) {
+                $connection->statement('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
+            }
+
+            return $work();
+        }, 3);
     }
 
     /** @return array{0: string, 1: string}|null the old and new address, or null for a refused code */
@@ -184,7 +207,7 @@ final class EmailChanges
         $expires = CarbonImmutable::now()->addMinutes(self::LIFETIME_MINUTES);
         try {
             $taken = self::heldByAnother($email, $user);
-            $change = DB::transaction(function () use ($user, $email, $code, $expires): ?EmailChange {
+            $change = self::transaction(function () use ($user, $email, $code, $expires): ?EmailChange {
                 // The account's row first, as confirming a change and deleting the account take it.
                 if (! StrapiAccountCredentials::lock($user->getKey())) {
                     return null;
