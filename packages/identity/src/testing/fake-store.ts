@@ -21,7 +21,7 @@ export interface FakeUser {
 export interface FakeEmailChange {
   readonly documentId: string;
   readonly email: string;
-  /** The code the link carries; none when another account holds the address, which gets a notice. */
+  /** The code the link carries; none when no link was mailed: a notice, or nothing, in its place. */
   readonly code: string | undefined;
   readonly expiresAt: number;
   /** The password it was asked with: a change of password ends it. */

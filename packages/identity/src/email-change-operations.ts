@@ -42,7 +42,7 @@ export interface EmailChanged {
   readonly email: string;
 }
 
-// cms/protected's words for a wrong password, as camis' own routes say it.
+// camis' words for a wrong password, as Strapi's change of password says it.
 const WRONG_PASSWORD = "The provided current password is invalid";
 // RFC 5321's longest address, which the CMS keeps.
 const MAX_ADDRESS_CHARACTERS = 254;
