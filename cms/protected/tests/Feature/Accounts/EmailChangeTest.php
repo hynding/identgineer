@@ -10,9 +10,12 @@ use App\Models\User;
 use App\Support\StrapiAccounts;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Testing\TestResponse;
+use PDO;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Mailer\SentMessage;
 use Symfony\Component\Mime\Email;
@@ -379,6 +382,46 @@ final class EmailChangeTest extends TestCase
             $this->assertSame(0, EmailChange::query()->count(), 'at point '.$at);
             $this->assertFalse(User::query()->where('username', $name)->exists(), 'at point '.$at);
         });
+    }
+
+    public function test_asking_and_confirming_read_what_is_committed_whatever_postgresql_s_default_is(): void
+    {
+        $suites = DB::getDefaultConnection();
+        config(['database.connections.named' => ['driver' => 'named', 'name' => 'named', 'foreign_key_constraints' => true]]);
+        DB::extend('named', static fn (array $config): NamedPostgres => new NamedPostgres(new PDO('sqlite::memory:'), ':memory:', '', $config));
+        DB::setDefaultConnection('named');
+        try {
+            $this->artisan('migrate', ['--database' => 'named'])->assertSuccessful();
+            $this->seed(RolePermissionSeeder::class);
+            $token = $this->token('alice');
+
+            $connection = DB::connection();
+            $this->assertInstanceOf(NamedPostgres::class, $connection);
+            $connection->named = true;
+            /** @var list<list<string>> $transactions */
+            $transactions = [];
+            Event::listen(function (TransactionBeginning $began) use (&$transactions): void {
+                if ($began->connection->transactionLevel() === 1) {
+                    $transactions[] = [];
+                }
+            });
+            DB::listen(function (QueryExecuted $query) use (&$transactions, $connection): void {
+                if ($connection->transactionLevel() > 0) {
+                    $transactions[array_key_last($transactions)][] = $query->sql;
+                }
+            });
+            $this->ask($token, 'alice.new@example.com')->assertOk();
+            $this->confirm($this->codeSentTo('alice.new@example.com'))->assertOk();
+
+            // At a default of repeatable read, one that waited for the account's row would be refused.
+            $ours = array_values(array_filter($transactions, static fn (array $sent) => str_contains(implode(';', $sent), 'email_changes')));
+            $this->assertCount(2, $ours);
+            foreach ($ours as $sent) {
+                $this->assertSame('SET TRANSACTION ISOLATION LEVEL READ COMMITTED', $sent[0]);
+            }
+        } finally {
+            DB::setDefaultConnection($suites);
+        }
     }
 
     public function test_the_look_for_an_address_in_use_reads_every_account_whether_it_finds_one_or_not(): void
