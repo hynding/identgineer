@@ -143,7 +143,10 @@ test.describe("identity components across tabs", () => {
   test("a sign-out in another tab takes every component back to signed out", async ({ page }) => {
     await openIdentity(page);
     await signInThroughForm(page);
-    await expect(page.locator("#profile")).toBeVisible();
+    // The profile's first requests are answered: one refused as the other tab signs out has this tab
+    // find its session over, now and then before the notice comes ("expired").
+    await expect(page.locator("#profile").locator('[part="session"]')).toHaveCount(1);
+    await expect(page.locator("#profile").locator("idg-skeleton")).toHaveCount(0);
     // A second client on the page's channel stands in for another tab of the same site.
     await withFixture(page, async (fixture) => {
       const other = fixture.makeClient();
