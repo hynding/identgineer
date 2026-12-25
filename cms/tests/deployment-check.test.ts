@@ -95,15 +95,19 @@ describe.skipIf(!hasPhp)(
 
     it("refuses a change of address's link over plain http to another machine, and takes none", () => {
       const problems = check(
-        { ...sound(), "account.email_change.url": "http://site.example/account/email/" },
-        { ...sound(), "account.email_change.url": "https://site.example/account/email/?x" },
-        { ...sound(), "account.email_change.url": "https://site.example/account/email/" },
-        { ...sound(), "account.email_change.url": "http://127.0.0.1:5173/account/email/" },
+        { ...sound(), "camis-email-change.url": "http://site.example/account/email/" },
+        { ...sound(), "camis-email-change.url": "https://site.example/account/email/?x" },
+        { ...sound(), "camis-email-change.url": "https://site.example/account/email/" },
+        { ...sound(), "camis-email-change.url": "http://127.0.0.1:5173/account/email/" },
+        { ...sound(), "camis-email-change.url": "https://user:pw@site.example/account/email/" },
+        { ...sound(), "camis-email-change.url": "" },
       );
       expect(problems.map(named)).toEqual([
-        ["IDG_EMAIL_CHANGE_URL"],
-        ["IDG_EMAIL_CHANGE_URL"],
+        ["CAMIS_EMAIL_CHANGE_URL"],
+        ["CAMIS_EMAIL_CHANGE_URL"],
         [],
+        [],
+        ["CAMIS_EMAIL_CHANGE_URL"],
         [],
       ]);
       expect(problems[0]?.[0]).not.toContain("site.example");

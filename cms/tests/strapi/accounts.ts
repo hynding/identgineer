@@ -1,9 +1,4 @@
-import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { normalAddress } from "../../protected/src/email-change/email-changes";
-import { addressCorpus } from "../email-address-corpus";
 import {
   compiled,
   live,
@@ -18,8 +13,9 @@ import {
 } from "./backend";
 
 // What a change of an account's password or address ends, on the generated Strapi project itself: the
-// protection camis writes (src/accounts of the generated project) with this project's own change of
-// address on top. strapi-php is held to the same by protected/tests/Feature/Accounts.
+// protection camis writes (src/accounts of the generated project), its change of address by a mailed
+// link among it (email-change.strapi.test.ts has the rest of that). strapi-php is held to the same by
+// protected/tests/Feature/Accounts.
 
 const STAMP = "camis::account-stamp";
 const STORE = "strapi::core-store";
@@ -267,29 +263,29 @@ export const describeAccounts = (mode: Mode): void => {
       }
     });
 
-    it("an administrator without rights on accounts can neither make a change of address nor move one to another account", async () => {
+    it("no administrator makes a change of address or moves one to another account, and one without rights on accounts sees none", async () => {
       const editor = await editorToken();
       const type = `/content-manager/collection-types/${CHANGE}`;
       const [mallory, victim] = [await register(), await register()];
       const code = await askForAddress(mallory, `${mallory.name}@theirs.example`);
       const waiting = await changeOf(mallory);
-      const owner = { connect: [{ documentId: victim.documentId }] };
+      const one = `${type}/${String(waiting?.documentId)}`;
+      const body = { owner: { connect: [{ documentId: victim.documentId }] } };
 
-      const answers = [
-        await backend.call("PUT", `${type}/${String(waiting?.documentId)}`, {
-          body: { owner },
-          token: editor,
-        }),
-        await backend.call("POST", type, { body: { owner }, token: editor }),
-        await backend.call("POST", `${type}/clone/${String(waiting?.documentId)}`, {
-          body: { owner },
-          token: editor,
-        }),
-      ];
-      expect(answers.map(({ status }) => status)).toEqual([400, 400, 400]);
+      for (const token of [editor, administrator]) {
+        const answers = [
+          await backend.call("PUT", one, { body, token }),
+          await backend.call("POST", type, { body, token }),
+          await backend.call("POST", `${type}/clone/${String(waiting?.documentId)}`, {
+            body,
+            token,
+          }),
+        ];
+        expect(answers.map(({ status }) => status)).toEqual([403, 403, 403]);
+      }
       expect(await changeOf(victim)).toBeNull();
-      // Read as before, and cancelled.
-      expect((await backend.call("GET", type, { token: editor })).status).toBe(200);
+      expect((await backend.call("GET", type, { token: editor })).status).toBe(403);
+      expect((await backend.call("GET", type, { token: administrator })).status).toBe(200);
 
       // Moved past Strapi's API too, a change is the account's that asked for it.
       await backend.strapi.db
@@ -442,43 +438,6 @@ export const describeAccounts = (mode: Mode): void => {
 
       await replaceOldAccountStamps(backend.strapi);
       expect(await stamps.findOne({ where: { account: changed.id } })).toEqual(stamp);
-    });
-
-    it("keeps a digest of camis' stamp in a waiting change, and nothing the account is signed in by", async () => {
-      const account = await register();
-      expect((await changePassword(account)).status).toBe(200);
-      const { token } = accountOf(await signIn(account.email, NEW_PASSWORD));
-      const answer = await backend.call("POST", "/api/account/email-change", {
-        body: { email: `${account.name}@new.example`, password: NEW_PASSWORD },
-        token,
-      });
-      expect(answer.status).toBe(200);
-      const { stamp } = (await backend.strapi.db
-        .query(STAMP)
-        .findOne({ where: { account: account.id } })) as { stamp: string };
-      const change = await backend.strapi.db
-        .query(CHANGE)
-        .findOne({ where: { newEmail: `${account.name}@new.example` } });
-      expect(change?.passwordStamp).toBe(
-        createHash("sha256")
-          .update(`${String(account.id)}:${stamp}`)
-          .digest("hex"),
-      );
-    });
-
-    it("checks an address for a change as camis checks one for registration", () => {
-      const { storedAddress } = compiled("src/accounts/addresses.js") as {
-        storedAddress: (value: unknown) => string | undefined;
-      };
-      const { addresses } = JSON.parse(
-        readFileSync(
-          fileURLToPath(new URL("../fixtures/email-address-vectors.json", import.meta.url)),
-          "utf8",
-        ),
-      ) as { addresses: { address: string }[] };
-      const values = [...addresses.map(({ address }) => address), ...addressCorpus()];
-      const different = values.filter((value) => storedAddress(value) !== normalAddress(value));
-      expect(different).toEqual([]);
     });
   });
 };

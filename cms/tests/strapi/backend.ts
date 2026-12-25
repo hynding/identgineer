@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, rmSync } from "node:fs";
+import { mkdirSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
@@ -14,6 +14,7 @@ export type Row = Record<string, unknown>;
 
 export interface Answer {
   readonly status: number;
+  readonly headers: Headers;
   readonly body: Row;
 }
 
@@ -45,7 +46,7 @@ interface Strapi {
     set(params: { key: string; value: Row }): Promise<void>;
   };
   plugin(name: string): { service(name: string): Service; provider: unknown };
-  log: { add(transport: unknown): unknown };
+  log: { add(transport: unknown): unknown; error(message: string): unknown };
   db: {
     query(uid: string): Query;
     transaction<T>(work: () => Promise<T>): Promise<T>;
@@ -71,14 +72,24 @@ const ROLE = "plugin::users-permissions.role";
 export const compiled = (path: string): Record<string, unknown> =>
   createRequire(join(APP, "package.json"))(join(APP, "dist", path)) as Record<string, unknown>;
 
+/** The database's file, from the project's folder. */
+export const databaseOf = (name: string): string => join(".tmp", `${name}.db`);
+
 export type Mode = "legacy-support" | "refresh";
 
-export const startBackend = async (mode: Mode) => {
-  const database = join(".tmp", `accounts-${mode}.db`);
+/**
+ * Boots it on the SQLite file `database` names in the project's .tmp: a new one, unless `kept` says
+ * to go on with what is there.
+ */
+export const startBackend = async (
+  mode: Mode,
+  { name = `accounts-${mode}`, kept = false }: { name?: string; kept?: boolean } = {},
+) => {
+  const database = databaseOf(name);
   mkdirSync(join(APP, ".tmp"), { recursive: true });
   mkdirSync(join(APP, "public", "uploads"), { recursive: true });
-  for (const ending of ["", "-journal", "-wal", "-shm"]) {
-    if (existsSync(join(APP, database + ending))) rmSync(join(APP, database + ending));
+  for (const ending of kept ? [] : ["", "-journal", "-wal", "-shm"]) {
+    rmSync(join(APP, database + ending), { force: true });
   }
   const secret = () => randomBytes(24).toString("hex");
   Object.assign(process.env, {
@@ -91,10 +102,11 @@ export const startBackend = async (mode: Mode) => {
     CAMIS_JWT_MANAGEMENT: mode,
     DATABASE_CLIENT: "sqlite",
     DATABASE_FILENAME: database,
-    IDG_EMAIL_CHANGE_URL: "https://site.example/account/email/",
+    CAMIS_EMAIL_CHANGE_URL: "https://site.example/account/email/",
     CRON_ENABLED: "false",
     // The endpoints' rates per caller address, which every request here shares.
     CAMIS_ENDPOINT_REQUEST_EMAIL_CHANGE_THROTTLE_PER_MINUTE: "10000",
+    CAMIS_ENDPOINT_RESEND_EMAIL_CHANGE_THROTTLE_PER_MINUTE: "10000",
     CAMIS_ENDPOINT_CONFIRM_EMAIL_CHANGE_THROTTLE_PER_MINUTE: "10000",
     STRAPI_TELEMETRY_DISABLED: "true",
     STRAPI_DISABLE_UPDATE_NOTIFICATION: "true",
@@ -188,7 +200,10 @@ export const startBackend = async (mode: Mode) => {
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     const text = await response.text();
-    return { status: response.status, body: (text === "" ? {} : JSON.parse(text)) as Row };
+    // A method the route has not is answered in plain text.
+    const json = response.headers.get("content-type")?.includes("json") === true;
+    const parsed = (json ? JSON.parse(text) : {}) as Row;
+    return { status: response.status, headers: response.headers, body: parsed };
   };
 
   /**

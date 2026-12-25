@@ -261,7 +261,7 @@ describe("cms/scripts/live-backend.js", () => {
       expect(runFake(setup, [NODE, "-e", ""]).status).toBe(0);
       for (const server of booted(setup.records("server.jsonl"))) {
         expect([
-          server.env.IDG_EMAIL_CHANGE_URL,
+          server.env.CAMIS_EMAIL_CHANGE_URL,
           server.env.CAMIS_ENDPOINT_REQUEST_EMAIL_CHANGE_THROTTLE_PER_MINUTE,
           server.env.CAMIS_ENDPOINT_RESEND_EMAIL_CHANGE_THROTTLE_PER_MINUTE,
           server.env.CAMIS_ENDPOINT_CONFIRM_EMAIL_CHANGE_THROTTLE_PER_MINUTE,

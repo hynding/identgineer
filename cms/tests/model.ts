@@ -94,8 +94,19 @@ export interface RouteHook {
   actions?: string[];
 }
 
+export interface MailText {
+  subject: string;
+  text: string;
+}
+
+export interface EmailChange {
+  expiresInMinutes?: number;
+  mails?: Partial<Record<"link" | "taken" | "asked" | "changed", MailText>>;
+}
+
 export interface IrDocument {
   version: 1;
+  accounts?: { emailChange?: EmailChange };
   contentTypes: ContentType[];
   components: { name: string; fields: Field[] }[];
   hooks?: Hook[];

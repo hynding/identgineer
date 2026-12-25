@@ -187,7 +187,7 @@ describe(".env.example, strapi-php's deployment settings for the identity SDK", 
   it.each([
     "CAMIS_EMAIL_RESET_PASSWORD_URL",
     "CAMIS_EMAIL_CONFIRMATION_REDIRECTION",
-    "IDG_EMAIL_CHANGE_URL",
+    "CAMIS_EMAIL_CHANGE_URL",
   ])("points %s at the site over https", (key) => {
     expect(settings.get(key)?.value).toMatch(/^https:\/\/identgineer\.example\.com\//);
   });

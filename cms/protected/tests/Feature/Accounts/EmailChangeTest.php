@@ -4,27 +4,33 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Accounts;
 
-use App\Accounts\EmailChanges;
 use App\Models\EmailChange;
 use App\Models\User;
 use App\Support\StrapiAccounts;
+use App\Support\StrapiError;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Mail\Events\MessageSending;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Testing\TestResponse;
 use PDO;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\Mailer\Exception\TransportException;
 use Symfony\Component\Mailer\SentMessage;
 use Symfony\Component\Mime\Email;
 use Tests\TestCase;
 
 /**
+ * What this project's client packages and documents promise of the change of address camis generates
+ * (App\Support\CamisEmailChanges), as this project sets it up: cms/tests/strapi holds the generated
+ * Strapi project to the same.
+ *
  * A signed-in user changes their account's address: they ask with their password, the new address
  * is sent a link, and the change happens only when the link is followed, within
- * EmailChanges::LIFETIME_MINUTES. The old address is told when it is asked for and when it is
+ * half an hour. The old address is told when it is asked for and when it is
  * done, and every session ends with the change. A link works once, and stops working when a newer
  * change is asked for, when the password or the address changes, when the account is deleted or when it is
  * cancelled. Whether another account holds the new address is never in an answer: that address is
@@ -42,11 +48,15 @@ final class EmailChangeTest extends TestCase
 
     private const REFUSED_LINK = 'This link is not valid, or has expired';
 
+    private const LIFETIME_MINUTES = 30;
+
+    private const PER_HOUR = 5;
+
     protected function setUp(): void
     {
         parent::setUp();
         $this->seed(RolePermissionSeeder::class);
-        config(['account.email_change.url' => self::LINK]);
+        config(['camis-email-change.url' => self::LINK]);
     }
 
     private function account(string $name, ?string $username = null): User
@@ -150,12 +160,12 @@ final class EmailChangeTest extends TestCase
             ->assertJsonPath('data.email', 'alice.new@example.com');
         $this->assertSame(['email', 'expiresAt'], array_keys((array) $answer->json('data')));
         $expires = \Carbon\CarbonImmutable::parse((string) $answer->json('data.expiresAt'));
-        $this->assertEqualsWithDelta($before->addMinutes(EmailChanges::LIFETIME_MINUTES)->getTimestamp(), $expires->getTimestamp(), 5);
-        $this->assertSame(30, EmailChanges::LIFETIME_MINUTES);
+        $this->assertEqualsWithDelta($before->addMinutes(self::LIFETIME_MINUTES)->getTimestamp(), $expires->getTimestamp(), 5);
 
         $this->assertSame('alice@example.com', User::query()->where('username', 'alice')->value('email'));
         $code = $this->codeSentTo('alice.new@example.com');
         $this->assertMatchesRegularExpression('/\A[A-Za-z0-9_-]{43}\z/', $code);
+        $this->assertStringContainsString('the address of an Identgineer account', $this->mailsTo('alice.new@example.com')[0]['text']);
         $this->assertStringContainsString('30 minutes', $this->mailsTo('alice.new@example.com')[0]['text']);
 
         $old = $this->mailsTo('alice@example.com');
@@ -175,7 +185,6 @@ final class EmailChangeTest extends TestCase
         $this->assertSame('alice.new@example.com', $listed->json('data.0.newEmail'));
         $this->assertNotNull($listed->json('data.0.expiresAt'));
         $this->assertStringNotContainsString($row->token_hash, $listed->getContent());
-        $this->assertStringNotContainsString($row->password_stamp, $listed->getContent());
         $this->assertStringNotContainsString('tokenHash', $listed->getContent());
     }
 
@@ -228,7 +237,7 @@ final class EmailChangeTest extends TestCase
         $this->ask($token, 'alice.new@example.com')->assertOk();
         $code = $this->codeSentTo('alice.new@example.com');
 
-        $this->travel(EmailChanges::LIFETIME_MINUTES * 60 + 1)->seconds();
+        $this->travel(self::LIFETIME_MINUTES * 60 + 1)->seconds();
 
         $this->refusedLink($this->confirm($code));
         $this->assertSame(0, EmailChange::query()->count());
@@ -354,14 +363,24 @@ final class EmailChangeTest extends TestCase
         $this->assertSame(0, User::query()->count());
     }
 
-    public function test_a_change_moved_to_another_account_is_refused(): void
+    public function test_no_one_but_the_server_makes_a_change_or_moves_one_to_another_account(): void
     {
         $this->ask($this->token('mallory'), 'mallory.new@example.com')->assertOk();
         $victim = $this->account('victim');
-        EmailChange::query()->update(['owner_id' => $victim->getKey()]);
+        $moves = [
+            static fn () => EmailChange::query()->sole()->forceFill(['owner_id' => $victim->getKey()])->save(),
+            static fn () => EmailChange::query()->sole()->replicate()->forceFill(['owner_id' => $victim->getKey()])->save(),
+        ];
+        foreach ($moves as $move) {
+            try {
+                $move();
+                $this->fail('the change was written');
+            } catch (StrapiError $refused) {
+                $this->assertSame(403, $refused->status);
+            }
+        }
 
-        $this->refusedLink($this->confirm($this->codeSentTo('mallory.new@example.com')));
-
+        $this->confirm($this->codeSentTo('mallory.new@example.com'))->assertOk();
         $this->assertSame('victim@example.com', $victim->refresh()->email);
     }
 
@@ -515,7 +534,7 @@ final class EmailChangeTest extends TestCase
         // None of them was counted against the hour.
         $this->travel(61)->seconds();
         $token = (string) $this->signIn('alice@example.com')->json('jwt');
-        for ($i = 1; $i <= EmailChanges::PER_HOUR; $i++) {
+        for ($i = 1; $i <= self::PER_HOUR; $i++) {
             $this->ask($token, "new{$i}@example.com")->assertOk();
         }
     }
@@ -641,7 +660,7 @@ final class EmailChangeTest extends TestCase
         $token = (string) $this->signIn('alice@example.com')->json('jwt');
 
         $answer = $this->resend($token)->assertOk()->assertJsonPath('data.email', 'alice.new@example.com');
-        $this->assertEqualsWithDelta(now()->addMinutes(EmailChanges::LIFETIME_MINUTES)->getTimestamp(), \Carbon\CarbonImmutable::parse((string) $answer->json('data.expiresAt'))->getTimestamp(), 5);
+        $this->assertEqualsWithDelta(now()->addMinutes(self::LIFETIME_MINUTES)->getTimestamp(), \Carbon\CarbonImmutable::parse((string) $answer->json('data.expiresAt'))->getTimestamp(), 5);
         $second = $this->codeSentTo('alice.new@example.com');
 
         $this->assertNotSame($first, $second);
@@ -656,7 +675,7 @@ final class EmailChangeTest extends TestCase
         $this->resend($token)->assertNotFound()->assertJsonPath('error.name', 'NotFoundError');
 
         $this->ask($token, 'alice.new@example.com')->assertOk();
-        $this->travel(EmailChanges::LIFETIME_MINUTES + 1)->minutes();
+        $this->travel(self::LIFETIME_MINUTES + 1)->minutes();
         $token = (string) $this->signIn('alice@example.com')->json('jwt');
         $this->resend($token)->assertNotFound();
 
@@ -695,7 +714,7 @@ final class EmailChangeTest extends TestCase
     public function test_an_account_asks_at_most_its_hourly_number_of_times(): void
     {
         $token = $this->token('alice');
-        for ($i = 1; $i < EmailChanges::PER_HOUR; $i++) {
+        for ($i = 1; $i < self::PER_HOUR; $i++) {
             $this->ask($token, "new{$i}@example.com")->assertOk();
         }
         $this->resend($token)->assertOk();
@@ -704,7 +723,6 @@ final class EmailChangeTest extends TestCase
             ->assertJsonPath('error.name', 'RateLimitError')
             ->assertHeader('Retry-After');
         $this->resend($token)->assertStatus(429);
-        $this->assertSame(5, EmailChanges::PER_HOUR);
         $this->assertCount(0, $this->mailsTo('one.more@example.com'));
 
         $this->travel(61)->minutes();
@@ -712,19 +730,63 @@ final class EmailChangeTest extends TestCase
         $this->ask($token, 'one.more@example.com')->assertOk();
     }
 
-    public function test_a_link_over_plain_http_is_made_only_to_this_machine(): void
+    /** @return iterable<string, array{string, int}> */
+    public static function pages(): iterable
     {
-        $this->assertNull(EmailChanges::linkOf('http://site.example/account/email/'));
-        $this->assertNull(EmailChanges::linkOf('http://127.0.0.2.example/account/email/'));
         foreach (['https://site.example/account/email/', 'http://127.0.0.1:5173/account/email/', 'http://localhost/account/email/', 'http://[::1]:8080/account/email/'] as $url) {
-            $this->assertSame($url, EmailChanges::linkOf($url));
+            yield $url => [$url, 200];
         }
-        config(['account.email_change.url' => 'http://site.example/account/email/']);
+        // A code sent over plain http could be read on the way: http only to this machine.
+        foreach (['http://site.example/account/email/', 'http://127.0.0.2.example/account/email/', 'https://site.example/account/email/?x=1', 'https://site.example/#x', 'https://user:pw@site.example/', 'ftp://site.example/', 'not a url', ''] as $url) {
+            yield $url === '' ? 'none' : $url => [$url, 503];
+        }
+    }
 
-        $this->ask($this->token('alice'), 'alice.new@example.com')->assertStatus(503);
+    #[DataProvider('pages')]
+    public function test_a_link_is_made_to_an_https_page_or_to_a_plain_http_one_on_this_machine(string $url, int $status): void
+    {
+        config(['camis-email-change.url' => $url]);
 
-        $this->assertSame([], $this->mails());
-        $this->assertSame(0, EmailChange::query()->count());
+        $this->ask($this->token('alice'), 'alice.new@example.com')->assertStatus($status);
+
+        $this->assertCount($status === 200 ? 2 : 0, $this->mails());
+        $this->assertSame($status === 200 ? 1 : 0, EmailChange::query()->count());
+    }
+
+    public function test_the_change_goes_on_though_the_old_address_s_mailbox_refuses_the_notice(): void
+    {
+        $token = $this->token('alice');
+        $logged = [];
+        \Illuminate\Support\Facades\Log::listen(function (\Illuminate\Log\Events\MessageLogged $event) use (&$logged): void {
+            $logged[] = $event->message.json_encode($event->context);
+        });
+        Event::listen(static function (MessageSending $sending): void {
+            if ($sending->message->getTo()[0]->getAddress() === 'alice@example.com') {
+                throw new TransportException('550 no such mailbox alice@example.com');
+            }
+        });
+
+        $this->ask($token, 'alice.new@example.com')->assertOk();
+
+        $this->assertCount(1, $logged);
+        $this->assertStringNotContainsString('@', $logged[0]);
+        $this->confirm($this->codeSentTo('alice.new@example.com'))->assertOk();
+    }
+
+    public function test_one_address_is_mailed_a_bounded_number_of_times_whoever_asks_and_its_last_link_stays_good(): void
+    {
+        config(['camis.users_permissions.account_mail_per_hour' => 3]);
+        $alice = $this->token('alice');
+        $this->ask($alice, 'shared@example.com')->assertOk();
+        $this->resend($alice)->assertOk();
+        $third = $this->resend($alice)->assertOk();
+        $code = $this->codeSentTo('shared@example.com');
+
+        $this->resend($alice)->assertOk()->assertExactJson((array) $third->json());
+        $this->ask($this->token('bob'), 'shared@example.com')->assertOk();
+
+        $this->assertCount(3, $this->mailsTo('shared@example.com'));
+        $this->confirm($code)->assertOk();
     }
 
     public function test_a_link_whose_address_another_account_takes_while_it_is_confirmed_is_refused(): void
@@ -747,12 +809,23 @@ final class EmailChangeTest extends TestCase
 
     public function test_no_change_is_kept_or_sent_without_the_link_s_address(): void
     {
-        config(['account.email_change.url' => null]);
+        config(['camis-email-change.url' => null]);
         $token = $this->token('alice');
 
         $this->ask($token, 'alice.new@example.com')->assertStatus(503)->assertJsonPath('error.name', 'ServiceUnavailableError');
 
         $this->assertSame([], $this->mails());
         $this->assertSame(0, EmailChange::query()->count());
+    }
+
+    public function test_one_client_address_asks_and_resends_six_times_a_minute_and_tries_ten_links(): void
+    {
+        $tokens = array_map(fn (int $at): string => $this->token('user'.$at), range(1, 3));
+        foreach ([[6, fn (int $at) => $this->ask($tokens[$at % 3], "new{$at}@example.com")], [6, fn (int $at) => $this->resend($tokens[$at % 3])], [10, fn () => $this->confirm(str_repeat('A', 43))]] as [$rate, $send]) {
+            for ($at = 1; $at <= $rate; $at++) {
+                $this->assertNotSame(429, $send($at)->status());
+            }
+            $send($rate + 1)->assertStatus(429)->assertHeader('Retry-After');
+        }
     }
 }
