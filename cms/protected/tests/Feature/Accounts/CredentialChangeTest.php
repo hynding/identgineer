@@ -4,41 +4,34 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Accounts;
 
-use App\Accounts\CredentialChanges;
 use App\Models\User;
+use App\Support\StrapiProviders;
 use Closure;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 /**
- * No token outlives a change of its account's password or address. Another process's change is
- * made between any two queries of a sign-in, a refresh or a password change, its write and its end
- * of the account's sessions apart or together: whatever the request is answered with stops working.
- * A query inside a transaction holds the rows the change waits for, so the change is made before the
- * transaction or after it. Strapi's half is cms/tests/credential-change-interleavings.test.ts.
+ * What this project asks of the account protection camis generates (App\Support\StrapiSessions and
+ * the classes beside it): no session, token, edit or code outlives a change of its account's
+ * password or address, and no correct sign-in is refused beside another. Another process's change is
+ * made at every point of a request where one can come between (AnsweredBeside).
  */
 final class CredentialChangeTest extends TestCase
 {
+    use AnsweredBeside;
     use RefreshDatabase;
 
     private const OLD = 'password';
 
     private const NEW = 'a new passphrase';
-
-    /** @var list<array{int, Closure(): void}> what is still to be done, each before the query it names */
-    private array $beside = [];
-
-    private int $queries = 0;
-
-    private bool $counting = false;
-
-    /** Whether the other process's change was made: a password is written only over the one it was checked with. */
-    private bool $changed = false;
 
     protected function setUp(): void
     {
@@ -50,17 +43,7 @@ final class CredentialChangeTest extends TestCase
             'camis.users_permissions.auth_address_throttle_per_minute' => 100_000,
             'camis.users_permissions.sessions.refresh_throttle_per_minute' => 100_000,
         ]);
-        $outside = DB::transactionLevel();
-        DB::connection()->beforeExecuting(function (string $query) use ($outside): void {
-            // Another process waits for a row a transaction holds, but may still come just before
-            // the statement that takes it.
-            $takesTheRow = preg_match('/^update .users. set .id. = id\b/', $query) === 1;
-            if (! $this->counting || (DB::transactionLevel() > $outside && ! $takesTheRow)) {
-                return;
-            }
-            $this->queries++;
-            $this->runBeside($this->queries);
-        });
+        $this->watchPoints();
     }
 
     /** @return iterable<string, array{string}> */
@@ -128,6 +111,17 @@ final class CredentialChangeTest extends TestCase
         return $refreshed === 200;
     }
 
+    /**
+     * A change's or an edit's values, its address one of the account's own.
+     *
+     * @param  array<string, string>  $values
+     * @return array<string, string>
+     */
+    private static function for(string $name, array $values): array
+    {
+        return isset($values['email']) ? ['email' => $name.'-'.$values['email']] + $values : $values;
+    }
+
     /** Which of $passwords is the account's. */
     private function passwordOf(User $user, string ...$passwords): ?string
     {
@@ -136,112 +130,73 @@ final class CredentialChangeTest extends TestCase
         return array_values(array_filter($passwords, fn (string $password): bool => Hash::check($password, $hash)))[0] ?? null;
     }
 
-    private function runBeside(int $before): void
+    /** @param  array<string, string>  $values */
+    private static function save(User $user, array $values): void
     {
-        $this->counting = false;
-        while ($this->beside !== [] && $this->beside[0][0] <= $before) {
-            [, $work] = array_shift($this->beside);
-            $work();
+        if (isset($values['password'])) {
+            $values['password'] = Hash::make($values['password']);
         }
-        $this->counting = true;
+        User::query()->findOrFail($user->getKey())->forceFill($values)->save();
     }
 
-    /**
-     * $request, answered while another process writes $change before its $write-th query and ends
-     * the account's sessions before its $end-th.
-     *
-     * @param  array<string, string>  $change
-     * @param  Closure(): TestResponse  $request
-     */
-    private function answeredBeside(User $user, array $change, int $write, int $end, Closure $request): TestResponse
+    private function assertNoSession(User $user, string $message): void
     {
-        if (isset($change['password'])) {
-            $change['password'] = Hash::make($change['password']);
-        }
-        $this->queries = 0;
-        $this->changed = false;
-        $checked = (string) $user->refresh()->password;
-        $this->beside = [
-            [$write, function () use ($user, $change, $checked): void {
-                $this->changed = DB::table('users')->where('id', $user->getKey())->where('password', $checked)->update($change) === 1;
-            }],
-            [$end, function () use ($user): void {
-                if ($this->changed) {
-                    CredentialChanges::endSessions($user->getKey());
-                }
-            }],
-        ];
-        $this->counting = true;
-        try {
-            return $request();
-        } finally {
-            $this->runBeside(PHP_INT_MAX);
-            $this->counting = false;
-        }
-    }
-
-    /**
-     * Runs $try with every pair of points to write a change and to end the sessions at, until the
-     * request has no more queries.
-     *
-     * @param  Closure(string, int, int): void  $try
-     */
-    private function atEveryPoint(Closure $try): void
-    {
-        $tried = 0;
-        $last = 1;
-        for ($write = 1; $write <= $last; $write++) {
-            for ($end = $write; $end <= $last; $end++) {
-                $try('user'.(++$tried), $write, $end);
-                // One past the last query: after the request.
-                $last = max($last, $this->queries + 1);
-            }
-        }
-        $this->assertGreaterThan(5, $tried);
+        $this->assertSame(0, DB::table('strapi_sessions')->where('user_id', $user->getKey())->count(), $message);
+        $this->assertSame(0, DB::table('personal_access_tokens')->where('tokenable_id', $user->getKey())->count(), $message);
     }
 
     #[DataProvider('changes')]
     public function test_a_sign_in_holds_no_token_that_outlives_a_change_beside_it(string $mode, array $change): void
     {
         config(['camis.users_permissions.jwt_management' => $mode]);
-        $this->atEveryPoint(function (string $name, int $write, int $end) use ($change): void {
+        $this->atEveryPoint(function (string $name, int $at) use ($change): void {
             $user = $this->account($name);
-            $moved = isset($change['email']) ? ['email' => $name.'-'.$change['email']] : $change;
-            $answer = $this->answeredBeside($user, $moved, $write, $end, fn () => $this->signIn($name));
-            $at = "written before query {$write}, ended before {$end}";
+            $answer = $this->answeredBeside(fn () => self::save($user, self::for($name, $change)), $at, fn () => $this->signIn($name));
             if ($answer->status() !== 200) {
                 $answer->assertStatus(400)->assertJsonPath('error.message', 'Invalid identifier or password');
             } else {
-                $this->assertFalse($this->works($answer), $at);
+                $this->assertFalse($this->works($answer), "changed at point {$at}");
             }
-            $this->assertSame(0, DB::table('strapi_sessions')->where('user_id', $user->getKey())->count(), $at);
-            $this->assertSame(0, $user->tokens()->count(), $at);
+            $this->assertNoSession($user, "changed at point {$at}");
         });
     }
 
-    #[DataProvider('changes')]
-    public function test_a_refresh_holds_no_token_that_outlives_a_change_beside_it(string $mode, array $change): void
+    #[DataProvider('modes')]
+    public function test_a_sign_in_beside_the_account_s_deletion_leaves_no_session(string $mode): void
+    {
+        config(['camis.users_permissions.jwt_management' => $mode]);
+        $this->atEveryPoint(function (string $name, int $at): void {
+            $user = $this->account($name);
+            $token = (string) $this->signIn($name)->assertOk()->json('jwt');
+            $delete = fn () => $this->as($token)->deleteJson('/api/users/me', ['password' => self::OLD])->assertOk();
+            $answer = $this->answeredBeside($delete, $at, fn () => $this->as(null)->postJson('/api/auth/local', ['identifier' => $name, 'password' => self::OLD]));
+            $this->assertContains($answer->status(), [200, 400], "deleted at point {$at}");
+            $this->assertNoSession($user, "deleted at point {$at}");
+        });
+    }
+
+    /** @return iterable<string, array{array<string, string>}> */
+    public static function credentials(): iterable
+    {
+        yield 'a password' => [['password' => self::NEW]];
+        yield 'an address' => [['email' => 'moved@example.com']];
+    }
+
+    #[DataProvider('credentials')]
+    public function test_a_refresh_holds_no_token_that_outlives_a_change_beside_it(array $change): void
     {
         config(['camis.users_permissions.jwt_management' => 'refresh']);
-        if ($mode !== 'refresh') {
-            $this->refresh('none')->assertStatus(401);
-
-            return;
-        }
-        $this->atEveryPoint(function (string $name, int $write, int $end) use ($change): void {
+        $this->atEveryPoint(function (string $name, int $at) use ($change): void {
             $user = $this->account($name);
             $before = $this->signIn($name)->assertOk();
-            $moved = isset($change['email']) ? ['email' => $name.'-'.$change['email']] : $change;
-            $answer = $this->answeredBeside($user, $moved, $write, $end, fn () => $this->refresh($before->json('refreshToken')));
-            $at = "written before query {$write}, ended before {$end}";
+            $answer = $this->answeredBeside(fn () => self::save($user, self::for($name, $change)), $at, fn () => $this->refresh($before->json('refreshToken')));
             if ($answer->status() !== 200) {
                 $answer->assertStatus(401)->assertJsonPath('error.message', 'Invalid refresh token');
             } else {
-                $this->assertFalse($this->works($answer), $at);
+                $this->assertFalse($this->works($answer), "changed at point {$at}");
             }
-            $this->assertFalse($this->works($before), $at);
-            $this->assertSame(0, DB::table('strapi_sessions')->where('user_id', $user->getKey())->count(), $at);
-            $this->assertSame(0, $user->tokens()->count(), $at);
+            $this->assertFalse($this->works($before), "changed at point {$at}");
+            $this->assertNoSession($user, "changed at point {$at}");
         });
     }
 
@@ -249,16 +204,71 @@ final class CredentialChangeTest extends TestCase
     public function test_a_password_change_checked_with_the_old_password_neither_undoes_nor_outlives_another(string $mode): void
     {
         config(['camis.users_permissions.jwt_management' => $mode]);
-        $this->atEveryPoint(function (string $name, int $write, int $end): void {
+        $this->atEveryPoint(function (string $name, int $at): void {
             $user = $this->account($name);
             $token = (string) $this->signIn($name)->assertOk()->json('jwt');
-            $answer = $this->answeredBeside($user, ['password' => self::NEW], $write, $end, fn () => $this->changePassword($token, self::OLD, 'the other passphrase'));
-            $at = "written before query {$write}, ended before {$end}";
+            // Another process's change, made with the old password too: only while it is the account's.
+            $other = false;
+            $beside = function () use ($user, &$other): void {
+                if (Hash::check(self::OLD, (string) $user->refresh()->password)) {
+                    self::save($user, ['password' => self::NEW]);
+                    $other = true;
+                }
+            };
+            $answer = $this->answeredBeside($beside, $at, fn () => $this->changePassword($token, self::OLD, 'the other passphrase'));
             // One of the two is made, and the token of the other works no more.
-            $this->assertSame($this->changed ? self::NEW : 'the other passphrase', $this->passwordOf($user, self::NEW, 'the other passphrase'), $at);
-            $this->assertSame(! $this->changed, $answer->status() === 200 && $this->works($answer), $at);
-            $this->assertContains($answer->status(), [200, 400, 401], $at);
+            $this->assertSame($other ? self::NEW : 'the other passphrase', $this->passwordOf($user, self::NEW, 'the other passphrase'), "changed at point {$at}");
+            $this->assertSame(! $other, $answer->status() === 200 && $this->works($answer), "changed at point {$at}");
+            $this->assertContains($answer->status(), [200, 400, 401], "changed at point {$at}");
         });
+    }
+
+    /** @return iterable<string, array{array<string, string>}> */
+    public static function edits(): iterable
+    {
+        yield 'a password' => [['password' => 'the thief passphrase']];
+        yield 'an address' => [['email' => 'thief@example.com']];
+        yield 'both' => [['password' => 'the thief passphrase', 'email' => 'thief@example.com']];
+    }
+
+    /** With a copied token, `PUT /api/users/:id` would take the account from the owner who has just changed its password. */
+    #[DataProvider('edits')]
+    public function test_an_edit_sent_with_a_session_the_owner_s_change_has_ended_changes_nothing(array $edit): void
+    {
+        // roles.json gives it to no one: the role an administrator may give it to in the panel.
+        Permission::findOrCreate('user.update');
+        Role::findByName('authenticated')->givePermissionTo('user.update');
+        $refused = 0;
+        $this->atEveryPoint(function (string $name, int $at) use ($edit, &$refused): void {
+            $user = $this->account($name);
+            $token = (string) $this->signIn($name)->assertOk()->json('jwt');
+            $edit = self::for($name, $edit);
+            $before = null;
+            $owner = function () use ($user, &$before): void {
+                $before = $user->refresh()->only(['password', 'email']);
+                self::save($user, ['password' => self::NEW]);
+            };
+            $answer = $this->answeredBeside($owner, $at, fn () => $this->as($token)->putJson('/api/users/'.$user->getKey(), $edit));
+            $this->assertSame(self::NEW, $this->passwordOf($user, self::NEW, 'the thief passphrase'), "changed at point {$at}");
+            // An address it did change, it changed before the owner's change.
+            $this->assertSame($before['email'], $user->refresh()->email, "changed at point {$at}");
+            $this->assertContains($answer->status(), [200, 401], "changed at point {$at}");
+            $refused += $answer->status() === 401 ? 1 : 0;
+        });
+        $this->assertGreaterThan(1, $refused);
+    }
+
+    public function test_a_forged_refresh_token_is_refused_as_any_other_and_never_logged(): void
+    {
+        config(['camis.users_permissions.jwt_management' => 'refresh']);
+        $log = storage_path('logs/laravel.log');
+        $length = is_file($log) ? filesize($log) : 0;
+        foreach (['abc', '', '99999999999999999999', '1 or 1=1', -1, null] as $id) {
+            $claims = rtrim(strtr(base64_encode((string) json_encode(['userId' => $id, 'sessionId' => 'q'])), '+/', '-_'), '=');
+            $this->refresh('e30.'.$claims.'.x')->assertStatus(401)->assertJsonPath('error.message', 'Invalid refresh token');
+        }
+        clearstatcache();
+        $this->assertSame($length, is_file($log) ? filesize($log) : 0);
     }
 
     #[DataProvider('modes')]
@@ -295,6 +305,11 @@ final class CredentialChangeTest extends TestCase
         User::query()->findOrFail($user->getKey())->forceFill(['email' => 'moved@example.com'])->save();
         $this->assertFalse($this->works($session));
 
+        // A username beside the password, whose unique index may refuse the whole save.
+        $session = $this->signIn('moved', self::NEW)->assertOk();
+        User::query()->findOrFail($user->getKey())->forceFill(['username' => 'al', 'password' => self::OLD])->save();
+        $this->assertFalse($this->works($session));
+
         $this->assertTrue($this->works($kept));
         $this->assertSame(1, $other->tokens()->count());
     }
@@ -311,16 +326,58 @@ final class CredentialChangeTest extends TestCase
         $this->assertTrue($this->works($session));
     }
 
+    /** As one imported from Strapi, whose bcryptjs writes another cost. */
+    private function hashedAtAnotherCost(string $name): User
+    {
+        $user = $this->account($name);
+        DB::table('users')->where('id', $user->getKey())->update(['password' => password_hash(self::OLD, PASSWORD_BCRYPT, ['cost' => 5])]);
+
+        return $user;
+    }
+
     public function test_a_password_hashed_again_never_undoes_a_change_made_while_it_was_checked(): void
     {
-        $this->atEveryPoint(function (string $name, int $write, int $end): void {
-            $user = $this->account($name);
-            DB::table('users')->where('id', $user->getKey())->update(['password' => password_hash(self::OLD, PASSWORD_BCRYPT, ['cost' => 5])]);
-            $answer = $this->answeredBeside($user, ['password' => self::NEW], $write, $end, fn () => $this->signIn($name));
-            $at = "written before query {$write}, ended before {$end}";
-            $this->assertSame($this->changed ? self::NEW : self::OLD, $this->passwordOf($user, self::NEW, self::OLD), $at);
-            $this->assertSame(! $this->changed, $answer->status() === 200 && $this->works($answer), $at);
+        $this->atEveryPoint(function (string $name, int $at): void {
+            $user = $this->hashedAtAnotherCost($name);
+            $answer = $this->answeredBeside(fn () => self::save($user, ['password' => self::NEW]), $at, fn () => $this->signIn($name));
+            $this->assertSame(self::NEW, $this->passwordOf($user, self::NEW, self::OLD), "changed at point {$at}");
+            $this->assertContains($answer->status(), [200, 400], "changed at point {$at}");
+            $this->assertNoSession($user, "changed at point {$at}");
         });
+    }
+
+    public function test_sign_ins_beside_each_other_that_hash_the_password_again_all_succeed(): void
+    {
+        $this->atEveryPoint(function (string $name, int $at): void {
+            $user = $this->hashedAtAnotherCost($name);
+            $other = null;
+            $answer = $this->answeredBeside(function () use ($name, &$other): void {
+                $other = $this->signIn($name);
+            }, $at, fn () => $this->signIn($name));
+            $this->assertSame([200, 200], [$answer->status(), $other?->status()], "signed in at point {$at}");
+            $this->assertTrue($this->works($answer) && $this->works($other), "signed in at point {$at}");
+            $this->assertFalse(Hash::needsRehash((string) $user->refresh()->password));
+        });
+    }
+
+    #[DataProvider('modes')]
+    public function test_a_provider_signs_in_to_an_account_whose_address_changed_before(string $mode): void
+    {
+        config(['camis.users_permissions.jwt_management' => $mode]);
+        StrapiProviders::configure('google', ['enabled' => true, 'key' => 'k', 'secret' => 's']);
+        $address = 'gina@example.com';
+        Http::fake(['oauth2.googleapis.com/tokeninfo*' => function () use (&$address) {
+            return Http::response(['email' => $address, 'email_verified' => 'true']);
+        }]);
+        // What the provider's round trip leaves in the session (App\Support\StrapiOAuth).
+        $signIn = fn (): TestResponse => $this->as(null)->withSession(['strapi_grant' => ['response' => ['access_token' => 't']]])->getJson('/api/auth/google/callback');
+        $first = $signIn()->assertOk();
+        $address = 'gina.moved@example.com';
+        User::query()->findOrFail($first->json('user.id'))->forceFill(['email' => $address])->save();
+        $second = $signIn()->assertOk();
+        $this->assertSame($first->json('user.id'), $second->json('user.id'));
+        $this->assertTrue($this->works($second));
+        $this->assertFalse($this->works($first));
     }
 
     public function test_a_token_made_outside_a_request_is_kept_as_before(): void

@@ -10,6 +10,7 @@ use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Mailer\SentMessage;
 use Symfony\Component\Mime\Email;
 use Tests\TestCase;
@@ -19,15 +20,19 @@ use Tests\TestCase;
  * is sent a link, and the change happens only when the link is followed, within
  * EmailChanges::LIFETIME_MINUTES. The old address is told when it is asked for and when it is
  * done, and every session ends with the change. A link works once, and stops working when a newer
- * change is asked for, when the password changes, when the account is deleted or when it is
+ * change is asked for, when the password or the address changes, when the account is deleted or when it is
  * cancelled. Whether another account holds the new address is never in an answer: that address is
  * sent a notice in place of the link. Nobody else reads, cancels or resends an account's change.
  */
 final class EmailChangeTest extends TestCase
 {
+    use AnsweredBeside;
     use RefreshDatabase;
 
     private const LINK = 'https://site.example/account/email/';
+
+    /** The reset code last given to the account. */
+    private string $lastReset = '';
 
     private const REFUSED_LINK = 'This link is not valid, or has expired';
 
@@ -264,6 +269,70 @@ final class EmailChangeTest extends TestCase
 
         $this->refusedLink($this->confirm($code));
         $this->assertSame('alice@example.com', User::query()->value('email'));
+    }
+
+    /** @return iterable<string, array{array<string, string>}> */
+    public static function changes(): iterable
+    {
+        yield 'a password' => [['password' => 'a new passphrase']];
+        yield 'an address' => [['email' => 'given@example.com']];
+    }
+
+    #[DataProvider('changes')]
+    public function test_an_administrator_s_change_of_the_password_or_address_cancels_the_change(array $change): void
+    {
+        $token = $this->token('alice');
+        $this->ask($token, 'alice.new@example.com')->assertOk();
+        $code = $this->codeSentTo('alice.new@example.com');
+
+        User::query()->sole()->forceFill($change)->save();
+
+        $this->refusedLink($this->confirm($code));
+        $this->assertSame($change['email'] ?? 'alice@example.com', User::query()->value('email'));
+    }
+
+    #[DataProvider('changes')]
+    public function test_a_link_followed_beside_a_change_of_the_password_or_address_never_applies_after_it(array $change): void
+    {
+        $this->watchPoints();
+        $this->atEveryPoint(function (string $name, int $at) use ($change): void {
+            $this->travel(61)->seconds(); // past camis' throttle of the client address, ten a minute
+            $token = $this->token($name);
+            $this->ask($token, $name.'.new@example.com')->assertOk();
+            $code = $this->codeSentTo($name.'.new@example.com');
+            $given = isset($change['email']) ? ['email' => $name.'.given@example.com'] : $change;
+            $first = null;
+            $answer = $this->answeredBeside(function () use ($name, $given, &$first): void {
+                $user = User::query()->where('username', $name)->sole();
+                $first = $user->email;
+                $user->forceFill($given)->save();
+            }, $at, fn () => $this->confirm($code));
+            // The link is followed before the other change, or refused.
+            $this->assertSame($answer->status() === 200 ? $name.'.new@example.com' : $name.'@example.com', $first, "changed at point {$at}");
+            $this->assertSame($given['email'] ?? $first, User::query()->where('username', $name)->value('email'), "changed at point {$at}");
+        });
+    }
+
+    public function test_a_reset_code_mailed_to_the_old_address_ends_with_the_change_whoever_makes_it(): void
+    {
+        $token = $this->token('alice');
+        $reset = function (): void {
+            $code = bin2hex(random_bytes(64));
+            User::query()->sole()->forceFill(['reset_password_token' => $code])->save();
+            $this->travel(61)->seconds();
+            $this->lastReset = $code;
+        };
+        $use = fn (): TestResponse => $this->as(null)->postJson('/api/auth/reset-password', ['code' => $this->lastReset, 'password' => 'a new passphrase', 'passwordConfirmation' => 'a new passphrase']);
+
+        $this->ask($token, 'alice.new@example.com')->assertOk();
+        $reset();
+        $this->confirm($this->codeSentTo('alice.new@example.com'))->assertOk();
+        $use()->assertStatus(400)->assertJsonPath('error.message', 'Incorrect code provided');
+
+        $reset();
+        User::query()->sole()->forceFill(['email' => 'given@example.com'])->save();
+        $use()->assertStatus(400)->assertJsonPath('error.message', 'Incorrect code provided');
+        $this->signIn('given@example.com')->assertOk();
     }
 
     public function test_deleting_the_account_deletes_its_change(): void
