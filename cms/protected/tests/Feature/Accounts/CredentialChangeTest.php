@@ -45,8 +45,11 @@ final class CredentialChangeTest extends TestCase
         parent::setUp();
         $this->seed(RolePermissionSeeder::class);
         $outside = DB::transactionLevel();
-        DB::connection()->beforeExecuting(function () use ($outside): void {
-            if (! $this->counting || DB::transactionLevel() > $outside) {
+        DB::connection()->beforeExecuting(function (string $query) use ($outside): void {
+            // Another process waits for a row a transaction holds, but may still come just before
+            // the statement that takes it.
+            $takesTheRow = preg_match('/^update .users. set .id. = id\b/', $query) === 1;
+            if (! $this->counting || (DB::transactionLevel() > $outside && ! $takesTheRow)) {
                 return;
             }
             $this->queries++;
