@@ -97,6 +97,10 @@ const fakeStrapi = () => {
     db: {
       lifecycles: { subscribe: (subscriber: NameSubscriber) => subscribers.push(subscriber) },
       query: () => ({ findOne: () => Promise.resolve(null) }),
+      queryBuilder: () => {
+        throw new Error("no account is locked here");
+      },
+      transaction: <T>(work: () => Promise<T>) => work(),
     },
     store: () => ({
       get: () => Promise.resolve(null),
