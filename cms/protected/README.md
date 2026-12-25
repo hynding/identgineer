@@ -263,9 +263,9 @@ held to `cms/tests/fixtures/property-summary-vectors.json`.
   `docs/PLAN.md`, Phase 117, has the orders of the steps); nothing here adds to it but the change of
   address above, which goes through it. This project's tests hold the generated apps to it with that
   change on top, another request answered in full at every point where one asks for the database:
-  `tests/Feature/Accounts/CredentialChangeTest.php` and `EmailChangeTest.php` (strapi-php, in `pnpm
-contract:live`) and `cms/tests/strapi` (Strapi, in `pnpm contract:strapi`, once for each way it
-  issues tokens). What is left: a password or an address written past the `User` model or Strapi's
+  `tests/Feature/Accounts/CredentialChangeTest.php` and `EmailChangeTest.php` (strapi-php,
+  run by `pnpm contract:live`) and `cms/tests/strapi` (Strapi, run by `pnpm contract:strapi`, once
+  for each way it issues tokens). What is left: a password or an address written past the `User` model or Strapi's
   query engine (SQL, a data transfer import) ends nothing.
 
   **At the first deploy of this version**, from one where this directory kept that protection
@@ -281,7 +281,7 @@ contract:live`) and `cms/tests/strapi` (Strapi, in `pnpm contract:strapi`, once 
     generation: a token from before such a change would be taken there until it expires.
   - Strapi, refresh mode: nobody is signed out. A session is a row, and an old change deleted its.
   - A change of address waiting for its link (30 minutes at most) is refused and has to be asked for
-    again, but on Strapi for an account whose password and address had never changed.
+    again. On Strapi one of an account whose password and address had never changed stays good.
 
 - `PurgeExpiredEvents` (daily) deletes, for each property, the events older than its
   `retentionDays`. It deletes in bulk, so no per-entry webhook or lifecycle runs. A property whose
