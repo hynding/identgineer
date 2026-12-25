@@ -364,7 +364,7 @@ export const describeAccounts = (mode: Mode): void => {
           await backend.strapi.db
             .query(USER)
             .deleteMany({ where: { id: { $in: accounts.map(({ id }) => id) } } });
-          return { status: 200, body: {} };
+          return { status: 200, headers: new Headers(), body: {} };
         },
         2,
       ],
