@@ -362,7 +362,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: hynding/camis
-          ref: a9045a11199ddfbd4501a18c5d2aea791719f956
+          ref: 1bf867265b8e2d4766ee99f6a019dbed96d1f855
           path: camis
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -394,7 +394,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: hynding/camis
-          ref: a9045a11199ddfbd4501a18c5d2aea791719f956
+          ref: 1bf867265b8e2d4766ee99f6a019dbed96d1f855
           path: camis
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1

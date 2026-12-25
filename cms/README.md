@@ -600,7 +600,8 @@ The app scaffolded before camis added the middleware-priority line to `bootstrap
 and the live run does not add it: the users-permissions routes count with camis' own throttle, not
 Laravel's `ThrottleRequests`, so the line changes nothing they do. A fresh scaffold has it. Such an app
 also lacks the `CamisAuthServiceProvider` line in `bootstrap/providers.php` (the admin panel's
-sign-in, nothing the SDK uses); the live script adds that documented line after the panel's entry
+sign-in, and what ends an account's sessions when code saves a new password or address through the
+`User` model: `tests/Feature/Accounts` fails without it); the live script adds that documented line after the panel's entry
 when it is missing, so the app matches a fresh scaffold and the build no longer warns. It also
 lacks camis' line that leaves the endpoint's CORS to camis (`ENDPOINT_CORS_SKIP` in
 `bootstrap/app.php`, generated DEPLOY.md): without it Laravel's own CORS answers the ingestion
@@ -636,7 +637,7 @@ commit the `camis.json` and `roles.json` it writes.
 
 ## Capability gaps
 
-`pnpm cms:generate` reports these today (camis at a9045a1). Each is a camis
+`pnpm cms:generate` reports these today (camis at 1bf8672). Each is a camis
 limitation, not a choice made here.
 
 **What Strapi enforces now.** camis' generated Strapi project enforces grant conditions and
