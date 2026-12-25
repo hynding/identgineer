@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Accounts;
 
 use App\Accounts\EmailChanges;
+use App\Hooks\PurgeExpiredEvents;
 use App\Models\EmailChange;
 use App\Models\User;
 use App\Support\StrapiAccounts;
@@ -478,6 +479,18 @@ final class EmailChangeTest extends TestCase
             }
             $this->assertSame(['alice.new@example.com', 'bob@example.com'], User::query()->orderBy('id')->pluck('email')->all());
         });
+    }
+
+    public function test_the_daily_purge_takes_the_changes_past_their_time_and_no_other(): void
+    {
+        $this->ask($this->token('alice'), 'alice.new@example.com')->assertOk();
+        $this->travel(EmailChanges::LIFETIME_MINUTES + 1)->minutes();
+        $this->ask($this->token('bob'), 'bob.new@example.com')->assertOk();
+
+        (new PurgeExpiredEvents)->run();
+
+        $this->assertSame(['bob.new@example.com'], EmailChange::query()->pluck('new_email')->all());
+        $this->confirm($this->codeSentTo('bob.new@example.com'))->assertOk();
     }
 
     public function test_the_look_for_an_address_in_use_reads_every_account_whether_it_finds_one_or_not(): void

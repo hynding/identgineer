@@ -393,6 +393,22 @@ export const describeAccounts = (mode: Mode): void => {
       },
     );
 
+    it("the daily purge takes the changes of address past their time, and no other", async () => {
+      const [late, waiting] = [await register(), await register()];
+      await askForAddress(late, `${late.name}@new.example`);
+      const code = await askForAddress(waiting, `${waiting.name}@new.example`);
+      await backend.strapi.db.query(CHANGE).update({
+        where: { owner: late.id },
+        data: { expiresAt: new Date(Date.now() - 1000).toISOString() },
+      });
+      const purge = compiled("src/cron/purge-expired-events.js").default as (deps: {
+        strapi: unknown;
+      }) => Promise<void>;
+      await purge({ strapi: backend.strapi });
+      expect(await changeOf(late)).toBeNull();
+      expect((await confirmAddress(code)).status).toBe(200);
+    });
+
     it("an address that is only another account's username is no one else's to take", async () => {
       const [asking, following] = [await register(), await register()];
       const named = async (username: string): Promise<void> => {
