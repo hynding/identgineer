@@ -8,8 +8,8 @@ const HELPER = "drawn-screenshot.ts";
 
 const BROWSER_FILES = globSync("{apps,packages}/*/browser/**/*.ts", { cwd: ROOT }).sort();
 
-// Chromium fails a screenshot of a page it has not drawn since it was loaded or resized ("Unable to
-// capture screenshot"), which only a loaded runner is slow enough to show.
+// Why every screenshot waits for the page to be drawn, and what is only the likely cause of the
+// failure on CI that asked for it, is said in the helper.
 describe("the browser suites' screenshots", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
