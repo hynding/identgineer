@@ -23,6 +23,7 @@ import {
 
 const STAMP = "camis::account-stamp";
 const STORE = "strapi::core-store";
+const CHANGE = "api::email-change.email-change";
 const THEIRS = "someone else's passphrase";
 
 interface Account {
@@ -100,6 +101,24 @@ export const describeAccounts = (mode: Mode): void => {
       expect(answer.status, JSON.stringify(answer.body)).toBe(200);
       const text = backend.mails.filter(({ to }) => to === email).at(-1)?.text ?? "";
       return /\?code=([\w-]{43})/.exec(text)?.[1] ?? "";
+    };
+    const changeOf = ({ id }: Account): Promise<Row | null> =>
+      backend.strapi.db.query(CHANGE).findOne({ where: { owner: id } });
+    /** An administrator of Strapi's own Editor role: every content type, and no account. */
+    const editorToken = async (): Promise<string> => {
+      const role = await backend.strapi.db
+        .query("admin::role")
+        .findOne({ where: { code: "strapi-editor" } });
+      const person = { firstname: "Eve", lastname: "Editor" };
+      const invited = await backend.call("POST", "/admin/users", {
+        body: { ...person, email: "editor@example.test", roles: [role?.id] },
+        token: administrator,
+      });
+      const { registrationToken } = invited.body.data as Row;
+      const joined = await backend.call("POST", "/admin/register", {
+        body: { registrationToken, userInfo: { ...person, password: "Ed1torOfPages" } },
+      });
+      return String((joined.body.data as Row).token);
     };
     const confirmAddress = (token: string, headers: Row = {}): Promise<Answer> =>
       backend.call("POST", "/api/account/email-change/confirm", { body: { token }, headers });
@@ -248,6 +267,92 @@ export const describeAccounts = (mode: Mode): void => {
       }
     });
 
+    it("an administrator without rights on accounts can neither make a change of address nor move one to another account", async () => {
+      const editor = await editorToken();
+      const type = `/content-manager/collection-types/${CHANGE}`;
+      const [mallory, victim] = [await register(), await register()];
+      const code = await askForAddress(mallory, `${mallory.name}@theirs.example`);
+      const waiting = await changeOf(mallory);
+      const owner = { connect: [{ documentId: victim.documentId }] };
+
+      const answers = [
+        await backend.call("PUT", `${type}/${String(waiting?.documentId)}`, {
+          body: { owner },
+          token: editor,
+        }),
+        await backend.call("POST", type, { body: { owner }, token: editor }),
+        await backend.call("POST", `${type}/clone/${String(waiting?.documentId)}`, {
+          body: { owner },
+          token: editor,
+        }),
+      ];
+      expect(answers.map(({ status }) => status)).toEqual([400, 400, 400]);
+      expect(await changeOf(victim)).toBeNull();
+      // Read as before, and cancelled.
+      expect((await backend.call("GET", type, { token: editor })).status).toBe(200);
+
+      // Moved past Strapi's API too, a change is the account's that asked for it.
+      await backend.strapi.db
+        .query(CHANGE)
+        .update({ where: { id: waiting?.id }, data: { owner: victim.id } });
+      expect((await confirmAddress(code)).status).toBe(400);
+      expect((await rowOf(victim.id)).email).toBe(victim.email);
+      expect((await rowOf(mallory.id)).email).toBe(mallory.email);
+    });
+
+    it.each([
+      [
+        "by its owner",
+        ({ token }: Account): Promise<Answer> =>
+          backend.call("DELETE", "/api/users/me", { body: { password: PASSWORD }, token }),
+      ],
+      [
+        "by an administrator",
+        ({ documentId }: Account): Promise<Answer> =>
+          backend.call("DELETE", `/content-manager/collection-types/${USER}/${documentId}`, {
+            token: administrator,
+          }),
+      ],
+    ])(
+      "an account deleted %s beside its request leaves no change of address",
+      async (_, remove) => {
+        const points = await backend.atEveryPoint(
+          register,
+          ({ name, token }, headers) =>
+            backend.call("POST", "/api/account/email-change", {
+              body: { email: `${name}@new.example`, password: PASSWORD },
+              token,
+              headers,
+            }),
+          remove,
+          async ({ subject, answer, other, point }) => {
+            const at = `at point ${String(point)}`;
+            expect(other.status, at).toBe(200);
+            expect(answer.status, at).toBeLessThan(500);
+            const left = await backend.strapi.db
+              .query(CHANGE)
+              .findMany({ where: { newEmail: `${subject.name}@new.example` } });
+            expect(left, at).toEqual([]);
+          },
+        );
+        expect(points).toBeGreaterThan(3);
+      },
+    );
+
+    it("an address that is only another account's username is no one else's to take", async () => {
+      const [asking, following] = [await register(), await register()];
+      const named = async (username: string): Promise<void> => {
+        const body = { username, email: `x${username}`, password: PASSWORD };
+        accountOf(await backend.call("POST", "/api/auth/local/register", { body }));
+      };
+      await named(`${asking.name}@new.example`);
+      expect(await askForAddress(asking, `${asking.name}@new.example`)).toBe("");
+      const code = await askForAddress(following, `${following.name}@new.example`);
+      await named(`${following.name}@new.example`);
+      expect((await confirmAddress(code)).status).toBe(400);
+      expect((await rowOf(following.id)).email).toBe(following.email);
+    });
+
     it("a provider signs in an account whose credentials have changed, to a session that holds", async () => {
       const registry = backend.strapi.plugin("users-permissions").service("providers-registry");
       const { run } = registry;
@@ -352,9 +457,13 @@ export const describeAccounts = (mode: Mode): void => {
         .query(STAMP)
         .findOne({ where: { account: account.id } })) as { stamp: string };
       const change = await backend.strapi.db
-        .query("api::email-change.email-change")
+        .query(CHANGE)
         .findOne({ where: { newEmail: `${account.name}@new.example` } });
-      expect(change?.passwordStamp).toBe(createHash("sha256").update(stamp).digest("hex"));
+      expect(change?.passwordStamp).toBe(
+        createHash("sha256")
+          .update(`${String(account.id)}:${stamp}`)
+          .digest("hex"),
+      );
     });
 
     it("checks an address for a change as camis checks one for registration", () => {

@@ -7,8 +7,11 @@ namespace Tests\Feature\Accounts;
 use App\Accounts\EmailChanges;
 use App\Models\EmailChange;
 use App\Models\User;
+use App\Support\StrapiAccounts;
 use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Mailer\SentMessage;
@@ -346,6 +349,56 @@ final class EmailChangeTest extends TestCase
         $this->assertSame(0, EmailChange::query()->count());
         $this->refusedLink($this->confirm($code));
         $this->assertSame(0, User::query()->count());
+    }
+
+    public function test_a_change_moved_to_another_account_is_refused(): void
+    {
+        $this->ask($this->token('mallory'), 'mallory.new@example.com')->assertOk();
+        $victim = $this->account('victim');
+        EmailChange::query()->update(['owner_id' => $victim->getKey()]);
+
+        $this->refusedLink($this->confirm($this->codeSentTo('mallory.new@example.com')));
+
+        $this->assertSame('victim@example.com', $victim->refresh()->email);
+    }
+
+    public function test_an_account_deleted_beside_its_request_leaves_no_change(): void
+    {
+        $this->watchPoints();
+        $this->atEveryPoint(function (string $name, int $at): void {
+            $token = $this->token($name);
+            $user = User::query()->where('username', $name)->firstOrFail();
+
+            $answer = $this->answeredBeside(
+                static fn () => StrapiAccounts::delete($user),
+                $at,
+                fn () => $this->ask($token, $name.'.new@example.com'),
+            );
+
+            $this->assertLessThan(500, $answer->getStatusCode(), 'at point '.$at);
+            $this->assertSame(0, EmailChange::query()->count(), 'at point '.$at);
+            $this->assertFalse(User::query()->where('username', $name)->exists(), 'at point '.$at);
+        });
+    }
+
+    public function test_the_look_for_an_address_in_use_reads_every_account_whether_it_finds_one_or_not(): void
+    {
+        $this->account('bob');
+        $token = $this->token('alice');
+        $looks = [];
+        DB::listen(function (QueryExecuted $query) use (&$looks): void {
+            if (str_contains($query->sql, 'lower(username)')) {
+                $looks[] = $query->sql;
+            }
+        });
+        $this->ask($token, 'bob@example.com')->assertOk();
+        $this->ask($token, 'free@example.com')->assertOk();
+
+        $this->assertCount(2, $looks);
+        foreach ($looks as $sql) {
+            // One that stops at the first match tells by its time whether there is one.
+            $this->assertDoesNotMatchRegularExpression('/\\b(limit|exists)\\b/i', $sql);
+        }
     }
 
     public function test_the_owner_cancels_the_change(): void

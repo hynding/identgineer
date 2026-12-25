@@ -11,7 +11,6 @@ import {
   normalAddress,
   LIFETIME_MINUTES,
   linkBase,
-  NO_STAMP,
   PER_HOUR,
   REFUSED_LINK,
   WRONG_PASSWORD,
@@ -65,6 +64,7 @@ const fakeStrapi = () => {
   const stamps = new Map<number, string>();
   let failing: "database" | "mail" | undefined;
   // Run once, as the next look-up of an account by its id is answered, after the row is read.
+  let beforeNextLock: (() => void) | undefined;
   let afterNextAccountRead: (() => Promise<void>) | undefined;
 
   const matches = (row: Row, where: Row): boolean =>
@@ -101,6 +101,7 @@ const fakeStrapi = () => {
     };
     return {
       findOne: async ({ where, populate }: { where: Row; populate?: string[] }) => {
+        if (uid === USER && "$or" in where) throw new Error("a look-up that stops at the first");
         const found = await settled(() => {
           guard();
           const row = rows().find((r) => matches(r, where));
@@ -117,6 +118,13 @@ const fakeStrapi = () => {
         }
         return found;
       },
+      // Every account the condition finds, however many: a look-up that stops at the first one tells
+      // by its time whether an address is taken.
+      count: ({ where }: { where: Row }) =>
+        settled(() => {
+          guard();
+          return rows().filter((r) => matches(r, where)).length;
+        }),
       deleteMany: ({ where }: { where: Row }) =>
         settled(() => {
           guard();
@@ -166,7 +174,13 @@ const fakeStrapi = () => {
         return read;
       },
       forUpdate: () => read,
-      execute: () => settled(() => void locked.push([uid, id])),
+      execute: () =>
+        settled(() => {
+          locked.push([uid, id]);
+          beforeNextLock?.();
+          beforeNextLock = undefined;
+          return users.has(id as number) ? [{ id }] : [];
+        }),
     };
     return read;
   };
@@ -222,6 +236,9 @@ const fakeStrapi = () => {
     changeAddress,
     afterNextAccountRead: (work: () => Promise<void>) => {
       afterNextAccountRead = work;
+    },
+    beforeNextLock: (work: () => void) => {
+      beforeNextLock = work;
     },
     changes,
     mails,
@@ -334,7 +351,7 @@ describe("an account's change of address on Strapi", () => {
       owner: alice.id,
       newEmail: "alice.new@example.com",
       tokenHash: sha256(code),
-      passwordStamp: NO_STAMP,
+      passwordStamp: sha256(`${String(alice.id)}:`),
     });
     expect(JSON.stringify(fake.changes)).not.toContain(code);
   });
@@ -345,7 +362,7 @@ describe("an account's change of address on Strapi", () => {
     await fake.changePassword(alice, "a new passphrase");
     const stamp = fake.stamps.get(alice.id) ?? "";
     await ask(alice.id, "alice.new@example.com", "a new passphrase");
-    expect(fake.changes[0]?.passwordStamp).toBe(sha256(stamp));
+    expect(fake.changes[0]?.passwordStamp).toBe(sha256(`${String(alice.id)}:${stamp}`));
     expect(JSON.stringify(fake.changes)).not.toContain(alice.password);
     expect(JSON.stringify(fake.changes)).not.toContain(stamp);
   });
@@ -364,8 +381,11 @@ describe("an account's change of address on Strapi", () => {
     expect(alice.email).toBe("alice.new@example.com");
     expect(alice.username).toBe("alice");
     expect(fake.changes).toEqual([]);
-    // Its row held first, as camis' own changes hold it.
-    expect(fake.locked).toEqual([[USER, alice.id]]);
+    // Its row held first, as camis' own changes hold it, by the request and by the link.
+    expect(fake.locked).toEqual([
+      [USER, alice.id],
+      [USER, alice.id],
+    ]);
     expect(fake.edited).toEqual([alice.id]);
     expect(fake.mailsTo("alice@example.com").at(-1)).toEqual(
       changedMail("alice@example.com", "alice.new@example.com"),
@@ -378,10 +398,8 @@ describe("an account's change of address on Strapi", () => {
     const alice = fake.account("alice");
     await ask(alice.id, "alice.new@example.com");
     expect((await confirm(codeSentTo(fake, "alice.new@example.com"))).status).toBe(200);
-    expect(fake.locked).toEqual([
-      "SET TRANSACTION ISOLATION LEVEL READ COMMITTED",
-      [USER, alice.id],
-    ]);
+    const held = ["SET TRANSACTION ISOLATION LEVEL READ COMMITTED", [USER, alice.id]];
+    expect(fake.locked).toEqual([...held, ...held]);
   });
 
   it("moves a username that was the old address with the address", async () => {
@@ -500,6 +518,26 @@ describe("an account's change of address on Strapi", () => {
     expect((await ask(alice.id, "alice.new@example.com", "password")).status).toBe(200);
     expectRefusedLink(await confirm(codeSentTo(fake, "alice.new@example.com")));
     expect(alice.email).toBe("alice@example.com");
+  });
+
+  it("refuses a change moved to another account, whose credentials never changed either", async () => {
+    const { fake, ask, confirm } = setUp();
+    const mallory = fake.account("mallory");
+    const victim = fake.account("victim");
+    await ask(mallory.id, "mallory.new@example.com");
+    for (const change of fake.changes) change.owner = victim.id;
+    expectRefusedLink(await confirm(codeSentTo(fake, "mallory.new@example.com")));
+    expect(victim.email).toBe("victim@example.com");
+  });
+
+  it("keeps and sends nothing for an account deleted beside its request", async () => {
+    const { fake, ask } = setUp();
+    const alice = fake.account("alice");
+    fake.beforeNextLock(() => fake.users.delete(alice.id));
+    const answer = await ask(alice.id, "alice.new@example.com");
+    expect([answer.status, errorOf(answer).name]).toEqual([403, "ForbiddenError"]);
+    expect(fake.changes).toEqual([]);
+    expect(fake.mails).toEqual([]);
   });
 
   it("refuses a link once the account is gone", async () => {
