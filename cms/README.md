@@ -186,7 +186,7 @@ visitor:
   ingestion writes events.
 - The visitor's `user` id that the tracking SDK may send is never stored.
 - Events older than the property's `retentionDays` are deleted by the `PurgeExpiredEvents` daily
-  schedule.
+  schedule, which also deletes the changes of address past their time.
 
 ### Deviations from the brief
 
