@@ -68,10 +68,10 @@ export class EmailSection {
     if (client?.pendingEmailChange === undefined) return;
     const attempt = this.attempts.start();
     this.load = "loading";
-    if (this.offered()) this.again.start(this.host.timers(), client.subscribeEmailChange);
+    const watch = this.offered() ? this.again.start(this.host.timers()) : undefined;
     this.host.changed();
     try {
-      const waiting = await client.pendingEmailChange();
+      const waiting = await client.pendingEmailChange(watch);
       if (!this.attempts.isCurrent(attempt)) return;
       this.waiting = waiting;
       this.load = "ready";

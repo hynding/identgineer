@@ -19,6 +19,7 @@ export type {
   EmailChanged,
   PendingEmailChange,
 } from "./email-change-operations.ts";
+export type { EmailChangeWatch } from "./email-change-notices.ts";
 export type { LockManagerLike } from "./locks.ts";
 export type { OnlineSubscription } from "./online.ts";
 export type { SignInInput } from "./credential-operations.ts";

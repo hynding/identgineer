@@ -1,3 +1,4 @@
+import type { EmailChangeWatchView } from "../../identity/identity-types";
 import type { CountdownClock } from "../../identity/throttle-countdown";
 
 /** The least time between two looks that only a showing of the tab asked for. */
@@ -20,28 +21,25 @@ export class LookAgain {
   private owed: "nothing" | "in time" | "now" = "nothing";
   private resting: unknown;
   private clock?: CountdownClock;
-  private unsubscribe?: () => void;
+  private watch?: AbortController;
 
   constructor(private readonly options: LookAgainOptions) {}
 
-  /** Starts as a first look is made; `subscribe` calls back when another tab says it changed. */
-  start(clock: CountdownClock, subscribe?: (told: () => void) => () => void): void {
+  /** Starts as a first look is made, which is given what it returns: how another tab tells. */
+  start(clock: CountdownClock): EmailChangeWatchView {
     this.stop();
     this.clock = clock;
     document.addEventListener("visibilitychange", this.shown);
-    this.unsubscribe = subscribe?.(() => {
-      this.owed = "now";
-      this.settled();
-    });
     this.rest();
+    this.watch = new AbortController();
+    return { onChange: this.told, signal: this.watch.signal };
   }
 
   stop(): void {
     this.owed = "nothing";
     this.wake();
     document.removeEventListener("visibilitychange", this.shown);
-    this.unsubscribe?.();
-    this.unsubscribe = undefined;
+    this.watch?.abort();
     this.clock = undefined;
   }
 
@@ -54,6 +52,11 @@ export class LookAgain {
     this.rest();
     void this.options.look();
   }
+
+  private told = (): void => {
+    this.owed = "now";
+    this.settled();
+  };
 
   private shown = (): void => {
     if (document.hidden) return;

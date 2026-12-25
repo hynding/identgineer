@@ -1,3 +1,4 @@
+import type { EmailChangeWatch } from "./email-change-notices.ts";
 import {
   changePassword,
   confirmEmail,
@@ -82,8 +83,12 @@ export interface IdentityClient {
    * current one is told. Resolves the same whether or not another account holds the address.
    */
   readonly requestEmailChange: (input: EmailChangeInput) => Promise<PendingEmailChange>;
-  /** The change waiting for its link, or null. */
-  readonly pendingEmailChange: () => Promise<PendingEmailChange | null>;
+  /**
+   * The change waiting for its link, or null. With `watch`, `watch.onChange` is called, with
+   * nothing, each time another tab on this CMS asks for a change, sends its link again, cancels or
+   * confirms it, until `watch.signal` aborts; the client asks nothing again by itself.
+   */
+  readonly pendingEmailChange: (watch?: EmailChangeWatch) => Promise<PendingEmailChange | null>;
   /** Mails a new link for the change waiting, or resolves null when none is. */
   readonly resendEmailChange: () => Promise<PendingEmailChange | null>;
   readonly cancelEmailChange: () => Promise<void>;
@@ -122,12 +127,6 @@ export interface IdentityClient {
    */
   readonly subscribe: (listener: IdentityStateListener) => () => void;
   /**
-   * Calls the listener, with nothing, each time another tab of the page's channel asked for a
-   * change of address, sent its link again, cancelled or confirmed it: `pendingEmailChange()` may
-   * then answer differently. Returns the function that stops it. It sends no request.
-   */
-  readonly subscribeEmailChange: (listener: () => void) => () => void;
-  /**
    * Stops timers and the cross-tab channel and drops the tokens. Every later call rejects with
    * an `unknown` IdentityError. It does not sign out: the refresh cookie stays for the next page.
    */
@@ -148,12 +147,6 @@ export const createIdentityClient = (options: IdentityClientOptions): IdentityCl
     (...args: A): R => {
       if (!context.isActive()) throw disposedError();
       return operation(...args);
-    };
-  const listening =
-    <L>(subscribe: (listener: L) => () => void) =>
-    (listener: L): (() => void) => {
-      if (typeof listener !== "function") throw new IdentityError("validation");
-      return subscribe(listener);
     };
   // Fetched on first use: only the account's own page changes its address or deletes it.
   const lazyOperations = lazyModule(() => import("./lazy-operations.ts"));
@@ -195,8 +188,10 @@ export const createIdentityClient = (options: IdentityClientOptions): IdentityCl
     restore: live(restore(context)),
     authorizedFetch: live(authorizedFetch(context)),
     getState: context.session.getState,
-    subscribe: listening(context.session.subscribe),
-    subscribeEmailChange: listening(context.crossTab.subscribeEmailChange),
+    subscribe: (listener: IdentityStateListener) => {
+      if (typeof listener !== "function") throw new IdentityError("validation");
+      return context.session.subscribe(listener);
+    },
     dispose: context.dispose,
   });
 };
