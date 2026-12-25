@@ -233,7 +233,8 @@ held to `cms/tests/fixtures/property-summary-vectors.json`.
 - `PurgeExpiredEvents` (daily) deletes the changes of address past their 30 minutes. camis deletes
   them only as any account asks for one, so on a quiet service their addresses would stay in clear:
   here a day at most, where the schedule runs every day. It then deletes, for each property, the
-  events older than its `retentionDays`. It deletes in bulk, so no per-entry webhook or lifecycle runs. A property whose
+  events older than its `retentionDays`, whether the first part failed or not; a failure is reported
+  (Laravel's log, Strapi's). It deletes in bulk, so no per-entry webhook or lifecycle runs. A property whose
   `retentionDays` is below 1 or not a whole number (only a row written past the model's 1 to 400)
   keeps every event, on both targets.
 
