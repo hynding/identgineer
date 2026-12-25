@@ -398,6 +398,36 @@ test.describe("changing the address @account-flows", () => {
     await landsOn(page, "/account/");
   });
 
+  test("shows it in the account's other tab at once, which is signed out once it is confirmed", async ({
+    page,
+    context,
+  }) => {
+    const backend = await fakeBackend(context);
+    backend.addUser();
+    await backend.signIn();
+    await openAccount(page, "/account/");
+    await expect(page.locator("idg-profile").locator('[part="email-current"]')).toBeVisible();
+    const other = await context.newPage();
+    await openAccount(other, "/account/");
+    const form = other.locator("idg-profile").locator('form[part="email"]');
+    await form.getByLabel("New email address").fill(NEW_EMAIL);
+    await form.getByLabel("Current password").fill(PASSWORD);
+    await form.getByRole("button", { name: "Send a confirmation link" }).click();
+    await expect(page.locator("idg-profile").locator('[part="email-pending"]')).toContainText(
+      NEW_EMAIL,
+    );
+    const code = backend.identity.emailChangeCode(NEW_EMAIL) ?? "";
+    await openAccount(other, `/account/email/?code=${code}`);
+    await other.getByRole("button", { name: "Confirm the new address" }).click();
+    await expect(other.locator(".account-email-result")).toContainText(
+      `The account's address is now ${NEW_EMAIL}.`,
+    );
+    // The first tab hears of it, asks, and finds its session ended.
+    await expect(page).toHaveURL((url) => url.pathname === "/account/sign-in/", {
+      timeout: 10_000,
+    });
+  });
+
   test("refuses a link used already, and changes nothing more", async ({ page, context }) => {
     const backend = await fakeBackend(context);
     const code = await askForChange(page, backend);
