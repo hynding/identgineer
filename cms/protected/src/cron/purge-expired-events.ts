@@ -2,7 +2,8 @@ import { purgeExpiredEvents } from "../ingest/purge";
 
 // Ring 2 scheduled task — hand-written, from the seed camis wrote. Strapi runs it on the cron
 // schedule "17 3 * * *" (config/cron-tasks.ts): each property's events older than its
-// retentionDays are deleted.
+// retentionDays are deleted, and the changes of address past their time, which no link applies any
+// more and which hold an address in clear.
 
 /** The part of Strapi's query engine the task uses; restated, as Strapi is not installed here. */
 export interface QueryEngineLike {
@@ -15,6 +16,9 @@ export interface QueryEngineLike {
 }
 
 export default async ({ strapi }: { strapi: QueryEngineLike }): Promise<void> => {
+  await strapi.db
+    .query("api::email-change.email-change")
+    .deleteMany({ where: { expiresAt: { $lte: new Date().toISOString() } } });
   await purgeExpiredEvents({
     properties: async () =>
       (

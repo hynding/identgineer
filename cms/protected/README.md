@@ -291,14 +291,17 @@ held to `cms/tests/fixtures/property-summary-vectors.json`.
     account in the core store (`plugin_credential-changes_<id>`), which camis does not read, and
     camis takes a token without a stamp while the account has none; so at boot, before a request is
     served, each of those accounts gets a camis stamp and the old rows are deleted
-    (`src/upgrades/account-stamps.ts`; it does nothing at later boots). Without it a token from
+    (`src/upgrades/account-stamps.ts`; it does nothing at later boots, and of several processes that
+    boot at once one does it). Without it a token from
     before that change would be taken again. Going back to the old version afterwards, it finds no
     generation: a token from before such a change would be taken there until it expires.
   - Strapi, refresh mode: nobody is signed out. A session is a row, and an old change deleted its.
   - A change of address waiting for its link (30 minutes at most) is refused and has to be asked for
     again, on both targets: its stamp is not made as before.
 
-- `PurgeExpiredEvents` (daily) deletes, for each property, the events older than its
+- `PurgeExpiredEvents` (daily) deletes the changes of address past their 30 minutes, whose new
+  address would otherwise stay in clear until the account asks again or goes: it stays until the first
+  run after that time, a day at most where the schedule runs every day. It then deletes, for each property, the events older than its
   `retentionDays`. It deletes in bulk, so no per-entry webhook or lifecycle runs. A property whose
   `retentionDays` is below 1 or not a whole number (only a row written past the model's 1 to 400)
   keeps every event, on both targets.

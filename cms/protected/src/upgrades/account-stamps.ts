@@ -27,7 +27,7 @@ export interface AccountStampsStrapiLike {
   };
 }
 
-export const replaceOldAccountStamps = (strapi: AccountStampsStrapiLike): Promise<void> =>
+const replaceThem = (strapi: AccountStampsStrapiLike): Promise<void> =>
   strapi.db.transaction(async () => {
     const store = strapi.db.query(CORE_STORE);
     const stamps = strapi.db.query(ACCOUNT_STAMP);
@@ -43,3 +43,10 @@ export const replaceOldAccountStamps = (strapi: AccountStampsStrapiLike): Promis
       await store.deleteMany({ where: { key: { $startsWith: prefix } } });
     }
   });
+
+/**
+ * Once more when it fails: of two Strapis that boot at once, the second to give an account its stamp
+ * is refused by the stamps' unique index, and finds nothing left to do the next time.
+ */
+export const replaceOldAccountStamps = (strapi: AccountStampsStrapiLike): Promise<void> =>
+  replaceThem(strapi).catch(() => replaceThem(strapi));
