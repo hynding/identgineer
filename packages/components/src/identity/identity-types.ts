@@ -138,6 +138,11 @@ export interface ProfileClient extends StateSource, RestoreSource, ThrottleSourc
   readonly pendingEmailChange?: () => Promise<PendingEmailChangeView | null>;
   readonly resendEmailChange?: () => Promise<PendingEmailChangeView | null>;
   readonly cancelEmailChange?: () => Promise<void>;
+  /**
+   * Calls the listener when another tab changed the change waiting, and returns what stops it.
+   * Without it the profile looks the change up again only when its tab is seen again.
+   */
+  readonly subscribeEmailChange?: (listener: () => void) => () => void;
 }
 
 /** A change of address waiting for its link, until `expiresAt` (ISO 8601). */

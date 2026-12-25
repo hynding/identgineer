@@ -1596,6 +1596,17 @@ the page's language, or the browser's where the page's is not a tag) on a calend
 exists, and a saved time zone the browser does not list is kept among the choices only when it has
 the form of a zone's name and is at most 64 characters long.
 
+A client with the four methods of a change of address also gets the section that asks for one, or
+shows the one waiting for its link with "Send the link again" and "Cancel the change". That change
+can be made, cancelled or confirmed in another tab or on another device, so the profile looks it up
+again when its tab is seen again, one look in five seconds however often the tab is shown and
+hidden, and at once when another tab of the page says it changed (`subscribeEmailChange`; without
+it, only as the tab is seen). While it looks nothing is drawn, an answer that is the same or a look
+that fails changes nothing on the page, and a tab that is hidden, signed out or without the section
+asks nothing. A change that comes or goes takes the place of the form or of the note about it, and
+focus moves with it only if it was there; a new address or password being typed is left as it is,
+as sending it replaces the change waiting.
+
 ### `idg-session-guard`
 
 The default slot only while signed in, `fallback` while signed out, `pending` while the state is

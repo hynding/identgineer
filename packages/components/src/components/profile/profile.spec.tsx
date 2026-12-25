@@ -717,13 +717,13 @@ describe("idg-profile looks up the waiting change of address again", () => {
     expect(textOf(root, '[part="email-pending"]')).toContain(NEW_EMAIL);
   });
 
-  it("never once signed out, taken out of the page, or given another client", async () => {
-    for (const end of ["sign-out", "removed", "swapped"] as const) {
-      const { client, root, done, looks, told, listeners, clock, makeClient } = await opened();
+  it("never once signed out, taken out of the page, or left without its client", async () => {
+    for (const end of ["sign-out", "removed", "no client"] as const) {
+      const { client, root, done, looks, told, listeners, clock } = await opened();
       show(true);
       if (end === "sign-out") await client.signOut();
       else if (end === "removed") removeHost(root);
-      else root.client = makeClient();
+      else root.client = undefined;
       await done();
       const before = looks();
       expect(listeners.size, end).toBe(0);

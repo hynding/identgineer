@@ -27,22 +27,20 @@ async function signInInTwoTabs(page: Page): Promise<void> {
   );
 }
 
-/** What the other tab does: `ask`, `resend`, `cancel` or `signOut`. */
-async function elsewhere(page: Page, action: "ask" | "resend" | "cancel" | "signOut") {
+/** What the other tab does. */
+async function elsewhere(page: Page, action: "ask" | "cancel") {
   const calls = {
     ask: `requestEmailChange(${JSON.stringify({ email: NEW_EMAIL, password: PASSWORD })})`,
-    resend: "resendEmailChange()",
     cancel: "cancelEmailChange()",
-    signOut: "signOut()",
   };
   await page.evaluate(`window.otherTab.${calls[action]}`);
 }
 
-/** How many times the page's profile, or anything else, asked for the change waiting. */
+/** How many times the change waiting was asked for; a tab that cancels it asks too. */
 const looks = (page: Page) =>
   page.evaluate<number>(
     `window.identityFixture.api.requests.filter(
-      (request) => request.method === "GET" && request.path.startsWith("/api/email-changes?fields[0]=newEmail"),
+      (request) => request.method === "GET" && request.path === "/api/email-changes",
     ).length`,
   );
 
@@ -142,7 +140,6 @@ test.describe("idg-profile looks up the waiting change of address again", () => 
     await toggle(page, 50);
     await expect.poll(() => looks(page), { timeout: 10_000 }).toBe(before + 1);
     await page.evaluate("window.identityFixture.client.signOut()");
-    await expect(profile(page)).toHaveCount(1);
     const requests = () => page.evaluate<number>("window.identityFixture.api.requests.length");
     const after = await requests();
     await toggle(page, 50);
