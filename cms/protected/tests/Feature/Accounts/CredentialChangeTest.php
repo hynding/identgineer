@@ -44,6 +44,12 @@ final class CredentialChangeTest extends TestCase
     {
         parent::setUp();
         $this->seed(RolePermissionSeeder::class);
+        // More requests from one address than a minute allows, and a throttled one tells nothing.
+        config([
+            'camis.auth_throttle_per_minute' => 100_000,
+            'camis.users_permissions.auth_address_throttle_per_minute' => 100_000,
+            'camis.users_permissions.sessions.refresh_throttle_per_minute' => 100_000,
+        ]);
         $outside = DB::transactionLevel();
         DB::connection()->beforeExecuting(function (string $query) use ($outside): void {
             // Another process waits for a row a transaction holds, but may still come just before
@@ -106,12 +112,20 @@ final class CredentialChangeTest extends TestCase
 
     private function works(TestResponse $answer): bool
     {
-        if ($this->as($answer->json('jwt'))->getJson('/api/users/me')->status() === 200) {
+        $asked = $this->as($answer->json('jwt'))->getJson('/api/users/me')->status();
+        $this->assertContains($asked, [200, 401, 403]);
+        if ($asked === 200) {
             return true;
         }
         $refreshToken = $answer->json('refreshToken');
 
-        return is_string($refreshToken) && $this->refresh($refreshToken)->status() === 200;
+        if (! is_string($refreshToken)) {
+            return false;
+        }
+        $refreshed = $this->refresh($refreshToken)->status();
+        $this->assertContains($refreshed, [200, 401]);
+
+        return $refreshed === 200;
     }
 
     /** Which of $passwords is the account's. */
