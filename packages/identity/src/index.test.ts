@@ -49,6 +49,7 @@ describe("the public API", () => {
           "signIn",
           "signOut",
           "subscribe",
+          "subscribeEmailChange",
         ].sort(),
       );
       expect(Object.isFrozen(client)).toBe(true);

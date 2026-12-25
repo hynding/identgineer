@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { PASSWORD, rejection, settle, setup } from "./test-harness.ts";
 
 const NEW = "ada.new@example.com";
@@ -244,5 +244,84 @@ describe("confirmEmailChange", () => {
     expect(
       await rejection(second.client.confirmEmailChange({ code: second.code() ?? "" })),
     ).toMatchObject({ code: "invalid-credentials" });
+  });
+});
+
+describe("subscribeEmailChange", () => {
+  /** Ada in two tabs of one page's channel, each with what it was told, and all that was posted. */
+  const twoTabs = async () => {
+    const context = setup();
+    await context.signIn();
+    const other = context.makeClient({ sharedChannel: true });
+    await other.restore();
+    const told = vi.fn();
+    const own = vi.fn();
+    const stop = other.subscribeEmailChange(told);
+    context.client.subscribeEmailChange(own);
+    const posted: unknown[] = [];
+    const spy = new BroadcastChannel(context.channelName);
+    spy.onmessage = (event: MessageEvent) => posted.push(event.data);
+    return { ...context, other, told, own, stop, posted, spy };
+  };
+
+  it("tells the other tabs of a change asked for, sent again, cancelled and confirmed, with nothing about it, and not the tab that did it", async () => {
+    const { api, client, told, own, posted, spy } = await twoTabs();
+    try {
+      await client.requestEmailChange({ email: NEW, password: PASSWORD });
+      await settle();
+      expect(told).toHaveBeenCalledTimes(1);
+      await client.resendEmailChange();
+      await settle();
+      expect(told).toHaveBeenCalledTimes(2);
+      await client.cancelEmailChange();
+      await settle();
+      expect(told).toHaveBeenCalledTimes(3);
+      await client.requestEmailChange({ email: NEW, password: PASSWORD });
+      await client.confirmEmailChange({ code: api.emailChangeCode(NEW) ?? "" });
+      await settle();
+      expect(told).toHaveBeenCalledTimes(5);
+      expect(told.mock.calls.every((call) => call.length === 0)).toBe(true);
+      expect(own).not.toHaveBeenCalled();
+      expect(posted).toEqual(Array.from({ length: 5 }, () => ({ type: "email-change" })));
+    } finally {
+      spy.close();
+    }
+  });
+
+  it("tells nobody when nothing changed: a look, a refusal, and a resend or a cancel with none waiting", async () => {
+    const { client, told, spy } = await twoTabs();
+    spy.close();
+    await client.pendingEmailChange();
+    await rejection(client.requestEmailChange({ email: NEW, password: "not the password" }));
+    await client.resendEmailChange();
+    await client.cancelEmailChange();
+    await rejection(client.confirmEmailChange({ code: "A".repeat(43) }));
+    await settle();
+    expect(told).not.toHaveBeenCalled();
+  });
+
+  it("sends nothing by itself, and tells no one once stopped or disposed", async () => {
+    const { api, client, other, told, stop, spy } = await twoTabs();
+    spy.close();
+    const late = vi.fn();
+    other.subscribeEmailChange(late);
+    stop();
+    await client.requestEmailChange({ email: NEW, password: PASSWORD });
+    const sent = api.requests.length;
+    await settle();
+    expect(told).not.toHaveBeenCalled();
+    expect(late).toHaveBeenCalledTimes(1);
+    expect(api.requests).toHaveLength(sent);
+    other.dispose();
+    await client.cancelEmailChange();
+    await settle();
+    expect(late).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses a listener that is no function", () => {
+    const { client } = setup();
+    expect(() => client.subscribeEmailChange("later" as unknown as () => void)).toThrow(
+      expect.objectContaining({ code: "validation" }) as Error,
+    );
   });
 });
