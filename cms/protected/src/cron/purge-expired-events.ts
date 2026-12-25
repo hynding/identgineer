@@ -48,6 +48,6 @@ export default async ({ strapi }: { strapi: QueryEngineLike }): Promise<void> =>
   for (const purge of [purgeEmailChanges, purgeEvents]) {
     await purge(strapi).catch((error: unknown) => failures.push(error));
   }
-  if (failures.length > 1) throw new AggregateError(failures, failures.map(String).join("; "));
+  if (failures.length > 1) throw new Error(failures.map(String).join("; "));
   if (failures.length === 1) throw failures[0];
 };
