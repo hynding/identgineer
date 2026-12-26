@@ -292,8 +292,8 @@ projects to (`protected/tests/Feature/Accounts/EmailChangeTest.php` and
   good, and the client packages take the answer for a failure, not for a refused link;
 - a mail server that fails is 503 and keeps nothing. A mailbox of the old address that refuses its
   notice stops nothing, and is logged: a change must be possible for whoever lost that mailbox;
-- the server alone writes a change: an administrator reads and deletes one, and is refused (403) all
-  else.
+- the server alone writes a change: an administrator reads and deletes one, and is refused all else
+  (403; on Strapi 400 where the write gives a field only the server writes, such as `newEmail`).
 
 `CAMIS_EMAIL_CHANGE_URL` is the site's `/account/email/`. strapi-php's production check refuses to
 serve while it is set to a page camis would not link to (plain http but to this machine, a query, a

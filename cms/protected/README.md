@@ -24,7 +24,7 @@ Keep each language under the path its own target expects:
 | The key kept on a model save              | `app/Ingest/ServerOwnedIngestKey.php`                                        | — (camis' own guard in the API and the Content Manager)                   |
 | `PurgeExpiredEvents` schedule             | `app/Hooks/PurgeExpiredEvents.php`                                           | `src/cron/purge-expired-events.ts`                                        |
 | Accounts from before camis' own stamps    | — (nothing to take over)                                                     | `src/upgrades/account-stamps.ts`, run from `src/extensions/email/`        |
-| Changes of address from before camis' own | `database/migrations/2026_12_25_000000_replace_email_changes_table.php`      | — (Strapi alters the table as it starts)                                  |
+| Changes of address from before camis' own | `database/migrations/2026_12_25_000000_replace_email_changes_table.php`      | `src/upgrades/email-change-rights.ts` (Strapi alters the table itself)    |
 | Handler tests (PHPUnit)                   | `tests/Feature/{Ingest,Summary,Accounts}/*.php`                              | — (Vitest, `cms/tests/ingest-*.test.ts`, `cms/tests/summary-*.test.ts`)   |
 | Extra API routes (strapi-php only)        | `routes/api-custom.php`                                                      | —                                                                         |
 | Response headers, production check        | `app/Security/*.php`, `config/security-txt.php`                              | — (Strapi's own `strapi::security`; `cms/README.md`, "Backend hardening") |
@@ -281,13 +281,19 @@ not an https address …`. `CAMIS_EMAIL_CHANGE_PER_HOUR` (5 unless set) and, on 
   release: the routes, the requests, the answers and their words are the same. Code that calls the
   routes itself meets two differences: a fourth mail to one address within the hour is not sent,
   though it is answered as sent (the link mailed last stays good), and an administrator's write of
-  an `EmailChange` is 403 on Strapi, where it was 400.
+  an `EmailChange` is 403 on Strapi, where it was 400 (it still is where the write gives a field
+  only the server writes, such as `newEmail`).
 - **strapi-php's database.** The table keeps its name, and camis' migration that makes it has the
   name the earlier one had, so Laravel does not run it again; the earlier table has a
   `password_stamp` no write gives now, and every request for a change would be 503. The migration
   above drops that table and has camis' make it anew. A database made by this version is left alone.
 - **Strapi's database.** Strapi alters the table as it starts: `password_stamp` goes, and
   `account_stamp` comes, empty.
+- **Strapi's Editor and Author** had their usual rights on the earlier version's changes of address:
+  they listed everyone's new addresses, with the hashes, and could delete one. A new database gives
+  them none, so the first start takes these rights back
+  (`src/upgrades/email-change-rights.ts`), once: one an owner gives them later stays, and so does
+  any another role has, which is the owner's to review (Settings, Roles).
 - **A change of address that waits** (30 minutes at most) is refused on both targets and has to be
   asked for again. On strapi-php it is deleted: a new password there voided a change by its stamp
   alone, so its link would work again without the stamp. On Strapi it is listed until it expires

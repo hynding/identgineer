@@ -9,9 +9,15 @@ import {
   replaceOldAccountStamps,
   type AccountStampsStrapiLike,
 } from "../../upgrades/account-stamps";
+import {
+  takeBackEmailChangeRights,
+  type EmailChangeRightsStrapiLike,
+} from "../../upgrades/email-change-rights";
 
 interface EmailPlugin {
-  bootstrap?: (deps: { strapi: AccountStampsStrapiLike & NameStrapiLike }) => unknown;
+  bootstrap?: (deps: {
+    strapi: AccountStampsStrapiLike & EmailChangeRightsStrapiLike & NameStrapiLike;
+  }) => unknown;
 }
 
 export default (plugin: EmailPlugin): EmailPlugin => {
@@ -20,6 +26,7 @@ export default (plugin: EmailPlugin): EmailPlugin => {
     await bootstrap?.(deps);
     // Before Strapi serves a request: its plugins bootstrap ahead of the server's start.
     await replaceOldAccountStamps(deps.strapi);
+    await takeBackEmailChangeRights(deps.strapi);
     refuseInvisiblePropertyNames(deps.strapi);
   };
   return plugin;

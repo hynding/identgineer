@@ -103,6 +103,7 @@ const fakeStrapi = () => {
         findOne: () => Promise.resolve(null),
         create: none,
         deleteMany: none,
+        delete: () => Promise.resolve(null),
       }),
       transaction: <T>(work: () => Promise<T>) => work(),
     },
