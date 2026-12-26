@@ -99,15 +99,4 @@ final class EmailChangeUpgradeTest extends TestCase
 
         $this->assertEquals($fresh, $this->shape());
     }
-
-    public function test_a_deploy_after_the_first_keeps_the_changes_that_wait(): void
-    {
-        $alice = $this->account('alice');
-        $token = (string) $this->postJson('/api/auth/local', ['identifier' => 'alice@example.com', 'password' => 'password'])->json('jwt');
-        $this->withToken($token)->postJson('/api/account/email-change', ['email' => 'alice.new@example.com', 'password' => 'password'])->assertOk();
-
-        $this->artisan('migrate', ['--force' => true])->assertSuccessful();
-
-        $this->assertSame($alice->getKey(), EmailChange::query()->sole()->owner_id);
-    }
 }

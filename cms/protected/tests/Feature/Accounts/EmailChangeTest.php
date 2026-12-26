@@ -555,6 +555,15 @@ final class EmailChangeTest extends TestCase
         $this->confirm($this->codeSentTo('bob.new@example.com'))->assertOk();
     }
 
+    public function test_a_deploy_after_the_first_keeps_the_changes_that_wait(): void
+    {
+        $this->ask($this->token('alice'), 'alice.new@example.com')->assertOk();
+
+        $this->artisan('migrate', ['--force' => true])->expectsOutputToContain('Nothing to migrate')->assertSuccessful();
+
+        $this->confirm($this->codeSentTo('alice.new@example.com'))->assertOk();
+    }
+
     public function test_the_look_for_an_address_in_use_reads_every_account_whether_it_finds_one_or_not(): void
     {
         $this->account('bob');
