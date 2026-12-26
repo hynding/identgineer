@@ -296,6 +296,10 @@ property's `retentionDays` are deleted (`PurgeExpiredEvents`), and at 03:41 the 
 past their 30 minutes (camis' own). Without the line neither runs, and nothing else reports it;
 `<php> artisan schedule:list` in `backend/current` lists both.
 
+The line must run every minute, as Laravel starts a task only in the minute it is due. Where a host
+allows cron only every 5 or 15 minutes, enter the same command twice instead, at 03:17 and at 03:41
+UTC, converted to the time zone the host's cron uses.
+
 ### 7. Create the GitHub environments
 
 In the repository's settings, under Environments, create `staging` and `production`. For
