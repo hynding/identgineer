@@ -692,7 +692,7 @@ commit the `camis.json` and `roles.json` it writes.
 
 ## Capability gaps
 
-`pnpm cms:generate` reports these today (camis at fcefdeb). Each is a camis
+`pnpm cms:generate` reports these today (camis at 980fbc3). Each is a camis
 limitation, not a choice made here.
 
 **What Strapi enforces now.** camis' generated Strapi project enforces grant conditions and
