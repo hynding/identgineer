@@ -50,6 +50,12 @@ interface Strapi {
     set(params: { key: string; value: Row }): Promise<void>;
   };
   plugin(name: string): { service(name: string): Service; provider: unknown };
+  get(name: "cron"): {
+    jobs: {
+      name: string | null;
+      job: { invoke(): Promise<void>; nextInvocation(): Date | null };
+    }[];
+  };
   log: { add(transport: unknown): unknown; error(message: string): unknown };
   db: {
     query(uid: string): Query;

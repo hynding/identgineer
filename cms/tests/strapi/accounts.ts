@@ -26,6 +26,7 @@ const STAMP = "camis::account-stamp";
 const STORE = "strapi::core-store";
 const CHANGE = "api::email-change.email-change";
 const THEIRS = "someone else's passphrase";
+const EARLIER = "the owner's earlier passphrase";
 
 interface Account {
   readonly id: number;
@@ -80,10 +81,10 @@ export const describeAccounts = (mode: Mode): void => {
       (await backend.call("GET", "/api/users/me", { token: String(token) })).status === 200;
     const rowOf = async (id: number): Promise<Row> =>
       (await backend.strapi.db.query(USER).findOne({ where: { id } })) ?? {};
-    const changePassword = ({ token }: Account): Promise<Answer> =>
+    const changePassword = ({ token }: Account, currentPassword = PASSWORD): Promise<Answer> =>
       backend.call("POST", "/api/auth/change-password", {
         body: {
-          currentPassword: PASSWORD,
+          currentPassword,
           password: NEW_PASSWORD,
           passwordConfirmation: NEW_PASSWORD,
         },
@@ -94,9 +95,13 @@ export const describeAccounts = (mode: Mode): void => {
         body,
         token: administrator,
       });
-    const askForAddress = async (account: Account, email: string): Promise<string> => {
+    const askForAddress = async (
+      account: Account,
+      email: string,
+      password = PASSWORD,
+    ): Promise<string> => {
       const answer = await backend.call("POST", "/api/account/email-change", {
-        body: { email, password: PASSWORD },
+        body: { email, password },
         token: account.token,
       });
       expect(answer.status, JSON.stringify(answer.body)).toBe(200);
@@ -300,13 +305,19 @@ export const describeAccounts = (mode: Mode): void => {
 
     it("a waiting change of address is deleted with any other change of password or address", async () => {
       for (const change of [
-        (account: Account) => changePassword(account),
+        (account: Account) => changePassword(account, EARLIER),
         (account: Account) => administratorEdits(account, { password: NEW_PASSWORD }),
         (account: Account) =>
           administratorEdits(account, { email: `${account.name}@elsewhere.example` }),
       ]) {
-        const account = await register();
-        const code = await askForAddress(account, `${account.name}@new.example`);
+        const registered = await register();
+        // One change before: the credentials the change waits with have a stamp to renew.
+        const renewed = await backend.call("POST", "/api/auth/change-password", {
+          body: { currentPassword: PASSWORD, password: EARLIER, passwordConfirmation: EARLIER },
+          token: registered.token,
+        });
+        const account = { ...registered, token: String(renewed.body.jwt) };
+        const code = await askForAddress(account, `${account.name}@new.example`, EARLIER);
         expect(await changeOf(account)).not.toBeNull();
         expect((await change(account)).status).toBe(200);
         expect(await changeOf(account)).toBeNull();
@@ -438,7 +449,7 @@ export const describeAccounts = (mode: Mode): void => {
       },
     );
 
-    it("the daily purge takes the changes of address past their time, and no other", async () => {
+    it("the daily sweep takes the changes of address past their time, and no other", async () => {
       const [late, waiting] = [await register(), await register()];
       await askForAddress(late, `${late.name}@new.example`);
       const code = await askForAddress(waiting, `${waiting.name}@new.example`);
@@ -446,10 +457,11 @@ export const describeAccounts = (mode: Mode): void => {
         where: { owner: late.id },
         data: { expiresAt: new Date(Date.now() - 1000).toISOString() },
       });
-      const purge = compiled("src/cron/purge-expired-events.js").default as (deps: {
-        strapi: unknown;
-      }) => Promise<void>;
-      await purge({ strapi: backend.strapi });
+      const { jobs } = backend.strapi.get("cron");
+      const sweep = jobs.find(({ name }) => name === "camisEmailChangeSweep")?.job;
+      const next = sweep?.nextInvocation();
+      expect([next?.getHours(), next?.getMinutes()]).toEqual([3, 41]);
+      await sweep?.invoke();
       expect(await changeOf(late)).toBeNull();
       expect((await confirmAddress(code)).status).toBe(200);
     });
@@ -537,24 +549,28 @@ export const describeAccounts = (mode: Mode): void => {
     });
 
     describe.runIf(mode === "refresh")("the identity client's sign-out", () => {
+      /** The browser, and the access tokens it is given from here on. */
+      const recorded = (browser: Browser): { browser: Browser; tokens: string[] } => {
+        const tokens: string[] = [];
+        const fetch: Browser["fetch"] = async (input, init) => {
+          const answer = await browser.fetch(input, init);
+          const body = (await answer
+            .clone()
+            .json()
+            .catch(() => ({}))) as Row;
+          if (typeof body.jwt === "string") tokens.push(body.jwt);
+          return answer;
+        };
+        return { browser: { ...browser, fetch }, tokens };
+      };
       /** An account signed in on two devices, the first refreshed since, with all its tokens. */
       const onTwoDevices = async () => {
         const { email } = await register();
         const device = async () => {
-          const browser = backend.browser();
-          const tokens: string[] = [];
-          const fetch: Browser["fetch"] = async (input, init) => {
-            const answer = await browser.fetch(input, init);
-            const body = (await answer
-              .clone()
-              .json()
-              .catch(() => ({}))) as Row;
-            if (typeof body.jwt === "string") tokens.push(body.jwt);
-            return answer;
-          };
-          const tab = tabOf({ ...browser, fetch });
+          const { browser, tokens } = recorded(backend.browser());
+          const tab = tabOf(browser);
           await tab.signIn({ identifier: email, password: PASSWORD });
-          return { reload: () => tabOf({ ...browser, fetch }).restore(), tab, tokens };
+          return { reload: () => tabOf(browser).restore(), tab, tokens };
         };
         const [here, there] = [await device(), await device()];
         expect((await here.reload()).status).toBe("signed-in");
@@ -571,6 +587,25 @@ export const describeAccounts = (mode: Mode): void => {
         expect(await held(there.tokens)).toEqual([true]);
         expect((await there.reload()).status).toBe("signed-in");
       });
+
+      it.each(["the same account", "another account"])(
+        "ends this tab's sign-in though another tab's of %s, never heard of, has the cookie",
+        async (whose) => {
+          const [mine, other] = [await register(), await register()];
+          const { browser, tokens } = recorded(backend.browser());
+          // Channels of their own: neither hears of the other's sign-in.
+          const [here, there] = [tabOf(browser), tabOf(browser)];
+          const as = ({ email }: Account) => ({ identifier: email, password: PASSWORD });
+          await here.signIn(as(mine));
+          await there.signIn(as(whose === "another account" ? other : mine));
+          expect(await held(tokens)).toEqual([true, true]);
+          expect(await here.signOut()).toEqual({ outcome: "signed-out" });
+          // The one the cookie named goes too: with the cookie cleared nobody could end it.
+          expect(await held(tokens)).toEqual([false, false]);
+          expect((await tabOf(browser).restore()).status).toBe("signed-out");
+          expect(await holds(mine.token)).toBe(true);
+        },
+      );
 
       it("ends every sign-in of the account when it is asked for everywhere", async () => {
         const { here, there } = await onTwoDevices();

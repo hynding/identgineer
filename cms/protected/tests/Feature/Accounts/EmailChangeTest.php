@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Accounts;
 
-use App\Hooks\PurgeExpiredEvents;
 use App\Models\EmailChange;
 use App\Models\User;
 use App\Security\DeploymentCheck;
@@ -504,34 +503,53 @@ final class EmailChangeTest extends TestCase
         }
     }
 
-    public function test_a_link_whose_transaction_the_database_undoes_for_a_deadlock_says_to_try_again_and_stays_good(): void
+    /** @return iterable<string, array{int, int}> */
+    public static function deadlocks(): iterable
     {
-        $this->onADatabaseOfItsOwn(function (NamedPostgres $connection): void {
-            $deadlock = true;
-            $connection->beforeExecuting(function (string $sql) use (&$deadlock): void {
-                if ($deadlock && preg_match('/^update "users" set "email"/', $sql) === 1) {
-                    $deadlock = false;
+        yield 'once' => [1, 200];
+        yield 'each time' => [PHP_INT_MAX, 503];
+    }
+
+    #[DataProvider('deadlocks')]
+    public function test_a_link_whose_transaction_the_database_undoes_for_a_deadlock_is_followed_again_or_stays_good(int $times, int $status): void
+    {
+        $this->onADatabaseOfItsOwn(function (NamedPostgres $connection) use ($times, $status): void {
+            $connection->beforeExecuting(function (string $sql) use (&$times): void {
+                if ($times > 0 && preg_match('/^update "users" set "email"/', $sql) === 1) {
+                    $times--;
                     throw new PDOException('SQLSTATE[40001]: Serialization failure: 1213 Deadlock found when trying to get lock; try restarting transaction');
                 }
             });
             $this->ask($this->token('alice'), 'alice.new@example.com')->assertOk();
             $code = $this->codeSentTo('alice.new@example.com');
-            // Not the ValidationError of a code that is no good, which the identity client takes for one.
-            $this->confirm($code)->assertStatus(400)->assertJsonPath('error.name', 'ApplicationError');
-            $this->assertFalse($deadlock);
-            $this->assertSame(['alice@example.com'], User::query()->pluck('email')->all());
-            $this->confirm($code)->assertOk();
-            $this->assertSame(['alice.new@example.com'], User::query()->pluck('email')->all());
+            // Never the ValidationError of a code that is no good, which the identity client takes for one.
+            $this->confirm($code)->assertStatus($status);
+            $this->assertSame([$status === 200 ? 'alice.new@example.com' : 'alice@example.com'], User::query()->pluck('email')->all());
+            if ($status !== 200) {
+                $times = 0;
+                $this->confirm($code)->assertOk();
+                $this->assertSame(['alice.new@example.com'], User::query()->pluck('email')->all());
+            }
         });
     }
 
-    public function test_the_daily_purge_takes_the_changes_past_their_time_and_no_other(): void
+    /** As cron calls the scheduler each minute: camis' sweep beside this project's purge of events. */
+    public function test_the_daily_sweep_takes_the_changes_past_their_time_and_no_other(): void
     {
+        $sweep = now('UTC')->addDay()->setTime(3, 41);
+        $this->travelTo($sweep->copy()->subMinutes(40));
         $this->ask($this->token('alice'), 'alice.new@example.com')->assertOk();
-        $this->travel(31)->minutes();
+        $this->travelTo($sweep->copy()->subMinutes(20));
         $this->ask($this->token('bob'), 'bob.new@example.com')->assertOk();
+        // Asking deletes what has expired by then: alice's has not yet.
+        $this->assertSame(2, EmailChange::query()->count());
 
-        (new PurgeExpiredEvents)->run();
+        $this->travelTo($sweep->copy()->setTime(3, 17));
+        $this->artisan('schedule:run')->expectsOutputToContain('PurgeExpiredEvents')->assertSuccessful();
+        $this->assertSame(2, EmailChange::query()->count());
+
+        $this->travelTo($sweep);
+        $this->artisan('schedule:run')->expectsOutputToContain('expired changes of address')->assertSuccessful();
 
         $this->assertSame(['bob.new@example.com'], EmailChange::query()->pluck('new_email')->all());
         $this->confirm($this->codeSentTo('bob.new@example.com'))->assertOk();

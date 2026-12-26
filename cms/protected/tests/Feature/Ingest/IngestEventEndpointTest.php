@@ -18,7 +18,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
-use RuntimeException;
 use Tests\Feature\FailingStatements;
 use Tests\TestCase;
 
@@ -553,51 +552,5 @@ final class IngestEventEndpointTest extends TestCase
         }
         (new PurgeExpiredEvents)->run();
         $this->assertSame(2, Event::query()->count());
-    }
-
-    /** @return iterable<string, array{list<string>, int, int}> */
-    public static function purgesThatFail(): iterable
-    {
-        yield 'the changes of address' => [['email_changes'], 1, 0];
-        yield 'the events' => [['events'], 0, 1];
-        yield 'both' => [['email_changes', 'events'], 1, 1];
-    }
-
-    /** @param list<string> $failing */
-    #[DataProvider('purgesThatFail')]
-    public function test_a_part_of_the_purge_that_fails_is_reported_and_stops_no_other(array $failing, int $changes, int $events): void
-    {
-        Event::query()->create([
-            'name' => 'page_view',
-            'dedupe_key' => IngestedEvent::dedupeKey((int) $this->property->getKey(), 'old'),
-            'occurred_at' => Carbon::now()->subDays(181),
-            'property_id' => $this->property->getKey(),
-        ]);
-        DB::table('email_changes')->insert([
-            'document_id' => 'expired',
-            'owner_id' => $this->property->owner_id,
-            'new_email' => 'new@example.com',
-            'token_hash' => hash('sha256', 'expired'),
-            'expires_at' => Carbon::now('UTC')->subMinute(),
-        ]);
-        DB::connection()->beforeExecuting(static function (string $sql) use ($failing): void {
-            foreach ($failing as $table) {
-                if (preg_match('/^delete from ["`]'.$table.'["`]/', $sql) === 1) {
-                    throw new RuntimeException('no '.$table);
-                }
-            }
-        });
-
-        $reported = [];
-        try {
-            (new PurgeExpiredEvents)->run();
-        } catch (RuntimeException $error) {
-            for ($next = $error; $next !== null; $next = $next->getPrevious()) {
-                $reported[] = $next->getMessage();
-            }
-        }
-
-        $this->assertSame(array_map(static fn (string $table): string => 'no '.$table, array_reverse($failing)), $reported);
-        $this->assertSame([$changes, $events], [DB::table('email_changes')->count(), Event::query()->count()]);
     }
 }

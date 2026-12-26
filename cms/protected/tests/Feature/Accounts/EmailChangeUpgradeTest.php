@@ -16,14 +16,14 @@ use Tests\TestCase;
 /**
  * The first migration of a database of the version of this project that had a change of address of its
  * own: the same table by the same migration's name, which Laravel therefore never runs again, with a
- * stamp no write gives now and an owner's key that holds the account back
- * (2026_12_25_000000_replace_email_changes_table.php).
+ * stamp no write gives now and an owner's key that holds the account back. camis' own migration makes
+ * the table anew.
  */
 final class EmailChangeUpgradeTest extends TestCase
 {
     use DatabaseMigrations;
 
-    private const MIGRATION = '2026_12_25_000000_replace_email_changes_table';
+    private const MIGRATION = '9999_12_31_000002_replace_earlier_email_changes_table';
 
     protected function setUp(): void
     {
@@ -100,12 +100,11 @@ final class EmailChangeUpgradeTest extends TestCase
         $this->assertEquals($fresh, $this->shape());
     }
 
-    public function test_a_table_of_this_version_keeps_its_rows(): void
+    public function test_a_deploy_after_the_first_keeps_the_changes_that_wait(): void
     {
         $alice = $this->account('alice');
         $token = (string) $this->postJson('/api/auth/local', ['identifier' => 'alice@example.com', 'password' => 'password'])->json('jwt');
         $this->withToken($token)->postJson('/api/account/email-change', ['email' => 'alice.new@example.com', 'password' => 'password'])->assertOk();
-        DB::table('migrations')->where('migration', self::MIGRATION)->delete();
 
         $this->artisan('migrate', ['--force' => true])->assertSuccessful();
 
