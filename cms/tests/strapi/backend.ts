@@ -300,7 +300,7 @@ export const startBackend = async (
       async (subject) => {
         others.push(await work(subject));
       },
-      (round) => check({ ...round, other: others.at(-1) as Answer }),
+      (round) => check({ ...round, other: others.at(-1)! }),
     );
   };
 

@@ -626,7 +626,7 @@ export const describeAccounts = (mode: Mode): void => {
             return signedIn.map((answer) => accountOf(answer).token);
           },
           ([token], headers) =>
-            backend.call("POST", "/api/auth/logout", { body, token: token as string, headers }),
+            backend.call("POST", "/api/auth/logout", { body, token: token!, headers }),
           async ({ subject, answer, point }) => {
             const at = `at point ${String(point)}`;
             const over = where === "everywhere" ? subject : subject.slice(0, 1);
