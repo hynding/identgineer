@@ -24,7 +24,7 @@ Keep each language under the path its own target expects:
 | The key kept on a model save              | `app/Ingest/ServerOwnedIngestKey.php`                                        | — (camis' own guard in the API and the Content Manager)                   |
 | `PurgeExpiredEvents` schedule             | `app/Hooks/PurgeExpiredEvents.php`                                           | `src/cron/purge-expired-events.ts`                                        |
 | Accounts from before camis' own stamps    | — (nothing to take over)                                                     | `src/upgrades/account-stamps.ts`, run from `src/extensions/email/`        |
-| Changes of address from before camis' own | `database/migrations/2026_12_25_000000_replace_email_changes_table.php`      | `src/upgrades/email-change-rights.ts` (Strapi alters the table itself)    |
+| Changes of address from before camis' own | (camis' own migration)                                                       | `src/upgrades/email-change-rights.ts` (Strapi alters the table itself)    |
 | Handler tests (PHPUnit)                   | `tests/Feature/{Ingest,Summary,Accounts}/*.php`                              | — (Vitest, `cms/tests/ingest-*.test.ts`, `cms/tests/summary-*.test.ts`)   |
 | Extra API routes (strapi-php only)        | `routes/api-custom.php`                                                      | —                                                                         |
 | Response headers, production check        | `app/Security/*.php`, `config/security-txt.php`                              | — (Strapi's own `strapi::security`; `cms/README.md`, "Backend hardening") |
@@ -214,11 +214,11 @@ held to `cms/tests/fixtures/property-summary-vectors.json`.
 - A change of address (`EmailChange`) is camis' own (`accounts.emailChange` in `camis.json`): its
   routes, its type and table, its rules, and the grants of each role on it are generated, and
   nothing here adds to them. [`cms/README.md`](../README.md#a-change-of-address) says what this
-  project relies on and which tests hold it. What is left here is the daily purge
-  (`PurgeExpiredEvents`, below), the production check, which refuses to serve while
+  project relies on and which tests hold it. What is left here is the production check, which refuses to serve while
   `CAMIS_EMAIL_CHANGE_URL` is set to a page camis would not link to
-  (`app/Security/DeploymentCheck.php`), and the migration that takes over a database from before
-  ([Upgrading](#upgrading)).
+  (`app/Security/DeploymentCheck.php`), and, on Strapi, the rights an earlier version gave
+  ([Upgrading](#upgrading)). camis deletes the changes past their 30 minutes itself, each day at 03:41 on
+  both targets.
 - No session outlives a change of its account's password or address, whoever makes it, and no
   sign-in, refresh, edit or second change beside one does either. camis generates this on both
   targets (`src/accounts/sessions.ts`, `app/Support/StrapiAccountCredentials.php`; camis'
@@ -230,11 +230,8 @@ held to `cms/tests/fixtures/property-summary-vectors.json`.
   for each way it issues tokens). What is left: a password or an address written past the `User` model or Strapi's
   query engine (SQL, a data transfer import) ends nothing.
 
-- `PurgeExpiredEvents` (daily) deletes the changes of address past their 30 minutes. camis deletes
-  them only as any account asks for one, so on a quiet service their addresses would stay in clear:
-  here a day at most, where the schedule runs every day. It then deletes, for each property, the
-  events older than its `retentionDays`, whether the first part failed or not; a failure is reported
-  (Laravel's log, Strapi's). It deletes in bulk, so no per-entry webhook or lifecycle runs. A property whose
+- `PurgeExpiredEvents` (daily, 03:17) deletes, for each property, the events older than its
+  `retentionDays`. It deletes in bulk, so no per-entry webhook or lifecycle runs. A property whose
   `retentionDays` is below 1 or not a whole number (only a row written past the model's 1 to 400)
   keeps every event, on both targets.
 
@@ -255,7 +252,8 @@ What camis generates is a Strapi 5.67 project now. strapi-php is not concerned.
 - **An administrator turns on the list of sessions**, in refresh mode: in Users & Permissions, for
   the Authenticated role, `getSessions` and `revokeSession`. Strapi gives them itself in a new
   database only; until then `identity.listSessions()` and `revokeSession()` are refused with 403.
-- **A logout ends one sign-in**, where it ended every one of the account's. The identity client
+- **A logout ends one sign-in**, where it ended every one of the account's: the one whose token it
+  carries, and with it the one the refresh cookie names. The identity client
   documents exactly that, and asks for every one with `signOut({ everywhere: true })`; code that
   calls `POST /api/auth/logout` itself sends `{"scope": "all"}` for the same.
 - **A refresh token is good once.** Used again it is 401, where 5.48 gave the same new one again.
@@ -287,7 +285,8 @@ answered 503: CAMIS_EMAIL_CHANGE_URL is not an https address …`. `CAMIS_EMAIL_
 - **strapi-php's database.** The table keeps its name, and camis' migration that makes it has the
   name the earlier one had, so Laravel does not run it again; the earlier table has a
   `password_stamp` no write gives now, and every request for a change would be 503. The migration
-  above drops that table and has camis' make it anew. A database made by this version is left alone.
+  `9999_12_31_000002_replace_earlier_email_changes_table`, also camis', drops the table once and makes
+  it anew. It runs once on every database, so a deploy after the first keeps the changes that wait.
 - **Strapi's database.** Strapi alters the table as it starts: `password_stamp` goes, and
   `account_stamp` comes, empty.
 - **Strapi's Editor and Author** had their usual rights on the earlier version's changes of address:

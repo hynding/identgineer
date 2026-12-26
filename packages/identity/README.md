@@ -343,8 +343,8 @@ What remains, by whether the cookie lock is held:
     next refresh is refused. The cause is in the backend (camis' strapi-php logout clears
     `strapi_up_refresh` by name); the lock closes it where Web Locks exist.
 
-To find the sessions to end: with a token of its own, the tab logs that session out; the logout clears the refresh cookie only when the cookie named that
-session, and the cookie may name another one (another tab's sign-in this tab never heard of). Page
+To find the sessions to end: with a token of its own, the tab logs that session out; strapi-php's logout clears the refresh cookie only when the cookie named that
+session, Strapi's ends the session the cookie names too; the cookie may name another one (another tab's sign-in this tab never heard of). Page
 script cannot see whether it was cleared, so the tab then refreshes from the cookie once more (one
 request, refused when nothing is left) and logs out whatever session it finds; if the logout
 refuses the token that lookup found (it expired or was revoked on the way), it looks up once more,
@@ -353,8 +353,7 @@ token (the state is `unknown`, a `restore()` is in flight, or it was already sig
 `user-changed`) starts with that lookup. On a backend without sessions there is nothing to look
 up.
 
-The logout's own answer counts as follows: only a 2xx ended the session (on
-Strapi, see [Limits](#limits)); a 404 is a backend without sessions; a 401 means the token was already dead, so the session is over or only the refresh token
+The logout's own answer counts as follows: only a 2xx ended the session; a 404 is a backend without sessions; a 401 means the token was already dead, so the session is over or only the refresh token
 reaches it (a cookie session is found by the lookup; a body refresh token is refreshed outside the
 session and that token logged out); anything else (a 429, a 5xx, a network failure) may have left
 the session in place.
@@ -435,12 +434,6 @@ sign in from the token answer); see `src/passkeys.ts`.
   a reload signs out until the next sign-in.
 - `revokeSession` on the current session ends it on the server; this client notices on its next
   request. Use `signOut` instead.
-- Strapi (5.67) ends the sign-in the refresh cookie names rather than the one the logout's own token
-  names, where the two differ (another tab's sign-in this tab never heard of), and none at all if the
-  cookie is another account's; it answers 200 and clears the cookie either way. `signOut` then
-  resolves `signed-out` while this tab's own session stays until it expires. No page can resume it,
-  its refresh cookie being gone, but its access token is good until it expires, and the account's
-  other devices list it. strapi-php ends the token's own session. `everywhere` is not affected.
 - `authorizedFetch` retries with the same `init`, so its body must be re-sendable (not a stream).
 - Profile avatars are not handled: upload and link them through `authorizedFetch`.
 - `restore()` on a network failure leaves the state `unknown` and rejects, so the caller can retry.

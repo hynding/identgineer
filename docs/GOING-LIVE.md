@@ -258,7 +258,8 @@ console) takes them through the foreign keys alone, which is the same here.
   `bootstrap/app.php`, as camis' generated `DEPLOY.md` says ("Sign-in sessions"). Until then every
   client shares one throttle bucket and the refresh cookie's origin check reads `http`.
 - **A database, a cache that counts atomically and cron.** `CACHE_STORE=database` (the throttles and
-  the mail bound count there), and `php artisan schedule:run` every minute for the retention purge.
+  the mail bound count there), and `php artisan schedule:run` every minute, the one cron line, for
+  the retention purge and the daily deletion of expired changes of address ([Deploy, step 6](./DEPLOY.md#6-point-the-web-server-at-the-releases)).
   `storage/` and `bootstrap/cache` writable by the web server, nothing else.
 
 ### Where its headers come from

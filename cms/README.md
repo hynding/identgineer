@@ -186,7 +186,7 @@ visitor:
   ingestion writes events.
 - The visitor's `user` id that the tracking SDK may send is never stored.
 - Events older than the property's `retentionDays` are deleted by the `PurgeExpiredEvents` daily
-  schedule, which also deletes the changes of address past their time.
+  schedule.
 
 ### Deviations from the brief
 
@@ -287,9 +287,14 @@ projects to (`protected/tests/Feature/Accounts/EmailChangeTest.php` and
 - at most `CAMIS_ACCOUNT_MAIL_PER_HOUR` mails an hour to one new address, whoever asks: one over it is
   skipped and answered as sent, and the link mailed last stays good. Strapi bounds nothing while the
   variable is unset;
-- two writes of one account that the database undoes for a deadlock say so: strapi-php answers a link
-  at once with 400 `ApplicationError` "try again", Strapi tries several times first. The link stays
-  good, and the client packages take the answer for a failure, not for a refused link;
+- two writes of one account that the database undoes for a deadlock are tried again, eight times in
+  all; then strapi-php answers a link with 503 and Strapi with 400 `ApplicationError` "try again".
+  The link stays good, and the client packages take either answer for a failure, not for a refused
+  link;
+- a change past its 30 minutes is deleted by the next ask of any account, and by camis' own daily
+  sweep at 03:41, so an address nobody proved is not kept where nobody asks. On strapi-php that needs
+  the scheduler's cron line (`docs/DEPLOY.md`, step 6); Strapi's cron runs it whatever
+  the project's `cron` settings say;
 - a mail server that fails is 503 and keeps nothing. A mailbox of the old address that refuses its
   notice stops nothing, and is logged: a change must be possible for whoever lost that mailbox;
 - the server alone writes a change: an administrator reads and deletes one, and is refused all else
@@ -679,7 +684,8 @@ install:
   Composer), then `pnpm cms:build`, copy the strapi-php section of `.env.example` to `.env`, and
   follow `cms/generated/strapi-php/DEPLOY.md` (`php artisan migrate`,
   `php artisan db:seed --class=RolePermissionSeeder`, `php artisan camis:admin <email>`). The
-  `PurgeExpiredEvents` schedule needs cron to run `php artisan schedule:run` every minute.
+  `PurgeExpiredEvents` schedule (03:17) and camis' sweep of expired changes of address (03:41) need
+  one cron line, `php artisan schedule:run` every minute (`docs/DEPLOY.md`, step 6).
 
 `camis develop` (editing the model in the admin's Content-Type Builder) works against strapi-php;
 commit the `camis.json` and `roles.json` it writes.
