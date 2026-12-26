@@ -9,10 +9,15 @@ type Row = Record<string, unknown>;
 
 const STORE = "strapi::core-store";
 const STAMP = "camis::account-stamp";
+const PERMISSION = "admin::permission";
 const changed = (id: number) => `plugin_credential-changes_${String(id)}`;
 
 const fakeStrapi = (keys: string[], stamps: Row[] = []) => {
-  const tables: Record<string, Row[]> = { [STORE]: keys.map((key) => ({ key })), [STAMP]: stamps };
+  const tables: Record<string, Row[]> = {
+    [STORE]: keys.map((key) => ({ key })),
+    [STAMP]: stamps,
+    [PERMISSION]: [],
+  };
   const matches = (row: Row, where: Row): boolean =>
     Object.entries(where).every(([name, wanted]) =>
       typeof wanted === "object" && wanted !== null
@@ -37,6 +42,7 @@ const fakeStrapi = (keys: string[], stamps: Row[] = []) => {
             rows.splice(0, rows.length, ...rows.filter((row) => !matches(row, where)));
             return Promise.resolve();
           },
+          delete: () => Promise.resolve(null),
         };
       },
       transaction: <T>(work: () => Promise<T>) => {
@@ -110,5 +116,6 @@ describe("the generations this project kept before camis' stamps, on Strapi", ()
     await plugin.bootstrap?.({ strapi: fake.strapi });
     expect(found).toEqual([changed(7)]);
     expect(fake.stamps()).toHaveLength(1);
+    expect(fake.kept()).toEqual(["plugin_upgrades_email-change-rights"]);
   });
 });

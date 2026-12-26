@@ -11,6 +11,14 @@ import { APP, databaseOf, live, PASSWORD, startBackend, type Backend, type Row }
 const NAME = "upgrade";
 const EMAIL = "early@example.com";
 const WANTED = "early.new@example.com";
+const CHANGE = "api::email-change.email-change";
+const PERMISSION = "admin::permission";
+const EXPLORER = "plugin::content-manager.explorer";
+/** The rights Strapi gave its own Editor and Author on every type of that version. */
+const SEEDED = {
+  "strapi-editor": ["create", "read", "update", "delete", "publish"],
+  "strapi-author": ["create", "read", "update", "delete"],
+};
 
 /** Gives the table, and what Strapi keeps of its shape, the column that version had. */
 const makeOld = (): void => {
@@ -52,6 +60,30 @@ describe.skipIf(!live)("the generated Strapi project on the earlier version's da
       body: { email: WANTED, password: PASSWORD },
       token,
     });
+  /** Gives a role of the admin its right to an action on the changes of address. */
+  const grant = async (code: string, action: string): Promise<void> => {
+    const role = await backend.strapi.db.query("admin::role").findOne({ where: { code } });
+    expect(role, code).not.toBeNull();
+    await backend.strapi.db.query(PERMISSION).create({
+      data: {
+        action: `${EXPLORER}.${action}`,
+        subject: CHANGE,
+        properties: { fields: ["newEmail", "tokenHash", "accountStamp"] },
+        conditions: [],
+        role: role?.id,
+      },
+    });
+  };
+  const rightsOf = async (code: string): Promise<string[]> => {
+    const found = await backend.strapi.db
+      .query(PERMISSION)
+      .findMany({ where: { subject: CHANGE, role: { code } } });
+    return found.map(({ action }) => String(action).slice(EXPLORER.length + 1)).sort();
+  };
+  const restart = async (): Promise<void> => {
+    await backend.stop();
+    backend = await startBackend("legacy-support", { name: NAME, kept: true });
+  };
   const signIn = async (): Promise<string> => {
     const body = { identifier: EMAIL, password: PASSWORD };
     const answer = await backend.call("POST", "/api/auth/local", { body });
@@ -66,6 +98,18 @@ describe.skipIf(!live)("the generated Strapi project on the earlier version's da
     expect((await ask(String(answer.body.jwt))).status).toBe(200);
     code = codeOf();
     expect(code).not.toBe("");
+    // What a new database has: a right of neither role's, and one more only when an owner gives it.
+    for (const role of Object.keys(SEEDED)) expect(await rightsOf(role)).toEqual([]);
+    for (const [role, actions] of Object.entries(SEEDED)) {
+      for (const action of actions) await grant(role, action);
+    }
+    await backend.strapi.db
+      .query("admin::role")
+      .create({ data: { name: "Support", code: "support", description: "Made by the owner" } });
+    await grant("support", "read");
+    await backend.strapi.db
+      .query("strapi::core-store")
+      .deleteMany({ where: { key: { $startsWith: "plugin_upgrades_" } } });
     await backend.stop();
     makeOld();
     expect(columns()).toContain("password_stamp");
@@ -76,6 +120,21 @@ describe.skipIf(!live)("the generated Strapi project on the earlier version's da
   it("starts, and gives the table its own column in place of the earlier one", () => {
     expect(columns()).toContain("account_stamp");
     expect(columns()).not.toContain("password_stamp");
+  });
+
+  it("takes the changes of address from Strapi's Editor and Author, once, and from no role of the owner's", async () => {
+    expect(await rightsOf("strapi-editor")).toEqual([]);
+    expect(await rightsOf("strapi-author")).toEqual([]);
+    expect(await rightsOf("support")).toEqual(["read"]);
+    expect((await rightsOf("strapi-super-admin")).length).toBeGreaterThan(0);
+    const others = await backend.strapi.db
+      .query(PERMISSION)
+      .findMany({ where: { subject: "api::property.property", role: { code: "strapi-editor" } } });
+    expect(others.length).toBeGreaterThan(0);
+
+    await grant("strapi-editor", "read");
+    await restart();
+    expect(await rightsOf("strapi-editor")).toEqual(["read"]);
   });
 
   it("refuses the link of a change that waited, which can be asked for again", async () => {
