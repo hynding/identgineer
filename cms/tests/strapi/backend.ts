@@ -300,7 +300,11 @@ export const startBackend = async (
       async (subject) => {
         others.push(await work(subject));
       },
-      (round) => check({ ...round, other: others.at(-1)! }),
+      async (round) => {
+        const other = others.at(-1);
+        if (other === undefined) throw new Error("the other request has no answer");
+        await check({ ...round, other });
+      },
     );
   };
 

@@ -623,13 +623,14 @@ export const describeAccounts = (mode: Mode): void => {
           async () => {
             const { email } = await register();
             const signedIn = [await signIn(email, PASSWORD), await signIn(email, PASSWORD)];
-            return signedIn.map((answer) => accountOf(answer).token);
+            const [here = "", there = ""] = signedIn.map((answer) => accountOf(answer).token);
+            return { here, there };
           },
-          ([token], headers) =>
-            backend.call("POST", "/api/auth/logout", { body, token: token!, headers }),
-          async ({ subject, answer, point }) => {
+          ({ here }, headers) =>
+            backend.call("POST", "/api/auth/logout", { body, token: here, headers }),
+          async ({ subject: { here, there }, answer, point }) => {
             const at = `at point ${String(point)}`;
-            const over = where === "everywhere" ? subject : subject.slice(0, 1);
+            const over = where === "everywhere" ? [here, there] : [here];
             const ended = (await held(over)).every((holding) => !holding);
             if (answer.status < 300) expect(ended, at).toBe(true);
             else failed += 1;
