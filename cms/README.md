@@ -662,7 +662,7 @@ gigabytes. It is not part of `pnpm test`, which has no camis checkout; CI runs i
 `contract (live)` job, with camis checked out at a pinned commit.
 
 `pnpm contract:strapi` (with `CAMIS_DIR`, as above) does the same for Strapi: `scripts/live-strapi.js`
-generates it into `generated/live-strapi/strapi`, installs it with npm once and compiles it, and
+generates it into `generated/live-strapi/strapi`, installs it with npm (anew only when its `package.json` changes) and compiles it, and
 `tests/strapi` boots it in the test's own process on a new SQLite database, once for each way it
 issues tokens, to check what a change of an account's password or address ends, and once more each
 for the rules of a [change of address](#a-change-of-address) and for its upgrade. CI runs it in the
