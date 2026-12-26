@@ -110,6 +110,7 @@ export const startBackend = async (
     ADMIN_JWT_SECRET: secret(),
     API_TOKEN_SALT: secret(),
     TRANSFER_TOKEN_SALT: secret(),
+    ENCRYPTION_KEY: secret(),
     JWT_SECRET: secret(),
     CAMIS_JWT_MANAGEMENT: mode,
     DATABASE_CLIENT: "sqlite",
