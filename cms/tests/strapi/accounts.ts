@@ -482,11 +482,12 @@ export const describeAccounts = (mode: Mode): void => {
 
     describe("a sign-in with Google", () => {
       // Google's side: a code is good for a token that names the account it was given for.
+      const HOSTS = ["www.googleapis.com", "oauth2.googleapis.com"];
       const stand = globalThis.fetch;
       beforeAll(() => {
         globalThis.fetch = async (input, init) => {
           const url = new URL(input instanceof Request ? input.url : String(input));
-          if (!url.hostname.endsWith("googleapis.com")) return stand(input, init);
+          if (!HOSTS.includes(url.hostname)) return stand(input, init);
           if (url.pathname === "/tokeninfo") {
             return Response.json({
               email: url.searchParams.get("access_token"),
