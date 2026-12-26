@@ -331,6 +331,31 @@ final class EmailChangeTest extends TestCase
         });
     }
 
+    #[DataProvider('changes')]
+    public function test_a_change_asked_for_beside_a_change_of_the_password_or_address_leaves_no_link_that_works(array $change): void
+    {
+        $this->watchPoints();
+        $refused = 0;
+        $this->atEveryPoint(function (string $name, int $at) use ($change, &$refused): void {
+            $this->travel(61)->seconds(); // past camis' throttle of the client address
+            $token = $this->token($name);
+            $given = isset($change['email']) ? ['email' => $name.'.given@example.com'] : $change;
+            $answer = $this->answeredBeside(
+                static fn () => User::query()->where('username', $name)->sole()->forceFill($given)->save(),
+                $at,
+                fn () => $this->ask($token, $name.'.theirs@example.com'),
+            );
+            $this->assertContains($answer->status(), [200, 400, 401], "changed at point {$at}");
+            $refused += $answer->status() === 200 ? 0 : 1;
+            $this->assertSame(0, EmailChange::query()->count(), "changed at point {$at}");
+            if ($this->mailsTo($name.'.theirs@example.com') !== []) {
+                $this->refusedLink($this->confirm($this->codeSentTo($name.'.theirs@example.com')));
+            }
+            $this->assertSame($given['email'] ?? $name.'@example.com', User::query()->where('username', $name)->value('email'), "changed at point {$at}");
+        });
+        $this->assertGreaterThan(1, $refused);
+    }
+
     public function test_a_reset_code_mailed_to_the_old_address_ends_with_the_change_whoever_makes_it(): void
     {
         $token = $this->token('alice');

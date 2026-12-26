@@ -270,7 +270,35 @@ export const describeAccounts = (mode: Mode): void => {
       expect(outcomes.refused).toBeGreaterThan(0);
     });
 
-    it("a waiting change of address dies with any other change of password or address", async () => {
+    it("a change of address asked for beside a change of password leaves no link that works", async () => {
+      let refused = 0;
+      const points = await backend.atEveryPoint(
+        register,
+        (account, headers) =>
+          backend.call("POST", "/api/account/email-change", {
+            body: { email: `${account.name}@theirs.example`, password: PASSWORD },
+            token: account.token,
+            headers,
+          }),
+        changePassword,
+        async ({ subject: account, answer, other, point }) => {
+          const at = `at point ${String(point)}`;
+          expect(other.status, at).toBe(200);
+          expect([200, 400, 401], at).toContain(answer.status);
+          if (answer.status !== 200) refused += 1;
+          expect(await changeOf(account), at).toBeNull();
+          const links = backend.mails
+            .filter(({ to }) => to === `${account.name}@theirs.example`)
+            .map(({ text }) => /\?code=([\w-]{43})/.exec(text)?.[1] ?? "");
+          for (const code of links) expect((await confirmAddress(code)).status, at).toBe(400);
+          expect((await rowOf(account.id)).email, at).toBe(account.email);
+        },
+      );
+      expect(refused).toBeGreaterThan(1);
+      expect(points).toBeGreaterThan(refused);
+    });
+
+    it("a waiting change of address is deleted with any other change of password or address", async () => {
       for (const change of [
         (account: Account) => changePassword(account),
         (account: Account) => administratorEdits(account, { password: NEW_PASSWORD }),
@@ -279,7 +307,9 @@ export const describeAccounts = (mode: Mode): void => {
       ]) {
         const account = await register();
         const code = await askForAddress(account, `${account.name}@new.example`);
+        expect(await changeOf(account)).not.toBeNull();
         expect((await change(account)).status).toBe(200);
+        expect(await changeOf(account)).toBeNull();
         expect((await confirmAddress(code)).status).toBe(400);
         expect((await rowOf(account.id)).email).not.toBe(`${account.name}@new.example`);
       }
