@@ -155,6 +155,20 @@ describe(".env.example, strapi-php's deployment settings for the identity SDK", 
     expect(cap).toBeGreaterThanOrEqual(MAX_BRAND_KIT_PAGE_SIZE);
   });
 
+  it("gives local Strapi a placeholder for each secret its generated config/admin.ts reads", () => {
+    const strapi = strapiSection();
+    for (const key of [
+      "ADMIN_JWT_SECRET",
+      "API_TOKEN_SALT",
+      "TRANSFER_TOKEN_SALT",
+      "ENCRYPTION_KEY",
+    ]) {
+      expect(strapi.get(key), key).toMatch(/^replace-/);
+    }
+    // strapi-php encrypts with APP_KEY and reads no such key.
+    expect(settings.has("ENCRYPTION_KEY")).toBe(false);
+  });
+
   it("caps Strapi's REST pages as strapi-php's, through the variables camis reads on both", () => {
     const strapi = strapiSection();
     const cap = settings.get("CAMIS_REST_MAX_LIMIT")?.value;

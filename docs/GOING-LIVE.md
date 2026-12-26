@@ -335,3 +335,14 @@ consent records: delete them first. The project enables transfer tokens (`TRANSF
 and while a remote transfer runs the check on a locale's delete is off for the whole process, so
 issue no transfer token on local Strapi unless a transfer needs one, revoke it after, and delete no
 locale while a transfer runs.
+
+Its `ENCRYPTION_KEY` ([`cms/.env.example`](../cms/.env.example)) lets its admin panel show an API
+token again; an `.env` made before that line needs it added by hand, or Strapi warns and shows a
+token only when it is made. The deployed CMS has no such setting: it encrypts with `APP_KEY`.
+
+### API tokens
+
+Give no API token (Settings › API Tokens) to a browser, an app or anyone who may not read every
+account's rows. A token is no account, so no grant's condition holds it: on strapi-php a custom one
+reads and writes every row its scopes reach, a read-only one reads them all and a full-access one
+writes them. Nothing Identgineer ships uses one; the site signs in as an account.

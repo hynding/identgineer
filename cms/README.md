@@ -246,9 +246,12 @@ visitor:
 - No role but `super-admin` reads User or File, so a populate of a kit's `owner` shows nothing
   about the owner to anyone else.
 - "owner = me" is the grant's `assign: { owner: "user.id" }`: the server fills the owner from the
-  session on create and ignores an owner sent by the client.
-- Every grant above is enforced as written on both targets: strapi-php, and Strapi's generated
-  content API controllers (REST only; custom API tokens are refused there). See
+  session on create and takes none from the client: strapi-php refuses one that is sent (400), and
+  Strapi ignores it, whoever calls, `super-admin` and an API token included.
+- A filter or a sort, inside a populate too, goes only through types the caller may read, so none
+  tells whose an entry is or which addresses exist (`tests/ownership.ts`, on both targets).
+- Every grant above is enforced as written for accounts and guests on both targets: strapi-php, and
+  Strapi's generated content API controllers (REST only). API tokens are held to no condition: see
   [Capability gaps](#capability-gaps).
 
 ## A change of address
@@ -692,7 +695,7 @@ commit the `camis.json` and `roles.json` it writes.
 
 ## Capability gaps
 
-`pnpm cms:generate` reports these today (camis at 980fbc3). Each is a camis
+`pnpm cms:generate` reports these today (camis at da90510). Each is a camis
 limitation, not a choice made here.
 
 **What Strapi enforces now.** camis' generated Strapi project enforces grant conditions and
@@ -703,9 +706,15 @@ details in camis' `packages/cli/README.md` and `docs/PLAN.md`, Phases 94 and 95)
 - `find` is narrowed to the caller's own rows in the query; `findOne`, `update` and `delete` answer
   404 for a row the caller cannot read and 403 for one it can read but not change.
 - `create` evaluates the grant's condition on the fields sent, and `assign` sets the owner from the
-  session, replacing an owner sent on create and dropping one sent on an update.
+  session, replacing an owner sent on create. An owner sent on an update, or by a caller whose role
+  assigns none (`super-admin`, an API token), is dropped and the request answered as without it: only
+  the admin panel or a hook moves an entry to another owner.
 - A populate or filter that reaches Profile, BrandKit, Property, Event or ConsentRecord carries
   the same scope; a write that links a row the caller cannot read is 403.
+- A filter or a sort inside a populate needs the grant to read each type it goes through, as one
+  outside does, and is 400 `Invalid key` without it. A handler or hook that validates a query by
+  `strapi.contentAPI.validate.query` must pass the request's `auth`; no handler or
+  hook here validates one itself.
 - A write body with an unknown key, a malformed relation or media item, or a non-object `data` is 400. Populating a file's `related` entries (a polymorphic relation) is refused with 400.
 - The upload API attaches only to an entry the caller may update, and records the uploader.
 
@@ -713,8 +722,11 @@ Limits that remain on Strapi, for this model:
 
 - **REST only.** GraphQL, if added by hand, and a `protected/` file that replaces a generated
   controller are not enforced.
-- **Custom API tokens are refused (403) on enforced routes.** Only full-access and read-only
-  tokens work there, and they are not narrowed by row conditions; keep them off any client.
+- **API tokens are held to no row condition.** A full-access or read-only token reads every entry.
+  A custom token acts within its scopes, but is refused (403) every action a role holds under a
+  condition (BrandKit, Property, Event, ConsentRecord, EmailChange), every type that reaches a file
+  (Page, Profile) and the upload API, which leaves it NavigationItem. Keep every token off any client;
+  on strapi-php more so, where a custom one is held to its scopes alone (`apiCustomToken`, below).
 - **The media library is not scoped by uploader.** `GET /api/upload/files` and `/files/:id` answer
   as Strapi's plugin does, so a role that may read files lists every file. In this model only `super-admin` reads files;
   `authenticated` may only upload.
@@ -727,8 +739,9 @@ Limits that remain on Strapi, for this model:
   only and does not cover drafts, nested populates, MySQL or Postgres.
 - **A database created before this camis version** keeps the `users-permissions.user.find` that
   camis used to grant the `authenticated` role, which lets every signed-in user list usernames
-  and emails at `GET /api/users`. Recreate the local database, or remove that permission from the
-  Authenticated role by hand.
+  and emails at `GET /api/users`. The first boot takes it back where a boot of camis recorded giving
+  it, and its log names it; otherwise recreate the local database, or remove that permission from
+  the Authenticated role by hand.
 - **A database created before `Profile.locale` became `language`** has a `locale` column and no
   `language` one, on both targets. Recreate the database, or rename the column by hand before the
   first run: `ALTER TABLE profiles RENAME COLUMN locale TO language` (SQLite, MySQL 8 and
@@ -743,10 +756,12 @@ Limits that remain on Strapi, for this model:
   EmailChange) and `@ BrandKit.public`: the admin-panel copy of the role cannot read `record.ownerId`,
   `record.property.ownerId` or `record.isPublic`, so in the admin panel its condition denies every
   entry; the content API enforces it. Use the `super-admin` role in the admin.
-- `userRelationWrite @ <type>.super-admin` (Profile, BrandKit, Property): to let the role write a
-  relation to the user, camis also grants it `users-permissions.user.find`. That adds nothing here:
-  `super-admin` already holds every action on users. The `authenticated` role is not reported and
-  gets no `user.find`.
+- `apiCustomToken`: what an API token is not held to. Strapi: a custom one is refused the types and
+  the upload API named above, and finds no Property through an Event or ConsentRecord; a full-access
+  or read-only one is held to no condition. strapi-php: no token is, a custom one included, so it
+  reads and writes every entry its scopes reach. On both, a token has no user to assign: an entry a
+  full-access one creates on Strapi has no owner, and strapi-php refuses to create a brand kit, a
+  property or a profile with any token (400), as each needs an owner there.
 - `serverOwnedField @ Property.ingestKey` and `@ EmailChange.<newEmail, tokenHash, accountStamp,
 expiresAt>` (Strapi): the content API and the Content Manager refuse a value for a field the
   server alone writes, but restoring a version from the content history (a paid feature) and a data
