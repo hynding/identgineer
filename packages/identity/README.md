@@ -353,8 +353,8 @@ token (the state is `unknown`, a `restore()` is in flight, or it was already sig
 `user-changed`) starts with that lookup. On a backend without sessions there is nothing to look
 up.
 
-The logout's own answer counts as follows: only a 2xx ended the session; a 404 is a backend without
-sessions; a 401 means the token was already dead, so the session is over or only the refresh token
+The logout's own answer counts as follows: only a 2xx ended the session (on
+Strapi, see [Limits](#limits)); a 404 is a backend without sessions; a 401 means the token was already dead, so the session is over or only the refresh token
 reaches it (a cookie session is found by the lookup; a body refresh token is refreshed outside the
 session and that token logged out); anything else (a 429, a 5xx, a network failure) may have left
 the session in place.
@@ -410,14 +410,15 @@ const { redirectTo } = await identity.completeProviderSignIn("github", {
   search: location.search,
   returnTo: pathTheUserStartedFrom, // from your router, not from the query
 });
-history.replaceState(null, "", location.pathname); // drop any provider tokens from the address bar
+history.replaceState(null, "", location.pathname); // drop the provider's query from the address bar
 location.assign(redirectTo);
 ```
 
-strapi-php keeps the provider's answer in the round trip's session cookie, so the callback request
-includes credentials. Strapi instead puts the provider's `access_token` in the callback page's
-query; the client passes on `access_token`, `id_token` and `access_secret` from `search` and
-nothing else.
+Both back ends keep the provider's answer in the round trip's session cookie, so the callback
+request includes credentials, and only the browser that began the sign-in can finish it. Strapi does
+so since 5.67; an earlier one puts the provider's `access_token` in the callback page's query
+instead, so the client passes on `access_token`, `id_token` and `access_secret` from `search`, and
+nothing else, to either.
 
 ## Passkeys
 
@@ -434,6 +435,12 @@ sign in from the token answer); see `src/passkeys.ts`.
   a reload signs out until the next sign-in.
 - `revokeSession` on the current session ends it on the server; this client notices on its next
   request. Use `signOut` instead.
+- Strapi (5.67) ends the sign-in the refresh cookie names rather than the one the logout's own token
+  names, where the two differ (another tab's sign-in this tab never heard of), and none at all if the
+  cookie is another account's; it answers 200 and clears the cookie either way. `signOut` then
+  resolves `signed-out` while this tab's own session stays until it expires. No page can resume it,
+  its refresh cookie being gone, but its access token is good until it expires, and the account's
+  other devices list it. strapi-php ends the token's own session. `everywhere` is not affected.
 - `authorizedFetch` retries with the same `init`, so its body must be re-sendable (not a stream).
 - Profile avatars are not handled: upload and link them through `authorizedFetch`.
 - `restore()` on a network failure leaves the state `unknown` and rejects, so the caller can retry.
