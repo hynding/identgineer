@@ -297,7 +297,8 @@ projects to (`protected/tests/Feature/Accounts/EmailChangeTest.php` and
 
 `CAMIS_EMAIL_CHANGE_URL` is the site's `/account/email/`. strapi-php's production check refuses to
 serve while it is set to a page camis would not link to (plain http but to this machine, a query, a
-fragment, credentials). A database or an environment from before camis had this:
+fragment, credentials, a host or a path outside plain ASCII or with a `_` in the host), and while only
+its earlier name, `IDG_EMAIL_CHANGE_URL`, is set. A database or an environment from before camis had this:
 [`protected/README.md`](protected/README.md#upgrading).
 
 ## Event ingestion

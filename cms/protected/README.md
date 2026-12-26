@@ -273,10 +273,11 @@ project on sqlite, PostgreSQL 16 and MariaDB 10.11, with the same answers on eac
 ### From this project's own change of address to camis'
 
 - **Environment, both targets.** `IDG_EMAIL_CHANGE_URL` is `CAMIS_EMAIL_CHANGE_URL` now, with the
-  same value; the old name is read by nothing. Without the new one every request for a change of
-  address is 503, logged as `camis: a change of address was answered 503: CAMIS_EMAIL_CHANGE_URL is
-not an https address …`. `CAMIS_EMAIL_CHANGE_PER_HOUR` (5 unless set) and, on Strapi too,
-  `CAMIS_ACCOUNT_MAIL_PER_HOUR` bound it.
+  same value. With the old name alone strapi-php's production check refuses to serve, and a deploy
+  stops before it switches (`identgineer:deployment-check`). With neither, and on Strapi with the old
+  one, every request for a change of address is 503, logged as `camis: a change of address was
+answered 503: CAMIS_EMAIL_CHANGE_URL is not an https address …`. `CAMIS_EMAIL_CHANGE_PER_HOUR` (5
+  unless set) and, on Strapi too, `CAMIS_ACCOUNT_MAIL_PER_HOUR` bound it.
 - **Applications.** One built with the client packages from before needs no change and no new
   release: the routes, the requests, the answers and their words are the same. Code that calls the
   routes itself meets two differences: a fourth mail to one address within the hour is not sent,
