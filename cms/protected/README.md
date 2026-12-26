@@ -243,6 +243,33 @@ held to `cms/tests/fixtures/property-summary-vectors.json`.
 Nothing is deployed yet; these are for a database or an environment made with an earlier version of
 this repository. Deploys of strapi-php migrate by themselves (`docs/DEPLOY.md`).
 
+### A Strapi project from 5.48 to 5.67
+
+What camis generates is a Strapi 5.67 project now. strapi-php is not concerned.
+
+- **How.** Back up the database; run `pnpm cms:generate`; then, in the project and on Node.js 22 or
+  later, `npm install` and `npm run build`. Strapi alters its database at the first start.
+- **Nobody is signed out**, whichever way tokens are issued: access and refresh tokens from before
+  hold, and one a password change had ended stays refused. A change of address that waits can still
+  be confirmed with the link mailed before.
+- **An administrator turns on the list of sessions**, in refresh mode: in Users & Permissions, for
+  the Authenticated role, `getSessions` and `revokeSession`. Strapi gives them itself in a new
+  database only; until then `identity.listSessions()` and `revokeSession()` are refused with 403.
+- **A logout ends one sign-in**, where it ended every one of the account's. The identity client
+  documents exactly that, and asks for every one with `signOut({ everywhere: true })`; code that
+  calls `POST /api/auth/logout` itself sends `{"scope": "all"}` for the same.
+- **A refresh token is good once.** Used again it is 401, where 5.48 gave the same new one again.
+- **A sign-in provider's callback** works only in the browser that began it, and leaves no token in
+  the address of the site's page. The identity client needs no change.
+- **A webhook hears of accounts** (registrations, resets, edits of `/api/users`) only if it names the
+  type in `contentTypeEvents` (the generated `DEPLOY.md`, "Accounts and webhooks"). This project sets
+  up none.
+- **Back to 5.48.** It starts on the database 5.67 altered: accounts, tokens and content are as they
+  were, and a change asked for under 5.67 can be confirmed.
+
+Driven by hand, both ways of issuing tokens and there and back, on databases made by the 5.48
+project on sqlite, PostgreSQL 16 and MariaDB 10.11, with the same answers on each.
+
 ### From this project's own change of address to camis'
 
 - **Environment, both targets.** `IDG_EMAIL_CHANGE_URL` is `CAMIS_EMAIL_CHANGE_URL` now, with the
