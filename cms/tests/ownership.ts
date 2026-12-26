@@ -149,7 +149,7 @@ export const describeOwnership = (target: string, live: boolean, base: () => str
       "shows %s no account, listed or by its id",
       async (who) => {
         const token = who === "a guest" ? {} : { token: mallory.token };
-        for (const path of ["/api/users", `/api/users/${alice.id}`]) {
+        for (const path of ["/api/users", `/api/users/${String(alice.id)}`]) {
           const answer = await ask("GET", path, token);
           expect(answer.status, path).toBe(403);
           expect(answer.text).not.toContain(alice.username);
