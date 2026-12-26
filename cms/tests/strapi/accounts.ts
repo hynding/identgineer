@@ -614,6 +614,30 @@ export const describeAccounts = (mode: Mode): void => {
         expect((await there.reload()).status).toBe("signed-out");
       });
 
+      it.each([
+        ["everywhere", { scope: "all" }],
+        ["here", {}],
+      ])("%s is no success while the database fails and a sign-in goes on", async (where, body) => {
+        let failed = 0;
+        await backend.failingAtEveryPoint(
+          async () => {
+            const { email } = await register();
+            const signedIn = [await signIn(email, PASSWORD), await signIn(email, PASSWORD)];
+            return signedIn.map((answer) => accountOf(answer).token);
+          },
+          ([token], headers) =>
+            backend.call("POST", "/api/auth/logout", { body, token: token as string, headers }),
+          async ({ subject, answer, point }) => {
+            const at = `at point ${String(point)}`;
+            const over = where === "everywhere" ? subject : subject.slice(0, 1);
+            const ended = (await held(over)).every((holding) => !holding);
+            if (answer.status < 300) expect(ended, at).toBe(true);
+            else failed += 1;
+          },
+        );
+        expect(failed).toBeGreaterThan(0);
+      });
+
       it("of another device, from the list of sessions, ends that one at once", async () => {
         const { here, there } = await onTwoDevices();
         const sessions = await there.tab.listSessions();

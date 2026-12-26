@@ -17,13 +17,15 @@ use Tests\TestCase;
  * The first migration of a database of the version of this project that had a change of address of its
  * own: the same table by the same migration's name, which Laravel therefore never runs again, with a
  * stamp no write gives now and an owner's key that holds the account back. camis' own migration makes
- * the table anew.
+ * the table anew where nothing waits in it, and this project's, before it, has nothing wait there.
  */
 final class EmailChangeUpgradeTest extends TestCase
 {
     use DatabaseMigrations;
 
     private const MIGRATION = '9999_12_31_000002_replace_earlier_email_changes_table';
+
+    private const OURS = '2026_12_26_000000_delete_earlier_changes_of_address';
 
     protected function setUp(): void
     {
@@ -48,7 +50,25 @@ final class EmailChangeUpgradeTest extends TestCase
             $table->foreignId('updated_by_id')->nullable()->constrained('admin_users')->nullOnDelete();
             $table->timestamps(3);
         });
-        $this->assertSame(1, DB::table('migrations')->where('migration', self::MIGRATION)->delete());
+        $this->assertSame(2, DB::table('migrations')->whereIn('migration', [self::OURS, self::MIGRATION])->delete());
+    }
+
+    /** A change that waits in that version's table; the code of its link. */
+    private function waiting(User $user): string
+    {
+        $code = str_repeat('A', 43);
+        DB::table('email_changes')->insert([
+            'document_id' => str_repeat('d', 24), 'new_email' => 'alice.new@example.com', 'token_hash' => hash('sha256', $code),
+            'password_stamp' => str_repeat('0', 64), 'expires_at' => now()->addMinutes(20), 'owner_id' => $user->getKey(),
+        ]);
+
+        return $code;
+    }
+
+    /** This project's migration alone. */
+    private function migrateOurs(): void
+    {
+        $this->artisan('migrate', ['--force' => true, '--path' => 'database/migrations/'.self::OURS.'.php'])->assertSuccessful();
     }
 
     /** @return list<array<string, mixed>> */
@@ -71,11 +91,7 @@ final class EmailChangeUpgradeTest extends TestCase
         $this->earlier();
         $alice = $this->account('alice');
         // A change its account's new password had already voided there: by its stamp alone.
-        $code = str_repeat('A', 43);
-        DB::table('email_changes')->insert([
-            'document_id' => str_repeat('d', 24), 'new_email' => 'alice.new@example.com', 'token_hash' => hash('sha256', $code),
-            'password_stamp' => str_repeat('0', 64), 'expires_at' => now()->addMinutes(20), 'owner_id' => $alice->getKey(),
-        ]);
+        $code = $this->waiting($alice);
 
         $this->artisan('migrate', ['--force' => true])->assertSuccessful();
 
@@ -87,6 +103,32 @@ final class EmailChangeUpgradeTest extends TestCase
         $this->withToken($token)->postJson('/api/account/email-change', ['email' => 'alice.new@example.com', 'password' => 'password'])->assertOk();
         $this->withToken($token)->deleteJson('/api/users/me', ['password' => 'password'])->assertOk();
         $this->assertSame([0, 0], [EmailChange::query()->count(), User::query()->count()]);
+    }
+
+    public function test_what_waited_in_the_earlier_table_is_gone_before_camis_replaces_it(): void
+    {
+        $this->earlier();
+        $this->waiting($this->account('alice'));
+
+        $this->migrateOurs();
+
+        $this->assertTrue(Schema::hasColumn('email_changes', 'password_stamp'));
+        $this->assertSame(0, DB::table('email_changes')->count());
+    }
+
+    public function test_what_waits_in_another_table_of_that_name_is_left(): void
+    {
+        DB::table('migrations')->where('migration', self::OURS)->delete();
+        Schema::drop('email_changes');
+        Schema::create('email_changes', function (Blueprint $table): void {
+            $table->id();
+            $table->string('note');
+        });
+        DB::table('email_changes')->insert(['note' => 'kept']);
+
+        $this->migrateOurs();
+
+        $this->assertSame('kept', DB::table('email_changes')->value('note'));
     }
 
     public function test_a_migration_cut_off_after_it_dropped_the_table_makes_it_when_run_again(): void

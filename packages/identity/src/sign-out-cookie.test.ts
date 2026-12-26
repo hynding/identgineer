@@ -145,13 +145,20 @@ describe("the logout's answer", () => {
     headers: status === 429 ? { "Retry-After": "30" } : {},
   });
 
-  it.each([400, 403, 409, 429, 500, 503])(
-    "reports the server unreachable when it is %i, as the session may live on",
-    async (status) => {
+  it.each(
+    [400, 403, 409, 429, 500, 503].flatMap((status) => [
+      { status, everywhere: false },
+      { status, everywhere: true },
+    ]),
+  )(
+    "reports the server unreachable when it is $status (everywhere: $everywhere), as the session may live on",
+    async ({ status, everywhere }) => {
       const { api, client, signIn } = setup();
       await signIn();
       api.respondNext("POST", "/api/auth/logout", answer(status));
-      await expect(client.signOut()).resolves.toEqual({ outcome: "server-unreachable" });
+      await expect(client.signOut({ everywhere })).resolves.toEqual({
+        outcome: "server-unreachable",
+      });
       expect(api.restorableSession()).toBe(true);
     },
   );

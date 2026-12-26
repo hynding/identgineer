@@ -259,30 +259,63 @@ export const startBackend = async (
 
   /**
    * Runs `request`, which sends the headers it is given, once for each point where it asks for the
-   * database, `work` answered in full there; `check` sees each round. Answers how many there were.
+   * database, `work` done there before it has the connection; `check` sees each round. Answers how
+   * many there were.
    */
-  const atEveryPoint = async <T>(
+  const everyPoint = async <T>(
+    prepare: () => Promise<T>,
+    request: (subject: T, headers: Row) => Promise<Answer>,
+    work: (subject: T) => Promise<void>,
+    check: (round: { subject: T; answer: Answer; point: number }) => Promise<void>,
+  ): Promise<number> => {
+    for (let point = 0; ; point += 1) {
+      const subject = await prepare();
+      const id = randomBytes(8).toString("hex");
+      const reached = { work: false };
+      beside.set(id, {
+        left: point,
+        work: () => {
+          reached.work = true;
+          return work(subject);
+        },
+      });
+      const answer = await request(subject, { "x-test-beside": id });
+      beside.delete(id);
+      if (!reached.work) return point;
+      await check({ subject, answer, point });
+    }
+  };
+
+  /** At each point another request, `work`, is answered in full. */
+  const atEveryPoint = <T>(
     prepare: () => Promise<T>,
     request: (subject: T, headers: Row) => Promise<Answer>,
     work: (subject: T) => Promise<Answer>,
     check: (round: { subject: T; answer: Answer; other: Answer; point: number }) => Promise<void>,
   ): Promise<number> => {
-    for (let point = 0; ; point += 1) {
-      const subject = await prepare();
-      const id = randomBytes(8).toString("hex");
-      let other: Answer | undefined;
-      beside.set(id, {
-        left: point,
-        work: async () => {
-          other = await work(subject);
-        },
-      });
-      const answer = await request(subject, { "x-test-beside": id });
-      beside.delete(id);
-      if (other === undefined) return point;
-      await check({ subject, answer, other, point });
-    }
+    const others: Answer[] = [];
+    return everyPoint(
+      prepare,
+      request,
+      async (subject) => {
+        others.push(await work(subject));
+      },
+      (round) => check({ ...round, other: others.at(-1) as Answer }),
+    );
   };
+
+  /** At each point the database gives no connection, once. */
+  const failingAtEveryPoint = <T>(
+    prepare: () => Promise<T>,
+    request: (subject: T, headers: Row) => Promise<Answer>,
+    check: (round: { subject: T; answer: Answer; point: number }) => Promise<void>,
+  ): Promise<number> =>
+    everyPoint(
+      prepare,
+      request,
+      () => Promise.reject(new Error("the database gives no connection")),
+      check,
+    );
 
   return {
     strapi,
@@ -291,6 +324,7 @@ export const startBackend = async (
     call,
     browser,
     atEveryPoint,
+    failingAtEveryPoint,
     stop: async () => {
       // Strapi drops every listener of its process as it stops, the test runner's among them.
       const kept = process
