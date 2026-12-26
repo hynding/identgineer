@@ -10,30 +10,30 @@ camis has one protected directory for all targets, so a PHP file placed here is 
 the Strapi project and a TypeScript file into the Laravel app. Both are inert in the other target.
 Keep each language under the path its own target expects:
 
-| What                                      | strapi-php (Laravel) path                                                    | Strapi path                                                               |
-| ----------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `IngestEvent` endpoint                    | `app/Hooks/IngestEvent.php`                                                  | `src/api/event/controllers/ingest-event.ts`                               |
-| Its parts (validation, rows)              | `app/Ingest/*.php`                                                           | `src/ingest/*.ts`                                                         |
-| Its limits                                | `config/ingest.php`                                                          | `src/ingest/settings.ts`                                                  |
-| `PropertySummary` endpoint                | `app/Hooks/PropertySummary.php`                                              | `src/api/property/controllers/property-summary.ts`                        |
-| Its parts (range, SQL, figures)           | `app/Summary/*.php`                                                          | `src/summary/*.ts`                                                        |
-| `IssueIngestKey` hook (Property)          | `app/Hooks/IssueIngestKey.php`                                               | `src/hooks/issue-ingest-key.ts`                                           |
-| `RotateIngestKey` endpoint                | `app/Hooks/RotateIngestKey.php`                                              | `src/api/property/controllers/rotate-ingest-key.ts`                       |
-| `LimitPropertiesPerOwner` (create)        | `app/Hooks/LimitPropertiesPerOwner.php`                                      | `src/middlewares/limit-properties-per-owner.ts`                           |
-| `RequireVisiblePropertyName`              | `app/Hooks/RequireVisiblePropertyName.php`, `app/Accounts/PropertyNames.php` | `src/middlewares/require-visible-property-name.ts`                        |
-| The key kept on a model save              | `app/Ingest/ServerOwnedIngestKey.php`                                        | — (camis' own guard in the API and the Content Manager)                   |
-| `PurgeExpiredEvents` schedule             | `app/Hooks/PurgeExpiredEvents.php`                                           | `src/cron/purge-expired-events.ts`                                        |
-| Accounts from before camis' own stamps    | — (nothing to take over)                                                     | `src/upgrades/account-stamps.ts`, run from `src/extensions/email/`        |
-| Changes of address from before camis' own | (camis' own migration)                                                       | `src/upgrades/email-change-rights.ts` (Strapi alters the table itself)    |
-| Handler tests (PHPUnit)                   | `tests/Feature/{Ingest,Summary,Accounts}/*.php`                              | — (Vitest, `cms/tests/ingest-*.test.ts`, `cms/tests/summary-*.test.ts`)   |
-| Extra API routes (strapi-php only)        | `routes/api-custom.php`                                                      | —                                                                         |
-| Response headers, production check        | `app/Security/*.php`, `config/security-txt.php`                              | — (Strapi's own `strapi::security`; `cms/README.md`, "Backend hardening") |
-| Deploy commands and release header        | `app/Deploy/*.php`, tests in `tests/Feature/Deploy/*.php`                    | — (`docs/DEPLOY.md`)                                                      |
-| Apache rules (strapi-php only)            | `.htaccess`, `public/.htaccess`                                              | — (inert)                                                                 |
-| Web routes (strapi-php only)              | `routes/web.php`: none, so the root answers 404                              | —                                                                         |
-| Front controller (strapi-php only)        | `public/index.php`: the headers before anything can fail                     | —                                                                         |
-| App settings (strapi-php only)            | `config/app.php`: debug only in a development environment                    | — (inert)                                                                 |
-| Live contract aid (strapi-php)            | `app/Testing/ProviderThatFailsToRegister.php`                                | —                                                                         |
+| What                                      | strapi-php (Laravel) path                                                     | Strapi path                                                               |
+| ----------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `IngestEvent` endpoint                    | `app/Hooks/IngestEvent.php`                                                   | `src/api/event/controllers/ingest-event.ts`                               |
+| Its parts (validation, rows)              | `app/Ingest/*.php`                                                            | `src/ingest/*.ts`                                                         |
+| Its limits                                | `config/ingest.php`                                                           | `src/ingest/settings.ts`                                                  |
+| `PropertySummary` endpoint                | `app/Hooks/PropertySummary.php`                                               | `src/api/property/controllers/property-summary.ts`                        |
+| Its parts (range, SQL, figures)           | `app/Summary/*.php`                                                           | `src/summary/*.ts`                                                        |
+| `IssueIngestKey` hook (Property)          | `app/Hooks/IssueIngestKey.php`                                                | `src/hooks/issue-ingest-key.ts`                                           |
+| `RotateIngestKey` endpoint                | `app/Hooks/RotateIngestKey.php`                                               | `src/api/property/controllers/rotate-ingest-key.ts`                       |
+| `LimitPropertiesPerOwner` (create)        | `app/Hooks/LimitPropertiesPerOwner.php`                                       | `src/middlewares/limit-properties-per-owner.ts`                           |
+| `RequireVisiblePropertyName`              | `app/Hooks/RequireVisiblePropertyName.php`, `app/Accounts/PropertyNames.php`  | `src/middlewares/require-visible-property-name.ts`                        |
+| The key kept on a model save              | `app/Ingest/ServerOwnedIngestKey.php`                                         | — (camis' own guard in the API and the Content Manager)                   |
+| `PurgeExpiredEvents` schedule             | `app/Hooks/PurgeExpiredEvents.php`                                            | `src/cron/purge-expired-events.ts`                                        |
+| Accounts from before camis' own stamps    | — (nothing to take over)                                                      | `src/upgrades/account-stamps.ts`, run from `src/extensions/email/`        |
+| Changes of address from before camis' own | `database/migrations/2026_12_26_000000_delete_earlier_changes_of_address.php` | `src/upgrades/email-change-rights.ts` (Strapi alters the table itself)    |
+| Handler tests (PHPUnit)                   | `tests/Feature/{Ingest,Summary,Accounts}/*.php`                               | — (Vitest, `cms/tests/ingest-*.test.ts`, `cms/tests/summary-*.test.ts`)   |
+| Extra API routes (strapi-php only)        | `routes/api-custom.php`                                                       | —                                                                         |
+| Response headers, production check        | `app/Security/*.php`, `config/security-txt.php`                               | — (Strapi's own `strapi::security`; `cms/README.md`, "Backend hardening") |
+| Deploy commands and release header        | `app/Deploy/*.php`, tests in `tests/Feature/Deploy/*.php`                     | — (`docs/DEPLOY.md`)                                                      |
+| Apache rules (strapi-php only)            | `.htaccess`, `public/.htaccess`                                               | — (inert)                                                                 |
+| Web routes (strapi-php only)              | `routes/web.php`: none, so the root answers 404                               | —                                                                         |
+| Front controller (strapi-php only)        | `public/index.php`: the headers before anything can fail                      | —                                                                         |
+| App settings (strapi-php only)            | `config/app.php`: debug only in a development environment                     | — (inert)                                                                 |
+| Live contract aid (strapi-php)            | `app/Testing/ProviderThatFailsToRegister.php`                                 | —                                                                         |
 
 Each hook, endpoint and route path above is seeded by camis as a stub the first time it builds,
 implementing a generated contract (`app/Hooks/Contracts/*.php`, `src/hooks/contracts/*.ts`). Copy a
@@ -216,7 +216,7 @@ held to `cms/tests/fixtures/property-summary-vectors.json`.
   nothing here adds to them. [`cms/README.md`](../README.md#a-change-of-address) says what this
   project relies on and which tests hold it. What is left here is the production check, which refuses to serve while
   `CAMIS_EMAIL_CHANGE_URL` is set to a page camis would not link to
-  (`app/Security/DeploymentCheck.php`), and, on Strapi, the rights an earlier version gave
+  (`app/Security/DeploymentCheck.php`), and what takes over a database from before
   ([Upgrading](#upgrading)). camis deletes the changes past their 30 minutes itself, each day at 03:41 on
   both targets.
 - No session outlives a change of its account's password or address, whoever makes it, and no
@@ -285,8 +285,10 @@ answered 503: CAMIS_EMAIL_CHANGE_URL is not an https address …`. `CAMIS_EMAIL_
 - **strapi-php's database.** The table keeps its name, and camis' migration that makes it has the
   name the earlier one had, so Laravel does not run it again; the earlier table has a
   `password_stamp` no write gives now, and every request for a change would be 503. The migration
-  `9999_12_31_000002_replace_earlier_email_changes_table`, also camis', drops the table once and makes
-  it anew. It runs once on every database, so a deploy after the first keeps the changes that wait.
+  `9999_12_31_000002_replace_earlier_email_changes_table`, also camis', makes the table anew, once. It
+  refuses a table of another shape that has rows, which could be anyone's, and a deploy would stop
+  there: so this project's migration above runs first, and deletes the changes that wait in
+  the earlier table, known by its `password_stamp`. A deploy after that one keeps the changes that wait.
 - **Strapi's database.** Strapi alters the table as it starts: `password_stamp` goes, and
   `account_stamp` comes, empty.
 - **Strapi's Editor and Author** had their usual rights on the earlier version's changes of address:
