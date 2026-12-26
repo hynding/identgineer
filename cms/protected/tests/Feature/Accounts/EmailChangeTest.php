@@ -7,6 +7,7 @@ namespace Tests\Feature\Accounts;
 use App\Hooks\PurgeExpiredEvents;
 use App\Models\EmailChange;
 use App\Models\User;
+use App\Security\DeploymentCheck;
 use App\Support\StrapiAccounts;
 use App\Support\StrapiError;
 use Closure;
@@ -826,11 +827,11 @@ final class EmailChangeTest extends TestCase
     /** @return iterable<string, array{string, int}> */
     public static function pages(): iterable
     {
-        foreach (['https://site.example/account/email/', 'http://127.0.0.1:5173/account/email/', 'http://localhost/account/email/', 'http://[::1]:8080/account/email/'] as $url) {
+        foreach (['https://site.example/account/email/', 'http://127.0.0.1:5173/account/email/', 'http://localhost/account/email/', 'http://[::1]:8080/account/email/', 'HTTPS://Site.example:8443/account/email/', 'https://xn--bcher-kva.example/x', 'https://site.example'] as $url) {
             yield $url => [$url, 200];
         }
         // A code sent over plain http could be read on the way: http only to this machine.
-        foreach (['http://site.example/account/email/', 'http://127.0.0.2.example/account/email/', 'https://site.example/account/email/?x=1', 'https://site.example/#x', 'https://user:pw@site.example/', 'ftp://site.example/', 'not a url', ''] as $url) {
+        foreach (['http://site.example/account/email/', 'http://127.0.0.2.example/account/email/', 'https://site.example/account/email/?x=1', 'https://site.example/#x', 'https://user:pw@site.example/', 'ftp://site.example/', 'https://bücher.example/x', 'https://site_a.example/x', 'https://site.example/é', 'https://site.example/a\\b', 'https://site.example:/x', 'not a url', ''] as $url) {
             yield $url === '' ? 'none' : $url => [$url, 503];
         }
     }
@@ -841,6 +842,11 @@ final class EmailChangeTest extends TestCase
         config(['camis-email-change.url' => $url]);
 
         $this->ask($this->token('alice'), 'alice.new@example.com')->assertStatus($status);
+
+        // Production refuses to serve with what camis refuses, and with no more: none at all is allowed.
+        $problems = DeploymentCheck::problems(static fn (string $key): mixed => $key === 'app.env' ? 'production' : config($key));
+        $named = array_filter($problems, static fn (string $problem): bool => str_starts_with($problem, 'CAMIS_EMAIL_CHANGE_URL'));
+        $this->assertCount($status === 200 || $url === '' ? 0 : 1, $named);
 
         $this->assertCount($status === 200 ? 2 : 0, $this->mails());
         $this->assertSame($status === 200 ? 1 : 0, EmailChange::query()->count());

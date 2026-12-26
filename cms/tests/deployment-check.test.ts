@@ -113,6 +113,41 @@ describe.skipIf(!hasPhp)(
       expect(problems[0]?.[0]).not.toContain("site.example");
     });
 
+    // camis' own rule, by which it answers every request for a change of address 503: held to it by
+    // protected/tests/Feature/Accounts/EmailChangeTest.php.
+    it.each([
+      "https://bücher.example/account/email/",
+      "https://site_a.example/account/email/",
+      "https://site.example/é/",
+      "https://site.example/account\\email/",
+      "https://site.example:/account/email/",
+      "https://site.example/account/email/\n",
+    ])("refuses a change of address's link camis would not send (%j)", (url) => {
+      const [problems = []] = check({ ...sound(), "camis-email-change.url": url });
+      expect(named(problems)).toEqual(["CAMIS_EMAIL_CHANGE_URL"]);
+    });
+
+    it.each([
+      "https://xn--bcher-kva.example/account/email/",
+      "HTTPS://Site.example:8443/account/email/",
+      "http://[::1]:8080/account/email/",
+      "https://site.example",
+    ])("takes a change of address's link camis sends (%s)", (url) => {
+      expect(check({ ...sound(), "camis-email-change.url": url })).toEqual([[]]);
+    });
+
+    it("refuses the variable's earlier name alone, saying which one is read now", () => {
+      const old = { "app.earlier_email_change_url": "https://site.example/account/email/" };
+      const [alone = [], both = []] = check(
+        { ...sound(), ...old },
+        { ...sound(), ...old, "camis-email-change.url": "https://site.example/account/email/" },
+      );
+      expect(alone).toHaveLength(1);
+      expect(alone[0]).toMatch(/^CAMIS_EMAIL_CHANGE_URL is not set.* IDG_EMAIL_CHANGE_URL/);
+      expect(alone[0]).not.toContain("site.example");
+      expect(both).toEqual([]);
+    });
+
     it("refuses debug in production", () => {
       const [problems = []] = check({ ...sound(), "app.debug": true });
       expect(named(problems)).toEqual(["APP_DEBUG"]);
