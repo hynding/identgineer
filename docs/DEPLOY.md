@@ -284,6 +284,22 @@ panel; where the root is fixed (`public_html`), replace it with a link to `curre
 follow links there (`FollowSymLinks` or `SymLinksIfOwnerMatch`), as Going live, "The host" also
 needs for `mod_rewrite`. Serve both over HTTPS with a certificate the host manages.
 
+The backend's scheduled work needs one cron line, of the account it is deployed as, with `<php>` the
+command line PHP from step 3:
+
+```cron
+* * * * * cd <root>/backend/current && <php> artisan schedule:run >> /dev/null 2>&1
+```
+
+Laravel's scheduler does the rest, by the app's clock (UTC): at 03:17 the events past their
+property's `retentionDays` are deleted (`PurgeExpiredEvents`), and at 03:41 the changes of address
+past their 30 minutes (camis' own). Without the line neither runs, and nothing else reports it;
+`<php> artisan schedule:list` in `backend/current` lists both.
+
+The line must run every minute, as Laravel starts a task only in the minute it is due. Where a host
+allows cron only every 5 or 15 minutes, enter the same command twice instead, at 03:17 and at 03:41
+UTC, converted to the time zone the host's cron uses.
+
 ### 7. Create the GitHub environments
 
 In the repository's settings, under Environments, create `staging` and `production`. For
@@ -343,7 +359,9 @@ rollback goes forward again), or, for one target, to the release id given in "re
 only; it does not undo a migration. The previous release then runs on the migrated database, so
 write migrations the release before can still run on (add a column or a table first, remove the old
 one in a later release); when one cannot, restore the database too
-([Restoring the database](#restoring-the-database)).
+([Restoring the database](#restoring-the-database)). One migration breaks this rule, on purpose: after a
+rollback past `9999_12_31_000002_replace_earlier_email_changes_table` a new change of address is answered 503,
+and all else works (`cms/protected/README.md`, "Upgrading").
 
 ### A failed health check
 
@@ -475,7 +493,7 @@ The backend needs Artisan for migrations and caches, so it is not deployable wit
 - Pinning the backend's packages across builds: each build resolves them anew
   ([What a backend build ships](#how-a-deploy-works)).
 - Restoring a database, and rotating its backups.
-- Scheduled work: the backend has no cron task today; one added later is set up on the host.
+- The cron line that runs the backend's scheduled work ([step 6](#6-point-the-web-server-at-the-releases)).
 - A change to `shared/.env` alone: each release caches its configuration when it is deployed, so it
   takes a redeploy (or `php artisan config:cache` in `backend/current`).
 - Reloading PHP: its realpath cache and OPcache keep the old release a while after a switch. The

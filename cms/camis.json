@@ -1,5 +1,27 @@
 {
   "version": 1,
+  "accounts": {
+    "emailChange": {
+      "mails": {
+        "link": {
+          "subject": "Confirm your new address",
+          "text": "Someone, most likely you, asked to make this the address of an Identgineer account.\n\nTo make the change, open this link within {{minutes}} minutes:\n\n{{url}}\n\nThe link works once. If you did not ask for this, ignore this mail: nothing changes.\n"
+        },
+        "taken": {
+          "subject": "Your address was given for an account change",
+          "text": "Someone asked to make this the address of an Identgineer account, but an account already uses this address, so nothing has changed.\n\nIf it was you, sign in with this address instead. If not, ignore this mail.\n"
+        },
+        "asked": {
+          "subject": "A change of your account's address was asked for",
+          "text": "Someone signed in to your Identgineer account asked to change its address to {{newEmail}}.\n\nThe change happens only if the link sent to that address is opened within {{minutes}} minutes. If this was not you, change your password now: that cancels the change and signs out every other session.\n"
+        },
+        "changed": {
+          "subject": "Your account's address has changed",
+          "text": "The address of your Identgineer account is now {{newEmail}}, and every session was signed out. Mail about the account goes to that address from now on.\n\nIf you did not make this change, someone else may hold your account: contact the site's operator.\n"
+        }
+      }
+    }
+  },
   "contentTypes": [
     {
       "name": "User",
@@ -351,53 +373,6 @@
         { "type": "dateTime", "name": "withdrawnAt" }
       ],
       "options": { "timestamps": true, "apiActions": ["list", "read"] }
-    },
-    {
-      "name": "EmailChange",
-      "kind": "collection",
-      "names": {
-        "display": "Email change",
-        "plural": "EmailChanges",
-        "collection": "email_changes"
-      },
-      "description": "An account's change of address, waiting for its confirmation from the new address. The server alone writes it; its owner reads and cancels it.",
-      "fields": [
-        {
-          "type": "relation",
-          "name": "owner",
-          "relationKind": "manyToOne",
-          "target": "User",
-          "required": true
-        },
-        {
-          "type": "email",
-          "name": "newEmail",
-          "required": true,
-          "maxLength": 254,
-          "writable": false
-        },
-        {
-          "type": "string",
-          "name": "tokenHash",
-          "required": true,
-          "private": true,
-          "writable": false,
-          "unique": true,
-          "minLength": 64,
-          "maxLength": 64
-        },
-        {
-          "type": "string",
-          "name": "passwordStamp",
-          "required": true,
-          "private": true,
-          "writable": false,
-          "minLength": 64,
-          "maxLength": 64
-        },
-        { "type": "dateTime", "name": "expiresAt", "required": true, "writable": false }
-      ],
-      "options": { "timestamps": true, "apiActions": ["list", "read", "delete"] }
     }
   ],
   "components": [
@@ -528,32 +503,6 @@
       "method": "POST",
       "path": "/properties/:id/ingest-key",
       "throttle": { "perMinute": 10 }
-    },
-    {
-      "name": "RequestEmailChange",
-      "contentType": "EmailChange",
-      "method": "POST",
-      "path": "/account/email-change",
-      "throttle": { "perMinute": 6 },
-      "maxBodyBytes": 8192,
-      "accepts": ["application/json"]
-    },
-    {
-      "name": "ResendEmailChange",
-      "contentType": "EmailChange",
-      "method": "POST",
-      "path": "/account/email-change/resend",
-      "throttle": { "perMinute": 6 }
-    },
-    {
-      "name": "ConfirmEmailChange",
-      "contentType": "EmailChange",
-      "method": "POST",
-      "path": "/account/email-change/confirm",
-      "public": true,
-      "throttle": { "perMinute": 10 },
-      "maxBodyBytes": 4096,
-      "accepts": ["application/json"]
     }
   ],
   "schedules": [{ "name": "PurgeExpiredEvents", "cron": "17 3 * * *" }]

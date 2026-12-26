@@ -13,8 +13,8 @@ import {
   type LiveServer,
 } from "./live-backend.ts";
 
-// An address change against strapi-php (cms/protected's RequestEmailChange, ResendEmailChange and
-// ConfirmEmailChange): the link goes to the new address, the old one is told, every session ends
+// An address change against strapi-php (the one camis generates, accounts.emailChange in
+// cms/camis.json): the link goes to the new address, the old one is told, every session ends
 // with the change, and no one else reads, resends or cancels it.
 
 const backend = liveBackend ?? ({} as LiveBackend);

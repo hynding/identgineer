@@ -1,11 +1,9 @@
-import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { normalAddress } from "../../protected/src/email-change/email-changes";
-import { addressCorpus } from "../email-address-corpus";
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vitest";
+import { createIdentityClient } from "../../../packages/identity/src/index.ts";
 import {
   compiled,
+  GOOGLE_PAGE,
   live,
   NEW_PASSWORD,
   PASSWORD,
@@ -17,14 +15,18 @@ import {
   type Row,
 } from "./backend";
 
+type Browser = ReturnType<Backend["browser"]>;
+
 // What a change of an account's password or address ends, on the generated Strapi project itself: the
-// protection camis writes (src/accounts of the generated project) with this project's own change of
-// address on top. strapi-php is held to the same by protected/tests/Feature/Accounts.
+// protection camis writes (src/accounts of the generated project), its change of address by a mailed
+// link among it (email-change.strapi.test.ts has the rest of that). strapi-php is held to the same by
+// protected/tests/Feature/Accounts.
 
 const STAMP = "camis::account-stamp";
 const STORE = "strapi::core-store";
 const CHANGE = "api::email-change.email-change";
 const THEIRS = "someone else's passphrase";
+const EARLIER = "the owner's earlier passphrase";
 
 interface Account {
   readonly id: number;
@@ -79,10 +81,10 @@ export const describeAccounts = (mode: Mode): void => {
       (await backend.call("GET", "/api/users/me", { token: String(token) })).status === 200;
     const rowOf = async (id: number): Promise<Row> =>
       (await backend.strapi.db.query(USER).findOne({ where: { id } })) ?? {};
-    const changePassword = ({ token }: Account): Promise<Answer> =>
+    const changePassword = ({ token }: Account, currentPassword = PASSWORD): Promise<Answer> =>
       backend.call("POST", "/api/auth/change-password", {
         body: {
-          currentPassword: PASSWORD,
+          currentPassword,
           password: NEW_PASSWORD,
           passwordConfirmation: NEW_PASSWORD,
         },
@@ -93,9 +95,13 @@ export const describeAccounts = (mode: Mode): void => {
         body,
         token: administrator,
       });
-    const askForAddress = async (account: Account, email: string): Promise<string> => {
+    const askForAddress = async (
+      account: Account,
+      email: string,
+      password = PASSWORD,
+    ): Promise<string> => {
       const answer = await backend.call("POST", "/api/account/email-change", {
-        body: { email, password: PASSWORD },
+        body: { email, password },
         token: account.token,
       });
       expect(answer.status, JSON.stringify(answer.body)).toBe(200);
@@ -119,6 +125,20 @@ export const describeAccounts = (mode: Mode): void => {
         body: { registrationToken, userInfo: { ...person, password: "Ed1torOfPages" } },
       });
       return String((joined.body.data as Row).token);
+    };
+    /** The identity client in a tab of the browser, as the site makes it. */
+    const tabOf = (browser: Browser) => {
+      const tab = createIdentityClient({
+        baseUrl: backend.base,
+        fetch: browser.fetch,
+        channelName: randomUUID(),
+        locks: null,
+        onOnline: null,
+      });
+      onTestFinished(() => {
+        tab.dispose();
+      });
+      return tab;
     };
     const confirmAddress = (token: string, headers: Row = {}): Promise<Answer> =>
       backend.call("POST", "/api/account/email-change/confirm", { body: { token }, headers });
@@ -255,44 +275,80 @@ export const describeAccounts = (mode: Mode): void => {
       expect(outcomes.refused).toBeGreaterThan(0);
     });
 
-    it("a waiting change of address dies with any other change of password or address", async () => {
+    it("a change of address asked for beside a change of password leaves no link that works", async () => {
+      let refused = 0;
+      const points = await backend.atEveryPoint(
+        register,
+        (account, headers) =>
+          backend.call("POST", "/api/account/email-change", {
+            body: { email: `${account.name}@theirs.example`, password: PASSWORD },
+            token: account.token,
+            headers,
+          }),
+        changePassword,
+        async ({ subject: account, answer, other, point }) => {
+          const at = `at point ${String(point)}`;
+          expect(other.status, at).toBe(200);
+          expect([200, 400, 401], at).toContain(answer.status);
+          if (answer.status !== 200) refused += 1;
+          expect(await changeOf(account), at).toBeNull();
+          const links = backend.mails
+            .filter(({ to }) => to === `${account.name}@theirs.example`)
+            .map(({ text }) => /\?code=([\w-]{43})/.exec(text)?.[1] ?? "");
+          for (const code of links) expect((await confirmAddress(code)).status, at).toBe(400);
+          expect((await rowOf(account.id)).email, at).toBe(account.email);
+        },
+      );
+      expect(refused).toBeGreaterThan(1);
+      expect(points).toBeGreaterThan(refused);
+    });
+
+    it("a waiting change of address is deleted with any other change of password or address", async () => {
       for (const change of [
-        (account: Account) => changePassword(account),
+        (account: Account) => changePassword(account, EARLIER),
         (account: Account) => administratorEdits(account, { password: NEW_PASSWORD }),
         (account: Account) =>
           administratorEdits(account, { email: `${account.name}@elsewhere.example` }),
       ]) {
-        const account = await register();
-        const code = await askForAddress(account, `${account.name}@new.example`);
+        const registered = await register();
+        // One change before: the credentials the change waits with have a stamp to renew.
+        const renewed = await backend.call("POST", "/api/auth/change-password", {
+          body: { currentPassword: PASSWORD, password: EARLIER, passwordConfirmation: EARLIER },
+          token: registered.token,
+        });
+        const account = { ...registered, token: String(renewed.body.jwt) };
+        const code = await askForAddress(account, `${account.name}@new.example`, EARLIER);
+        expect(await changeOf(account)).not.toBeNull();
         expect((await change(account)).status).toBe(200);
+        expect(await changeOf(account)).toBeNull();
         expect((await confirmAddress(code)).status).toBe(400);
         expect((await rowOf(account.id)).email).not.toBe(`${account.name}@new.example`);
       }
     });
 
-    it("an administrator without rights on accounts can neither make a change of address nor move one to another account", async () => {
+    it("no administrator makes a change of address or moves one to another account, and one without rights on accounts sees none", async () => {
       const editor = await editorToken();
       const type = `/content-manager/collection-types/${CHANGE}`;
       const [mallory, victim] = [await register(), await register()];
       const code = await askForAddress(mallory, `${mallory.name}@theirs.example`);
       const waiting = await changeOf(mallory);
-      const owner = { connect: [{ documentId: victim.documentId }] };
+      const one = `${type}/${String(waiting?.documentId)}`;
+      const body = { owner: { connect: [{ documentId: victim.documentId }] } };
 
-      const answers = [
-        await backend.call("PUT", `${type}/${String(waiting?.documentId)}`, {
-          body: { owner },
-          token: editor,
-        }),
-        await backend.call("POST", type, { body: { owner }, token: editor }),
-        await backend.call("POST", `${type}/clone/${String(waiting?.documentId)}`, {
-          body: { owner },
-          token: editor,
-        }),
-      ];
-      expect(answers.map(({ status }) => status)).toEqual([400, 400, 400]);
+      for (const token of [editor, administrator]) {
+        const answers = [
+          await backend.call("PUT", one, { body, token }),
+          await backend.call("POST", type, { body, token }),
+          await backend.call("POST", `${type}/clone/${String(waiting?.documentId)}`, {
+            body,
+            token,
+          }),
+        ];
+        expect(answers.map(({ status }) => status)).toEqual([403, 403, 403]);
+      }
       expect(await changeOf(victim)).toBeNull();
-      // Read as before, and cancelled.
-      expect((await backend.call("GET", type, { token: editor })).status).toBe(200);
+      expect((await backend.call("GET", type, { token: editor })).status).toBe(403);
+      expect((await backend.call("GET", type, { token: administrator })).status).toBe(200);
 
       // Moved past Strapi's API too, a change is the account's that asked for it.
       await backend.strapi.db
@@ -368,7 +424,7 @@ export const describeAccounts = (mode: Mode): void => {
           await backend.strapi.db
             .query(USER)
             .deleteMany({ where: { id: { $in: accounts.map(({ id }) => id) } } });
-          return { status: 200, body: {} };
+          return { status: 200, headers: new Headers(), body: {} };
         },
         2,
       ],
@@ -393,7 +449,7 @@ export const describeAccounts = (mode: Mode): void => {
       },
     );
 
-    it("the daily purge takes the changes of address past their time, and no other", async () => {
+    it("the daily sweep takes the changes of address past their time, and no other", async () => {
       const [late, waiting] = [await register(), await register()];
       await askForAddress(late, `${late.name}@new.example`);
       const code = await askForAddress(waiting, `${waiting.name}@new.example`);
@@ -401,10 +457,11 @@ export const describeAccounts = (mode: Mode): void => {
         where: { owner: late.id },
         data: { expiresAt: new Date(Date.now() - 1000).toISOString() },
       });
-      const purge = compiled("src/cron/purge-expired-events.js").default as (deps: {
-        strapi: unknown;
-      }) => Promise<void>;
-      await purge({ strapi: backend.strapi });
+      const { jobs } = backend.strapi.get("cron");
+      const sweep = jobs.find(({ name }) => name === "camisEmailChangeSweep")?.job;
+      const next = sweep?.nextInvocation();
+      expect([next?.getHours(), next?.getMinutes()]).toEqual([3, 41]);
+      await sweep?.invoke();
       expect(await changeOf(late)).toBeNull();
       expect((await confirmAddress(code)).status).toBe(200);
     });
@@ -423,26 +480,179 @@ export const describeAccounts = (mode: Mode): void => {
       expect((await rowOf(following.id)).email).toBe(following.email);
     });
 
-    it("a provider signs in an account whose credentials have changed, to a session that holds", async () => {
-      const registry = backend.strapi.plugin("users-permissions").service("providers-registry");
-      const { run } = registry;
-      // Google's own answer, which only a sign-in with Google gives; camis checks what this returns
-      // on the account's side of the call.
-      registry.run = ({ query }) =>
-        Promise.resolve({ email: query.access_token, username: query.access_token.split("@")[0] });
-      const provide = (email: string) =>
-        backend.call("GET", `/api/auth/google/callback?access_token=${email}`);
-      try {
-        const account = accountOf(await provide(`provided-${mode}@example.com`));
+    describe("a sign-in with Google", () => {
+      // Google's side: a code is good for a token that names the account it was given for.
+      const HOSTS = ["www.googleapis.com", "oauth2.googleapis.com"];
+      const stand = globalThis.fetch;
+      beforeAll(() => {
+        globalThis.fetch = async (input, init) => {
+          const url = new URL(input instanceof Request ? input.url : String(input));
+          if (!HOSTS.includes(url.hostname)) return stand(input, init);
+          if (url.pathname === "/tokeninfo") {
+            return Response.json({
+              email: url.searchParams.get("access_token"),
+              email_verified: true,
+            });
+          }
+          const sent = new URLSearchParams(await new Response(init?.body).text());
+          return Response.json({ access_token: sent.get("code") });
+        };
+      });
+      afterAll(() => {
+        globalThis.fetch = stand;
+      });
+
+      /** The browser goes to Google and back with `email`'s code; the page it ends on. */
+      const goes = async (browser: Browser, email: string): Promise<URL> => {
+        const start = tabOf(browser).providerSignInUrl("google", { callback: GOOGLE_PAGE });
+        const google = await browser.visit(start);
+        expect(google.hostname).toBe("accounts.google.com");
+        const state = String(google.searchParams.get("state"));
+        return browser.visit(
+          `/api/connect/google/callback?${new URLSearchParams({ code: email, state }).toString()}`,
+        );
+      };
+
+      it("signs in an account whose credentials have changed, to a session that holds", async () => {
+        const browser = backend.browser();
+        const page = await goes(browser, `provided-${mode}@example.com`);
+        const identity = tabOf(browser);
+        await identity.completeProviderSignIn("google", { search: page.search });
+        const { email, id } = await identity.currentUser();
+        expect(email).toBe(`provided-${mode}@example.com`);
+        const { documentId } = await rowOf(id);
         const moved = `moved-${mode}@example.com`;
+        const account = { documentId: String(documentId) } as Account;
         expect((await administratorEdits(account, { email: moved })).status).toBe(200);
-        expect(await holds(account.token)).toBe(false);
-        const again = accountOf(await provide(moved));
-        expect(again.id).toBe(account.id);
-        expect(await holds(again.token)).toBe(true);
-      } finally {
-        registry.run = run;
-      }
+        await expect(identity.currentUser()).rejects.toMatchObject({ code: "unauthorized" });
+
+        const again = tabOf(browser);
+        await again.completeProviderSignIn("google", {
+          search: (await goes(browser, moved)).search,
+        });
+        expect((await again.currentUser()).id).toBe(id);
+      });
+
+      it("is finished by the browser that began it alone, and leaves no token in the page's address", async () => {
+        const began = backend.browser();
+        const email = `browser-${mode}@example.com`;
+        const page = await goes(began, email);
+        expect(page.href).toBe(GOOGLE_PAGE);
+        // As another's page would have it, with a token of the account it wants it signed in to.
+        const other = tabOf(backend.browser());
+        await expect(
+          other.completeProviderSignIn("google", { search: `?access_token=${email}` }),
+        ).rejects.toMatchObject({ code: "invalid-credentials" });
+        const identity = tabOf(began);
+        await identity.completeProviderSignIn("google", { search: page.search });
+        expect((await identity.currentUser()).email).toBe(email);
+      });
+    });
+
+    describe.runIf(mode === "refresh")("the identity client's sign-out", () => {
+      /** The browser, and the access tokens it is given from here on. */
+      const recorded = (browser: Browser): { browser: Browser; tokens: string[] } => {
+        const tokens: string[] = [];
+        const fetch: Browser["fetch"] = async (input, init) => {
+          const answer = await browser.fetch(input, init);
+          const body = (await answer
+            .clone()
+            .json()
+            .catch(() => ({}))) as Row;
+          if (typeof body.jwt === "string") tokens.push(body.jwt);
+          return answer;
+        };
+        return { browser: { ...browser, fetch }, tokens };
+      };
+      /** An account signed in on two devices, the first refreshed since, with all its tokens. */
+      const onTwoDevices = async () => {
+        const { email } = await register();
+        const device = async () => {
+          const { browser, tokens } = recorded(backend.browser());
+          const tab = tabOf(browser);
+          await tab.signIn({ identifier: email, password: PASSWORD });
+          return { reload: () => tabOf(browser).restore(), tab, tokens };
+        };
+        const [here, there] = [await device(), await device()];
+        expect((await here.reload()).status).toBe("signed-in");
+        expect([here.tokens.length, there.tokens.length]).toEqual([2, 1]);
+        return { here, there };
+      };
+      const held = (tokens: readonly string[]) => Promise.all(tokens.map(holds));
+
+      it("ends this browser's sign-in, its tokens from before a refresh with it, and no other's", async () => {
+        const { here, there } = await onTwoDevices();
+        expect(await here.tab.signOut()).toEqual({ outcome: "signed-out" });
+        expect(await held(here.tokens)).toEqual([false, false]);
+        expect((await here.reload()).status).toBe("signed-out");
+        expect(await held(there.tokens)).toEqual([true]);
+        expect((await there.reload()).status).toBe("signed-in");
+      });
+
+      it.each(["the same account", "another account"])(
+        "ends this tab's sign-in though another tab's of %s, never heard of, has the cookie",
+        async (whose) => {
+          const [mine, other] = [await register(), await register()];
+          const { browser, tokens } = recorded(backend.browser());
+          // Channels of their own: neither hears of the other's sign-in.
+          const [here, there] = [tabOf(browser), tabOf(browser)];
+          const as = ({ email }: Account) => ({ identifier: email, password: PASSWORD });
+          await here.signIn(as(mine));
+          await there.signIn(as(whose === "another account" ? other : mine));
+          expect(await held(tokens)).toEqual([true, true]);
+          expect(await here.signOut()).toEqual({ outcome: "signed-out" });
+          // The one the cookie named goes too: with the cookie cleared nobody could end it.
+          expect(await held(tokens)).toEqual([false, false]);
+          expect((await tabOf(browser).restore()).status).toBe("signed-out");
+          expect(await holds(mine.token)).toBe(true);
+        },
+      );
+
+      it("ends every sign-in of the account when it is asked for everywhere", async () => {
+        const { here, there } = await onTwoDevices();
+        expect(await here.tab.signOut({ everywhere: true })).toEqual({ outcome: "signed-out" });
+        expect(await held([...here.tokens, ...there.tokens])).toEqual([false, false, false]);
+        expect((await there.reload()).status).toBe("signed-out");
+      });
+
+      it.each([
+        ["everywhere", { scope: "all" }],
+        ["here", {}],
+      ])("%s is no success while the database fails and a sign-in goes on", async (where, body) => {
+        let failed = 0;
+        await backend.failingAtEveryPoint(
+          async () => {
+            const { email } = await register();
+            const signedIn = [await signIn(email, PASSWORD), await signIn(email, PASSWORD)];
+            const [here = "", there = ""] = signedIn.map((answer) => accountOf(answer).token);
+            return { here, there };
+          },
+          ({ here }, headers) =>
+            backend.call("POST", "/api/auth/logout", { body, token: here, headers }),
+          async ({ subject: { here, there }, answer, point }) => {
+            const at = `at point ${String(point)}`;
+            const over = where === "everywhere" ? [here, there] : [here];
+            const ended = (await held(over)).every((holding) => !holding);
+            if (answer.status < 300) expect(ended, at).toBe(true);
+            else failed += 1;
+          },
+        );
+        expect(failed).toBeGreaterThan(0);
+      });
+
+      it("of another device, from the list of sessions, ends that one at once", async () => {
+        const { here, there } = await onTwoDevices();
+        const sessions = await there.tab.listSessions();
+        // The registration's, and one of each device.
+        expect(sessions).toHaveLength(3);
+        expect(sessions.filter(({ current }) => current)).toHaveLength(1);
+        const mine = sessions.find(({ current }) => current)?.id;
+        for (const { id } of sessions) if (id !== mine) await there.tab.revokeSession(id);
+        expect((await there.tab.listSessions()).map(({ id }) => id)).toEqual([mine]);
+        expect(await held(here.tokens)).toEqual([false, false]);
+        expect((await here.reload()).status).toBe("signed-out");
+        expect(await held(there.tokens)).toEqual([true]);
+      });
     });
 
     it("a save of a username and a password ends every session", async () => {
@@ -512,43 +722,6 @@ export const describeAccounts = (mode: Mode): void => {
 
       await replaceOldAccountStamps(backend.strapi);
       expect(await stamps.findOne({ where: { account: changed.id } })).toEqual(stamp);
-    });
-
-    it("keeps a digest of camis' stamp in a waiting change, and nothing the account is signed in by", async () => {
-      const account = await register();
-      expect((await changePassword(account)).status).toBe(200);
-      const { token } = accountOf(await signIn(account.email, NEW_PASSWORD));
-      const answer = await backend.call("POST", "/api/account/email-change", {
-        body: { email: `${account.name}@new.example`, password: NEW_PASSWORD },
-        token,
-      });
-      expect(answer.status).toBe(200);
-      const { stamp } = (await backend.strapi.db
-        .query(STAMP)
-        .findOne({ where: { account: account.id } })) as { stamp: string };
-      const change = await backend.strapi.db
-        .query(CHANGE)
-        .findOne({ where: { newEmail: `${account.name}@new.example` } });
-      expect(change?.passwordStamp).toBe(
-        createHash("sha256")
-          .update(`${String(account.id)}:${stamp}`)
-          .digest("hex"),
-      );
-    });
-
-    it("checks an address for a change as camis checks one for registration", () => {
-      const { storedAddress } = compiled("src/accounts/addresses.js") as {
-        storedAddress: (value: unknown) => string | undefined;
-      };
-      const { addresses } = JSON.parse(
-        readFileSync(
-          fileURLToPath(new URL("../fixtures/email-address-vectors.json", import.meta.url)),
-          "utf8",
-        ),
-      ) as { addresses: { address: string }[] };
-      const values = [...addresses.map(({ address }) => address), ...addressCorpus()];
-      const different = values.filter((value) => storedAddress(value) !== normalAddress(value));
-      expect(different).toEqual([]);
     });
   });
 };

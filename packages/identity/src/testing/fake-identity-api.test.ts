@@ -564,3 +564,53 @@ describe("the fake's profiles, as camis' content API", () => {
     expect(typeof list.data[0]?.publishedAt).toBe("string");
   });
 });
+
+describe("the fake's change of address, as the one camis generates", () => {
+  const ask = (post: ReturnType<typeof fakeApi>["post"], bearer: string, email: string) =>
+    post("/api/account/email-change", { bearer, body: { email, password: PASSWORD } });
+
+  it("takes an address in ASCII alone, naming the form to write one in", async () => {
+    const { post, signIn } = fakeApi();
+    const bearer = await signIn("ada");
+    for (const email of ["adä@example.com", "ada@exämple.com", "a..da@example.com", "ada@[::1]"]) {
+      const answer = await ask(post, bearer, email);
+      expect([answer.status, answer.body.error], email).toMatchObject([
+        400,
+        {
+          message: "email must be a valid email in ASCII, an international domain in its xn-- form",
+          details: { errors: [{ path: ["email"] }] },
+        },
+      ]);
+    }
+    expect((await ask(post, bearer, "Ada@XN--Exmple-CUA.com")).body).toMatchObject({
+      data: { email: "ada@xn--exmple-cua.com" },
+    });
+  });
+
+  it("mails no link to an address another account has as its username", async () => {
+    const { api, post, signIn } = fakeApi();
+    api.addUser({ username: "cleo@example.com", email: "c@example.com", password: PASSWORD });
+    expect((await ask(post, await signIn("ada"), "Cleo@example.com")).status).toBe(200);
+    expect(api.emailChangeCode("cleo@example.com")).toBeUndefined();
+  });
+
+  it("mails one address three times an hour, answering a fourth with the link already sent", async () => {
+    const { api, clock, post, signIn } = fakeApi();
+    const bearer = await signIn("ada");
+    await ask(post, bearer, "new@example.com");
+    await post("/api/account/email-change/resend", { bearer });
+    const third = await post("/api/account/email-change/resend", { bearer });
+    const code = api.emailChangeCode("new@example.com");
+    clock.advance(1000);
+    const fourth = await post("/api/account/email-change/resend", { bearer });
+    expect([fourth.status, fourth.body]).toEqual([200, third.body]);
+    expect(api.emailChangeCode("new@example.com")).toBe(code);
+
+    // Another account's ask is answered alike, and its link is mailed to no one.
+    const bob = await ask(post, await signIn("bob"), "new@example.com");
+    expect(bob.status).toBe(200);
+    expect(
+      await post("/api/account/email-change/confirm", { body: { token: code } }),
+    ).toMatchObject({ status: 200, body: { data: { email: "new@example.com" } } });
+  });
+});

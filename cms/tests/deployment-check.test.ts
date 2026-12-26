@@ -95,18 +95,57 @@ describe.skipIf(!hasPhp)(
 
     it("refuses a change of address's link over plain http to another machine, and takes none", () => {
       const problems = check(
-        { ...sound(), "account.email_change.url": "http://site.example/account/email/" },
-        { ...sound(), "account.email_change.url": "https://site.example/account/email/?x" },
-        { ...sound(), "account.email_change.url": "https://site.example/account/email/" },
-        { ...sound(), "account.email_change.url": "http://127.0.0.1:5173/account/email/" },
+        { ...sound(), "camis-email-change.url": "http://site.example/account/email/" },
+        { ...sound(), "camis-email-change.url": "https://site.example/account/email/?x" },
+        { ...sound(), "camis-email-change.url": "https://site.example/account/email/" },
+        { ...sound(), "camis-email-change.url": "http://127.0.0.1:5173/account/email/" },
+        { ...sound(), "camis-email-change.url": "https://user:pw@site.example/account/email/" },
+        { ...sound(), "camis-email-change.url": "" },
       );
       expect(problems.map(named)).toEqual([
-        ["IDG_EMAIL_CHANGE_URL"],
-        ["IDG_EMAIL_CHANGE_URL"],
+        ["CAMIS_EMAIL_CHANGE_URL"],
+        ["CAMIS_EMAIL_CHANGE_URL"],
         [],
+        [],
+        ["CAMIS_EMAIL_CHANGE_URL"],
         [],
       ]);
       expect(problems[0]?.[0]).not.toContain("site.example");
+    });
+
+    // camis' own rule, by which it answers every request for a change of address 503: held to it by
+    // protected/tests/Feature/Accounts/EmailChangeTest.php.
+    it.each([
+      "https://bücher.example/account/email/",
+      "https://site_a.example/account/email/",
+      "https://site.example/é/",
+      "https://site.example/account\\email/",
+      "https://site.example:/account/email/",
+      "https://site.example/account/email/\n",
+    ])("refuses a change of address's link camis would not send (%j)", (url) => {
+      const [problems = []] = check({ ...sound(), "camis-email-change.url": url });
+      expect(named(problems)).toEqual(["CAMIS_EMAIL_CHANGE_URL"]);
+    });
+
+    it.each([
+      "https://xn--bcher-kva.example/account/email/",
+      "HTTPS://Site.example:8443/account/email/",
+      "http://[::1]:8080/account/email/",
+      "https://site.example",
+    ])("takes a change of address's link camis sends (%s)", (url) => {
+      expect(check({ ...sound(), "camis-email-change.url": url })).toEqual([[]]);
+    });
+
+    it("refuses the variable's earlier name alone, saying which one is read now", () => {
+      const old = { "app.earlier_email_change_url": "https://site.example/account/email/" };
+      const [alone = [], both = []] = check(
+        { ...sound(), ...old },
+        { ...sound(), ...old, "camis-email-change.url": "https://site.example/account/email/" },
+      );
+      expect(alone).toHaveLength(1);
+      expect(alone[0]).toMatch(/^CAMIS_EMAIL_CHANGE_URL is not set.* IDG_EMAIL_CHANGE_URL/);
+      expect(alone[0]).not.toContain("site.example");
+      expect(both).toEqual([]);
     });
 
     it("refuses debug in production", () => {

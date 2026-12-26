@@ -127,7 +127,7 @@ const sharedEnvironment = () => ({
   CAMIS_CORS_EXPOSE: "Retry-After",
   CAMIS_EMAIL_RESET_PASSWORD_URL: `${SITE_ORIGIN}/reset-password`,
   CAMIS_EMAIL_CONFIRMATION_REDIRECTION: `${SITE_ORIGIN}/confirmed`,
-  IDG_EMAIL_CHANGE_URL: `${SITE_ORIGIN}/account/email/`,
+  CAMIS_EMAIL_CHANGE_URL: `${SITE_ORIGIN}/account/email/`,
   CAMIS_UPLOAD_ALLOWED_TYPES: "image/png,image/jpeg,image/webp",
   CAMIS_UPLOAD_SIZE_LIMIT: "2097152",
 });
@@ -526,7 +526,7 @@ const serverEnvironment = (server, port) => {
     CAMIS_ENDPOINT_INGEST_EVENT_THROTTLE_PER_MINUTE: String(rates.ingestThrottlePerMinute),
     INGEST_KEY_RATE_PER_MINUTE: String(rates.ingestKeyRatePerMinute),
     // The contract makes many address changes a minute from one address; each account's own hourly
-    // bound (App\Accounts\EmailChanges::PER_HOUR) still holds.
+    // bound (CAMIS_EMAIL_CHANGE_PER_HOUR) still holds.
     CAMIS_ENDPOINT_REQUEST_EMAIL_CHANGE_THROTTLE_PER_MINUTE: String(RELAXED_RATE),
     CAMIS_ENDPOINT_RESEND_EMAIL_CHANGE_THROTTLE_PER_MINUTE: String(RELAXED_RATE),
     CAMIS_ENDPOINT_CONFIRM_EMAIL_CHANGE_THROTTLE_PER_MINUTE: String(RELAXED_RATE),

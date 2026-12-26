@@ -154,13 +154,9 @@ describe("event ingestion", () => {
     expect(endpoint).toMatchObject({ method: "POST", path: "/ingest/events", public: true });
   });
 
-  // The SDK keeps consent in the browser and sends no record, so nothing writes ConsentRecord. The
-  // one other public endpoint takes an emailed token, which is its credential.
-  it("has no public endpoint other than event ingestion and an address change's confirmation", () => {
-    expect(endpoints.filter((e) => e.public === true).map((e) => e.name)).toEqual([
-      "IngestEvent",
-      "ConfirmEmailChange",
-    ]);
+  // The SDK keeps consent in the browser and sends no record, so nothing writes ConsentRecord.
+  it("has no public endpoint of its own other than event ingestion", () => {
+    expect(endpoints.filter((e) => e.public === true).map((e) => e.name)).toEqual(["IngestEvent"]);
   });
 
   it("has no endpoint that writes consent records", () => {
@@ -318,87 +314,25 @@ describe("the ingest key's rotation", () => {
 });
 
 describe("an account's change of address", () => {
-  const endpoint = (name: string) => {
-    const found = (ir.endpoints ?? []).find((e) => e.name === name);
-    if (found === undefined) throw new Error(`camis.json has no ${name} endpoint`);
-    return found;
-  };
+  const emailChange = ir.accounts?.emailChange;
 
-  it("keeps each pending change as an EmailChange its account owns, read and cancelled through its content API alone", () => {
-    const owner = fieldOf("EmailChange", "owner");
-    expect([owner.type, owner.target, owner.relationKind, owner.required]).toEqual([
-      "relation",
-      "User",
-      "manyToOne",
-      true,
-    ]);
-    expect(contentTypeNamed(ir, "EmailChange").options?.apiActions).toEqual([
-      "list",
-      "read",
-      "delete",
-    ]);
+  // camis' own: its type, routes, rules and grants, which the live contracts hold to what the client
+  // packages promise (tests/strapi, protected/tests/Feature/Accounts).
+  it("is the one camis generates, with a link good for camis' half hour", () => {
+    expect(emailChange).toBeDefined();
+    expect(emailChange?.expiresInMinutes).toBeUndefined();
+    const own = [...ir.contentTypes, ...(ir.endpoints ?? []), ...(ir.hooks ?? [])];
+    expect(own.map(({ name }) => name).filter((name) => /email/i.test(name))).toEqual([]);
   });
 
-  it("lets the server alone write a change: its address, its token's hash, the stamp of the password it was asked with and its expiry", () => {
-    for (const name of ["newEmail", "tokenHash", "passwordStamp", "expiresAt"]) {
-      expect(
-        [fieldOf("EmailChange", name).writable, fieldOf("EmailChange", name).required],
-        name,
-      ).toEqual([false, true]);
-    }
-    expect(fieldOf("EmailChange", "newEmail").type).toBe("email");
-    expect(fieldOf("EmailChange", "expiresAt").type).toBe("dateTime");
+  it("names Identgineer in each mail, and the new address in those to the old one", () => {
+    const { link, taken, asked, changed } = emailChange?.mails ?? {};
+    for (const mail of [link, taken, asked, changed]) expect(mail?.text).toContain("Identgineer");
+    expect(link?.text).toContain("{{url}}");
+    expect(link?.text).toContain("{{minutes}} minutes");
+    for (const mail of [asked, changed]) expect(mail?.text).toContain("{{newEmail}}");
+    expect(asked?.text).toContain("change your password now");
   });
-
-  // 64 hex characters each: the token's SHA-256 (the token itself is only ever in the mail), and a
-  // stamp that changes with the account's password and tells nothing of it.
-  it("keeps the token's hash and the password's stamp out of every answer, and each hash unique", () => {
-    for (const name of ["tokenHash", "passwordStamp"]) {
-      const field = fieldOf("EmailChange", name);
-      expect([field.private, field.minLength, field.maxLength], name).toEqual([true, 64, 64]);
-    }
-    expect(fieldOf("EmailChange", "tokenHash").unique).toBe(true);
-  });
-
-  it("starts and resends a change at POST /account/email-change and /account/email-change/resend, for signed-in callers only", () => {
-    expect(endpoint("RequestEmailChange")).toMatchObject({
-      contentType: "EmailChange",
-      method: "POST",
-      path: "/account/email-change",
-      accepts: ["application/json"],
-    });
-    expect(endpoint("ResendEmailChange")).toMatchObject({
-      contentType: "EmailChange",
-      method: "POST",
-      path: "/account/email-change/resend",
-    });
-    expect(endpoint("RequestEmailChange").public).not.toBe(true);
-    expect(endpoint("ResendEmailChange").public).not.toBe(true);
-    // A resend reads no body: it sends the pending change's address again, whatever is asked.
-    expect(endpoint("ResendEmailChange").accepts).toBeUndefined();
-  });
-
-  it("confirms a change at a public POST /account/email-change/confirm, whose credential is the emailed token", () => {
-    expect(endpoint("ConfirmEmailChange")).toMatchObject({
-      contentType: "EmailChange",
-      method: "POST",
-      path: "/account/email-change/confirm",
-      public: true,
-      accepts: ["application/json"],
-    });
-  });
-
-  it.each(["RequestEmailChange", "ResendEmailChange", "ConfirmEmailChange"])(
-    "throttles %s per client address to at most 10 a minute, bounds its body and answers no other origin",
-    (name) => {
-      const perMinute = endpoint(name).throttle?.perMinute ?? 0;
-      expect(Number.isInteger(perMinute) && perMinute > 0 && perMinute <= 10).toBe(true);
-      expect(endpoint(name).crossOrigin).toBeUndefined();
-      if (endpoint(name).accepts !== undefined) {
-        expect(endpoint(name).maxBodyBytes ?? Infinity).toBeLessThanOrEqual(8192);
-      }
-    },
-  );
 });
 
 describe("media", () => {

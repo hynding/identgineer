@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Security;
 
-use App\Accounts\EmailChanges;
-
 /**
  * What a production deployment must not be served with: debug on, an application key, token secret
  * or credential of a service the app uses (mail, Redis, Memcached, an S3 or Cloudinary disk) missing
@@ -37,6 +35,9 @@ final class DeploymentCheck
     /** What signs an admin's access token. */
     private const SECRET_LENGTH = 32;
 
+    /** The hosts a plain http link may name: this machine, where no one reads it on its way. */
+    private const LOOPBACK_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
+
     /** Types a browser runs script in, which no upload may be: it is served from the CMS's origin. */
     private const ACTIVE_TYPES = ['text/html', 'application/xhtml+xml', 'image/svg+xml', 'application/xml', 'text/xml', 'text/javascript', 'application/javascript'];
 
@@ -63,19 +64,31 @@ final class DeploymentCheck
             self::memcachedProblem($config),
             ...self::diskProblems($config),
             self::uploadTypesProblem($config('camis.upload.allowed_types')),
-            self::emailChangeLinkProblem($config('account.email_change.url')),
+            self::emailChangeLinkProblem($config('camis-email-change.url'), $config('app.earlier_email_change_url')),
             $config('session.secure') === true ? null : 'SESSION_SECURE_COOKIE is not true: the admin session cookie would be sent over plain http',
             $config('session.http_only') === true ? null : 'SESSION_HTTP_ONLY is not true: scripts could read the admin session cookie',
             in_array(is_string($config('session.same_site')) ? strtolower($config('session.same_site')) : null, ['strict', 'lax'], true) ? null : 'SESSION_SAME_SITE is not strict or lax: other sites could send the admin session cookie',
         ]));
     }
 
-    /** Unset turns a change of address off; set, it is a page to link to. */
-    private static function emailChangeLinkProblem(mixed $url): ?string
+    /**
+     * The page a change of address links to, where one is set: unset, camis answers a request for
+     * one 503. camis answers so for a page it would not link to either, but only once someone asks,
+     * so each is told apart as App\Support\CamisEmailChanges does. The variable's earlier name alone
+     * ($earlier) is a setting its owner takes for set.
+     */
+    private static function emailChangeLinkProblem(mixed $url, mixed $earlier): ?string
     {
-        return $url === null || $url === '' || EmailChanges::linkOf($url) !== null
-            ? null
-            : 'IDG_EMAIL_CHANGE_URL is not an https address without a query or fragment: a change of address\'s link would carry its code over plain http, or nowhere';
+        if ($url === null || $url === '') {
+            return $earlier === null || $earlier === '' ? null : 'CAMIS_EMAIL_CHANGE_URL is not set, but IDG_EMAIL_CHANGE_URL is, its earlier name, which nothing reads now: give it the new one';
+        }
+        if (is_string($url)
+            && preg_match('~\A(https?)://([a-z0-9.-]+|\[[0-9a-f:.]+\])(:\d{1,5})?(?:/[!-"$->@-\[\]-\~]*)?\z~i', $url, $parts) === 1
+            && (strtolower($parts[1]) === 'https' || in_array(strtolower($parts[2]), self::LOOPBACK_HOSTS, true))) {
+            return null;
+        }
+
+        return 'CAMIS_EMAIL_CHANGE_URL is not an https address in plain ASCII without a query, fragment or credentials: a change of address\'s link would carry its code over plain http, or nowhere';
     }
 
     /** Whether $environment is checked as production: any but the development ones, named exactly. */

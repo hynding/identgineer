@@ -9,9 +9,9 @@ use Illuminate\Support\ServiceProvider;
  * fresh scaffold. Debug is read before any provider registers, so it is on only in a development
  * environment (DeploymentCheck::DEVELOPMENT_ENVIRONMENTS) whatever APP_DEBUG says, and a package's
  * provider that fails to register never answers with Laravel's debug page; what APP_DEBUG asked for
- * is kept, for the production check to refuse. And the live contract's provider that fails to
- * register (cms/scripts/live-backend.js), never set in a deployment. Every other value is Laravel
- * 12's own.
+ * is kept, for the production check to refuse, and so is a setting's earlier name. And the live
+ * contract's provider that fails to register (cms/scripts/live-backend.js), never set in a
+ * deployment. Every other value is Laravel 12's own.
  */
 return [
 
@@ -23,6 +23,9 @@ return [
 
     // What APP_DEBUG asks for, which production refuses to serve with until it is fixed.
     'requested_debug' => (bool) env('APP_DEBUG', false),
+
+    // The name CAMIS_EMAIL_CHANGE_URL had, which production refuses to serve with alone.
+    'earlier_email_change_url' => env('IDG_EMAIL_CHANGE_URL'),
 
     'url' => env('APP_URL', 'http://localhost'),
 

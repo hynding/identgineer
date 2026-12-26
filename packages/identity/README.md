@@ -90,6 +90,12 @@ anything, and `providerSignInUrl` throws it.
 | `retryAfterSeconds()`                                                 | none                                                       | seconds until credential requests are accepted again                                                                                                     |
 | `dispose()`                                                           | none                                                       | stops timers and the cross-tab channel; see below                                                                                                        |
 
+The five methods of a change of address call the routes that camis generates for it
+(`accounts.emailChange`, `cms/README.md` "A change of address"). An application
+built when this repository had these routes written by hand needs no change: they answer the same.
+At most three mails an hour go to one new address; a request over that resolves as any other, and
+the link mailed last stays good.
+
 `deleteAccount` and the five methods of a change of address load their code with `import()` the
 first time one is called, so a bundler puts them in a chunk of their own that a page which never
 calls them does not fetch. The methods are on every client all the same. Serve that chunk with the
@@ -337,8 +343,8 @@ What remains, by whether the cookie lock is held:
     next refresh is refused. The cause is in the backend (camis' strapi-php logout clears
     `strapi_up_refresh` by name); the lock closes it where Web Locks exist.
 
-To find the sessions to end: with a token of its own, the tab logs that session out; the logout clears the refresh cookie only when the cookie named that
-session, and the cookie may name another one (another tab's sign-in this tab never heard of). Page
+To find the sessions to end: with a token of its own, the tab logs that session out; strapi-php's logout clears the refresh cookie only when the cookie named that
+session, Strapi's ends the session the cookie names too; the cookie may name another one (another tab's sign-in this tab never heard of). Page
 script cannot see whether it was cleared, so the tab then refreshes from the cookie once more (one
 request, refused when nothing is left) and logs out whatever session it finds; if the logout
 refuses the token that lookup found (it expired or was revoked on the way), it looks up once more,
@@ -347,8 +353,7 @@ token (the state is `unknown`, a `restore()` is in flight, or it was already sig
 `user-changed`) starts with that lookup. On a backend without sessions there is nothing to look
 up.
 
-The logout's own answer counts as follows: only a 2xx ended the session; a 404 is a backend without
-sessions; a 401 means the token was already dead, so the session is over or only the refresh token
+The logout's own answer counts as follows: only a 2xx ended the session; a 404 is a backend without sessions; a 401 means the token was already dead, so the session is over or only the refresh token
 reaches it (a cookie session is found by the lookup; a body refresh token is refreshed outside the
 session and that token logged out); anything else (a 429, a 5xx, a network failure) may have left
 the session in place.
@@ -404,14 +409,15 @@ const { redirectTo } = await identity.completeProviderSignIn("github", {
   search: location.search,
   returnTo: pathTheUserStartedFrom, // from your router, not from the query
 });
-history.replaceState(null, "", location.pathname); // drop any provider tokens from the address bar
+history.replaceState(null, "", location.pathname); // drop the provider's query from the address bar
 location.assign(redirectTo);
 ```
 
-strapi-php keeps the provider's answer in the round trip's session cookie, so the callback request
-includes credentials. Strapi instead puts the provider's `access_token` in the callback page's
-query; the client passes on `access_token`, `id_token` and `access_secret` from `search` and
-nothing else.
+Both back ends keep the provider's answer in the round trip's session cookie, so the callback
+request includes credentials, and only the browser that began the sign-in can finish it. Strapi does
+so since 5.67; an earlier one puts the provider's `access_token` in the callback page's query
+instead, so the client passes on `access_token`, `id_token` and `access_secret` from `search`, and
+nothing else, to either.
 
 ## Passkeys
 

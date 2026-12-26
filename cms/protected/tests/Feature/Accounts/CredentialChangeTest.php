@@ -7,11 +7,13 @@ namespace Tests\Feature\Accounts;
 use App\Models\User;
 use App\Support\StrapiProviders;
 use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
+use PDOException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -377,6 +379,48 @@ final class CredentialChangeTest extends TestCase
         $this->assertSame($first->json('user.id'), $second->json('user.id'));
         $this->assertTrue($this->works($second));
         $this->assertFalse($this->works($first));
+    }
+
+    /** @return iterable<string, array{string, array<string, string>}> */
+    public static function logouts(): iterable
+    {
+        foreach (self::modes() as $name => [$mode]) {
+            yield "here, {$name}" => [$mode, []];
+            yield "everywhere, {$name}" => [$mode, ['scope' => 'all']];
+        }
+    }
+
+    /** @param  array<string, string>  $body */
+    #[DataProvider('logouts')]
+    public function test_a_logout_is_no_success_while_the_database_fails_and_a_sign_in_goes_on(string $mode, array $body): void
+    {
+        config(['camis.users_permissions.jwt_management' => $mode]);
+        $failed = 0;
+        $this->atEveryPoint(function (string $name, int $at) use ($body, &$failed): void {
+            $this->account($name);
+            [$here, $there] = [$this->signIn($name), $this->signIn($name)];
+            $asking = false;
+            $answer = $this->answeredBeside(function () use (&$asking): void {
+                if ($asking) {
+                    $asking = false;
+                    throw new QueryException('sqlite', 'select 1', [], new PDOException('the database is gone'));
+                }
+            }, $at, function () use ($here, $body, &$asking): TestResponse {
+                $asking = true;
+                $answer = $this->as($here->json('jwt'))->postJson('/api/auth/logout', $body);
+                $asking = false;
+
+                return $answer;
+            });
+            if (! $answer->isSuccessful()) {
+                $failed++;
+
+                return;
+            }
+            $this->assertFalse($this->works($here), "failed at point {$at}");
+            $this->assertSame($body === [], $this->works($there), "failed at point {$at}");
+        });
+        $this->assertGreaterThan(0, $failed);
     }
 
     public function test_a_token_made_outside_a_request_is_kept_as_before(): void
