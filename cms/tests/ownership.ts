@@ -146,6 +146,18 @@ export const describeOwnership = (target: string, live: boolean, base: () => str
     });
 
     it.each(["a guest", "another account"])(
+      "shows %s no account, listed or by its id",
+      async (who) => {
+        const token = who === "a guest" ? {} : { token: mallory.token };
+        for (const path of ["/api/users", `/api/users/${alice.id}`]) {
+          const answer = await ask("GET", path, token);
+          expect(answer.status, path).toBe(403);
+          expect(answer.text).not.toContain(alice.username);
+        }
+      },
+    );
+
+    it.each(["a guest", "another account"])(
       "tells %s nothing of who owns a public kit, their role included",
       async (who) => {
         const token = who === "a guest" ? {} : { token: mallory.token };
