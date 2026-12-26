@@ -4,6 +4,9 @@ import { mkdirSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
+import { expect } from "vitest";
+import { createBrowserFetch } from "../../../packages/identity/src/live-contract/browser-fetch.ts";
+import { createCookieJar } from "../../../packages/identity/src/live-contract/cookie-jar.ts";
 
 // The generated Strapi project (cms/scripts/live-strapi.js), run in this process on a new SQLite
 // database and asked over HTTP: its own controllers, services and session manager. In this process,
@@ -37,6 +40,7 @@ interface Strapi {
   destroy(): Promise<void>;
   server: {
     mount(): unknown;
+    app: { proxy: boolean };
     listen(port: number, host: string, listening: () => void): unknown;
     httpServer: { address(): AddressInfo | string | null };
   };
@@ -63,6 +67,8 @@ export interface Mail {
 export const APP = process.env.IDENTITY_LIVE_STRAPI ?? "";
 export const live = APP !== "";
 export const PASSWORD = "the first passphrase";
+/** The site's page a sign-in with Google comes back to. */
+export const GOOGLE_PAGE = "http://127.0.0.1:5173/auth/google";
 export const NEW_PASSWORD = "the owner's new passphrase";
 export const USER = "plugin::users-permissions.user";
 const PERMISSION = "plugin::users-permissions.permission";
@@ -125,6 +131,8 @@ export const startBackend = async (
   });
   await strapi.load();
   strapi.server.mount();
+  // As behind the proxy that ends TLS in production, where alone Strapi gives a browser its cookies.
+  strapi.server.app.proxy = true;
   await new Promise<void>((listening) => {
     strapi.server.listen(0, "127.0.0.1", listening);
   });
@@ -144,7 +152,16 @@ export const startBackend = async (
   const grant = await settings.get({ key: "grant" });
   await settings.set({
     key: "grant",
-    value: { ...grant, google: { ...(grant.google as Row), enabled: true } },
+    value: {
+      ...grant,
+      google: {
+        ...(grant.google as Row),
+        enabled: true,
+        key: "client",
+        secret: "client secret",
+        callback: GOOGLE_PAGE,
+      },
+    },
   });
 
   // Each account edits its own row, as a project may allow: camis' Strapi target leaves it off.
@@ -206,6 +223,34 @@ export const startBackend = async (
     return { status: response.status, headers: response.headers, body: parsed };
   };
 
+  /** A browser with cookies of its own, on a page of the site. */
+  const browser = () => {
+    const jar = createCookieJar();
+    const { fetch: send } = createBrowserFetch({
+      jar,
+      pageOrigin: new URL(GOOGLE_PAGE).origin,
+      cors: false,
+      fetch: (input, init) => {
+        const headers = new Headers(init?.headers);
+        headers.set("X-Forwarded-Proto", "https");
+        return fetch(input, { ...init, headers });
+      },
+    });
+    /** Opens an address of Strapi's, and answers where it sends the browser on to. */
+    const visit = async (path: string): Promise<URL> => {
+      const url = new URL(path, base);
+      const cookie = jar.header(url, url);
+      const response = await fetch(url, {
+        redirect: "manual",
+        headers: { "X-Forwarded-Proto": "https", ...(cookie === undefined ? {} : { cookie }) },
+      });
+      for (const header of response.headers.getSetCookie()) jar.store(url, header);
+      expect(response.status, await response.text()).toBe(302);
+      return new URL(response.headers.get("location") ?? "", url);
+    };
+    return { fetch: send, visit };
+  };
+
   /**
    * Runs `request`, which sends the headers it is given, once for each point where it asks for the
    * database, `work` answered in full there; `check` sees each round. Answers how many there were.
@@ -238,6 +283,7 @@ export const startBackend = async (
     base,
     mails,
     call,
+    browser,
     atEveryPoint,
     stop: async () => {
       // Strapi drops every listener of its process as it stops, the test runner's among them.

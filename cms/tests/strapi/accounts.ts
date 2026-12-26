@@ -1,6 +1,9 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vitest";
+import { createIdentityClient } from "../../../packages/identity/src/index.ts";
 import {
   compiled,
+  GOOGLE_PAGE,
   live,
   NEW_PASSWORD,
   PASSWORD,
@@ -11,6 +14,8 @@ import {
   type Mode,
   type Row,
 } from "./backend";
+
+type Browser = ReturnType<Backend["browser"]>;
 
 // What a change of an account's password or address ends, on the generated Strapi project itself: the
 // protection camis writes (src/accounts of the generated project), its change of address by a mailed
@@ -115,6 +120,20 @@ export const describeAccounts = (mode: Mode): void => {
         body: { registrationToken, userInfo: { ...person, password: "Ed1torOfPages" } },
       });
       return String((joined.body.data as Row).token);
+    };
+    /** The identity client in a tab of the browser, as the site makes it. */
+    const tabOf = (browser: Browser) => {
+      const tab = createIdentityClient({
+        baseUrl: backend.base,
+        fetch: browser.fetch,
+        channelName: randomUUID(),
+        locks: null,
+        onOnline: null,
+      });
+      onTestFinished(() => {
+        tab.dispose();
+      });
+      return tab;
     };
     const confirmAddress = (token: string, headers: Row = {}): Promise<Answer> =>
       backend.call("POST", "/api/account/email-change/confirm", { body: { token }, headers });
@@ -419,26 +438,130 @@ export const describeAccounts = (mode: Mode): void => {
       expect((await rowOf(following.id)).email).toBe(following.email);
     });
 
-    it("a provider signs in an account whose credentials have changed, to a session that holds", async () => {
-      const registry = backend.strapi.plugin("users-permissions").service("providers-registry");
-      const { run } = registry;
-      // Google's own answer, which only a sign-in with Google gives; camis checks what this returns
-      // on the account's side of the call.
-      registry.run = ({ query }) =>
-        Promise.resolve({ email: query.access_token, username: query.access_token.split("@")[0] });
-      const provide = (email: string) =>
-        backend.call("GET", `/api/auth/google/callback?access_token=${email}`);
-      try {
-        const account = accountOf(await provide(`provided-${mode}@example.com`));
+    describe("a sign-in with Google", () => {
+      // Google's side: a code is good for a token that names the account it was given for.
+      const stand = globalThis.fetch;
+      beforeAll(() => {
+        globalThis.fetch = async (input, init) => {
+          const url = new URL(input instanceof Request ? input.url : String(input));
+          if (!url.hostname.endsWith("googleapis.com")) return stand(input, init);
+          if (url.pathname === "/tokeninfo") {
+            return Response.json({
+              email: url.searchParams.get("access_token"),
+              email_verified: true,
+            });
+          }
+          const sent = new URLSearchParams(await new Response(init?.body).text());
+          return Response.json({ access_token: sent.get("code") });
+        };
+      });
+      afterAll(() => {
+        globalThis.fetch = stand;
+      });
+
+      /** The browser goes to Google and back with `email`'s code; the page it ends on. */
+      const goes = async (browser: Browser, email: string): Promise<URL> => {
+        const start = tabOf(browser).providerSignInUrl("google", { callback: GOOGLE_PAGE });
+        const google = await browser.visit(start);
+        expect(google.hostname).toBe("accounts.google.com");
+        const state = String(google.searchParams.get("state"));
+        return browser.visit(
+          `/api/connect/google/callback?${new URLSearchParams({ code: email, state }).toString()}`,
+        );
+      };
+
+      it("signs in an account whose credentials have changed, to a session that holds", async () => {
+        const browser = backend.browser();
+        const page = await goes(browser, `provided-${mode}@example.com`);
+        const identity = tabOf(browser);
+        await identity.completeProviderSignIn("google", { search: page.search });
+        const { email, id } = await identity.currentUser();
+        expect(email).toBe(`provided-${mode}@example.com`);
+        const { documentId } = await rowOf(id);
         const moved = `moved-${mode}@example.com`;
+        const account = { documentId: String(documentId) } as Account;
         expect((await administratorEdits(account, { email: moved })).status).toBe(200);
-        expect(await holds(account.token)).toBe(false);
-        const again = accountOf(await provide(moved));
-        expect(again.id).toBe(account.id);
-        expect(await holds(again.token)).toBe(true);
-      } finally {
-        registry.run = run;
-      }
+        await expect(identity.currentUser()).rejects.toMatchObject({ code: "unauthorized" });
+
+        const again = tabOf(browser);
+        await again.completeProviderSignIn("google", {
+          search: (await goes(browser, moved)).search,
+        });
+        expect((await again.currentUser()).id).toBe(id);
+      });
+
+      it("is finished by the browser that began it alone, and leaves no token in the page's address", async () => {
+        const began = backend.browser();
+        const email = `browser-${mode}@example.com`;
+        const page = await goes(began, email);
+        expect(page.href).toBe(GOOGLE_PAGE);
+        // As another's page would have it, with a token of the account it wants it signed in to.
+        const other = tabOf(backend.browser());
+        await expect(
+          other.completeProviderSignIn("google", { search: `?access_token=${email}` }),
+        ).rejects.toMatchObject({ code: "invalid-credentials" });
+        const identity = tabOf(began);
+        await identity.completeProviderSignIn("google", { search: page.search });
+        expect((await identity.currentUser()).email).toBe(email);
+      });
+    });
+
+    describe.runIf(mode === "refresh")("the identity client's sign-out", () => {
+      /** An account signed in on two devices, the first refreshed since, with all its tokens. */
+      const onTwoDevices = async () => {
+        const { email } = await register();
+        const device = async () => {
+          const browser = backend.browser();
+          const tokens: string[] = [];
+          const fetch: Browser["fetch"] = async (input, init) => {
+            const answer = await browser.fetch(input, init);
+            const body = (await answer
+              .clone()
+              .json()
+              .catch(() => ({}))) as Row;
+            if (typeof body.jwt === "string") tokens.push(body.jwt);
+            return answer;
+          };
+          const tab = tabOf({ ...browser, fetch });
+          await tab.signIn({ identifier: email, password: PASSWORD });
+          return { reload: () => tabOf({ ...browser, fetch }).restore(), tab, tokens };
+        };
+        const [here, there] = [await device(), await device()];
+        expect((await here.reload()).status).toBe("signed-in");
+        expect([here.tokens.length, there.tokens.length]).toEqual([2, 1]);
+        return { here, there };
+      };
+      const held = (tokens: readonly string[]) => Promise.all(tokens.map(holds));
+
+      it("ends this browser's sign-in, its tokens from before a refresh with it, and no other's", async () => {
+        const { here, there } = await onTwoDevices();
+        expect(await here.tab.signOut()).toEqual({ outcome: "signed-out" });
+        expect(await held(here.tokens)).toEqual([false, false]);
+        expect((await here.reload()).status).toBe("signed-out");
+        expect(await held(there.tokens)).toEqual([true]);
+        expect((await there.reload()).status).toBe("signed-in");
+      });
+
+      it("ends every sign-in of the account when it is asked for everywhere", async () => {
+        const { here, there } = await onTwoDevices();
+        expect(await here.tab.signOut({ everywhere: true })).toEqual({ outcome: "signed-out" });
+        expect(await held([...here.tokens, ...there.tokens])).toEqual([false, false, false]);
+        expect((await there.reload()).status).toBe("signed-out");
+      });
+
+      it("of another device, from the list of sessions, ends that one at once", async () => {
+        const { here, there } = await onTwoDevices();
+        const sessions = await there.tab.listSessions();
+        // The registration's, and one of each device.
+        expect(sessions).toHaveLength(3);
+        expect(sessions.filter(({ current }) => current)).toHaveLength(1);
+        const mine = sessions.find(({ current }) => current)?.id;
+        for (const { id } of sessions) if (id !== mine) await there.tab.revokeSession(id);
+        expect((await there.tab.listSessions()).map(({ id }) => id)).toEqual([mine]);
+        expect(await held(here.tokens)).toEqual([false, false]);
+        expect((await here.reload()).status).toBe("signed-out");
+        expect(await held(there.tokens)).toEqual([true]);
+      });
     });
 
     it("a save of a username and a password ends every session", async () => {
