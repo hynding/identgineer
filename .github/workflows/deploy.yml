@@ -102,7 +102,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: hynding/camis
-          ref: 15c2d8d9dc1b43ed6faafd3f6f41be0b1b44706b
+          ref: 184bb22408d8ec09301a2c2ab7ae84d1af4fdadb
           path: camis
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1

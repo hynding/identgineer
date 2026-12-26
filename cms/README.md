@@ -387,8 +387,8 @@ handler, middleware, hook and schedule against fakes of Strapi's services, and s
 validator and normaliser (`protected/app/Ingest`) on the shared vectors with plain PHP, which the
 runner has (`tests/ingest-php-vectors.test.ts` fails on CI without PHP). `pnpm typecheck` checks the
 protected TypeScript as the generated Strapi project compiles it, twice: with this repository's
-TypeScript (`tsconfig.strapi.json`) and with the 5.4.5 that Strapi 5.48 pins
-(`tsconfig.strapi-5.4.json`, the `typescript-strapi` dev dependency), so a construct only newer
+TypeScript (`tsconfig.strapi.json`) and with the 5.9.3 that Strapi 5.67 pins
+(`tsconfig.strapi-5.9.json`, the `typescript-strapi` dev dependency), so a construct only newer
 TypeScript accepts fails here and not first in Strapi's build. Not in CI: the strapi-php PHPUnit suite
 (`protected/tests/Feature/Ingest`, which needs a Laravel app) and the live tracking test, both run
 by `pnpm contract:live` only, which needs a camis checkout and a scaffolded app; without
@@ -684,7 +684,7 @@ commit the `camis.json` and `roles.json` it writes.
 
 ## Capability gaps
 
-`pnpm cms:generate` reports these today (camis at 15c2d8d). Each is a camis
+`pnpm cms:generate` reports these today (camis at 184bb22). Each is a camis
 limitation, not a choice made here.
 
 **What Strapi enforces now.** camis' generated Strapi project enforces grant conditions and

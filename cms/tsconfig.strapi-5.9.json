@@ -1,5 +1,5 @@
 {
-  // The same check under TypeScript 5.4, the compiler Strapi 5 pins and builds the project with:
+  // The same check under TypeScript 5.9, the compiler Strapi 5.67 pins and builds the project with:
   // it narrows less than the repository's TypeScript, and a type error there stops Strapi's build.
   "compilerOptions": {
     "module": "CommonJS",
